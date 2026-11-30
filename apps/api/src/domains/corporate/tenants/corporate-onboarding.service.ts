@@ -251,7 +251,6 @@ export class CorporateOnboardingService {
         shiftTemplate = await tx.corporateShiftTemplate.create({
           data: {
             tenantId: tenant.id,
-            officeId: office.id,
             name: shiftInput.name,
             loginTime: shiftInput.loginTime,
             logoutTime: shiftInput.logoutTime,

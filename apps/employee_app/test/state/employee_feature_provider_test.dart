@@ -11,56 +11,31 @@ Future<EmployeeFeatureProvider> _createProvider() async {
 }
 
 void main() {
-  test('no-show count blocks trips and approval restores access', () async {
+  test('manager request data is populated from the backend summary', () async {
     final provider = await _createProvider();
-    expect(provider.noShowCount, 2);
-
-    await provider.recordNoShow(
-      tripType: 'Evening Logout',
-      tripReference: 'AX-LG-TEST',
-    );
-    expect(provider.noShowCount, 3);
-    expect(provider.transportationBlocked, isTrue);
-    expect(provider.noShowHistory.last['tripType'], 'Evening Logout');
-
-    await provider.submitReactivation('I will arrive before the waiting period.');
-    expect(provider.reactivationStatus, 'PENDING');
-    await provider.simulateReactivationDecision(true);
     expect(provider.noShowCount, 0);
     expect(provider.transportationBlocked, isFalse);
-    expect(provider.noShowHistory.length, 3);
-  });
+    expect(provider.noShowHistory, isEmpty);
+    expect(provider.addressRequests, isEmpty);
+    expect(provider.registeredAddress.fullAddress, isEmpty);
 
-  test('address request remains pending and rejected request preserves address',
-      () async {
-    final provider = await _createProvider();
-    final original = provider.registeredAddress.fullAddress;
-    final proposed = provider.registeredAddress.copyWith(
-      houseNumber: '99',
-      locality: 'Sarjapur',
-      pinCode: '560035',
-    );
-
-    await provider.submitAddressRequest(
-      proposedAddress: proposed,
-      reason: 'Temporary office relocation.',
-    );
-    expect(provider.addressRequests.last['status'], 'Pending');
-    expect(provider.registeredAddress.fullAddress, original);
-
-    final pendingId = provider.addressRequests.last['id'].toString();
-    await provider.simulateAddressDecision(pendingId, false);
-    expect(provider.addressRequests.last['status'], 'Rejected');
-    expect(provider.registeredAddress.fullAddress, original);
-
-    await provider.submitAddressRequest(
-      proposedAddress: proposed,
-      reason: 'Corrected address request.',
-    );
-    final secondId = provider.addressRequests.last['id'].toString();
-    await provider.simulateAddressDecision(secondId, true);
-    expect(provider.addressRequests.last['status'], 'Approved');
-    expect(provider.registeredAddress.fullAddress, proposed.fullAddress);
+    provider.updateManagerRequestSummary({
+      'consecutiveNoShowCount': 3,
+      'noShowHistory': [
+        {'number': 3, 'status': 'Confirmed'},
+      ],
+      'accessBlocked': true,
+      'idUnblockRequest': {'status': 'PENDING'},
+      'registeredAddress': '12 Main Street',
+      'addressRequests': [
+        {'status': 'PENDING', 'proposedAddress': '13 Main Street'},
+      ],
+    });
+    expect(provider.noShowCount, 3);
+    expect(provider.transportationBlocked, isTrue);
+    expect(provider.reactivationStatus, 'PENDING');
+    expect(provider.addressRequests.single['status'], 'PENDING');
+    expect(provider.registeredAddress.fullAddress, '12 Main Street');
   });
 
   test('only one pickup point is selected and confirmation is persisted',

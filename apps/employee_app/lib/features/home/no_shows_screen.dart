@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../shared/components/components.dart';
+import '../../repositories/http_employee_rider_repository.dart';
 import '../../state/employee_feature_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
@@ -16,113 +17,115 @@ class MyNoShowsScreen extends StatefulWidget {
 }
 
 class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
-  final _reasonController = TextEditingController();
-  String? _validationError;
+  Map<String, dynamic> _summary = const {};
+  Object? _loadError;
+  bool _loading = true;
+  bool _submitting = false;
+  bool _didLoad = false;
 
   @override
-  void dispose() {
-    _reasonController.dispose();
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didLoad) {
+      _didLoad = true;
+      _refresh();
+    }
   }
 
-  Future<void> _openReactivationSheet(
-    EmployeeFeatureProvider features,
-  ) async {
-    _reasonController.clear();
-    _validationError = null;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => AppBottomSheet(
-          title: 'Request Reactivation',
-          subtitle: 'No-Show transportation access',
-          child: Padding(
-            padding: const EdgeInsets.only(
-              bottom: AppSpacing.xl,
-              top: AppSpacing.sm,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Explain why transportation access should be reactivated. A real manager approval workflow is not connected in this frontend demonstration.',
-                  style: AppTypography.small(
-                    color: EmployeePalette.of(sheetContext).textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                TextField(
-                  controller: _reasonController,
-                  minLines: 4,
-                  maxLines: 6,
-                  maxLength: 300,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason',
-                    hintText: 'Describe the situation and your plan to avoid future No-Shows.',
-                  ),
-                ),
-                if (_validationError != null) ...[
-                  Text(
-                    _validationError!,
-                    style: AppTypography.caption(color: AppColors.error),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-                EmployeePrimaryButton(
-                  label: 'Submit Request',
-                  icon: Icons.send_rounded,
-                  onPressed: () async {
-                    if (_reasonController.text.trim().length < 10) {
-                      setSheetState(() {
-                        _validationError =
-                            'Please enter at least 10 characters.';
-                      });
-                      return;
-                    }
-                    await features.submitReactivation(
-                      _reasonController.text.trim(),
-                    );
-                    if (!sheetContext.mounted) return;
-                    Navigator.of(sheetContext).pop();
-                  },
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                EmployeeSecondaryButton(
-                  label: 'Cancel',
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  Future<void> _refresh() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final summary = await context
+          .read<HttpEmployeeRiderRepository>()
+          .getManagerRequestSummary();
+      if (!mounted) return;
+      setState(() {
+        _summary = summary;
+        _loading = false;
+      });
+      context
+          .read<EmployeeFeatureProvider>()
+          .updateManagerRequestSummary(summary);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _requestIdUnblock() async {
+    setState(() => _submitting = true);
+    try {
+      await context.read<HttpEmployeeRiderRepository>().requestIdUnblock();
+      await _refresh();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    final features = context.watch<EmployeeFeatureProvider>();
-
-    if (features.isLoading) {
+    if (_loading) {
       return const EmployeeLoadingScaffold(
         appBar: EmployeeAppBar(title: 'My No-Shows'),
         skeletonLayout: SkeletonLayout.analytics,
       );
     }
 
-    final count = features.noShowCount;
-    final status = features.reactivationStatus;
+    if (_loadError != null) {
+      return Scaffold(
+        backgroundColor: p.background,
+        appBar: const EmployeeAppBar(title: 'My No-Shows'),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Could not load no-show status: $_loadError',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.small(color: AppColors.error),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                EmployeePrimaryButton(label: 'Retry', onPressed: _refresh),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final count = (_summary['consecutiveNoShowCount'] as num?)?.toInt() ?? 0;
+    final blocked = _summary['accessBlocked'] == true;
+    final idRequest = _summary['idUnblockRequest'] is Map
+        ? Map<String, dynamic>.from(_summary['idUnblockRequest'] as Map)
+        : null;
+    final status = idRequest?['status']?.toString().toUpperCase();
+    final history = (_summary['noShowHistory'] as List?)
+            ?.whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList() ??
+        const <Map<String, dynamic>>[];
 
     return Scaffold(
       backgroundColor: p.background,
       appBar: const EmployeeAppBar(title: 'My No-Shows'),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () async {},
+          onRefresh: _refresh,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(
@@ -155,9 +158,8 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                           child: Text(
                             '$count / 3',
                             style: AppTypography.h3(
-                              color: count >= 3
-                                  ? AppColors.error
-                                  : p.textPrimary,
+                              color:
+                                  count >= 3 ? AppColors.error : p.textPrimary,
                             ),
                           ),
                         ),
@@ -205,7 +207,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                     style: AppTypography.small(color: p.textSecondary),
                   ),
                 ),
-                if (count >= 3) ...[
+                if (blocked) ...[
                   const SizedBox(height: AppSpacing.xxl),
                   FeatureSectionCard(
                     borderColor: AppColors.error.withAlpha(130),
@@ -243,59 +245,25 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                         else if (status == 'REJECTED')
                           const RequestStatusBadge(status: 'Rejected')
                         else if (status == 'APPROVED')
-                          const RequestStatusBadge(status: 'Approved')
-                        else
-                          EmployeePrimaryButton(
-                            label: 'Request Reactivation',
-                            icon: Icons.restart_alt_rounded,
-                            onPressed: () => _openReactivationSheet(features),
-                          ),
-                        if (status == 'PENDING') ...[
+                          const RequestStatusBadge(status: 'Approved'),
+                        if (status != 'PENDING') ...[
                           const SizedBox(height: AppSpacing.md),
-                          Text(
-                            'Frontend simulation — choose a local demonstration result:',
-                            style: AppTypography.caption(
-                              color: p.textMuted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: EmployeePrimaryButton(
-                                  label: 'Approve',
-                                  backgroundColor: AppColors.success,
-                                  onPressed: () =>
-                                      features.simulateReactivationDecision(true),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: EmployeeDangerButton(
-                                  label: 'Reject',
-                                  onPressed: () =>
-                                      features.simulateReactivationDecision(false),
-                                ),
-                              ),
-                            ],
+                          EmployeePrimaryButton(
+                            label: status == null
+                                ? 'Request Reactivation'
+                                : 'Submit Another Request',
+                            icon: Icons.restart_alt_rounded,
+                            onPressed: _submitting ? null : _requestIdUnblock,
                           ),
                         ],
                         if (status == 'APPROVED') ...[
                           const SizedBox(height: AppSpacing.sm),
                           Text(
-                            'Approved in this frontend simulation. Access has been restored and the active count reset to zero.',
+                            'Your previous request was approved. If access is still blocked, submit another request for manager review.',
                             style: AppTypography.small(
                               color: AppColors.success,
                               fontWeight: FontWeight.w600,
                             ),
-                          ),
-                        ],
-                        if (status == 'REJECTED') ...[
-                          const SizedBox(height: AppSpacing.md),
-                          EmployeePrimaryButton(
-                            label: 'Submit Another Request',
-                            onPressed: () => _openReactivationSheet(features),
                           ),
                         ],
                       ],
@@ -311,10 +279,10 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                if (features.noShowHistory.isEmpty)
+                if (history.isEmpty)
                   featureEmptyNoShows
                 else
-                  for (final record in features.noShowHistory.reversed) ...[
+                  for (final record in history.reversed) ...[
                     NoShowHistoryCard(record: record),
                     const SizedBox(height: AppSpacing.sm),
                   ],

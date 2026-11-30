@@ -13,6 +13,54 @@ class HttpEmployeeRiderRepository {
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
+  /// Fetches the authenticated employee's no-show status and manager requests.
+  Future<Map<String, dynamic>> getManagerRequestSummary() async {
+    final res = await _client.get('/corporate/me/requests');
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Requests transportation access reactivation after the no-show block.
+  Future<Map<String, dynamic>> requestIdUnblock() async {
+    final res = await _client.post('/corporate/me/requests/id-unblock');
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Submits a proposed address for manager review.
+  Future<Map<String, dynamic>> requestAddressChange({
+    required String requestedAddress,
+    String? reason,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/requests/address-change',
+      body: {
+        'requestedAddress': requestedAddress,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Submits a manual trip request for manager review.
+  Future<Map<String, dynamic>> requestManualTrip({
+    required String pickupAddress,
+    required String dropoffAddress,
+    required String scheduledDate,
+    required String scheduledTime,
+    required String reason,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/requests/manual-trip',
+      body: {
+        'pickupAddress': pickupAddress,
+        'dropoffAddress': dropoffAddress,
+        'scheduledDate': scheduledDate,
+        'scheduledTime': scheduledTime,
+        'reason': reason,
+      },
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
   /// Updates commuter profile details and default pickup address
   Future<Map<String, dynamic>> updateProfile({
     String? fullName,

@@ -16,6 +16,10 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { UserRole } from '@adhocx/contracts';
 import { CorporateRiderService } from './corporate-rider.service';
 import {
+  CorporateManagerRequestsService,
+  ManualTripRequestInput,
+} from '../tenants/corporate-manager-requests.service';
+import {
   CreateSupportTicketDto,
   SubmitSafeReachDto,
   SubmitTripFeedbackDto,
@@ -26,7 +30,10 @@ import {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('corporate/me')
 export class CorporateRiderController {
-  constructor(private readonly riderService: CorporateRiderService) {}
+  constructor(
+    private readonly riderService: CorporateRiderService,
+    private readonly managerRequests: CorporateManagerRequestsService,
+  ) {}
 
   @Get()
   @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
@@ -37,11 +44,46 @@ export class CorporateRiderController {
   }
 
   @Patch()
-  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @Roles(UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Update current commuter profile details and default pickup address' })
   async updateProfile(@Req() req: any, @Body() body: { fullName?: string; email?: string; homeAddress?: string }) {
     const userId = req.user?.id || req.user?.sub;
     return this.riderService.updateRiderProfile(userId, body);
+  }
+
+  @Get('requests')
+  @Roles(UserRole.EMPLOYEE)
+  @ApiOperation({ summary: 'Get the employee no-show status and manager request history' })
+  async getManagerRequestSummary(@Req() req: any) {
+    return this.managerRequests.getEmployeeRequestSummary(req.user?.id || req.user?.sub);
+  }
+
+  @Post('requests/id-unblock')
+  @Roles(UserRole.EMPLOYEE)
+  @ApiOperation({ summary: 'Request employee ID unblock after three consecutive no-shows' })
+  async requestIdUnblock(@Req() req: any) {
+    return this.managerRequests.submitIdUnblockRequest(req.user?.id || req.user?.sub);
+  }
+
+  @Post('requests/address-change')
+  @Roles(UserRole.EMPLOYEE)
+  @ApiOperation({ summary: 'Submit an address change request for manager review' })
+  async requestAddressChange(
+    @Req() req: any,
+    @Body() body: { requestedAddress: string; reason?: string },
+  ) {
+    return this.managerRequests.submitAddressChangeRequest(
+      req.user?.id || req.user?.sub,
+      body?.requestedAddress,
+      body?.reason,
+    );
+  }
+
+  @Post('requests/manual-trip')
+  @Roles(UserRole.EMPLOYEE)
+  @ApiOperation({ summary: 'Submit a manual trip request for manager review' })
+  async requestManualTrip(@Req() req: any, @Body() body: ManualTripRequestInput) {
+    return this.managerRequests.submitManualTripRequest(req.user?.id || req.user?.sub, body);
   }
 
   @Get('schedule')

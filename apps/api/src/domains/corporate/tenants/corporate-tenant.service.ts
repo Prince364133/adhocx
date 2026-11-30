@@ -6,13 +6,17 @@ import {
   BadRequestException,
   ForbiddenException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { DatabaseService } from '../../../database/database.service';
 import { RedisService } from '../../../redis/redis.service';
 import { AuditService } from '../../../modules/audit/audit.service';
+import { NotificationsService } from '../../../modules/notifications/notifications.service';
 import { H3Service } from '../../../modules/locations/h3.service';
 import { sanitizeRealName } from '../../../common/utils/name.util';
 import { assertPhoneAvailable, normalizeIndianPhone, getPhoneVariants } from '../../../common/utils/uniqueness.util';
+import { hashPassword } from '../../../common/utils/password.util';
 import {
   CreateCorporateTenantDto,
   UpdateCorporateTenantDto,
@@ -22,6 +26,7 @@ import {
   CreateCorporateEmployeeDto,
   UpdateCorporateEmployeeDto,
   CreateEmployeeLocationDto,
+  CorporateGender,
   CorporateTenantStatus,
   UserRole,
 } from '@adhocx/contracts';
@@ -29,6 +34,12 @@ import { CorporateRole, userRoleForCorporateRole } from './corporate-permissions
 import { GoogleGeocodingAdapter } from '../routing/google-geocoding.adapter';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function generateEmployeeTemporaryPassword(): string {
+  return crypto.randomInt(1_000_000_000, 10_000_000_000).toString();
+}
+
+type EmployeeCredentialEmailStatus = 'SENT' | 'DELIVERY_FAILED' | 'EXISTING_ACCOUNT' | 'UNAVAILABLE';
 
 @Injectable()
 export class CorporateTenantService {
@@ -42,6 +53,7 @@ export class CorporateTenantService {
     private readonly h3Service: H3Service,
     @Optional() private readonly geocoder?: GoogleGeocodingAdapter,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -817,15 +829,60 @@ export class CorporateTenantService {
   // EMPLOYEE MANAGEMENT & GEOCODING
   // ---------------------------------------------------------------------------
 
-  async createEmployee(tenantId: string, dto: CreateCorporateEmployeeDto, actorUserId?: string) {
+  async createEmployee(
+    tenantId: string,
+    dto: CreateCorporateEmployeeDto,
+    actorUserId?: string,
+    actorRole?: UserRole,
+  ) {
     await this.getTenantById(tenantId);
+    if (
+      dto.temporaryPassword !== undefined &&
+      (typeof dto.temporaryPassword !== 'string' ||
+        dto.temporaryPassword.length < 10 ||
+        dto.temporaryPassword.length > 100)
+    ) {
+      throw new BadRequestException('temporaryPassword must be between 10 and 100 characters');
+    }
 
-    // Verify office exists
+    const isManager = actorRole === UserRole.CORPORATE_MANAGER;
+    let officeId = dto.officeId;
+    let managerUserId = dto.managerUserId ?? null;
+    if (isManager) {
+      if (!actorUserId) throw new ForbiddenException('A signed-in manager is required to add an employee');
+      const manager = await this.db.user.findFirst({
+        where: { id: actorUserId, corporateTenantId: tenantId, role: UserRole.CORPORATE_MANAGER },
+        select: { id: true },
+      });
+      if (!manager) throw new ForbiddenException('The signed-in manager does not belong to this corporate tenant');
+      if (managerUserId && managerUserId !== actorUserId) {
+        throw new ForbiddenException('Managers can only assign employees to themselves');
+      }
+      managerUserId = actorUserId;
+      const activeOffices = await this.db.corporateOffice.findMany({
+        where: { tenantId, isActive: true },
+        select: { id: true },
+      });
+      if (activeOffices.length !== 1) {
+        throw new BadRequestException('Manager employee creation requires exactly one active office configured for this tenant');
+      }
+      officeId = activeOffices[0].id;
+    }
+
+    if (!officeId) throw new BadRequestException('officeId is required');
     const office = await this.db.corporateOffice.findFirst({
-      where: { id: dto.officeId, tenantId, isActive: true },
+      where: { id: officeId, tenantId, isActive: true },
     });
     if (!office) {
-      throw new BadRequestException(`Office ${dto.officeId} not found under tenant ${tenantId}`);
+      throw new BadRequestException(`Office ${officeId} not found under tenant ${tenantId}`);
+    }
+
+    if (managerUserId) {
+      const manager = await this.db.user.findFirst({
+        where: { id: managerUserId, corporateTenantId: tenantId, role: UserRole.CORPORATE_MANAGER },
+        select: { id: true },
+      });
+      if (!manager) throw new BadRequestException('managerUserId must identify a manager in this corporate tenant');
     }
 
     // Check duplicate employee code within tenant
@@ -855,17 +912,29 @@ export class CorporateTenantService {
 
     const normalizedPhone = normalizeIndianPhone(dto.phoneNumber) || dto.phoneNumber.trim();
     const cleanedEmail = dto.email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(cleanedEmail)) {
+      throw new BadRequestException('A valid employee email address is required');
+    }
+    const emailOwner = await this.db.user.findFirst({
+      where: { email: { equals: cleanedEmail, mode: 'insensitive' } },
+      select: { id: true, phone: true },
+    });
+    const phoneVariants = getPhoneVariants(normalizedPhone);
+    if (emailOwner && !phoneVariants.includes(emailOwner.phone ?? '')) {
+      throw new ConflictException(`Email address ${cleanedEmail} is already registered to another account`);
+    }
 
     const employee = await this.db.$transaction(async (tx) => {
       const emp = await tx.corporateEmployee.create({
         data: {
           tenantId,
-          officeId: dto.officeId,
+          officeId,
+          managerUserId,
           employeeCode: dto.employeeCode.trim().toUpperCase(),
           fullName: dto.fullName.trim(),
           email: cleanedEmail,
           phoneNumber: normalizedPhone,
-          gender: dto.gender as any,
+          gender: dto.gender ?? CorporateGender.OTHER,
           department: dto.department?.trim() || null,
           costCenter: dto.costCenter?.trim() || null,
           isActive: true,
@@ -887,10 +956,11 @@ export class CorporateTenantService {
       return emp;
     });
 
-    await this.ensureEmployeeLoginAccount(employee.id, tenantId, {
+    const credentialsEmailStatus = await this.ensureEmployeeLoginAccount(employee.id, tenantId, {
       fullName: employee.fullName,
       phoneNumber: normalizedPhone,
       email: cleanedEmail,
+      temporaryPassword: dto.temporaryPassword,
     });
 
     await this.audit.log({
@@ -901,22 +971,23 @@ export class CorporateTenantService {
       metadata: { tenantId, employeeCode: employee.employeeCode, h3Res8Index },
     });
 
-    return this.getEmployeeById(tenantId, employee.id);
+    const result = await this.getEmployeeById(tenantId, employee.id);
+    return { ...result, credentialsEmailStatus };
   }
 
   private async ensureEmployeeLoginAccount(
     employeeId: string,
     tenantId: string,
-    info: { fullName: string; phoneNumber?: string | null; email?: string | null },
-  ): Promise<void> {
+    info: { fullName: string; phoneNumber?: string | null; email?: string | null; temporaryPassword?: string },
+  ): Promise<EmployeeCredentialEmailStatus> {
     const normalizedPhone = info.phoneNumber ? normalizeIndianPhone(info.phoneNumber) : null;
     if (!normalizedPhone || normalizedPhone.replace(/\D/g, '').length < 10 || /^0+$/.test(normalizedPhone.replace(/\D/g, ''))) {
-      return;
+      return 'UNAVAILABLE';
     }
     const variants = getPhoneVariants(normalizedPhone);
     const existingUser = await this.db.user.findFirst({
       where: { phone: { in: variants.length > 0 ? variants : [normalizedPhone] } },
-      select: { id: true, role: true, corporateTenantId: true, status: true },
+      select: { id: true, role: true, corporateTenantId: true, status: true, email: true, passwordHash: true },
     });
 
     if (existingUser) {
@@ -930,21 +1001,42 @@ export class CorporateTenantService {
             where: { id: employeeId },
             data: { userId: existingUser.id },
           });
-          await this.db.user.update({
-            where: { id: existingUser.id },
-            data: {
-              corporateTenantId: tenantId,
-              fullName: info.fullName || undefined,
-              status: 'ACTIVE',
-            },
-          });
+          const userUpdate: Record<string, unknown> = {
+            corporateTenantId: tenantId,
+            fullName: info.fullName || undefined,
+            status: 'ACTIVE',
+          };
+          if (info.email && existingUser.email?.toLowerCase() !== info.email.toLowerCase()) {
+            userUpdate.email = info.email;
+          }
+          if (!existingUser.passwordHash && info.email) {
+            const password = info.temporaryPassword ?? generateEmployeeTemporaryPassword();
+            userUpdate.passwordHash = await hashPassword(password);
+            userUpdate.mustChangePassword = true;
+            await this.db.user.update({ where: { id: existingUser.id }, data: userUpdate });
+            const emailSent = await this.notifications?.sendEmployeeCredentials(
+              info.email,
+              info.fullName,
+              password,
+            ) ?? false;
+            if (!emailSent) {
+              await this.db.user.update({
+                where: { id: existingUser.id },
+                data: { passwordHash: null },
+              });
+            }
+            return emailSent ? 'SENT' : 'DELIVERY_FAILED';
+          }
+          await this.db.user.update({ where: { id: existingUser.id }, data: userUpdate });
+        } else {
+          return 'UNAVAILABLE';
         }
       } else {
         this.logger.warn(
           `Employee ${employeeId} phone ${normalizedPhone} belongs to ${existingUser.role} account ${existingUser.id}; skipping auto-link`,
         );
       }
-      return;
+      return existingUser.role === UserRole.EMPLOYEE ? 'EXISTING_ACCOUNT' : 'UNAVAILABLE';
     }
 
     const rawEmail = (info.email || '').trim().toLowerCase();
@@ -957,14 +1049,21 @@ export class CorporateTenantService {
       if (!emailTaken) safeEmail = rawEmail;
     }
 
+    if (!safeEmail) {
+      throw new BadRequestException('A valid, unused employee email address is required to send account credentials');
+    }
+
+    const password = info.temporaryPassword ?? generateEmployeeTemporaryPassword();
     const createdUser = await this.db.user.create({
       data: {
         phone: normalizedPhone,
-        ...(safeEmail ? { email: safeEmail } : {}),
+        email: safeEmail,
         fullName: info.fullName || undefined,
         role: UserRole.EMPLOYEE as any,
         corporateTenantId: tenantId,
         status: 'ACTIVE',
+        passwordHash: await hashPassword(password),
+        mustChangePassword: true,
       },
     });
     if (createdUser?.id && typeof this.db.corporateEmployee?.update === 'function') {
@@ -973,6 +1072,62 @@ export class CorporateTenantService {
         data: { userId: createdUser.id },
       });
     }
+    const emailSent = await this.notifications?.sendEmployeeCredentials(safeEmail, info.fullName, password) ?? false;
+    if (!emailSent && createdUser?.id) {
+      await this.db.user.update({
+        where: { id: createdUser.id },
+        data: { passwordHash: null },
+      });
+    }
+    return emailSent ? 'SENT' : 'DELIVERY_FAILED';
+  }
+
+  async resetEmployeePassword(
+    tenantId: string,
+    employeeId: string,
+    actorUserId: string | undefined,
+    officeScope?: string[] | null,
+    managerUserId?: string,
+  ) {
+    const employee = await this.getEmployeeById(tenantId, employeeId, officeScope, managerUserId);
+    if (!employee.userId) {
+      throw new BadRequestException('This employee does not have a linked login account');
+    }
+
+    const user = await this.db.user.findUnique({
+      where: { id: employee.userId },
+      select: { id: true, email: true, passwordHash: true, mustChangePassword: true },
+    });
+    if (!user?.email) {
+      throw new BadRequestException('A verified email address is required to reset this employee password');
+    }
+    if (!this.notifications) {
+      throw new ServiceUnavailableException('Employee credential email service is unavailable');
+    }
+
+    const password = generateEmployeeTemporaryPassword();
+    const previousPasswordHash = user.passwordHash;
+    await this.db.user.update({
+      where: { id: user.id },
+      data: { passwordHash: await hashPassword(password), mustChangePassword: true },
+    });
+    const emailSent = await this.notifications.sendEmployeeCredentials(user.email, employee.fullName, password);
+    if (!emailSent) {
+      await this.db.user.update({
+        where: { id: user.id },
+        data: { passwordHash: previousPasswordHash, mustChangePassword: user.mustChangePassword },
+      });
+      throw new ServiceUnavailableException('Password was not changed because the credential email could not be delivered');
+    }
+
+    await this.audit.log({
+      action: 'CORPORATE_EMPLOYEE_PASSWORD_RESET',
+      userId: actorUserId,
+      entityId: employeeId,
+      entityType: 'CORPORATE_EMPLOYEE',
+      metadata: { tenantId, email: user.email },
+    });
+    return { success: true, emailSent: true };
   }
 
   async listEmployees(
@@ -986,13 +1141,17 @@ export class CorporateTenantService {
       limit?: number;
       /** WS-F office scope of the caller; null / undefined => all offices. */
       officeScope?: string[] | null;
+      managerUserId?: string;
     },
   ) {
     const page = Math.max(1, query?.page || 1);
     const limit = Math.min(100, Math.max(1, query?.limit || 20));
     const skip = (page - 1) * limit;
 
-    const where: any = { tenantId };
+    const where: any = {
+      tenantId,
+      ...(query?.managerUserId ? { managerUserId: query.managerUserId } : {}),
+    };
 
     if (query?.officeId) where.officeId = query.officeId;
     if (query?.officeScope) {
@@ -1039,10 +1198,20 @@ export class CorporateTenantService {
     };
   }
 
-  async getEmployeeById(tenantId: string, employeeId: string, officeScope?: string[] | null) {
+  async getEmployeeById(
+    tenantId: string,
+    employeeId: string,
+    officeScope?: string[] | null,
+    managerUserId?: string,
+  ) {
     const employee = await this.db.corporateEmployee.findFirst({
       // Out-of-scope employees are reported as not found (no existence leak).
-      where: { id: employeeId, tenantId, ...(officeScope ? { officeId: { in: officeScope } } : {}) },
+      where: {
+        id: employeeId,
+        tenantId,
+        ...(officeScope ? { officeId: { in: officeScope } } : {}),
+        ...(managerUserId ? { managerUserId } : {}),
+      },
       include: {
         office: true,
         locations: { orderBy: { createdAt: 'desc' } },
@@ -1070,8 +1239,9 @@ export class CorporateTenantService {
     employeeId: string,
     officeScope?: string[] | null,
     query: { limit?: number } = {},
+    managerUserId?: string,
   ) {
-    await this.getEmployeeById(tenantId, employeeId, officeScope);
+    await this.getEmployeeById(tenantId, employeeId, officeScope, managerUserId);
     const limit = Math.min(100, Math.max(1, Number.isFinite(query.limit) ? Number(query.limit) : 30));
 
     const items = await this.db.corporateTransportRequest.findMany({
@@ -1112,8 +1282,27 @@ export class CorporateTenantService {
     dto: UpdateCorporateEmployeeDto,
     actorUserId?: string,
     officeScope?: string[] | null,
+    managerUserId?: string,
+    actorRole?: UserRole,
   ) {
-    const existing = await this.getEmployeeById(tenantId, employeeId, officeScope);
+    const existing = await this.getEmployeeById(tenantId, employeeId, officeScope, managerUserId);
+
+    if (dto.managerUserId !== undefined) {
+      if (actorRole === UserRole.CORPORATE_MANAGER) {
+        throw new ForbiddenException('Managers cannot reassign employee ownership');
+      }
+      if (dto.managerUserId !== null) {
+        const manager = await this.db.user.findFirst({
+          where: {
+            id: dto.managerUserId,
+            corporateTenantId: tenantId,
+            role: UserRole.CORPORATE_MANAGER,
+          },
+          select: { id: true },
+        });
+        if (!manager) throw new BadRequestException('managerUserId must identify a manager in this corporate tenant');
+      }
+    }
 
     if (dto.officeId) {
       const office = await this.db.corporateOffice.findFirst({
@@ -1194,6 +1383,7 @@ export class CorporateTenantService {
         department: dto.department !== undefined ? dto.department.trim() : undefined,
         costCenter: dto.costCenter !== undefined ? dto.costCenter.trim() : undefined,
         isActive: dto.isActive,
+        ...(dto.managerUserId !== undefined ? { managerUserId: dto.managerUserId } : {}),
       },
       include: {
         office: true,
@@ -1248,8 +1438,9 @@ export class CorporateTenantService {
     employeeId: string,
     actorUserId?: string,
     officeScope?: string[] | null,
+    managerUserId?: string,
   ) {
-    const existing = await this.getEmployeeById(tenantId, employeeId, officeScope);
+    const existing = await this.getEmployeeById(tenantId, employeeId, officeScope, managerUserId);
 
     const activeInTransitStops = await this.db.corporateRouteStop.count({
       where: {
@@ -1485,8 +1676,9 @@ export class CorporateTenantService {
     dto: CreateEmployeeLocationDto,
     actorUserId?: string,
     officeScope?: string[] | null,
+    managerUserId?: string,
   ) {
-    await this.getEmployeeById(tenantId, employeeId, officeScope);
+    await this.getEmployeeById(tenantId, employeeId, officeScope, managerUserId);
 
     const lat = Number(dto.latitude);
     const lng = Number(dto.longitude);

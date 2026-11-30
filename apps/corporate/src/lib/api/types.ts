@@ -179,6 +179,7 @@ export interface Employee {
   id: string;
   tenantId: string;
   officeId: string;
+  managerUserId?: string | null;
   employeeCode: string;
   fullName: string;
   email: string;
@@ -222,6 +223,37 @@ export interface EmployeeRequestsResponse {
   employeeId: string;
   limit: number;
   items: EmployeeRequest[];
+}
+
+export interface CorporateManagerRequest {
+  id: string;
+  tenantId: string;
+  employeeId: string;
+  type: 'ID_UNBLOCK' | 'ADDRESS_CHANGE' | 'MANUAL_TRIP';
+  status: 'PENDING' | 'PROCESSING' | 'APPROVED' | 'REJECTED';
+  requestedAddress: string | null;
+  pickupAddress: string | null;
+  dropoffAddress: string | null;
+  scheduledDate: string | null;
+  scheduledTime: string | null;
+  reason: string | null;
+  submittedById: string;
+  reviewedById: string | null;
+  reviewedAt: string | null;
+  reviewNotes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  employee: Pick<Employee, 'id' | 'employeeCode' | 'fullName' | 'email' | 'phoneNumber'> & {
+    isActive?: boolean;
+    accessBlockedByNoShows?: boolean;
+    locations?: Array<{ addressText: string; isDefault: boolean; createdAt: string }>;
+    routeStops?: Array<{
+      id: string;
+      status: string;
+      plannedEta: string;
+      stopType: string;
+    }>;
+  };
 }
 
 export type CorporateEmployee = Employee;
@@ -365,14 +397,31 @@ export interface RosterRequest {
 
 export interface ShiftTemplate {
   id: string;
-  officeId: string;
   name: string;
   loginTime: string;
   logoutTime: string;
   weekdays?: number[];
+  employeeIds?: string[];
   isOvernight: boolean;
   isActive: boolean;
   status?: string;
+}
+
+export interface ShiftAssignmentImportIssue {
+  row: number;
+  employeeId?: string;
+  email?: string;
+  errors: string[];
+}
+
+export interface ShiftAssignmentImportResult {
+  shiftId: string;
+  totalRows: number;
+  processedCount: number;
+  addedCount: number;
+  addedEmployeeIds: string[];
+  duplicateRows: ShiftAssignmentImportIssue[];
+  invalidRows: ShiftAssignmentImportIssue[];
 }
 
 export interface Holiday {
@@ -615,6 +664,12 @@ export interface SupportTicket {
     code?: string;
   } | null;
   assignedToUser?: {
+    id: string;
+    fullName: string;
+    email?: string;
+    role?: string;
+  } | null;
+  raisedByUser?: {
     id: string;
     fullName: string;
     email?: string;

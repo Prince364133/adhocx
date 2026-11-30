@@ -149,17 +149,14 @@ class NoShowProgress extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: i < count
-                            ? stages[i].$3
-                            : p.surfaceElevated,
+                        color: i < count ? stages[i].$3 : p.surfaceElevated,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: i < count
-                              ? stages[i].$3
-                              : p.border,
+                          color: i < count ? stages[i].$3 : p.border,
                           width: i < count ? 3 : 1,
                         ),
-                        boxShadow: i < count && !MediaQuery.disableAnimationsOf(context)
+                        boxShadow: i < count &&
+                                !MediaQuery.disableAnimationsOf(context)
                             ? [
                                 BoxShadow(
                                   color: stages[i].$3.withAlpha(70),
@@ -213,9 +210,7 @@ class NoShowProgress extends StatelessWidget {
                         Text(
                           i < count ? stages[i].$4 : 'Inactive',
                           style: AppTypography.small(
-                            color: i < count
-                                ? p.textPrimary
-                                : p.textMuted,
+                            color: i < count ? p.textPrimary : p.textMuted,
                           ),
                         ),
                       ],
@@ -370,7 +365,8 @@ class NoShowHistoryCard extends StatelessWidget {
               ],
             ),
           ),
-          RequestStatusBadge(status: record['status']?.toString() ?? 'Confirmed'),
+          RequestStatusBadge(
+              status: record['status']?.toString() ?? 'Confirmed'),
         ],
       ),
     );
@@ -404,13 +400,15 @@ class AddressRequestHistoryCard extends StatelessWidget {
               RequestStatusBadge(status: status),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Text('Previous address',
-              style: AppTypography.caption(color: p.textMuted)),
-          Text(
-            request['previousAddress']?.toString() ?? '',
-            style: AppTypography.small(color: p.textPrimary),
-          ),
+          if (request['previousAddress']?.toString().isNotEmpty == true) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text('Previous address',
+                style: AppTypography.caption(color: p.textMuted)),
+            Text(
+              request['previousAddress']?.toString() ?? '',
+              style: AppTypography.small(color: p.textPrimary),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           Text('Proposed address',
               style: AppTypography.caption(color: p.textMuted)),
@@ -418,14 +416,18 @@ class AddressRequestHistoryCard extends StatelessWidget {
             request['proposedAddress']?.toString() ?? '',
             style: AppTypography.small(color: p.textPrimary),
           ),
+          if (request['reason']?.toString().isNotEmpty == true) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Reason: ${request['reason']}',
+              style: AppTypography.caption(color: p.textSecondary),
+            ),
+          ],
           if (request['remarks']?.toString().isNotEmpty == true) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Frontend simulation remark: ${request['remarks']}',
-              style: AppTypography.caption(
-                color: p.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
+              'Manager notes: ${request['remarks']}',
+              style: AppTypography.caption(color: p.textSecondary),
             ),
           ],
         ],

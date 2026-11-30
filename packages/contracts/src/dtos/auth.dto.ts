@@ -161,6 +161,7 @@ export class AuthUserDto {
   photoUrl?: string;
   isApproved!: boolean;
   hasPassword?: boolean;
+  mustChangePassword?: boolean;
   isOnboarded?: boolean;
   vendorProfile?: any;
   driverProfile?: any;
@@ -212,6 +213,7 @@ export class UserMeResponseDto {
   photoUrl?: string;
   status!: string;
   hasPassword?: boolean;
+  mustChangePassword?: boolean;
   isOnboarded?: boolean;
   corporateTenantId?: string;
   corporateRole?: string;

@@ -116,9 +116,9 @@ export default function BillingOverviewPage() {
         <FilterBar
           showOffices={true}
           showDateRange={false}
+          showRefresh={false}
           selectedOffice={selectedOffice}
           onOfficeChange={setSelectedOffice}
-          onRefresh={() => void loadBilling()}
         />
       </div>
 

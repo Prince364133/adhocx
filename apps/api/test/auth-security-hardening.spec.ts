@@ -213,6 +213,12 @@ describe('password setup & reset session handling', () => {
     expect(res.success).toBe(true);
     expect(res.accessToken).toBeTruthy();
     expect(res.user.hasPassword).toBe(true);
+    expect(res.user.mustChangePassword).toBe(false);
+    expect(db.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ mustChangePassword: false }),
+      }),
+    );
 
     // Crucial regression guard: must NEVER mark account suspended (`user_revoked`) or evict caller
     expect(redis.kv.has('user_revoked:u-signup')).toBe(false);

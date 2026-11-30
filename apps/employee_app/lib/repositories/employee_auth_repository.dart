@@ -17,6 +17,12 @@ abstract class EmployeeAuthRepository {
   /// Get the currently cached employee user if active session exists.
   Future<EmployeeUser?> getCurrentUser();
 
+  /// Change the authenticated employee's password.
+  Future<void> changePassword({required String password}) async {
+    throw UnsupportedError(
+        'Password changes are not supported by this repository.');
+  }
+
   /// Sign out current employee session.
   Future<void> signOut();
 
@@ -28,14 +34,16 @@ abstract class EmployeeAuthRepository {
 
 class InvalidOtpException implements Exception {
   final String message;
-  const InvalidOtpException([this.message = 'Invalid OTP. Please check and try again.']);
+  const InvalidOtpException(
+      [this.message = 'Invalid OTP. Please check and try again.']);
   @override
   String toString() => message;
 }
 
 class ExpiredOtpException implements Exception {
   final String message;
-  const ExpiredOtpException([this.message = 'OTP has expired. Please request a new code.']);
+  const ExpiredOtpException(
+      [this.message = 'OTP has expired. Please request a new code.']);
   @override
   String toString() => message;
 }
@@ -43,9 +51,9 @@ class ExpiredOtpException implements Exception {
 class TransportIneligibleException implements Exception {
   final String message;
   const TransportIneligibleException([
-    this.message = 'Your account is not mapped to an active employee transport program. Please contact your HR team for assistance.',
+    this.message =
+        'Your account is not mapped to an active employee transport program. Please contact your HR team for assistance.',
   ]);
   @override
   String toString() => message;
 }
-

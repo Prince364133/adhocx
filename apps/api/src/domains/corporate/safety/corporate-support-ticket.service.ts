@@ -313,6 +313,15 @@ export class CorporateSupportTicketService {
       : [];
     const assigneeMap = new Map((assignees || []).map((u: any) => [u.id, u]));
 
+    const raisedByIds = Array.from(new Set(tickets.map((t) => t.raisedByUserId).filter(Boolean)));
+    const raisedByUsers = raisedByIds.length > 0 && this.db.user?.findMany
+      ? await this.db.user.findMany({
+          where: { id: { in: raisedByIds } },
+          select: { id: true, fullName: true, email: true, role: true },
+        })
+      : [];
+    const raisedByMap = new Map((raisedByUsers || []).map((u: any) => [u.id, u]));
+
     const canSeeInternal = actor?.role === 'ADMIN' || actor?.role === 'OPS';
     const routeIds = Array.from(new Set(tickets.map((t) => t.routeId).filter(Boolean)));
     const routes = routeIds.length > 0 && this.db.corporateRoute?.findMany
@@ -349,6 +358,7 @@ export class CorporateSupportTicketService {
       const item: any = {
         ...t,
         assignedToUser: t.assignedToUserId ? assigneeMap.get(t.assignedToUserId) || null : null,
+        raisedByUser: t.raisedByUserId ? raisedByMap.get(t.raisedByUserId) || null : null,
         route,
         driver,
       };

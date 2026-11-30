@@ -163,12 +163,13 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
                               ),
                               RequestStatusBadge(
                                 status: (features?.addressRequests.any(
-                                  (request) =>
-                                      request['status']
-                                          ?.toString()
-                                          .toUpperCase() ==
-                                      'PENDING',
-                                ) ?? false)
+                                          (request) =>
+                                              request['status']
+                                                  ?.toString()
+                                                  .toUpperCase() ==
+                                              'PENDING',
+                                        ) ??
+                                        false)
                                     ? 'Pending Approval'
                                     : 'Registered',
                               ),
@@ -176,9 +177,14 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(
-                            features?.registeredAddress.fullAddress ??
-                                profile?['address']?.toString() ??
-                                'Cyber Towers, HITEC City, Hyderabad',
+                            features?.registeredAddress.fullAddress
+                                        .trim()
+                                        .isNotEmpty ==
+                                    true
+                                ? features!.registeredAddress.fullAddress
+                                : pickupAddr?.isNotEmpty == true
+                                    ? pickupAddr!
+                                    : 'Not set',
                             style: AppTypography.small(
                               color: p.textSecondary,
                             ),

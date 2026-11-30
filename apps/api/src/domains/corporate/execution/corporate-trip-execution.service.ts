@@ -569,6 +569,25 @@ export class CorporateTripExecutionService {
       });
     }
 
+    if (stop.employeeId) {
+      const recentOutcomes = await this.db.corporateRouteStop.findMany({
+        where: { employeeId: stop.employeeId, status: { in: ['NO_SHOW', 'BOARDED'] } },
+        orderBy: [{ plannedEta: 'desc' }, { id: 'desc' }],
+        take: 3,
+        select: { status: true },
+      });
+      if (recentOutcomes.length === 3 && recentOutcomes.every((item) => item.status === 'NO_SHOW')) {
+        await this.db.corporateEmployee.updateMany({
+          where: {
+            id: stop.employeeId,
+            isActive: true,
+            accessBlockedByNoShows: false,
+          },
+          data: { isActive: false, accessBlockedByNoShows: true },
+        });
+      }
+    }
+
     // Clear Redis timer
     const client = this.redis.getClient();
     if (client) {

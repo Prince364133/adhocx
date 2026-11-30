@@ -538,7 +538,7 @@ export default function EmployeeSupportPage() {
     }
   };
 
-  const allComplaints = useMemo(() => complaints ?? [], [complaints]);
+  const allComplaints = useMemo(() => (complaints ?? []).filter((complaint) => complaint.raw.raisedByUser?.role?.toUpperCase() === 'EMPLOYEE'), [complaints]);
   const rangeError = datePreset === 'custom' && customFrom && customTo && customFrom > customTo
     ? 'The start date must be on or before the end date.'
     : '';

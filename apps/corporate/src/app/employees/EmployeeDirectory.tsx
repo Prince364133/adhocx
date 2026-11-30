@@ -2,10 +2,10 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Building2, Check, Download, FilterX, Mail, Pencil, Phone, Plus, Search, Trash2, Users, X } from 'lucide-react';
+import { Check, ChevronDown, Download, Eye, EyeOff, FilterX, Mail, Phone, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import styles from './EmployeeDirectory.module.css';
-import { employeeApi } from '../../lib/api/corporate';
-import type { Employee, Office } from '../../lib/api/types';
+import { employeeApi, usersApi } from '../../lib/api/corporate';
+import type { CorporateUser, Employee, Office } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
 import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
@@ -27,6 +27,7 @@ interface EmployeeRecord {
   costCenter: string;
   officeId: string;
   office: string;
+  managerUserId: string | null;
   homeAddress: string;
   status: EmploymentStatus;
 }
@@ -40,9 +41,27 @@ interface EmployeeFormValues {
   department: string;
   costCenter: string;
   officeId: string;
+  managerUserId: string;
   homeAddress: string;
+  houseFlatNumber: string;
+  buildingAndStreet: string;
+  areaOrLocality: string;
+  city: string;
+  state: string;
+  pinCode: string;
   status: EmploymentStatus;
 }
+
+type AddressField = 'houseFlatNumber' | 'buildingAndStreet' | 'areaOrLocality' | 'city' | 'state' | 'pinCode';
+
+const ADDRESS_FIELDS: { key: AddressField; label: string }[] = [
+  { key: 'houseFlatNumber', label: 'House/Flat number' },
+  { key: 'buildingAndStreet', label: 'Building and street' },
+  { key: 'areaOrLocality', label: 'Area or locality' },
+  { key: 'city', label: 'City' },
+  { key: 'state', label: 'State' },
+  { key: 'pinCode', label: 'PIN code' },
+];
 
 const INITIAL_FORM: EmployeeFormValues = {
   employeeId: '',
@@ -53,9 +72,159 @@ const INITIAL_FORM: EmployeeFormValues = {
   department: '',
   costCenter: '',
   officeId: '',
+  managerUserId: '',
   homeAddress: '',
+  houseFlatNumber: '',
+  buildingAndStreet: '',
+  areaOrLocality: '',
+  city: '',
+  state: '',
+  pinCode: '',
   status: 'Active',
 };
+
+function addressFields(address: string): Pick<EmployeeFormValues, AddressField> {
+  const parts = address.split(',').map((part) => part.trim());
+  if (parts.length === ADDRESS_FIELDS.length) {
+    return {
+      houseFlatNumber: parts[0],
+      buildingAndStreet: parts[1],
+      areaOrLocality: parts[2],
+      city: parts[3],
+      state: parts[4],
+      pinCode: parts[5],
+    };
+  }
+  return {
+    houseFlatNumber: '',
+    buildingAndStreet: address,
+    areaOrLocality: '',
+    city: '',
+    state: '',
+    pinCode: '',
+  };
+}
+
+function formatAddress(values: EmployeeFormValues): string {
+  return ADDRESS_FIELDS.map(({ key }) => values[key].trim()).filter(Boolean).join(', ');
+}
+
+function ManagerSelect({
+  managers,
+  loading,
+  error,
+  value,
+  fullWidth = false,
+  onChange,
+  onRetry,
+}: {
+  managers: CorporateUser[];
+  loading: boolean;
+  error: string | null;
+  value: string;
+  fullWidth?: boolean;
+  onChange: (managerUserId: string) => void;
+  onRetry: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const selectedManager = managers.find((manager) => manager.id === value);
+  const filteredManagers = managers.filter((manager) => {
+    const searchText = `${manager.fullName ?? ''} ${manager.email ?? ''}`.toLowerCase();
+    return searchText.includes(query.trim().toLowerCase());
+  });
+
+  const selectManager = (manager: CorporateUser) => {
+    onChange(manager.id);
+    setQuery('');
+    setOpen(false);
+  };
+
+  return (
+    <div className={`${styles.field} ${fullWidth ? styles.fieldFull : ''}`}>
+      <span>Assign Manager</span>
+      <div className={styles.managerPicker}>
+        <button
+          type="button"
+          className={styles.managerTrigger}
+          aria-label="Select Manager"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((isOpen) => !isOpen)}
+        >
+          <span>{selectedManager?.fullName || 'Select Manager'}</span>
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+        {open && (
+          <div className={styles.managerPopover}>
+            <label className={styles.managerSearch}>
+              <Search size={14} aria-hidden="true" />
+              <input
+                autoFocus
+                type="search"
+                aria-label="Search managers by name or email"
+                placeholder="Search name or email…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setOpen(false);
+                }}
+              />
+            </label>
+            {loading ? (
+              <p className={styles.managerMessage} role="status">Loading managers…</p>
+            ) : error ? (
+              <div className={styles.managerError} role="alert">
+                <span>Unable to load managers.</span>
+                <button type="button" onClick={onRetry}>Try again</button>
+              </div>
+            ) : (
+              <>
+                {managers.length === 0 ? (
+                  <p className={styles.managerMessage}>No active managers are available for this company.</p>
+                ) : filteredManagers.length === 0 ? (
+                  <p className={styles.managerMessage}>No managers match your search.</p>
+                ) : null}
+                {(managers.length === 0 || filteredManagers.length > 0) && (
+                  <div className={styles.managerOptions} role="listbox" aria-label="Available managers">
+                    {(!query.trim() || managers.length === 0) && (
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={!value}
+                        className={styles.managerOption}
+                        onClick={() => {
+                          onChange('');
+                          setOpen(false);
+                        }}
+                      >
+                        <strong>Unassigned</strong>
+                        <span>No manager assigned</span>
+                      </button>
+                    )}
+                    {filteredManagers.map((manager) => (
+                      <button
+                        key={manager.id}
+                        type="button"
+                        role="option"
+                        aria-selected={manager.id === value}
+                        className={styles.managerOption}
+                        onClick={() => selectManager(manager)}
+                      >
+                        <strong>{manager.fullName || manager.email || 'Manager'}</strong>
+                        <span>{manager.email || 'Email unavailable'}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function mapEmployee(employee: Employee): EmployeeRecord {
   return {
@@ -69,6 +238,7 @@ function mapEmployee(employee: Employee): EmployeeRecord {
     costCenter: employee.costCenter ?? '',
     officeId: employee.officeId,
     office: employee.office?.name ?? '',
+    managerUserId: employee.managerUserId ?? null,
     homeAddress: employee.locations?.find((location) => location.isDefault)?.addressText ?? employee.locations?.[0]?.addressText ?? '',
     status: employee.isActive ? 'Active' : 'Inactive',
   };
@@ -86,16 +256,57 @@ function EmployeeAvatar({ name }: { name: string }) {
   return <span className={styles.avatar} aria-hidden="true">{initials(name)}</span>;
 }
 
+function AddressFields({
+  values,
+  update,
+  required,
+}: {
+  values: EmployeeFormValues;
+  update: (field: AddressField, value: string) => void;
+  required: boolean;
+}) {
+  return ADDRESS_FIELDS.map(({ key, label }) => (
+    <label key={key} className={styles.field}>
+      <span>{label} {required && <b>*</b>}</span>
+      <input
+        required={required}
+        inputMode={key === 'pinCode' ? 'numeric' : undefined}
+        maxLength={key === 'pinCode' ? 6 : undefined}
+        pattern={key === 'pinCode' ? '[0-9]{6}' : undefined}
+        title={key === 'pinCode' ? 'Enter a 6-digit PIN code.' : undefined}
+        value={values[key]}
+        onChange={(event) => update(key, event.target.value)}
+      />
+    </label>
+  ));
+}
+
 function EmployeeEditor({
   employee,
   offices,
+  managers,
+  managerLoading,
+  managerLoadError,
+  canAssignManager,
+  managerAccess,
+  employeePortalFields,
   onClose,
   onSave,
+  onResetPassword,
+  onRetryManagers,
 }: {
   employee: EmployeeRecord | null;
   offices: Office[];
+  managers: CorporateUser[];
+  managerLoading: boolean;
+  managerLoadError: string | null;
+  canAssignManager: boolean;
+  managerAccess: boolean;
+  employeePortalFields: boolean;
   onClose: () => void;
-  onSave: (values: EmployeeFormValues) => Promise<boolean>;
+  onSave: (values: EmployeeFormValues, temporaryPassword?: string) => Promise<boolean>;
+  onResetPassword: (employee: EmployeeRecord) => Promise<boolean>;
+  onRetryManagers: () => void;
 }) {
   const [values, setValues] = useState<EmployeeFormValues>(() => employee ? {
     employeeId: employee.employeeId,
@@ -106,25 +317,143 @@ function EmployeeEditor({
     department: employee.department,
     costCenter: employee.costCenter,
     officeId: employee.officeId,
+    managerUserId: employee.managerUserId ?? '',
     homeAddress: employee.homeAddress,
+    ...addressFields(employee.homeAddress),
     status: employee.status,
   } : { ...INITIAL_FORM, officeId: offices[0]?.id ?? '' });
   const [saving, setSaving] = useState(false);
+  const [addressEdited, setAddressEdited] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
+  const [customPasswordEnabled, setCustomPasswordEnabled] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const update = <K extends keyof EmployeeFormValues,>(field: K, value: EmployeeFormValues[K]) => {
     setValues((current) => ({ ...current, [field]: value }));
+  };
+  const updateAddress = (field: AddressField, value: string) => {
+    setAddressEdited(true);
+    update(field, value);
+  };
+
+  const resetPassword = async () => {
+    if (!employee) return;
+    setResettingPassword(true);
+    try {
+      await onResetPassword(employee);
+    } finally {
+      setResettingPassword(false);
+    }
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!event.currentTarget.reportValidity()) return;
+    if (!employee && customPasswordEnabled) {
+      if (newPassword.length < 10 || newPassword.length > 100) {
+        setPasswordError('Use a password between 10 and 100 characters.');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setPasswordError('Passwords do not match.');
+        return;
+      }
+    }
+    setPasswordError(null);
     setSaving(true);
     try {
-      if (await onSave(values)) onClose();
+      const homeAddress = addressEdited ? formatAddress(values) : values.homeAddress;
+      if (await onSave({ ...values, homeAddress }, customPasswordEnabled ? newPassword : undefined)) onClose();
     } finally {
       setSaving(false);
     }
   };
+
+  const passwordSetup = !employee ? (
+    <fieldset className={`${styles.fieldset} ${styles.passwordSetup}`}>
+      <legend>Password Setup</legend>
+      <p className={`${styles.fieldFull} ${styles.passwordHint}`}>
+        A unique 10-character password will be generated and emailed automatically when the employee has no existing account.
+      </p>
+      <button
+        type="button"
+        className={styles.changePasswordButton}
+        aria-expanded={customPasswordEnabled}
+        onClick={() => {
+          const enabled = !customPasswordEnabled;
+          setCustomPasswordEnabled(enabled);
+          if (!enabled) {
+            setNewPassword('');
+            setConfirmPassword('');
+            setPasswordError(null);
+          }
+        }}
+        disabled={saving}
+      >
+        {customPasswordEnabled ? 'Use generated password' : 'Change Password'}
+      </button>
+      {customPasswordEnabled && (
+        <>
+          <div className={styles.field}>
+            <span>New Password <b>*</b></span>
+            <div className={styles.passwordInput}>
+              <input
+                required
+                minLength={10}
+                maxLength={100}
+                aria-label="New Password"
+                autoComplete="new-password"
+                type={showNewPassword ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(event) => {
+                  setNewPassword(event.target.value);
+                  setPasswordError(null);
+                }}
+              />
+              <button
+                type="button"
+                aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                onClick={() => setShowNewPassword((visible) => !visible)}
+              >
+                {showNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+            <small className={styles.passwordHint}>Use 10–100 characters.</small>
+          </div>
+          <div className={styles.field}>
+            <span>Confirm Password <b>*</b></span>
+            <div className={styles.passwordInput}>
+              <input
+                required
+                minLength={10}
+                maxLength={100}
+                aria-label="Confirm Password"
+                autoComplete="new-password"
+                type={showConfirmPassword ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value);
+                  setPasswordError(null);
+                }}
+              />
+              <button
+                type="button"
+                aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                onClick={() => setShowConfirmPassword((visible) => !visible)}
+              >
+                {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </div>
+          {passwordError && <p role="alert" className={`${styles.formError} ${styles.fieldFull}`}>{passwordError}</p>}
+        </>
+      )}
+    </fieldset>
+  ) : null;
 
   return (
     <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -132,57 +461,94 @@ function EmployeeEditor({
         <header className={styles.drawerHeader}>
           <div>
             <h2 id="employee-form-title">{employee ? 'Edit employee' : 'Add employee'}</h2>
-            <p>{employee ? 'Changes are saved to the tenant employee record.' : 'Create an employee record for this tenant.'}</p>
+            <p>{employee ? 'Changes are saved to the tenant employee record.' : 'Create an employee record. A temporary password will be emailed to the employee.'}</p>
           </div>
           <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close"><X size={18} /></button>
         </header>
         <form className={styles.editorForm} onSubmit={submit}>
           <div className={styles.drawerBody}>
-            <fieldset className={styles.fieldset}>
-              <legend>Employee information</legend>
-              <label className={styles.field}>
-                <span>Full name <b>*</b></span>
-                <input required value={values.fullName} onChange={(event) => update('fullName', event.target.value)} />
-              </label>
-              <label className={styles.field}>
-                <span>Employee ID <b>*</b></span>
-                <input required readOnly={Boolean(employee)} value={values.employeeId} onChange={(event) => update('employeeId', event.target.value)} />
-              </label>
-              <label className={styles.field}>
-                <span>Email <b>*</b></span>
-                <input required type="email" value={values.email} onChange={(event) => update('email', event.target.value)} />
-              </label>
-              <label className={styles.field}>
-                <span>Phone number <b>*</b></span>
-                <input required type="tel" value={values.phone} onChange={(event) => update('phone', event.target.value)} />
-              </label>
-              <label className={styles.field}>
-                <span>Gender <b>*</b></span>
-                <select required value={values.gender} onChange={(event) => update('gender', event.target.value as Employee['gender'])}>
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                  <option value="OTHER">Other</option>
-                </select>
-              </label>
-            </fieldset>
-            <fieldset className={styles.fieldset}>
-              <legend>Work information</legend>
-              <label className={styles.field}>
-                <span>Department</span>
-                <input value={values.department} onChange={(event) => update('department', event.target.value)} />
-              </label>
-              <label className={styles.field}>
-                <span>Cost center</span>
-                <input value={values.costCenter} onChange={(event) => update('costCenter', event.target.value)} />
-              </label>
-              <label className={styles.field}>
-                <span>Office <b>*</b></span>
-                <select required value={values.officeId} onChange={(event) => update('officeId', event.target.value)}>
-                  <option value="">Select an existing office</option>
-                  {offices.map((office) => <option key={office.id} value={office.id}>{office.name} ({office.code})</option>)}
-                </select>
-              </label>
-              {employee && (
+            {(managerAccess || employeePortalFields) && !employee ? (
+              <>
+                <fieldset className={styles.fieldset}>
+                  <legend>Employee information</legend>
+                  <label className={styles.field}>
+                    <span>Employee Name <b>*</b></span>
+                    <input required value={values.fullName} onChange={(event) => update('fullName', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Employee ID <b>*</b></span>
+                    <input required value={values.employeeId} onChange={(event) => update('employeeId', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Phone Number <b>*</b></span>
+                    <input required type="tel" value={values.phone} onChange={(event) => update('phone', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Email ID <b>*</b></span>
+                    <input required type="email" value={values.email} onChange={(event) => update('email', event.target.value)} />
+                  </label>
+                  <AddressFields values={values} update={updateAddress} required={!employee} />
+                  {canAssignManager && (
+                    <ManagerSelect
+                      managers={managers}
+                      loading={managerLoading}
+                      error={managerLoadError}
+                      value={values.managerUserId}
+                      fullWidth
+                      onChange={(managerUserId) => update('managerUserId', managerUserId)}
+                      onRetry={onRetryManagers}
+                    />
+                  )}
+                </fieldset>
+              {passwordSetup}
+              </>
+            ) : (
+              <>
+                <fieldset className={styles.fieldset}>
+                  <legend>Employee information</legend>
+                  <label className={styles.field}>
+                    <span>Full name <b>*</b></span>
+                    <input required value={values.fullName} onChange={(event) => update('fullName', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Employee ID <b>*</b></span>
+                    <input required readOnly={Boolean(employee)} value={values.employeeId} onChange={(event) => update('employeeId', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Email <b>*</b></span>
+                    <input required type="email" value={values.email} onChange={(event) => update('email', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Phone number <b>*</b></span>
+                    <input required type="tel" value={values.phone} onChange={(event) => update('phone', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Gender <b>*</b></span>
+                    <select required value={values.gender} onChange={(event) => update('gender', event.target.value as Employee['gender'])}>
+                      <option value="MALE">Male</option>
+                      <option value="FEMALE">Female</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </label>
+                </fieldset>
+                <fieldset className={styles.fieldset}>
+                  <legend>Work information</legend>
+                  <label className={styles.field}>
+                    <span>Department</span>
+                    <input value={values.department} onChange={(event) => update('department', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Cost center</span>
+                    <input value={values.costCenter} onChange={(event) => update('costCenter', event.target.value)} />
+                  </label>
+                  <label className={styles.field}>
+                    <span>Office <b>*</b></span>
+                    <select required value={values.officeId} onChange={(event) => update('officeId', event.target.value)}>
+                      <option value="">Select an existing office</option>
+                      {offices.map((office) => <option key={office.id} value={office.id}>{office.name} ({office.code})</option>)}
+                    </select>
+                  </label>
+                  {employee && (
                 <label className={styles.field}>
                   <span>Employment status</span>
                   <select value={values.status} onChange={(event) => update('status', event.target.value as EmploymentStatus)}>
@@ -191,20 +557,34 @@ function EmployeeEditor({
                   </select>
                 </label>
               )}
-              <label className={`${styles.field} ${styles.fieldFull}`}>
-                <span>Home address {!employee && <b>*</b>}</span>
-                <textarea
-                  required={!employee}
-                  placeholder="Enter full pickup / drop residential address"
-                  value={values.homeAddress}
-                  onChange={(event) => update('homeAddress', event.target.value)}
-                />
-              </label>
-            </fieldset>
+                  <AddressFields values={values} update={updateAddress} required={!employee} />
+                  {canAssignManager && (
+                    <ManagerSelect
+                      managers={managers}
+                      loading={managerLoading}
+                      error={managerLoadError}
+                      value={values.managerUserId}
+                      onChange={(managerUserId) => update('managerUserId', managerUserId)}
+                      onRetry={onRetryManagers}
+                    />
+                  )}
+                </fieldset>
+                {passwordSetup}
+              </>
+            )}
+            {employee && (
+              <fieldset className={styles.fieldset}>
+                <legend>Account access</legend>
+                <p className={styles.fieldFull}>Generate and email a new unique 10-digit temporary password to {employee.email}.</p>
+                <button type="button" className={styles.secondaryButton} disabled={resettingPassword} onClick={() => void resetPassword()}>
+                  {resettingPassword ? 'Sending…' : 'Reset password and email employee'}
+                </button>
+              </fieldset>
+            )}
           </div>
           <footer className={styles.drawerFooter}>
             <button type="button" className={styles.secondaryButton} onClick={onClose}>Cancel</button>
-            <button type="submit" className={styles.primaryButton} disabled={saving || offices.length === 0}>
+            <button type="submit" className={styles.primaryButton} disabled={saving || (!managerAccess && offices.length === 0)}>
               <Check size={15} /> {saving ? 'Saving…' : 'Save employee'}
             </button>
           </footer>
@@ -216,14 +596,10 @@ function EmployeeEditor({
 
 function EmployeeDetails({
   employee,
-  canWrite,
   onClose,
-  onEdit,
 }: {
   employee: EmployeeRecord;
-  canWrite: boolean;
   onClose: () => void;
-  onEdit: () => void;
 }) {
   return (
     <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -245,25 +621,25 @@ function EmployeeDetails({
             <div className={styles.detailItem}><span>Phone</span><a href={`tel:${employee.phone.replace(/[^\d+]/g, '')}`}><Phone size={15} />{employee.phone || 'Not provided'}</a></div>
           </section>
           <section className={styles.detailSection}>
-            <h3>Work information</h3>
-            <div className={styles.detailItem}><span>Department</span><strong>{employee.department || 'Not provided'}</strong></div>
-            <div className={styles.detailItem}><span>Cost center</span><strong>{employee.costCenter || 'Not provided'}</strong></div>
-            <div className={styles.detailItem}><span>Office</span><strong><Building2 size={15} />{employee.office || 'Not assigned'}</strong></div>
-            <div className={styles.detailItem}><span>Home address</span><strong>{employee.homeAddress || 'Not provided'}</strong></div>
+            <h3>Address</h3>
+            <div className={styles.detailItem}><span>Address</span><strong>{employee.homeAddress || 'Not provided'}</strong></div>
           </section>
         </div>
         <footer className={styles.drawerFooter}>
           <button type="button" className={styles.secondaryButton} onClick={onClose}>Close</button>
-          {canWrite && (
-            <button type="button" className={styles.primaryButton} onClick={onEdit}><Pencil size={14} /> Edit employee</button>
-          )}
         </footer>
       </section>
     </div>
   );
 }
 
-export default function EmployeeDirectory() {
+export default function EmployeeDirectory({
+  managerAccess = false,
+  employeePortalFields = false,
+}: {
+  managerAccess?: boolean;
+  employeePortalFields?: boolean;
+}) {
   const { tenantId, status: sessionStatus, offices, can } = useSession();
   const searchParams = useSearchParams();
   const initialSearchParam = searchParams.get('search') ?? '';
@@ -277,6 +653,11 @@ export default function EmployeeDirectory() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [managers, setManagers] = useState<CorporateUser[]>([]);
+  const [managerLoading, setManagerLoading] = useState(false);
+  const [managerLoadError, setManagerLoadError] = useState<string | null>(null);
+  const [managerRefreshKey, setManagerRefreshKey] = useState(0);
+  const [managerAssignmentSavingId, setManagerAssignmentSavingId] = useState<string | null>(null);
   const [drawerMode, setDrawerMode] = useState<DrawerMode>(null);
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeRecord | null>(null);
   const [statusTarget, setStatusTarget] = useState<EmployeeRecord | null>(null);
@@ -287,6 +668,7 @@ export default function EmployeeDirectory() {
   const requestSequence = useRef(0);
   const pageRef = useRef(1);
   const canWrite = can('employees:write');
+  const canAssignManager = !managerAccess && can('users:invite');
 
   useEffect(() => {
     const paramSearch = searchParams.get('search');
@@ -294,6 +676,36 @@ export default function EmployeeDirectory() {
       setSearch(paramSearch);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!tenantId || !canAssignManager) {
+      setManagers([]);
+      setManagerLoading(false);
+      setManagerLoadError(null);
+      return;
+    }
+
+    let active = true;
+    setManagers([]);
+    setManagerLoading(true);
+    setManagerLoadError(null);
+    usersApi.list(tenantId)
+      .then((users) => {
+        if (active) setManagers(users.filter((user) => user.role === 'CORPORATE_MANAGER' && user.status === 'ACTIVE'));
+      })
+      .catch((requestError) => {
+        if (active) {
+          setManagerLoadError(requestError instanceof Error ? requestError.message : 'Unable to load manager accounts.');
+        }
+      })
+      .finally(() => {
+        if (active) setManagerLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [canAssignManager, managerRefreshKey, tenantId]);
 
   const loadEmployees = useCallback(async () => {
     const requestId = ++requestSequence.current;
@@ -382,12 +794,13 @@ export default function EmployeeDirectory() {
     window.setTimeout(() => setToast(''), 3200);
   };
 
-  const saveEmployee = async (values: EmployeeFormValues): Promise<boolean> => {
+  const saveEmployee = async (values: EmployeeFormValues, temporaryPassword?: string): Promise<boolean> => {
     if (!tenantId) {
       notify('A corporate tenant could not be identified.');
       return false;
     }
     try {
+      let successMessage: string;
       if (selectedEmployee) {
         const trimmedAddress = values.homeAddress.trim();
         const originalAddress = selectedEmployee.homeAddress.trim();
@@ -400,32 +813,76 @@ export default function EmployeeDirectory() {
           costCenter: values.costCenter.trim(),
           officeId: values.officeId,
           isActive: values.status === 'Active',
+          ...(canAssignManager ? { managerUserId: values.managerUserId || null } : {}),
         };
         if (trimmedAddress && trimmedAddress !== originalAddress) {
           updatePayload.homeAddress = trimmedAddress;
         }
         await employeeApi.update(tenantId, selectedEmployee.id, updatePayload);
+        successMessage = 'Employee updated.';
       } else {
-        await employeeApi.create(tenantId, {
+        const created = await employeeApi.create(tenantId, {
           employeeCode: values.employeeId.trim(),
           fullName: values.fullName.trim(),
           email: values.email.trim(),
           phoneNumber: values.phone.trim(),
-          gender: values.gender,
-          department: values.department.trim() || undefined,
-          costCenter: values.costCenter.trim() || undefined,
-          officeId: values.officeId,
           homeAddress: values.homeAddress.trim(),
+          ...(temporaryPassword !== undefined ? { temporaryPassword } : {}),
+          ...(managerAccess ? {} : {
+            gender: values.gender,
+            department: values.department.trim() || undefined,
+            costCenter: values.costCenter.trim() || undefined,
+            officeId: values.officeId,
+            ...(canAssignManager && values.managerUserId ? { managerUserId: values.managerUserId } : {}),
+          }),
         });
+        const credentialMessages = {
+          SENT: 'Employee created. A unique temporary password was emailed.',
+          DELIVERY_FAILED: 'Employee created, but the password email failed. Check email delivery and reset the password.',
+          EXISTING_ACCOUNT: 'Employee linked to an existing account; its password was not changed. Use Reset password if needed.',
+          UNAVAILABLE: 'Employee created, but a login account could not be provisioned. Check the phone number and account status.',
+        } as const;
+        successMessage = credentialMessages[created.credentialsEmailStatus];
       }
       await loadEmployees();
-      notify(selectedEmployee ? 'Employee updated.' : 'Employee created.');
+      notify(successMessage);
       setDrawerMode(null);
       setSelectedEmployee(null);
       return true;
     } catch (requestError) {
       notify(requestError instanceof Error ? requestError.message : 'Unable to save employee.');
       return false;
+    }
+  };
+
+  const resetEmployeePassword = async (employee: EmployeeRecord): Promise<boolean> => {
+    if (!tenantId) {
+      notify('A corporate tenant could not be identified.');
+      return false;
+    }
+    try {
+      await employeeApi.resetPassword(tenantId, employee.id);
+      notify(`A new temporary password was emailed to ${employee.email}.`);
+      return true;
+    } catch (requestError) {
+      notify(requestError instanceof Error ? requestError.message : 'Unable to reset employee password.');
+      return false;
+    }
+  };
+
+  const assignManager = async (employee: EmployeeRecord, managerUserId: string) => {
+    if (!tenantId || !canAssignManager) return;
+    setManagerAssignmentSavingId(employee.id);
+    try {
+      await employeeApi.update(tenantId, employee.id, { managerUserId: managerUserId || null });
+      setEmployees((current) => current.map((item) =>
+        item.id === employee.id ? { ...item, managerUserId: managerUserId || null } : item,
+      ));
+      notify(managerUserId ? 'Manager assigned to employee.' : 'Manager assignment removed.');
+    } catch (requestError) {
+      notify(requestError instanceof Error ? requestError.message : 'Unable to assign manager.');
+    } finally {
+      setManagerAssignmentSavingId(null);
     }
   };
 
@@ -467,16 +924,13 @@ export default function EmployeeDirectory() {
   };
 
   const exportCsv = () => {
-    const headings = ['Employee ID', 'Full Name', 'Email', 'Phone Number', 'Department', 'Cost Center', 'Office', 'Status'];
+    const headings = ['Employee Name', 'Employee ID', 'Phone Number', 'Email ID', 'Address'];
     const rows = employees.map((employee) => [
-      employee.employeeId,
       employee.fullName,
-      employee.email,
+      employee.employeeId,
       employee.phone,
-      employee.department,
-      employee.costCenter,
-      employee.office,
-      employee.status,
+      employee.email,
+      employee.homeAddress,
     ]);
     const content = [headings, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
@@ -507,88 +961,93 @@ export default function EmployeeDirectory() {
     <main className={styles.page}>
       <div className={styles.heading}>
         <div>
-          <div className={styles.eyebrow}>PEOPLE MANAGEMENT <span> / </span> DIRECTORY</div>
-          <h1>Employee Directory</h1>
-          <p>Tenant employees loaded from the Corporate API.</p>
+          <div className={styles.eyebrow}>MANAGER ACCESS <span> / </span> EMPLOYEES</div>
+          <h1>Employees</h1>
+          <p>Employees associated with your authorized scope.</p>
         </div>
         <div className={styles.headerActions}>
-          <button type="button" className={styles.secondaryButton} onClick={exportCsv} disabled={loading || employees.length === 0}>
-            <Download size={15} /> Export CSV
-          </button>
+          {!managerAccess && (
+            <button type="button" className={styles.secondaryButton} onClick={exportCsv} disabled={loading || employees.length === 0}>
+              <Download size={15} /> Export CSV
+            </button>
+          )}
           {canWrite && (
-            <button type="button" className={styles.primaryButton} onClick={() => openEditor(null)} disabled={offices.length === 0}>
+            <button type="button" className={styles.primaryButton} onClick={() => openEditor(null)} disabled={!managerAccess && offices.length === 0}>
               <Plus size={16} /> Add employee
             </button>
           )}
         </div>
       </div>
 
-      {canWrite && offices.length === 0 && !loading && (
+      {!managerAccess && canWrite && offices.length === 0 && !loading && (
         <p role="status" className={styles.dataNotice}>Register an office before adding employees. Existing records remain available below.</p>
       )}
+      {canAssignManager && managerLoadError && (
+        <p role="alert" className={styles.dataNotice}>Manager assignment is unavailable: {managerLoadError}</p>
+      )}
 
-      <section className={styles.metrics} aria-label="Employee summary">
-        <article className={styles.metric}><span className={styles.metricIcon}><Users size={17} /></span><div><span className={styles.metricLabel}>Matching employees</span><strong>{total}</strong></div></article>
-        <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGreen}`}><Check size={17} /></span><div><span className={styles.metricLabel}>Active loaded</span><strong>{activeCount}</strong></div></article>
-        <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGray}`}><Users size={17} /></span><div><span className={styles.metricLabel}>Inactive loaded</span><strong>{inactiveCount}</strong></div></article>
-      </section>
+      {!managerAccess && (
+        <section className={styles.metrics} aria-label="Employee summary">
+          <article className={styles.metric}><span className={styles.metricIcon}><Users size={17} /></span><div><span className={styles.metricLabel}>Matching employees</span><strong>{total}</strong></div></article>
+          <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGreen}`}><Check size={17} /></span><div><span className={styles.metricLabel}>Active loaded</span><strong>{activeCount}</strong></div></article>
+          <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGray}`}><Users size={17} /></span><div><span className={styles.metricLabel}>Inactive loaded</span><strong>{inactiveCount}</strong></div></article>
+        </section>
+      )}
 
       <section className={styles.directory} aria-label="Employee records">
-        <div className={styles.toolbar}>
-          <label className={styles.searchBox}>
-            <Search size={16} />
-            <input aria-label="Search employees" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, ID, email or phone…" />
-          </label>
-          <label className={styles.filterSelect}>
-            <span className={styles.srOnly}>Office</span>
-            <select value={officeId} onChange={(event) => setOfficeId(event.target.value)}>
-              <option value="">All offices</option>
-              {offices.map((office) => <option key={office.id} value={office.id}>{office.name}</option>)}
-            </select>
-          </label>
-          <label className={styles.filterSelect}>
-            <span className={styles.srOnly}>Employment status</span>
-            <select value={employmentStatus} onChange={(event) => setEmploymentStatus(event.target.value)}>
-              <option value="">All statuses</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-          </label>
-          {filtersActive && <button type="button" className={styles.clearFilters} onClick={clearFilters}><FilterX size={14} /> Clear filters</button>}
-        </div>
+        {!managerAccess && (
+          <div className={styles.toolbar}>
+            <label className={styles.searchBox}>
+              <Search size={16} />
+              <input aria-label="Search employees" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, ID, email or phone…" />
+            </label>
+            {filtersActive && <button type="button" className={styles.clearFilters} onClick={clearFilters}><FilterX size={14} /> Clear filters</button>}
+          </div>
+        )}
 
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead><tr><th>Employee ID</th><th>Employee</th><th>Department</th><th>Office</th><th>Contact</th><th>Status</th><th><span className={styles.srOnly}>Actions</span></th></tr></thead>
+            <thead><tr><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Address</th>{canAssignManager && <th>Manager</th>}{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
             <tbody>
-              {loading && <TableSkeletonRows columns={7} rows={8} />}
+              {loading && <TableSkeletonRows columns={managerAccess ? 5 : canAssignManager ? 7 : 6} rows={8} />}
               {!loading && loadError && (
-                <tr><td className={styles.emptyState} colSpan={7}>
+                <tr><td className={styles.emptyState} colSpan={managerAccess ? 5 : canAssignManager ? 7 : 6}>
                   <strong>Unable to load employees</strong><span>{loadError}</span>
                   <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Try again</button>
                 </td></tr>
               )}
               {!loading && !loadError && employees.length === 0 && (
-                <tr><td className={styles.emptyState} colSpan={7}>
-                  <Users size={22} /><strong>No employees found</strong>
-                  <span>{filtersActive ? 'Try adjusting the filters.' : 'This tenant has no employee records yet.'}</span>
-                  {filtersActive && <button type="button" onClick={clearFilters}>Clear filters</button>}
+                <tr><td className={styles.emptyState} colSpan={managerAccess ? 5 : canAssignManager ? 7 : 6}>
+                  {!managerAccess && <Users size={22} />}<strong>No employees found</strong>
+                  {!managerAccess && <span>{filtersActive ? 'Try adjusting the filters.' : 'This tenant has no employee records yet.'}</span>}
+                  {!managerAccess && filtersActive && <button type="button" onClick={clearFilters}>Clear filters</button>}
                 </td></tr>
               )}
               {!loading && !loadError && employees.map((employee) => (
                 <tr key={employee.id}>
+                  <td><div className={styles.employeeCell}><EmployeeAvatar name={employee.fullName} /><div className={styles.employeeIdentity}><strong>{employee.fullName}</strong></div></div></td>
                   <td className={styles.employeeCode}>{employee.employeeId}</td>
-                  <td><div className={styles.employeeCell}><EmployeeAvatar name={employee.fullName} /><div className={styles.employeeIdentity}><strong>{employee.fullName}</strong><span>{employee.email}</span></div></div></td>
-                  <td>{employee.department || 'Not provided'}</td>
-                  <td><span className={styles.officeCell}><Building2 size={14} />{employee.office || 'Not assigned'}</span></td>
                   <td><a className={styles.phoneLink} href={`tel:${employee.phone.replace(/[^\d+]/g, '')}`}>{employee.phone}</a></td>
-                  <td><span className={`${styles.status} ${employee.status === 'Active' ? styles.statusActive : styles.statusInactive}`}><i />{employee.status}</span></td>
-                  <td><div className={styles.rowActions}>
+                  <td>{employee.email || 'Not provided'}</td>
+                  <td>{employee.homeAddress || 'Not provided'}</td>
+                  {canAssignManager && <td>
+                    <select
+                      aria-label={`Assign manager to ${employee.fullName}`}
+                      value={employee.managerUserId ?? ''}
+                      disabled={managerAssignmentSavingId === employee.id || Boolean(managerLoadError)}
+                      onChange={(event) => void assignManager(employee, event.target.value)}
+                    >
+                      <option value="">Unassigned</option>
+                      {managers.map((manager) => (
+                        <option key={manager.id} value={manager.id}>
+                          {manager.fullName || manager.email || manager.phone || 'Manager'}
+                        </option>
+                      ))}
+                    </select>
+                  </td>}
+                  {!managerAccess && <td><div className={styles.rowActions}>
                     <button type="button" className={styles.actionButton} aria-label={`View ${employee.fullName}`} title="View details" onClick={() => { setSelectedEmployee(employee); setDrawerMode('view'); }}><Search size={15} /></button>
-                    {canWrite && <button type="button" className={styles.actionButton} aria-label={`Edit ${employee.fullName}`} title="Edit employee" onClick={() => openEditor(employee)}><Pencil size={14} /></button>}
-                    {canWrite && <button type="button" className={styles.actionButton} style={{ width: 'auto', padding: '0 8px', fontSize: 11 }} onClick={() => setStatusTarget(employee)}>{employee.status === 'Active' ? 'Deactivate' : 'Activate'}</button>}
-                    {canWrite && <button type="button" className={styles.actionButton} aria-label={`Delete ${employee.fullName}`} title="Delete employee" style={{ color: 'var(--color-danger)' }} onClick={() => setDeleteTarget(employee)}><Trash2 size={14} /></button>}
-                  </div></td>
+                  </div></td>}
                 </tr>
               ))}
             </tbody>
@@ -607,23 +1066,29 @@ export default function EmployeeDirectory() {
         )}
       </section>
 
-      <p className={styles.dataNotice}><span /> This page reads and writes employee records through the authenticated tenant API.</p>
+      {!managerAccess && <p className={styles.dataNotice}><span /> This page reads and writes employee records through the authenticated tenant API.</p>}
       {toast && <div className={styles.toast} role="status">{toast}</div>}
 
       {(drawerMode === 'add' || drawerMode === 'edit') && (
         <EmployeeEditor
           employee={drawerMode === 'edit' ? selectedEmployee : null}
           offices={offices}
+          managers={managers}
+          managerLoading={managerLoading}
+          managerLoadError={managerLoadError}
+          canAssignManager={canAssignManager}
+          managerAccess={managerAccess}
+          employeePortalFields={employeePortalFields}
+          onResetPassword={resetEmployeePassword}
           onClose={() => { setDrawerMode(null); setSelectedEmployee(null); }}
           onSave={saveEmployee}
+          onRetryManagers={() => setManagerRefreshKey((key) => key + 1)}
         />
       )}
-      {drawerMode === 'view' && selectedEmployee && (
+      {!managerAccess && drawerMode === 'view' && selectedEmployee && (
         <EmployeeDetails
           employee={selectedEmployee}
-          canWrite={canWrite}
           onClose={() => { setDrawerMode(null); setSelectedEmployee(null); }}
-          onEdit={() => openEditor(selectedEmployee)}
         />
       )}
       {statusTarget && (

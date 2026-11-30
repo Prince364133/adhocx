@@ -7,7 +7,7 @@ import EmployeeDirectory from './EmployeeDirectory';
 export default function EmployeeDirectoryPage() {
   return (
     <Suspense fallback={<PageLoadingSkeleton variant="table" />}>
-      <EmployeeDirectory />
+      <EmployeeDirectory employeePortalFields />
     </Suspense>
   );
 }

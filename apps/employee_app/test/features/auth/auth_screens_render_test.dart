@@ -15,6 +15,8 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   @override
   Future<EmployeeUser?> getCurrentUser() async => null;
   @override
+  Future<void> changePassword({required String password}) async {}
+  @override
   Future<void> signOut() async {}
   @override
   Future<void> deleteAccount() async {}

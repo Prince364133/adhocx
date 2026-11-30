@@ -226,7 +226,7 @@ export class FakeDb {
     def('corporateDepartment', { uniques: [['tenantId', 'code']] });
     def('corporateCostCenter', { uniques: [['tenantId', 'code']] });
     def('corporateTenantPolicy', { uniques: [['tenantId', 'version']] });
-    def('corporateShiftTemplate', { uniques: [['tenantId', 'officeId', 'name']] });
+    def('corporateShiftTemplate', { uniques: [['tenantId', 'name']] });
     def('corporateHoliday');
     def('corporateRoster', { defaults: () => ({ version: 1 }) });
     def('corporateRosterEntry', { uniques: [['rosterId', 'idempotencyHash']] });

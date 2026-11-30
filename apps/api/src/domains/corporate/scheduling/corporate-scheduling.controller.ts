@@ -1,15 +1,17 @@
-import { BadRequestException, Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@adhocx/contracts';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../../common/guards/auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
-import { CorporateAccessGuard } from '../../../common/guards/corporate-access.guard';
+import { CorporateAccessGuard, resolveScopedTenantId } from '../../../common/guards/corporate-access.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CorporateTenantScoped } from '../../../common/decorators/corporate-resource.decorator';
 import {
   CorporateShiftTemplateService,
   CreateHolidayInput,
   CreateShiftTemplateInput,
+  UpdateShiftTemplateInput,
 } from './corporate-shift-template.service';
 import { CorporateAutoPlannerService } from './corporate-auto-planner.service';
 
@@ -30,19 +32,74 @@ export class CorporateSchedulingController {
   ) {}
 
   @Get('shift-templates')
-  @Roles(UserRole.ADMIN, UserRole.OPS)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
   @CorporateTenantScoped()
-  @ApiOperation({ summary: 'List shift templates of a tenant (optionally one office)' })
-  public async listShiftTemplates(@Query('tenantId') tenantId: string, @Query('officeId') officeId?: string, @Req() req?: any) {
-    return this.shifts.listShiftTemplates(requireTenant(tenantId), officeId, scopeOf(req));
+  @ApiOperation({ summary: 'List tenant-wide shift templates' })
+  public async listShiftTemplates(@Query('tenantId') tenantId: string, @Req() req: any) {
+    return this.shifts.listShiftTemplates(requireTenant(tenantId), req.user?.id, req.user?.role);
   }
 
   @Post('shift-templates')
-  @Roles(UserRole.ADMIN, UserRole.OPS)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
   @CorporateTenantScoped()
   @ApiOperation({ summary: 'Create a shift template (login/logout HH:mm, ISO weekdays; overnight derived from the times)' })
   public async createShiftTemplate(@Body() body: CreateShiftTemplateInput & { tenantId: string }, @Req() req: any) {
-    return this.shifts.createShiftTemplate(requireTenant(body?.tenantId), body, req.user?.id, scopeOf(req));
+    return this.shifts.createShiftTemplate(requireTenant(body?.tenantId), body, req.user?.id, req.user?.role);
+  }
+
+  @Patch('shift-templates/:shiftId')
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
+  @CorporateTenantScoped()
+  @ApiOperation({ summary: 'Update a recurring shift template and employee assignments' })
+  public async updateShiftTemplate(
+    @Param('shiftId') shiftId: string,
+    @Body() body: UpdateShiftTemplateInput & { tenantId: string },
+    @Req() req: any,
+  ) {
+    return this.shifts.updateShiftTemplate(
+      requireTenant(body?.tenantId),
+      shiftId,
+      body,
+      req.user?.id,
+      req.user?.role,
+    );
+  }
+
+  @Post('shift-templates/:shiftId/import')
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
+  @CorporateTenantScoped()
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        tenantId: { type: 'string' },
+      },
+      required: ['file', 'tenantId'],
+    },
+  })
+  @ApiOperation({ summary: 'Validate and assign existing employees from a CSV or XLSX file' })
+  public async importShiftEmployees(
+    @Param('shiftId') shiftId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Body('tenantId') tenantIdFromBody: string,
+    @Query('tenantId') tenantIdFromQuery: string,
+    @Req() req: any,
+  ) {
+    const tenantId = resolveScopedTenantId(req, tenantIdFromBody, tenantIdFromQuery);
+    if (!tenantId) throw new BadRequestException('tenantId is required');
+    if (!file?.buffer) {
+      throw new BadRequestException('Employee file is required as multipart/form-data field "file"');
+    }
+    return this.shifts.importShiftEmployees(
+      tenantId,
+      shiftId,
+      file,
+      req.user?.id,
+      req.user?.role,
+    );
   }
 
   @Get('holidays')

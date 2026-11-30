@@ -5,14 +5,14 @@ import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
+import 'package:adhocx_employee/models/auth_state.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
 
-/// Screen: Enter Indian Mobile Number (+91) for Corporate Commuter Authentication.
-/// Email and Google auth completely removed as per SMS phone authentication mandate.
+/// Screen for employee phone OTP or issued email/password authentication.
 ///
 /// Number entry uses the platform phone keyboard and remains editable at the
 /// cursor, including selection and paste.
@@ -25,12 +25,17 @@ class MobileNumberScreen extends StatefulWidget {
 
 class _MobileNumberScreenState extends State<MobileNumberScreen> {
   final TextEditingController _inputController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
+  bool _usePasswordLogin = false;
 
   @override
   void initState() {
     super.initState();
     _inputController.addListener(_rebuild);
+    _emailController.addListener(_rebuild);
+    _passwordController.addListener(_rebuild);
     _inputFocus.addListener(_rebuild);
   }
 
@@ -41,6 +46,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   @override
   void dispose() {
     _inputController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
     _inputFocus.dispose();
     super.dispose();
   }
@@ -73,6 +80,28 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     }
   }
 
+  Future<void> _handlePasswordLogin() async {
+    final authProvider = context.read<EmployeeAuthProvider>();
+    if (authProvider.isLoading) return;
+    final email = _emailController.text.trim();
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid email address.')),
+      );
+      return;
+    }
+
+    final result = await authProvider.loginWithPassword(
+      identifier: email,
+      password: _passwordController.text,
+    );
+    if (mounted && result == AuthStatus.authenticated) {
+      context.go(authProvider.currentUser?.mustChangePassword == true
+          ? AppRoutes.temporaryPasswordSetup
+          : AppRoutes.employeeVerified);
+    }
+  }
+
   void _handleBack() {
     if (context.canPop()) {
       context.pop();
@@ -85,7 +114,10 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final authProvider = context.watch<EmployeeAuthProvider>();
-    final isReady = _inputController.text.length == 10;
+    final isReady = _usePasswordLogin
+        ? _emailController.text.trim().isNotEmpty &&
+            _passwordController.text.isNotEmpty
+        : _inputController.text.length == 10;
 
     return Scaffold(
       backgroundColor: p.background,
@@ -120,16 +152,23 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           ),
                           const SizedBox(height: AppSpacing.md),
                           Text(
-                            'Enter Mobile Number',
+                            _usePasswordLogin
+                                ? 'Sign in with email'
+                                : 'Enter Mobile Number',
                             style: AppTypography.h2(color: p.textPrimary),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(
-                            "We'll send a 6-digit SMS OTP to verify your Indian mobile number via MSG91.",
+                            _usePasswordLogin
+                                ? 'Use the email address and temporary password sent by your manager.'
+                                : "We'll send a 6-digit SMS OTP to verify your Indian mobile number via MSG91.",
                             style: AppTypography.body(color: p.textSecondary),
                           ),
                           const SizedBox(height: AppSpacing.xxl),
-                          _buildPhoneField(p),
+                          if (_usePasswordLogin) ...[
+                            _buildEmailPasswordFields(),
+                          ] else
+                            _buildPhoneField(p),
                           if (authProvider.errorMessage != null) ...[
                             const SizedBox(height: AppSpacing.md),
                             Row(
@@ -147,6 +186,15 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               ],
                             ),
                           ],
+                          TextButton(
+                            onPressed: () => setState(() {
+                              _usePasswordLogin = !_usePasswordLogin;
+                              authProvider.clearError();
+                            }),
+                            child: Text(_usePasswordLogin
+                                ? 'Use SMS OTP instead'
+                                : 'Sign in with email and password'),
+                          ),
                         ],
                       ),
                     ),
@@ -168,9 +216,13 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                     AppSpacing.lg,
                   ),
                   child: EmployeePrimaryButton(
-                    label: 'Send SMS OTP',
+                    label: _usePasswordLogin ? 'Sign in' : 'Send SMS OTP',
                     isLoading: authProvider.isLoading,
-                    onPressed: isReady ? _handleSendOtp : null,
+                    onPressed: isReady
+                        ? (_usePasswordLogin
+                            ? _handlePasswordLogin
+                            : _handleSendOtp)
+                        : null,
                   ),
                 ),
               ),
@@ -178,6 +230,33 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildEmailPasswordFields() {
+    return Column(
+      children: [
+        TextField(
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            labelText: 'Email address',
+            hintText: 'name@example.com',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        TextField(
+          controller: _passwordController,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(labelText: 'Password'),
+          onSubmitted: (_) => _handlePasswordLogin(),
+        ),
+      ],
     );
   }
 

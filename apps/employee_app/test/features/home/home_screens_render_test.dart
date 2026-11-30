@@ -27,6 +27,8 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   @override
   Future<EmployeeUser?> getCurrentUser() async => null;
   @override
+  Future<void> changePassword({required String password}) async {}
+  @override
   Future<void> signOut() async {}
   @override
   Future<void> deleteAccount() async {}
@@ -115,7 +117,8 @@ Widget _app(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => EmployeeAuthProvider(repository: _FakeAuthRepository()),
+          create: (_) =>
+              EmployeeAuthProvider(repository: _FakeAuthRepository()),
         ),
         ChangeNotifierProvider(
           create: (_) => EmployeeFeatureProvider(),

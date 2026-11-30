@@ -115,6 +115,30 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
   }
 
   @override
+  Future<void> changePassword({required String password}) async {
+    try {
+      final response = await _client.post('/auth/password', body: {
+        'password': password,
+      });
+      final payload = response['data'] ?? response;
+      final accessToken = payload['accessToken'] as String?;
+      final refreshToken = payload['refreshToken'] as String?;
+      if (accessToken != null) {
+        await _client.saveTokens(
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+        );
+      }
+      if (_cachedUser != null) {
+        _cachedUser = _cachedUser!.copyWith(mustChangePassword: false);
+        await _client.saveCachedUser(_cachedUser!.toJson());
+      }
+    } on ApiException catch (e) {
+      throw Exception(e.message);
+    }
+  }
+
+  @override
   Future<EmployeeUser> authenticateWithSso(String companyEmail) async {
     final email = companyEmail.trim().toLowerCase();
     if (!email.contains('@') || !email.contains('.')) {
@@ -186,6 +210,8 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
     try {
       final res = await _client.get('/corporate/me');
       final data = (res['data'] ?? res) as Map<String, dynamic>;
+      final authRes = await _client.get('/auth/me');
+      final authData = (authRes['data'] ?? authRes) as Map<String, dynamic>;
 
       final user = EmployeeUser(
         id: data['employeeId']?.toString() ??
@@ -210,6 +236,9 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
             fallbackUser?['phone']?.toString() ??
             '',
         isTransportEligible: true,
+        mustChangePassword: authData['mustChangePassword'] as bool? ??
+            fallbackUser?['mustChangePassword'] as bool? ??
+            false,
         createdAt: DateTime.now(),
       );
 
@@ -244,6 +273,8 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
           email: fallbackUser['email']?.toString() ?? '',
           phone: fallbackUser['phone']?.toString() ?? '',
           isTransportEligible: true,
+          mustChangePassword:
+              fallbackUser['mustChangePassword'] as bool? ?? false,
           createdAt: DateTime.now(),
         );
         _cachedUser = user;

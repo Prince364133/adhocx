@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { UserRole } from '@adhocx/contracts';
+import * as XLSX from '@e965/xlsx';
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../../modules/audit/audit.service';
 import { isValidShiftDate, isValidShiftTime } from '../replanning/cutoff-policy';
 import { isOvernightShift } from './shift-calendar';
 
 export interface CreateShiftTemplateInput {
-  officeId: string;
   name: string;
   loginTime: string;
   logoutTime: string;
@@ -13,6 +14,17 @@ export interface CreateShiftTemplateInput {
   weekdays?: number[];
   /** Derived from the times when omitted; must agree with them when given. */
   isOvernight?: boolean;
+  employeeIds?: string[];
+}
+
+export interface UpdateShiftTemplateInput {
+  name?: string;
+  loginTime?: string;
+  logoutTime?: string;
+  weekdays?: number[];
+  isOvernight?: boolean;
+  employeeIds?: string[];
+  isActive?: boolean;
 }
 
 export interface CreateHolidayInput {
@@ -22,7 +34,24 @@ export interface CreateHolidayInput {
   name: string;
 }
 
-/** Shift templates (CP-ROS-01) and holidays. Office-scoped callers only see / write their offices. */
+export interface ShiftAssignmentImportIssue {
+  row: number;
+  employeeId?: string;
+  email?: string;
+  errors: string[];
+}
+
+export interface ShiftAssignmentImportResult {
+  shiftId: string;
+  totalRows: number;
+  processedCount: number;
+  addedCount: number;
+  addedEmployeeIds: string[];
+  duplicateRows: ShiftAssignmentImportIssue[];
+  invalidRows: ShiftAssignmentImportIssue[];
+}
+
+/** Shift templates are tenant- and manager-scoped; holidays retain office-scoped access. */
 @Injectable()
 export class CorporateShiftTemplateService {
   constructor(
@@ -30,7 +59,12 @@ export class CorporateShiftTemplateService {
     private readonly audit: AuditService,
   ) {}
 
-  async createShiftTemplate(tenantId: string, input: CreateShiftTemplateInput, actorUserId?: string, officeScope?: string[] | null) {
+  async createShiftTemplate(
+    tenantId: string,
+    input: CreateShiftTemplateInput,
+    actorUserId?: string,
+    actorRole?: UserRole,
+  ) {
     const name = String(input?.name ?? '').trim();
     if (name.length < 1 || name.length > 64) throw new BadRequestException('name must be 1-64 characters');
     if (!isValidShiftTime(input?.loginTime) || !isValidShiftTime(input?.logoutTime)) {
@@ -47,17 +81,22 @@ export class CorporateShiftTemplateService {
         `isOvernight=${input.isOvernight} contradicts ${input.loginTime} -> ${input.logoutTime} (overnight iff logout <= login)`,
       );
     }
-    await this.assertOffice(tenantId, input.officeId, officeScope);
+    const employeeIds = [...new Set(input.employeeIds ?? [])];
+    await this.validateEmployees(tenantId, employeeIds, actorUserId, actorRole);
+    if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
+      throw new ForbiddenException('Manager identity is required to create a shift template');
+    }
 
     try {
       const template = await this.db.corporateShiftTemplate.create({
         data: {
           tenantId,
-          officeId: input.officeId,
+          managerUserId: actorRole === UserRole.CORPORATE_MANAGER ? actorUserId : null,
           name,
           loginTime: input.loginTime,
           logoutTime: input.logoutTime,
           weekdays,
+          employeeIds,
           isOvernight: overnight,
         },
       });
@@ -66,20 +105,281 @@ export class CorporateShiftTemplateService {
         userId: actorUserId,
         entityId: template.id,
         entityType: 'CORPORATE_SHIFT_TEMPLATE',
-        metadata: { tenantId, officeId: input.officeId, name, loginTime: input.loginTime, logoutTime: input.logoutTime, weekdays, overnight },
+        metadata: { tenantId, name, loginTime: input.loginTime, logoutTime: input.logoutTime, weekdays, overnight },
       });
       return template;
     } catch (err: any) {
-      if (err?.code === 'P2002') throw new ConflictException(`Shift template '${name}' already exists for this office`);
+      if (err?.code === 'P2002') throw new ConflictException(`Shift template '${name}' already exists for this tenant`);
       throw err;
     }
   }
 
-  async listShiftTemplates(tenantId: string, officeId?: string, officeScope?: string[] | null) {
+  async listShiftTemplates(tenantId: string, actorUserId?: string, actorRole?: UserRole) {
+    if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
+      throw new ForbiddenException('Manager identity is required to list shift templates');
+    }
     return this.db.corporateShiftTemplate.findMany({
-      where: { tenantId, ...this.officeFilter(officeId, officeScope) },
-      orderBy: [{ officeId: 'asc' }, { loginTime: 'asc' }],
+      where: {
+        tenantId,
+        ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+      },
+      orderBy: [{ loginTime: 'asc' }],
     });
+  }
+
+  async updateShiftTemplate(
+    tenantId: string,
+    shiftId: string,
+    input: UpdateShiftTemplateInput,
+    actorUserId?: string,
+    actorRole?: UserRole,
+  ) {
+    if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
+      throw new ForbiddenException('Manager identity is required to update a shift template');
+    }
+    const current = await this.db.corporateShiftTemplate.findFirst({
+      where: {
+        id: shiftId,
+        tenantId,
+        ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+      },
+    });
+    if (!current) throw new NotFoundException('Shift template not found');
+
+    const name = input.name === undefined ? current.name : String(input.name).trim();
+    if (name.length < 1 || name.length > 64) throw new BadRequestException('name must be 1-64 characters');
+
+    const loginTime = input.loginTime ?? current.loginTime;
+    const logoutTime = input.logoutTime ?? current.logoutTime;
+    if (!isValidShiftTime(loginTime) || !isValidShiftTime(logoutTime)) {
+      throw new BadRequestException('loginTime and logoutTime must be HH:mm');
+    }
+    if (loginTime === logoutTime) throw new BadRequestException('loginTime and logoutTime must differ');
+
+    const weekdays = input.weekdays
+      ? [...new Set(input.weekdays)].sort()
+      : [...current.weekdays];
+    if (weekdays.length === 0 || weekdays.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) {
+      throw new BadRequestException('weekdays must be ISO weekdays 1 (Mon) .. 7 (Sun)');
+    }
+
+    const isOvernight = isOvernightShift(loginTime, logoutTime);
+    if (input.isOvernight !== undefined && input.isOvernight !== isOvernight) {
+      throw new BadRequestException('isOvernight contradicts the configured login/logout times');
+    }
+
+    const employeeIds = input.employeeIds
+      ? [...new Set(input.employeeIds)]
+      : [...current.employeeIds];
+    await this.validateEmployees(tenantId, employeeIds, actorUserId, actorRole);
+
+    try {
+      const template = await this.db.corporateShiftTemplate.update({
+        where: { id: shiftId },
+        data: {
+          name,
+          loginTime,
+          logoutTime,
+          weekdays,
+          employeeIds,
+          isOvernight,
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        },
+      });
+      await this.audit.log({
+        action: 'CORPORATE_SHIFT_TEMPLATE_UPDATED',
+        userId: actorUserId,
+        entityId: template.id,
+        entityType: 'CORPORATE_SHIFT_TEMPLATE',
+        metadata: { tenantId, name, loginTime, logoutTime, weekdays, employeeIds, isOvernight },
+      });
+      return template;
+    } catch (err: any) {
+      if (err?.code === 'P2002') throw new ConflictException(`Shift template '${name}' already exists for this tenant`);
+      throw err;
+    }
+  }
+
+  async importShiftEmployees(
+    tenantId: string,
+    shiftId: string,
+    file: Express.Multer.File,
+    actorUserId?: string,
+    actorRole?: UserRole,
+  ): Promise<ShiftAssignmentImportResult> {
+    if (!file?.buffer) throw new BadRequestException('An employee file is required');
+    const extension = file.originalname.split('.').pop()?.toLowerCase();
+    if (extension !== 'csv' && extension !== 'xlsx') {
+      throw new BadRequestException('Only .csv and .xlsx files are supported');
+    }
+    if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
+      throw new ForbiddenException('Manager identity is required to import employees');
+    }
+
+    const template = await this.db.corporateShiftTemplate.findFirst({
+      where: {
+        id: shiftId,
+        tenantId,
+        ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+      },
+    });
+    if (!template) throw new NotFoundException('Shift template not found');
+
+    let rows: unknown[][];
+    try {
+      const workbook = XLSX.read(file.buffer, { type: 'buffer', cellDates: true });
+      const sheetName = workbook.SheetNames[0];
+      if (!sheetName) throw new BadRequestException('The uploaded file contains no worksheets');
+      rows = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], {
+        header: 1,
+        raw: false,
+        defval: '',
+        blankrows: true,
+      });
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      throw new BadRequestException('Could not read the uploaded CSV or Excel file');
+    }
+    if (rows.length === 0) throw new BadRequestException('The uploaded file is empty');
+
+    const headers = rows[0].map((value) => this.normalizeImportHeader(value));
+    const requiredHeaders = ['employeename', 'employeeid', 'phonenumber', 'emailid', 'address'];
+    const columnIndexes = new Map(headers.map((header, index) => [header, index]));
+    const missingHeaders = requiredHeaders.filter((header) => !columnIndexes.has(header));
+    if (missingHeaders.length > 0) {
+      const headerLabels: Record<string, string> = {
+        employeename: 'Employee Name',
+        employeeid: 'Employee ID',
+        phonenumber: 'Phone Number',
+        emailid: 'Email ID',
+        address: 'Address',
+      };
+      throw new BadRequestException(
+        `Missing required columns: ${missingHeaders.map((header) => headerLabels[header]).join(', ')}`,
+      );
+    }
+
+    const sourceRows = rows
+      .slice(1)
+      .map((cells, index) => {
+        const value = (header: string) => String(cells[columnIndexes.get(header)!] ?? '').trim();
+        return {
+          row: index + 2,
+          name: value('employeename'),
+          employeeId: value('employeeid'),
+          phone: value('phonenumber'),
+          email: value('emailid').toLowerCase(),
+          address: value('address'),
+        };
+      })
+      .filter((row) => row.name || row.employeeId || row.phone || row.email || row.address);
+
+    const duplicateEmployeeIds = this.duplicateValues(sourceRows.map((row) => row.employeeId.toUpperCase()));
+    const duplicateEmails = this.duplicateValues(sourceRows.map((row) => row.email));
+    const duplicateRows: ShiftAssignmentImportIssue[] = [];
+    const invalidRows: ShiftAssignmentImportIssue[] = [];
+    const rowsToMatch: typeof sourceRows = [];
+
+    for (const row of sourceRows) {
+      const duplicateErrors: string[] = [];
+      if (row.employeeId && duplicateEmployeeIds.has(row.employeeId.toUpperCase())) {
+        duplicateErrors.push('Employee ID appears more than once in the file');
+      }
+      if (row.email && duplicateEmails.has(row.email)) {
+        duplicateErrors.push('Email ID appears more than once in the file');
+      }
+      if (duplicateErrors.length > 0) {
+        duplicateRows.push({
+          row: row.row,
+          employeeId: row.employeeId,
+          email: row.email,
+          errors: duplicateErrors,
+        });
+        continue;
+      }
+
+      const errors: string[] = [];
+      if (!row.name) errors.push('Employee Name is required');
+      if (!row.employeeId) errors.push('Employee ID is required');
+      if (!row.phone) errors.push('Phone Number is required');
+      else if (!/^\+?[0-9][0-9\s()-]{8,17}$/.test(row.phone) || row.phone.replace(/\D/g, '').length < 10) {
+        errors.push('Phone Number is invalid');
+      }
+      if (!row.email) errors.push('Email ID is required');
+      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) errors.push('Email ID is invalid');
+      if (!row.address) errors.push('Address is required');
+      if (errors.length > 0) {
+        invalidRows.push({ row: row.row, employeeId: row.employeeId, email: row.email, errors });
+        continue;
+      }
+      rowsToMatch.push(row);
+    }
+
+    const employees =
+      rowsToMatch.length > 0
+        ? await this.db.corporateEmployee.findMany({
+            where: {
+              tenantId,
+              ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+              OR: [
+                { employeeCode: { in: rowsToMatch.map((row) => row.employeeId), mode: 'insensitive' } },
+                { email: { in: rowsToMatch.map((row) => row.email), mode: 'insensitive' } },
+              ],
+            },
+            select: { id: true, employeeCode: true, email: true },
+          })
+        : [];
+    const byEmployeeId = new Map(employees.map((employee) => [employee.employeeCode.toUpperCase(), employee]));
+    const byEmail = new Map<string, typeof employees>();
+    for (const employee of employees) {
+      if (!employee.email) continue;
+      const key = employee.email.toLowerCase();
+      byEmail.set(key, [...(byEmail.get(key) ?? []), employee]);
+    }
+
+    const validEmployeeIds: string[] = [];
+    for (const row of rowsToMatch) {
+      const employee = byEmployeeId.get(row.employeeId.toUpperCase());
+      const emailMatches = byEmail.get(row.email) ?? [];
+      const errors: string[] = [];
+      if (emailMatches.length > 1) errors.push('Email ID matches more than one employee');
+      if (!employee || emailMatches.length !== 1 || emailMatches[0].id !== employee.id) {
+        errors.push('Employee ID and Email ID must match the same existing employee');
+      }
+      if (!employee || errors.length > 0) {
+        invalidRows.push({ row: row.row, employeeId: row.employeeId, email: row.email, errors });
+        continue;
+      }
+      validEmployeeIds.push(employee.id);
+    }
+
+    const uniqueValidIds = [...new Set(validEmployeeIds)];
+    const alreadyAssigned = new Set(template.employeeIds);
+    const addedEmployeeIds = uniqueValidIds.filter((id) => !alreadyAssigned.has(id));
+    if (addedEmployeeIds.length > 0) {
+      const employeeIds = [...template.employeeIds, ...addedEmployeeIds];
+      await this.db.corporateShiftTemplate.update({
+        where: { id: template.id },
+        data: { employeeIds },
+      });
+      await this.audit.log({
+        action: 'CORPORATE_SHIFT_TEMPLATE_EMPLOYEES_IMPORTED',
+        userId: actorUserId,
+        entityId: template.id,
+        entityType: 'CORPORATE_SHIFT_TEMPLATE',
+        metadata: { tenantId, addedEmployeeIds },
+      });
+    }
+
+    return {
+      shiftId: template.id,
+      totalRows: sourceRows.length,
+      processedCount: validEmployeeIds.length,
+      addedCount: addedEmployeeIds.length,
+      addedEmployeeIds,
+      duplicateRows,
+      invalidRows,
+    };
   }
 
   async createHoliday(tenantId: string, input: CreateHolidayInput, actorUserId?: string, officeScope?: string[] | null) {
@@ -131,15 +431,6 @@ export class CorporateShiftTemplateService {
     });
   }
 
-  private officeFilter(officeId?: string, officeScope?: string[] | null): Record<string, unknown> {
-    if (officeId) {
-      if (officeScope && !officeScope.includes(officeId)) {
-        throw new ForbiddenException('Office is outside your corporate office scope');
-      }
-      return { officeId };
-    }
-    return officeScope ? { officeId: { in: officeScope } } : {};
-  }
 
   private async assertOffice(tenantId: string, officeId: string, officeScope?: string[] | null): Promise<void> {
     if (!officeId) throw new BadRequestException('officeId is required');
@@ -151,5 +442,41 @@ export class CorporateShiftTemplateService {
       select: { id: true },
     });
     if (!office) throw new NotFoundException(`Office ${officeId} not found for tenant ${tenantId}`);
+  }
+
+  private async validateEmployees(
+    tenantId: string,
+    employeeIds: string[],
+    actorUserId?: string,
+    actorRole?: UserRole,
+  ): Promise<void> {
+    if (employeeIds.length === 0) return;
+    const ownedEmployees = await this.db.corporateEmployee.count({
+      where: {
+        tenantId,
+        id: { in: employeeIds },
+        ...(actorRole === UserRole.CORPORATE_MANAGER
+          ? { managerUserId: actorUserId }
+          : {}),
+      },
+    });
+    if (ownedEmployees !== employeeIds.length) {
+      if (actorRole === UserRole.CORPORATE_MANAGER) {
+        throw new ForbiddenException('One or more employees are not assigned to this manager');
+      }
+      throw new BadRequestException('One or more employees are not in the selected tenant');
+    }
+  }
+
+  private normalizeImportHeader(value: unknown): string {
+    return String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  private duplicateValues(values: string[]): Set<string> {
+    const counts = new Map<string, number>();
+    for (const value of values) {
+      if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+    }
+    return new Set([...counts].filter(([, count]) => count > 1).map(([value]) => value));
   }
 }

@@ -1,53 +1,39 @@
 "use client";
 
-import {
-  CalendarCheck2,
-  CalendarDays,
-  CalendarRange,
-  CheckCircle2,
-  UserX,
-} from "lucide-react";
+import { CarFront, UserRound, UserX } from "lucide-react";
 
-export type CancellationMetric = "all" | "today" | "week" | "month";
+export type CancellationMetric = "cancellations" | "noShow" | "employees";
 
 interface CancellationSummaryCardsProps {
-  counts: Record<CancellationMetric, number>;
-  absentTodayCount: number | null;
-  activeMetric: CancellationMetric | null;
+  counts: Record<CancellationMetric, number | null>;
+  activeMetric: CancellationMetric;
   loading: boolean;
   onSelect: (metric: CancellationMetric) => void;
 }
 
 const metrics = [
   {
-    key: "today",
-    label: "    Cancellations Updated Today",
-    icon: <CalendarDays size={17} />,
-    color: "var(--color-info)",
-  },
-  {
-    key: "all",
-    label: "Total Cancellations",
-    icon: <CheckCircle2 size={17} />,
+    key: "cancellations",
+    label: "Cancellation Trips",
+    icon: <CarFront size={17} />,
     color: "var(--brand-primary)",
   },
   {
-    key: "week",
-    label: "Cancellations Updated This Week",
-    icon: <CalendarRange size={17} />,
-    color: "var(--color-purple)",
+    key: "noShow",
+    label: "No Show",
+    icon: <UserX size={17} />,
+    color: "var(--color-warning)",
   },
   {
-    key: "month",
-    label: "Cancellations Updated This Month",
-    icon: <CalendarCheck2 size={17} />,
+    key: "employees",
+    label: "Affected Employees",
+    icon: <UserRound size={17} />,
     color: "var(--color-success)",
   },
 ] as const;
 
 export function CancellationSummaryCards({
   counts,
-  absentTodayCount,
   activeMetric,
   loading,
   onSelect,
@@ -60,73 +46,6 @@ export function CancellationSummaryCards({
         gap: 14,
       }}
     >
-      <section
-        className="surface-card"
-        aria-label="Today's absentees"
-        style={{
-          minHeight: 116,
-          padding: "16px 18px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 12,
-          color: "var(--text-primary)",
-          borderColor: "var(--border-subtle)",
-          boxShadow: "var(--shadow-card)",
-        }}
-      >
-        <span
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 9,
-            color: "var(--text-secondary)",
-            fontSize: 12,
-            fontWeight: 600,
-          }}
-        >
-          <span
-            aria-hidden="true"
-            style={{
-              width: 32,
-              height: 32,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: "var(--radius-md)",
-              backgroundColor:
-                "color-mix(in srgb, var(--color-warning) 12%, transparent)",
-              color: "var(--color-warning)",
-              flexShrink: 0,
-            }}
-          >
-            <UserX size={17} />
-          </span>
-          Today's Absentees
-        </span>
-        {loading ? (
-          <span
-            aria-label="Loading count"
-            style={{
-              width: 72,
-              height: 30,
-              borderRadius: 6,
-              backgroundColor: "var(--bg-surface-muted)",
-            }}
-          />
-        ) : (
-          <span
-            style={{
-              fontSize: 28,
-              lineHeight: 1,
-              fontWeight: 800,
-              letterSpacing: "-0.02em",
-            }}
-          >
-            {absentTodayCount ?? "—"}
-          </span>
-        )}
-      </section>
-
       {metrics.map((metric) => {
         const active = activeMetric === metric.key;
 
@@ -200,7 +119,7 @@ export function CancellationSummaryCards({
                   letterSpacing: "-0.02em",
                 }}
               >
-                {counts[metric.key]}
+                {counts[metric.key] ?? "—"}
               </span>
             )}
           </button>

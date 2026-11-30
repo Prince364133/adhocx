@@ -24,15 +24,7 @@ class EmployeeAddress {
     this.additionalDetails = '',
   });
 
-  factory EmployeeAddress.initial() => const EmployeeAddress(
-        houseNumber: '42',
-        building: 'Greenwood Apartments',
-        locality: 'Whitefield',
-        landmark: 'Near Phoenix Marketcity',
-        city: 'Bengaluru',
-        state: 'Karnataka',
-        pinCode: '560066',
-      );
+  factory EmployeeAddress.initial() => const EmployeeAddress();
 
   String get fullAddress => [
         houseNumber,
@@ -131,8 +123,6 @@ class PickupPointOption {
 }
 
 class EmployeeFeatureProvider extends ChangeNotifier {
-  static const _noShowKey = 'employee_feature_no_show_v1';
-  static const _addressKey = 'employee_feature_address_v1';
   static const _pickupKey = 'employee_feature_pickup_v1';
   static const _notificationKey = 'employee_feature_notifications_v1';
 
@@ -142,9 +132,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   int noShowCount = 0;
   List<Map<String, dynamic>> noShowHistory = const [];
   String? reactivationStatus;
-  String? reactivationReason;
-  String? reactivationRemarks;
-
   EmployeeAddress registeredAddress = EmployeeAddress.initial();
   List<Map<String, dynamic>> addressRequests = const [];
 
@@ -193,68 +180,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   Future<void> _initialize() async {
     final prefs = _preferences ?? await SharedPreferences.getInstance();
 
-    final noShowJson = prefs.getString(_noShowKey);
-    if (noShowJson != null) {
-      final data = jsonDecode(noShowJson) as Map<String, dynamic>;
-      noShowCount = (data['count'] as num?)?.toInt() ?? 0;
-      noShowHistory = (data['history'] as List?)
-              ?.whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList() ??
-          const [];
-      reactivationStatus = data['reactivationStatus']?.toString();
-      reactivationReason = data['reactivationReason']?.toString();
-      reactivationRemarks = data['reactivationRemarks']?.toString();
-    } else {
-      noShowHistory = [
-        {
-          'number': 1,
-          'date': '2026-11-18',
-          'time': '08:10',
-          'tripType': 'Morning Pickup',
-          'tripReference': 'AX-PK-1842',
-          'status': 'Confirmed',
-        },
-        {
-          'number': 2,
-          'date': '2026-11-24',
-          'time': '18:48',
-          'tripType': 'Evening Logout',
-          'tripReference': 'AX-LG-2316',
-          'status': 'Confirmed',
-        },
-      ];
-      noShowCount = 2;
-      await _saveNoShow(prefs);
-    }
-
-    final addressJson = prefs.getString(_addressKey);
-    if (addressJson != null) {
-      final data = jsonDecode(addressJson) as Map<String, dynamic>;
-      registeredAddress =
-          EmployeeAddress.fromJson(data['registeredAddress'] as Map<String, dynamic>?);
-      addressRequests = (data['requests'] as List?)
-              ?.whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList() ??
-          const [];
-    } else {
-      registeredAddress = EmployeeAddress.initial();
-      addressRequests = [
-        {
-          'id': 'addr-100',
-          'requestDate': '2026-11-20',
-          'previousAddress': EmployeeAddress.initial().fullAddress,
-          'proposedAddress':
-              '56, Lakeview Residency, Brookfield, Bengaluru, Karnataka, 560037',
-          'status': 'Approved',
-          'decisionDate': '2026-11-21',
-          'remarks': 'Frontend simulation: approved for demonstration.',
-        },
-      ];
-      await _saveAddress(prefs);
-    }
-
     final pickupJson = prefs.getString(_pickupKey);
     if (pickupJson != null) {
       final data = jsonDecode(pickupJson) as Map<String, dynamic>;
@@ -273,29 +198,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
 
     _loading = false;
     notifyListeners();
-  }
-
-  Future<void> _saveNoShow(SharedPreferences prefs) async {
-    await prefs.setString(
-      _noShowKey,
-      jsonEncode({
-        'count': noShowCount,
-        'history': noShowHistory,
-        'reactivationStatus': reactivationStatus,
-        'reactivationReason': reactivationReason,
-        'reactivationRemarks': reactivationRemarks,
-      }),
-    );
-  }
-
-  Future<void> _saveAddress(SharedPreferences prefs) async {
-    await prefs.setString(
-      _addressKey,
-      jsonEncode({
-        'registeredAddress': registeredAddress.toJson(),
-        'requests': addressRequests,
-      }),
-    );
   }
 
   Future<void> _savePickup(SharedPreferences prefs) async {
@@ -317,124 +219,25 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> recordNoShow({
-    required String tripType,
-    String? tripReference,
-  }) async {
-    if (noShowCount >= 3) return;
-    final next = noShowCount + 1;
-    final now = DateTime.now();
-    noShowCount = next;
-    noShowHistory = [
-      ...noShowHistory,
-      {
-        'number': next,
-        'date':
-            '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
-        'time':
-            '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
-        'tripType': tripType,
-        'tripReference': tripReference ?? 'AX-NEW-$next',
-        'status': 'Confirmed',
-      },
-    ];
-    reactivationStatus = null;
-    await _saveNoShow(_preferences ?? await SharedPreferences.getInstance());
+  void updateManagerRequestSummary(Map<String, dynamic> summary) {
+    noShowCount =
+        (summary['consecutiveNoShowCount'] as num?)?.toInt() ?? noShowCount;
+    noShowHistory = (summary['noShowHistory'] as List?)
+            ?.whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList() ??
+        noShowHistory;
+    final idRequest = summary['idUnblockRequest'];
+    reactivationStatus =
+        idRequest is Map ? idRequest['status']?.toString() : null;
+    addressRequests = (summary['addressRequests'] as List?)
+            ?.whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList() ??
+        addressRequests;
+    final address = summary['registeredAddress']?.toString() ?? '';
+    registeredAddress = EmployeeAddress(building: address);
     notifyListeners();
-  }
-
-  Future<void> submitReactivation(String reason) async {
-    if (noShowCount < 3 || reactivationStatus == 'PENDING') return;
-    reactivationStatus = 'PENDING';
-    reactivationReason = reason;
-    reactivationRemarks = null;
-    await _saveNoShow(_preferences ?? await SharedPreferences.getInstance());
-    _addNotification(
-      'Reactivation Request Submitted',
-      'Your request is awaiting manager approval. This result is a frontend simulation.',
-    );
-  }
-
-  Future<void> simulateReactivationDecision(bool approved) async {
-    if (reactivationStatus != 'PENDING') return;
-    reactivationStatus = approved ? 'APPROVED' : 'REJECTED';
-    reactivationRemarks = approved
-        ? 'Frontend simulation: transportation access reactivated.'
-        : 'Frontend simulation: one more review is required.';
-    if (approved) noShowCount = 0;
-    await _saveNoShow(_preferences ?? await SharedPreferences.getInstance());
-    _addNotification(
-      approved ? 'Transportation Reactivated' : 'Reactivation Rejected',
-      approved
-          ? 'Your transportation access is active. This was a frontend simulation.'
-          : 'Transportation remains blocked. You may submit another request.',
-    );
-  }
-
-  Future<void> submitAddressRequest({
-    required EmployeeAddress proposedAddress,
-    required String reason,
-  }) async {
-    if (addressRequests.any((request) =>
-        request['status']?.toString().toUpperCase() == 'PENDING')) {
-      return;
-    }
-    final now = DateTime.now();
-    addressRequests = [
-      ...addressRequests,
-      {
-        'id': 'addr-${now.millisecondsSinceEpoch}',
-        'requestDate':
-            '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
-        'previousAddress': registeredAddress.fullAddress,
-        'proposedAddress': proposedAddress.fullAddress,
-        'proposedAddressJson': proposedAddress.toJson(),
-        'reason': reason,
-        'status': 'Pending',
-        'decisionDate': null,
-        'remarks': null,
-      },
-    ];
-    await _saveAddress(_preferences ?? await SharedPreferences.getInstance());
-    _addNotification(
-      'Address Request Submitted',
-      'Your address update request is awaiting manager approval.',
-    );
-  }
-
-  Future<void> simulateAddressDecision(String requestId, bool approved) async {
-    final index =
-        addressRequests.indexWhere((request) => request['id'] == requestId);
-    if (index < 0) return;
-    final request = Map<String, dynamic>.from(addressRequests[index]);
-    final status = approved ? 'Approved' : 'Rejected';
-    request['status'] = status;
-    request['decisionDate'] = DateTime.now().toIso8601String().substring(0, 10);
-    request['remarks'] = approved
-        ? 'Frontend simulation: approved by a demonstration manager.'
-        : 'Frontend simulation: the proposed address needs verification.';
-    addressRequests = [
-      ...addressRequests.take(index),
-      request,
-      ...addressRequests.skip(index + 1),
-    ];
-    if (approved &&
-        request['proposedAddressJson'] is Map<String, dynamic>) {
-      registeredAddress =
-          EmployeeAddress.fromJson(request['proposedAddressJson'] as Map<String, dynamic>);
-    } else if (approved &&
-        request['proposedAddressJson'] is Map) {
-      registeredAddress = EmployeeAddress.fromJson(
-        Map<String, dynamic>.from(request['proposedAddressJson'] as Map),
-      );
-    }
-    await _saveAddress(_preferences ?? await SharedPreferences.getInstance());
-    _addNotification(
-      approved ? 'Address Request Approved' : 'Address Request Rejected',
-      approved
-          ? 'Your registered address has been updated in this frontend simulation.'
-          : 'Your existing registered address remains unchanged.',
-    );
   }
 
   void selectPickupPoint(String id) {

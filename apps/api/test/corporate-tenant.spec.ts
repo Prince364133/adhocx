@@ -10,6 +10,7 @@ describe('CorporateTenantService', () => {
   let mockAudit: any;
   let mockH3Service: any;
   let mockGeocoder: any;
+  let mockNotifications: any;
 
   beforeEach(() => {
     mockDb = {
@@ -27,6 +28,7 @@ describe('CorporateTenantService', () => {
       },
       corporateEmployee: {
         findFirst: jest.fn(),
+        findUnique: jest.fn(),
         findMany: jest.fn(),
         count: jest.fn(),
         create: jest.fn(),
@@ -38,7 +40,9 @@ describe('CorporateTenantService', () => {
       },
       user: {
         findFirst: jest.fn(),
+        findUnique: jest.fn(),
         create: jest.fn(),
+        update: jest.fn(),
       },
       driver: { findFirst: jest.fn() },
       vendor: { findFirst: jest.fn() },
@@ -59,12 +63,20 @@ describe('CorporateTenantService', () => {
     mockGeocoder = {
       geocode: jest.fn(async () => ({ lat: 17.4604, lng: 78.3637, matchedAddress: 'Kondapur', partialMatch: false, isRealGeocode: true })),
     };
+    mockNotifications = {
+      sendEmployeeCredentials: jest.fn().mockResolvedValue(true),
+    };
+    mockDb.user.findFirst.mockResolvedValue(null);
+    mockDb.user.create.mockResolvedValue({ id: 'employee-user-1' });
+    mockDb.user.update.mockResolvedValue({});
 
     service = new CorporateTenantService(
       mockDb as unknown as DatabaseService,
       mockAudit as unknown as AuditService,
       mockH3Service as unknown as H3Service,
       mockGeocoder,
+      undefined,
+      mockNotifications as any,
     );
   });
 
@@ -339,6 +351,126 @@ describe('CorporateTenantService', () => {
 
       expect(mockH3Service.latLngToCell).toHaveBeenCalledWith(17.45, 78.38, 8);
       expect(result.employeeCode).toBe('EMP001');
+      expect(mockDb.user.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          email: 'john@acme.com',
+          passwordHash: expect.stringMatching(/^[a-f0-9]{32}:[a-f0-9]{128}:210000$/),
+          mustChangePassword: true,
+        }),
+      });
+      expect(mockNotifications.sendEmployeeCredentials).toHaveBeenCalledWith(
+        'john@acme.com',
+        'John Doe',
+        expect.stringMatching(/^\d{10}$/),
+      );
+      expect(result.credentialsEmailStatus).toBe('SENT');
+    });
+
+    it('hashes and emails a custom temporary password without returning it', async () => {
+      mockDb.corporateTenant.findUnique.mockResolvedValue({ id: 'tenant-101' });
+      mockDb.corporateOffice.findFirst.mockResolvedValue({ id: 'office-1' });
+      mockDb.corporateEmployee.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({
+          id: 'emp-custom',
+          employeeCode: 'EMP010',
+          fullName: 'Custom Employee',
+        });
+      mockDb.corporateEmployee.create.mockResolvedValue({
+        id: 'emp-custom',
+        tenantId: 'tenant-101',
+        employeeCode: 'EMP010',
+        fullName: 'Custom Employee',
+      });
+
+      const result = await service.createEmployee('tenant-101', {
+        officeId: 'office-1',
+        employeeCode: 'EMP010',
+        fullName: 'Custom Employee',
+        email: 'custom@acme.com',
+        phoneNumber: '+919876543212',
+        homeAddress: 'Kondapur, Hyderabad',
+        latitude: 17.45,
+        longitude: 78.38,
+        temporaryPassword: 'a-custom-passphrase',
+      });
+
+      const createData = mockDb.user.create.mock.calls[0][0].data;
+      expect(createData).toMatchObject({ mustChangePassword: true });
+      expect(createData.passwordHash).toMatch(/^[a-f0-9]{32}:[a-f0-9]{128}:210000$/);
+      expect(createData.passwordHash).not.toBe('a-custom-passphrase');
+      expect(mockNotifications.sendEmployeeCredentials).toHaveBeenCalledWith(
+        'custom@acme.com',
+        'Custom Employee',
+        'a-custom-passphrase',
+      );
+      expect(JSON.stringify(result)).not.toContain('a-custom-passphrase');
+    });
+
+    it('rejects custom temporary passwords shorter than the employee password minimum', async () => {
+      mockDb.corporateTenant.findUnique.mockResolvedValue({ id: 'tenant-101' });
+
+      await expect(
+        service.createEmployee('tenant-101', {
+          employeeCode: 'EMP011',
+          fullName: 'Short Password',
+          email: 'short@acme.com',
+          phoneNumber: '+919876543213',
+          homeAddress: 'Kondapur, Hyderabad',
+          temporaryPassword: 'too-short',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockDb.corporateEmployee.create).not.toHaveBeenCalled();
+    });
+
+    it('sends a fresh 10-digit password before confirming the employee reset', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue({
+        id: 'emp-reset',
+        userId: 'user-reset',
+        fullName: 'Alex Employee',
+      });
+      mockDb.user.findUnique.mockResolvedValue({
+        id: 'user-reset',
+        email: 'alex@acme.com',
+        passwordHash: 'old-hash',
+        mustChangePassword: false,
+      });
+
+      const result = await service.resetEmployeePassword('tenant-101', 'emp-reset', 'manager-1');
+
+      expect(result).toEqual({ success: true, emailSent: true });
+      expect(mockDb.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-reset' },
+        data: { passwordHash: expect.stringMatching(/^[a-f0-9]{32}:[a-f0-9]{128}:210000$/), mustChangePassword: true },
+      });
+      expect(mockNotifications.sendEmployeeCredentials).toHaveBeenCalledWith(
+        'alex@acme.com',
+        'Alex Employee',
+        expect.stringMatching(/^\d{10}$/),
+      );
+    });
+
+    it('restores the previous password if the reset email cannot be delivered', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue({
+        id: 'emp-reset',
+        userId: 'user-reset',
+        fullName: 'Alex Employee',
+      });
+      mockDb.user.findUnique.mockResolvedValue({
+        id: 'user-reset',
+        email: 'alex@acme.com',
+        passwordHash: 'old-hash',
+        mustChangePassword: false,
+      });
+      mockNotifications.sendEmployeeCredentials.mockResolvedValue(false);
+
+      await expect(
+        service.resetEmployeePassword('tenant-101', 'emp-reset', 'manager-1'),
+      ).rejects.toThrow('Password was not changed because the credential email could not be delivered');
+      expect(mockDb.user.update).toHaveBeenLastCalledWith({
+        where: { id: 'user-reset' },
+        data: { passwordHash: 'old-hash', mustChangePassword: false },
+      });
     });
 
     it('geocodes the home address when latitude/longitude are omitted (no invented point)', async () => {

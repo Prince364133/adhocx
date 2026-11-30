@@ -12,7 +12,7 @@ export type CancellationDatePreset =
   | "month"
   | "custom";
 
-export type EmployeeStatusFilter = "all" | "absent" | "cancelled";
+export type EmployeeStatusFilter = "all" | "noShow" | "cancelled";
 
 interface CancellationFiltersProps {
   datePreset: CancellationDatePreset;
@@ -133,7 +133,7 @@ export function CancellationFilters(props: CancellationFiltersProps) {
             style={selectStyle}
           >
             <option value="all">All Statuses</option>
-            <option value="absent">Absent</option>
+            <option value="noShow">No-show</option>
             <option value="cancelled">Cancelled</option>
           </select>
         </label>
