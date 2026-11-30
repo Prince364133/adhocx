@@ -223,8 +223,17 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
   onResetFilters,
 }) => {
   const [showFilters, setShowFilters] = useState(false);
+  const [expandedRouteId, setExpandedRouteId] = useState<string | null>(selectedRouteId);
+  const prevSelectedRouteIdRef = useRef<string | null>(selectedRouteId);
   const stopCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const selectedTenant = tenants.find((t) => t.id === selectedTenantId);
+
+  useEffect(() => {
+    if (prevSelectedRouteIdRef.current !== selectedRouteId) {
+      prevSelectedRouteIdRef.current = selectedRouteId;
+      setExpandedRouteId(selectedRouteId);
+    }
+  }, [selectedRouteId]);
 
   useEffect(() => {
     if (!selectedRouteId || highlightedStopSequence == null) return;
@@ -702,6 +711,7 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
         ) : (
           matches.map(({ route, employeeStops, matchedStopIds, matchReasons }) => {
             const isSelected = selectedRouteId === route.id;
+            const isExpanded = expandedRouteId === route.id;
             const activeDetail = isSelected && selectedRouteDetail?.id === route.id ? selectedRouteDetail : route;
             const detailStops = isSelected ? getRouteEmployeeStops(activeDetail) : employeeStops;
             const legByFromSeq = new Map(
@@ -722,6 +732,15 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
                 ? Math.min(100, Math.round((detailStops.length / route.maxCapacity) * 100))
                 : 0;
 
+            const handleToggleCard = () => {
+              if (isSelected) {
+                setExpandedRouteId((prev) => (prev === route.id ? null : route.id));
+              } else {
+                setExpandedRouteId(route.id);
+                onSelectRoute(route);
+              }
+            };
+
             return (
               <div
                 key={route.id}
@@ -740,11 +759,12 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
                 <div
                   role="button"
                   tabIndex={0}
-                  onClick={() => onSelectRoute(route)}
+                  aria-expanded={isExpanded}
+                  onClick={handleToggleCard}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onSelectRoute(route);
+                      handleToggleCard();
                     }
                   }}
                   style={{
@@ -752,8 +772,8 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
                     cursor: 'pointer',
                     borderTopLeftRadius: '11px',
                     borderTopRightRadius: '11px',
-                    borderBottomLeftRadius: isSelected ? '0' : '11px',
-                    borderBottomRightRadius: isSelected ? '0' : '11px',
+                    borderBottomLeftRadius: isExpanded ? '0' : '11px',
+                    borderBottomRightRadius: isExpanded ? '0' : '11px',
                     backgroundColor: isSelected ? 'var(--brand-primary-subtle)' : 'transparent',
                     display: 'flex',
                     flexDirection: 'column',
@@ -784,15 +804,34 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
                       <StatusBadge status={route.status} size="sm" />
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
                       <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
                         {route.shiftTime}
                       </span>
-                      {isSelected ? (
-                        <ChevronUp size={15} style={{ color: 'var(--brand-blue-500, #5728B2)' }} />
-                      ) : (
-                        <ChevronDown size={15} style={{ color: 'var(--text-muted)' }} />
-                      )}
+                      <button
+                        type="button"
+                        aria-label={isExpanded ? 'Collapse route details' : 'Expand route details'}
+                        aria-expanded={isExpanded}
+                        title={isExpanded ? 'Collapse route details' : 'Expand route details'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleCard();
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '6px',
+                          border: 'none',
+                          backgroundColor: isExpanded ? 'rgba(87, 40, 178, 0.1)' : 'transparent',
+                          color: isExpanded ? 'var(--brand-blue-500, #5728B2)' : 'var(--text-muted)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                      </button>
                     </div>
                   </div>
 
@@ -883,7 +922,7 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
                   </div>
 
                   {/* Collapsed Employee Chips Preview */}
-                  {!isSelected && employeeStops.length > 0 && (
+                  {!isExpanded && employeeStops.length > 0 && (
                     <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', paddingTop: '2px' }}>
                       {employeeStops.slice(0, 4).map((stop) => {
                         const isEmpMatch = matchedStopIds.has(stop.id);
@@ -917,7 +956,7 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
                 </div>
 
                 {/* Expanded Selected Route & Connected Employees Inspector */}
-                {isSelected && (
+                {isExpanded && (
                   <div
                     style={{
                       borderTop: '1px solid var(--border-subtle)',

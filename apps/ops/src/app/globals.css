@@ -163,7 +163,7 @@ body {
 
 .ops-shell-content {
   min-width: 0;
-  padding: var(--space-6, 24px) var(--space-8, 32px);
+  padding: 20px 24px;
 }
 
 .metric-grid {
@@ -347,6 +347,16 @@ html.dark .code-tag,
 
 .ops-modal-in {
   animation: ops-modal-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes ops-shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.55; }
+}
+
+.ops-skeleton {
+  animation: ops-shimmer 1.4s ease-in-out infinite;
 }
 
 /* ── Scrollbars ── */
