@@ -4,7 +4,8 @@ import '../models/employee_user.dart';
 import '../services/employee_api_client.dart';
 import 'employee_auth_repository.dart';
 
-class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
+class HttpEmployeeAuthRepository
+    implements EmployeeAuthRepository, EmployeePasswordResetRepository {
   final EmployeeApiClient _client;
   EmployeeUser? _cachedUser;
 
@@ -50,6 +51,7 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
         'otp': cleanOtp,
         if (!isEmail) 'countryCode': '+91',
         'role': 'EMPLOYEE',
+        'isRegister': false,
       });
 
       final payload = res['data'] ?? res;
@@ -79,6 +81,7 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
   }
 
   /// Direct credentials authentication (supports phone or email + password)
+  @override
   Future<EmployeeUser> loginWithPassword({
     required String identifier,
     required String password,
@@ -87,6 +90,7 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
       final res = await _client.post('/auth/login', body: {
         'identifier': identifier.trim(),
         'password': password,
+        'role': 'EMPLOYEE',
       });
 
       final payload = res['data'] ?? res;
@@ -104,13 +108,97 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
 
       return await _fetchAndCacheProfile(fallbackUser: payload['user']);
     } on ApiException catch (e) {
-      if (e.statusCode == 401) {
-        throw Exception(
-            'Invalid credentials. Please verify your details or password.');
+      final message = e.message;
+      final lowerMessage = message.toLowerCase();
+      final accountNotFound = lowerMessage.contains('no account found');
+      if (e.statusCode == 401 || lowerMessage.contains('no password set')) {
+        throw InvalidCredentialsException(
+          message,
+          allowOtpFallback: !accountNotFound,
+        );
       }
+      if (e.statusCode == 429) {
+        throw InvalidCredentialsException(message, allowOtpFallback: true);
+      }
+      throw Exception(message);
+    } catch (e) {
+      if (e is InvalidCredentialsException) rethrow;
+      throw Exception('Unable to sign in. Please verify your connection.');
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      final res = await _client.post('/auth/password/change', body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      });
+      final payload = res['data'] ?? res;
+      final accessToken = payload['accessToken'] as String?;
+      if (accessToken == null || accessToken.isEmpty) {
+        throw Exception('Password changed without a refreshed session.');
+      }
+      await _client.saveTokens(
+        accessToken: accessToken,
+        refreshToken: payload['refreshToken'] as String?,
+      );
+    } on ApiException catch (e) {
       throw Exception(e.message);
     } catch (e) {
-      throw Exception('Unable to sign in. Please verify your connection.');
+      if (e is Exception) rethrow;
+      throw Exception('Unable to change password. Please try again.');
+    }
+  }
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String mobileNumber,
+    required String otp,
+  }) async {
+    final cleanPhone = mobileNumber.trim().replaceAll(RegExp(r'\s+'), '');
+    try {
+      await _client.post('/auth/otp/verify', body: {
+        'phone': cleanPhone,
+        'otp': otp.trim(),
+        'countryCode': '+91',
+        'role': 'EMPLOYEE',
+        'isRegister': false,
+      });
+    } on ApiException catch (e) {
+      final message = e.message;
+      if (message.toLowerCase().contains('expired')) {
+        throw ExpiredOtpException(message);
+      }
+      throw InvalidOtpException(message);
+    }
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) async {
+    final cleanIdentifier = identifier.contains('@')
+        ? identifier.trim().toLowerCase()
+        : identifier.trim().replaceAll(RegExp(r'\s+'), '');
+    try {
+      await _client.post('/auth/password/reset', body: {
+        'identifier': cleanIdentifier,
+        'otp': otp.trim(),
+        'password': newPassword,
+      });
+      _cachedUser = null;
+      await _client.clearSession();
+    } on ApiException catch (e) {
+      throw Exception(e.message);
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw Exception('Unable to reset password. Please try again.');
     }
   }
 

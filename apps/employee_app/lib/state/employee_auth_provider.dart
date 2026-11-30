@@ -3,13 +3,13 @@ import 'package:flutter/foundation.dart';
 import '../models/auth_state.dart';
 import '../models/employee_user.dart';
 import '../repositories/employee_auth_repository.dart';
-import '../repositories/http_employee_auth_repository.dart';
 
 class EmployeeAuthProvider extends ChangeNotifier {
   final EmployeeAuthRepository _repository;
   AuthState _state = const AuthState();
   Timer? _countdownTimer;
   bool _sessionChecked = false;
+  bool _canUseOtpFallback = false;
   Future<void>? _sessionCheckFuture;
 
   EmployeeAuthProvider({required EmployeeAuthRepository repository})
@@ -22,6 +22,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
   bool get isLoading => _state.isLoading;
   bool get isAuthenticated => _state.isAuthenticated;
   bool get sessionChecked => _sessionChecked;
+  bool get canUseOtpFallback => _canUseOtpFallback;
   String? get errorMessage => _state.errorMessage;
   int get resendCountdown => _state.resendCountdown;
   String? get currentPhone => _state.phoneNumber;
@@ -67,10 +68,13 @@ class EmployeeAuthProvider extends ChangeNotifier {
   }
 
   void clearError() {
+    _canUseOtpFallback = false;
     if (_state.errorMessage != null || _state.status == AuthStatus.invalidOtp) {
       _state = _state.copyWith(
         errorMessage: null,
-        status: _state.user != null ? AuthStatus.authenticated : AuthStatus.otpSent,
+        clearErrorMessage: true,
+        status:
+            _state.user != null ? AuthStatus.authenticated : AuthStatus.otpSent,
       );
       notifyListeners();
     }
@@ -83,31 +87,39 @@ class EmployeeAuthProvider extends ChangeNotifier {
     _state = _state.copyWith(
       status: AuthStatus.authenticating,
       errorMessage: null,
+      clearErrorMessage: true,
       phoneNumber: identifier,
+      lastLoginMethod: LoginMethod.mobilePassword,
     );
+    _canUseOtpFallback = false;
     notifyListeners();
 
     try {
-      EmployeeUser user;
-      final repo = _repository;
-      if (repo is HttpEmployeeAuthRepository) {
-        user = await repo.loginWithPassword(
-          identifier: identifier,
-          password: password,
-        );
-      } else {
-        user = await _repository.authenticateWithSso(identifier);
-      }
+      final user = await _repository.loginWithPassword(
+        identifier: identifier,
+        password: password,
+      );
 
       _countdownTimer?.cancel();
+      _canUseOtpFallback = false;
       _state = _state.copyWith(
         status: AuthStatus.authenticated,
         user: user,
         errorMessage: null,
+        clearErrorMessage: true,
       );
       notifyListeners();
       return AuthStatus.authenticated;
+    } on InvalidCredentialsException catch (e) {
+      _canUseOtpFallback = e.allowOtpFallback;
+      _state = _state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: e.message,
+      );
+      notifyListeners();
+      return AuthStatus.error;
     } catch (e) {
+      _canUseOtpFallback = false;
       _state = _state.copyWith(
         status: AuthStatus.error,
         errorMessage: e.toString().replaceFirst('Exception: ', ''),
@@ -118,10 +130,12 @@ class EmployeeAuthProvider extends ChangeNotifier {
   }
 
   Future<bool> sendOtp(String mobileNumber) async {
+    _canUseOtpFallback = false;
     _state = _state.copyWith(
       status: AuthStatus.authenticating,
       phoneNumber: mobileNumber,
       errorMessage: null,
+      clearErrorMessage: true,
       lastLoginMethod: LoginMethod.mobileOtp,
     );
     notifyListeners();
@@ -132,6 +146,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
       _state = _state.copyWith(
         status: AuthStatus.otpSent,
         errorMessage: null,
+        clearErrorMessage: true,
       );
       notifyListeners();
       return true;
@@ -150,6 +165,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
     _state = _state.copyWith(
       status: AuthStatus.authenticating,
       errorMessage: null,
+      clearErrorMessage: true,
     );
     notifyListeners();
 
@@ -163,6 +179,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
         status: AuthStatus.authenticated,
         user: user,
         errorMessage: null,
+        clearErrorMessage: true,
       );
       notifyListeners();
       return AuthStatus.authenticated;
@@ -197,11 +214,100 @@ class EmployeeAuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> verifyPasswordResetOtp(String otp) async {
+    final phone = _state.phoneNumber ?? '';
+    if (_repository is! EmployeePasswordResetRepository) {
+      _state = _state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: 'Password reset is unavailable. Please try again later.',
+      );
+      notifyListeners();
+      return false;
+    }
+
+    _state = _state.copyWith(
+      status: AuthStatus.authenticating,
+      errorMessage: null,
+      clearErrorMessage: true,
+    );
+    notifyListeners();
+    try {
+      await (_repository as EmployeePasswordResetRepository)
+          .verifyPasswordResetOtp(mobileNumber: phone, otp: otp);
+      _state = _state.copyWith(
+        status: AuthStatus.otpSent,
+        errorMessage: null,
+        clearErrorMessage: true,
+      );
+      notifyListeners();
+      return true;
+    } on InvalidOtpException catch (e) {
+      _state = _state.copyWith(
+        status: AuthStatus.invalidOtp,
+        errorMessage: e.message,
+      );
+      notifyListeners();
+      return false;
+    } on ExpiredOtpException catch (e) {
+      _state = _state.copyWith(
+        status: AuthStatus.invalidOtp,
+        errorMessage: e.message,
+      );
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _state = _state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+      );
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) async {
+    if (_repository is! EmployeePasswordResetRepository) {
+      throw UnsupportedError('Password reset is unavailable.');
+    }
+    try {
+      await (_repository as EmployeePasswordResetRepository).resetPassword(
+        identifier: identifier,
+        otp: otp,
+        newPassword: newPassword,
+      );
+      _countdownTimer?.cancel();
+      _state = AuthState(phoneNumber: identifier);
+      notifyListeners();
+    } catch (error) {
+      _state = _state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: error.toString().replaceFirst('Exception: ', ''),
+      );
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    return _repository.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
+
   Future<AuthStatus> authenticateWithSso(String email) async {
     _state = _state.copyWith(
       status: AuthStatus.authenticating,
       email: email,
       errorMessage: null,
+      clearErrorMessage: true,
       lastLoginMethod: LoginMethod.companySso,
     );
     notifyListeners();
@@ -212,6 +318,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
         status: AuthStatus.authenticated,
         user: user,
         errorMessage: null,
+        clearErrorMessage: true,
       );
       notifyListeners();
       return AuthStatus.authenticated;
@@ -254,6 +361,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
 
   Future<void> signOut() async {
     _countdownTimer?.cancel();
+    _canUseOtpFallback = false;
     await _repository.signOut();
     _state = const AuthState();
     notifyListeners();

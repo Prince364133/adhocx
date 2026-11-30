@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/repositories/http_employee_auth_repository.dart';
 import 'package:adhocx_employee/services/employee_api_client.dart';
@@ -58,5 +60,201 @@ void main() {
     expect(await repository.getCurrentUser(), isNull);
     expect(await client.getAccessToken(), isNull);
     expect(await client.getCachedUser(), isNull);
+  });
+
+  test(
+      'password sign-in sends credentials to the API and saves only the session',
+      () async {
+    final requests = <http.Request>[];
+    final client = EmployeeApiClient(
+      baseUrl: 'http://localhost:7001/api/v1',
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/auth/login')) {
+          return http.Response(
+            '{"data":{"accessToken":"access","refreshToken":"refresh","user":{"id":"employee-1"}}}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          '{"data":{"employeeId":"employee-1","employeeCode":"E-1001","fullName":"Test Employee","phoneNumber":"+919876543210","email":"employee@example.com","tenant":{"name":"AdhocX"},"office":{"name":"HQ"}}}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final repository = HttpEmployeeAuthRepository(client: client);
+
+    final user = await repository.loginWithPassword(
+      identifier: '+91 9876543210',
+      password: 'valid-password',
+    );
+
+    expect(user.id, 'employee-1');
+    final loginRequest =
+        jsonDecode(requests.first.body) as Map<String, dynamic>;
+    expect(loginRequest['identifier'], '+91 9876543210');
+    expect(loginRequest['password'], 'valid-password');
+    expect(loginRequest['role'], 'EMPLOYEE');
+    expect(await client.getAccessToken(), 'access');
+    expect(await client.getRefreshToken(), 'refresh');
+    expect(
+      (await client.getCachedUser()).toString(),
+      isNot(contains('valid-password')),
+    );
+  });
+
+  test('OTP verification is restricted to an existing account', () async {
+    final requests = <http.Request>[];
+    final client = EmployeeApiClient(
+      baseUrl: 'http://localhost:7001/api/v1',
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/auth/otp/verify')) {
+          return http.Response(
+            '{"data":{"accessToken":"access","refreshToken":"refresh","user":{"id":"employee-1"}}}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          '{"data":{"employeeId":"employee-1","fullName":"Test Employee"}}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final repository = HttpEmployeeAuthRepository(client: client);
+
+    await repository.verifyOtp(
+      mobileNumber: '+91 9876543210',
+      otp: '123456',
+    );
+
+    final verifyRequest =
+        jsonDecode(requests.first.body) as Map<String, dynamic>;
+    expect(verifyRequest['isRegister'], isFalse);
+    expect(verifyRequest['role'], 'EMPLOYEE');
+  });
+
+  test('wrong password exposes an OTP fallback only for an existing account',
+      () async {
+    final client = EmployeeApiClient(
+      baseUrl: 'http://localhost:7001/api/v1',
+      httpClient: MockClient(
+        (_) async => http.Response(
+          '{"error":{"message":"Incorrect password. Please try again or sign in with OTP."}}',
+          401,
+          headers: {'content-type': 'application/json'},
+        ),
+      ),
+    );
+    final repository = HttpEmployeeAuthRepository(client: client);
+
+    await expectLater(
+      repository.loginWithPassword(
+        identifier: '+91 9876543210',
+        password: 'wrong-password',
+      ),
+      throwsA(
+        isA<InvalidCredentialsException>().having(
+          (error) => error.allowOtpFallback,
+          'allowOtpFallback',
+          isTrue,
+        ),
+      ),
+    );
+  });
+
+  test(
+      'password change uses the authenticated endpoint and persists rotated tokens',
+      () async {
+    Map<String, dynamic>? submitted;
+    final client = EmployeeApiClient(
+      baseUrl: 'http://localhost:7001/api/v1',
+      httpClient: MockClient((request) async {
+        submitted = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          '{"data":{"accessToken":"new-access","refreshToken":"new-refresh"}}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final repository = HttpEmployeeAuthRepository(client: client);
+
+    await repository.changePassword(
+      currentPassword: 'current-password',
+      newPassword: 'new-password',
+    );
+
+    expect(submitted, {
+      'currentPassword': 'current-password',
+      'newPassword': 'new-password',
+    });
+    expect(await client.getAccessToken(), 'new-access');
+    expect(await client.getRefreshToken(), 'new-refresh');
+  });
+
+  test('password reset verifies OTP without persisting an auth session',
+      () async {
+    final requests = <http.Request>[];
+    final client = EmployeeApiClient(
+      baseUrl: 'http://localhost:7001/api/v1',
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/auth/otp/verify')) {
+          return http.Response(
+            '{"data":{"accessToken":"temporary","refreshToken":"temporary-refresh"}}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          '{"data":{"success":true,"message":"Password reset successfully"}}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    await client.saveTokens(
+      accessToken: 'stale-access',
+      refreshToken: 'stale-refresh',
+    );
+    final repository = HttpEmployeeAuthRepository(client: client);
+
+    await repository.verifyPasswordResetOtp(
+      mobileNumber: '+91 9876543210',
+      otp: '123456',
+    );
+    expect(await client.getAccessToken(), 'stale-access');
+
+    await repository.resetPassword(
+      identifier: '+91 9876543210',
+      otp: '123456',
+      newPassword: 'new-password',
+    );
+
+    expect(
+      jsonDecode(requests.first.body),
+      {
+        'phone': '+919876543210',
+        'otp': '123456',
+        'countryCode': '+91',
+        'role': 'EMPLOYEE',
+        'isRegister': false,
+      },
+    );
+    expect(
+      jsonDecode(requests.last.body),
+      {
+        'identifier': '+919876543210',
+        'otp': '123456',
+        'password': 'new-password',
+      },
+    );
+    expect(await client.getAccessToken(), isNull);
+    expect(await client.getRefreshToken(), isNull);
   });
 }

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -38,8 +39,19 @@ export class CorporateRiderController {
 
   @Patch()
   @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
-  @ApiOperation({ summary: 'Update current commuter profile details and default pickup address' })
-  async updateProfile(@Req() req: any, @Body() body: { fullName?: string; email?: string; homeAddress?: string }) {
+  @ApiOperation({ summary: 'Update current commuter profile details and default pickup location' })
+  async updateProfile(
+    @Req() req: any,
+    @Body()
+    body: {
+      fullName?: string;
+      email?: string;
+      homeAddress?: string;
+      landmark?: string;
+      latitude?: number;
+      longitude?: number;
+    },
+  ) {
     const userId = req.user?.id || req.user?.sub;
     return this.riderService.updateRiderProfile(userId, body);
   }
@@ -54,6 +66,39 @@ export class CorporateRiderController {
   ) {
     const userId = req.user?.id || req.user?.sub;
     return this.riderService.getRiderSchedule(userId, startDate, endDate);
+  }
+
+  @Get('no-shows')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Get current employee no-show count and history from route stops' })
+  async getNoShows(
+    @Req() req: any,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.riderService.getRiderNoShows(
+      userId,
+      limit ? parseInt(limit, 10) : 100,
+      offset ? parseInt(offset, 10) : 0,
+    );
+  }
+
+  @Post('no-shows/reactivation-request')
+  @Roles(UserRole.EMPLOYEE)
+  @ApiOperation({ summary: 'Submit a No-Show transportation reactivation request for manager review' })
+  async submitNoShowReactivationRequest(
+    @Req() req: any,
+    @Body() body: { explanation?: string },
+  ) {
+    if (typeof body?.explanation !== 'string') {
+      throw new BadRequestException('An explanation is required');
+    }
+    const userId = req.user?.id || req.user?.sub;
+    return this.riderService.submitNoShowReactivationRequest(
+      userId,
+      body.explanation,
+    );
   }
 
   @Get('trips')

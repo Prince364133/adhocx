@@ -31,8 +31,32 @@ void main() async {
         ChangeNotifierProvider(
           create: (_) => EmployeePermissionProvider(),
         ),
-        ChangeNotifierProvider(
+        ChangeNotifierProxyProvider2<EmployeeAuthProvider,
+            EmployeeDataProvider, EmployeeFeatureProvider>(
           create: (_) => EmployeeFeatureProvider(),
+          update: (_, auth, data, features) {
+            final state = features ?? EmployeeFeatureProvider();
+            if (auth.isAuthenticated) {
+              data.loadNoShows().then((_) {
+                final count = data.noShowCount;
+                if (count != null) {
+                  state.syncNoShowSnapshotFromServer(
+                    count: count,
+                    history: data.noShowHistory,
+                  );
+                }
+              });
+            } else {
+              if (data.noShowCount != null) data.clear();
+              if (state.noShowCount != 0 || state.noShowHistory.isNotEmpty) {
+                state.syncNoShowSnapshotFromServer(
+                  count: 0,
+                  history: const [],
+                );
+              }
+            }
+            return state;
+          },
         ),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],

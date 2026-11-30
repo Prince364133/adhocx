@@ -200,6 +200,11 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
                               AppRoutes.editProfile
                             ),
                             (
+                              Icons.lock_outline_rounded,
+                              'Change Password',
+                              AppRoutes.changePassword
+                            ),
+                            (
                               Icons.settings_outlined,
                               'Settings',
                               AppRoutes.settingsOverview

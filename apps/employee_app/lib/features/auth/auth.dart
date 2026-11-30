@@ -10,8 +10,8 @@ export 'permissions/notification_permission_screen.dart';
 export 'login/login_options_screen.dart';
 export 'login/mobile_number_screen.dart';
 export 'login/otp_verification_screen.dart';
+export 'login/reset_password_screen.dart';
 export 'login/company_sso_screen.dart';
 export 'login/invalid_otp_screen.dart';
 export 'verification/employee_verification_screen.dart';
 export 'verification/transport_unavailable_screen.dart';
-

@@ -31,6 +31,7 @@ import type {
   InvoiceDetail,
   InvoiceDispute,
   InAppNotificationsResponse,
+  NoShowReactivationRequest,
   Office,
   OfficeGeofenceDetails,
   OtpRequestResponse,
@@ -295,6 +296,24 @@ export const employeeApi = {
 };
 
 export const employeesApi = employeeApi;
+
+export const noShowReactivationApi = {
+  list: (status: NoShowReactivationRequest['status'] = 'PENDING') =>
+    apiRequest<NoShowReactivationRequest[]>(
+      `/corporate/no-show-reactivation-requests${qs({ status })}`,
+    ),
+  review: (
+    requestId: string,
+    body: {
+      decision: 'APPROVED' | 'REJECTED';
+      managerNotes?: string;
+    },
+  ) =>
+    apiRequest<NoShowReactivationRequest>(
+      `/corporate/no-show-reactivation-requests/${encodeURIComponent(requestId)}`,
+      { method: 'PATCH', body },
+    ),
+};
 
 export const rosterApi = {
   downloadTemplate: () => apiDownload('/corporate/rosters/template', 'AdhocX_Corporate_Roster_Template.xlsx'),

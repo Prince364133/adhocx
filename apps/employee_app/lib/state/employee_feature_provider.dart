@@ -97,6 +97,8 @@ class PickupPointOption {
   final String distance;
   final double x;
   final double y;
+  final double? latitude;
+  final double? longitude;
 
   const PickupPointOption({
     required this.id,
@@ -106,6 +108,8 @@ class PickupPointOption {
     required this.distance,
     required this.x,
     required this.y,
+    this.latitude,
+    this.longitude,
   });
 
   Map<String, dynamic> toJson() => {
@@ -116,6 +120,8 @@ class PickupPointOption {
         'distance': distance,
         'x': x,
         'y': y,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
       };
 
   factory PickupPointOption.fromJson(Map<String, dynamic> json) =>
@@ -127,11 +133,16 @@ class PickupPointOption {
         distance: json['distance']?.toString() ?? '',
         x: (json['x'] is num) ? (json['x'] as num).toDouble() : 0.5,
         y: (json['y'] is num) ? (json['y'] as num).toDouble() : 0.5,
+        latitude: (json['latitude'] is num)
+            ? (json['latitude'] as num).toDouble()
+            : null,
+        longitude: (json['longitude'] is num)
+            ? (json['longitude'] as num).toDouble()
+            : null,
       );
 }
 
 class EmployeeFeatureProvider extends ChangeNotifier {
-  static const _noShowKey = 'employee_feature_no_show_v1';
   static const _addressKey = 'employee_feature_address_v1';
   static const _pickupKey = 'employee_feature_pickup_v1';
   static const _notificationKey = 'employee_feature_notifications_v1';
@@ -141,9 +152,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
 
   int noShowCount = 0;
   List<Map<String, dynamic>> noShowHistory = const [];
-  String? reactivationStatus;
-  String? reactivationReason;
-  String? reactivationRemarks;
 
   EmployeeAddress registeredAddress = EmployeeAddress.initial();
   List<Map<String, dynamic>> addressRequests = const [];
@@ -167,6 +175,8 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         distance: '280 m',
         x: 0.30,
         y: 0.38,
+        latitude: 17.391842,
+        longitude: 78.347615,
       ),
       PickupPointOption(
         id: 'mall',
@@ -176,6 +186,8 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         distance: '420 m',
         x: 0.72,
         y: 0.30,
+        latitude: 17.394120,
+        longitude: 78.351480,
       ),
       PickupPointOption(
         id: 'pharmacy',
@@ -185,6 +197,8 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         distance: '610 m',
         x: 0.58,
         y: 0.72,
+        latitude: 17.388950,
+        longitude: 78.349820,
       ),
     ];
     _initialize();
@@ -193,46 +207,11 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   Future<void> _initialize() async {
     final prefs = _preferences ?? await SharedPreferences.getInstance();
 
-    final noShowJson = prefs.getString(_noShowKey);
-    if (noShowJson != null) {
-      final data = jsonDecode(noShowJson) as Map<String, dynamic>;
-      noShowCount = (data['count'] as num?)?.toInt() ?? 0;
-      noShowHistory = (data['history'] as List?)
-              ?.whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList() ??
-          const [];
-      reactivationStatus = data['reactivationStatus']?.toString();
-      reactivationReason = data['reactivationReason']?.toString();
-      reactivationRemarks = data['reactivationRemarks']?.toString();
-    } else {
-      noShowHistory = [
-        {
-          'number': 1,
-          'date': '2026-11-18',
-          'time': '08:10',
-          'tripType': 'Morning Pickup',
-          'tripReference': 'AX-PK-1842',
-          'status': 'Confirmed',
-        },
-        {
-          'number': 2,
-          'date': '2026-11-24',
-          'time': '18:48',
-          'tripType': 'Evening Logout',
-          'tripReference': 'AX-LG-2316',
-          'status': 'Confirmed',
-        },
-      ];
-      noShowCount = 2;
-      await _saveNoShow(prefs);
-    }
-
     final addressJson = prefs.getString(_addressKey);
     if (addressJson != null) {
       final data = jsonDecode(addressJson) as Map<String, dynamic>;
-      registeredAddress =
-          EmployeeAddress.fromJson(data['registeredAddress'] as Map<String, dynamic>?);
+      registeredAddress = EmployeeAddress.fromJson(
+          data['registeredAddress'] as Map<String, dynamic>?);
       addressRequests = (data['requests'] as List?)
               ?.whereType<Map>()
               .map((item) => Map<String, dynamic>.from(item))
@@ -275,19 +254,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _saveNoShow(SharedPreferences prefs) async {
-    await prefs.setString(
-      _noShowKey,
-      jsonEncode({
-        'count': noShowCount,
-        'history': noShowHistory,
-        'reactivationStatus': reactivationStatus,
-        'reactivationReason': reactivationReason,
-        'reactivationRemarks': reactivationRemarks,
-      }),
-    );
-  }
-
   Future<void> _saveAddress(SharedPreferences prefs) async {
     await prefs.setString(
       _addressKey,
@@ -317,58 +283,13 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> recordNoShow({
-    required String tripType,
-    String? tripReference,
-  }) async {
-    if (noShowCount >= 3) return;
-    final next = noShowCount + 1;
-    final now = DateTime.now();
-    noShowCount = next;
-    noShowHistory = [
-      ...noShowHistory,
-      {
-        'number': next,
-        'date':
-            '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
-        'time':
-            '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
-        'tripType': tripType,
-        'tripReference': tripReference ?? 'AX-NEW-$next',
-        'status': 'Confirmed',
-      },
-    ];
-    reactivationStatus = null;
-    await _saveNoShow(_preferences ?? await SharedPreferences.getInstance());
+  void syncNoShowSnapshotFromServer({
+    required int count,
+    required List<Map<String, dynamic>> history,
+  }) {
+    noShowCount = count;
+    noShowHistory = List<Map<String, dynamic>>.unmodifiable(history);
     notifyListeners();
-  }
-
-  Future<void> submitReactivation(String reason) async {
-    if (noShowCount < 3 || reactivationStatus == 'PENDING') return;
-    reactivationStatus = 'PENDING';
-    reactivationReason = reason;
-    reactivationRemarks = null;
-    await _saveNoShow(_preferences ?? await SharedPreferences.getInstance());
-    _addNotification(
-      'Reactivation Request Submitted',
-      'Your request is awaiting manager approval. This result is a frontend simulation.',
-    );
-  }
-
-  Future<void> simulateReactivationDecision(bool approved) async {
-    if (reactivationStatus != 'PENDING') return;
-    reactivationStatus = approved ? 'APPROVED' : 'REJECTED';
-    reactivationRemarks = approved
-        ? 'Frontend simulation: transportation access reactivated.'
-        : 'Frontend simulation: one more review is required.';
-    if (approved) noShowCount = 0;
-    await _saveNoShow(_preferences ?? await SharedPreferences.getInstance());
-    _addNotification(
-      approved ? 'Transportation Reactivated' : 'Reactivation Rejected',
-      approved
-          ? 'Your transportation access is active. This was a frontend simulation.'
-          : 'Transportation remains blocked. You may submit another request.',
-    );
   }
 
   Future<void> submitAddressRequest({
@@ -418,12 +339,10 @@ class EmployeeFeatureProvider extends ChangeNotifier {
       request,
       ...addressRequests.skip(index + 1),
     ];
-    if (approved &&
-        request['proposedAddressJson'] is Map<String, dynamic>) {
-      registeredAddress =
-          EmployeeAddress.fromJson(request['proposedAddressJson'] as Map<String, dynamic>);
-    } else if (approved &&
-        request['proposedAddressJson'] is Map) {
+    if (approved && request['proposedAddressJson'] is Map<String, dynamic>) {
+      registeredAddress = EmployeeAddress.fromJson(
+          request['proposedAddressJson'] as Map<String, dynamic>);
+    } else if (approved && request['proposedAddressJson'] is Map) {
       registeredAddress = EmployeeAddress.fromJson(
         Map<String, dynamic>.from(request['proposedAddressJson'] as Map),
       );

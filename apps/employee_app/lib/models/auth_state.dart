@@ -12,6 +12,7 @@ enum AuthStatus {
 
 enum LoginMethod {
   mobileOtp,
+  mobilePassword,
   companySso,
 }
 
@@ -34,7 +35,8 @@ class AuthState {
     this.lastLoginMethod,
   });
 
-  bool get isAuthenticated => status == AuthStatus.authenticated && user != null;
+  bool get isAuthenticated =>
+      status == AuthStatus.authenticated && user != null;
   bool get isLoading => status == AuthStatus.authenticating;
   bool get isNotEligible => status == AuthStatus.notEligible;
   bool get hasOtpError => status == AuthStatus.invalidOtp;
@@ -45,6 +47,7 @@ class AuthState {
     String? phoneNumber,
     String? email,
     String? errorMessage,
+    bool clearErrorMessage = false,
     int? resendCountdown,
     LoginMethod? lastLoginMethod,
   }) {
@@ -53,10 +56,10 @@ class AuthState {
       user: user ?? this.user,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       email: email ?? this.email,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage:
+          clearErrorMessage ? null : errorMessage ?? this.errorMessage,
       resendCountdown: resendCountdown ?? this.resendCountdown,
       lastLoginMethod: lastLoginMethod ?? this.lastLoginMethod,
     );
   }
 }
-

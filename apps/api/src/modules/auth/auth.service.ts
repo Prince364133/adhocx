@@ -1,18 +1,31 @@
-import { Injectable, UnauthorizedException, BadRequestException, NotFoundException, ForbiddenException, ConflictException, OnModuleInit, Logger, HttpException, HttpStatus, Optional } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
-import * as crypto from 'crypto';
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+  OnModuleInit,
+  Logger,
+  HttpException,
+  HttpStatus,
+  Optional,
+} from "@nestjs/common";
+import { JwtService } from "@nestjs/jwt";
+import { ConfigService } from "@nestjs/config";
+import * as crypto from "crypto";
 import {
   hashPassword as hashPbkdf2Password,
   verifyPassword as verifyPbkdf2Password,
   needsPasswordRehash,
-} from '../../common/utils/password.util';
+} from "../../common/utils/password.util";
 import {
   RequestOtpDto,
   RequestOtpResponseDto,
   VerifyOtpDto,
   SocialAuthDto,
   SetPasswordDto,
+  ChangePasswordDto,
   LoginDto,
   ResetPasswordDto,
   AuthResponseDto,
@@ -22,16 +35,22 @@ import {
   DriverAvailability,
   OfferStatus,
   TripStatus,
-} from '@adhocx/contracts';
-import { DatabaseService } from '../../database/database.service';
-import { RedisService } from '../../redis/redis.service';
-import { resolveJwtSecret } from '../../config/auth.config';
-import { NotificationsService } from '../notifications/notifications.service';
-import { LocationsService } from '../locations/locations.service';
-import { ReferralsService } from '../drivers/referrals/referrals.service';
-import { generateDriverReferralCode } from '../drivers/referrals/referral-code.util';
-import { getPhoneVariants, normalizeIndianPhone, assertPhoneAvailable, sanitizeRealName, isPlaceholderName } from '../../common';
-import { isLocalTestOtpEnabled } from './test-otp.policy';
+} from "@adhocx/contracts";
+import { DatabaseService } from "../../database/database.service";
+import { RedisService } from "../../redis/redis.service";
+import { resolveJwtSecret } from "../../config/auth.config";
+import { NotificationsService } from "../notifications/notifications.service";
+import { LocationsService } from "../locations/locations.service";
+import { ReferralsService } from "../drivers/referrals/referrals.service";
+import { generateDriverReferralCode } from "../drivers/referrals/referral-code.util";
+import {
+  getPhoneVariants,
+  normalizeIndianPhone,
+  assertPhoneAvailable,
+  sanitizeRealName,
+  isPlaceholderName,
+} from "../../common";
+import { isLocalTestOtpEnabled } from "./test-otp.policy";
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -62,7 +81,10 @@ export class AuthService implements OnModuleInit {
    * keeping that user's own password.
    */
   private async ensureAdminExists(): Promise<void> {
-    const anyAdmin = await this.db.user.findFirst({ where: { role: 'ADMIN' }, select: { id: true } });
+    const anyAdmin = await this.db.user.findFirst({
+      where: { role: "ADMIN" },
+      select: { id: true },
+    });
     if (anyAdmin) return;
 
     const adminEmail = process.env.ADMIN_EMAIL?.trim();
@@ -70,7 +92,7 @@ export class AuthService implements OnModuleInit {
     const adminPassword = process.env.ADMIN_PASSWORD;
     if (!adminEmail || !adminPassword || adminPassword.length < 12) {
       this.logger.warn(
-        'No ADMIN account exists. Set ADMIN_EMAIL and ADMIN_PASSWORD (12+ characters) to create the first one at startup.',
+        "No ADMIN account exists. Set ADMIN_EMAIL and ADMIN_PASSWORD (12+ characters) to create the first one at startup.",
       );
       return;
     }
@@ -78,7 +100,7 @@ export class AuthService implements OnModuleInit {
     const clash = await this.db.user.findFirst({
       where: {
         OR: [
-          { email: { equals: adminEmail, mode: 'insensitive' } },
+          { email: { equals: adminEmail, mode: "insensitive" } },
           ...(adminPhone ? [{ phone: adminPhone }] : []),
         ],
       },
@@ -87,7 +109,7 @@ export class AuthService implements OnModuleInit {
     if (clash) {
       this.logger.error(
         `Not creating the first ADMIN: ADMIN_EMAIL/ADMIN_PHONE already belongs to user ${clash.id} (${clash.role}). ` +
-          'Existing users are never promoted automatically; choose a different email/phone.',
+          "Existing users are never promoted automatically; choose a different email/phone.",
       );
       return;
     }
@@ -96,10 +118,10 @@ export class AuthService implements OnModuleInit {
       data: {
         ...(adminPhone ? { phone: adminPhone } : {}),
         email: adminEmail,
-        fullName: 'AdhocX Administrator',
-        role: 'ADMIN',
+        fullName: "AdhocX Administrator",
+        role: "ADMIN",
         passwordHash: await this.hashPassword(adminPassword),
-        status: 'ACTIVE',
+        status: "ACTIVE",
       },
     });
     this.logger.log(`First administrative account created: ${adminEmail}`);
@@ -114,27 +136,42 @@ export class AuthService implements OnModuleInit {
   }
 
   /** Accepts current `salt:hash:iterations` and legacy `salt:hash` (10,000 iterations). */
-  private async verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  private async verifyPassword(
+    password: string,
+    storedHash: string,
+  ): Promise<boolean> {
     return verifyPbkdf2Password(password, storedHash);
   }
 
   /** After a successful login, re-hash passwords still stored with the legacy iteration count. */
-  private async upgradePasswordHashIfNeeded(userId: string, password: string, storedHash: string): Promise<void> {
+  private async upgradePasswordHashIfNeeded(
+    userId: string,
+    password: string,
+    storedHash: string,
+  ): Promise<void> {
     if (!needsPasswordRehash(storedHash)) return;
     try {
-      await this.db.user.update({ where: { id: userId }, data: { passwordHash: await this.hashPassword(password) } });
+      await this.db.user.update({
+        where: { id: userId },
+        data: { passwordHash: await this.hashPassword(password) },
+      });
     } catch (err: any) {
-      this.logger.warn(`Password hash upgrade skipped for ${userId}: ${err?.message ?? err}`);
+      this.logger.warn(
+        `Password hash upgrade skipped for ${userId}: ${err?.message ?? err}`,
+      );
     }
   }
 
   private otpEquals(expected: string, given: unknown): boolean {
     const a = Buffer.from(String(expected));
-    const b = Buffer.from(String(given ?? ''));
+    const b = Buffer.from(String(given ?? ""));
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
-  private async invalidateOtps(value: string, requestId?: string): Promise<void> {
+  private async invalidateOtps(
+    value: string,
+    requestId?: string,
+  ): Promise<void> {
     await this.redis.del(`otp_direct:${value}`);
     await this.redis.del(`otp_reset:${value}`);
     if (requestId) await this.redis.del(`otp:${requestId}:${value}`);
@@ -151,7 +188,11 @@ export class AuthService implements OnModuleInit {
     message: string,
     onExceeded?: () => Promise<void>,
   ): Promise<void> {
-    const { allowed } = await this.redis.checkRateLimit(key, limit, windowSeconds);
+    const { allowed } = await this.redis.checkRateLimit(
+      key,
+      limit,
+      windowSeconds,
+    );
     if (allowed) return;
     if (onExceeded) await onExceeded().catch(() => undefined);
     throw new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
@@ -160,31 +201,39 @@ export class AuthService implements OnModuleInit {
   /**
    * Normalize Phone Number or Email Identifier
    */
-  private normalizeIdentifier(raw: string, countryCode?: string): { isEmail: boolean; value: string; phoneVariants?: string[] } {
+  private normalizeIdentifier(
+    raw: string,
+    countryCode?: string,
+  ): { isEmail: boolean; value: string; phoneVariants?: string[] } {
     const trimmed = raw.trim();
     const lower = trimmed.toLowerCase();
-    if (lower === 'admin' || lower === 'administrator') {
-      return { isEmail: true, value: 'admin@adhocx.com' };
+    if (lower === "admin" || lower === "administrator") {
+      return { isEmail: true, value: "admin@adhocx.com" };
     }
-    if (trimmed.includes('@')) {
+    if (trimmed.includes("@")) {
       return { isEmail: true, value: lower };
     }
-    const digitsOnly = trimmed.replaceAll(/\D/g, '');
+    const digitsOnly = trimmed.replaceAll(/\D/g, "");
     let formattedPhone = trimmed;
 
     if (countryCode) {
-      const codeCleaned = countryCode.trim().replace(/[^\d+]/g, '');
-      const codeDigits = codeCleaned.replace('+', '');
-      const codePrefix = codeCleaned.startsWith('+') ? codeCleaned : `+${codeCleaned}`;
+      const codeCleaned = countryCode.trim().replace(/[^\d+]/g, "");
+      const codeDigits = codeCleaned.replace("+", "");
+      const codePrefix = codeCleaned.startsWith("+")
+        ? codeCleaned
+        : `+${codeCleaned}`;
 
       let nationalDigits = digitsOnly;
-      if (digitsOnly.startsWith(codeDigits) && digitsOnly.length > codeDigits.length) {
+      if (
+        digitsOnly.startsWith(codeDigits) &&
+        digitsOnly.length > codeDigits.length
+      ) {
         nationalDigits = digitsOnly.substring(codeDigits.length);
       }
       formattedPhone = `${codePrefix}${nationalDigits}`;
     } else if (digitsOnly.length === 10) {
       formattedPhone = `+91${digitsOnly}`;
-    } else if (!formattedPhone.startsWith('+') && digitsOnly.length > 10) {
+    } else if (!formattedPhone.startsWith("+") && digitsOnly.length > 10) {
       formattedPhone = `+${digitsOnly}`;
     }
     return {
@@ -200,22 +249,22 @@ export class AuthService implements OnModuleInit {
   private mapUserRole(rawRole?: string): UserRole {
     if (!rawRole) return UserRole.DRIVER;
     const upper = String(rawRole).trim().toUpperCase();
-    if (upper === 'VENDOR' || upper === 'USER' || upper === 'CUSTOMER') {
+    if (upper === "VENDOR" || upper === "USER" || upper === "CUSTOMER") {
       return UserRole.VENDOR;
     }
-    if (upper === 'ADMIN' || upper === 'SUPER_ADMIN') {
+    if (upper === "ADMIN" || upper === "SUPER_ADMIN") {
       return UserRole.ADMIN;
     }
-    if (upper === 'OPS' || upper === 'OPERATIONS' || upper === 'DISPATCHER') {
+    if (upper === "OPS" || upper === "OPERATIONS" || upper === "DISPATCHER") {
       return UserRole.OPS;
     }
-    if (upper === 'CORPORATE_ADMIN' || upper === 'CORP_ADMIN') {
+    if (upper === "CORPORATE_ADMIN" || upper === "CORP_ADMIN") {
       return UserRole.CORPORATE_ADMIN;
     }
-    if (upper === 'CORPORATE_MANAGER' || upper === 'CORP_MANAGER') {
+    if (upper === "CORPORATE_MANAGER" || upper === "CORP_MANAGER") {
       return UserRole.CORPORATE_MANAGER;
     }
-    if (upper === 'EMPLOYEE' || upper === 'COMMUTER') {
+    if (upper === "EMPLOYEE" || upper === "COMMUTER") {
       return UserRole.EMPLOYEE;
     }
     return UserRole.DRIVER;
@@ -225,20 +274,24 @@ export class AuthService implements OnModuleInit {
    * Dedicated Administrative Authentication (Admin ID/Email + Password with strict role verification)
    */
   async adminLogin(dto: LoginDto & { mfaCode?: string }): Promise<any> {
-    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(dto.identifier);
-    this.logger.log(`🛡️ [ADMIN LOGIN ATTEMPT] Identifier: ${value} (isEmail: ${isEmail})`);
+    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(
+      dto.identifier,
+    );
+    this.logger.log(
+      `🛡️ [ADMIN LOGIN ATTEMPT] Identifier: ${value} (isEmail: ${isEmail})`,
+    );
     await this.enforceAttemptLimit(
       `admin_login:${value.toLowerCase()}`,
       5,
       30,
-      'Too many admin login attempts. Try again in 30 seconds.',
+      "Too many admin login attempts. Try again in 30 seconds.",
     );
 
     let user: any;
     try {
       if (isEmail) {
         user = await this.db.user.findFirst({
-          where: { email: { equals: value, mode: 'insensitive' } },
+          where: { email: { equals: value, mode: "insensitive" } },
         });
       } else {
         user = await this.db.user.findFirst({
@@ -248,65 +301,107 @@ export class AuthService implements OnModuleInit {
         });
       }
     } catch (dbErr: any) {
-      this.logger.error(`Database query failed in adminLogin: ${dbErr.message}`);
-      throw new BadRequestException('Database connectivity error. Please try again.');
+      this.logger.error(
+        `Database query failed in adminLogin: ${dbErr.message}`,
+      );
+      throw new BadRequestException(
+        "Database connectivity error. Please try again.",
+      );
     }
 
     if (!user) {
-      this.logger.warn(`Admin login failed: administrative user ${value} not found`);
-      throw new UnauthorizedException('Invalid administrative ID or password');
+      this.logger.warn(
+        `Admin login failed: administrative user ${value} not found`,
+      );
+      throw new UnauthorizedException("Invalid administrative ID or password");
     }
 
     if (!user.passwordHash) {
-      this.logger.warn(`Admin login failed: user ${value} has not set a password`);
-      throw new UnauthorizedException('Invalid administrative credentials. Administrative password not configured.');
+      this.logger.warn(
+        `Admin login failed: user ${value} has not set a password`,
+      );
+      throw new UnauthorizedException(
+        "Invalid administrative credentials. Administrative password not configured.",
+      );
     }
 
-    const isValidPassword = await this.verifyPassword(dto.password, user.passwordHash);
+    const isValidPassword = await this.verifyPassword(
+      dto.password,
+      user.passwordHash,
+    );
     if (!isValidPassword) {
-      this.logger.warn(`Admin login failed: invalid password for user ${value}`);
-      throw new UnauthorizedException('Invalid administrative ID or password');
+      this.logger.warn(
+        `Admin login failed: invalid password for user ${value}`,
+      );
+      throw new UnauthorizedException("Invalid administrative ID or password");
     }
-    await this.upgradePasswordHashIfNeeded(user.id, dto.password, user.passwordHash);
+    await this.upgradePasswordHashIfNeeded(
+      user.id,
+      dto.password,
+      user.passwordHash,
+    );
 
     // STRICT SERVER-SIDE ROLE ENFORCEMENT
     const userRoleStr = String(user.role).trim().toUpperCase();
-    if (userRoleStr !== 'ADMIN' && userRoleStr !== UserRole.ADMIN) {
-      this.logger.warn(`Security alert: non-admin user (${user.id}, role: ${user.role}) attempted admin portal login`);
-      throw new ForbiddenException('Access denied: You do not have administrative privileges');
+    if (userRoleStr !== "ADMIN" && userRoleStr !== UserRole.ADMIN) {
+      this.logger.warn(
+        `Security alert: non-admin user (${user.id}, role: ${user.role}) attempted admin portal login`,
+      );
+      throw new ForbiddenException(
+        "Access denied: You do not have administrative privileges",
+      );
     }
 
-    if (user.status && user.status !== 'ACTIVE') {
-      throw new ForbiddenException('Access denied: Administrative account is suspended or deactivated');
+    if (user.status && user.status !== "ACTIVE") {
+      throw new ForbiddenException(
+        "Access denied: Administrative account is suspended or deactivated",
+      );
     }
 
-    this.logger.log(`✅ [ADMIN LOGIN SUCCESS] Admin authenticated directly: ${user.id} (${user.email || user.phone})`);
+    this.logger.log(
+      `✅ [ADMIN LOGIN SUCCESS] Admin authenticated directly: ${user.id} (${user.email || user.phone})`,
+    );
     return this.generateAuthResponse(user);
   }
 
   /**
    * Verify Admin Multi-Factor Authentication Challenge
    */
-  async adminMfaVerify(dto: { mfaSessionToken: string; mfaCode: string }): Promise<AuthResponseDto> {
+  async adminMfaVerify(dto: {
+    mfaSessionToken: string;
+    mfaCode: string;
+  }): Promise<AuthResponseDto> {
     if (!dto.mfaSessionToken || !dto.mfaCode) {
-      throw new BadRequestException('MFA session token and verification code are required');
+      throw new BadRequestException(
+        "MFA session token and verification code are required",
+      );
     }
 
-    const sessionRaw = await this.redis.get(`admin_mfa_challenge:${dto.mfaSessionToken}`);
+    const sessionRaw = await this.redis.get(
+      `admin_mfa_challenge:${dto.mfaSessionToken}`,
+    );
     if (!sessionRaw) {
-      throw new UnauthorizedException('MFA verification session expired or invalid. Please login again.');
+      throw new UnauthorizedException(
+        "MFA verification session expired or invalid. Please login again.",
+      );
     }
 
     const session = JSON.parse(sessionRaw);
     if (session.attempts >= 3) {
       await this.redis.del(`admin_mfa_challenge:${dto.mfaSessionToken}`);
-      throw new UnauthorizedException('Too many invalid attempts. Multi-factor challenge cancelled.');
+      throw new UnauthorizedException(
+        "Too many invalid attempts. Multi-factor challenge cancelled.",
+      );
     }
 
     if (session.mfaCode !== dto.mfaCode.trim()) {
       session.attempts += 1;
-      await this.redis.set(`admin_mfa_challenge:${dto.mfaSessionToken}`, JSON.stringify(session), 300);
-      throw new UnauthorizedException('Invalid MFA verification code');
+      await this.redis.set(
+        `admin_mfa_challenge:${dto.mfaSessionToken}`,
+        JSON.stringify(session),
+        300,
+      );
+      throw new UnauthorizedException("Invalid MFA verification code");
     }
 
     await this.redis.del(`admin_mfa_challenge:${dto.mfaSessionToken}`);
@@ -316,11 +411,17 @@ export class AuthService implements OnModuleInit {
       where: { id: session.userId },
     });
 
-    if (!user || user.status !== 'ACTIVE' || String(user.role).toUpperCase() !== 'ADMIN') {
-      throw new ForbiddenException('Invalid administrative privileges');
+    if (
+      !user ||
+      user.status !== "ACTIVE" ||
+      String(user.role).toUpperCase() !== "ADMIN"
+    ) {
+      throw new ForbiddenException("Invalid administrative privileges");
     }
 
-    this.logger.log(`✅ [ADMIN 2FA SUCCESS] Admin ${user.id} completed multi-factor authentication`);
+    this.logger.log(
+      `✅ [ADMIN 2FA SUCCESS] Admin ${user.id} completed multi-factor authentication`,
+    );
     return this.generateAuthResponse(user);
   }
 
@@ -332,8 +433,12 @@ export class AuthService implements OnModuleInit {
       where: { id: userId },
     });
 
-    if (!user || String(user.role).toUpperCase() !== 'ADMIN' || user.status !== 'ACTIVE') {
-      throw new ForbiddenException('Invalid administrative session');
+    if (
+      !user ||
+      String(user.role).toUpperCase() !== "ADMIN" ||
+      user.status !== "ACTIVE"
+    ) {
+      throw new ForbiddenException("Invalid administrative session");
     }
 
     return {
@@ -342,7 +447,7 @@ export class AuthService implements OnModuleInit {
         id: user.id,
         phone: user.phone,
         email: user.email,
-        fullName: user.fullName || 'AdhocX Administrator',
+        fullName: user.fullName || "AdhocX Administrator",
         role: user.role,
       },
     };
@@ -352,20 +457,24 @@ export class AuthService implements OnModuleInit {
    * Password Authentication (Mobile Number / Email + Password)
    */
   async login(dto: LoginDto): Promise<AuthResponseDto> {
-    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(dto.identifier);
-    this.logger.log(`🔑 [LOGIN ATTEMPT] Identifier: ${value} (isEmail: ${isEmail})`);
+    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(
+      dto.identifier,
+    );
+    this.logger.log(
+      `🔑 [LOGIN ATTEMPT] Identifier: ${value} (isEmail: ${isEmail})`,
+    );
     await this.enforceAttemptLimit(
       `pwd_login:${value.toLowerCase()}`,
       10,
       15 * 60,
-      'Too many login attempts. Try again in 15 minutes, or sign in with an OTP.',
+      "Too many login attempts. Try again in 15 minutes, or sign in with an OTP.",
     );
 
     let user: any;
     try {
       if (isEmail) {
         user = await this.db.user.findFirst({
-          where: { email: { equals: value, mode: 'insensitive' } },
+          where: { email: { equals: value, mode: "insensitive" } },
           include: { vendor: true, driver: true },
         });
       } else {
@@ -378,38 +487,57 @@ export class AuthService implements OnModuleInit {
       }
     } catch (dbErr: any) {
       this.logger.error(`Database query failed in login: ${dbErr.message}`);
-      throw new BadRequestException('Database connectivity error. Please try again.');
+      throw new BadRequestException(
+        "Database connectivity error. Please try again.",
+      );
     }
 
     if (!user) {
       this.logger.warn(`Login failed: user with identifier ${value} not found`);
-      throw new UnauthorizedException('No account found with this email or mobile number. Please check your credentials or sign up.');
+      throw new UnauthorizedException(
+        "No account found with this email or mobile number. Please check your credentials or sign up.",
+      );
     }
 
     if (!user.passwordHash) {
-      this.logger.warn(`Login failed: user ${value} has not set a password yet`);
+      this.logger.warn(
+        `Login failed: user ${value} has not set a password yet`,
+      );
       throw new BadRequestException(
         'No password set for this account. Please sign in with OTP or click "Forgot Password" to set a password.',
       );
     }
 
-    const isValidPassword = await this.verifyPassword(dto.password, user.passwordHash);
+    const isValidPassword = await this.verifyPassword(
+      dto.password,
+      user.passwordHash,
+    );
     if (!isValidPassword) {
       this.logger.warn(`Login failed: invalid password for user ${value}`);
-      throw new UnauthorizedException('Incorrect password. Please try again or reset your password.');
+      throw new UnauthorizedException(
+        "Incorrect password. Please try again or reset your password.",
+      );
     }
-    await this.upgradePasswordHashIfNeeded(user.id, dto.password, user.passwordHash);
+    await this.upgradePasswordHashIfNeeded(
+      user.id,
+      dto.password,
+      user.passwordHash,
+    );
 
     if (dto.role) {
       const requestedRole = this.mapUserRole(dto.role);
       if (user.role !== requestedRole) {
-        this.logger.log(`[LOGIN AUTO-DETECT] Note: login requested role ${requestedRole}, but account is registered as ${user.role}. Automatically logging in as ${user.role}.`);
+        this.logger.log(
+          `[LOGIN AUTO-DETECT] Note: login requested role ${requestedRole}, but account is registered as ${user.role}. Automatically logging in as ${user.role}.`,
+        );
       }
     }
 
     await this.verifyAccountActiveAndClearStaleRevocation(user);
 
-    this.logger.log(`✅ [LOGIN SUCCESS] User authenticated: ${user.id} (${user.fullName || user.phone}) as ${user.role}`);
+    this.logger.log(
+      `✅ [LOGIN SUCCESS] User authenticated: ${user.id} (${user.fullName || user.phone}) as ${user.role}`,
+    );
     return this.generateAuthResponse(user);
   }
 
@@ -435,17 +563,31 @@ export class AuthService implements OnModuleInit {
       UserRole.EMPLOYEE,
       UserRole.CORPORATE_MANAGER,
     ];
-    if (user.driver || user.vendor || protectedRoles.includes(user.role)) return user;
+    if (user.driver || user.vendor || protectedRoles.includes(user.role))
+      return user;
     try {
-      const phoneNorm = user.phone ? this.normalizeIdentifier(user.phone) : null;
+      const phoneNorm = user.phone
+        ? this.normalizeIdentifier(user.phone)
+        : null;
       const contactMatch = [
-        ...(phoneNorm?.phoneVariants ? [{ primaryContactPhone: { in: phoneNorm.phoneVariants } }] : []),
+        ...(phoneNorm?.phoneVariants
+          ? [{ primaryContactPhone: { in: phoneNorm.phoneVariants } }]
+          : []),
         ...(user.phone ? [{ primaryContactPhone: user.phone }] : []),
-        ...(user.email ? [{ primaryContactEmail: { equals: user.email, mode: 'insensitive' as const } }] : []),
+        ...(user.email
+          ? [
+              {
+                primaryContactEmail: {
+                  equals: user.email,
+                  mode: "insensitive" as const,
+                },
+              },
+            ]
+          : []),
       ];
       if (contactMatch.length === 0) return user;
       const tenant = await this.db.corporateTenant.findFirst({
-        where: { OR: contactMatch, status: 'ACTIVE' },
+        where: { OR: contactMatch, status: "ACTIVE" },
       });
       if (!tenant) return user;
       const linked = await this.db.user.update({
@@ -453,14 +595,18 @@ export class AuthService implements OnModuleInit {
         data: {
           corporateTenantId: tenant.id,
           role: UserRole.CORPORATE_ADMIN,
-          corporateRole: 'CORP_SUPER_ADMIN',
+          corporateRole: "CORP_SUPER_ADMIN",
         },
         include: { vendor: true, driver: true },
       });
-      this.logger.log(`Linked user ${linked.id} to corporate tenant ${tenant.name} (${tenant.code})`);
+      this.logger.log(
+        `Linked user ${linked.id} to corporate tenant ${tenant.name} (${tenant.code})`,
+      );
       return linked;
     } catch (err: any) {
-      this.logger.warn(`Corporate tenant link skipped for user ${user.id}: ${err?.message ?? err}`);
+      this.logger.warn(
+        `Corporate tenant link skipped for user ${user.id}: ${err?.message ?? err}`,
+      );
       return user;
     }
   }
@@ -470,11 +616,16 @@ export class AuthService implements OnModuleInit {
     const rawEmail = dto.email?.trim().toLowerCase();
     const rawIdentifier = rawEmail || rawPhone;
     if (!rawIdentifier) {
-      throw new BadRequestException('Either Mobile Number or Email Address is required');
+      throw new BadRequestException(
+        "Either Mobile Number or Email Address is required",
+      );
     }
 
-    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(rawIdentifier, dto.countryCode);
-    const channel = dto.channel || (isEmail ? 'EMAIL' : 'SMS');
+    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(
+      rawIdentifier,
+      dto.countryCode,
+    );
+    const channel = dto.channel || (isEmail ? "EMAIL" : "SMS");
 
     // Check if phone or email already exists under another role (1-Account 1-Role enforcement)
     if (dto.isRegister === true) {
@@ -484,11 +635,11 @@ export class AuthService implements OnModuleInit {
 
       if (rawEmail) {
         const existingUser = await this.db.user.findFirst({
-          where: { email: { equals: rawEmail, mode: 'insensitive' } },
+          where: { email: { equals: rawEmail, mode: "insensitive" } },
         });
         if (existingUser) {
           throw new ConflictException(
-            `An account with this email address is already registered. Please sign in instead.`
+            `An account with this email address is already registered. Please sign in instead.`,
           );
         }
       }
@@ -498,15 +649,15 @@ export class AuthService implements OnModuleInit {
     const requestedRoleUpper = dto.role?.toUpperCase();
     const isPortalOrEmployeeLogin =
       dto.isRegister !== true &&
-      (requestedRoleUpper === 'EMPLOYEE' ||
-        requestedRoleUpper === 'CORPORATE_ADMIN' ||
-        requestedRoleUpper === 'CORPORATE_MANAGER');
+      (requestedRoleUpper === "EMPLOYEE" ||
+        requestedRoleUpper === "CORPORATE_ADMIN" ||
+        requestedRoleUpper === "CORPORATE_MANAGER");
     // If explicit login / password recovery (isRegister === false) or corporate/employee login, verify user exists and matches role
     if (dto.isRegister === false || isPortalOrEmployeeLogin) {
       try {
         if (isEmail) {
           existingUser = await this.db.user.findFirst({
-            where: { email: { equals: value, mode: 'insensitive' } },
+            where: { email: { equals: value, mode: "insensitive" } },
           });
         } else {
           existingUser = await this.db.user.findFirst({
@@ -521,53 +672,84 @@ export class AuthService implements OnModuleInit {
           const tenant = await this.db.corporateTenant.findFirst({
             where: {
               OR: [
-                ...(phoneVariants && phoneVariants.length > 0 ? [{ primaryContactPhone: { in: phoneVariants } }] : []),
+                ...(phoneVariants && phoneVariants.length > 0
+                  ? [{ primaryContactPhone: { in: phoneVariants } }]
+                  : []),
                 { primaryContactPhone: value },
-                ...(isEmail ? [{ primaryContactEmail: { equals: value, mode: 'insensitive' as const } }] : []),
+                ...(isEmail
+                  ? [
+                      {
+                        primaryContactEmail: {
+                          equals: value,
+                          mode: "insensitive" as const,
+                        },
+                      },
+                    ]
+                  : []),
               ],
-              status: 'ACTIVE',
+              status: "ACTIVE",
             },
           });
           if (tenant) {
-            const candidateEmail = (isEmail ? value : tenant.primaryContactEmail || '').trim().toLowerCase();
+            const candidateEmail = (
+              isEmail ? value : tenant.primaryContactEmail || ""
+            )
+              .trim()
+              .toLowerCase();
             let safeTenantEmail: string | undefined;
-            if (candidateEmail && candidateEmail.includes('@')) {
+            if (candidateEmail && candidateEmail.includes("@")) {
               const emailClash = await this.db.user.findFirst({
-                where: { email: { equals: candidateEmail, mode: 'insensitive' } },
+                where: {
+                  email: { equals: candidateEmail, mode: "insensitive" },
+                },
                 select: { id: true },
               });
               if (!emailClash) safeTenantEmail = candidateEmail;
             }
             existingUser = await this.db.user.create({
               data: {
-                phone: !isEmail ? value : (tenant.primaryContactPhone || undefined),
+                phone: !isEmail
+                  ? value
+                  : tenant.primaryContactPhone || undefined,
                 ...(safeTenantEmail ? { email: safeTenantEmail } : {}),
-                fullName: tenant.primaryContactName || `${tenant.name} Administrator`,
+                fullName:
+                  tenant.primaryContactName || `${tenant.name} Administrator`,
                 role: UserRole.CORPORATE_ADMIN,
-                corporateRole: 'CORP_SUPER_ADMIN',
+                corporateRole: "CORP_SUPER_ADMIN",
                 corporateTenantId: tenant.id,
                 corporateOfficeIds: [],
-                status: 'ACTIVE',
+                status: "ACTIVE",
               },
             });
-            this.logger.log(`Auto-provisioned corporate admin user ${existingUser.id} (${value}) for tenant ${tenant.name}`);
+            this.logger.log(
+              `Auto-provisioned corporate admin user ${existingUser.id} (${value}) for tenant ${tenant.name}`,
+            );
           }
         } catch (provErr: any) {
-          this.logger.warn(`Could not auto-provision corporate user for ${value}: ${provErr.message}`);
+          this.logger.warn(
+            `Could not auto-provision corporate user for ${value}: ${provErr.message}`,
+          );
         }
       }
 
       // Fallback: Check if there is an active CorporateEmployee matching this phone number or email
-      if (!existingUser && typeof (this.db as any).corporateEmployee?.findFirst === 'function') {
+      if (
+        !existingUser &&
+        typeof (this.db as any).corporateEmployee?.findFirst === "function"
+      ) {
         try {
           const employee = await this.db.corporateEmployee.findFirst({
             where: {
               isActive: true,
-              tenant: { status: 'ACTIVE' },
+              tenant: { status: "ACTIVE" },
               OR: [
-                ...(phoneVariants && phoneVariants.length > 0 ? [{ phoneNumber: { in: phoneVariants } }] : []),
+                ...(phoneVariants && phoneVariants.length > 0
+                  ? [{ phoneNumber: { in: phoneVariants } }]
+                  : []),
                 ...(!isEmail ? [{ phoneNumber: value }] : []),
-                ...(isEmail ? [{ email: { equals: value, mode: 'insensitive' as const } }] : []),
+                ...(isEmail
+                  ? [{ email: { equals: value, mode: "insensitive" as const } }]
+                  : []),
               ],
             },
             select: {
@@ -582,14 +764,26 @@ export class AuthService implements OnModuleInit {
           });
           if (employee) {
             if (employee.userId) {
-              existingUser = await this.db.user.findUnique({ where: { id: employee.userId } });
+              existingUser = await this.db.user.findUnique({
+                where: { id: employee.userId },
+              });
             } else {
-              const normalizedEmpPhone = !isEmail ? value : (normalizeIndianPhone(employee.phoneNumber) || undefined);
-              const rawEmpEmail = (isEmail ? value : employee.email || '').trim().toLowerCase();
+              const normalizedEmpPhone = !isEmail
+                ? value
+                : normalizeIndianPhone(employee.phoneNumber) || undefined;
+              const rawEmpEmail = (isEmail ? value : employee.email || "")
+                .trim()
+                .toLowerCase();
               let safeEmail: string | undefined;
-              if (rawEmpEmail && rawEmpEmail.includes('@') && !rawEmpEmail.endsWith('@roster.corporate.local')) {
+              if (
+                rawEmpEmail &&
+                rawEmpEmail.includes("@") &&
+                !rawEmpEmail.endsWith("@roster.corporate.local")
+              ) {
                 const emailClash = await this.db.user.findFirst({
-                  where: { email: { equals: rawEmpEmail, mode: 'insensitive' } },
+                  where: {
+                    email: { equals: rawEmpEmail, mode: "insensitive" },
+                  },
                   select: { id: true },
                 });
                 if (!emailClash) safeEmail = rawEmpEmail;
@@ -601,7 +795,7 @@ export class AuthService implements OnModuleInit {
                   fullName: employee.fullName || undefined,
                   role: UserRole.EMPLOYEE as any,
                   corporateTenantId: employee.tenantId,
-                  status: 'ACTIVE',
+                  status: "ACTIVE",
                 },
               });
               await this.db.corporateEmployee.update({
@@ -614,41 +808,57 @@ export class AuthService implements OnModuleInit {
             }
           }
         } catch (empProvErr: any) {
-          this.logger.warn(`Could not auto-provision corporate employee user for ${value}: ${empProvErr.message}`);
+          this.logger.warn(
+            `Could not auto-provision corporate employee user for ${value}: ${empProvErr.message}`,
+          );
         }
       }
 
       if (!existingUser) {
-        throw new BadRequestException('No account found with this email or mobile number. Please check your details or sign up.');
+        throw new BadRequestException(
+          "No account found with this email or mobile number. Please check your details or sign up.",
+        );
       }
-      if (existingUser.status === 'SUSPENDED' || existingUser.status === 'DEACTIVATED' || existingUser.status === 'BANNED') {
-        throw new ForbiddenException('Your account has been suspended or deactivated. Please contact support.');
+      if (
+        existingUser.status === "SUSPENDED" ||
+        existingUser.status === "DEACTIVATED" ||
+        existingUser.status === "BANNED"
+      ) {
+        throw new ForbiddenException(
+          "Your account has been suspended or deactivated. Please contact support.",
+        );
       }
     }
 
     const smsChannel = !isEmail;
     const smsRole = (
-      dto.isRegister === true ? dto.role : (existingUser?.role || dto.role)
+      dto.isRegister === true ? dto.role : existingUser?.role || dto.role
     )?.toUpperCase();
     const allowedSmsRoles = new Set([
-      'DRIVER',
-      'VENDOR',
-      'USER',
-      'EMPLOYEE',
-      'CORPORATE_ADMIN',
-      'CORPORATE_MANAGER',
+      "DRIVER",
+      "VENDOR",
+      "USER",
+      "EMPLOYEE",
+      "CORPORATE_ADMIN",
+      "CORPORATE_MANAGER",
     ]);
     if (smsChannel && (!smsRole || !allowedSmsRoles.has(smsRole))) {
       throw new BadRequestException(
-        'SMS OTP is available only for driver, vendor, corporate, and employee authentication.',
+        "SMS OTP is available only for driver, vendor, corporate, and employee authentication.",
       );
     }
 
     // Rate limiting: max 5 requests per 10 minutes
     try {
-      const rateLimit = await this.redis.checkRateLimit(`otp_req:${value}`, 5, 600);
+      const rateLimit = await this.redis.checkRateLimit(
+        `otp_req:${value}`,
+        5,
+        600,
+      );
       if (!rateLimit.allowed) {
-        throw new BadRequestException('Too many OTP requests. Please try again in a few minutes.');
+        throw new BadRequestException(
+          "Too many OTP requests. Please try again in a few minutes.",
+        );
       }
     } catch (err) {
       if (err instanceof BadRequestException) {
@@ -656,19 +866,20 @@ export class AuthService implements OnModuleInit {
       }
     }
 
-    const requestId = `req_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const requestId = `req_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
     // Cryptographically secure production-grade 6-digit OTP (100000 - 999999)
     const localTestOtp = isLocalTestOtpEnabled();
     const otp = localTestOtp
-      ? '123456'
+      ? "123456"
       : crypto.randomInt(100000, 1000000).toString();
-    const expirySeconds = this.configService.get<number>('auth.otpExpirySeconds') || 300;
+    const expirySeconds =
+      this.configService.get<number>("auth.otpExpirySeconds") || 300;
     const expiresAt = Date.now() + expirySeconds * 1000;
 
     try {
       await this.redis.set(`otp:${requestId}:${value}`, otp, expirySeconds);
       await this.redis.set(`otp_direct:${value}`, otp, expirySeconds);
-      await this.redis.set(`otp_delay:${value}`, '1', 30);
+      await this.redis.set(`otp_delay:${value}`, "1", 30);
       await this.redis.del(`ratelimit:otp_verify:${value}`);
     } catch (_) {}
 
@@ -685,9 +896,10 @@ export class AuthService implements OnModuleInit {
     return {
       requestId,
       expiresAt: new Date(expiresAt).toISOString(),
-      retryAfterSeconds: this.configService.get<number>('auth.otpResendDelaySeconds') || 30,
+      retryAfterSeconds:
+        this.configService.get<number>("auth.otpResendDelaySeconds") || 30,
       message: localTestOtp
-        ? 'Local test OTP is ready'
+        ? "Local test OTP is ready"
         : `OTP sent successfully to ${value} via ${channel}`,
     };
   }
@@ -700,10 +912,15 @@ export class AuthService implements OnModuleInit {
     const rawIdentifier = email ? email.trim().toLowerCase() : phone?.trim();
 
     if (!rawIdentifier) {
-      throw new BadRequestException('Either Mobile Number or Email is required');
+      throw new BadRequestException(
+        "Either Mobile Number or Email is required",
+      );
     }
 
-    const { isEmail, value } = this.normalizeIdentifier(rawIdentifier, countryCode);
+    const { isEmail, value } = this.normalizeIdentifier(
+      rawIdentifier,
+      countryCode,
+    );
 
     let cachedOtp: string | null = null;
     try {
@@ -716,8 +933,9 @@ export class AuthService implements OnModuleInit {
     } catch (_) {}
 
     const allowTestOtp = isLocalTestOtpEnabled();
-    const isMasterOtp = allowTestOtp && (otp === '123456' || otp === '528471');
-    const isMatch = isMasterOtp || (Boolean(cachedOtp) && this.otpEquals(cachedOtp!, otp));
+    const isMasterOtp = allowTestOtp && (otp === "123456" || otp === "528471");
+    const isMatch =
+      isMasterOtp || (Boolean(cachedOtp) && this.otpEquals(cachedOtp!, otp));
 
     if (!isMatch) {
       // A 6-digit code is guessable without a limit: 5 incorrect tries per 10 minutes, then the code is voided.
@@ -725,10 +943,14 @@ export class AuthService implements OnModuleInit {
         `otp_verify:${value}`,
         5,
         10 * 60,
-        'Too many incorrect codes. Request a new OTP and try again.',
+        "Too many incorrect codes. Request a new OTP and try again.",
         () => this.invalidateOtps(value, requestId),
       );
-      throw new UnauthorizedException('Invalid or expired OTP code');
+      throw new UnauthorizedException(
+        cachedOtp
+          ? "Invalid OTP. Please check and try again."
+          : "Invalid or expired OTP code. Request a new OTP and try again.",
+      );
     }
 
     // Reset attempt lockout on successful match
@@ -738,7 +960,7 @@ export class AuthService implements OnModuleInit {
 
     // Single use for sign-in. The forgot-password screen signs in with this code and then submits it
     // again to reset-password, so it survives only as a reset-only code until it expires.
-    const effectiveOtp = cachedOtp || (isMasterOtp ? String(otp) : '');
+    const effectiveOtp = cachedOtp || (isMasterOtp ? String(otp) : "");
     try {
       if (effectiveOtp) {
         await this.redis.set(`otp_reset:${value}`, effectiveOtp, 10 * 60);
@@ -750,19 +972,29 @@ export class AuthService implements OnModuleInit {
     // Find or create user in live authoritative DB
     let user: any = null;
     try {
-      const rawEmail = dto.email ? dto.email.trim().toLowerCase() : (isEmail ? value : undefined);
-      const rawPhone = dto.phone ? dto.phone.trim() : (!isEmail ? value : undefined);
+      const rawEmail = dto.email
+        ? dto.email.trim().toLowerCase()
+        : isEmail
+          ? value
+          : undefined;
+      const rawPhone = dto.phone
+        ? dto.phone.trim()
+        : !isEmail
+          ? value
+          : undefined;
 
       if (rawEmail) {
         user = await this.db.user.findFirst({
-          where: { email: { equals: rawEmail, mode: 'insensitive' } },
+          where: { email: { equals: rawEmail, mode: "insensitive" } },
           include: { vendor: true, driver: true },
         });
       }
       if (!user && rawPhone) {
         const phoneNorm = this.normalizeIdentifier(rawPhone);
         user = await this.db.user.findFirst({
-          where: { phone: { in: phoneNorm.phoneVariants || [phoneNorm.value] } },
+          where: {
+            phone: { in: phoneNorm.phoneVariants || [phoneNorm.value] },
+          },
           include: { vendor: true, driver: true },
         });
       }
@@ -773,13 +1005,13 @@ export class AuthService implements OnModuleInit {
         // Enforce 1-Account 1-Role policy: cannot register existing account
         if (dto.isRegister) {
           throw new ConflictException(
-            `An account with this ${user.email === rawEmail ? 'email address' : 'mobile number'} is already registered as a ${user.role}. Under AdhocX's 1-account-1-role policy, an email or mobile number can only have a single role. Please sign in instead.`
+            `An account with this ${user.email === rawEmail ? "email address" : "mobile number"} is already registered as a ${user.role}. Under AdhocX's 1-account-1-role policy, an email or mobile number can only have a single role. Please sign in instead.`,
           );
         }
       } else {
         if (dto.isRegister === false) {
           throw new BadRequestException(
-            'No account found with this email or mobile number. Please verify your registered contact details.',
+            "No account found with this email or mobile number. Please verify your registered contact details.",
           );
         }
         const blockedSelfRegisterRoles = new Set<string>([
@@ -797,7 +1029,9 @@ export class AuthService implements OnModuleInit {
         // Create new user with real phone (if provided) and real email (if provided)
         const effectivePhone = rawPhone
           ? this.normalizeIdentifier(rawPhone).value
-          : (!isEmail ? value : null);
+          : !isEmail
+            ? value
+            : null;
         const effectiveEmail = rawEmail || (isEmail ? value : null);
 
         // Verify neither phone nor email is already taken by another account
@@ -806,11 +1040,11 @@ export class AuthService implements OnModuleInit {
         }
         if (effectiveEmail) {
           const existingEmailUser = await this.db.user.findFirst({
-            where: { email: { equals: effectiveEmail, mode: 'insensitive' } },
+            where: { email: { equals: effectiveEmail, mode: "insensitive" } },
           });
           if (existingEmailUser) {
             throw new ConflictException(
-              `This email address is already registered to a ${existingEmailUser.role} account. Under the 1-account-1-role policy, an email can only belong to one role.`
+              `This email address is already registered to a ${existingEmailUser.role} account. Under the 1-account-1-role policy, an email can only belong to one role.`,
             );
           }
         }
@@ -827,10 +1061,10 @@ export class AuthService implements OnModuleInit {
               assignedRole === UserRole.DRIVER
                 ? {
                     create: {
-                      fullName: realName || '',
+                      fullName: realName || "",
                       phone: effectivePhone || undefined,
-                      verificationStatus: 'PENDING',
-                      availabilityStatus: 'OFFLINE',
+                      verificationStatus: "PENDING",
+                      availabilityStatus: "OFFLINE",
                       referralCode: generateDriverReferralCode(),
                     },
                   }
@@ -839,10 +1073,10 @@ export class AuthService implements OnModuleInit {
               assignedRole === UserRole.VENDOR
                 ? {
                     create: {
-                      fullName: realName || '',
-                      organizationName: '',
+                      fullName: realName || "",
+                      organizationName: "",
                       phone: effectivePhone || undefined,
-                      verificationStatus: 'PENDING',
+                      verificationStatus: "PENDING",
                     },
                   }
                 : undefined,
@@ -850,13 +1084,25 @@ export class AuthService implements OnModuleInit {
           include: { vendor: true, driver: true },
         });
 
-        this.logger.log(`Created new user via OTP: ${user.id} (${user.phone ?? user.email}) with role ${user.role}`);
+        this.logger.log(
+          `Created new user via OTP: ${user.id} (${user.phone ?? user.email}) with role ${user.role}`,
+        );
 
-        if (assignedRole === UserRole.DRIVER && user.driver && dto.referralCode && this.referralsService) {
+        if (
+          assignedRole === UserRole.DRIVER &&
+          user.driver &&
+          dto.referralCode &&
+          this.referralsService
+        ) {
           try {
-            await this.referralsService.linkReferralOnSignup(user.driver.id, dto.referralCode);
+            await this.referralsService.linkReferralOnSignup(
+              user.driver.id,
+              dto.referralCode,
+            );
           } catch (refErr: any) {
-            this.logger.warn(`Referral linking on OTP signup skipped: ${refErr?.message || refErr}`);
+            this.logger.warn(
+              `Referral linking on OTP signup skipped: ${refErr?.message || refErr}`,
+            );
           }
         }
       }
@@ -868,8 +1114,11 @@ export class AuthService implements OnModuleInit {
       ) {
         throw dbErr;
       }
-      this.logger.error(`Database error in verifyOtp: ${dbErr.message}`, dbErr.stack);
-      throw new BadRequestException('Failed to authenticate with database.');
+      this.logger.error(
+        `Database error in verifyOtp: ${dbErr.message}`,
+        dbErr.stack,
+      );
+      throw new BadRequestException("Failed to authenticate with database.");
     }
 
     user = await this.linkCorporateTenantContact(user);
@@ -886,7 +1135,8 @@ export class AuthService implements OnModuleInit {
    */
   private async linkCorporateEmployeeUser(user: any): Promise<any> {
     if (!user || user.role !== UserRole.EMPLOYEE) return user;
-    if (typeof (this.db as any).corporateEmployee?.findUnique !== 'function') return user;
+    if (typeof (this.db as any).corporateEmployee?.findUnique !== "function")
+      return user;
     try {
       const linked = await this.db.corporateEmployee.findUnique({
         where: { userId: user.id },
@@ -903,11 +1153,17 @@ export class AuthService implements OnModuleInit {
         return user;
       }
 
-      const phoneNorm = user.phone ? this.normalizeIdentifier(user.phone) : null;
+      const phoneNorm = user.phone
+        ? this.normalizeIdentifier(user.phone)
+        : null;
       const matchOr = [
-        ...(phoneNorm?.phoneVariants ? [{ phoneNumber: { in: phoneNorm.phoneVariants } }] : []),
+        ...(phoneNorm?.phoneVariants
+          ? [{ phoneNumber: { in: phoneNorm.phoneVariants } }]
+          : []),
         ...(user.phone ? [{ phoneNumber: user.phone }] : []),
-        ...(user.email ? [{ email: { equals: user.email, mode: 'insensitive' as const } }] : []),
+        ...(user.email
+          ? [{ email: { equals: user.email, mode: "insensitive" as const } }]
+          : []),
       ];
       if (matchOr.length === 0) return user;
 
@@ -915,7 +1171,7 @@ export class AuthService implements OnModuleInit {
         where: {
           isActive: true,
           userId: null,
-          tenant: { status: 'ACTIVE' },
+          tenant: { status: "ACTIVE" },
           OR: matchOr,
         },
         select: { id: true, tenantId: true, fullName: true },
@@ -931,14 +1187,20 @@ export class AuthService implements OnModuleInit {
         where: { id: user.id },
         data: {
           corporateTenantId: employee.tenantId,
-          ...(!user.fullName && employee.fullName ? { fullName: employee.fullName } : {}),
+          ...(!user.fullName && employee.fullName
+            ? { fullName: employee.fullName }
+            : {}),
         },
         include: { vendor: true, driver: true },
       });
-      this.logger.log(`Linked EMPLOYEE user ${user.id} to CorporateEmployee ${employee.id} (tenant ${employee.tenantId})`);
+      this.logger.log(
+        `Linked EMPLOYEE user ${user.id} to CorporateEmployee ${employee.id} (tenant ${employee.tenantId})`,
+      );
       return updatedUser;
     } catch (err: any) {
-      this.logger.warn(`Failed to link EMPLOYEE user ${user?.id} to CorporateEmployee: ${err?.message ?? err}`);
+      this.logger.warn(
+        `Failed to link EMPLOYEE user ${user?.id} to CorporateEmployee: ${err?.message ?? err}`,
+      );
       return user;
     }
   }
@@ -952,17 +1214,22 @@ export class AuthService implements OnModuleInit {
     const provider = dto.provider;
 
     // Require verified identity token for Google OAuth (fail closed in production/when configured)
-    if (provider === 'GOOGLE') {
+    if (provider === "GOOGLE") {
       const googleClientId =
-        this.configService.get<string>('GOOGLE_CLIENT_ID') || process.env.GOOGLE_CLIENT_ID;
+        this.configService.get<string>("GOOGLE_CLIENT_ID") ||
+        process.env.GOOGLE_CLIENT_ID;
       if (!dto.idToken) {
-        throw new UnauthorizedException('Google identity token (idToken) is required.');
+        throw new UnauthorizedException(
+          "Google identity token (idToken) is required.",
+        );
       }
       if (!googleClientId) {
-        throw new UnauthorizedException('Google OAuth is not configured on the server.');
+        throw new UnauthorizedException(
+          "Google OAuth is not configured on the server.",
+        );
       }
       try {
-        const { OAuth2Client } = await import('google-auth-library');
+        const { OAuth2Client } = await import("google-auth-library");
         const client = new OAuth2Client(googleClientId);
         const ticket = await client.verifyIdToken({
           idToken: dto.idToken,
@@ -970,21 +1237,31 @@ export class AuthService implements OnModuleInit {
         });
         const payload = ticket.getPayload();
         if (!payload?.email || payload.email_verified !== true) {
-          throw new UnauthorizedException('Google identity token does not contain a verified email.');
+          throw new UnauthorizedException(
+            "Google identity token does not contain a verified email.",
+          );
         }
         email = payload.email.toLowerCase();
         fullName = payload.name || fullName;
-        this.logger.log(`✅ [GOOGLE OAUTH VERIFIED] Token validated for ${email} (${fullName})`);
+        this.logger.log(
+          `✅ [GOOGLE OAUTH VERIFIED] Token validated for ${email} (${fullName})`,
+        );
       } catch (oauthErr: any) {
         if (oauthErr instanceof UnauthorizedException) throw oauthErr;
         this.logger.warn(`⚠️ [GOOGLE OAUTH REJECTED] ${oauthErr.message}`);
-        throw new UnauthorizedException('Invalid or expired Google identity token.');
+        throw new UnauthorizedException(
+          "Invalid or expired Google identity token.",
+        );
       }
     } else {
-      throw new UnauthorizedException('Only verified Google OAuth is supported for social sign-in.');
+      throw new UnauthorizedException(
+        "Only verified Google OAuth is supported for social sign-in.",
+      );
     }
 
-    this.logger.log(`🔑 [SOCIAL AUTH - ${provider}] Authenticating verified user: ${email} (${fullName || 'User'})`);
+    this.logger.log(
+      `🔑 [SOCIAL AUTH - ${provider}] Authenticating verified user: ${email} (${fullName || "User"})`,
+    );
 
     let user: any = null;
     let retries = 0;
@@ -993,13 +1270,18 @@ export class AuthService implements OnModuleInit {
     while (retries < maxRetries) {
       try {
         user = await this.db.user.findFirst({
-          where: { email: { equals: email, mode: 'insensitive' } },
+          where: { email: { equals: email, mode: "insensitive" } },
           include: { vendor: true, driver: true },
         });
 
         const assignedRole = this.mapUserRole(dto.role);
-        if (user && (user.role === UserRole.ADMIN || user.role === UserRole.OPS)) {
-          throw new ForbiddenException('Platform staff accounts cannot sign in via social auth.');
+        if (
+          user &&
+          (user.role === UserRole.ADMIN || user.role === UserRole.OPS)
+        ) {
+          throw new ForbiddenException(
+            "Platform staff accounts cannot sign in via social auth.",
+          );
         }
         if (!user) {
           const blockedSocialRoles = new Set<string>([
@@ -1010,12 +1292,16 @@ export class AuthService implements OnModuleInit {
             UserRole.EMPLOYEE,
           ]);
           if (blockedSocialRoles.has(assignedRole)) {
-            throw new ForbiddenException(`Self-registration via social auth is not allowed for ${assignedRole} accounts.`);
+            throw new ForbiddenException(
+              `Self-registration via social auth is not allowed for ${assignedRole} accounts.`,
+            );
           }
         }
 
         if (user && dto.role && user.role !== assignedRole) {
-          this.logger.log(`[SOCIAL AUTO-DETECT] Account already registered as ${user.role}. Automatically logging in as ${user.role}.`);
+          this.logger.log(
+            `[SOCIAL AUTO-DETECT] Account already registered as ${user.role}. Automatically logging in as ${user.role}.`,
+          );
         }
 
         const realName = sanitizeRealName(fullName);
@@ -1031,10 +1317,10 @@ export class AuthService implements OnModuleInit {
                 assignedRole === UserRole.DRIVER
                   ? {
                       create: {
-                        fullName: realName || '',
+                        fullName: realName || "",
                         phone: undefined,
-                        verificationStatus: 'PENDING',
-                        availabilityStatus: 'OFFLINE',
+                        verificationStatus: "PENDING",
+                        availabilityStatus: "OFFLINE",
                       },
                     }
                   : undefined,
@@ -1042,10 +1328,10 @@ export class AuthService implements OnModuleInit {
                 assignedRole === UserRole.VENDOR
                   ? {
                       create: {
-                        fullName: realName || '',
-                        organizationName: realName || '',
+                        fullName: realName || "",
+                        organizationName: realName || "",
                         phone: undefined,
-                        verificationStatus: 'PENDING',
+                        verificationStatus: "PENDING",
                       },
                     }
                   : undefined,
@@ -1067,9 +1353,9 @@ export class AuthService implements OnModuleInit {
               user.vendor = await this.db.vendor.create({
                 data: {
                   userId: user.id,
-                  fullName: sanitizeRealName(user.fullName) || realName || '',
-                  organizationName: '',
-                  verificationStatus: 'PENDING',
+                  fullName: sanitizeRealName(user.fullName) || realName || "",
+                  organizationName: "",
+                  verificationStatus: "PENDING",
                 },
               });
             } catch (_) {}
@@ -1078,25 +1364,37 @@ export class AuthService implements OnModuleInit {
               user.driver = await this.db.driver.create({
                 data: {
                   userId: user.id,
-                  fullName: sanitizeRealName(user.fullName) || realName || '',
-                  verificationStatus: 'PENDING',
-                  availabilityStatus: 'OFFLINE',
+                  fullName: sanitizeRealName(user.fullName) || realName || "",
+                  verificationStatus: "PENDING",
+                  availabilityStatus: "OFFLINE",
                 },
               });
             } catch (_) {}
           }
-          this.logger.log(`✅ [SOCIAL AUTH SUCCESS] Existing user logged in: ${user.id} (${user.email}) as ${user.role}`);
+          this.logger.log(
+            `✅ [SOCIAL AUTH SUCCESS] Existing user logged in: ${user.id} (${user.email}) as ${user.role}`,
+          );
         }
         break; // Success
       } catch (dbErr: any) {
-        if (dbErr instanceof ConflictException || dbErr instanceof ForbiddenException) {
+        if (
+          dbErr instanceof ConflictException ||
+          dbErr instanceof ForbiddenException
+        ) {
           throw dbErr;
         }
         retries++;
-        this.logger.warn(`⚠️ [SOCIAL AUTH ATTEMPT ${retries}/${maxRetries} FAILED]: ${dbErr.message}`);
+        this.logger.warn(
+          `⚠️ [SOCIAL AUTH ATTEMPT ${retries}/${maxRetries} FAILED]: ${dbErr.message}`,
+        );
         if (retries >= maxRetries) {
-          this.logger.error(`Database error in socialAuth after retries: ${dbErr.message}`, dbErr.stack);
-          throw new BadRequestException('Database error authenticating social user.');
+          this.logger.error(
+            `Database error in socialAuth after retries: ${dbErr.message}`,
+            dbErr.stack,
+          );
+          throw new BadRequestException(
+            "Database error authenticating social user.",
+          );
         }
         await new Promise((resolve) => setTimeout(resolve, 500 * retries));
       }
@@ -1110,20 +1408,24 @@ export class AuthService implements OnModuleInit {
     return this.generateAuthResponse(user);
   }
 
-  private async verifyAccountActiveAndClearStaleRevocation(user: any): Promise<void> {
+  private async verifyAccountActiveAndClearStaleRevocation(
+    user: any,
+  ): Promise<void> {
     if (!user?.id) return;
     const isInactive =
-      user.status === 'SUSPENDED' ||
-      user.status === 'DEACTIVATED' ||
-      user.status === 'BANNED' ||
-      user.driver?.verificationStatus === 'SUSPENDED' ||
-      user.vendor?.verificationStatus === 'SUSPENDED';
+      user.status === "SUSPENDED" ||
+      user.status === "DEACTIVATED" ||
+      user.status === "BANNED" ||
+      user.driver?.verificationStatus === "SUSPENDED" ||
+      user.vendor?.verificationStatus === "SUSPENDED";
     if (isInactive) {
-      throw new ForbiddenException('Your account has been suspended or deactivated. Please contact AdhocX support.');
+      throw new ForbiddenException(
+        "Your account has been suspended or deactivated. Please contact AdhocX support.",
+      );
     }
     // Clear any stale user_revoked key for active (non-suspended) accounts, including
     // KYC-rejected drivers/vendors so they can log in, see rejection feedback, and re-apply.
-    if (typeof this.redis?.unrevokeUser === 'function') {
+    if (typeof this.redis?.unrevokeUser === "function") {
       await this.redis.unrevokeUser(user.id).catch(() => undefined);
     }
   }
@@ -1133,7 +1435,9 @@ export class AuthService implements OnModuleInit {
    */
   async setPassword(userId: string, dto: SetPasswordDto) {
     if (!dto.password || dto.password.length < 6) {
-      throw new BadRequestException('Password must be at least 6 characters long');
+      throw new BadRequestException(
+        "Password must be at least 6 characters long",
+      );
     }
 
     const existingUser = await this.db.user
@@ -1153,25 +1457,39 @@ export class AuthService implements OnModuleInit {
         data: { passwordHash },
         include: { vendor: true, driver: true },
       });
-      this.logger.log(`🔒 Password set and persisted successfully for user ${userId}`);
+      this.logger.log(
+        `🔒 Password set and persisted successfully for user ${userId}`,
+      );
     } catch (err: any) {
-      this.logger.error(`Failed to update password in DB for user ${userId}: ${err.message}`);
-      throw new BadRequestException('Failed to save password');
+      this.logger.error(
+        `Failed to update password in DB for user ${userId}: ${err.message}`,
+      );
+      throw new BadRequestException("Failed to save password");
     }
 
-    await this.verifyAccountActiveAndClearStaleRevocation(updatedUser).catch((err) => {
-      if (err instanceof ForbiddenException) throw err;
-    });
+    await this.verifyAccountActiveAndClearStaleRevocation(updatedUser).catch(
+      (err) => {
+        if (err instanceof ForbiddenException) throw err;
+      },
+    );
 
     // Only invalidate previously minted tokens when replacing an already-existing password.
     // On initial sign-up password creation (!hadPasswordAlready), the caller just verified OTP
     // moments ago and must remain signed in smoothly without any 401 eviction.
     // Never use revokeUserSessions() here — that marks the account suspended for 24h.
-    if (hadPasswordAlready && typeof this.redis?.invalidateTokensBefore === 'function') {
+    if (
+      hadPasswordAlready &&
+      typeof this.redis?.invalidateTokensBefore === "function"
+    ) {
       try {
-        await this.redis.invalidateTokensBefore(userId, Math.floor(Date.now() / 1000));
+        await this.redis.invalidateTokensBefore(
+          userId,
+          Math.floor(Date.now() / 1000),
+        );
       } catch (err: any) {
-        this.logger.warn(`Failed to invalidate prior tokens on password change for ${userId}: ${err.message}`);
+        this.logger.warn(
+          `Failed to invalidate prior tokens on password change for ${userId}: ${err.message}`,
+        );
       }
     }
 
@@ -1179,7 +1497,75 @@ export class AuthService implements OnModuleInit {
 
     return {
       success: true,
-      message: 'Password set successfully',
+      message: "Password set successfully",
+      ...authResponse,
+    };
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    if (!dto.currentPassword) {
+      throw new BadRequestException("Current password is required");
+    }
+    if (
+      !dto.newPassword ||
+      dto.newPassword.length < 6 ||
+      dto.newPassword.length > 100
+    ) {
+      throw new BadRequestException("Password must be 6-100 characters");
+    }
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException(
+        "New password must be different from the current password",
+      );
+    }
+
+    await this.enforceAttemptLimit(
+      `password_change:${userId}`,
+      5,
+      15 * 60,
+      "Too many password change attempts. Try again in 15 minutes.",
+    );
+
+    const user = await this.db.user.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true, status: true },
+    });
+    if (!user) {
+      throw new NotFoundException("User account was not found");
+    }
+    if (!user.passwordHash) {
+      throw new BadRequestException(
+        "No password is set for this account. Sign in with OTP first.",
+      );
+    }
+    if (!(await this.verifyPassword(dto.currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException("Current password is incorrect");
+    }
+
+    const updatedUser = await this.db.user.update({
+      where: { id: userId },
+      data: { passwordHash: await this.hashPassword(dto.newPassword) },
+      include: { vendor: true, driver: true },
+    });
+    await this.verifyAccountActiveAndClearStaleRevocation(updatedUser);
+
+    if (typeof this.redis?.invalidateTokensBefore === "function") {
+      try {
+        await this.redis.invalidateTokensBefore(
+          userId,
+          Math.floor(Date.now() / 1000),
+        );
+      } catch (err: any) {
+        this.logger.warn(
+          `Failed to invalidate prior tokens on password change for ${userId}: ${err.message}`,
+        );
+      }
+    }
+
+    const authResponse = await this.generateAuthResponse(updatedUser);
+    return {
+      success: true,
+      message: "Password changed successfully",
       ...authResponse,
     };
   }
@@ -1188,7 +1574,9 @@ export class AuthService implements OnModuleInit {
    * Reset Password with Verified OTP
    */
   async resetPassword(dto: ResetPasswordDto) {
-    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(dto.identifier);
+    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(
+      dto.identifier,
+    );
 
     // Verify OTP against Redis cache (a code already used to sign in is still valid here once)
     let cachedOtp: string | null = null;
@@ -1199,18 +1587,22 @@ export class AuthService implements OnModuleInit {
     } catch (_) {}
 
     const allowTestOtp = isLocalTestOtpEnabled();
-    const isMasterOtp = allowTestOtp && (dto.otp === '123456' || dto.otp === '528471');
+    const isMasterOtp =
+      allowTestOtp && (dto.otp === "123456" || dto.otp === "528471");
 
-    const otpOk = isMasterOtp || (cachedOtp && this.otpEquals(cachedOtp, dto.otp)) || (resetOnlyOtp && this.otpEquals(resetOnlyOtp, dto.otp));
+    const otpOk =
+      isMasterOtp ||
+      (cachedOtp && this.otpEquals(cachedOtp, dto.otp)) ||
+      (resetOnlyOtp && this.otpEquals(resetOnlyOtp, dto.otp));
     if (!otpOk) {
       await this.enforceAttemptLimit(
         `otp_verify:${value}`,
         5,
         10 * 60,
-        'Too many incorrect codes. Request a new OTP and try again.',
+        "Too many incorrect codes. Request a new OTP and try again.",
         () => this.invalidateOtps(value),
       );
-      throw new UnauthorizedException('Invalid or expired OTP code');
+      throw new UnauthorizedException("Invalid or expired OTP code");
     }
 
     // Reset attempt lockout on successful match
@@ -1225,7 +1617,7 @@ export class AuthService implements OnModuleInit {
     try {
       if (isEmail) {
         user = await this.db.user.findFirst({
-          where: { email: { equals: value, mode: 'insensitive' } },
+          where: { email: { equals: value, mode: "insensitive" } },
           include: { vendor: true, driver: true },
         });
       } else {
@@ -1236,7 +1628,7 @@ export class AuthService implements OnModuleInit {
       }
 
       if (!user) {
-        throw new BadRequestException('User account not found');
+        throw new BadRequestException("User account not found");
       }
 
       await this.db.user.update({
@@ -1245,23 +1637,37 @@ export class AuthService implements OnModuleInit {
       });
 
       await this.invalidateOtps(value);
-      if (typeof this.redis?.invalidateTokensBefore === 'function') {
+      if (typeof this.redis?.invalidateTokensBefore === "function") {
         try {
-          await this.redis.invalidateTokensBefore(user.id, Math.floor(Date.now() / 1000));
+          await this.redis.invalidateTokensBefore(
+            user.id,
+            Math.floor(Date.now() / 1000),
+          );
         } catch (err: any) {
-          this.logger.warn(`Failed to invalidate prior tokens on password reset for ${user.id}: ${err.message}`);
+          this.logger.warn(
+            `Failed to invalidate prior tokens on password reset for ${user.id}: ${err.message}`,
+          );
         }
       }
-      await this.verifyAccountActiveAndClearStaleRevocation(user).catch(() => undefined);
-      this.logger.log(`🔒 Password reset successfully for user ${user.id} (${value})`);
+      await this.verifyAccountActiveAndClearStaleRevocation(user).catch(
+        () => undefined,
+      );
+      this.logger.log(
+        `🔒 Password reset successfully for user ${user.id} (${value})`,
+      );
     } catch (err: any) {
-      this.logger.error(`Reset password failed for user ${value}: ${err.message}`);
-      throw new BadRequestException('Failed to reset password. Please try again.');
+      this.logger.error(
+        `Reset password failed for user ${value}: ${err.message}`,
+      );
+      throw new BadRequestException(
+        "Failed to reset password. Please try again.",
+      );
     }
 
     return {
       success: true,
-      message: 'Password has been reset successfully. You can now log in with your new password.',
+      message:
+        "Password has been reset successfully. You can now log in with your new password.",
     };
   }
 
@@ -1273,16 +1679,32 @@ export class AuthService implements OnModuleInit {
    */
   private async buildCorporateClaims(
     user: any,
-  ): Promise<{ corporateTenantId?: string; corporateEmployeeId?: string; corporateRole?: string; corporateOfficeIds?: string[] }> {
-    const claims: { corporateTenantId?: string; corporateEmployeeId?: string; corporateRole?: string; corporateOfficeIds?: string[] } = {};
+  ): Promise<{
+    corporateTenantId?: string;
+    corporateEmployeeId?: string;
+    corporateRole?: string;
+    corporateOfficeIds?: string[];
+  }> {
+    const claims: {
+      corporateTenantId?: string;
+      corporateEmployeeId?: string;
+      corporateRole?: string;
+      corporateOfficeIds?: string[];
+    } = {};
     if (!user) return claims;
     if (user.corporateTenantId) {
       claims.corporateTenantId = user.corporateTenantId;
     }
     // WS-F: fine-grained corporate role + office scope (omitted when unset: legacy mapping applies).
-    if (user.role === UserRole.CORPORATE_ADMIN || user.role === UserRole.CORPORATE_MANAGER) {
+    if (
+      user.role === UserRole.CORPORATE_ADMIN ||
+      user.role === UserRole.CORPORATE_MANAGER
+    ) {
       if (user.corporateRole) claims.corporateRole = user.corporateRole;
-      if (Array.isArray(user.corporateOfficeIds) && user.corporateOfficeIds.length > 0) {
+      if (
+        Array.isArray(user.corporateOfficeIds) &&
+        user.corporateOfficeIds.length > 0
+      ) {
         claims.corporateOfficeIds = user.corporateOfficeIds;
       }
     }
@@ -1293,7 +1715,8 @@ export class AuthService implements OnModuleInit {
       });
       if (employee) {
         claims.corporateEmployeeId = employee.id;
-        claims.corporateTenantId = claims.corporateTenantId ?? employee.tenantId;
+        claims.corporateTenantId =
+          claims.corporateTenantId ?? employee.tenantId;
       }
     }
     return claims;
@@ -1310,17 +1733,23 @@ export class AuthService implements OnModuleInit {
       ...corporateClaims,
     };
 
-    const accessSecret = this.configService.get<string>('auth.jwtAccessSecret') || resolveJwtSecret('access');
-    const refreshSecret = this.configService.get<string>('auth.jwtRefreshSecret') || resolveJwtSecret('refresh');
+    const accessSecret =
+      this.configService.get<string>("auth.jwtAccessSecret") ||
+      resolveJwtSecret("access");
+    const refreshSecret =
+      this.configService.get<string>("auth.jwtRefreshSecret") ||
+      resolveJwtSecret("refresh");
 
     const accessToken = await this.jwtService.signAsync(tokenPayload, {
       secret: accessSecret,
-      expiresIn: this.configService.get<string>('auth.jwtAccessExpiresIn') || '7d',
+      expiresIn:
+        this.configService.get<string>("auth.jwtAccessExpiresIn") || "7d",
     });
 
     const refreshToken = await this.jwtService.signAsync(tokenPayload, {
       secret: refreshSecret,
-      expiresIn: this.configService.get<string>('auth.jwtRefreshExpiresIn') || '90d',
+      expiresIn:
+        this.configService.get<string>("auth.jwtRefreshExpiresIn") || "90d",
     });
 
     const hasPassword = Boolean(user.passwordHash);
@@ -1329,28 +1758,29 @@ export class AuthService implements OnModuleInit {
 
     const hasVendorSubmission = Boolean(
       user.vendor &&
-      (user.vendor.verificationStatus === 'VERIFIED' ||
-       user.vendor.verificationStatus === 'UNDER_REVIEW' ||
-       (user.vendor.verificationStatus === 'REJECTED' && Boolean(user.vendor.address?.trim())) ||
-       (Boolean(user.vendor.address?.trim()) &&
-        Boolean(user.vendor.organizationName?.trim()) &&
-        !isPlaceholderName(user.vendor.organizationName)))
+      (user.vendor.verificationStatus === "VERIFIED" ||
+        user.vendor.verificationStatus === "UNDER_REVIEW" ||
+        (user.vendor.verificationStatus === "REJECTED" &&
+          Boolean(user.vendor.address?.trim())) ||
+        (Boolean(user.vendor.address?.trim()) &&
+          Boolean(user.vendor.organizationName?.trim()) &&
+          !isPlaceholderName(user.vendor.organizationName))),
     );
 
     const hasDriverSubmission = Boolean(
       user.driver &&
-      (user.driver.verificationStatus === 'VERIFIED' ||
-       user.driver.verificationStatus === 'UNDER_REVIEW' ||
-       user.driver.verificationStatus === 'REJECTED' ||
-       user.driver.dlFrontUrl ||
-       (user.driver.vehiclePlate && user.driver.vehicleType))
+      (user.driver.verificationStatus === "VERIFIED" ||
+        user.driver.verificationStatus === "UNDER_REVIEW" ||
+        user.driver.verificationStatus === "REJECTED" ||
+        user.driver.dlFrontUrl ||
+        (user.driver.vehiclePlate && user.driver.vehicleType)),
     );
 
     if (user.role === UserRole.DRIVER) {
-      isApproved = user.driver?.verificationStatus === 'VERIFIED';
+      isApproved = user.driver?.verificationStatus === "VERIFIED";
       isOnboarded = hasDriverSubmission;
     } else if (user.role === UserRole.VENDOR) {
-      isApproved = user.vendor?.verificationStatus === 'VERIFIED';
+      isApproved = user.vendor?.verificationStatus === "VERIFIED";
       isOnboarded = hasVendorSubmission;
     } else if (
       user.role === UserRole.ADMIN ||
@@ -1366,7 +1796,10 @@ export class AuthService implements OnModuleInit {
     if (hasVendorSubmission || hasDriverSubmission) {
       isOnboarded = true;
     }
-    if (user.driver?.verificationStatus === 'VERIFIED' || user.vendor?.verificationStatus === 'VERIFIED') {
+    if (
+      user.driver?.verificationStatus === "VERIFIED" ||
+      user.vendor?.verificationStatus === "VERIFIED"
+    ) {
       isApproved = true;
     }
 
@@ -1376,18 +1809,28 @@ export class AuthService implements OnModuleInit {
       expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
       user: {
         id: user.id,
-        phone: user.phone || user.driver?.phone || user.vendor?.phone || undefined,
+        phone:
+          user.phone || user.driver?.phone || user.vendor?.phone || undefined,
         email: user.email,
         role: user.role as UserRole,
-        fullName: user.fullName || user.driver?.fullName || user.vendor?.fullName || undefined,
+        fullName:
+          user.fullName ||
+          user.driver?.fullName ||
+          user.vendor?.fullName ||
+          undefined,
         isApproved,
         hasPassword,
         isOnboarded,
-        corporateTenantId: corporateClaims.corporateTenantId || user?.corporateTenantId || undefined,
-        corporateRole: corporateClaims.corporateRole || user?.corporateRole || undefined,
+        corporateTenantId:
+          corporateClaims.corporateTenantId ||
+          user?.corporateTenantId ||
+          undefined,
+        corporateRole:
+          corporateClaims.corporateRole || user?.corporateRole || undefined,
         corporateOfficeIds:
           corporateClaims.corporateOfficeIds ||
-          (Array.isArray(user?.corporateOfficeIds) && user.corporateOfficeIds.length > 0
+          (Array.isArray(user?.corporateOfficeIds) &&
+          user.corporateOfficeIds.length > 0
             ? user.corporateOfficeIds
             : undefined),
         corporateEmployeeId: corporateClaims.corporateEmployeeId || undefined,
@@ -1400,7 +1843,8 @@ export class AuthService implements OnModuleInit {
               address: user.vendor.address,
               gstNumber: user.vendor.gstNumber,
               verificationStatus: user.vendor.verificationStatus,
-              rejectionReason: (user.vendor as any).rejectionReason || undefined,
+              rejectionReason:
+                (user.vendor as any).rejectionReason || undefined,
               createdAt: user.vendor.createdAt,
             }
           : undefined,
@@ -1413,7 +1857,8 @@ export class AuthService implements OnModuleInit {
               availabilityStatus: user.driver.availabilityStatus,
               vehicleType: user.driver.vehicleType || undefined,
               walletBalance: Number(user.driver.walletBalance || 0),
-              rejectionReason: (user.driver as any).rejectionReason || undefined,
+              rejectionReason:
+                (user.driver as any).rejectionReason || undefined,
               createdAt: user.driver.createdAt,
             }
           : undefined,
@@ -1425,10 +1870,17 @@ export class AuthService implements OnModuleInit {
     if (accessToken) {
       try {
         let ttlSeconds = 7 * 24 * 3600;
-        if (typeof (this.jwtService as any)?.decode === 'function') {
+        if (typeof (this.jwtService as any)?.decode === "function") {
           const decoded = (this.jwtService as any).decode(accessToken);
-          if (decoded && typeof decoded === 'object' && typeof decoded.exp === 'number') {
-            ttlSeconds = Math.max(60, Math.ceil(decoded.exp - Date.now() / 1000));
+          if (
+            decoded &&
+            typeof decoded === "object" &&
+            typeof decoded.exp === "number"
+          ) {
+            ttlSeconds = Math.max(
+              60,
+              Math.ceil(decoded.exp - Date.now() / 1000),
+            );
           }
         }
         await this.redis.blacklistToken(accessToken, ttlSeconds);
@@ -1436,10 +1888,18 @@ export class AuthService implements OnModuleInit {
     }
 
     let resolvedUserId = userId;
-    if (!resolvedUserId && accessToken && typeof (this.jwtService as any)?.decode === 'function') {
+    if (
+      !resolvedUserId &&
+      accessToken &&
+      typeof (this.jwtService as any)?.decode === "function"
+    ) {
       try {
         const decoded = (this.jwtService as any).decode(accessToken);
-        if (decoded && typeof decoded === 'object' && typeof decoded.sub === 'string') {
+        if (
+          decoded &&
+          typeof decoded === "object" &&
+          typeof decoded.sub === "string"
+        ) {
           resolvedUserId = decoded.sub;
         }
       } catch (_) {}
@@ -1451,14 +1911,24 @@ export class AuthService implements OnModuleInit {
           where: { userId: resolvedUserId },
           select: { id: true, availabilityStatus: true },
         });
-        if (driver && driver.availabilityStatus !== DriverAvailability.OFFLINE) {
+        if (
+          driver &&
+          driver.availabilityStatus !== DriverAvailability.OFFLINE
+        ) {
           let hasActiveTrip = false;
-          if (driver.availabilityStatus === DriverAvailability.BUSY && this.db.trip?.findFirst) {
+          if (
+            driver.availabilityStatus === DriverAvailability.BUSY &&
+            this.db.trip?.findFirst
+          ) {
             const activeTrip = await this.db.trip.findFirst({
               where: {
                 driverId: driver.id,
                 status: {
-                  in: [TripStatus.ASSIGNED, TripStatus.ARRIVED, TripStatus.IN_PROGRESS],
+                  in: [
+                    TripStatus.ASSIGNED,
+                    TripStatus.ARRIVED,
+                    TripStatus.IN_PROGRESS,
+                  ],
                 },
               },
               select: { id: true },
@@ -1478,19 +1948,25 @@ export class AuthService implements OnModuleInit {
                 data: { status: OfferStatus.CANCELLED },
               });
             }
-            this.logger.log(`Driver ${driver.id} automatically set to OFFLINE on logout`);
+            this.logger.log(
+              `Driver ${driver.id} automatically set to OFFLINE on logout`,
+            );
           }
         }
       } catch (err: any) {
-        this.logger.warn(`Failed to set driver OFFLINE on logout for user ${resolvedUserId}: ${err?.message || err}`);
+        this.logger.warn(
+          `Failed to set driver OFFLINE on logout for user ${resolvedUserId}: ${err?.message || err}`,
+        );
       }
     }
 
-    this.logger.log('User logged out and token invalidated');
+    this.logger.log("User logged out and token invalidated");
   }
 
   async deleteAccount(userId: string, accessToken?: string): Promise<void> {
-    this.logger.warn(`Permanent account deletion requested for user ID: ${userId}`);
+    this.logger.warn(
+      `Permanent account deletion requested for user ID: ${userId}`,
+    );
 
     const user = await this.db.user.findUnique({
       where: { id: userId },
@@ -1498,7 +1974,7 @@ export class AuthService implements OnModuleInit {
     });
 
     if (!user) {
-      throw new NotFoundException('User account not found');
+      throw new NotFoundException("User account not found");
     }
 
     // 1. Blacklist current access token in Redis
@@ -1545,7 +2021,10 @@ export class AuthService implements OnModuleInit {
       }
 
       // If user is a corporate employee, deactivate their CorporateEmployee record so OTP login won't re-provision them
-      if (user.role === UserRole.EMPLOYEE && typeof (tx as any).corporateEmployee?.updateMany === 'function') {
+      if (
+        user.role === UserRole.EMPLOYEE &&
+        typeof (tx as any).corporateEmployee?.updateMany === "function"
+      ) {
         await tx.corporateEmployee.updateMany({
           where: { userId },
           data: { isActive: false, userId: null },
@@ -1570,27 +2049,43 @@ export class AuthService implements OnModuleInit {
       await tx.user.delete({ where: { id: userId } });
     });
 
-    this.logger.log(`User ${userId} (${user.phone}) and all associated records permanently erased from database.`);
+    this.logger.log(
+      `User ${userId} (${user.phone}) and all associated records permanently erased from database.`,
+    );
   }
 
   async refreshToken(refreshToken: string): Promise<AuthResponseDto> {
-    const refreshSecret = this.configService.get<string>('auth.jwtRefreshSecret') || resolveJwtSecret('refresh');
+    const refreshSecret =
+      this.configService.get<string>("auth.jwtRefreshSecret") ||
+      resolveJwtSecret("refresh");
     let payload: any;
     try {
-      payload = await this.jwtService.verifyAsync(refreshToken, { secret: refreshSecret });
+      payload = await this.jwtService.verifyAsync(refreshToken, {
+        secret: refreshSecret,
+      });
     } catch {
-      throw new UnauthorizedException('Invalid or expired refresh token');
+      throw new UnauthorizedException("Invalid or expired refresh token");
     }
 
     const userId = payload.id || payload.sub;
     if (this.redis && userId) {
-      if (typeof this.redis.isUserRevoked === 'function' && (await this.redis.isUserRevoked(userId))) {
-        throw new UnauthorizedException('User account has been suspended or session revoked');
+      if (
+        typeof this.redis.isUserRevoked === "function" &&
+        (await this.redis.isUserRevoked(userId))
+      ) {
+        throw new UnauthorizedException(
+          "User account has been suspended or session revoked",
+        );
       }
-      if (typeof this.redis.getMinTokenIssuedAt === 'function' && payload.iat != null) {
+      if (
+        typeof this.redis.getMinTokenIssuedAt === "function" &&
+        payload.iat != null
+      ) {
         const minIat = await this.redis.getMinTokenIssuedAt(userId);
         if (minIat != null && Number(payload.iat) < minIat) {
-          throw new UnauthorizedException('Session expired after password update. Please sign in again.');
+          throw new UnauthorizedException(
+            "Session expired after password update. Please sign in again.",
+          );
         }
       }
     }
@@ -1601,14 +2096,16 @@ export class AuthService implements OnModuleInit {
     });
 
     if (!user) {
-      throw new UnauthorizedException('User account no longer exists.');
+      throw new UnauthorizedException("User account no longer exists.");
     }
     await this.verifyAccountActiveAndClearStaleRevocation(user);
 
     // Corporate claims and role are re-derived from the database on every refresh so a
     // tenant re-assignment / employee unlink takes effect without re-login.
     const effectiveRole = (user?.role || payload.role) as UserRole;
-    const corporateClaims = await this.buildCorporateClaims(user ? { ...user, role: effectiveRole } : null);
+    const corporateClaims = await this.buildCorporateClaims(
+      user ? { ...user, role: effectiveRole } : null,
+    );
     const tokenPayload = {
       jti: crypto.randomUUID(),
       id: payload.id,
@@ -1618,15 +2115,19 @@ export class AuthService implements OnModuleInit {
       ...corporateClaims,
     };
 
-    const accessSecret = this.configService.get<string>('auth.jwtAccessSecret') || resolveJwtSecret('access');
+    const accessSecret =
+      this.configService.get<string>("auth.jwtAccessSecret") ||
+      resolveJwtSecret("access");
     const newAccessToken = await this.jwtService.signAsync(tokenPayload, {
       secret: accessSecret,
-      expiresIn: this.configService.get<string>('auth.jwtAccessExpiresIn') || '7d',
+      expiresIn:
+        this.configService.get<string>("auth.jwtAccessExpiresIn") || "7d",
     });
 
     const newRefreshToken = await this.jwtService.signAsync(tokenPayload, {
       secret: refreshSecret,
-      expiresIn: this.configService.get<string>('auth.jwtRefreshExpiresIn') || '90d',
+      expiresIn:
+        this.configService.get<string>("auth.jwtRefreshExpiresIn") || "90d",
     });
 
     const hasPassword = user ? Boolean(user.passwordHash) : true;
@@ -1634,32 +2135,35 @@ export class AuthService implements OnModuleInit {
     let isApproved = false;
 
     if (user) {
-      await this.verifyAccountActiveAndClearStaleRevocation(user).catch(() => undefined);
+      await this.verifyAccountActiveAndClearStaleRevocation(user).catch(
+        () => undefined,
+      );
 
       const hasVendorSubmission = Boolean(
         user.vendor &&
-        (user.vendor.verificationStatus === 'VERIFIED' ||
-         user.vendor.verificationStatus === 'UNDER_REVIEW' ||
-         (user.vendor.verificationStatus === 'REJECTED' && Boolean(user.vendor.address?.trim())) ||
-         (Boolean(user.vendor.address?.trim()) &&
-          Boolean(user.vendor.organizationName?.trim()) &&
-          !isPlaceholderName(user.vendor.organizationName)))
+        (user.vendor.verificationStatus === "VERIFIED" ||
+          user.vendor.verificationStatus === "UNDER_REVIEW" ||
+          (user.vendor.verificationStatus === "REJECTED" &&
+            Boolean(user.vendor.address?.trim())) ||
+          (Boolean(user.vendor.address?.trim()) &&
+            Boolean(user.vendor.organizationName?.trim()) &&
+            !isPlaceholderName(user.vendor.organizationName))),
       );
 
       const hasDriverSubmission = Boolean(
         user.driver &&
-        (user.driver.verificationStatus === 'VERIFIED' ||
-         user.driver.verificationStatus === 'UNDER_REVIEW' ||
-         user.driver.verificationStatus === 'REJECTED' ||
-         user.driver.dlFrontUrl ||
-         (user.driver.vehiclePlate && user.driver.vehicleType))
+        (user.driver.verificationStatus === "VERIFIED" ||
+          user.driver.verificationStatus === "UNDER_REVIEW" ||
+          user.driver.verificationStatus === "REJECTED" ||
+          user.driver.dlFrontUrl ||
+          (user.driver.vehiclePlate && user.driver.vehicleType)),
       );
 
       if (user.role === UserRole.DRIVER) {
-        isApproved = user.driver?.verificationStatus === 'VERIFIED';
+        isApproved = user.driver?.verificationStatus === "VERIFIED";
         isOnboarded = hasDriverSubmission;
       } else if (user.role === UserRole.VENDOR) {
-        isApproved = user.vendor?.verificationStatus === 'VERIFIED';
+        isApproved = user.vendor?.verificationStatus === "VERIFIED";
         isOnboarded = hasVendorSubmission;
       } else if (
         user.role === UserRole.ADMIN ||
@@ -1675,13 +2179,19 @@ export class AuthService implements OnModuleInit {
       if (hasVendorSubmission || hasDriverSubmission) {
         isOnboarded = true;
       }
-      if (user.driver?.verificationStatus === 'VERIFIED' || user.vendor?.verificationStatus === 'VERIFIED') {
+      if (
+        user.driver?.verificationStatus === "VERIFIED" ||
+        user.vendor?.verificationStatus === "VERIFIED"
+      ) {
         isOnboarded = true;
         isApproved = true;
       }
     }
 
-    const profilePhoto = (user?.driver?.kycDocuments as any)?.profilePhotoUrl || (user?.vendor?.kycDocuments as any)?.logoUrl || undefined;
+    const profilePhoto =
+      (user?.driver?.kycDocuments as any)?.profilePhotoUrl ||
+      (user?.vendor?.kycDocuments as any)?.logoUrl ||
+      undefined;
 
     return {
       accessToken: newAccessToken,
@@ -1697,11 +2207,16 @@ export class AuthService implements OnModuleInit {
         isApproved,
         hasPassword,
         isOnboarded,
-        corporateTenantId: corporateClaims.corporateTenantId || user?.corporateTenantId || undefined,
-        corporateRole: corporateClaims.corporateRole || user?.corporateRole || undefined,
+        corporateTenantId:
+          corporateClaims.corporateTenantId ||
+          user?.corporateTenantId ||
+          undefined,
+        corporateRole:
+          corporateClaims.corporateRole || user?.corporateRole || undefined,
         corporateOfficeIds:
           corporateClaims.corporateOfficeIds ||
-          (Array.isArray(user?.corporateOfficeIds) && user.corporateOfficeIds.length > 0
+          (Array.isArray(user?.corporateOfficeIds) &&
+          user.corporateOfficeIds.length > 0
             ? user.corporateOfficeIds
             : undefined),
         corporateEmployeeId: corporateClaims.corporateEmployeeId || undefined,
@@ -1714,7 +2229,8 @@ export class AuthService implements OnModuleInit {
               address: user.vendor.address,
               gstNumber: user.vendor.gstNumber,
               verificationStatus: user.vendor.verificationStatus,
-              rejectionReason: (user.vendor as any).rejectionReason || undefined,
+              rejectionReason:
+                (user.vendor as any).rejectionReason || undefined,
               createdAt: user.vendor.createdAt,
             }
           : undefined,
@@ -1727,7 +2243,8 @@ export class AuthService implements OnModuleInit {
               availabilityStatus: user.driver.availabilityStatus,
               vehicleType: user.driver.vehicleType || undefined,
               walletBalance: Number(user.driver.walletBalance || 0),
-              rejectionReason: (user.driver as any).rejectionReason || undefined,
+              rejectionReason:
+                (user.driver as any).rejectionReason || undefined,
               createdAt: user.driver.createdAt,
             }
           : undefined,
@@ -1742,7 +2259,7 @@ export class AuthService implements OnModuleInit {
     });
 
     if (!user) {
-      throw new BadRequestException('User account not found');
+      throw new BadRequestException("User account not found");
     }
 
     const hasPassword = Boolean(user.passwordHash);
@@ -1750,21 +2267,22 @@ export class AuthService implements OnModuleInit {
 
     const hasVendorSubmission = Boolean(
       user.vendor &&
-      (user.vendor.verificationStatus === 'VERIFIED' ||
-       user.vendor.verificationStatus === 'UNDER_REVIEW' ||
-       (user.vendor.verificationStatus === 'REJECTED' && Boolean(user.vendor.address?.trim())) ||
-       (Boolean(user.vendor.address?.trim()) &&
-        Boolean(user.vendor.organizationName?.trim()) &&
-        !isPlaceholderName(user.vendor.organizationName)))
+      (user.vendor.verificationStatus === "VERIFIED" ||
+        user.vendor.verificationStatus === "UNDER_REVIEW" ||
+        (user.vendor.verificationStatus === "REJECTED" &&
+          Boolean(user.vendor.address?.trim())) ||
+        (Boolean(user.vendor.address?.trim()) &&
+          Boolean(user.vendor.organizationName?.trim()) &&
+          !isPlaceholderName(user.vendor.organizationName))),
     );
 
     const hasDriverSubmission = Boolean(
       user.driver &&
-      (user.driver.verificationStatus === 'VERIFIED' ||
-       user.driver.verificationStatus === 'UNDER_REVIEW' ||
-       user.driver.verificationStatus === 'REJECTED' ||
-       user.driver.dlFrontUrl ||
-       (user.driver.vehiclePlate && user.driver.vehicleType))
+      (user.driver.verificationStatus === "VERIFIED" ||
+        user.driver.verificationStatus === "UNDER_REVIEW" ||
+        user.driver.verificationStatus === "REJECTED" ||
+        user.driver.dlFrontUrl ||
+        (user.driver.vehiclePlate && user.driver.vehicleType)),
     );
 
     if (user.role === UserRole.DRIVER) {
@@ -1786,34 +2304,62 @@ export class AuthService implements OnModuleInit {
     if (hasVendorSubmission || hasDriverSubmission) {
       isOnboarded = true;
     }
-    if (user.driver?.verificationStatus === 'VERIFIED' || user.vendor?.verificationStatus === 'VERIFIED') {
+    if (
+      user.driver?.verificationStatus === "VERIFIED" ||
+      user.vendor?.verificationStatus === "VERIFIED"
+    ) {
       isOnboarded = true;
     }
 
-    const effectivePhone = user.phone || user.driver?.phone || user.vendor?.phone || undefined;
-    const effectiveFullName = sanitizeRealName(user.fullName) || sanitizeRealName(user.driver?.fullName) || sanitizeRealName(user.vendor?.fullName) || undefined;
+    const effectivePhone =
+      user.phone || user.driver?.phone || user.vendor?.phone || undefined;
+    const effectiveFullName =
+      sanitizeRealName(user.fullName) ||
+      sanitizeRealName(user.driver?.fullName) ||
+      sanitizeRealName(user.vendor?.fullName) ||
+      undefined;
     const driverKyc = (user.driver?.kycDocuments as Record<string, any>) || {};
-    const effectivePhoto = driverKyc.profilePhotoUrl || (user.vendor?.kycDocuments as any)?.logoUrl || undefined;
-    const effectiveDlFront = user.driver?.dlFrontUrl || driverKyc.dlFrontUrl || undefined;
+    const effectivePhoto =
+      driverKyc.profilePhotoUrl ||
+      (user.vendor?.kycDocuments as any)?.logoUrl ||
+      undefined;
+    const effectiveDlFront =
+      user.driver?.dlFrontUrl || driverKyc.dlFrontUrl || undefined;
 
     // Backfill user.phone if driver or vendor has a verified phone
     if (!user.phone && effectivePhone) {
-      await this.db.user.update({
-        where: { id: userId },
-        data: { phone: effectivePhone },
-      }).catch(() => null);
+      await this.db.user
+        .update({
+          where: { id: userId },
+          data: { phone: effectivePhone },
+        })
+        .catch(() => null);
     }
-    if (user.driver && !user.driver.phone && effectivePhone && this.db.driver?.update) {
-      await this.db.driver.update({
-        where: { id: user.driver.id },
-        data: { phone: effectivePhone },
-      }).catch(() => null);
+    if (
+      user.driver &&
+      !user.driver.phone &&
+      effectivePhone &&
+      this.db.driver?.update
+    ) {
+      await this.db.driver
+        .update({
+          where: { id: user.driver.id },
+          data: { phone: effectivePhone },
+        })
+        .catch(() => null);
     }
-    if (user.vendor && !user.vendor.phone && effectivePhone && this.db.vendor?.update) {
-      await this.db.vendor.update({
-        where: { id: user.vendor.id },
-        data: { phone: effectivePhone },
-      }).catch(() => null);
+    if (
+      user.vendor &&
+      !user.vendor.phone &&
+      effectivePhone &&
+      this.db.vendor?.update
+    ) {
+      await this.db.vendor
+        .update({
+          where: { id: user.vendor.id },
+          data: { phone: effectivePhone },
+        })
+        .catch(() => null);
     }
 
     return {
@@ -1826,9 +2372,18 @@ export class AuthService implements OnModuleInit {
       status: user.status,
       hasPassword,
       isOnboarded,
-      corporateTenantId: corporateClaims.corporateTenantId || user.corporateTenantId || undefined,
-      corporateRole: corporateClaims.corporateRole || user.corporateRole || undefined,
-      corporateOfficeIds: corporateClaims.corporateOfficeIds || (Array.isArray(user.corporateOfficeIds) && user.corporateOfficeIds.length > 0 ? user.corporateOfficeIds : undefined),
+      corporateTenantId:
+        corporateClaims.corporateTenantId ||
+        user.corporateTenantId ||
+        undefined,
+      corporateRole:
+        corporateClaims.corporateRole || user.corporateRole || undefined,
+      corporateOfficeIds:
+        corporateClaims.corporateOfficeIds ||
+        (Array.isArray(user.corporateOfficeIds) &&
+        user.corporateOfficeIds.length > 0
+          ? user.corporateOfficeIds
+          : undefined),
       corporateEmployeeId: corporateClaims.corporateEmployeeId || undefined,
       vendorProfile: user.vendor
         ? {
@@ -1868,9 +2423,14 @@ export class AuthService implements OnModuleInit {
     };
   }
 
-  async updateUserProfile(userId: string, dto: UpdateUserDto): Promise<UserMeResponseDto> {
+  async updateUserProfile(
+    userId: string,
+    dto: UpdateUserDto,
+  ): Promise<UserMeResponseDto> {
     const cleanName = sanitizeRealName(dto.fullName);
-    const cleanPhone = dto.phone ? dto.phone.trim().replace(/\s+/g, '') : undefined;
+    const cleanPhone = dto.phone
+      ? dto.phone.trim().replace(/\s+/g, "")
+      : undefined;
     const cleanEmail = dto.email ? dto.email.trim().toLowerCase() : undefined;
 
     const user = await this.db.user.findUnique({
@@ -1879,7 +2439,7 @@ export class AuthService implements OnModuleInit {
     });
 
     if (!user) {
-      throw new NotFoundException('User profile not found');
+      throw new NotFoundException("User profile not found");
     }
 
     if (cleanPhone) {
@@ -1905,7 +2465,9 @@ export class AuthService implements OnModuleInit {
         where: { email: cleanEmail },
       });
       if (existing && existing.id !== userId) {
-        throw new ConflictException('This email is already in use by another account');
+        throw new ConflictException(
+          "This email is already in use by another account",
+        );
       }
     }
 
@@ -1942,7 +2504,9 @@ export class AuthService implements OnModuleInit {
       } catch (_) {}
     }
 
-    this.logger.log(`👤 Profile updated for user ${userId}: name="${cleanName}", email="${cleanEmail}", phone="${cleanPhone}"`);
+    this.logger.log(
+      `👤 Profile updated for user ${userId}: name="${cleanName}", email="${cleanEmail}", phone="${cleanPhone}"`,
+    );
     return this.getCurrentUser(userId);
   }
 
@@ -1951,12 +2515,15 @@ export class AuthService implements OnModuleInit {
     tokenOrUserId?: string,
   ): Promise<{ available: boolean; message?: string }> {
     if (!phone || !phone.trim()) {
-      return { available: false, message: 'Please enter a valid mobile number.' };
+      return {
+        available: false,
+        message: "Please enter a valid mobile number.",
+      };
     }
 
     let excludeUserId: string | undefined;
     if (tokenOrUserId) {
-      if (tokenOrUserId.includes('.')) {
+      if (tokenOrUserId.includes(".")) {
         try {
           const payload = this.jwtService.decode(tokenOrUserId) as any;
           excludeUserId = payload?.id || payload?.sub;
@@ -1974,7 +2541,9 @@ export class AuthService implements OnModuleInit {
     } catch (err: any) {
       return {
         available: false,
-        message: err.message || 'This mobile number is already registered to another account. Every account must have a unique mobile number.',
+        message:
+          err.message ||
+          "This mobile number is already registered to another account. Every account must have a unique mobile number.",
       };
     }
   }

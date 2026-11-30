@@ -1,5 +1,12 @@
-import { IsNotEmpty, IsOptional, IsString, IsBoolean, Length, IsEmail } from 'class-validator';
-import { UserRole } from '../enums';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsBoolean,
+  Length,
+  IsEmail,
+} from "class-validator";
+import { UserRole } from "../enums";
 
 export class RequestOtpDto {
   @IsOptional()
@@ -11,12 +18,12 @@ export class RequestOtpDto {
   countryCode?: string;
 
   @IsOptional()
-  @IsEmail({}, { message: 'Invalid email address' })
+  @IsEmail({}, { message: "Invalid email address" })
   email?: string;
 
   @IsOptional()
   @IsString()
-  channel?: 'SMS' | 'EMAIL';
+  channel?: "SMS" | "EMAIL";
 
   @IsOptional()
   @IsString()
@@ -60,12 +67,12 @@ export class VerifyOtpDto {
   countryCode?: string;
 
   @IsOptional()
-  @IsEmail({}, { message: 'Invalid email address' })
+  @IsEmail({}, { message: "Invalid email address" })
   email?: string;
 
-  @IsNotEmpty({ message: 'OTP is required' })
+  @IsNotEmpty({ message: "OTP is required" })
   @IsString()
-  @Length(6, 6, { message: 'OTP must be 6 digits' })
+  @Length(6, 6, { message: "OTP must be 6 digits" })
   otp!: string;
 
   @IsOptional()
@@ -86,12 +93,12 @@ export class VerifyOtpDto {
 }
 
 export class SocialAuthDto {
-  @IsNotEmpty({ message: 'Provider is required (GOOGLE or APPLE)' })
+  @IsNotEmpty({ message: "Provider is required (GOOGLE or APPLE)" })
   @IsString()
-  provider!: 'GOOGLE' | 'APPLE';
+  provider!: "GOOGLE" | "APPLE";
 
-  @IsNotEmpty({ message: 'Email address is required' })
-  @IsEmail({}, { message: 'Invalid email address' })
+  @IsNotEmpty({ message: "Email address is required" })
+  @IsEmail({}, { message: "Invalid email address" })
   email!: string;
 
   @IsOptional()
@@ -116,11 +123,11 @@ export class SocialAuthDto {
 }
 
 export class LoginDto {
-  @IsNotEmpty({ message: 'Phone number or email is required' })
+  @IsNotEmpty({ message: "Phone number or email is required" })
   @IsString()
   identifier!: string;
 
-  @IsNotEmpty({ message: 'Password is required' })
+  @IsNotEmpty({ message: "Password is required" })
   @IsString()
   password!: string;
 
@@ -130,26 +137,37 @@ export class LoginDto {
 }
 
 export class ResetPasswordDto {
-  @IsNotEmpty({ message: 'Phone number or email is required' })
+  @IsNotEmpty({ message: "Phone number or email is required" })
   @IsString()
   identifier!: string;
 
-  @IsNotEmpty({ message: 'OTP is required' })
+  @IsNotEmpty({ message: "OTP is required" })
   @IsString()
-  @Length(6, 6, { message: 'OTP must be 6 digits' })
+  @Length(6, 6, { message: "OTP must be 6 digits" })
   otp!: string;
 
-  @IsNotEmpty({ message: 'New password is required' })
+  @IsNotEmpty({ message: "New password is required" })
   @IsString()
-  @Length(6, 100, { message: 'Password must be at least 6 characters' })
+  @Length(6, 100, { message: "Password must be at least 6 characters" })
   password!: string;
 }
 
 export class SetPasswordDto {
-  @IsNotEmpty({ message: 'Password is required' })
+  @IsNotEmpty({ message: "Password is required" })
   @IsString()
-  @Length(6, 100, { message: 'Password must be at least 6 characters' })
+  @Length(6, 100, { message: "Password must be at least 6 characters" })
   password!: string;
+}
+
+export class ChangePasswordDto {
+  @IsNotEmpty({ message: "Current password is required" })
+  @IsString()
+  currentPassword!: string;
+
+  @IsNotEmpty({ message: "New password is required" })
+  @IsString()
+  @Length(6, 100, { message: "Password must be 6-100 characters" })
+  newPassword!: string;
 }
 
 export class AuthUserDto {
@@ -178,13 +196,13 @@ export class AuthResponseDto {
 }
 
 export class RefreshTokenDto {
-  @IsNotEmpty({ message: 'Refresh token is required' })
+  @IsNotEmpty({ message: "Refresh token is required" })
   @IsString()
   refreshToken!: string;
 }
 
 export class LogoutDto {
-  @IsNotEmpty({ message: 'Refresh token is required for revocation' })
+  @IsNotEmpty({ message: "Refresh token is required for revocation" })
   @IsString()
   refreshToken!: string;
 }

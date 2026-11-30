@@ -16,6 +16,7 @@ class EmployeeDataProvider extends ChangeNotifier {
   static const Duration _trackingTtl = Duration(seconds: 10);
   static const Duration _scheduleTtl = Duration(seconds: 60);
   static const Duration _tripsHistoryTtl = Duration(minutes: 2);
+  static const Duration _noShowsTtl = Duration(minutes: 2);
   static const Duration _ticketsTtl = Duration(seconds: 30);
   static const Duration _notificationsTtl = Duration(seconds: 30);
   static const Duration _routeDetailsTtl = Duration(minutes: 5);
@@ -38,6 +39,7 @@ class EmployeeDataProvider extends ChangeNotifier {
   Map<String, dynamic>? _scheduleResponse;
   List<Map<String, dynamic>> _scheduleItems = const [];
   List<Map<String, dynamic>> _tripsHistory = const [];
+  Map<String, dynamic>? _noShows;
   List<Map<String, dynamic>> _tickets = const [];
   List<Map<String, dynamic>> _notifications = const [];
   int _unreadCount = 0;
@@ -57,6 +59,7 @@ class EmployeeDataProvider extends ChangeNotifier {
   bool _loadingTracking = false;
   bool _loadingSchedule = false;
   bool _loadingTripsHistory = false;
+  bool _loadingNoShows = false;
   bool _loadingTickets = false;
   bool _loadingNotifications = false;
 
@@ -65,6 +68,7 @@ class EmployeeDataProvider extends ChangeNotifier {
   String? _trackingError;
   String? _scheduleError;
   String? _tripsHistoryError;
+  String? _noShowsError;
   String? _ticketsError;
   String? _notificationsError;
 
@@ -78,6 +82,21 @@ class EmployeeDataProvider extends ChangeNotifier {
   List<Map<String, dynamic>> get scheduleItems => _scheduleItems;
 
   List<Map<String, dynamic>> get tripsHistory => _tripsHistory;
+  int? get noShowCount => (_noShows?['count'] as num?)?.toInt();
+  Map<String, dynamic>? get noShowReactivationRequest {
+    final request = _noShows?['reactivationRequest'];
+    return request is Map ? Map<String, dynamic>.from(request) : null;
+  }
+
+  List<Map<String, dynamic>> get noShowHistory {
+    final history = _noShows?['history'];
+    if (history is! List) return const [];
+    return history
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
   List<Map<String, dynamic>> get tickets => _tickets;
   List<Map<String, dynamic>> get notifications => _notifications;
 
@@ -86,6 +105,7 @@ class EmployeeDataProvider extends ChangeNotifier {
   bool get loadingTracking => _loadingTracking;
   bool get loadingSchedule => _loadingSchedule;
   bool get loadingTripsHistory => _loadingTripsHistory;
+  bool get loadingNoShows => _loadingNoShows;
   bool get loadingTickets => _loadingTickets;
   bool get loadingNotifications => _loadingNotifications;
 
@@ -94,6 +114,7 @@ class EmployeeDataProvider extends ChangeNotifier {
   String? get trackingError => _trackingError;
   String? get scheduleError => _scheduleError;
   String? get tripsHistoryError => _tripsHistoryError;
+  String? get noShowsError => _noShowsError;
   String? get ticketsError => _ticketsError;
   String? get notificationsError => _notificationsError;
 
@@ -297,11 +318,17 @@ class EmployeeDataProvider extends ChangeNotifier {
     String? fullName,
     String? email,
     String? homeAddress,
+    String? landmark,
+    double? latitude,
+    double? longitude,
   }) async {
     final updated = await _repository.updateProfile(
       fullName: fullName,
       email: email,
       homeAddress: homeAddress,
+      landmark: landmark,
+      latitude: latitude,
+      longitude: longitude,
     );
     _profile = updated;
     _fetchedAt['profile'] = _now();
@@ -489,6 +516,66 @@ class EmployeeDataProvider extends ChangeNotifier {
     });
   }
 
+  Future<void> loadNoShows({bool force = false}) async {
+    const key = 'noShows';
+    if (_inFlight.containsKey(key)) {
+      await _inFlight[key]!;
+      return;
+    }
+    if (!force && _isFresh(key, _noShowsTtl)) return;
+    await _dedupe<void>(key, () async {
+      final gen = _generation;
+      _loadingNoShows = true;
+      _noShowsError = null;
+      _notify();
+      try {
+        final response = await _repository.getNoShows();
+        if (gen != _generation) return;
+        final rawHistory = response['history'];
+        final rawCount = response['count'];
+        if (rawCount is! num ||
+            rawHistory is! List ||
+            rawHistory.any((item) => item is! Map)) {
+          throw const FormatException(
+            'No-Show response did not contain a valid count and history.',
+          );
+        }
+        _noShows = {
+          ...response,
+          'count': rawCount.toInt(),
+          'history': rawHistory
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList(growable: false),
+        };
+        _fetchedAt[key] = _now();
+      } catch (e) {
+        if (gen == _generation) {
+          _noShowsError = _cleanError(e);
+          debugPrint('[EmployeeDataProvider] loadNoShows failed: $e');
+        }
+      } finally {
+        if (gen == _generation) {
+          _loadingNoShows = false;
+          _notify();
+        }
+      }
+    });
+  }
+
+  Future<Map<String, dynamic>> submitNoShowReactivationRequest(
+    String explanation,
+  ) async {
+    final request =
+        await _repository.submitNoShowReactivationRequest(explanation);
+    final current = _noShows;
+    if (current != null) {
+      _noShows = {...current, 'reactivationRequest': request};
+      _notify();
+    }
+    return request;
+  }
+
   Future<List<Map<String, dynamic>>> loadTickets({bool force = false}) {
     const key = 'tickets';
     if (_inFlight.containsKey(key)) {
@@ -649,6 +736,7 @@ class EmployeeDataProvider extends ChangeNotifier {
     _scheduleResponse = null;
     _scheduleItems = const [];
     _tripsHistory = const [];
+    _noShows = null;
     _tickets = const [];
     _notifications = const [];
     _unreadCount = 0;
@@ -659,6 +747,7 @@ class EmployeeDataProvider extends ChangeNotifier {
     _loadingTracking = false;
     _loadingSchedule = false;
     _loadingTripsHistory = false;
+    _loadingNoShows = false;
     _loadingTickets = false;
     _loadingNotifications = false;
     _profileError = null;
@@ -666,6 +755,7 @@ class EmployeeDataProvider extends ChangeNotifier {
     _trackingError = null;
     _scheduleError = null;
     _tripsHistoryError = null;
+    _noShowsError = null;
     _ticketsError = null;
     _notificationsError = null;
     _notify();
@@ -694,8 +784,18 @@ class EmployeeDataProvider extends ChangeNotifier {
     if (dt == null) return isoDateOrTimestamp;
     final local = dt.isUtc ? dt.toLocal() : dt;
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${local.day} ${months[local.month - 1]} ${local.year}';
   }

@@ -95,13 +95,20 @@ export class ReviewsService {
 
       // 2. If reviewing driver, recalculate driver average rating and rating count
       if (targetDriverId) {
-        const driverReviews = await tx.review.findMany({
-          where: { driverId: targetDriverId },
-          select: { rating: true },
-        });
+        const [driverReviews, corporateFeedback] = await Promise.all([
+          tx.review.findMany({
+            where: { driverId: targetDriverId },
+            select: { rating: true },
+          }),
+          tx.corporateTripFeedback.findMany({
+            where: { driverId: targetDriverId },
+            select: { rating: true },
+          }),
+        ]);
 
-        const totalStars = driverReviews.reduce((sum, r) => sum + r.rating, 0);
-        const count = driverReviews.length;
+        const allRatings = [...driverReviews, ...corporateFeedback];
+        const totalStars = allRatings.reduce((sum, r) => sum + r.rating, 0);
+        const count = allRatings.length;
         const avg = count > 0 ? Number((totalStars / count).toFixed(2)) : 5.0;
 
         await tx.driver.update({

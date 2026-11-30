@@ -14,6 +14,7 @@ class AppRoutes {
   static const String loginOptions = '/login-options';
   static const String mobileNumber = '/mobile-number';
   static const String otpVerify = '/otp-verify';
+  static const String resetPassword = '/reset-password';
   static const String companySso = '/company-sso';
   static const String employeeVerified = '/employee-verified';
   static const String permissionLocation = '/permission-location';
@@ -78,8 +79,7 @@ class AppRoutes {
   static const String liveTrackingOverview = '/tracking/overview';
   static const String tripLiveMapFull = '/tracking/map-full';
   static const String pickupPointDetails = '/tracking/pickup-point';
-  static const String pickupPointSelection =
-      '/tracking/pickup-point-selection';
+  static const String pickupPointSelection = '/tracking/pickup-point-selection';
   static const String walkingDirections = '/tracking/walking-directions';
   static const String cabApproaching = '/tracking/cab-approaching';
   static const String cabArrived = '/tracking/cab-arrived';
@@ -127,6 +127,7 @@ class AppRoutes {
   static const String notificationsCenter = '/notifications';
   static const String profileDetails = '/profile/details';
   static const String profileEdit = '/profile/edit';
+  static const String changePassword = '/profile/change-password';
   static const String manageEmergencyContacts = '/profile/manage-contacts';
   static const String emergencyContactForm = '/profile/manage-contacts/form';
   static const String settingsOverview = '/settings';
@@ -176,7 +177,20 @@ class AppRoutes {
           builder: (context, state) => const MobileNumberScreen()),
       GoRoute(
           path: otpVerify,
-          builder: (context, state) => const OtpVerificationScreen()),
+          builder: (context, state) => OtpVerificationScreen(
+                isPasswordReset: state.extra == true,
+              )),
+      GoRoute(
+        path: resetPassword,
+        builder: (context, state) {
+          final extra = state.extra;
+          final data = extra is Map ? extra : const <String, dynamic>{};
+          return ResetPasswordScreen(
+            phoneNumber: data['phone']?.toString() ?? '',
+            otp: data['otp']?.toString() ?? '',
+          );
+        },
+      ),
       GoRoute(path: companySso, redirect: (context, state) => mobileNumber),
       GoRoute(
           path: employeeVerified,
@@ -373,8 +387,7 @@ class AppRoutes {
           builder: (context, state) => const PickupPointDetailsScreen()),
       GoRoute(
           path: pickupPointSelection,
-          builder: (context, state) =>
-              const PickupPointSelectionScreen()),
+          builder: (context, state) => const PickupPointSelectionScreen()),
       GoRoute(
           path: walkingDirections,
           builder: (context, state) => const WalkingDirectionsScreen()),
@@ -515,6 +528,10 @@ class AppRoutes {
       GoRoute(
           path: profileEdit,
           builder: (context, state) => const EditProfileScreen()),
+      GoRoute(
+        path: changePassword,
+        builder: (context, state) => const ChangePasswordScreen(),
+      ),
       GoRoute(
         path: manageEmergencyContacts,
         builder: (context, state) => const ManageEmergencyContactsScreen(),

@@ -104,6 +104,14 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       corporateEmployee: {
         findFirst: jest.fn(),
         findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      corporateNoShowReactivationRequest: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn(),
+        create: jest.fn(),
+        updateMany: jest.fn(),
+        findUnique: jest.fn(),
       },
       corporateTransportRequest: {
         findMany: jest.fn(),
@@ -114,11 +122,24 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
         findFirst: jest.fn(),
         findUnique: jest.fn(),
         findMany: jest.fn(),
+        count: jest.fn(),
         update: jest.fn(),
       },
       corporateTripFeedback: {
         findUnique: jest.fn(),
         create: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      review: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      driver: {
+        update: jest.fn().mockResolvedValue({}),
+      },
+      corporateEmployeeLocation: {
+        create: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn(),
       },
       corporateSupportTicket: {
         create: jest.fn(),
@@ -316,6 +337,196 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
     });
   });
 
+  describe('3a. Commuter No-Show API (/corporate/me/no-shows)', () => {
+    it('counts all database no-show stops and returns recent records for the authenticated employee', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+      mockDb.corporateRouteStop.count.mockResolvedValue(3);
+      mockDb.corporateRouteStop.findMany.mockResolvedValue([
+        {
+          id: 'stop-no-show-3',
+          routeId: 'route-no-show-3',
+          plannedEta: new Date('2026-11-24T12:48:00.000Z'),
+          noShowReason: 'Employee was not at pickup.',
+          route: {
+            shiftDate: new Date('2026-11-24T00:00:00.000Z'),
+            direction: 'LOGOUT',
+          },
+        },
+        {
+          id: 'stop-no-show-2',
+          routeId: 'route-no-show-2',
+          plannedEta: new Date('2026-11-18T02:40:00.000Z'),
+          noShowReason: null,
+          route: {
+            shiftDate: new Date('2026-11-18T00:00:00.000Z'),
+            direction: 'LOGIN',
+          },
+        },
+      ]);
+
+      const result = await riderService.getRiderNoShows(
+        'user-priya-1',
+        2,
+        0,
+      );
+
+      expect(mockDb.corporateRouteStop.count).toHaveBeenCalledWith({
+        where: {
+          employeeId: 'emp-priya-1',
+          status: 'NO_SHOW',
+        },
+      });
+      expect(mockDb.corporateRouteStop.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            employeeId: 'emp-priya-1',
+            status: 'NO_SHOW',
+          },
+          take: 2,
+          skip: 0,
+        }),
+      );
+      expect(result.count).toBe(3);
+      expect(result.reactivationRequest).toBeNull();
+      expect(result.history).toMatchObject([
+        {
+          number: 3,
+          tripType: 'Evening Logout',
+          status: 'Confirmed',
+          reason: 'Employee was not at pickup.',
+        },
+        {
+          number: 2,
+          tripType: 'Morning Pickup',
+          status: 'Confirmed',
+        },
+      ]);
+    });
+
+    it('resets the active count after approval while preserving numbered history', async () => {
+      const reviewedAt = new Date('2026-11-25T10:00:00.000Z');
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+      mockDb.corporateNoShowReactivationRequest.findFirst
+        .mockResolvedValueOnce({ reviewedAt })
+        .mockResolvedValueOnce({
+          id: 'reactivation-1',
+          status: 'APPROVED',
+        });
+      mockDb.corporateRouteStop.count
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce(4);
+      mockDb.corporateRouteStop.findMany.mockResolvedValue([
+        {
+          id: 'stop-no-show-4',
+          routeId: 'route-no-show-4',
+          plannedEta: new Date('2026-11-29T12:48:00.000Z'),
+          route: {
+            shiftDate: new Date('2026-11-29T00:00:00.000Z'),
+            direction: 'LOGOUT',
+          },
+        },
+      ]);
+
+      const result = await riderService.getRiderNoShows(
+        'user-priya-1',
+        1,
+        0,
+      );
+
+      expect(mockDb.corporateRouteStop.count).toHaveBeenNthCalledWith(1, {
+        where: {
+          employeeId: 'emp-priya-1',
+          status: 'NO_SHOW',
+          updatedAt: { gt: reviewedAt },
+        },
+      });
+      expect(mockDb.corporateRouteStop.count).toHaveBeenNthCalledWith(2, {
+        where: {
+          employeeId: 'emp-priya-1',
+          status: 'NO_SHOW',
+        },
+      });
+      expect(result.count).toBe(1);
+      expect(result.history[0].number).toBe(4);
+    });
+
+    it('submits a single pending request after validating the database count', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+      mockDb.corporateRouteStop.count.mockResolvedValue(3);
+      mockDb.corporateNoShowReactivationRequest.create.mockResolvedValue({
+        id: 'reactivation-1',
+        status: 'PENDING',
+        explanation: 'I missed the pickup due to an emergency.',
+      });
+
+      const result = await riderService.submitNoShowReactivationRequest(
+        'user-priya-1',
+        '  I missed the pickup due to an emergency.  ',
+      );
+
+      expect(mockDb.corporateNoShowReactivationRequest.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            employeeId: 'emp-priya-1',
+            pendingEmployeeId: 'emp-priya-1',
+            explanation: 'I missed the pickup due to an emergency.',
+          },
+        }),
+      );
+      expect(result.status).toBe('PENDING');
+    });
+
+    it('only lists requests for the manager company and closes the pending slot on review', async () => {
+      mockDb.corporateNoShowReactivationRequest.findMany.mockResolvedValue([]);
+      await riderService.listNoShowReactivationRequests(
+        mockTenant.id,
+        'PENDING',
+      );
+      expect(
+        mockDb.corporateNoShowReactivationRequest.findMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: 'PENDING',
+            employee: { tenantId: mockTenant.id },
+          },
+        }),
+      );
+
+      mockDb.corporateNoShowReactivationRequest.updateMany.mockResolvedValue({
+        count: 1,
+      });
+      mockDb.corporateNoShowReactivationRequest.findUnique.mockResolvedValue({
+        id: 'reactivation-1',
+        status: 'APPROVED',
+      });
+      const result = await riderService.reviewNoShowReactivationRequest(
+        mockTenant.id,
+        'reactivation-1',
+        'manager-1',
+        'APPROVED',
+      );
+
+      expect(
+        mockDb.corporateNoShowReactivationRequest.updateMany,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 'reactivation-1',
+            status: 'PENDING',
+            employee: { tenantId: mockTenant.id },
+          }),
+          data: expect.objectContaining({
+            status: 'APPROVED',
+            pendingEmployeeId: null,
+            reviewedById: 'manager-1',
+          }),
+        }),
+      );
+      expect(result).toMatchObject({ status: 'APPROVED' });
+    });
+  });
+
   describe('4. Real-time Trip Tracking API (/corporate/me/trips/:id/tracking)', () => {
     it('retrieves live driver coordinates, distance, ETA and dwell countdown timer from Redis', async () => {
       mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
@@ -474,12 +685,21 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
 
       const mockStop = {
         id: 'stop-feed-1',
+        routeId: 'route-1',
         employeeId: 'emp-priya-1',
-        route: { id: 'route-1', tenantId: mockTenant.id },
+        status: 'BOARDED',
+        route: {
+          id: 'route-1',
+          tenantId: mockTenant.id,
+          status: 'COMPLETED',
+          driverId: mockDriver.id,
+        },
       };
 
       mockDb.corporateRouteStop.findFirst.mockResolvedValue(mockStop);
       mockDb.corporateTripFeedback.findUnique.mockResolvedValue(null); // No previous feedback
+      mockDb.review.findMany.mockResolvedValue([{ rating: 4 }]);
+      mockDb.corporateTripFeedback.findMany.mockResolvedValue([{ rating: 5 }]);
       mockDb.corporateTripFeedback.create.mockResolvedValue({
         id: 'fb-1',
         rating: 5,
@@ -501,6 +721,10 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
           stopId: 'stop-feed-1',
         }),
       });
+      expect(mockDb.driver.update).toHaveBeenCalledWith({
+        where: { id: mockDriver.id },
+        data: { averageRating: 4.5, ratingCount: 2 },
+      });
     });
 
     it('throws BadRequestException for invalid rating out of 1-5 range', async () => {
@@ -520,8 +744,15 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
 
       const mockStop = {
         id: 'stop-feed-1',
+        routeId: 'route-1',
         employeeId: 'emp-priya-1',
-        route: { id: 'route-1', tenantId: mockTenant.id },
+        status: 'BOARDED',
+        route: {
+          id: 'route-1',
+          tenantId: mockTenant.id,
+          status: 'COMPLETED',
+          driverId: mockDriver.id,
+        },
       };
 
       mockDb.corporateRouteStop.findFirst.mockResolvedValue(mockStop);
@@ -530,6 +761,57 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       await expect(
         riderService.submitTripFeedback('user-priya-1', 'stop-feed-1', { rating: 4 }),
       ).rejects.toThrow(ConflictException);
+    });
+
+    it('rejects fractional star ratings', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+
+      await expect(
+        riderService.submitTripFeedback('user-priya-1', 'stop-feed-1', { rating: 4.5 }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('8. Commuter pickup location API (/corporate/me)', () => {
+    it('saves coordinates, landmark and their H3 resolution 8 cell', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+      mockDb.corporateEmployee.update.mockResolvedValue(mockEmployeeFemale);
+      mockDb.corporateEmployeeLocation.update.mockResolvedValue({});
+
+      await riderService.updateRiderProfile('user-priya-1', {
+        homeAddress: 'New pickup address',
+        landmark: 'Near the north gate',
+        latitude: 17.45,
+        longitude: 78.39,
+      });
+
+      const { latLngToCell } = await import('h3-js');
+      expect(mockDb.corporateEmployeeLocation.update).toHaveBeenCalledWith({
+        where: { id: 'loc-1' },
+        data: {
+          addressText: 'New pickup address',
+          landmark: 'Near the north gate',
+          latitude: 17.45,
+          longitude: 78.39,
+          h3Res8Index: latLngToCell(17.45, 78.39, 8),
+          isDefault: true,
+        },
+      });
+    });
+
+    it('rejects partial or out-of-range pickup coordinates', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+
+      await expect(
+        riderService.updateRiderProfile('user-priya-1', { latitude: 17.45 }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        riderService.updateRiderProfile('user-priya-1', {
+          latitude: 91,
+          longitude: 78.39,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockDb.corporateEmployeeLocation.update).not.toHaveBeenCalled();
     });
   });
 

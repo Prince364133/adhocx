@@ -1140,6 +1140,12 @@ enum CorporateStopStatus {
   CANCELLED
 }
 
+enum CorporateNoShowReactivationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum CorporateInvoiceStatus {
   DRAFT
   ISSUED
@@ -1268,6 +1274,7 @@ model CorporateEmployee {
   locations         CorporateEmployeeLocation[]
   transportRequests CorporateTransportRequest[]
   routeStops        CorporateRouteStop[]
+  noShowReactivationRequests CorporateNoShowReactivationRequest[]
   supportTickets    CorporateSupportTicket[]
   tripFeedbacks     CorporateTripFeedback[]
   // WS-F
@@ -1300,6 +1307,23 @@ model CorporateEmployeeLocation {
   @@index([employeeId])
   @@index([h3Res8Index])
   @@map("corporate_employee_locations")
+}
+
+model CorporateNoShowReactivationRequest {
+  id                String                            @id @default(uuid()) @db.Uuid
+  employeeId        String                            @map("employee_id") @db.Uuid
+  pendingEmployeeId String?                           @unique @map("pending_employee_id") @db.Uuid
+  explanation       String                            @db.VarChar(1000)
+  status            CorporateNoShowReactivationStatus @default(PENDING)
+  submittedAt       DateTime                          @default(now()) @map("submitted_at")
+  reviewedAt        DateTime?                         @map("reviewed_at")
+  reviewedById      String?                           @map("reviewed_by_id") @db.Uuid
+  managerNotes      String?                           @map("manager_notes") @db.VarChar(1000)
+
+  employee CorporateEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId, status, submittedAt])
+  @@map("corporate_no_show_reactivation_requests")
 }
 
 model CorporateRoster {

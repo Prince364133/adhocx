@@ -93,6 +93,7 @@ import { CorporateAnalyticsController } from './analytics/corporate-analytics.co
 // ===== WS-C ===== Rider Self-Service API, SOS FSM & Support Tickets
 import { CorporateRiderService } from './rider/corporate-rider.service';
 import { CorporateRiderController } from './rider/corporate-rider.controller';
+import { CorporateNoShowReactivationController } from './rider/corporate-no-show-reactivation.controller';
 
 /**
  * Corporate ETS Domain (Bounded Context: Corporate Managed Commute Transportation)
@@ -174,6 +175,7 @@ import { CorporateRiderController } from './rider/corporate-rider.controller';
     CorporateRouteCancellationController, // admin-ops: POST corporate/trips/routes/:id/cancel
     CorporateAnalyticsController, // WS-D
     CorporateRiderController, // WS-C
+    CorporateNoShowReactivationController,
     CorporateSchedulingController, // WS-F
   ],
   exports: [
