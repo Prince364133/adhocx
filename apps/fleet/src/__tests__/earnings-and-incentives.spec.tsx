@@ -30,7 +30,7 @@ describe('Fleet Earnings & Incentives Pages (SSR Smoke & Controls)', () => {
     expect(html).toContain('Previous Month');
     expect(html).toContain('Custom Range');
     expect(html).toContain('Export CSV');
-    expect(html).toContain('Request Payout Amount (INR)');
+    expect(html).toContain('Request Payout');
     expect(html).toContain('Payout History');
     expect(html).toContain('Driver-Wise Earnings');
     expect(html).toContain('Shortfall Compensation');

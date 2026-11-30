@@ -21,26 +21,26 @@ import { Sidebar } from '../components/layout/Sidebar';
 import FleetShiftsPage from '../app/shifts/page';
 
 describe('Sidebar Navigation, Forbidden Routes & Role-Based UI Gating', () => {
-  it('renders authorized Fleet navigation items, unread badge capped at 99+, and excludes forbidden modules', () => {
+  it('renders authorized Fleet navigation items without standalone Notifications item and excludes forbidden modules', () => {
     const html = renderToStaticMarkup(
       <Sidebar
         fleetName="Metro Logistics"
         userRole="FLEET_OWNER"
-        unreadNotifications={124}
         onRequestLogout={() => undefined}
       />,
     );
 
-    expect(html).toContain('AdhocX Fleet');
-    expect(html).toContain('Metro Logistics');
+    expect(html).toContain('AdhocX Fleet Portal');
+    expect(html).toContain('/adhocx_icon.svg');
+    expect(html).not.toContain('Metro Logistics');
     expect(html).toContain('Dashboard');
     expect(html).toContain('Driver Management');
     expect(html).toContain('Live Operations');
     expect(html).toContain('Earnings &amp; Payouts');
     expect(html).toContain('Driver Incentives');
     expect(html).toContain('Support Center');
-    expect(html).toContain('Notifications');
-    expect(html).toContain('99+');
+    expect(html).toContain('Account');
+    expect(html).not.toContain('href="/notifications"');
     expect(html).toContain('Sign Out');
 
     // Strictly excluded standalone modules per PRD
@@ -55,14 +55,21 @@ describe('Sidebar Navigation, Forbidden Routes & Role-Based UI Gating', () => {
     expect(html).toContain('Shift &amp; Ride Management Disabled');
   });
 
-  it('enforces FLEET_OWNER gating and confirmation dialogs across Dashboard, Drivers, Earnings & Incentives pages', () => {
+  it('enforces FLEET_OWNER gating, confirmation dialogs, and header notifications across Fleet Portal pages', () => {
     const readAppFile = (rel: string) =>
       fs.readFileSync(path.resolve(__dirname, '..', 'app', rel), 'utf8');
 
     const dashboardSrc = readAppFile('dashboard/page.tsx');
-    expect(dashboardSrc).toContain('FLEET_OWNER');
-    expect(dashboardSrc).toContain('ConfirmDialog');
+    expect(dashboardSrc).toContain('Copy Fleet Code');
     expect(dashboardSrc).toContain('DashboardSkeleton');
+    expect(dashboardSrc).not.toContain('Disable Code');
+
+    const shellSrc = fs.readFileSync(
+      path.resolve(__dirname, '..', 'components', 'layout', 'FleetShell.tsx'),
+      'utf8',
+    );
+    expect(shellSrc).toContain('Mark all read');
+    expect(shellSrc).toContain('Fleet Code copied');
 
     const driversSrc = readAppFile('drivers/page.tsx');
     expect(driversSrc).toContain('FLEET_OWNER');
@@ -85,9 +92,5 @@ describe('Sidebar Navigation, Forbidden Routes & Role-Based UI Gating', () => {
     const supportSrc = readAppFile('support/page.tsx');
     expect(supportSrc).toContain('ConfirmDialog');
     expect(supportSrc).toContain('DrawerSkeleton');
-
-    const notificationsSrc = readAppFile('notifications/page.tsx');
-    expect(notificationsSrc).toContain('TablePageSkeleton');
-    expect(notificationsSrc).toContain('Mark all read');
   });
 });

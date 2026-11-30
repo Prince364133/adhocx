@@ -2,11 +2,26 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import type { FleetDriverDetailDto, FleetDriverSummaryDto } from '@adhocx/contracts';
-import { X } from 'lucide-react';
+import { Car, RotateCcw, Search, UserMinus, Users } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
 import { DrawerSkeleton, TablePageSkeleton } from '../../components/common/Skeletons';
-import { ConfirmDialog, EmptyState, ErrorState, StatusBadge } from '../../components/common/StatePrimitives';
+import {
+  ActionMenu,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  SideDrawer,
+  StatusBadge,
+} from '../../components/common/StatePrimitives';
+
+function formatINR(value: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(value || 0);
+}
 
 export default function FleetDriversPage() {
   const storedUser = getStoredFleetUser();
@@ -59,9 +74,10 @@ export default function FleetDriversPage() {
     void loadDrivers();
   }, [loadDrivers]);
 
-  const openDriverDrawer = async (driverId: string) => {
+  const openDriverDrawer = async (driverId: string, openReassignForm = false) => {
     setSelectedDriverId(driverId);
     setDetailTab('profile');
+    setShowReassign(openReassignForm);
     setActionError(null);
     setDetailLoading(true);
     try {
@@ -115,35 +131,84 @@ export default function FleetDriversPage() {
     }
   };
 
+  const hasFilters = Boolean(search.trim() || vehicleFilter.trim() || status !== 'ALL');
+  const totalPages = Math.max(1, Math.ceil(total / 20));
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      {/* Search & Filters */}
-      <div className="fleet-card" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => { setPage(1); setSearch(e.target.value); }}
-          placeholder="Search driver name, ID, or phone..."
-          style={{ flex: '1 1 240px', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-strong)' }}
-        />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+      {/* Compact Search & Filter Bar */}
+      <div
+        className="fleet-card-tight"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+          gap: '0.6rem',
+          alignItems: 'center',
+        }}
+      >
+        <div style={{ position: 'relative', gridColumn: 'span 1' }}>
+          <Search
+            size={14}
+            color="var(--text-muted)"
+            style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+          />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
+            placeholder="Search driver name, ID, or phone..."
+            className="fleet-input"
+            style={{ paddingLeft: '2rem' }}
+          />
+        </div>
+
         <input
           type="text"
           value={vehicleFilter}
-          onChange={(e) => { setPage(1); setVehicleFilter(e.target.value); }}
+          onChange={(e) => {
+            setPage(1);
+            setVehicleFilter(e.target.value);
+          }}
           placeholder="Filter by vehicle plate..."
-          style={{ flex: '0 1 190px', padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-strong)' }}
+          className="fleet-input"
         />
-        <select
-          aria-label="Filter by driver status"
-          value={status}
-          onChange={(e) => { setPage(1); setStatus(e.target.value); }}
-          style={{ padding: '0.5rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border-strong)' }}
-        >
-          <option value="ALL">All Statuses</option>
-          <option value="AVAILABLE">Available</option>
-          <option value="BUSY">On Trip</option>
-          <option value="OFFLINE">Offline</option>
-        </select>
+
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+          <select
+            aria-label="Filter by driver status"
+            value={status}
+            onChange={(e) => {
+              setPage(1);
+              setStatus(e.target.value);
+            }}
+            className="fleet-select"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="AVAILABLE">Available</option>
+            <option value="BUSY">On Trip</option>
+            <option value="OFFLINE">Offline</option>
+          </select>
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setPage(1);
+                setSearch('');
+                setVehicleFilter('');
+                setStatus('ALL');
+              }}
+              className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+              title="Reset filters"
+            >
+              <RotateCcw size={13} />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <ErrorState message={error} onRetry={loadDrivers} />}
@@ -152,279 +217,340 @@ export default function FleetDriversPage() {
         <TablePageSkeleton />
       ) : drivers.length === 0 ? (
         <EmptyState
+          icon={<Users size={18} />}
           title="No Fleet Drivers Found"
-          description="Share your Fleet Code from the Dashboard so drivers can join your fleet during registration or onboarding."
-        />
-      ) : (
-        <div className="fleet-card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
-                <th style={{ padding: '0.75rem 1rem' }}>Driver</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Assigned Vehicle (1:1)</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Trips</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Earnings</th>
-                <th style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {drivers.map((drv) => (
-                <tr key={drv.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <div style={{ fontWeight: 700 }}>{drv.fullName}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {drv.phone} · {drv.id.slice(0, 8).toUpperCase()}
-                    </div>
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <StatusBadge status={drv.availabilityStatus} />
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <div style={{ fontWeight: 600 }}>{drv.vehiclePlate || 'Unassigned'}</div>
-                    {(drv.vehicleType || drv.vehicleModel) && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        {[drv.vehicleType, drv.vehicleModel].filter(Boolean).join(' · ')}
-                      </div>
-                    )}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>{drv.tripsInPeriod}</td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    ₹{Math.round(drv.earningsInPeriod || 0).toLocaleString('en-IN')}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      onClick={() => void openDriverDrawer(drv.id)}
-                      style={{
-                        padding: '0.35rem 0.75rem',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-strong)',
-                        background: 'var(--bg-surface)',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                      }}
-                    >
-                      View Profile
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div style={{ padding: '0.75rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            <span>Total drivers: {total}</span>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Prev</button>
-              <span>Page {page}</span>
-              <button type="button" disabled={drivers.length < 20} onClick={() => setPage((p) => p + 1)}>Next</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Driver Profile Drawer */}
-      {selectedDriverId && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            zIndex: 90,
-          }}
-        >
-          <div
-            style={{
-              width: 'min(560px, 100%)',
-              background: 'var(--bg-surface)',
-              height: '100%',
-              overflowY: 'auto',
-              padding: '1.25rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.75rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>
-                {detail?.fullName || 'Driver Profile'}
-              </h2>
+          description={
+            hasFilters
+              ? 'No drivers match your current search or status filters. Try clearing filters.'
+              : 'Share your Fleet Code from the header so drivers can join your fleet during onboarding.'
+          }
+          action={
+            hasFilters ? (
               <button
                 type="button"
-                aria-label="Close driver drawer"
-                onClick={() => { setSelectedDriverId(null); setDetail(null); }}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+                className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                onClick={() => {
+                  setSearch('');
+                  setVehicleFilter('');
+                  setStatus('ALL');
+                }}
               >
-                <X size={18} />
+                Clear Filters
               </button>
-            </div>
-
-            {actionError && <ErrorState message={actionError} />}
-
-            {detailLoading || !detail ? (
-              <DrawerSkeleton />
-            ) : (
-              <>
-                <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.5rem' }}>
-                  {(['profile', 'trips', 'earnings'] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setDetailTab(t)}
-                      style={{
-                        padding: '0.4rem 0.75rem',
-                        borderRadius: '8px',
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontWeight: 600,
-                        background: detailTab === t ? 'var(--brand-primary)' : 'var(--bg-surface-muted)',
-                        color: detailTab === t ? '#ffffff' : 'var(--text-secondary)',
-                      }}
-                    >
-                      {t === 'profile' ? 'Profile & Vehicle' : t === 'trips' ? 'Trip History' : 'Earnings & Payouts'}
-                    </button>
-                  ))}
-                </div>
-
-                {detailTab === 'profile' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                    <div className="fleet-card">
-                      <div><strong>Phone:</strong> {detail.phone}</div>
-                      {detail.email && <div><strong>Email:</strong> {detail.email}</div>}
-                      <div><strong>Verification:</strong> <StatusBadge status={detail.verificationStatus} /></div>
-                      <div><strong>Availability:</strong> <StatusBadge status={detail.availabilityStatus} /></div>
-                    </div>
-
-                    <div className="fleet-card">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong>Assigned Vehicle (1:1)</strong>
-                        {isOwner && (
-                          <button type="button" onClick={() => setShowReassign((v) => !v)} style={{ cursor: 'pointer' }}>
-                            {showReassign ? 'Cancel' : 'Reassign Vehicle'}
-                          </button>
-                        )}
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="fleet-card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="fleet-table-wrap">
+            <table className="fleet-table">
+              <thead>
+                <tr>
+                  <th>Driver</th>
+                  <th>Status</th>
+                  <th>Assigned Vehicle (1:1)</th>
+                  <th>Trips</th>
+                  <th>Period Earnings</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {drivers.map((drv) => (
+                  <tr
+                    key={drv.id}
+                    onClick={() => void openDriverDrawer(drv.id)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{drv.fullName}</div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        {drv.phone} · <span style={{ fontFamily: 'monospace' }}>{drv.id}</span>
                       </div>
-                      <div style={{ marginTop: '0.4rem' }}>
-                        Plate: <strong>{detail.vehiclePlate || 'Unassigned'}</strong> ·{' '}
-                        {[detail.vehicleType, detail.vehicleModel].filter(Boolean).join(' ') || '—'}
-                      </div>
-
-                      {showReassign && (
-                        <form onSubmit={handleReassignVehicle} style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                          <input
-                            type="text"
-                            required
-                            value={plateInput}
-                            onChange={(e) => setPlateInput(e.target.value)}
-                            placeholder="Vehicle Plate (e.g. KA01AB1234)"
-                            style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid var(--border-strong)' }}
-                          />
-                          <input
-                            type="text"
-                            value={vehicleTypeInput}
-                            onChange={(e) => setVehicleTypeInput(e.target.value)}
-                            placeholder="Vehicle Type (e.g. SEDAN)"
-                            style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid var(--border-strong)' }}
-                          />
-                          <input
-                            type="text"
-                            value={vehicleModelInput}
-                            onChange={(e) => setVehicleModelInput(e.target.value)}
-                            placeholder="Vehicle Model"
-                            style={{ padding: '0.45rem', borderRadius: '6px', border: '1px solid var(--border-strong)' }}
-                          />
-                          <button type="submit" disabled={submitting} style={{ padding: '0.5rem', background: 'var(--brand-primary)', color: '#fff', border: 'none', borderRadius: '6px', fontWeight: 600 }}>
-                            {submitting ? 'Saving...' : 'Save Vehicle'}
-                          </button>
-                        </form>
-                      )}
-                    </div>
-
-                    {isOwner && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmRemove(true)}
-                        style={{
-                          padding: '0.55rem 0.9rem',
-                          borderRadius: '8px',
-                          border: '1px solid var(--color-danger)',
-                          background: 'transparent',
-                          color: 'var(--color-danger)',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Remove Driver from Fleet
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {detailTab === 'trips' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                    {detail.trips.length === 0 ? (
-                      <EmptyState title="No Trips Yet" description="Trips completed by this driver will appear here." />
-                    ) : (
-                      detail.trips.map((t) => (
-                        <div key={t.id} className="fleet-card">
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <StatusBadge status={t.status} />
-                            {t.earnings != null && <strong>₹{Math.round(t.earnings)}</strong>}
-                          </div>
-                          <div style={{ fontSize: '0.825rem', marginTop: '0.35rem' }}>
-                            {t.pickupAddress} → {t.dropAddress}
+                    </td>
+                    <td>
+                      <StatusBadge status={drv.availabilityStatus || 'OFFLINE'} />
+                    </td>
+                    <td>
+                      {drv.vehiclePlate ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                          <Car size={14} color="var(--text-muted)" />
+                          <div>
+                            <div style={{ fontWeight: 600 }}>{drv.vehiclePlate}</div>
+                            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                              {[drv.vehicleType, drv.vehicleModel].filter(Boolean).join(' · ') || 'Commercial'}
+                            </div>
                           </div>
                         </div>
-                      ))
-                    )}
-                  </div>
-                )}
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>Unassigned</span>
+                      )}
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{drv.tripsInPeriod ?? 0}</td>
+                    <td style={{ fontWeight: 700 }}>{formatINR(drv.earningsInPeriod ?? 0)}</td>
+                    <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => void openDriverDrawer(drv.id)}
+                          className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                        >
+                          View
+                        </button>
+                        {isOwner && (
+                          <ActionMenu
+                            label={`Actions for ${drv.fullName}`}
+                            items={[
+                              {
+                                label: 'Reassign Vehicle',
+                                icon: <Car size={13} />,
+                                onClick: () => void openDriverDrawer(drv.id, true),
+                              },
+                              {
+                                label: 'Remove from Fleet',
+                                icon: <UserMinus size={13} />,
+                                danger: true,
+                                onClick: () => {
+                                  setSelectedDriverId(drv.id);
+                                  setConfirmRemove(true);
+                                },
+                              },
+                            ]}
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-                {detailTab === 'earnings' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                    <div className="fleet-card">
-                      <strong>Monthly Activity</strong>
-                      {detail.monthlyActivity.length === 0 ? (
-                        <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem' }}>No monthly records yet.</div>
-                      ) : (
-                        detail.monthlyActivity.map((m) => (
-                          <div key={m.month} style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem' }}>
-                            <span>{m.month} ({m.trips} trips)</span>
-                            <strong>₹{Math.round(m.earnings || 0)}</strong>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                    <div className="fleet-card">
-                      <strong>Payout Records</strong>
-                      {detail.payouts.length === 0 ? (
-                        <div style={{ color: 'var(--text-muted)', marginTop: '0.4rem' }}>No payout records yet.</div>
-                      ) : (
-                        detail.payouts.map((p) => (
-                          <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem' }}>
-                            <StatusBadge status={p.status} />
-                            <strong>₹{Math.round(p.amount)}</strong>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+          <div
+            style={{
+              padding: '0.6rem 0.9rem',
+              borderTop: '1px solid var(--border-subtle)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.78rem',
+              color: 'var(--text-muted)',
+            }}
+          >
+            <span>
+              Showing {drivers.length} of {total} driver{total === 1 ? '' : 's'}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+              >
+                Prev
+              </button>
+              <span>
+                Page {page} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+              >
+                Next
+              </button>
+            </div>
           </div>
         </div>
       )}
+
+      {/* Driver Profile Side Drawer */}
+      <SideDrawer
+        isOpen={Boolean(selectedDriverId)}
+        title={detail?.fullName || 'Driver Profile'}
+        subtitle={detail ? `${detail.phone} · ${detail.id}` : undefined}
+        width="520px"
+        onClose={() => {
+          setSelectedDriverId(null);
+          setShowReassign(false);
+        }}
+      >
+        {detailLoading ? (
+          <DrawerSkeleton />
+        ) : detail ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            {actionError && <ErrorState message={actionError} />}
+
+            <div className="fleet-tabs">
+              {(['profile', 'trips', 'earnings'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setDetailTab(tab)}
+                  className={`fleet-tab ${detailTab === tab ? 'is-active' : ''}`}
+                  style={{ textTransform: 'capitalize' }}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            {detailTab === 'profile' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div
+                  className="fleet-card-tight"
+                  style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.65rem', fontSize: '0.8rem' }}
+                >
+                  <div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Availability</div>
+                    <div style={{ marginTop: '0.15rem' }}>
+                      <StatusBadge status={detail.availabilityStatus || 'OFFLINE'} />
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Verification</div>
+                    <div style={{ marginTop: '0.15rem' }}>
+                      <StatusBadge status={detail.verificationStatus || 'VERIFIED'} />
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Assigned Vehicle</div>
+                    <div style={{ fontWeight: 600, marginTop: '0.15rem' }}>{detail.vehiclePlate || 'Unassigned'}</div>
+                  </div>
+                  <div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Model / Type</div>
+                    <div style={{ fontWeight: 600, marginTop: '0.15rem' }}>
+                      {[detail.vehicleType, detail.vehicleModel].filter(Boolean).join(' · ') || '—'}
+                    </div>
+                  </div>
+                </div>
+
+                {isOwner && (
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowReassign((v) => !v)}
+                      className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                    >
+                      {showReassign ? 'Cancel Reassign' : 'Reassign Vehicle'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRemove(true)}
+                      className="fleet-btn fleet-btn-sm fleet-btn-danger"
+                    >
+                      Remove from Fleet
+                    </button>
+                  </div>
+                )}
+
+                {showReassign && isOwner && (
+                  <form
+                    onSubmit={handleReassignVehicle}
+                    className="fleet-card-tight"
+                    style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', background: 'var(--bg-surface-hover)' }}
+                  >
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>Update 1:1 Vehicle Assignment</div>
+                    <div>
+                      <label className="fleet-label" htmlFor="reassign-plate">Vehicle Plate *</label>
+                      <input
+                        id="reassign-plate"
+                        required
+                        value={plateInput}
+                        onChange={(e) => setPlateInput(e.target.value)}
+                        placeholder="e.g. KA01MX4401"
+                        className="fleet-input"
+                      />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+                      <div>
+                        <label className="fleet-label" htmlFor="reassign-type">Vehicle Type</label>
+                        <input
+                          id="reassign-type"
+                          value={vehicleTypeInput}
+                          onChange={(e) => setVehicleTypeInput(e.target.value)}
+                          placeholder="e.g. SEDAN"
+                          className="fleet-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="fleet-label" htmlFor="reassign-model">Model</label>
+                        <input
+                          id="reassign-model"
+                          value={vehicleModelInput}
+                          onChange={(e) => setVehicleModelInput(e.target.value)}
+                          placeholder="e.g. Maruti Dzire"
+                          className="fleet-input"
+                        />
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button type="submit" disabled={submitting} className="fleet-btn fleet-btn-sm fleet-btn-primary">
+                        {submitting ? 'Saving...' : 'Save Vehicle Assignment'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {detailTab === 'trips' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {(detail.trips || []).length === 0 ? (
+                  <EmptyState title="No Trips Yet" description="Recent trips completed by this driver will appear here." />
+                ) : (
+                  detail.trips.map((trp) => (
+                    <div key={trp.id} className="fleet-card-tight" style={{ fontSize: '0.8rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong>{trp.id}</strong>
+                        <StatusBadge status={trp.status} />
+                      </div>
+                      <div style={{ color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+                        {trp.pickupAddress} → {trp.dropAddress}
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.3rem', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        <span>{(trp.completedAt || trp.startedAt) ? new Date(trp.completedAt || trp.startedAt || '').toLocaleString() : '—'}</span>
+                        <strong style={{ color: 'var(--text-primary)' }}>{formatINR(trp.earnings ?? 0)}</strong>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {detailTab === 'earnings' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>Monthly Activity</div>
+                {(detail.monthlyActivity || []).length === 0 ? (
+                  <EmptyState title="No Monthly Earnings" description="Driver monthly earnings summary will appear here." />
+                ) : (
+                  detail.monthlyActivity.map((m) => (
+                    <div
+                      key={m.month}
+                      className="fleet-card-tight"
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}
+                    >
+                      <span>
+                        <strong>{m.month}</strong> · {m.trips} trips
+                      </span>
+                      <strong>{formatINR(m.earnings ?? 0)}</strong>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <EmptyState title="Driver Unavailable" description="Could not load details for this driver." />
+        )}
+      </SideDrawer>
 
       <ConfirmDialog
         isOpen={confirmRemove}
         title="Remove Driver from Fleet?"
-        description="The driver will be dissociated from your fleet and their assigned vehicle will become available for reassignment."
+        description="This driver will be unlinked from your fleet immediately. Historical trip and settlement records remain preserved."
         confirmLabel="Remove Driver"
+        danger
         isLoading={submitting}
         onConfirm={handleRemoveDriver}
         onClose={() => setConfirmRemove(false)}

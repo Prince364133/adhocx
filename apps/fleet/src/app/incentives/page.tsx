@@ -9,11 +9,18 @@ import type {
   FleetIncentiveStatus,
   FleetIncentiveType,
 } from '@adhocx/contracts';
-import { X } from 'lucide-react';
+import { PauseCircle, Pencil, PlayCircle, Plus, StopCircle, Target } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
 import { DrawerSkeleton, TablePageSkeleton } from '../../components/common/Skeletons';
-import { ConfirmDialog, EmptyState, ErrorState, StatusBadge } from '../../components/common/StatePrimitives';
+import {
+  ActionMenu,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  SideDrawer,
+  StatusBadge,
+} from '../../components/common/StatePrimitives';
 
 export default function FleetIncentivesPage() {
   const user = getStoredFleetUser();
@@ -36,6 +43,7 @@ export default function FleetIncentivesPage() {
   const [rewardAmount, setRewardAmount] = useState('1500');
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [editingItem, setEditingItem] = useState<FleetIncentiveDto | null>(null);
@@ -82,15 +90,27 @@ export default function FleetIncentivesPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+    if (!name.trim()) {
+      setFormError('Incentive name is required.');
+      return;
+    }
+    if (!startsAt || !endsAt) {
+      setFormError('Start Date and End Date are required.');
+      return;
+    }
+    if (new Date(endsAt) <= new Date(startsAt)) {
+      setFormError('End Date must be after Start Date.');
+      return;
+    }
     if (
       eligibilityScope === ('SELECTED' as FleetIncentiveEligibility) &&
       selectedDriverIds.length === 0
     ) {
-      setError('Select at least one fleet driver for SELECTED eligibility scope.');
+      setFormError('Select at least one fleet driver for Selected Drivers eligibility.');
       return;
     }
     setSubmitting(true);
-    setError(null);
     try {
       await fleetApi.createIncentive({
         name: name.trim(),
@@ -112,7 +132,7 @@ export default function FleetIncentivesPage() {
       setSelectedDriverIds([]);
       await loadIncentives();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to create incentive.');
+      setFormError(err instanceof Error ? err.message : 'Failed to create incentive.');
     } finally {
       setSubmitting(false);
     }
@@ -175,281 +195,447 @@ export default function FleetIncentivesPage() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div className="fleet-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+      {/* Header Toolbar */}
+      <div
+        className="fleet-card-tight"
+        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}
+      >
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Target & Time-Based Driver Incentives</h2>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.825rem', color: 'var(--text-muted)' }}>
-            Track driver-wise participation and qualification across active programs.
-          </p>
+          <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            Driver Incentives
+          </div>
+          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+            Configure trip-based or time-based bonuses and monitor driver qualification progress.
+          </div>
         </div>
         {isOwner && (
           <button
             type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            style={{ padding: '0.5rem 0.9rem', borderRadius: '8px', border: 'none', background: 'var(--brand-primary)', color: '#fff', fontWeight: 600, cursor: 'pointer' }}
+            onClick={() => {
+              setFormError(null);
+              setShowCreate(true);
+            }}
+            className="fleet-btn fleet-btn-sm fleet-btn-primary"
           >
-            {showCreate ? 'Close Form' : 'Create Incentive'}
+            <Plus size={14} />
+            <span>Create Incentive</span>
           </button>
         )}
       </div>
 
-      {showCreate && (
-        <form onSubmit={handleCreate} className="fleet-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
-          <input required placeholder="Incentive Name" value={name} onChange={(e) => setName(e.target.value)} />
-          <select value={type} onChange={(e) => setType(e.target.value as FleetIncentiveType)}>
-            <option value={'TARGET_BASED'}>Target-Based (Trips)</option>
-            <option value={'TIME_BASED'}>Time-Based (Minutes)</option>
-          </select>
-          {type === ('TARGET_BASED' as FleetIncentiveType) ? (
-            <input type="number" min={1} required value={targetTrips} onChange={(e) => setTargetTrips(e.target.value)} placeholder="Target Trips" />
-          ) : (
-            <input type="number" min={1} required value={durationMins} onChange={(e) => setDurationMins(e.target.value)} placeholder="Required Active Minutes" />
-          )}
-          <input type="number" min={1} required value={rewardAmount} onChange={(e) => setRewardAmount(e.target.value)} placeholder="Reward (INR)" />
-          <select
-            aria-label="Eligibility Scope"
-            value={eligibilityScope}
-            onChange={(e) => setEligibilityScope(e.target.value as FleetIncentiveEligibility)}
-          >
-            <option value={'ALL'}>All Fleet Drivers</option>
-            <option value={'SELECTED'}>Selected Drivers</option>
-          </select>
-          <input type="datetime-local" required value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
-          <input type="datetime-local" required value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
-          {eligibilityScope === ('SELECTED' as FleetIncentiveEligibility) && (
-            <div style={{ gridColumn: '1 / -1', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '0.65rem' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.4rem' }}>
-                Select Eligible Drivers ({selectedDriverIds.length} selected)
+      {/* Structured Create Incentive Side Drawer */}
+      <SideDrawer
+        isOpen={showCreate && isOwner}
+        title="Create Driver Incentive"
+        subtitle="Configure trip-based or time-based bonus targets for your fleet drivers"
+        width="480px"
+        onClose={() => setShowCreate(false)}
+      >
+        <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {formError && <ErrorState message={formError} />}
+
+          {/* Section 1: Program Details */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Program Details
+            </div>
+            <div>
+              <label className="fleet-label" htmlFor="inc-name">Incentive Name *</label>
+              <input
+                id="inc-name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Weekend 25-Trip Bonus"
+                className="fleet-input"
+              />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+              <div>
+                <label className="fleet-label" htmlFor="inc-type">Incentive Type *</label>
+                <select
+                  id="inc-type"
+                  value={type}
+                  onChange={(e) => setType(e.target.value as FleetIncentiveType)}
+                  className="fleet-select"
+                >
+                  <option value="TARGET_BASED">Trip-Based</option>
+                  <option value="TIME_BASED">Time-Based</option>
+                </select>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', maxHeight: '120px', overflowY: 'auto' }}>
-                {fleetDrivers.map((d) => (
-                  <label
-                    key={d.id}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      fontSize: '0.8rem',
-                      padding: '0.25rem 0.5rem',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-subtle)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedDriverIds.includes(d.id)}
-                      onChange={() => toggleDriverSelection(d.id)}
-                    />
-                    {d.fullName}
-                  </label>
-                ))}
+              <div>
+                <label className="fleet-label" htmlFor="inc-eligibility">Audience *</label>
+                <select
+                  id="inc-eligibility"
+                  value={eligibilityScope}
+                  onChange={(e) => setEligibilityScope(e.target.value as FleetIncentiveEligibility)}
+                  className="fleet-select"
+                >
+                  <option value="ALL">All Fleet Drivers</option>
+                  <option value="SELECTED">Selected Drivers</option>
+                </select>
               </div>
             </div>
+          </div>
+
+          {/* Section 2: Target & Reward */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.85rem' }}>
+            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Target & Reward
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+              <div>
+                <label className="fleet-label" htmlFor="inc-target">
+                  {type === ('TARGET_BASED' as FleetIncentiveType) ? 'Target Trips *' : 'Target Active Minutes *'}
+                </label>
+                {type === ('TARGET_BASED' as FleetIncentiveType) ? (
+                  <input
+                    id="inc-target"
+                    type="number"
+                    min="1"
+                    required
+                    value={targetTrips}
+                    onChange={(e) => setTargetTrips(e.target.value)}
+                    className="fleet-input"
+                  />
+                ) : (
+                  <input
+                    id="inc-target"
+                    type="number"
+                    min="1"
+                    required
+                    value={durationMins}
+                    onChange={(e) => setDurationMins(e.target.value)}
+                    className="fleet-input"
+                  />
+                )}
+              </div>
+              <div>
+                <label className="fleet-label" htmlFor="inc-reward">Reward Amount (INR) *</label>
+                <input
+                  id="inc-reward"
+                  type="number"
+                  min="1"
+                  required
+                  value={rewardAmount}
+                  onChange={(e) => setRewardAmount(e.target.value)}
+                  className="fleet-input"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Schedule */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.85rem' }}>
+            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Schedule Window
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+              <div>
+                <label className="fleet-label" htmlFor="inc-start">Start Date *</label>
+                <input
+                  id="inc-start"
+                  type="datetime-local"
+                  required
+                  value={startsAt}
+                  onChange={(e) => setStartsAt(e.target.value)}
+                  className="fleet-input"
+                />
+              </div>
+              <div>
+                <label className="fleet-label" htmlFor="inc-end">End Date *</label>
+                <input
+                  id="inc-end"
+                  type="datetime-local"
+                  required
+                  value={endsAt}
+                  onChange={(e) => setEndsAt(e.target.value)}
+                  className="fleet-input"
+                />
+              </div>
+            </div>
+          </div>
+
+          {eligibilityScope === ('SELECTED' as FleetIncentiveEligibility) && (
+            <div className="fleet-card-tight" style={{ background: 'var(--bg-surface-hover)' }}>
+              <div className="fleet-label" style={{ marginBottom: '0.45rem' }}>
+                Select Eligible Drivers ({selectedDriverIds.length} selected)
+              </div>
+              {fleetDrivers.length === 0 ? (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>No fleet drivers available to select.</div>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  {fleetDrivers.map((d) => {
+                    const checked = selectedDriverIds.includes(d.id);
+                    return (
+                      <label
+                        key={d.id}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          padding: '0.28rem 0.55rem',
+                          borderRadius: '7px',
+                          border: `1px solid ${checked ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
+                          background: checked ? 'var(--brand-primary-subtle)' : 'var(--bg-surface)',
+                          fontSize: '0.78rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleDriverSelection(d.id)}
+                        />
+                        <span>{d.fullName}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
-          <button type="submit" disabled={submitting} style={{ padding: '0.5rem', background: 'var(--brand-primary)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700 }}>
-            {submitting ? 'Creating...' : 'Save Incentive'}
-          </button>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.85rem' }}>
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              className="fleet-btn fleet-btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={submitting} className="fleet-btn fleet-btn-primary">
+              {submitting ? 'Saving...' : 'Save Incentive'}
+            </button>
+          </div>
         </form>
-      )}
+      </SideDrawer>
 
       {error && <ErrorState message={error} onRetry={loadIncentives} />}
 
+      {/* Incentives List */}
       {loading ? (
         <TablePageSkeleton />
       ) : incentives.length === 0 ? (
         <EmptyState
+          icon={<Target size={18} />}
           title="No Incentives Configured"
-          description="Create a target-based or time-based incentive to reward fleet drivers."
+          description="Create a trip-based or time-based incentive to motivate your fleet drivers."
+          action={
+            isOwner && !showCreate ? (
+              <button type="button" onClick={() => setShowCreate(true)} className="fleet-btn fleet-btn-sm fleet-btn-primary">
+                Create Incentive
+              </button>
+            ) : undefined
+          }
         />
       ) : (
-        <div className="fleet-card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
-                <th style={{ padding: '0.75rem 1rem' }}>Program</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Requirement</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Reward</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                <th style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {incentives.map((inc) => (
-                <tr key={inc.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <div style={{ fontWeight: 700 }}>{inc.name}</div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                      {new Date(inc.startsAt).toLocaleDateString()} – {new Date(inc.endsAt).toLocaleDateString()}
-                    </div>
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    {inc.type === 'TARGET_BASED' ? `${inc.targetTrips} trips` : `${inc.requiredDurationMinutes} mins`}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>₹{inc.rewardAmount.toLocaleString('en-IN')}</td>
-                  <td style={{ padding: '0.75rem 1rem' }}><StatusBadge status={inc.status} /></td>
-                  <td style={{ padding: '0.75rem 1rem', textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '0.45rem' }}>
-                    <button type="button" onClick={() => void openProgress(inc)} style={{ cursor: 'pointer' }}>Progress</button>
-                    {isOwner && inc.status !== ('ENDED' as FleetIncentiveStatus) && (
-                      <button type="button" onClick={() => openEditModal(inc)} style={{ cursor: 'pointer' }}>
-                        Edit
-                      </button>
-                    )}
-                    {isOwner && inc.status === ('ACTIVE' as FleetIncentiveStatus) && (
-                      <button type="button" onClick={() => setStatusTarget({ item: inc, next: 'PAUSED' as FleetIncentiveStatus })} style={{ cursor: 'pointer' }}>
-                        Pause
-                      </button>
-                    )}
-                    {isOwner && inc.status === ('PAUSED' as FleetIncentiveStatus) && (
-                      <button type="button" onClick={() => setStatusTarget({ item: inc, next: 'ACTIVE' as FleetIncentiveStatus })} style={{ cursor: 'pointer' }}>
-                        Activate
-                      </button>
-                    )}
-                    {isOwner && inc.status !== ('ENDED' as FleetIncentiveStatus) && (
-                      <button
-                        type="button"
-                        onClick={() => setStatusTarget({ item: inc, next: 'ENDED' as FleetIncentiveStatus })}
-                        style={{ cursor: 'pointer', color: 'var(--color-danger)' }}
-                      >
-                        End
-                      </button>
-                    )}
-                  </td>
+        <div className="fleet-card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="fleet-table-wrap">
+            <table className="fleet-table">
+              <thead>
+                <tr>
+                  <th>Incentive</th>
+                  <th>Type & Target</th>
+                  <th>Reward</th>
+                  <th>Window</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {progressItem && (
-        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)', display: 'flex', justifyContent: 'flex-end', zIndex: 90 }}>
-          <div style={{ width: 'min(480px, 100%)', background: 'var(--bg-surface)', height: '100%', padding: '1.25rem', overflowY: 'auto' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-              <h3 style={{ margin: 0 }}>{progressItem.name} — Driver Progress</h3>
-              <button type="button" onClick={() => setProgressItem(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
-            </div>
-            {progressLoading ? (
-              <DrawerSkeleton />
-            ) : progressRows.length === 0 ? (
-              <EmptyState title="No Progress Yet" description="Progress updates automatically as eligible fleet drivers complete trips." />
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                {progressRows.map((row) => (
-                  <div key={row.driverId} className="fleet-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div style={{ fontWeight: 700 }}>{row.driverName}</div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        Trips: {row.completedCount} · Active mins: {row.activeMinutes}
+              </thead>
+              <tbody>
+                {incentives.map((inc) => (
+                  <tr key={inc.id}>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{inc.name}</div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        {inc.eligibilityScope === ('ALL' as FleetIncentiveEligibility)
+                          ? 'All Fleet Drivers'
+                          : `${inc.eligibleDriverIds?.length ?? 0} Selected Driver(s)`}
                       </div>
-                    </div>
-                    <StatusBadge status={row.qualified ? 'QUALIFIED' : 'IN_PROGRESS'} />
-                  </div>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>
+                        {inc.type === ('TARGET_BASED' as FleetIncentiveType) ? 'Trip-Based' : 'Time-Based'}
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        {inc.type === ('TARGET_BASED' as FleetIncentiveType)
+                          ? `${inc.targetTrips ?? 0} trips`
+                          : `${inc.requiredDurationMinutes ?? 0} active mins`}
+                      </div>
+                    </td>
+                    <td style={{ fontWeight: 700 }}>₹{Math.round(inc.rewardAmount).toLocaleString('en-IN')}</td>
+                    <td style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                      {new Date(inc.startsAt).toLocaleDateString()} → {new Date(inc.endsAt).toLocaleDateString()}
+                    </td>
+                    <td>
+                      <StatusBadge status={inc.status} />
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => void openProgress(inc)}
+                          className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                        >
+                          Progress
+                        </button>
+                        {isOwner && inc.status !== ('ENDED' as FleetIncentiveStatus) && (
+                          <ActionMenu
+                            label={`Actions for ${inc.name}`}
+                            items={[
+                              {
+                                label: 'Edit Incentive',
+                                icon: <Pencil size={13} />,
+                                onClick: () => openEditModal(inc),
+                              },
+                              ...(inc.status === ('ACTIVE' as FleetIncentiveStatus)
+                                ? [
+                                    {
+                                      label: 'Pause Incentive',
+                                      icon: <PauseCircle size={13} />,
+                                      onClick: () => setStatusTarget({ item: inc, next: 'PAUSED' as FleetIncentiveStatus }),
+                                    },
+                                  ]
+                                : []),
+                              ...(inc.status === ('PAUSED' as FleetIncentiveStatus)
+                                ? [
+                                    {
+                                      label: 'Activate Incentive',
+                                      icon: <PlayCircle size={13} />,
+                                      onClick: () => setStatusTarget({ item: inc, next: 'ACTIVE' as FleetIncentiveStatus }),
+                                    },
+                                  ]
+                                : []),
+                              {
+                                label: 'End Incentive',
+                                icon: <StopCircle size={13} />,
+                                danger: true,
+                                onClick: () => setStatusTarget({ item: inc, next: 'ENDED' as FleetIncentiveStatus }),
+                              },
+                            ]}
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
-      <ConfirmDialog
-        isOpen={Boolean(statusTarget)}
-        title={`Change Incentive Status to ${statusTarget?.next}?`}
-        description={`Confirm updating "${statusTarget?.item.name}" status to ${statusTarget?.next}.`}
-        confirmLabel="Confirm"
-        isLoading={submitting}
-        onConfirm={handleStatusConfirm}
-        onClose={() => setStatusTarget(null)}
-      />
-
-      {editingItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Edit Incentive"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 95,
-            padding: '1rem',
-          }}
-        >
-          <form
-            onSubmit={handleEditSubmit}
-            className="fleet-card"
-            style={{ width: 'min(440px, 100%)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0 }}>Edit Incentive</h3>
-              <button
-                type="button"
-                aria-label="Close edit modal"
-                onClick={() => setEditingItem(null)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+      {/* Progress Side Drawer */}
+      <SideDrawer
+        isOpen={Boolean(progressItem)}
+        title={`Qualification Progress`}
+        subtitle={progressItem?.name}
+        width="480px"
+        onClose={() => setProgressItem(null)}
+      >
+        {progressLoading ? (
+          <DrawerSkeleton />
+        ) : progressRows.length === 0 ? (
+          <EmptyState title="No Progress Recorded" description="Driver progress rows will appear once drivers start qualifying." />
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            {progressRows.map((row) => (
+              <div
+                key={row.driverId}
+                className="fleet-card-tight"
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}
               >
-                <X size={18} />
-              </button>
-            </div>
-            <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-              Incentive Name
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{row.driverName}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    {row.completedCount} trips · {row.activeMinutes} active mins
+                  </div>
+                </div>
+                <StatusBadge status={row.qualified ? 'QUALIFIED' : 'IN_PROGRESS'} />
+              </div>
+            ))}
+          </div>
+        )}
+      </SideDrawer>
+
+      {/* Edit Side Drawer */}
+      <SideDrawer
+        isOpen={Boolean(editingItem)}
+        title="Edit Incentive"
+        subtitle={editingItem?.name}
+        width="440px"
+        onClose={() => setEditingItem(null)}
+      >
+        {editingItem && (
+          <form onSubmit={handleEditSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div>
+              <label className="fleet-label" htmlFor="edit-inc-name">Incentive Name *</label>
               <input
+                id="edit-inc-name"
                 required
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                style={{ width: '100%', marginTop: '0.25rem' }}
+                className="fleet-input"
               />
-            </label>
-            <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-              Reward Amount (INR)
+            </div>
+            <div>
+              <label className="fleet-label" htmlFor="edit-inc-reward">Reward Amount (INR) *</label>
               <input
+                id="edit-inc-reward"
                 type="number"
-                min={1}
+                min="1"
                 required
                 value={editRewardAmount}
                 onChange={(e) => setEditRewardAmount(e.target.value)}
-                style={{ width: '100%', marginTop: '0.25rem' }}
+                className="fleet-input"
               />
-            </label>
-            <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-              Starts At
+            </div>
+            <div>
+              <label className="fleet-label" htmlFor="edit-inc-start">Start Date *</label>
               <input
+                id="edit-inc-start"
                 type="datetime-local"
                 required
                 value={editStartsAt}
                 onChange={(e) => setEditStartsAt(e.target.value)}
-                style={{ width: '100%', marginTop: '0.25rem' }}
+                className="fleet-input"
               />
-            </label>
-            <label style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-              Ends At
+            </div>
+            <div>
+              <label className="fleet-label" htmlFor="edit-inc-end">End Date *</label>
               <input
+                id="edit-inc-end"
                 type="datetime-local"
                 required
                 value={editEndsAt}
                 onChange={(e) => setEditEndsAt(e.target.value)}
-                style={{ width: '100%', marginTop: '0.25rem' }}
+                className="fleet-input"
               />
-            </label>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
-              <button type="button" onClick={() => setEditingItem(null)}>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.35rem' }}>
+              <button type="button" onClick={() => setEditingItem(null)} className="fleet-btn fleet-btn-secondary">
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                style={{ padding: '0.5rem 0.9rem', background: 'var(--brand-primary)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700 }}
-              >
+              <button type="submit" disabled={submitting} className="fleet-btn fleet-btn-primary">
                 {submitting ? 'Saving...' : 'Save Changes'}
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </SideDrawer>
+
+      <ConfirmDialog
+        isOpen={Boolean(statusTarget)}
+        title={`${statusTarget?.next === 'ENDED' ? 'End' : statusTarget?.next === 'PAUSED' ? 'Pause' : 'Activate'} Incentive?`}
+        description={`Change "${statusTarget?.item.name}" status to ${statusTarget?.next}?`}
+        confirmLabel="Confirm"
+        danger={statusTarget?.next === 'ENDED'}
+        isLoading={submitting}
+        onConfirm={handleStatusConfirm}
+        onClose={() => setStatusTarget(null)}
+      />
     </div>
   );
 }

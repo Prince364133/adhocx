@@ -6,10 +6,16 @@ import type {
   FleetSupportTicketDetailDto,
   FleetSupportTicketDto,
 } from '@adhocx/contracts';
-import { Paperclip, Plus, Send, X } from 'lucide-react';
+import { LifeBuoy, Paperclip, Plus, Search, Send, X } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { DrawerSkeleton, TablePageSkeleton } from '../../components/common/Skeletons';
-import { ConfirmDialog, EmptyState, ErrorState, StatusBadge } from '../../components/common/StatePrimitives';
+import {
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  SideDrawer,
+  StatusBadge,
+} from '../../components/common/StatePrimitives';
 
 const STATUS_TABS = ['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
 const TICKET_CATEGORIES = [
@@ -23,14 +29,15 @@ const TICKET_CATEGORIES = [
 export default function FleetSupportPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const [tickets, setTickets] = useState<FleetSupportTicketDto[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Create ticket modal state
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  // Create ticket drawer state
+  const [showCreateDrawer, setShowCreateDrawer] = useState(false);
   const [category, setCategory] = useState('DRIVER_ISSUE');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
@@ -160,7 +167,7 @@ export default function FleetSupportPage() {
           mimeType: a.mimeType,
         })),
       });
-      setShowCreateModal(false);
+      setShowCreateDrawer(false);
       setSubject('');
       setDescription('');
       setCreateAttachments([]);
@@ -195,116 +202,93 @@ export default function FleetSupportPage() {
       setShowReopenConfirm(false);
       await openTicketDrawer(detail.id);
       await loadTickets();
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new Event('fleet:notifications-updated'));
-      }
     } catch (err: unknown) {
-      setReplyError(err instanceof Error ? err.message : 'Failed to send reply.');
+      setReplyError(err instanceof Error ? err.message : 'Unable to send reply.');
     } finally {
       setReplying(false);
     }
   };
 
-  const handleReplySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!detail) return;
-    if (!replyBody.trim()) {
-      setReplyError('Please enter a message before sending.');
-      return;
-    }
-    if (detail.status === 'RESOLVED' || detail.status === 'CLOSED') {
-      setShowReopenConfirm(true);
-      return;
-    }
-    void submitReply(false);
-  };
+  const visibleTickets = tickets.filter((t) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.trim().toLowerCase();
+    return (
+      t.ticketNumber.toLowerCase().includes(q) ||
+      t.subject.toLowerCase().includes(q) ||
+      t.category.toLowerCase().includes(q)
+    );
+  });
 
   const totalPages = Math.max(1, Math.ceil(total / 15));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div
-        className="fleet-card"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-          {STATUS_TABS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => {
-                setStatusFilter(s);
-                setPage(1);
-              }}
-              style={{
-                padding: '0.4rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border-subtle)',
-                background: statusFilter === s ? 'var(--brand-primary)' : 'var(--bg-surface)',
-                color: statusFilter === s ? '#ffffff' : 'var(--text-secondary)',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {s.replace(/_/g, ' ')}
-            </button>
-          ))}
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+      {/* Filter & Action Toolbar */}
+      <div className="fleet-card-tight" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', flex: '1 1 320px' }}>
+            <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: '300px' }}>
+              <Search
+                size={14}
+                color="var(--text-muted)"
+                style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search ticket # or subject..."
+                className="fleet-input"
+                style={{ paddingLeft: '2rem' }}
+              />
+            </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <select
-            aria-label="Filter by category"
-            value={categoryFilter}
-            onChange={(e) => {
-              setCategoryFilter(e.target.value);
-              setPage(1);
-            }}
-            style={{
-              padding: '0.45rem 0.65rem',
-              borderRadius: '8px',
-              border: '1px solid var(--border-subtle)',
-              background: 'var(--bg-surface)',
-              fontSize: '0.825rem',
-            }}
-          >
-            <option value="ALL">All Categories</option>
-            {TICKET_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c.replace(/_/g, ' ')}
-              </option>
-            ))}
-          </select>
+            <select
+              aria-label="Filter by ticket category"
+              value={categoryFilter}
+              onChange={(e) => {
+                setPage(1);
+                setCategoryFilter(e.target.value);
+              }}
+              className="fleet-select"
+              style={{ width: '185px' }}
+            >
+              <option value="ALL">All Categories</option>
+              {TICKET_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c.replace(/_/g, ' ')}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <button
             type="button"
             onClick={() => {
               setCreateError(null);
-              setShowCreateModal(true);
+              setShowCreateDrawer(true);
             }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.5rem 0.9rem',
-              borderRadius: '8px',
-              border: 'none',
-              background: 'var(--brand-primary)',
-              color: '#ffffff',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            className="fleet-btn fleet-btn-sm fleet-btn-primary"
           >
-            <Plus size={16} />
+            <Plus size={14} />
             <span>New Support Ticket</span>
           </button>
+        </div>
+
+        <div className="fleet-tabs" style={{ borderBottom: 'none', paddingBottom: 0 }}>
+          {STATUS_TABS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => {
+                setPage(1);
+                setStatusFilter(s);
+              }}
+              className={`fleet-tab ${statusFilter === s ? 'is-active' : ''}`}
+            >
+              {s.replace(/_/g, ' ')}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -312,494 +296,340 @@ export default function FleetSupportPage() {
 
       {loading ? (
         <TablePageSkeleton />
-      ) : tickets.length === 0 ? (
+      ) : visibleTickets.length === 0 ? (
         <EmptyState
-          title="No Support Tickets"
-          description="Need help with driver verification, Fleet Code associations, payouts, or incentives? Raise a support ticket."
+          icon={<LifeBuoy size={18} />}
+          title="No Support Tickets Found"
+          description="Need help with drivers, Fleet Code, payouts, or incentives? Raise a ticket for AdhocX Support."
           action={
             <button
               type="button"
-              onClick={() => setShowCreateModal(true)}
-              style={{
-                padding: '0.5rem 1rem',
-                borderRadius: '8px',
-                border: 'none',
-                background: 'var(--brand-primary)',
-                color: '#ffffff',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              onClick={() => setShowCreateDrawer(true)}
+              className="fleet-btn fleet-btn-sm fleet-btn-primary"
             >
-              Create First Ticket
+              Create Support Ticket
             </button>
           }
         />
       ) : (
-        <div className="fleet-card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
-                <th style={{ padding: '0.75rem 1rem' }}>Ticket #</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Subject</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Category</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Status</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Created</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Last Updated</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tickets.map((t) => (
-                <tr
-                  key={t.id}
-                  onClick={() => void openTicketDrawer(t.id)}
-                  style={{ borderBottom: '1px solid var(--border-subtle)', cursor: 'pointer' }}
-                >
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--brand-primary)' }}>
-                    {t.ticketNumber}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>{t.subject}</td>
-                  <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>
-                    {t.category.replace(/_/g, ' ')}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <StatusBadge status={t.status} />
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>
-                    {new Date(t.createdAt).toLocaleDateString()}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', color: 'var(--text-muted)' }}>
-                    {new Date(t.updatedAt).toLocaleString()}
-                  </td>
+        <div className="fleet-card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div className="fleet-table-wrap">
+            <table className="fleet-table">
+              <thead>
+                <tr>
+                  <th>Ticket & Subject</th>
+                  <th>Category</th>
+                  <th>Status</th>
+                  <th>Updated</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {visibleTickets.map((t) => {
+                  const priority = (t as FleetSupportTicketDto & { priority?: string }).priority;
+                  return (
+                    <tr key={t.id} onClick={() => void openTicketDrawer(t.id)} style={{ cursor: 'pointer' }}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, color: 'var(--brand-primary)', fontSize: '0.78rem' }}>
+                            {t.ticketNumber}
+                          </span>
+                          {priority && <StatusBadge status={priority} />}
+                        </div>
+                        <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+                          {t.subject}
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            padding: '0.16rem 0.5rem',
+                            borderRadius: '6px',
+                            background: 'var(--bg-surface-muted)',
+                            fontSize: '0.73rem',
+                            fontWeight: 600,
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          {t.category.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td>
+                        <StatusBadge status={t.status} />
+                      </td>
+                      <td style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {new Date(t.updatedAt).toLocaleString()}
+                      </td>
+                      <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => void openTicketDrawer(t.id)}
+                          className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                        >
+                          Open
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-          {totalPages > 1 && (
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '0.75rem 1rem',
-                borderTop: '1px solid var(--border-subtle)',
-              }}
-            >
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Page {page} of {totalPages} ({total} tickets)
-              </span>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  style={{ padding: '0.35rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-subtle)', cursor: 'pointer' }}
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  style={{ padding: '0.35rem 0.7rem', borderRadius: '6px', border: '1px solid var(--border-subtle)', cursor: 'pointer' }}
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Create Ticket Modal */}
-      {showCreateModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Create Support Ticket"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            zIndex: 55,
-          }}
-        >
-          <form
-            onSubmit={handleCreateSubmit}
-            className="fleet-card"
-            style={{ width: '100%', maxWidth: '520px', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>Create Support Ticket</h2>
-              <button
-                type="button"
-                aria-label="Close create ticket dialog"
-                onClick={() => setShowCreateModal(false)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {createError && (
-              <div
-                role="alert"
-                style={{
-                  padding: '0.55rem 0.75rem',
-                  borderRadius: '8px',
-                  background: 'var(--color-danger-bg)',
-                  color: 'var(--color-danger)',
-                  fontSize: '0.825rem',
-                  fontWeight: 600,
-                }}
-              >
-                {createError}
-              </div>
-            )}
-
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.825rem', fontWeight: 600 }}>
-              Category
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}
-              >
-                {TICKET_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c.replace(/_/g, ' ')}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.825rem', fontWeight: 600 }}>
-              Subject
-              <input
-                type="text"
-                required
-                placeholder="Brief summary of the issue"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}
-              />
-            </label>
-
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', fontSize: '0.825rem', fontWeight: 600 }}>
-              Description
-              <textarea
-                required
-                rows={4}
-                placeholder="Include affected driver name/ID, payout reference, or trip ID..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                style={{ padding: '0.5rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', resize: 'vertical' }}
-              />
-            </label>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              <label
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  fontSize: '0.825rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  color: 'var(--brand-primary)',
-                }}
-              >
-                <Paperclip size={15} />
-                <span>{uploadingCreateFile ? 'Uploading...' : 'Attach files (PNG, JPEG, WEBP, PDF, TXT — max 5)'}</span>
-                <input
-                  type="file"
-                  multiple
-                  accept=".jpg,.jpeg,.png,.webp,.pdf,.txt"
-                  disabled={uploadingCreateFile}
-                  onChange={(e) => void handleUploadFiles(e.target.files, 'CREATE')}
-                  style={{ display: 'none' }}
-                />
-              </label>
-
-              {createAttachments.length > 0 && (
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  {createAttachments.map((att, idx) => (
-                    <span
-                      key={`${att.key}-${idx}`}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        padding: '0.25rem 0.55rem',
-                        borderRadius: '9999px',
-                        background: 'var(--bg-surface-muted)',
-                        fontSize: '0.75rem',
-                      }}
-                    >
-                      <span>{att.fileName}</span>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${att.fileName}`}
-                        onClick={() =>
-                          setCreateAttachments((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
-                      >
-                        <X size={12} />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.3rem' }}>
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                style={{
-                  padding: '0.5rem 0.9rem',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-subtle)',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={creating || uploadingCreateFile}
-                style={{
-                  padding: '0.5rem 1rem',
-                  borderRadius: '8px',
-                  border: 'none',
-                  background: 'var(--brand-primary)',
-                  color: '#ffffff',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                {creating ? 'Submitting...' : 'Submit Ticket'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Ticket Detail & Conversation Drawer */}
-      {selectedTicketId && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Support Ticket Conversation"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.45)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            zIndex: 55,
-          }}
-        >
           <div
             style={{
-              width: '100%',
-              maxWidth: '520px',
-              background: 'var(--bg-surface)',
-              height: '100%',
+              padding: '0.6rem 0.9rem',
+              borderTop: '1px solid var(--border-subtle)',
               display: 'flex',
-              flexDirection: 'column',
-              padding: '1.25rem',
-              overflowY: 'auto',
-              gap: '1rem',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.78rem',
+              color: 'var(--text-muted)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                  {detail?.ticketNumber || 'Support Ticket'}
-                </div>
-                <h2 style={{ margin: '0.15rem 0 0', fontSize: '1.05rem', fontWeight: 700 }}>
-                  {detail?.subject || 'Loading conversation...'}
-                </h2>
-              </div>
+            <span>
+              Page {page} of {totalPages} ({total} total)
+            </span>
+            <div style={{ display: 'flex', gap: '0.4rem' }}>
               <button
                 type="button"
-                aria-label="Close ticket drawer"
-                onClick={() => {
-                  setSelectedTicketId(null);
-                  setDetail(null);
-                }}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="fleet-btn fleet-btn-sm fleet-btn-secondary"
               >
-                <X size={20} />
+                Prev
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+              >
+                Next
               </button>
             </div>
-
-            {detailLoading ? (
-              <DrawerSkeleton />
-            ) : detailError ? (
-              <ErrorState
-                message={detailError}
-                onRetry={() => {
-                  if (selectedTicketId) void openTicketDrawer(selectedTicketId);
-                }}
-              />
-            ) : detail ? (
-              <>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <StatusBadge status={detail.status} />
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    {detail.category.replace(/_/g, ' ')} · Opened {new Date(detail.createdAt).toLocaleString()}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', flex: 1 }}>
-                  {detail.messages.map((m) => (
-                    <div
-                      key={m.id}
-                      style={{
-                        padding: '0.75rem',
-                        borderRadius: '10px',
-                        border: '1px solid var(--border-subtle)',
-                        background: m.senderRole.startsWith('FLEET')
-                          ? 'var(--bg-surface-muted)'
-                          : 'var(--bg-surface)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '0.35rem' }}>
-                        <strong>{m.senderName || m.senderRole}</strong>
-                        <span style={{ color: 'var(--text-muted)' }}>
-                          {new Date(m.createdAt).toLocaleString()}
-                        </span>
-                      </div>
-                      <p style={{ margin: 0, fontSize: '0.85rem', whiteSpace: 'pre-wrap' }}>{m.body}</p>
-                      {m.attachments.length > 0 && (
-                        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
-                          {m.attachments.map((att, idx) => (
-                            <a
-                              key={`${att.key}-${idx}`}
-                              href={att.downloadUrl || '#'}
-                              target="_blank"
-                              rel="noreferrer"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                fontSize: '0.75rem',
-                                color: 'var(--brand-primary)',
-                                textDecoration: 'underline',
-                              }}
-                            >
-                              <Paperclip size={12} />
-                              <span>{att.fileName}</span>
-                            </a>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <form
-                  onSubmit={handleReplySubmit}
-                  style={{
-                    borderTop: '1px solid var(--border-subtle)',
-                    paddingTop: '0.85rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.6rem',
-                  }}
-                >
-                  {replyError && (
-                    <div
-                      role="alert"
-                      style={{
-                        padding: '0.45rem 0.65rem',
-                        borderRadius: '6px',
-                        background: 'var(--color-danger-bg)',
-                        color: 'var(--color-danger)',
-                        fontSize: '0.8rem',
-                      }}
-                    >
-                      {replyError}
-                    </div>
-                  )}
-
-                  <textarea
-                    rows={3}
-                    placeholder={
-                      detail.status === 'RESOLVED' || detail.status === 'CLOSED'
-                        ? 'Write a reply (you will be asked to confirm reopening)...'
-                        : 'Write a reply to AdhocX Support...'
-                    }
-                    value={replyBody}
-                    onChange={(e) => setReplyBody(e.target.value)}
-                    style={{
-                      padding: '0.55rem',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-subtle)',
-                      resize: 'vertical',
-                    }}
-                  />
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', cursor: 'pointer' }}>
-                      <Paperclip size={14} />
-                      <span>{uploadingReplyFile ? 'Uploading...' : `Attach (${replyAttachments.length}/5)`}</span>
-                      <input
-                        type="file"
-                        multiple
-                        accept=".jpg,.jpeg,.png,.webp,.pdf,.txt"
-                        disabled={uploadingReplyFile}
-                        onChange={(e) => void handleUploadFiles(e.target.files, 'REPLY')}
-                        style={{ display: 'none' }}
-                      />
-                    </label>
-
-                    <button
-                      type="submit"
-                      disabled={replying || uploadingReplyFile}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        padding: '0.45rem 0.9rem',
-                        borderRadius: '8px',
-                        border: 'none',
-                        background: 'var(--brand-primary)',
-                        color: '#ffffff',
-                        fontWeight: 600,
-                        fontSize: '0.825rem',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Send size={14} />
-                      <span>
-                        {replying
-                          ? 'Sending...'
-                          : detail.status === 'RESOLVED' || detail.status === 'CLOSED'
-                            ? 'Reopen & Reply'
-                            : 'Send Reply'}
-                      </span>
-                    </button>
-                  </div>
-                </form>
-              </>
-            ) : null}
           </div>
         </div>
       )}
 
+      {/* Create Support Ticket Side Drawer */}
+      <SideDrawer
+        isOpen={showCreateDrawer}
+        title="Create Support Ticket"
+        subtitle="Submit an operational or billing request to AdhocX Support"
+        width="460px"
+        onClose={() => setShowCreateDrawer(false)}
+      >
+        <form onSubmit={handleCreateSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          {createError && <ErrorState message={createError} />}
+
+          <div>
+            <label className="fleet-label" htmlFor="sup-category">Category *</label>
+            <select
+              id="sup-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="fleet-select"
+            >
+              {TICKET_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c.replace(/_/g, ' ')}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="fleet-label" htmlFor="sup-subject">Subject *</label>
+            <input
+              id="sup-subject"
+              required
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Brief summary of the issue..."
+              className="fleet-input"
+            />
+          </div>
+
+          <div>
+            <label className="fleet-label" htmlFor="sup-desc">Description *</label>
+            <textarea
+              id="sup-desc"
+              required
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Provide driver IDs, payout references, or relevant context..."
+              className="fleet-textarea"
+            />
+          </div>
+
+          <div>
+            <label className="fleet-label" htmlFor="sup-files">Attachments (max 5)</label>
+            <input
+              id="sup-files"
+              type="file"
+              multiple
+              disabled={uploadingCreateFile}
+              onChange={(e) => void handleUploadFiles(e.target.files, 'CREATE')}
+              style={{ fontSize: '0.78rem' }}
+            />
+            {createAttachments.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.45rem' }}>
+                {createAttachments.map((a) => (
+                  <span
+                    key={a.key}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                      padding: '0.2rem 0.5rem',
+                      borderRadius: '6px',
+                      background: 'var(--bg-surface-muted)',
+                      fontSize: '0.74rem',
+                    }}
+                  >
+                    <Paperclip size={11} />
+                    <span>{a.fileName}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCreateAttachments((prev) => prev.filter((x) => x.key !== a.key))}
+                      style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.35rem' }}>
+            <button type="button" onClick={() => setShowCreateDrawer(false)} className="fleet-btn fleet-btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" disabled={creating || uploadingCreateFile} className="fleet-btn fleet-btn-primary">
+              {creating ? 'Submitting...' : 'Submit Ticket'}
+            </button>
+          </div>
+        </form>
+      </SideDrawer>
+
+      {/* Ticket Detail & Conversation Side Drawer */}
+      <SideDrawer
+        isOpen={Boolean(selectedTicketId)}
+        title={detail ? `${detail.ticketNumber} · ${detail.subject}` : 'Ticket Details'}
+        subtitle={detail ? `${detail.category.replace(/_/g, ' ')} · Created ${new Date(detail.createdAt).toLocaleString()}` : undefined}
+        width="540px"
+        onClose={() => {
+          setSelectedTicketId(null);
+          setDetail(null);
+        }}
+      >
+        {detailLoading ? (
+          <DrawerSkeleton />
+        ) : detailError ? (
+          <ErrorState message={detailError} onRetry={() => selectedTicketId && void openTicketDrawer(selectedTicketId)} />
+        ) : detail ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <StatusBadge status={detail.status} />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              {(detail.messages || []).map((msg) => {
+                const isFleet = msg.senderRole === 'FLEET_OWNER' || msg.senderRole === 'FLEET_MANAGER';
+                return (
+                  <div
+                    key={msg.id}
+                    style={{
+                      padding: '0.65rem 0.8rem',
+                      borderRadius: '9px',
+                      background: isFleet ? 'var(--brand-primary-subtle)' : 'var(--bg-surface-muted)',
+                      border: `1px solid ${isFleet ? 'rgba(87, 40, 178, 0.2)' : 'var(--border-subtle)'}`,
+                      alignSelf: isFleet ? 'flex-end' : 'flex-start',
+                      width: '92%',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
+                      <strong style={{ color: 'var(--text-primary)' }}>{msg.senderName || msg.senderRole}</strong>
+                      <span>{new Date(msg.createdAt).toLocaleString()}</span>
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+                      {msg.body}
+                    </div>
+                    {msg.attachments && msg.attachments.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.4rem' }}>
+                        {msg.attachments.map((att) => (
+                          <a
+                            key={att.key}
+                            href={att.downloadUrl || '#'}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ fontSize: '0.73rem', color: 'var(--brand-primary)', fontWeight: 600 }}
+                          >
+                            {att.fileName}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              {replyError && <ErrorState message={replyError} />}
+              <label className="fleet-label" htmlFor="sup-reply">Reply</label>
+              <textarea
+                id="sup-reply"
+                rows={3}
+                value={replyBody}
+                onChange={(e) => setReplyBody(e.target.value)}
+                placeholder="Write a reply to AdhocX Support..."
+                className="fleet-textarea"
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <input
+                  type="file"
+                  multiple
+                  disabled={uploadingReplyFile}
+                  onChange={(e) => void handleUploadFiles(e.target.files, 'REPLY')}
+                  style={{ fontSize: '0.74rem' }}
+                />
+                <div style={{ display: 'flex', gap: '0.45rem' }}>
+                  {(detail.status === 'RESOLVED' || detail.status === 'CLOSED') && (
+                    <button
+                      type="button"
+                      disabled={replying || !replyBody.trim()}
+                      onClick={() => setShowReopenConfirm(true)}
+                      className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                    >
+                      Reply & Reopen
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={replying || uploadingReplyFile || !replyBody.trim()}
+                    onClick={() => void submitReply(false)}
+                    className="fleet-btn fleet-btn-sm fleet-btn-primary"
+                  >
+                    <Send size={13} />
+                    <span>{replying ? 'Sending...' : 'Send Reply'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </SideDrawer>
+
       <ConfirmDialog
         isOpen={showReopenConfirm}
         title="Reopen Support Ticket?"
-        description="This ticket is currently marked resolved or closed. Sending this reply will reopen the ticket as OPEN."
-        confirmLabel="Reopen & Send Reply"
+        description="Sending this reply will reopen the ticket for AdhocX Support review."
+        confirmLabel="Reply & Reopen"
         isLoading={replying}
         onConfirm={() => void submitReply(true)}
         onClose={() => setShowReopenConfirm(false)}

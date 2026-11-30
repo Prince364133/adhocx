@@ -61,10 +61,7 @@ type UserDraft = InviteCorporateCompanyUserInput;
 const sectionItems: { id: Section; label: string; icon: React.ReactNode }[] = [
   { id: "organization", label: "Organization", icon: <Building2 size={17} /> },
   { id: "legal", label: "Legal & tax", icon: <FileText size={17} /> },
-  { id: "offices", label: "Offices & sites", icon: <MapPin size={17} /> },
-  { id: "departments", label: "Departments", icon: <Layers size={17} /> },
-  { id: "zones", label: "Transport zones", icon: <Map size={17} /> },
-  { id: "users", label: "Users & roles", icon: <Users size={17} /> },
+  { id: "users", label: "Manager", icon: <Users size={17} /> },
 ];
 
 const roleOptions = [
@@ -1807,8 +1804,8 @@ export default function CompanyProfilePage() {
 
           {section === "users" && (
             <SectionCard
-              title="Users & roles"
-              description="Manage corporate accounts, roles, and office access."
+              title="Manager"
+              description="Manage corporate manager accounts, roles, and access."
               action={
                 <Button
                   leftIcon={<Plus size={15} />}
