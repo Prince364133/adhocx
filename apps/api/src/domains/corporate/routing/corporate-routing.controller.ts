@@ -251,6 +251,7 @@ export class CorporateRoutingController {
       logoutTime: body.logoutTime,
       officeRadiusKm: num('officeRadiusKm', body.officeRadiusKm) ?? 50,
       maxTripKm: num('maxTripKm', body.maxTripKm) ?? 50,
+      maxDetourRatio: num('maxDetourRatio', body.maxDetourRatio),
       bufferMinutes: num('bufferMinutes', body.bufferMinutes),
       pickupWaitMinutes: num('pickupWaitMinutes', body.pickupWaitMinutes),
       cabCapacity: num('cabCapacity', body.cabCapacity),

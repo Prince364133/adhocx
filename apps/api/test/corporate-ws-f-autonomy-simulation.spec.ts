@@ -115,8 +115,8 @@ describe(`WS-F simulation: 500-employee roster -> approve -> publish -> autonomo
 
     const routeRows = [...db.corporateRoute.rows.values()];
     expect(routes).toBe(routeRows.length);
-    expect(routeRows.length).toBeGreaterThanOrEqual(4 * Math.ceil(250 / 4));
-    expect(routeRows.every((r) => r.assignedPassengerCount >= 1 && r.assignedPassengerCount <= r.maxCapacity && r.maxCapacity === 4)).toBe(true);
+    expect(routeRows.length).toBeGreaterThanOrEqual(4 * Math.ceil(250 / 6));
+    expect(routeRows.every((r) => r.assignedPassengerCount >= 1 && r.assignedPassengerCount <= r.maxCapacity && r.maxCapacity <= 6)).toBe(true);
     expect(routeRows.filter((r) => r.shiftTime === '02:00').every((r) => r.shiftDate.toISOString().startsWith('2026-11-11'))).toBe(true);
 
     const requests = [...db.corporateTransportRequest.rows.values()];

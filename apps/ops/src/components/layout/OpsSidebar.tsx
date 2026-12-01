@@ -14,13 +14,11 @@ import {
   MapPin,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   Radio,
   RefreshCw,
   Route,
   Shield,
   ShieldAlert,
-  Sparkles,
   Truck,
   Users,
 } from 'lucide-react';
@@ -38,7 +36,7 @@ interface NavItem {
 
 type SidebarPanel = 'operations' | 'company';
 
-type CompanyNavKey = 'routes' | 'map' | 'manual' | 'employees' | 'optimizer';
+type CompanyNavKey = 'routes' | 'map' | 'employees';
 
 interface SafetySubNavItem {
   href: string;
@@ -143,26 +141,11 @@ const COMPANY_SUB_ITEMS: CompanySubNavItem[] = [
     icon: <MapPin size={16} />,
   },
   {
-    key: 'manual',
-    label: 'Create Manual Route',
-    shortLabel: 'Route Search',
-    description: 'Custom cab & stop builder',
-    icon: <Plus size={16} />,
-  },
-  {
     key: 'employees',
     label: 'Employees',
     shortLabel: 'Employees',
     description: 'Commuters & office hubs',
     icon: <Users size={16} />,
-  },
-  {
-    key: 'optimizer',
-    label: 'Open Route Optimizer',
-    shortLabel: 'Optimizer',
-    description: 'AI shift & fleet planner',
-    icon: <Sparkles size={16} />,
-    featured: true,
   },
 ];
 
@@ -198,12 +181,9 @@ function resolveSidebarPanel(pathname: string): SidebarPanel {
   return 'operations';
 }
 
-function resolveCompanyNavKey(pathname: string, searchTab?: string): CompanyNavKey {
+function resolveCompanyNavKey(pathname: string): CompanyNavKey {
   if (pathname === '/map' || pathname.startsWith('/map/')) return 'map';
   if (pathname === '/employees' || pathname.startsWith('/employees/')) return 'employees';
-  if (pathname === '/planner' || pathname.startsWith('/planner/')) {
-    return searchTab === 'MANUAL' ? 'manual' : 'optimizer';
-  }
   return 'routes';
 }
 
@@ -255,11 +235,7 @@ export const OpsSidebar: React.FC = () => {
         setSafetyOpen(true);
       }
       if (isCompanyWorkspacePath(pathname)) {
-        const searchTab =
-          typeof window !== 'undefined'
-            ? new URLSearchParams(window.location.search).get('tab')?.trim() || ''
-            : '';
-        setActiveCompanyKey(resolveCompanyNavKey(pathname, searchTab));
+        setActiveCompanyKey(resolveCompanyNavKey(pathname));
       }
       setSelectedTenantId(readStoredTenantId());
     };
@@ -371,12 +347,8 @@ export const OpsSidebar: React.FC = () => {
     switch (key) {
       case 'map':
         return tenantQuery ? `/map?${tenantQuery}` : '/map';
-      case 'manual':
-        return tenantQuery ? `/planner?${tenantQuery}&tab=MANUAL` : '/planner?tab=MANUAL';
       case 'employees':
         return tenantQuery ? `/employees?${tenantQuery}` : '/employees';
-      case 'optimizer':
-        return tenantQuery ? `/planner?${tenantQuery}` : '/planner';
       case 'routes':
       default:
         return tenantQuery ? `/routes?${tenantQuery}` : '/routes';

@@ -97,6 +97,41 @@ export interface Tenant {
   };
 }
 
+export interface CorporateRoutePolicy {
+  tenantId: string;
+  version: number | null;
+  effectiveFrom: string | null;
+  source: 'TENANT_POLICY' | 'DEFAULT';
+  cancelCutoffHours: number;
+  maxRideMinutes: number;
+  defaultVehicleCategory: string;
+  defaultCapacity: number;
+  officeRadiusKm: number;
+  maxRouteDistanceKm: number;
+  maxDetourRatio: number;
+  routingPreference: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
+  avoidTolls: boolean;
+  avoidHighways: boolean;
+  escalationLeadMinutes: number;
+  officeArrivalBufferMinutes: number;
+  stopDwellMinutes: number;
+  approachLeadMinutes: number;
+  dispatchWindowMinutes: number;
+  dispatchRetryIntervalMinutes: number;
+  searchRadiusKm: number;
+  nightShiftStart: string;
+  nightShiftEnd: string;
+}
+
+export type CreateCorporateRoutePolicyInput = Partial<
+  Omit<CorporateRoutePolicy, 'tenantId' | 'version' | 'effectiveFrom' | 'source'>
+> & { effectiveFrom?: string };
+
+export interface CorporateVehicleCategory {
+  vehicleType: string;
+  maxSeats: number;
+}
+
 // ── Analytics ──────────────────────────────────────────────────────────────
 
 export interface AnalyticsFilterEcho {

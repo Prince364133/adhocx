@@ -17,7 +17,6 @@ import {
   MapPin,
   RefreshCw,
   Search,
-  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -783,26 +782,6 @@ export default function CompanyHubPage() {
                           }}
                         >
                           <MapPin size={12} /> Map
-                        </button>
-                        <button
-                          type="button"
-                          title="Route Optimizer"
-                          onClick={() => handleQuickNavigate(t.id, '/planner')}
-                          style={{
-                            border: '1px solid var(--border-subtle)',
-                            backgroundColor: 'var(--bg-surface-muted)',
-                            color: 'var(--text-secondary)',
-                            borderRadius: '7px',
-                            padding: '5px 8px',
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <Sparkles size={12} /> AI Plan
                         </button>
                         <Button size="sm" variant="primary" rightIcon={<ArrowRight size={12} />} onClick={() => handleSelectTenant(t.id)}>
                           Routes

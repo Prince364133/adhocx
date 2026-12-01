@@ -10,6 +10,12 @@ export interface CorporateTenantPolicyValues {
   maxRideMinutes: number;
   defaultVehicleCategory: string;
   defaultCapacity: number;
+  officeRadiusKm: number;
+  maxRouteDistanceKm: number;
+  maxDetourRatio: number;
+  routingPreference: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
+  avoidTolls: boolean;
+  avoidHighways: boolean;
   escalationLeadMinutes: number;
   officeArrivalBufferMinutes: number;
   stopDwellMinutes: number;
@@ -35,8 +41,14 @@ export type CreateTenantPolicyInput = Partial<CorporateTenantPolicyValues> & { e
 export const DEFAULT_TENANT_POLICY: Readonly<CorporateTenantPolicyValues> = Object.freeze({
   cancelCutoffHours: RESCHEDULE_CUTOFF_HOURS,
   maxRideMinutes: 120,
-  defaultVehicleCategory: 'SEDAN',
-  defaultCapacity: 4,
+  defaultVehicleCategory: 'ALL',
+  defaultCapacity: 6,
+  officeRadiusKm: 50,
+  maxRouteDistanceKm: 50,
+  maxDetourRatio: 1.45,
+  routingPreference: 'TRAFFIC_UNAWARE',
+  avoidTolls: true,
+  avoidHighways: false,
   escalationLeadMinutes: 30,
   officeArrivalBufferMinutes: 10,
   stopDwellMinutes: 10,
@@ -52,6 +64,8 @@ const INT_RANGES: Record<string, [number, number]> = {
   cancelCutoffHours: [0, 72],
   maxRideMinutes: [15, 240],
   defaultCapacity: [1, 12],
+  officeRadiusKm: [1, 50],
+  maxRouteDistanceKm: [1, 50],
   escalationLeadMinutes: [0, 240],
   officeArrivalBufferMinutes: [0, 120],
   stopDwellMinutes: [1, 10],
@@ -116,6 +130,12 @@ export class CorporateTenantPolicyService {
       maxRideMinutes: row.maxRideMinutes,
       defaultVehicleCategory,
       defaultCapacity: storedCapacity,
+      officeRadiusKm: row.officeRadiusKm ?? DEFAULT_TENANT_POLICY.officeRadiusKm,
+      maxRouteDistanceKm: row.maxRouteDistanceKm ?? DEFAULT_TENANT_POLICY.maxRouteDistanceKm,
+      maxDetourRatio: row.maxDetourRatio ?? DEFAULT_TENANT_POLICY.maxDetourRatio,
+      routingPreference: row.routingPreference ?? DEFAULT_TENANT_POLICY.routingPreference,
+      avoidTolls: row.avoidTolls ?? DEFAULT_TENANT_POLICY.avoidTolls,
+      avoidHighways: row.avoidHighways ?? DEFAULT_TENANT_POLICY.avoidHighways,
       escalationLeadMinutes: row.escalationLeadMinutes,
       officeArrivalBufferMinutes: row.officeArrivalBufferMinutes,
       stopDwellMinutes: row.stopDwellMinutes ?? DEFAULT_TENANT_POLICY.stopDwellMinutes,
@@ -207,6 +227,10 @@ export class CorporateTenantPolicyService {
     return validateTenantPolicyValues(v);
   }
 
+  async listActiveVehicleCategories(): Promise<Array<{ vehicleType: string; maxSeats: number }>> {
+    return this.getActiveCategoryCapacities();
+  }
+
   private async getActiveCategoryCapacities(): Promise<Array<{ vehicleType: string; maxSeats: number }>> {
     const rows = this.db.vehiclePricingTier
       ? await this.db.vehiclePricingTier.findMany({
@@ -254,12 +278,23 @@ export function validateTenantPolicyValues(v: Partial<CorporateTenantPolicyValue
     }
     out[key] = n;
   }
+  const detourRatio = Number(out.maxDetourRatio);
+  if (!Number.isFinite(detourRatio) || detourRatio < 1 || detourRatio > 2.5) {
+    throw new BadRequestException('maxDetourRatio must be a number between 1 and 2.5');
+  }
+  out.maxDetourRatio = detourRatio;
   out.defaultVehicleCategory = String(out.defaultVehicleCategory).trim().toUpperCase();
   if (!out.defaultVehicleCategory) {
     throw new BadRequestException('defaultVehicleCategory must not be empty');
   }
   for (const key of ['nightShiftStart', 'nightShiftEnd']) {
     if (!isValidShiftTime(out[key])) throw new BadRequestException(`${key} must be HH:mm`);
+  }
+  if (!['TRAFFIC_UNAWARE', 'TRAFFIC_AWARE', 'TRAFFIC_AWARE_OPTIMAL'].includes(out.routingPreference)) {
+    throw new BadRequestException('routingPreference is not supported');
+  }
+  for (const key of ['avoidTolls', 'avoidHighways']) {
+    if (typeof out[key] !== 'boolean') throw new BadRequestException(`${key} must be a boolean`);
   }
   return out;
 }
