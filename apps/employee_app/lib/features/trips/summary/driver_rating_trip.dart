@@ -80,7 +80,11 @@ class DriverRatingTrip {
   bool get isCompleted => routeStatus.toUpperCase() == 'COMPLETED';
 
   bool get canRate =>
-      isCompleted && !hasFeedback && stopId.isNotEmpty && driverId.isNotEmpty;
+      isCompleted &&
+      !['CANCELLED', 'NO_SHOW'].contains(stopStatus.trim().toUpperCase()) &&
+      !hasFeedback &&
+      stopId.isNotEmpty &&
+      driverId.isNotEmpty;
 
   bool get isDrop => direction.toUpperCase() == 'LOGOUT';
 

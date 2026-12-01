@@ -18,12 +18,18 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('only completed trips with a driver and no feedback can be rated', () {
-    DriverRatingTrip tripWithStatus(String status) => DriverRatingTrip(
+  test(
+      'only completed, eligible stops with a driver and no feedback can be rated',
+      () {
+    DriverRatingTrip tripWithStatus(
+      String status, {
+      String stopStatus = 'DROPPED',
+    }) =>
+        DriverRatingTrip(
           stopId: 'stop-1',
           routeId: 'route-1',
           routeStatus: status,
-          stopStatus: 'DROPPED',
+          stopStatus: stopStatus,
           shiftDate: '2026-11-16',
           shiftTime: '08:15',
           direction: 'LOGIN',
@@ -42,6 +48,14 @@ void main() {
     expect(tripWithStatus('COMPLETED').canRate, isTrue);
     expect(tripWithStatus('IN_TRANSIT').canRate, isFalse);
     expect(tripWithStatus('CANCELLED').canRate, isFalse);
+    expect(
+      tripWithStatus('COMPLETED', stopStatus: 'CANCELLED').canRate,
+      isFalse,
+    );
+    expect(
+      tripWithStatus('COMPLETED', stopStatus: 'NO_SHOW').canRate,
+      isFalse,
+    );
   });
 
   testWidgets('submits safety and star rating for the selected trip once',

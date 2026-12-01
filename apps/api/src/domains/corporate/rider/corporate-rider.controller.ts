@@ -112,7 +112,7 @@ export class CorporateRiderController {
 
   @Get('no-shows')
   @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
-  @ApiOperation({ summary: 'Get current employee no-show count and history from route stops' })
+  @ApiOperation({ summary: 'Get the authenticated commuter’s persisted no-show count, history, and reactivation status' })
   async getNoShows(
     @Req() req: any,
     @Query('limit') limit?: string,
@@ -121,8 +121,8 @@ export class CorporateRiderController {
     const userId = req.user?.id || req.user?.sub;
     return this.riderService.getRiderNoShows(
       userId,
-      limit ? parseInt(limit, 10) : 100,
-      offset ? parseInt(offset, 10) : 0,
+      limit ? Number.parseInt(limit, 10) : 100,
+      offset ? Number.parseInt(offset, 10) : 0,
     );
   }
 

@@ -87,6 +87,10 @@ class EmployeeTripCard extends StatelessWidget {
                         const SizedBox(width: AppSpacing.sm),
                         EmployeeStatusBadge.fromString(status),
                       ],
+                      if (trailing != null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        trailing!,
+                      ],
                     ],
                   ),
                   const SizedBox(height: AppSpacing.xs),
@@ -122,11 +126,7 @@ class EmployeeTripCard extends StatelessWidget {
               ),
             ),
 
-            // Trailing action / chevron
-            if (trailing != null) ...[
-              const SizedBox(width: AppSpacing.sm),
-              trailing!,
-            ] else if (onTap != null) ...[
+            if (trailing == null && onTap != null) ...[
               const SizedBox(width: AppSpacing.sm),
               Icon(Icons.chevron_right_rounded, size: 20, color: textMuted),
             ],

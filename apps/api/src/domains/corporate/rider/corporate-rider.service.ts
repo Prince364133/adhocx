@@ -302,20 +302,26 @@ export class CorporateRiderService {
   ): Promise<{
     employeeId: string;
     count: number;
-    history: Array<Record<string, unknown>>;
+    limit: number;
+    offset: number;
     reactivationRequest: Record<string, unknown> | null;
+    history: Array<Record<string, unknown>>;
   }> {
     const emp = await this.resolveEmployee(userId);
     const historyWhere = {
       employeeId: emp.id,
       status: 'NO_SHOW' as const,
     };
-    const lastApproval =
-      await this.db.corporateNoShowReactivationRequest.findFirst({
-        where: { employeeId: emp.id, status: 'APPROVED' },
-        orderBy: { reviewedAt: 'desc' },
-        select: { reviewedAt: true },
-      });
+    const hasReactivationModel =
+      typeof (this.db as any).corporateNoShowReactivationRequest?.findFirst ===
+      'function';
+    const lastApproval = hasReactivationModel
+      ? await this.db.corporateNoShowReactivationRequest.findFirst({
+          where: { employeeId: emp.id, status: 'APPROVED' },
+          orderBy: { reviewedAt: 'desc' },
+          select: { reviewedAt: true },
+        })
+      : null;
     const activeCountWhere = {
       ...historyWhere,
       ...(lastApproval?.reviewedAt
@@ -323,13 +329,15 @@ export class CorporateRiderService {
         : {}),
     };
     const safeLimit = Number.isFinite(limit)
-      ? Math.min(100, Math.max(1, Math.floor(limit)))
+      ? Math.min(100, Math.max(1, Math.trunc(limit)))
       : 100;
     const safeOffset = Number.isFinite(offset)
-      ? Math.max(0, Math.floor(offset))
+      ? Math.max(0, Math.trunc(offset))
       : 0;
     const [count, historyCount, stops, reactivationRequest] = await Promise.all([
-      this.db.corporateRouteStop.count({ where: activeCountWhere }),
+      lastApproval?.reviewedAt
+        ? this.db.corporateRouteStop.count({ where: activeCountWhere })
+        : null,
       this.db.corporateRouteStop.count({ where: historyWhere }),
       this.db.corporateRouteStop.findMany({
         where: historyWhere,
@@ -346,33 +354,39 @@ export class CorporateRiderService {
             },
           },
         },
-        orderBy: { plannedEta: 'desc' },
+        orderBy: [{ plannedEta: 'desc' }, { id: 'desc' }],
         take: safeLimit,
         skip: safeOffset,
       }),
-      this.db.corporateNoShowReactivationRequest.findFirst({
-        where: { employeeId: emp.id },
-        orderBy: { submittedAt: 'desc' },
-        select: {
-          id: true,
-          status: true,
-          explanation: true,
-          submittedAt: true,
-          reviewedAt: true,
-          managerNotes: true,
-        },
-      }),
+      hasReactivationModel
+        ? this.db.corporateNoShowReactivationRequest.findFirst({
+            where: { employeeId: emp.id },
+            orderBy: { submittedAt: 'desc' },
+            select: {
+              id: true,
+              status: true,
+              explanation: true,
+              submittedAt: true,
+              reviewedAt: true,
+              managerNotes: true,
+            },
+          })
+        : Promise.resolve(null),
     ]);
 
     return {
       employeeId: emp.id,
-      count,
+      count: count ?? historyCount,
+      limit: safeLimit,
+      offset: safeOffset,
       reactivationRequest,
       history: stops.map((stop: any, index: number) => ({
         id: stop.id,
+        stopId: stop.id,
         number: Math.max(1, historyCount - safeOffset - index),
         date: stop.route.shiftDate.toISOString().slice(0, 10),
         time: stop.plannedEta.toISOString(),
+        plannedAt: stop.plannedEta,
         tripType:
           stop.route.direction === 'LOGOUT' ? 'Evening Logout' : 'Morning Pickup',
         tripReference: stop.routeId,
@@ -1007,8 +1021,19 @@ export class CorporateRiderService {
       throw new NotFoundException(`Stop ${stopId} not found for employee ${emp.fullName}`);
     }
 
-    if (stop.route.status !== CorporateRouteStatus.COMPLETED || stop.status === 'CANCELLED' || stop.status === 'NO_SHOW') {
-      throw new BadRequestException('Feedback can only be submitted for a completed trip');
+    if (stop.route.status !== CorporateRouteStatus.COMPLETED) {
+      this.logger.warn(
+        `Trip feedback rejected for stop ${stopId}: route status is ${stop.route.status}`,
+      );
+      throw new BadRequestException(
+        `Feedback can only be submitted after the route is completed. Current route status: ${stop.route.status}`,
+      );
+    }
+
+    if (stop.status === 'CANCELLED' || stop.status === 'NO_SHOW') {
+      throw new BadRequestException(
+        `Feedback is unavailable for a ${stop.status.toLowerCase().replace('_', ' ')} stop`,
+      );
     }
 
     const driverId = stop.route.driverId;

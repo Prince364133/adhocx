@@ -770,6 +770,42 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
         riderService.submitTripFeedback('user-priya-1', 'stop-feed-1', { rating: 4.5 }),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('reports the current route status or ineligible stop status', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+      mockDb.corporateRouteStop.findFirst.mockResolvedValue({
+        id: 'stop-feed-1',
+        employeeId: 'emp-priya-1',
+        status: 'BOARDED',
+        route: {
+          id: 'route-1',
+          tenantId: mockTenant.id,
+          driverId: mockDriver.id,
+          status: 'IN_TRANSIT',
+        },
+      });
+
+      await expect(
+        riderService.submitTripFeedback('user-priya-1', 'stop-feed-1', { rating: 4 }),
+      ).rejects.toThrow(
+        'Feedback can only be submitted after the route is completed. Current route status: IN_TRANSIT',
+      );
+
+      mockDb.corporateRouteStop.findFirst.mockResolvedValue({
+        id: 'stop-feed-1',
+        employeeId: 'emp-priya-1',
+        status: 'NO_SHOW',
+        route: {
+          id: 'route-1',
+          tenantId: mockTenant.id,
+          driverId: mockDriver.id,
+          status: 'COMPLETED',
+        },
+      });
+      await expect(
+        riderService.submitTripFeedback('user-priya-1', 'stop-feed-1', { rating: 4 }),
+      ).rejects.toThrow('Feedback is unavailable for a no show stop');
+    });
   });
 
   describe('8. Commuter pickup location API (/corporate/me)', () => {

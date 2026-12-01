@@ -43,7 +43,7 @@ describe('Corporate rider API: employee app contract', () => {
     db = {
       corporateEmployee: { findFirst: jest.fn().mockResolvedValue(employee) },
       corporateTransportRequest: { findMany: jest.fn() },
-      corporateRouteStop: { findFirst: jest.fn(), findMany: jest.fn() },
+      corporateRouteStop: { count: jest.fn(), findFirst: jest.fn(), findMany: jest.fn() },
       corporateTenantPolicy: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     service = build();
@@ -244,6 +244,69 @@ describe('Corporate rider API: employee app contract', () => {
       expect(trip.status).toBe('NO_SHOW');
       expect(trip.noShowReason).toContain('5-minute');
       expect(trip.vehicle).toBeNull();
+    });
+  });
+
+  describe('no-show history', () => {
+    it('returns persisted no-shows scoped to the authenticated employee with bounded pagination', async () => {
+      db.corporateRouteStop.count.mockResolvedValue(3);
+      db.corporateRouteStop.findMany.mockResolvedValue([
+        {
+          id: 'stop-newest',
+          routeId: 'route-newest-1234',
+          plannedEta: new Date('2026-11-24T18:48:00+05:30'),
+          noShowReason: 'Employee was not at the pickup point.',
+          route: {
+            shiftDate: new Date('2026-11-24T00:00:00.000Z'),
+            direction: 'LOGOUT',
+          },
+        },
+        {
+          id: 'stop-older',
+          routeId: 'route-older-1234',
+          plannedEta: new Date('2026-11-18T08:10:00+05:30'),
+          noShowReason: null,
+          route: {
+            shiftDate: new Date('2026-11-18T00:00:00.000Z'),
+            direction: 'LOGIN',
+          },
+        },
+      ]);
+
+      const result = await service.getRiderNoShows('user-1', 500, -5);
+
+      expect(db.corporateRouteStop.count).toHaveBeenCalledWith({
+        where: { employeeId: 'emp-1', status: 'NO_SHOW' },
+      });
+      expect(db.corporateRouteStop.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { employeeId: 'emp-1', status: 'NO_SHOW' },
+          take: 100,
+          skip: 0,
+        }),
+      );
+      expect(result).toMatchObject({
+        employeeId: 'emp-1',
+        count: 3,
+        limit: 100,
+        offset: 0,
+        history: [
+          {
+            stopId: 'stop-newest',
+            number: 3,
+            date: '2026-11-24',
+            tripType: 'Evening Logout',
+            reason: 'Employee was not at the pickup point.',
+          },
+          {
+            stopId: 'stop-older',
+            number: 2,
+            date: '2026-11-18',
+            tripType: 'Morning Pickup',
+            reason: null,
+          },
+        ],
+      });
     });
   });
 });

@@ -121,7 +121,11 @@ class HttpEmployeeRiderRepository {
       '/corporate/me/no-shows',
       queryParams: {'limit': limit.toString(), 'offset': offset.toString()},
     );
-    return (res['data'] ?? res) as Map<String, dynamic>;
+    final data = res['data'] ?? res;
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid no-show history response');
+    }
+    return data;
   }
 
   /// Sends an employee's reactivation explanation to the manager review queue.
