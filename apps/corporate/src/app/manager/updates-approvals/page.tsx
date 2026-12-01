@@ -9,23 +9,25 @@ import {
   FileText,
   MapPin,
   Search,
+  ShieldAlert,
   UserRound,
   X,
   XCircle,
 } from 'lucide-react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { managerRequestsApi } from '../../../lib/api/corporate';
-import type { CorporateManagerRequest } from '../../../lib/api/types';
+import { managerRequestsApi, noShowReactivationApi } from '../../../lib/api/corporate';
+import type { CorporateManagerRequest, NoShowReactivationRequest } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';
 
-type RequestCategory = 'ALL' | 'ADDRESS_CHANGE' | 'ID_UNBLOCK';
-type RequestStatus = 'ALL' | CorporateManagerRequest['status'];
+type RequestCategory = 'ALL' | 'ADDRESS_CHANGE' | 'ID_UNBLOCK' | 'NO_SHOW_REACTIVATION';
+type RequestStatus = 'ALL' | CorporateManagerRequest['status'] | NoShowReactivationRequest['status'];
 type Decision = 'APPROVE' | 'REJECT';
 
 const CATEGORIES: Array<{ id: RequestCategory; label: string }> = [
   { id: 'ALL', label: 'All Requests' },
   { id: 'ADDRESS_CHANGE', label: 'Address Change' },
   { id: 'ID_UNBLOCK', label: 'ID Unblock' },
+  { id: 'NO_SHOW_REACTIVATION', label: 'No-Show Reactivation' },
 ];
 
 const CONTROL_STYLE: React.CSSProperties = {
@@ -47,8 +49,12 @@ const LABEL_STYLE: React.CSSProperties = {
   fontWeight: 700,
 };
 
-function requestTypeLabel(type: CorporateManagerRequest['type']) {
-  return type === 'ADDRESS_CHANGE' ? 'Address Change' : type === 'ID_UNBLOCK' ? 'ID Unblock' : 'Manual Trip';
+function requestTypeLabel(type: string) {
+  if (type === 'ADDRESS_CHANGE') return 'Address Change';
+  if (type === 'ID_UNBLOCK') return 'ID Unblock';
+  if (type === 'MANUAL_TRIP') return 'Manual Trip';
+  if (type === 'NO_SHOW_REACTIVATION') return 'No-Show Reactivation';
+  return type;
 }
 
 function formatDate(value: string) {
@@ -58,8 +64,8 @@ function formatDate(value: string) {
     : new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
 }
 
-function StatusBadge({ status }: { status: CorporateManagerRequest['status'] }) {
-  const styleByStatus: Record<CorporateManagerRequest['status'], React.CSSProperties> = {
+function StatusBadge({ status }: { status: string }) {
+  const styleByStatus: Record<string, React.CSSProperties> = {
     PENDING: { color: '#A16207', background: '#FEF3C7' },
     PROCESSING: { color: '#6D28D9', background: '#F3E8FF' },
     APPROVED: { color: '#15803D', background: '#DCFCE7' },
@@ -75,7 +81,7 @@ function StatusBadge({ status }: { status: CorporateManagerRequest['status'] }) 
         fontSize: 11,
         fontWeight: 700,
         whiteSpace: 'nowrap',
-        ...styleByStatus[status],
+        ...(styleByStatus[status] || styleByStatus.PENDING),
       }}
     >
       {status.charAt(0) + status.slice(1).toLowerCase()}
@@ -86,6 +92,7 @@ function StatusBadge({ status }: { status: CorporateManagerRequest['status'] }) 
 export default function ManagerUpdatesApprovalsPage() {
   const { tenantId, status: sessionStatus, can } = useSession();
   const [requests, setRequests] = useState<CorporateManagerRequest[]>([]);
+  const [noShowRequests, setNoShowRequests] = useState<NoShowReactivationRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -96,6 +103,7 @@ export default function ManagerUpdatesApprovalsPage() {
   const [submittedFrom, setSubmittedFrom] = useState('');
   const [submittedTo, setSubmittedTo] = useState('');
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
+  const [selectedNoShowRequestId, setSelectedNoShowRequestId] = useState<string | null>(null);
   const [managerRemarks, setManagerRemarks] = useState('');
   const [confirmDecision, setConfirmDecision] = useState<Decision | null>(null);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
@@ -104,6 +112,7 @@ export default function ManagerUpdatesApprovalsPage() {
     if (sessionStatus === 'loading') return;
     if (!tenantId) {
       setRequests([]);
+      setNoShowRequests([]);
       setError('Sign in with a corporate account to review employee requests.');
       setLoading(false);
       return;
@@ -112,7 +121,12 @@ export default function ManagerUpdatesApprovalsPage() {
     setLoading(true);
     setError(null);
     try {
-      setRequests(await managerRequestsApi.list(tenantId));
+      const [managerRequests, noShowRequests] = await Promise.all([
+        managerRequestsApi.list(tenantId),
+        noShowReactivationApi.list('PENDING'),
+      ]);
+      setRequests(managerRequests);
+      setNoShowRequests(noShowRequests);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to load employee requests.');
     } finally {
@@ -129,18 +143,41 @@ export default function ManagerUpdatesApprovalsPage() {
     [requests],
   );
 
+  // Convert no-show requests to a unified format
+  const unifiedNoShowRequests = useMemo(() => {
+    return noShowRequests.map((req) => ({
+      id: req.id,
+      type: 'NO_SHOW_REACTIVATION' as const,
+      status: req.status,
+      employee: {
+        fullName: req.employee.fullName,
+        employeeCode: req.employee.employeeCode,
+        email: req.employee.email,
+        phoneNumber: req.employee.phoneNumber,
+      },
+      createdAt: req.submittedAt,
+      explanation: req.explanation,
+      noShowHistory: req.employee.routeStops,
+    }));
+  }, [noShowRequests]);
+
+  const allRequests = useMemo(() => {
+    return [...supportedRequests, ...unifiedNoShowRequests];
+  }, [supportedRequests, unifiedNoShowRequests]);
+
   const summary = useMemo(
     () => ({
-      pending: supportedRequests.filter((request) => request.status === 'PENDING' || request.status === 'PROCESSING').length,
-      approved: supportedRequests.filter((request) => request.status === 'APPROVED').length,
-      rejected: supportedRequests.filter((request) => request.status === 'REJECTED').length,
+      pending: allRequests.filter((request) => request.status === 'PENDING' || request.status === 'PROCESSING').length,
+      approved: allRequests.filter((request) => request.status === 'APPROVED').length,
+      rejected: allRequests.filter((request) => request.status === 'REJECTED').length,
+      noShowReactivations: unifiedNoShowRequests.filter((request) => request.status === 'PENDING').length,
     }),
-    [supportedRequests],
+    [allRequests, unifiedNoShowRequests],
   );
 
   const visibleRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return supportedRequests.filter((request) => {
+    return allRequests.filter((request) => {
       if (category !== 'ALL' && request.type !== category) return false;
       if (statusFilter !== 'ALL' && request.status !== statusFilter) return false;
       const submittedDate = request.createdAt.slice(0, 10);
@@ -158,24 +195,58 @@ export default function ManagerUpdatesApprovalsPage() {
       }
       return true;
     });
-  }, [category, search, statusFilter, submittedFrom, submittedTo, supportedRequests]);
+  }, [category, search, statusFilter, submittedFrom, submittedTo, allRequests]);
 
   const selectedRequest = requests.find((request) => request.id === selectedRequestId) ?? null;
+  const selectedNoShowRequest = unifiedNoShowRequests.find((request) => request.id === selectedNoShowRequestId) ?? null;
   const canReview = can('employees:write');
 
-  const openRequest = (request: CorporateManagerRequest) => {
-    setSelectedRequestId(request.id);
-    setManagerRemarks(request.reviewNotes ?? '');
+  const openRequest = (request: any) => {
+    if (request.type === 'NO_SHOW_REACTIVATION') {
+      setSelectedNoShowRequestId(request.id);
+      setSelectedRequestId(null);
+    } else {
+      setSelectedRequestId(request.id);
+      setSelectedNoShowRequestId(null);
+    }
+    setManagerRemarks('');
     setConfirmDecision(null);
     setActionError(null);
   };
 
   const review = async (decision: Decision) => {
-    if (!tenantId || !selectedRequest || !canReview || selectedRequest.status !== 'PENDING') return;
-
-    setActiveRequestId(selectedRequest.id);
+    if (!canReview) return;
     setActionError(null);
     setSuccessMessage(null);
+
+    // Handle No-Show Reactivation requests
+    if (selectedNoShowRequest) {
+      if (selectedNoShowRequest.status !== 'PENDING') return;
+      setActiveRequestId(selectedNoShowRequest.id);
+      try {
+        const updated = await noShowReactivationApi.review(selectedNoShowRequest.id, {
+          decision: decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+          managerNotes: managerRemarks.trim() || undefined,
+        });
+        setNoShowRequests((current) =>
+          current.map((req) => (req.id === updated.id ? updated : req)),
+        );
+        setSuccessMessage(`No-show reactivation request ${decision === 'APPROVE' ? 'approved' : 'rejected'} successfully.`);
+        setConfirmDecision(null);
+        setSelectedNoShowRequestId(null);
+      } catch (requestError) {
+        setActionError(requestError instanceof Error ? requestError.message : 'Unable to review this request.');
+        setConfirmDecision(null);
+      } finally {
+        setActiveRequestId(null);
+      }
+      return;
+    }
+
+    // Handle Manager Requests (Address Change, ID Unblock)
+    if (!tenantId || !selectedRequest || selectedRequest.status !== 'PENDING') return;
+
+    setActiveRequestId(selectedRequest.id);
     try {
       const updatedRequest = await managerRequestsApi.review(tenantId, selectedRequest.id, {
         decision,
@@ -190,6 +261,7 @@ export default function ManagerUpdatesApprovalsPage() {
       );
       setSuccessMessage(`Request ${decision === 'APPROVE' ? 'approved' : 'rejected'} successfully.`);
       setConfirmDecision(null);
+      setSelectedRequestId(null);
       try {
         setRequests(await managerRequestsApi.list(tenantId));
       } catch (refreshError) {
@@ -211,6 +283,7 @@ export default function ManagerUpdatesApprovalsPage() {
     { label: 'Pending Requests', value: summary.pending, icon: <Clock3 size={19} />, color: '#B7791F', background: '#FFF7E6' },
     { label: 'Approved Requests', value: summary.approved, icon: <CheckCircle2 size={19} />, color: '#15803D', background: '#ECFDF3' },
     { label: 'Rejected Requests', value: summary.rejected, icon: <XCircle size={19} />, color: '#B91C1C', background: '#FEF2F2' },
+    { label: 'No-Show Reactivations', value: summary.noShowReactivations, icon: <ShieldAlert size={19} />, color: '#6D28D9', background: '#F3E8FF' },
   ];
 
   return (
@@ -322,11 +395,11 @@ export default function ManagerUpdatesApprovalsPage() {
           <div style={{ display: 'grid', justifyItems: 'center', gap: 8, padding: '38px 16px', color: 'var(--text-secondary)', textAlign: 'center' }}>
             <FileText size={28} color="#7C3AED" />
             <strong style={{ color: 'var(--text-primary)', fontSize: 14 }}>
-              {supportedRequests.length === 0 ? 'No employee requests yet' : 'No requests match these filters'}
+              {allRequests.length === 0 ? 'No employee requests yet' : 'No requests match these filters'}
             </strong>
             <span style={{ fontSize: 12 }}>
-              {supportedRequests.length === 0
-                ? 'New address change and ID unblock requests will appear here.'
+              {allRequests.length === 0
+                ? 'New address change, ID unblock, and no-show reactivation requests will appear here.'
                 : 'Try adjusting the category, status, date range, or search terms.'}
             </span>
           </div>
@@ -341,7 +414,7 @@ export default function ManagerUpdatesApprovalsPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleRequests.map((request) => (
+                {visibleRequests.map((request: any) => (
                   <tr key={request.id} style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-primary)', fontSize: 13 }}>
                     <td style={{ padding: '14px 10px', fontFamily: 'monospace', fontSize: 11 }}>{request.id}</td>
                     <td style={{ padding: '14px 10px', fontWeight: 700 }}>{request.employee.fullName}</td>
@@ -363,11 +436,167 @@ export default function ManagerUpdatesApprovalsPage() {
               </tbody>
             </table>
             <div style={{ padding: '12px 10px 0', color: 'var(--text-muted)', fontSize: 11 }}>
-              Showing {visibleRequests.length} of {supportedRequests.length} requests
+              Showing {visibleRequests.length} of {allRequests.length} requests
             </div>
           </div>
         )}
       </section>
+
+      {selectedNoShowRequest && (
+        <div
+          role="presentation"
+          onClick={() => activeRequestId !== selectedNoShowRequest.id && setSelectedNoShowRequestId(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', justifyContent: 'flex-end', background: 'rgba(15, 23, 42, .42)' }}
+        >
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="no-show-request-title"
+            onClick={(event) => event.stopPropagation()}
+            style={{ display: 'flex', flexDirection: 'column', width: 'min(560px, 100vw)', height: '100%', background: '#FFFFFF', boxShadow: '-12px 0 35px rgba(15, 23, 42, .16)' }}
+          >
+            <header style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '22px 24px', borderBottom: '1px solid var(--border-subtle)' }}>
+              <div>
+                <div style={{ color: '#7C3AED', fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.06em' }}>No-Show Reactivation</div>
+                <h2 id="no-show-request-title" style={{ margin: '6px 0 8px', color: 'var(--text-primary)', fontSize: 19, fontWeight: 800 }}>Request details</h2>
+                <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: 11 }}>{selectedNoShowRequest.id}</span>
+              </div>
+              <button type="button" aria-label="Close request details" onClick={() => setSelectedNoShowRequestId(null)} disabled={activeRequestId === selectedNoShowRequest.id} style={{ display: 'grid', placeItems: 'center', width: 34, height: 34, border: '1px solid var(--border-subtle)', borderRadius: 8, background: '#FFFFFF', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                <X size={17} />
+              </button>
+            </header>
+
+            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <section style={{ padding: 15, borderRadius: 10, background: '#F8FAFC' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, color: 'var(--text-primary)', fontSize: 13, fontWeight: 800 }}>
+                  <UserRound size={16} color="#7C3AED" /> Employee information
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', fontSize: 12 }}>
+                  <div><div style={{ color: 'var(--text-muted)' }}>Name</div><strong>{selectedNoShowRequest.employee.fullName}</strong></div>
+                  <div><div style={{ color: 'var(--text-muted)' }}>Employee ID</div><strong>{selectedNoShowRequest.employee.employeeCode}</strong></div>
+                  <div><div style={{ color: 'var(--text-muted)' }}>Email</div><strong>{selectedNoShowRequest.employee.email || '—'}</strong></div>
+                  <div><div style={{ color: 'var(--text-muted)' }}>Phone</div><strong>{selectedNoShowRequest.employee.phoneNumber || '—'}</strong></div>
+                </div>
+              </section>
+
+              <section style={{ display: 'grid', gap: 12 }}>
+                <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: 13, fontWeight: 800 }}>Employee explanation</h3>
+                <div style={{ padding: 13, borderRadius: 9, background: '#F8FAFC', color: 'var(--text-secondary)', fontSize: 12, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                  {selectedNoShowRequest.explanation}
+                </div>
+              </section>
+
+              <section style={{ display: 'grid', gap: 12 }}>
+                <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: 13, fontWeight: 800 }}>No-Show history</h3>
+                {selectedNoShowRequest.noShowHistory && selectedNoShowRequest.noShowHistory.length > 0 ? (
+                  <div style={{ display: 'grid', gap: 7 }}>
+                    {selectedNoShowRequest.noShowHistory.map((stop: any) => (
+                      <div
+                        key={stop.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 12,
+                          flexWrap: 'wrap',
+                          padding: '9px 11px',
+                          borderRadius: 6,
+                          background: 'var(--bg-surface-muted)',
+                          color: 'var(--text-secondary)',
+                          fontSize: 12,
+                        }}
+                      >
+                        <span>
+                          {stop.route.direction === 'LOGIN' ? 'Morning Pickup' : 'Evening Logout'} · {formatDate(stop.plannedEta)}
+                        </span>
+                        <span>{stop.noShowReason || 'Reason not recorded'}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>No recorded No-Show stops.</div>
+                )}
+              </section>
+
+              <section style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+                <StatusBadge status={selectedNoShowRequest.status} />
+                {selectedNoShowRequest.status === 'PENDING' && canReview && (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDecision('REJECT')}
+                      disabled={activeRequestId === selectedNoShowRequest.id}
+                      style={{ padding: '8px 14px', border: '1px solid #DC2626', borderRadius: 7, background: 'transparent', color: '#B91C1C', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDecision('APPROVE')}
+                      disabled={activeRequestId === selectedNoShowRequest.id}
+                      style={{ padding: '8px 14px', border: 'none', borderRadius: 7, background: 'var(--color-success)', color: '#FFFFFF', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Approve
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              <label style={{ display: 'grid', gap: 6, color: 'var(--text-secondary)', fontSize: 11, fontWeight: 700 }}>
+                Manager notes
+                <textarea
+                  value={managerRemarks}
+                  onChange={(event) => setManagerRemarks(event.target.value)}
+                  rows={3}
+                  placeholder="Add optional notes for the employee..."
+                  style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: 10, borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-surface)', color: 'var(--text-primary)', font: 'inherit', fontSize: 12 }}
+                />
+              </label>
+            </div>
+
+            {selectedNoShowRequest.status === 'PENDING' && canReview && (
+              <footer style={{ display: 'flex', justifyContent: 'flex-end', gap: 9, padding: '15px 24px', borderTop: '1px solid var(--border-subtle)' }}>
+                <button
+                  type="button"
+                  disabled={activeRequestId === selectedNoShowRequest.id}
+                  onClick={() => setConfirmDecision('REJECT')}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', border: '1px solid #FECACA', borderRadius: 8, color: '#B91C1C', background: '#FFFFFF', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  <X size={15} /> Reject
+                </button>
+                <button
+                  type="button"
+                  disabled={activeRequestId === selectedNoShowRequest.id}
+                  onClick={() => setConfirmDecision('APPROVE')}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', border: 0, borderRadius: 8, color: '#FFFFFF', background: '#6D28D9', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  <Check size={15} /> Approve
+                </button>
+              </footer>
+            )}
+
+            {confirmDecision && (
+              <div role="presentation" onClick={(event) => event.stopPropagation()} style={{ position: 'fixed', inset: 0, zIndex: 1001, display: 'grid', placeItems: 'center', padding: 20, background: 'rgba(15, 23, 42, .45)' }}>
+                <section role="alertdialog" aria-modal="true" aria-labelledby="no-show-confirm-title" style={{ width: 'min(400px, 100%)', padding: 22, borderRadius: 12, background: '#FFFFFF', boxShadow: '0 20px 50px rgba(15, 23, 42, .2)' }}>
+                  <h3 id="no-show-confirm-title" style={{ margin: 0, color: 'var(--text-primary)', fontSize: 16, fontWeight: 800 }}>
+                    Confirm {confirmDecision === 'APPROVE' ? 'approval' : 'rejection'}
+                  </h3>
+                  <p style={{ margin: '9px 0 19px', color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.5 }}>
+                    {confirmDecision === 'APPROVE'
+                      ? `Approve ${selectedNoShowRequest.employee.fullName}'s no-show reactivation request? This will reactivate their employee ID.`
+                      : `Reject ${selectedNoShowRequest.employee.fullName}'s no-show reactivation request?`}
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <button type="button" disabled={activeRequestId === selectedNoShowRequest.id} onClick={() => setConfirmDecision(null)} style={{ padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: 7, color: 'var(--text-secondary)', background: '#FFFFFF', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
+                    <button type="button" disabled={activeRequestId === selectedNoShowRequest.id} onClick={() => void review(confirmDecision)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', border: 0, borderRadius: 7, color: '#FFFFFF', background: confirmDecision === 'APPROVE' ? '#6D28D9' : '#B91C1C', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                      {activeRequestId === selectedNoShowRequest.id ? 'Saving…' : `Confirm ${confirmDecision === 'APPROVE' ? 'approval' : 'rejection'}`}
+                    </button>
+                  </div>
+                </section>
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
 
       {selectedRequest && (
         <div
@@ -511,13 +740,17 @@ export default function ManagerUpdatesApprovalsPage() {
                 </h3>
                 <p style={{ margin: '9px 0 19px', color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.5 }}>
                   {confirmDecision === 'APPROVE'
-                    ? 'Approve this request? This will record your decision and apply the existing request workflow.'
-                    : 'Reject this request? This decision will be recorded and shown in the request history.'}
+                    ? selectedNoShowRequest
+                      ? `Approve ${selectedNoShowRequest.employee.fullName}'s no-show reactivation request? This will reactivate their employee ID.`
+                      : 'Approve this request? This will record your decision and apply the existing request workflow.'
+                    : selectedNoShowRequest
+                      ? `Reject ${selectedNoShowRequest.employee.fullName}'s no-show reactivation request?`
+                      : 'Reject this request? This decision will be recorded and shown in the request history.'}
                 </p>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                  <button type="button" disabled={activeRequestId === selectedRequest.id} onClick={() => setConfirmDecision(null)} style={{ padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: 7, color: 'var(--text-secondary)', background: '#FFFFFF', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
-                  <button type="button" disabled={activeRequestId === selectedRequest.id} onClick={() => void review(confirmDecision)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', border: 0, borderRadius: 7, color: '#FFFFFF', background: confirmDecision === 'APPROVE' ? '#6D28D9' : '#B91C1C', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-                    {activeRequestId === selectedRequest.id ? 'Saving…' : `Confirm ${confirmDecision === 'APPROVE' ? 'approval' : 'rejection'}`}
+                  <button type="button" disabled={activeRequestId === (selectedRequest?.id || selectedNoShowRequest?.id)} onClick={() => setConfirmDecision(null)} style={{ padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: 7, color: 'var(--text-secondary)', background: '#FFFFFF', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
+                  <button type="button" disabled={activeRequestId === (selectedRequest?.id || selectedNoShowRequest?.id)} onClick={() => void review(confirmDecision)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', border: 0, borderRadius: 7, color: '#FFFFFF', background: confirmDecision === 'APPROVE' ? '#6D28D9' : '#B91C1C', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                    {activeRequestId === (selectedRequest?.id || selectedNoShowRequest?.id) ? 'Saving…' : `Confirm ${confirmDecision === 'APPROVE' ? 'approval' : 'rejection'}`}
                   </button>
                 </div>
               </section>
