@@ -2,20 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:adhocx_employee/models/auth_state.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
-import 'package:adhocx_employee/models/auth_state.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
 
-/// Screen for employee phone OTP or issued email/password authentication.
-///
-/// Number entry uses the platform phone keyboard and remains editable at the
-/// cursor, including selection and paste.
+/// Employee sign-in with phone + password (plus OTP fallback) or issued email + password.
 class MobileNumberScreen extends StatefulWidget {
   const MobileNumberScreen({super.key});
 
@@ -28,6 +25,10 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
+  final FocusNode _passwordFocus = FocusNode();
+  String? _phoneError;
+  String? _passwordError;
+  bool _showOtpFallback = false;
   bool _usePasswordLogin = false;
 
   @override
@@ -49,34 +50,77 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _inputFocus.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
   bool _isValidIndianMobile(String digits) =>
       RegExp(r'^[6-9]\d{9}$').hasMatch(digits);
 
-  Future<void> _handleSendOtp() async {
+  Future<void> _handleSignIn() async {
     final authProvider = context.read<EmployeeAuthProvider>();
     if (authProvider.isLoading) return;
     final digits = _inputController.text;
+    final phoneValid = _isValidIndianMobile(digits);
+    final passwordValid = _passwordController.text.isNotEmpty;
 
+    setState(() {
+      _phoneError =
+          phoneValid ? null : 'Enter a valid 10-digit Indian mobile number.';
+      _passwordError =
+          passwordValid ? null : 'Enter your password to continue.';
+      _showOtpFallback = false;
+    });
+    if (!phoneValid || !passwordValid) {
+      (phoneValid ? _passwordFocus : _inputFocus).requestFocus();
+      return;
+    }
+
+    final result = await authProvider.loginWithPassword(
+      identifier: '+91 $digits',
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    if (result == AuthStatus.authenticated) {
+      context.go(authProvider.currentUser?.mustChangePassword == true
+          ? AppRoutes.temporaryPasswordSetup
+          : AppRoutes.homeUpcomingPickup);
+      return;
+    }
+
+    setState(() => _showOtpFallback = authProvider.canUseOtpFallback);
+  }
+
+  Future<void> _handleOtpFallback() async {
+    final authProvider = context.read<EmployeeAuthProvider>();
+    if (authProvider.isLoading) return;
+
+    final phone = '+91 ${_inputController.text}';
+    authProvider.setPhoneNumber(phone);
+    final sent = await authProvider.sendOtp(phone);
+    if (!mounted) return;
+    if (sent) {
+      context.push(AppRoutes.otpVerify);
+    }
+  }
+
+  Future<void> _handleForgotPassword() async {
+    final digits = _inputController.text;
     if (!_isValidIndianMobile(digits)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Please enter a valid 10-digit Indian mobile number (e.g. 9876543210).'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      setState(() {
+        _phoneError = 'Enter a valid 10-digit Indian mobile number.';
+      });
       _inputFocus.requestFocus();
       return;
     }
 
-    final success = await authProvider.sendOtp('+91 $digits');
-    if (mounted && success) {
-      context.push(AppRoutes.otpVerify);
-    } else if (mounted) {
-      _inputFocus.requestFocus();
+    final phone = '+91 $digits';
+    final authProvider = context.read<EmployeeAuthProvider>();
+    authProvider.setPhoneNumber(phone);
+    final sent = await authProvider.sendOtp(phone);
+    if (!mounted) return;
+    if (sent) {
+      context.push(AppRoutes.otpVerify, extra: true);
     }
   }
 
@@ -98,7 +142,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     if (mounted && result == AuthStatus.authenticated) {
       context.go(authProvider.currentUser?.mustChangePassword == true
           ? AppRoutes.temporaryPasswordSetup
-          : AppRoutes.employeeVerified);
+          : AppRoutes.homeUpcomingPickup);
     }
   }
 
@@ -114,10 +158,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final authProvider = context.watch<EmployeeAuthProvider>();
-    final isReady = _usePasswordLogin
-        ? _emailController.text.trim().isNotEmpty &&
-            _passwordController.text.isNotEmpty
-        : _inputController.text.length == 10;
+    final isEmailReady = _emailController.text.trim().isNotEmpty &&
+        _passwordController.text.isNotEmpty;
 
     return Scaffold(
       backgroundColor: p.background,
@@ -154,21 +196,41 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           Text(
                             _usePasswordLogin
                                 ? 'Sign in with email'
-                                : 'Enter Mobile Number',
+                                : 'Sign In',
                             style: AppTypography.h2(color: p.textPrimary),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(
                             _usePasswordLogin
                                 ? 'Use the email address and temporary password sent by your manager.'
-                                : "We'll send a 6-digit SMS OTP to verify your Indian mobile number via MSG91.",
+                                : 'Sign in with your registered phone number and password.',
                             style: AppTypography.body(color: p.textSecondary),
                           ),
                           const SizedBox(height: AppSpacing.xxl),
-                          if (_usePasswordLogin) ...[
-                            _buildEmailPasswordFields(),
-                          ] else
+                          if (_usePasswordLogin)
+                            _buildEmailPasswordFields()
+                          else ...[
                             _buildPhoneField(p),
+                            const SizedBox(height: AppSpacing.lg),
+                            EmployeePasswordField(
+                              controller: _passwordController,
+                              label: 'Password',
+                              errorText: _passwordError,
+                              textInputAction: TextInputAction.done,
+                              onChanged: (_) {
+                                if (_passwordError != null ||
+                                    _showOtpFallback) {
+                                  setState(() {
+                                    _passwordError = null;
+                                    _showOtpFallback = false;
+                                  });
+                                }
+                                context
+                                    .read<EmployeeAuthProvider>()
+                                    .clearError();
+                              },
+                            ),
+                          ],
                           if (authProvider.errorMessage != null) ...[
                             const SizedBox(height: AppSpacing.md),
                             Row(
@@ -189,6 +251,9 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           TextButton(
                             onPressed: () => setState(() {
                               _usePasswordLogin = !_usePasswordLogin;
+                              _phoneError = null;
+                              _passwordError = null;
+                              _showOtpFallback = false;
                               authProvider.clearError();
                             }),
                             child: Text(_usePasswordLogin
@@ -203,7 +268,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
               ),
             ),
 
-            // Pinned CTA remains visible above the platform keyboard.
+            // Pinned actions remain visible above the platform keyboard.
             Align(
               alignment: Alignment.center,
               child: ConstrainedBox(
@@ -215,15 +280,40 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                     AppSpacing.pageHorizontal,
                     AppSpacing.lg,
                   ),
-                  child: EmployeePrimaryButton(
-                    label: _usePasswordLogin ? 'Sign in' : 'Send SMS OTP',
-                    isLoading: authProvider.isLoading,
-                    onPressed: isReady
-                        ? (_usePasswordLogin
-                            ? _handlePasswordLogin
-                            : _handleSendOtp)
-                        : null,
-                  ),
+                  child: _usePasswordLogin
+                      ? EmployeePrimaryButton(
+                          label: 'Sign in',
+                          isLoading: authProvider.isLoading,
+                          onPressed: isEmailReady ? _handlePasswordLogin : null,
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_showOtpFallback)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.only(bottom: AppSpacing.sm),
+                                child: TextButton.icon(
+                                  onPressed: authProvider.isLoading
+                                      ? null
+                                      : _handleOtpFallback,
+                                  icon: const Icon(Icons.sms_outlined),
+                                  label: const Text('Verify with OTP instead'),
+                                ),
+                              ),
+                            TextButton(
+                              onPressed: authProvider.isLoading
+                                  ? null
+                                  : _handleForgotPassword,
+                              child: const Text('Forgot Password?'),
+                            ),
+                            EmployeePrimaryButton(
+                              label: 'Sign In',
+                              isLoading: authProvider.isLoading,
+                              onPressed: _handleSignIn,
+                            ),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -293,6 +383,15 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
           cursorColor: p.accent,
           style: AppTypography.body(color: p.textPrimary)
               .copyWith(letterSpacing: 0.6),
+          onChanged: (_) {
+            context.read<EmployeeAuthProvider>().clearError();
+            if (_phoneError != null || _showOtpFallback) {
+              setState(() {
+                _phoneError = null;
+                _showOtpFallback = false;
+              });
+            }
+          },
           decoration: InputDecoration(
             hintText: '98765 43210',
             hintStyle: AppTypography.body(color: p.textMuted),
@@ -341,6 +440,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
             focusedBorder: border(p.accent, 1.8),
             errorBorder: border(AppColors.error, 1.2),
             focusedErrorBorder: border(AppColors.error, 1.8),
+            errorText: _phoneError,
           ),
         ),
       ],

@@ -12,10 +12,12 @@ import 'package:adhocx_employee/routes/app_routes.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final bool initialError;
+  final bool isPasswordReset;
 
   const OtpVerificationScreen({
     super.key,
     this.initialError = false,
+    this.isPasswordReset = false,
   });
 
   @override
@@ -27,6 +29,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   bool _hasError = false;
   bool _isVerifying = false;
   bool _isResending = false;
+  int _otpGeneration = 0;
   String? _errorMessage;
 
   @override
@@ -52,6 +55,28 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
     final authProvider = context.read<EmployeeAuthProvider>();
     setState(() => _isVerifying = true);
+    if (widget.isPasswordReset) {
+      final verified = await authProvider.verifyPasswordResetOtp(_otpCode);
+      if (!mounted) return;
+      if (verified) {
+        context.push(
+          AppRoutes.resetPassword,
+          extra: {
+            'phone': authProvider.currentPhone,
+            'otp': _otpCode,
+          },
+        );
+      } else {
+        setState(() {
+          _isVerifying = false;
+          _hasError = true;
+          _errorMessage = authProvider.errorMessage ??
+              'Invalid OTP. Please check and try again.';
+        });
+      }
+      return;
+    }
+
     final result = await authProvider.verifyOtp(_otpCode);
 
     if (!mounted) return;
@@ -59,7 +84,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     if (result == AuthStatus.authenticated) {
       context.go(authProvider.currentUser?.mustChangePassword == true
           ? AppRoutes.temporaryPasswordSetup
-          : AppRoutes.employeeVerified);
+          : AppRoutes.homeUpcomingPickup);
     } else if (result == AuthStatus.notEligible) {
       context.go(AppRoutes.transportUnavailable);
     } else {
@@ -93,10 +118,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       setState(() {
         _hasError = false;
         _errorMessage = null;
+        _otpCode = '';
+        _otpGeneration++;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('A new 6-digit OTP code has been sent.'),
+          content: Text('A new OTP verification code was requested.'),
           backgroundColor: AppColors.primary,
           duration: Duration(seconds: 2),
         ),
@@ -110,14 +137,21 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
   }
 
+  String _maskPhone(String? phone) {
+    final value = phone?.trim() ?? '';
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    final nationalDigits = digits.startsWith('91') && digits.length == 12
+        ? digits.substring(2)
+        : digits;
+    if (nationalDigits.length < 4) return '••••';
+    return '+91 ••••••${nationalDigits.substring(nationalDigits.length - 4)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<EmployeeAuthProvider>();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final phone = (authProvider.currentPhone != null &&
-            authProvider.currentPhone!.isNotEmpty)
-        ? authProvider.currentPhone!
-        : 'your registered number';
+    final phone = _maskPhone(authProvider.currentPhone);
     final countdown = authProvider.resendCountdown;
     final countdownFormatted = '00:${countdown.toString().padLeft(2, '0')}';
     final p = EmployeePalette.of(context);
@@ -142,18 +176,30 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Verify OTP',
+                      'Verify Your Phone Number',
                       style: AppTypography.h2(color: p.textPrimary),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Enter the 6-digit code sent to\n$phone',
+                      widget.isPasswordReset
+                          ? 'Verify your phone to reset your password. Enter the 6-digit code sent to $phone'
+                          : 'Enter the 6-digit code sent to $phone',
                       style: AppTypography.body(color: p.textSecondary),
                     ),
-                    const SizedBox(height: AppSpacing.xxxl + 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: authProvider.isLoading
+                            ? null
+                            : () => context.go(AppRoutes.mobileNumber),
+                        child: const Text('Change phone number'),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
 
                     // 6-digit OTP boxes
                     EmployeeOtpInput(
+                      key: ValueKey(_otpGeneration),
                       length: 6,
                       hasError: _hasError,
                       onChanged: (val) {
@@ -263,7 +309,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 ),
               ),
             ),
-            // "Verify & Continue" stays pinned above the platform keyboard.
+            // Verification stays pinned above the platform keyboard.
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.pageHorizontal,
@@ -272,7 +318,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 AppSpacing.lg,
               ),
               child: EmployeePrimaryButton(
-                label: 'Verify & Continue',
+                label: 'Verify OTP',
                 isLoading: authProvider.isLoading || _isVerifying,
                 onPressed: _otpCode.length == 6 ? _handleVerify : null,
               ),

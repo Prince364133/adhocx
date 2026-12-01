@@ -11,6 +11,33 @@ Future<EmployeeFeatureProvider> _createProvider() async {
 }
 
 void main() {
+  test('no-show count comes from the server and is not seeded from preferences',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'employee_feature_no_show_v1':
+          '{"count":2,"history":[{"number":1}],"reactivationStatus":"APPROVED"}',
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final provider = EmployeeFeatureProvider(preferences: preferences);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(provider.noShowCount, 0);
+    expect(provider.noShowHistory, isEmpty);
+
+    provider.syncNoShowSnapshotFromServer(
+      count: 3,
+      history: [
+        {
+          'number': 3,
+          'tripType': 'Evening Logout',
+          'tripReference': 'AX-LG-TEST',
+        },
+      ],
+    );
+    expect(provider.noShowCount, 3);
+    expect(provider.transportationBlocked, isTrue);
+    expect(provider.noShowHistory.single['tripType'], 'Evening Logout');
+  });
+
   test('manager request data is populated from the backend summary', () async {
     final provider = await _createProvider();
     expect(provider.noShowCount, 0);

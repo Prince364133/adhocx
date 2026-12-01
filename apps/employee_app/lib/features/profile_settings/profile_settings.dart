@@ -1,6 +1,7 @@
 // Feature barrel: profile_settings
 export 'profile/profile_my_details_screen.dart';
 export 'profile/edit_profile_screen.dart';
+export 'profile/change_password_screen.dart';
 export 'profile/manage_emergency_contacts_screen.dart';
 export 'history/trip_history_overview_screen.dart';
 export 'history/trip_history_details_screen.dart';

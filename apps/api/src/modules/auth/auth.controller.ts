@@ -1,5 +1,22 @@
-import { Controller, Post, Get, Patch, Delete, Body, Req, Query, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse as SwaggerResponse } from '@nestjs/swagger';
+import {
+  Controller,
+  Post,
+  Get,
+  Patch,
+  Delete,
+  Body,
+  Req,
+  Query,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse as SwaggerResponse,
+} from "@nestjs/swagger";
 import {
   RequestOtpDto,
   VerifyOtpDto,
@@ -11,139 +28,214 @@ import {
   AuthUserDto,
   UpdateUserDto,
   UserRole,
-} from '@adhocx/contracts';
-import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from '../../common';
-import { AuthService } from './auth.service';
+  ChangePasswordDto,
+} from "@adhocx/contracts";
+import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from "../../common";
+import { AuthService } from "./auth.service";
 
-@ApiTags('Authentication')
-@Controller('auth')
+@ApiTags("Authentication")
+@Controller("auth")
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Post('admin/login')
+  @Post("admin/login")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Authenticate Administrator using Admin ID/Email and Password (with MFA challenge)' })
-  @SwaggerResponse({ status: 200, description: 'Admin authentication or MFA challenge returned' })
+  @ApiOperation({
+    summary:
+      "Authenticate Administrator using Admin ID/Email and Password (with MFA challenge)",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Admin authentication or MFA challenge returned",
+  })
   async adminLogin(@Body() dto: LoginDto & { mfaCode?: string }) {
     return this.authService.adminLogin(dto);
   }
 
-  @Post('admin/mfa-verify')
+  @Post("admin/mfa-verify")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Verify Admin Multi-Factor Authentication (MFA) challenge code' })
-  @SwaggerResponse({ status: 200, description: 'MFA verified, administrative JWT tokens returned' })
-  async adminMfaVerify(@Body() dto: { mfaSessionToken: string; mfaCode: string }) {
+  @ApiOperation({
+    summary: "Verify Admin Multi-Factor Authentication (MFA) challenge code",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "MFA verified, administrative JWT tokens returned",
+  })
+  async adminMfaVerify(
+    @Body() dto: { mfaSessionToken: string; mfaCode: string },
+  ) {
     return this.authService.adminMfaVerify(dto);
   }
 
-  @Get('admin/verify')
+  @Get("admin/verify")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Verify active administrative session and credentials' })
-  @SwaggerResponse({ status: 200, description: 'Administrative session is valid' })
+  @ApiOperation({
+    summary: "Verify active administrative session and credentials",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Administrative session is valid",
+  })
   async verifyAdminSession(@CurrentUser() user: AuthUserDto) {
     return this.authService.verifyAdminSession(user.id);
   }
 
-  @Post('login')
+  @Post("login")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Authenticate user using Mobile Number / Email and Password' })
-  @SwaggerResponse({ status: 200, description: 'Authentication successful, JWT tokens returned' })
+  @ApiOperation({
+    summary: "Authenticate user using Mobile Number / Email and Password",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Authentication successful, JWT tokens returned",
+  })
   async login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
 
-  @Post('otp/request')
+  @Post("otp/request")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Request OTP for Mobile Number or Email Address' })
-  @SwaggerResponse({ status: 200, description: 'OTP requested and dispatched via notification service' })
+  @ApiOperation({ summary: "Request OTP for Mobile Number or Email Address" })
+  @SwaggerResponse({
+    status: 200,
+    description: "OTP requested and dispatched via notification service",
+  })
   async requestOtp(@Body() dto: RequestOtpDto) {
     return this.authService.requestOtp(dto);
   }
 
-  @Post('otp/verify')
+  @Post("otp/verify")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Verify OTP and obtain JWT tokens' })
-  @SwaggerResponse({ status: 200, description: 'Authentication successful' })
+  @ApiOperation({ summary: "Verify OTP and obtain JWT tokens" })
+  @SwaggerResponse({ status: 200, description: "Authentication successful" })
   async verifyOtp(@Body() dto: VerifyOtpDto) {
     return this.authService.verifyOtp(dto);
   }
 
-  @Get('check-phone')
+  @Get("check-phone")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Check if a mobile number is available and unique for registration' })
-  @SwaggerResponse({ status: 200, description: 'Phone availability check result' })
-  async checkPhone(
-    @Query('phone') phone: string,
-    @Req() req: any,
-  ) {
+  @ApiOperation({
+    summary:
+      "Check if a mobile number is available and unique for registration",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Phone availability check result",
+  })
+  async checkPhone(@Query("phone") phone: string, @Req() req: any) {
     const authHeader = req.headers?.authorization;
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+    const token = authHeader?.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : undefined;
     return this.authService.checkPhoneAvailability(phone, token);
   }
 
-  @Post('check-phone')
+  @Post("check-phone")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Check if a mobile number is available and unique for registration' })
-  @SwaggerResponse({ status: 200, description: 'Phone availability check result' })
-  async checkPhonePost(
-    @Body() dto: { phone: string },
-    @Req() req: any,
-  ) {
+  @ApiOperation({
+    summary:
+      "Check if a mobile number is available and unique for registration",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Phone availability check result",
+  })
+  async checkPhonePost(@Body() dto: { phone: string }, @Req() req: any) {
     const authHeader = req.headers?.authorization;
-    const token = authHeader?.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+    const token = authHeader?.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : undefined;
     return this.authService.checkPhoneAvailability(dto.phone, token);
   }
 
-  @Post('social')
+  @Post("social")
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Google / Apple Social Authentication with pre-verified email (Skips OTP)' })
-  @SwaggerResponse({ status: 200, description: 'Social login successful, tokens returned' })
+  @ApiOperation({
+    summary:
+      "Google / Apple Social Authentication with pre-verified email (Skips OTP)",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Social login successful, tokens returned",
+  })
   async socialAuth(@Body() dto: SocialAuthDto) {
     return this.authService.socialAuth(dto);
   }
 
-  @Post('password')
+  @Post("password")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Set or update user password' })
-  @SwaggerResponse({ status: 200, description: 'Password updated successfully' })
-  async setPassword(@CurrentUser() user: AuthUserDto, @Body() dto: SetPasswordDto) {
+  @ApiOperation({ summary: "Set or update user password" })
+  @SwaggerResponse({
+    status: 200,
+    description: "Password updated successfully",
+  })
+  async setPassword(
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: SetPasswordDto,
+  ) {
     return this.authService.setPassword(user.id, dto);
   }
 
-  @Post(['password/reset', 'reset-password'])
+  @Post("password/change")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reset user password using verified OTP' })
-  @SwaggerResponse({ status: 200, description: 'Password reset successfully' })
+  @ApiOperation({
+    summary: "Change password after verifying the current password",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Password changed successfully",
+  })
+  async changePassword(
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user.id, dto);
+  }
+
+  @Post(["password/reset", "reset-password"])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Reset user password using verified OTP" })
+  @SwaggerResponse({ status: 200, description: "Password reset successfully" })
   async resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
   }
 
-  @Post(['refresh', 'refresh-token'])
+  @Post(["refresh", "refresh-token"])
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Refresh access token using refresh token' })
-  @SwaggerResponse({ status: 200, description: 'Tokens refreshed successfully' })
+  @ApiOperation({ summary: "Refresh access token using refresh token" })
+  @SwaggerResponse({
+    status: 200,
+    description: "Tokens refreshed successfully",
+  })
   async refresh(@Body() dto: RefreshTokenDto) {
     return this.authService.refreshToken(dto.refreshToken);
   }
 
-  @Get('me')
+  @Get("me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get current authenticated user profile' })
-  @SwaggerResponse({ status: 200, description: 'User profile retrieved' })
+  @ApiOperation({ summary: "Get current authenticated user profile" })
+  @SwaggerResponse({ status: 200, description: "User profile retrieved" })
   async getMe(@CurrentUser() user: AuthUserDto) {
     return this.authService.getCurrentUser(user.id);
   }
 
-  @Patch('profile')
+  @Patch("profile")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update current authenticated user profile details' })
-  @SwaggerResponse({ status: 200, description: 'User profile updated successfully' })
+  @ApiOperation({
+    summary: "Update current authenticated user profile details",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "User profile updated successfully",
+  })
   async updateProfile(
     @CurrentUser() user: AuthUserDto,
     @Body() dto: UpdateUserDto,
@@ -151,29 +243,37 @@ export class AuthController {
     return this.authService.updateUserProfile(user.id, dto);
   }
 
-  @Post('logout')
+  @Post("logout")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Log out and invalidate current session token' })
-  @SwaggerResponse({ status: 200, description: 'Logged out successfully' })
+  @ApiOperation({ summary: "Log out and invalidate current session token" })
+  @SwaggerResponse({ status: 200, description: "Logged out successfully" })
   async logout(@Req() req: any, @CurrentUser() user?: AuthUserDto) {
     const authHeader = req.headers.authorization;
-    const token = authHeader?.split(' ')[1] || '';
+    const token = authHeader?.split(" ")[1] || "";
     await this.authService.logout(token, user?.id);
-    return { success: true, message: 'Logged out successfully' };
+    return { success: true, message: "Logged out successfully" };
   }
 
-  @Delete('account')
+  @Delete("account")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Permanently delete user account and all data from database' })
-  @SwaggerResponse({ status: 200, description: 'Account permanently deleted from database' })
+  @ApiOperation({
+    summary: "Permanently delete user account and all data from database",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Account permanently deleted from database",
+  })
   async deleteAccount(@CurrentUser() user: AuthUserDto, @Req() req: any) {
     const authHeader = req.headers.authorization;
-    const token = authHeader?.split(' ')[1] || '';
+    const token = authHeader?.split(" ")[1] || "";
     await this.authService.deleteAccount(user.id, token);
-    return { success: true, message: 'Account permanently deleted from database' };
+    return {
+      success: true,
+      message: "Account permanently deleted from database",
+    };
   }
 }

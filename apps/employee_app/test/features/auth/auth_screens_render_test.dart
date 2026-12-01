@@ -1,4 +1,5 @@
 import 'package:adhocx_employee/features/auth/auth.dart';
+import 'package:adhocx_employee/features/profile_settings/profile/change_password_screen.dart';
 import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
@@ -11,11 +12,18 @@ import 'package:provider/provider.dart';
 
 class _FakeAuthRepository implements EmployeeAuthRepository {
   @override
+  Future<EmployeeUser> loginWithPassword({
+    required String identifier,
+    required String password,
+  }) =>
+      throw UnimplementedError();
+
+  @override
   Future<void> sendOtp(String mobileNumber) async {}
   @override
   Future<EmployeeUser?> getCurrentUser() async => null;
   @override
-  Future<void> changePassword({required String password}) async {}
+  Future<void> setPassword({required String password}) async {}
   @override
   Future<void> signOut() async {}
   @override
@@ -29,6 +37,12 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   @override
   Future<EmployeeUser> authenticateWithSso(String companyEmail) =>
       throw UnimplementedError();
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) =>
+      throw UnimplementedError();
 }
 
 final _screens = <String, Widget Function()>{
@@ -36,6 +50,7 @@ final _screens = <String, Widget Function()>{
   'Welcome': () => const WelcomeScreen(),
   'Mobile number': () => const MobileNumberScreen(),
   'OTP verification': () => const OtpVerificationScreen(),
+  'Change password': () => const ChangePasswordScreen(),
   'Invalid OTP': () => const InvalidOtpScreen(),
   'Location permission': () => const LocationPermissionScreen(),
   'Notification permission': () => const NotificationPermissionScreen(),

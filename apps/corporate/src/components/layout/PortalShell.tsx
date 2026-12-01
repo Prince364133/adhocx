@@ -51,6 +51,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/routes', label: 'Routes', icon: <Route size={18} /> },
   { href: '/employees', label: 'Employees', icon: <Users size={18} /> },
   { href: '/cancellations', label: 'Cancellations & No-Show', icon: <CalendarX size={18} /> },
+  { href: '/no-show-reactivation', label: 'No-Show Reactivation', icon: <ShieldAlert size={18} /> },
   { href: '/manager/schedule-management', label: 'Schedule Managements', icon: <CalendarClock size={18} /> },
   { href: '/manager/updates-approvals', label: 'Updates & Approvals', icon: <ClipboardCheck size={18} /> },
   {

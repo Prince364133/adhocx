@@ -47,7 +47,7 @@ class _TemporaryPasswordScreenState extends State<TemporaryPasswordScreen> {
     try {
       await context
           .read<EmployeeAuthProvider>()
-          .changePassword(password: _passwordController.text);
+          .setPassword(password: _passwordController.text);
       if (mounted) context.go(AppRoutes.employeeVerified);
     } catch (error) {
       if (mounted) {

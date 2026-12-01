@@ -5,12 +5,12 @@ import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
+import 'package:adhocx_employee/state/employee_feature_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
-import 'package:adhocx_employee/state/employee_feature_provider.dart';
 
 /// Pickup Point Details backed by live nextTrip & profile APIs.
 class PickupPointDetailsScreen extends StatelessWidget {
@@ -162,8 +162,9 @@ class PickupPointDetailsScreen extends StatelessWidget {
                     const SizedBox(height: AppSpacing.md),
                   ],
                   EmployeePrimaryButton(
-                    label: confirmed == null
-                        ? 'Choose Alternative Pickup Point'
+                    label: (confirmed == null &&
+                            profile['defaultPickupLocation'] == null)
+                        ? 'Set Pickup Point'
                         : 'Change Pickup Point',
                     icon: Icons.map_rounded,
                     onPressed: () =>

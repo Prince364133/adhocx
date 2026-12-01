@@ -9,8 +9,13 @@ import '../feedback/employee_empty_state.dart';
 
 class RequestStatusBadge extends StatelessWidget {
   final String status;
+  final String? label;
 
-  const RequestStatusBadge({super.key, required this.status});
+  const RequestStatusBadge({
+    super.key,
+    required this.status,
+    this.label,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +30,7 @@ class RequestStatusBadge extends StatelessWidget {
             : isPending
                 ? AppColors.warning
                 : AppColors.info;
-    final label = normalized.isEmpty ? 'Unknown' : _title(normalized);
+    final statusLabel = normalized.isEmpty ? 'Unknown' : _title(normalized);
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -52,7 +57,7 @@ class RequestStatusBadge extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.xs),
           Text(
-            label,
+            label ?? statusLabel,
             style: AppTypography.caption(
               color: color,
               fontWeight: FontWeight.w700,
@@ -317,6 +322,11 @@ class NoShowHistoryCard extends StatelessWidget {
     final number = record['number']?.toString() ?? '';
     final date = record['date']?.toString() ?? '';
     final time = record['time']?.toString() ?? '';
+    final parsedTime = DateTime.tryParse(time)?.toLocal();
+    final displayTime = parsedTime == null
+        ? time
+        : '${parsedTime.hour.toString().padLeft(2, '0')}:'
+            '${parsedTime.minute.toString().padLeft(2, '0')}';
     final tripType = record['tripType']?.toString() ?? '';
     final reference = record['tripReference']?.toString() ?? '';
 
@@ -332,7 +342,7 @@ class NoShowHistoryCard extends StatelessWidget {
               color: AppColors.error.withAlpha(p.isDark ? 55 : 32),
               shape: BoxShape.circle,
             ),
-            child: Icon(
+            child: const Icon(
               Icons.event_busy_rounded,
               size: 20,
               color: AppColors.error,
@@ -352,7 +362,8 @@ class NoShowHistoryCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '$tripType • $date${time.isEmpty ? '' : ' • $time'}',
+                  '$tripType • $date'
+                  '${displayTime.isEmpty ? '' : ' • $displayTime'}',
                   style: AppTypography.small(color: p.textSecondary),
                 ),
                 if (reference.isNotEmpty) ...[

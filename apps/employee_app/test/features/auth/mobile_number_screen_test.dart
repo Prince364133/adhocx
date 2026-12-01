@@ -10,9 +10,22 @@ import 'package:provider/provider.dart';
 
 class _FakeAuthRepository implements EmployeeAuthRepository {
   final sentTo = <String>[];
+  final loginIdentifiers = <String>[];
   final Object? sendOtpError;
 
   _FakeAuthRepository({this.sendOtpError});
+
+  @override
+  Future<EmployeeUser> loginWithPassword({
+    required String identifier,
+    required String password,
+  }) async {
+    loginIdentifiers.add(identifier);
+    throw const InvalidCredentialsException(
+      'Incorrect password.',
+      allowOtpFallback: true,
+    );
+  }
 
   @override
   Future<void> sendOtp(String mobileNumber) async {
@@ -24,7 +37,7 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   Future<EmployeeUser?> getCurrentUser() async => null;
 
   @override
-  Future<void> changePassword({required String password}) async {}
+  Future<void> setPassword({required String password}) async {}
 
   @override
   Future<void> signOut() async {}
@@ -41,6 +54,13 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
 
   @override
   Future<EmployeeUser> authenticateWithSso(String companyEmail) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) =>
       throw UnimplementedError();
 }
 
@@ -86,12 +106,33 @@ void main() {
   group('MobileNumberScreen', () {
     late _FakeAuthRepository repo;
 
+    Finder phoneField() => find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField && widget.keyboardType == TextInputType.phone,
+        );
+
+    Finder passwordField() => find.byWidgetPredicate(
+          (widget) => widget is TextField && widget.obscureText,
+        );
+
     Future<void> enterDigits(WidgetTester tester, String digits) async {
-      final controller =
-          tester.widget<TextField>(find.byType(TextField)).controller!;
-      await tester.enterText(
-          find.byType(TextField), '${controller.text}$digits');
+      final controller = tester.widget<TextField>(phoneField()).controller!;
+      await tester.enterText(phoneField(), '${controller.text}$digits');
       await tester.pump();
+    }
+
+    Future<void> enterPassword(WidgetTester tester, String password) async {
+      await tester.enterText(passwordField(), password);
+      await tester.pump();
+    }
+
+    Future<void> requestOtpFallback(WidgetTester tester) async {
+      await enterDigits(tester, '9876543210');
+      await enterPassword(tester, 'incorrect-password');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verify with OTP instead'));
+      await tester.pumpAndSettle();
     }
 
     Future<void> pumpScreen(
@@ -126,7 +167,7 @@ void main() {
         (tester) async {
       await pumpScreen(tester);
 
-      final field = tester.widget<TextField>(find.byType(TextField));
+      final field = tester.widget<TextField>(phoneField());
       expect(field.autofocus, isTrue);
       expect(field.readOnly, isFalse);
       expect(field.enableInteractiveSelection, isTrue);
@@ -156,7 +197,7 @@ void main() {
         (tester) async {
       await pumpScreen(tester);
 
-      final field = tester.widget<TextField>(find.byType(TextField));
+      final field = tester.widget<TextField>(phoneField());
       expect(field.decoration!.enabledBorder, isA<OutlineInputBorder>());
       expect(
         find.byKey(const ValueKey('employee-phone-prefix-divider')),
@@ -184,11 +225,10 @@ void main() {
         (tester) async {
       await pumpScreen(tester);
 
-      await enterDigits(tester, '9876543210');
-      await tester.tap(find.byType(ElevatedButton));
-      await tester.pumpAndSettle();
+      await requestOtpFallback(tester);
 
       expect(repo.sentTo, ['+91 9876543210']);
+      expect(repo.loginIdentifiers, ['+91 9876543210']);
       expect(find.text('OTP SCREEN'), findsOneWidget);
     });
 
@@ -197,8 +237,7 @@ void main() {
       await pumpScreen(tester);
       await enterDigits(tester, '73868');
 
-      final controller =
-          tester.widget<TextField>(find.byType(TextField)).controller!;
+      final controller = tester.widget<TextField>(phoneField()).controller!;
       expect(controller.text, '73868');
     });
 
@@ -210,10 +249,15 @@ void main() {
       );
 
       await enterDigits(tester, '9876543210');
-      await tester.tap(find.byType(ElevatedButton));
+      await enterPassword(tester, 'incorrect-password');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verify with OTP instead'));
       await tester.pumpAndSettle();
 
-      final field = tester.widget<TextField>(find.byType(TextField));
+      await tester.tap(phoneField());
+      await tester.pump();
+      final field = tester.widget<TextField>(phoneField());
       expect(field.focusNode?.hasFocus, isTrue);
       expect(field.keyboardType, TextInputType.phone);
       expect(
@@ -222,18 +266,17 @@ void main() {
       );
     });
 
-    testWidgets('Send button stays disabled until 10 digits are entered',
+    testWidgets('validates the phone number and password before sign-in',
         (tester) async {
       await pumpScreen(tester);
-
-      ElevatedButton button() =>
-          tester.widget<ElevatedButton>(find.byType(ElevatedButton));
-
       await enterDigits(tester, '98765');
-      expect(button().onPressed, isNull);
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pumpAndSettle();
 
-      await enterDigits(tester, '43210');
-      expect(button().onPressed, isNotNull);
+      expect(repo.loginIdentifiers, isEmpty);
+      expect(find.text('Enter a valid 10-digit Indian mobile number.'),
+          findsOneWidget);
+      expect(find.text('Enter your password to continue.'), findsOneWidget);
     });
 
     testWidgets('invalid Indian number is rejected without calling the API',
@@ -241,9 +284,11 @@ void main() {
       await pumpScreen(tester);
 
       await enterDigits(tester, '1234567890');
-      await tester.tap(find.byType(ElevatedButton));
-      await tester.pump();
+      await enterPassword(tester, 'some-password');
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+      await tester.pumpAndSettle();
 
+      expect(repo.loginIdentifiers, isEmpty);
       expect(repo.sentTo, isEmpty);
       expect(
           find.textContaining('valid 10-digit Indian mobile'), findsOneWidget);
@@ -262,7 +307,7 @@ void main() {
         tester.getBottomLeft(find.byType(ElevatedButton)).dy,
         lessThanOrEqualTo(640),
       );
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(2));
       expect(
         find.byKey(const ValueKey('employee-keypad-digit-1')),
         findsNothing,

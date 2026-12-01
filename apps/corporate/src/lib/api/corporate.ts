@@ -32,6 +32,7 @@ import type {
   InvoiceDetail,
   InvoiceDispute,
   InAppNotificationsResponse,
+  NoShowReactivationRequest,
   Office,
   OfficeGeofenceDetails,
   OtpRequestResponse,
@@ -320,6 +321,24 @@ export const managerRequestsApi = {
       method: 'POST',
       body,
     }),
+};
+
+export const noShowReactivationApi = {
+  list: (status: NoShowReactivationRequest['status'] = 'PENDING') =>
+    apiRequest<NoShowReactivationRequest[]>(
+      `/corporate/no-show-reactivation-requests${qs({ status })}`,
+    ),
+  review: (
+    requestId: string,
+    body: {
+      decision: 'APPROVED' | 'REJECTED';
+      managerNotes?: string;
+    },
+  ) =>
+    apiRequest<NoShowReactivationRequest>(
+      `/corporate/no-show-reactivation-requests/${encodeURIComponent(requestId)}`,
+      { method: 'PATCH', body },
+    ),
 };
 
 export const rosterApi = {

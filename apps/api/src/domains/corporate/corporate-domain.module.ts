@@ -95,6 +95,7 @@ import { CorporateRiderService } from './rider/corporate-rider.service';
 import { CorporateRiderController } from './rider/corporate-rider.controller';
 import { CorporateManagerRequestsService } from './tenants/corporate-manager-requests.service';
 import { CorporateManagerRequestsController } from './tenants/corporate-manager-requests.controller';
+import { CorporateNoShowReactivationController } from './rider/corporate-no-show-reactivation.controller';
 
 /**
  * Corporate ETS Domain (Bounded Context: Corporate Managed Commute Transportation)
@@ -178,6 +179,7 @@ import { CorporateManagerRequestsController } from './tenants/corporate-manager-
     CorporateRouteCancellationController, // admin-ops: POST corporate/trips/routes/:id/cancel
     CorporateAnalyticsController, // WS-D
     CorporateRiderController, // WS-C
+    CorporateNoShowReactivationController,
     CorporateSchedulingController, // WS-F
   ],
   exports: [

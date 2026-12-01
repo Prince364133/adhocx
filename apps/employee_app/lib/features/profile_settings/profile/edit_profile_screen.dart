@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
@@ -241,6 +243,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     keyboardType: TextInputType.streetAddress,
                     autofill: const [AutofillHints.fullStreetAddress],
                     capitalization: TextCapitalization.words),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      await context.push(AppRoutes.pickupPointSelection);
+                      if (!mounted) return;
+                      await _loadProfile();
+                    },
+                    icon: Icon(Icons.map_outlined, size: 18, color: p.accent),
+                    label: Text(
+                      'Select Pickup Point on Map',
+                      style: AppTypography.small(
+                        color: p.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.xxxl + AppSpacing.sm),
                 EmployeePrimaryButton(
                   label: 'Save Changes',

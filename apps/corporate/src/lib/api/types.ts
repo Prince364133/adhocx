@@ -197,6 +197,31 @@ export interface Employee {
   _count?: { transportRequests: number };
 }
 
+export interface NoShowReactivationRequest {
+  id: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  explanation: string;
+  submittedAt: string;
+  reviewedAt: string | null;
+  managerNotes: string | null;
+  employee: {
+    id: string;
+    employeeCode: string;
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+    department: string | null;
+    office: { name: string };
+    routeStops: Array<{
+      id: string;
+      plannedEta: string;
+      updatedAt: string;
+      noShowReason: string | null;
+      route: { shiftDate: string; direction: Direction };
+    }>;
+  };
+}
+
 export interface StopSummary {
   id: string;
   routeId: string;

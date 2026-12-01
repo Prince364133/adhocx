@@ -6,6 +6,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { latLngToCell } from 'h3-js';
 import { DatabaseService } from '../../../database/database.service';
 import { RedisService } from '../../../redis/redis.service';
 import { NotificationsService } from '../../../modules/notifications/notifications.service';
@@ -288,6 +289,240 @@ export class CorporateRiderService {
       totalRides: schedule.length,
       schedule,
     };
+  }
+
+  /**
+   * GET /corporate/me/no-shows
+   * Returns the employee's authoritative no-show count and recent database records.
+   */
+  async getRiderNoShows(
+    userId: string,
+    limit: number = 100,
+    offset: number = 0,
+  ): Promise<{
+    employeeId: string;
+    count: number;
+    history: Array<Record<string, unknown>>;
+    reactivationRequest: Record<string, unknown> | null;
+  }> {
+    const emp = await this.resolveEmployee(userId);
+    const historyWhere = {
+      employeeId: emp.id,
+      status: 'NO_SHOW' as const,
+    };
+    const lastApproval =
+      await this.db.corporateNoShowReactivationRequest.findFirst({
+        where: { employeeId: emp.id, status: 'APPROVED' },
+        orderBy: { reviewedAt: 'desc' },
+        select: { reviewedAt: true },
+      });
+    const activeCountWhere = {
+      ...historyWhere,
+      ...(lastApproval?.reviewedAt
+        ? { updatedAt: { gt: lastApproval.reviewedAt } }
+        : {}),
+    };
+    const safeLimit = Number.isFinite(limit)
+      ? Math.min(100, Math.max(1, Math.floor(limit)))
+      : 100;
+    const safeOffset = Number.isFinite(offset)
+      ? Math.max(0, Math.floor(offset))
+      : 0;
+    const [count, historyCount, stops, reactivationRequest] = await Promise.all([
+      this.db.corporateRouteStop.count({ where: activeCountWhere }),
+      this.db.corporateRouteStop.count({ where: historyWhere }),
+      this.db.corporateRouteStop.findMany({
+        where: historyWhere,
+        select: {
+          id: true,
+          routeId: true,
+          plannedEta: true,
+          actualDepartureTime: true,
+          noShowReason: true,
+          route: {
+            select: {
+              shiftDate: true,
+              direction: true,
+            },
+          },
+        },
+        orderBy: { plannedEta: 'desc' },
+        take: safeLimit,
+        skip: safeOffset,
+      }),
+      this.db.corporateNoShowReactivationRequest.findFirst({
+        where: { employeeId: emp.id },
+        orderBy: { submittedAt: 'desc' },
+        select: {
+          id: true,
+          status: true,
+          explanation: true,
+          submittedAt: true,
+          reviewedAt: true,
+          managerNotes: true,
+        },
+      }),
+    ]);
+
+    return {
+      employeeId: emp.id,
+      count,
+      reactivationRequest,
+      history: stops.map((stop: any, index: number) => ({
+        id: stop.id,
+        number: Math.max(1, historyCount - safeOffset - index),
+        date: stop.route.shiftDate.toISOString().slice(0, 10),
+        time: stop.plannedEta.toISOString(),
+        tripType:
+          stop.route.direction === 'LOGOUT' ? 'Evening Logout' : 'Morning Pickup',
+        tripReference: stop.routeId,
+        status: 'Confirmed',
+        reason: stop.noShowReason ?? null,
+      })),
+    };
+  }
+
+  async submitNoShowReactivationRequest(
+    userId: string,
+    explanation: string,
+  ) {
+    const emp = await this.resolveEmployee(userId);
+    const cleanExplanation = explanation?.trim();
+    if (!cleanExplanation) {
+      throw new BadRequestException('An explanation is required');
+    }
+    if (cleanExplanation.length > 1000) {
+      throw new BadRequestException(
+        'The explanation must be 1000 characters or fewer',
+      );
+    }
+
+    const lastApproval =
+      await this.db.corporateNoShowReactivationRequest.findFirst({
+        where: { employeeId: emp.id, status: 'APPROVED' },
+        orderBy: { reviewedAt: 'desc' },
+        select: { reviewedAt: true },
+      });
+    const activeNoShowWhere = {
+      employeeId: emp.id,
+      status: 'NO_SHOW' as const,
+      ...(lastApproval?.reviewedAt
+        ? { updatedAt: { gt: lastApproval.reviewedAt } }
+        : {}),
+    };
+    const activeNoShowCount =
+      await this.db.corporateRouteStop.count({ where: activeNoShowWhere });
+    if (activeNoShowCount < 3) {
+      throw new BadRequestException(
+        'A manager reactivation request is available after three active No-Shows',
+      );
+    }
+
+    try {
+      return await this.db.corporateNoShowReactivationRequest.create({
+        data: {
+          employeeId: emp.id,
+          pendingEmployeeId: emp.id,
+          explanation: cleanExplanation,
+        },
+        select: {
+          id: true,
+          status: true,
+          explanation: true,
+          submittedAt: true,
+          reviewedAt: true,
+          managerNotes: true,
+        },
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        throw new ConflictException(
+          'A reactivation request is already pending manager review',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async listNoShowReactivationRequests(
+    tenantId: string,
+    status: 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING',
+  ) {
+    return this.db.corporateNoShowReactivationRequest.findMany({
+      where: {
+        status,
+        employee: { tenantId },
+      },
+      orderBy: { submittedAt: 'asc' },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            employeeCode: true,
+            fullName: true,
+            email: true,
+            phoneNumber: true,
+            department: true,
+            office: { select: { name: true } },
+            routeStops: {
+              where: { status: 'NO_SHOW' },
+              orderBy: { updatedAt: 'desc' },
+              take: 100,
+              select: {
+                id: true,
+                plannedEta: true,
+                updatedAt: true,
+                noShowReason: true,
+                route: { select: { shiftDate: true, direction: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  async reviewNoShowReactivationRequest(
+    tenantId: string,
+    requestId: string,
+    reviewerId: string,
+    decision: 'APPROVED' | 'REJECTED',
+    managerNotes?: string,
+  ) {
+    const cleanNotes = managerNotes?.trim();
+    if (cleanNotes && cleanNotes.length > 1000) {
+      throw new BadRequestException(
+        'Manager notes must be 1000 characters or fewer',
+      );
+    }
+    const updated = await this.db.corporateNoShowReactivationRequest.updateMany({
+      where: {
+        id: requestId,
+        status: 'PENDING',
+        pendingEmployeeId: { not: null },
+        employee: { tenantId },
+      },
+      data: {
+        status: decision,
+        pendingEmployeeId: null,
+        reviewedAt: new Date(),
+        reviewedById: reviewerId,
+        managerNotes: cleanNotes || null,
+      },
+    });
+    if (updated.count !== 1) {
+      throw new NotFoundException(
+        'Pending reactivation request was not found for this company',
+      );
+    }
+    return this.db.corporateNoShowReactivationRequest.findUnique({
+      where: { id: requestId },
+      include: {
+        employee: {
+          select: { id: true, employeeCode: true, fullName: true },
+        },
+      },
+    });
   }
 
   /**
@@ -758,8 +993,8 @@ export class CorporateRiderService {
   async submitTripFeedback(userId: string, stopId: string, dto: SubmitTripFeedbackDto): Promise<any> {
     const emp = await this.resolveEmployee(userId);
 
-    const rating = Math.round(dto.rating);
-    if (!rating || rating < 1 || rating > 5) {
+    const rating = dto.rating;
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       throw new BadRequestException('Rating must be an integer between 1 and 5');
     }
 
@@ -776,7 +1011,8 @@ export class CorporateRiderService {
       throw new BadRequestException('Feedback can only be submitted for a completed trip');
     }
 
-    if (!stop.route.driverId) {
+    const driverId = stop.route.driverId;
+    if (!driverId) {
       throw new BadRequestException('A driver must be assigned before submitting trip feedback');
     }
 
@@ -792,18 +1028,44 @@ export class CorporateRiderService {
       throw new ConflictException('Feedback has already been submitted for this trip');
     }
 
-    const feedback = await this.db.corporateTripFeedback.create({
-      data: {
-        tenantId: stop.route.tenantId,
-        employeeId: emp.id,
-        routeId: stop.routeId,
-        stopId: stop.id,
-        driverId: stop.route.driverId,
-        rating,
-        feltSafe: dto.feltSafe ?? null,
-        tags: dto.tags ?? [],
-        comment: dto.comment?.trim() ?? null,
-      },
+    const feedback = await this.db.$transaction(async (tx) => {
+      const createdFeedback = await tx.corporateTripFeedback.create({
+        data: {
+          tenantId: stop.route.tenantId,
+          employeeId: emp.id,
+          routeId: stop.routeId,
+          stopId: stop.id,
+          driverId,
+          rating,
+          feltSafe: dto.feltSafe ?? null,
+          tags: dto.tags ?? [],
+          comment: dto.comment?.trim() ?? null,
+        },
+      });
+
+      const [tripReviews, corporateFeedback] = await Promise.all([
+        tx.review.findMany({
+          where: { driverId },
+          select: { rating: true },
+        }),
+        tx.corporateTripFeedback.findMany({
+          where: { driverId },
+          select: { rating: true },
+        }),
+      ]);
+      const ratings = [...tripReviews, ...corporateFeedback];
+      const ratingCount = ratings.length;
+      const averageRating =
+        ratingCount > 0
+          ? Number((ratings.reduce((sum, item) => sum + item.rating, 0) / ratingCount).toFixed(2))
+          : 5;
+
+      await tx.driver.update({
+        where: { id: driverId },
+        data: { averageRating, ratingCount },
+      });
+
+      return createdFeedback;
     });
 
     this.logger.log(`Trip feedback recorded for stop ${stopId} by employee ${emp.fullName}: ${rating} stars`);
@@ -830,11 +1092,35 @@ export class CorporateRiderService {
 
   async updateRiderProfile(
     userId: string,
-    dto: { fullName?: string; email?: string; homeAddress?: string },
+    dto: {
+      fullName?: string;
+      email?: string;
+      homeAddress?: string;
+      landmark?: string;
+      latitude?: number;
+      longitude?: number;
+    },
   ): Promise<RiderProfileResponse> {
     const emp = await this.resolveEmployee(userId);
     const cleanName = dto.fullName?.trim();
     const cleanEmail = dto.email?.trim().toLowerCase();
+    const hasLatitude = dto.latitude !== undefined;
+    const hasLongitude = dto.longitude !== undefined;
+    if (hasLatitude !== hasLongitude) {
+      throw new BadRequestException('Both pickup latitude and longitude are required');
+    }
+    const hasCoords = dto.latitude !== undefined && dto.longitude !== undefined;
+
+    if (hasCoords) {
+      if (typeof dto.latitude !== 'number' || typeof dto.longitude !== 'number') {
+        throw new BadRequestException('Invalid pickup latitude or longitude coordinates');
+      }
+      const lat = Number(dto.latitude);
+      const lng = Number(dto.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        throw new BadRequestException('Invalid pickup latitude or longitude coordinates');
+      }
+    }
 
     if (cleanEmail) {
       const emailClash = await this.db.user.findFirst({
@@ -861,21 +1147,45 @@ export class CorporateRiderService {
       await this.db.user.update({ where: { id: userId }, data: userPatch });
     }
 
-    if (dto.homeAddress?.trim()) {
+    const cleanAddress = dto.homeAddress?.trim();
+    const cleanLandmark = dto.landmark?.trim();
+    if (cleanAddress || cleanLandmark !== undefined || hasCoords) {
       const existingLoc = emp.locations?.[0];
+      const lat = hasCoords
+        ? Number(dto.latitude)
+        : Number(existingLoc?.latitude ?? emp.office?.latitude ?? 0);
+      const lng = hasCoords
+        ? Number(dto.longitude)
+        : Number(existingLoc?.longitude ?? emp.office?.longitude ?? 0);
+      const h3Res8Index = hasCoords
+        ? latLngToCell(lat, lng, 8)
+        : existingLoc?.h3Res8Index ?? emp.office?.h3Res8Index ?? latLngToCell(lat, lng, 8);
+
       if (existingLoc) {
-        await this.db.corporateEmployeeLocation.update({
-          where: { id: existingLoc.id },
-          data: { addressText: dto.homeAddress.trim() },
+        await this.db.$transaction(async (tx) => {
+          await tx.corporateEmployeeLocation.updateMany({
+            where: { employeeId: emp.id },
+            data: { isDefault: false },
+          });
+          await tx.corporateEmployeeLocation.update({
+            where: { id: existingLoc.id },
+            data: {
+              ...(cleanAddress ? { addressText: cleanAddress } : {}),
+              ...(dto.landmark !== undefined ? { landmark: cleanLandmark || null } : {}),
+              ...(hasCoords ? { latitude: lat, longitude: lng, h3Res8Index } : {}),
+              isDefault: true,
+            },
+          });
         });
-      } else if (typeof (this.db as any).corporateEmployeeLocation?.create === 'function') {
+      } else {
         await this.db.corporateEmployeeLocation.create({
           data: {
             employeeId: emp.id,
-            addressText: dto.homeAddress.trim(),
-            latitude: Number(emp.office?.latitude ?? 0),
-            longitude: Number(emp.office?.longitude ?? 0),
-            h3Res8Index: emp.office?.h3Res8Index ?? '8860a25a01fffff',
+            addressText: cleanAddress || 'Pickup Location',
+            landmark: cleanLandmark || null,
+            latitude: lat,
+            longitude: lng,
+            h3Res8Index,
             isDefault: true,
           },
         });

@@ -61,16 +61,22 @@ class HttpEmployeeRiderRepository {
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
-  /// Updates commuter profile details and default pickup address
+  /// Updates commuter profile details and default pickup location
   Future<Map<String, dynamic>> updateProfile({
     String? fullName,
     String? email,
     String? homeAddress,
+    String? landmark,
+    double? latitude,
+    double? longitude,
   }) async {
     final body = <String, dynamic>{};
     if (fullName != null) body['fullName'] = fullName;
     if (email != null) body['email'] = email;
     if (homeAddress != null) body['homeAddress'] = homeAddress;
+    if (landmark != null) body['landmark'] = landmark;
+    if (latitude != null) body['latitude'] = latitude;
+    if (longitude != null) body['longitude'] = longitude;
     final res = await _client.patch('/corporate/me', body: body);
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
@@ -104,6 +110,29 @@ class HttpEmployeeRiderRepository {
     );
     final data = res['data'] ?? res;
     return data is List ? data : [];
+  }
+
+  /// Fetches the authenticated employee's database-backed no-show count/history.
+  Future<Map<String, dynamic>> getNoShows({
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    final res = await _client.get(
+      '/corporate/me/no-shows',
+      queryParams: {'limit': limit.toString(), 'offset': offset.toString()},
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Sends an employee's reactivation explanation to the manager review queue.
+  Future<Map<String, dynamic>> submitNoShowReactivationRequest(
+    String explanation,
+  ) async {
+    final res = await _client.post(
+      '/corporate/me/no-shows/reactivation-request',
+      body: {'explanation': explanation},
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
   /// Real-time live trip tracking with GPS, ETA, and dynamic QR token

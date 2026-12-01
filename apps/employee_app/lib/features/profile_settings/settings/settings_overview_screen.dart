@@ -69,7 +69,7 @@ Future<void> _showChangePasswordDialog(BuildContext context) async {
   if (password == null || !context.mounted) return;
   final authProvider = context.read<EmployeeAuthProvider>();
   try {
-    await authProvider.changePassword(password: password);
+    await authProvider.setPassword(password: password);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Password updated successfully.')),

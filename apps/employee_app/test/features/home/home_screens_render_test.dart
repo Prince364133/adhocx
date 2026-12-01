@@ -23,11 +23,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuthRepository implements EmployeeAuthRepository {
   @override
+  Future<EmployeeUser> loginWithPassword({
+    required String identifier,
+    required String password,
+  }) =>
+      throw UnimplementedError();
+
+  @override
   Future<void> sendOtp(String mobileNumber) async {}
   @override
   Future<EmployeeUser?> getCurrentUser() async => null;
   @override
-  Future<void> changePassword({required String password}) async {}
+  Future<void> setPassword({required String password}) async {}
   @override
   Future<void> signOut() async {}
   @override
@@ -40,6 +47,13 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
       throw UnimplementedError();
   @override
   Future<EmployeeUser> authenticateWithSso(String companyEmail) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) =>
       throw UnimplementedError();
 }
 

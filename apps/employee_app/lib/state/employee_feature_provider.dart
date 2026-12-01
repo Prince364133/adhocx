@@ -89,6 +89,8 @@ class PickupPointOption {
   final String distance;
   final double x;
   final double y;
+  final double? latitude;
+  final double? longitude;
 
   const PickupPointOption({
     required this.id,
@@ -98,6 +100,8 @@ class PickupPointOption {
     required this.distance,
     required this.x,
     required this.y,
+    this.latitude,
+    this.longitude,
   });
 
   Map<String, dynamic> toJson() => {
@@ -108,6 +112,8 @@ class PickupPointOption {
         'distance': distance,
         'x': x,
         'y': y,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
       };
 
   factory PickupPointOption.fromJson(Map<String, dynamic> json) =>
@@ -119,6 +125,12 @@ class PickupPointOption {
         distance: json['distance']?.toString() ?? '',
         x: (json['x'] is num) ? (json['x'] as num).toDouble() : 0.5,
         y: (json['y'] is num) ? (json['y'] as num).toDouble() : 0.5,
+        latitude: (json['latitude'] is num)
+            ? (json['latitude'] as num).toDouble()
+            : null,
+        longitude: (json['longitude'] is num)
+            ? (json['longitude'] as num).toDouble()
+            : null,
       );
 }
 
@@ -154,6 +166,8 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         distance: '280 m',
         x: 0.30,
         y: 0.38,
+        latitude: 17.391842,
+        longitude: 78.347615,
       ),
       PickupPointOption(
         id: 'mall',
@@ -163,6 +177,8 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         distance: '420 m',
         x: 0.72,
         y: 0.30,
+        latitude: 17.394120,
+        longitude: 78.351480,
       ),
       PickupPointOption(
         id: 'pharmacy',
@@ -172,6 +188,8 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         distance: '610 m',
         x: 0.58,
         y: 0.72,
+        latitude: 17.388950,
+        longitude: 78.349820,
       ),
     ];
     _initialize();
@@ -237,6 +255,15 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         addressRequests;
     final address = summary['registeredAddress']?.toString() ?? '';
     registeredAddress = EmployeeAddress(building: address);
+    notifyListeners();
+  }
+
+  void syncNoShowSnapshotFromServer({
+    required int count,
+    required List<Map<String, dynamic>> history,
+  }) {
+    noShowCount = count;
+    noShowHistory = List<Map<String, dynamic>>.unmodifiable(history);
     notifyListeners();
   }
 
