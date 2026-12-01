@@ -93,6 +93,8 @@ import { CorporateAnalyticsController } from './analytics/corporate-analytics.co
 // ===== WS-C ===== Rider Self-Service API, SOS FSM & Support Tickets
 import { CorporateRiderService } from './rider/corporate-rider.service';
 import { CorporateRiderController } from './rider/corporate-rider.controller';
+import { CorporateManagerRequestsService } from './tenants/corporate-manager-requests.service';
+import { CorporateManagerRequestsController } from './tenants/corporate-manager-requests.controller';
 
 /**
  * Corporate ETS Domain (Bounded Context: Corporate Managed Commute Transportation)
@@ -113,6 +115,7 @@ import { CorporateRiderController } from './rider/corporate-rider.controller';
   providers: [
     DriverEligibilityService,
     CorporateTenantService,
+    CorporateManagerRequestsService,
     CorporateOnboardingService,
     RosterTemplateService,
     RosterIngestionService,
@@ -159,6 +162,7 @@ import { CorporateRiderController } from './rider/corporate-rider.controller';
   ],
   controllers: [
     CorporateTenantController,
+    CorporateManagerRequestsController,
     CorporateRosterController,
     CorporateRoutingController,
     CorporateDispatchController,

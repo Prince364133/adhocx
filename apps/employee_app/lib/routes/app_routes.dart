@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../features/trips/summary/driver_rating_trip.dart';
+import '../state/auth_route_refresh_notifier.dart';
+import '../state/employee_auth_provider.dart';
 
 // Unified Feature-Sliced Screen Architecture
 import '../features/features.dart';
@@ -16,6 +19,7 @@ class AppRoutes {
   static const String otpVerify = '/otp-verify';
   static const String companySso = '/company-sso';
   static const String employeeVerified = '/employee-verified';
+  static const String temporaryPasswordSetup = '/temporary-password-setup';
   static const String permissionLocation = '/permission-location';
   static const String permissionNotification = '/permission-notification';
   static const String onboardingSchedule = '/onboarding/schedule';
@@ -78,8 +82,7 @@ class AppRoutes {
   static const String liveTrackingOverview = '/tracking/overview';
   static const String tripLiveMapFull = '/tracking/map-full';
   static const String pickupPointDetails = '/tracking/pickup-point';
-  static const String pickupPointSelection =
-      '/tracking/pickup-point-selection';
+  static const String pickupPointSelection = '/tracking/pickup-point-selection';
   static const String walkingDirections = '/tracking/walking-directions';
   static const String cabApproaching = '/tracking/cab-approaching';
   static const String cabArrived = '/tracking/cab-arrived';
@@ -139,6 +142,7 @@ class AppRoutes {
   static const String myNoShows = '/no-shows';
   static const String addressRequestStatus = '/profile/address-request';
   static const String addressUpdateForm = '/profile/address-update-form';
+  static const String manualTripRequest = '/requests/manual-trip';
 
   // Route Aliases
   static const String safetyCenterOverview = safetyOverview;
@@ -165,6 +169,21 @@ class AppRoutes {
 
   static final GoRouter router = GoRouter(
     initialLocation: splash,
+    refreshListenable: AuthRouteRefreshNotifier.instance,
+    redirect: (context, state) {
+      final authProvider = context.read<EmployeeAuthProvider>();
+      final mustChangePassword =
+          authProvider.currentUser?.mustChangePassword == true;
+      if (mustChangePassword &&
+          state.matchedLocation != temporaryPasswordSetup) {
+        return temporaryPasswordSetup;
+      }
+      if (!mustChangePassword &&
+          state.matchedLocation == temporaryPasswordSetup) {
+        return authProvider.isAuthenticated ? employeeVerified : mobileNumber;
+      }
+      return null;
+    },
     routes: [
       // Batch 01
       GoRoute(path: splash, builder: (context, state) => const SplashScreen()),
@@ -181,6 +200,9 @@ class AppRoutes {
       GoRoute(
           path: employeeVerified,
           builder: (context, state) => const EmployeeVerificationScreen()),
+      GoRoute(
+          path: temporaryPasswordSetup,
+          builder: (context, state) => const TemporaryPasswordScreen()),
       GoRoute(
           path: permissionLocation,
           builder: (context, state) => const LocationPermissionScreen()),
@@ -373,8 +395,7 @@ class AppRoutes {
           builder: (context, state) => const PickupPointDetailsScreen()),
       GoRoute(
           path: pickupPointSelection,
-          builder: (context, state) =>
-              const PickupPointSelectionScreen()),
+          builder: (context, state) => const PickupPointSelectionScreen()),
       GoRoute(
           path: walkingDirections,
           builder: (context, state) => const WalkingDirectionsScreen()),
@@ -538,6 +559,10 @@ class AppRoutes {
       GoRoute(
         path: addressUpdateForm,
         builder: (context, state) => const AddressUpdateRequestScreen(),
+      ),
+      GoRoute(
+        path: manualTripRequest,
+        builder: (context, state) => const ManualTripRequestScreen(),
       ),
       GoRoute(
           path: settingsOverview,

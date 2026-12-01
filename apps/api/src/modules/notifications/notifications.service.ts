@@ -2622,6 +2622,24 @@ export class NotificationsService implements OnModuleInit {
     return { success: true };
   }
 
+  async sendEmployeeCredentials(email: string, fullName: string, password: string): Promise<boolean> {
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    })[character] ?? character);
+    const html = `
+      <p>Hello ${escapeHtml(fullName)},</p>
+      <p>Your employee account is ready. Sign in to the AdhocX employee app with your email address and this temporary password:</p>
+      <p><strong>${escapeHtml(password)}</strong></p>
+      <p>Please change this password after signing in. Do not share it with anyone.</p>
+    `;
+    const messageId = await this.sendEmail(email, 'Your AdhocX employee account is ready', html);
+    return messageId !== null;
+  }
+
   // ─── Realtime Event Bus (SSE) ───────────────────────────────────────────────
 
   /**

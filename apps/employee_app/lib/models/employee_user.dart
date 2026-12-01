@@ -8,6 +8,7 @@ class EmployeeUser {
   final String email;
   final String phone;
   final bool isTransportEligible;
+  final bool mustChangePassword;
   final String? profilePhotoUrl;
   final DateTime createdAt;
 
@@ -20,6 +21,7 @@ class EmployeeUser {
     required this.email,
     required this.phone,
     required this.isTransportEligible,
+    this.mustChangePassword = false,
     this.profilePhotoUrl,
     required this.createdAt,
   });
@@ -34,6 +36,7 @@ class EmployeeUser {
       email: json['email'] as String? ?? '',
       phone: json['phone'] as String? ?? '',
       isTransportEligible: json['isTransportEligible'] as bool? ?? true,
+      mustChangePassword: json['mustChangePassword'] as bool? ?? false,
       profilePhotoUrl: json['profilePhotoUrl'] as String?,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()
@@ -51,6 +54,7 @@ class EmployeeUser {
       'email': email,
       'phone': phone,
       'isTransportEligible': isTransportEligible,
+      'mustChangePassword': mustChangePassword,
       'profilePhotoUrl': profilePhotoUrl,
       'createdAt': createdAt.toIso8601String(),
     };
@@ -65,6 +69,7 @@ class EmployeeUser {
     String? email,
     String? phone,
     bool? isTransportEligible,
+    bool? mustChangePassword,
     String? profilePhotoUrl,
     DateTime? createdAt,
   }) {
@@ -77,9 +82,9 @@ class EmployeeUser {
       email: email ?? this.email,
       phone: phone ?? this.phone,
       isTransportEligible: isTransportEligible ?? this.isTransportEligible,
+      mustChangePassword: mustChangePassword ?? this.mustChangePassword,
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
       createdAt: createdAt ?? this.createdAt,
     );
   }
 }
-

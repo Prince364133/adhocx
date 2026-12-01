@@ -52,6 +52,8 @@ const CORPORATE_PORTAL_ROLES = [UserRole.ADMIN, UserRole.CORPORATE_ADMIN, UserRo
 
 /** Office scope bound by CorporateAccessGuard (null = all offices / platform admin). */
 const scopeOf = (req: any): string[] | null => req?.corporateOfficeScope ?? null;
+const managerOf = (req: any): string | undefined =>
+  req?.user?.role === UserRole.CORPORATE_MANAGER ? req?.user?.id ?? req?.user?.sub : undefined;
 
 @ApiTags('Corporate ETS - Tenants, Offices & Employees')
 @ApiBearerAuth()
@@ -456,7 +458,7 @@ export class CorporateTenantController {
     @Body() dto: CreateCorporateEmployeeDto,
     @Req() req: any,
   ) {
-    return this.tenantService.createEmployee(tenantId, dto, req.user?.id);
+    return this.tenantService.createEmployee(tenantId, dto, req.user?.id, req.user?.role);
   }
 
   @Get(':id/employees')
@@ -483,6 +485,7 @@ export class CorporateTenantController {
       page: page ? parseInt(page, 10) : undefined,
       limit: limit ? parseInt(limit, 10) : undefined,
       officeScope: scopeOf(req),
+      managerUserId: managerOf(req),
     });
   }
 
@@ -497,7 +500,7 @@ export class CorporateTenantController {
     @Param('employeeId') employeeId: string,
     @Req() req?: any,
   ) {
-    return this.tenantService.getEmployeeById(tenantId, employeeId, scopeOf(req));
+    return this.tenantService.getEmployeeById(tenantId, employeeId, scopeOf(req), managerOf(req));
   }
 
   @Get(':id/employees/:employeeId/requests')
@@ -516,7 +519,26 @@ export class CorporateTenantController {
   ) {
     return this.tenantService.listEmployeeRequests(tenantId, employeeId, scopeOf(req), {
       limit: limit ? parseInt(limit, 10) : undefined,
-    });
+    }, managerOf(req));
+  }
+
+  @Post(':id/employees/:employeeId/password/reset')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:write')
+  @ApiOperation({ summary: 'Generate and email a new temporary password to an employee' })
+  public async resetEmployeePassword(
+    @Param('id') tenantId: string,
+    @Param('employeeId') employeeId: string,
+    @Req() req: any,
+  ) {
+    return this.tenantService.resetEmployeePassword(
+      tenantId,
+      employeeId,
+      req.user?.id,
+      scopeOf(req),
+      managerOf(req),
+    );
   }
 
   @Patch(':id/employees/:employeeId')
@@ -531,7 +553,15 @@ export class CorporateTenantController {
     @Body() dto: UpdateCorporateEmployeeDto,
     @Req() req: any,
   ) {
-    return this.tenantService.updateEmployee(tenantId, employeeId, dto, req.user?.id, scopeOf(req));
+    return this.tenantService.updateEmployee(
+      tenantId,
+      employeeId,
+      dto,
+      req.user?.id,
+      scopeOf(req),
+      managerOf(req),
+      req.user?.role,
+    );
   }
 
   @Delete(':id/employees/:employeeId')
@@ -545,7 +575,7 @@ export class CorporateTenantController {
     @Param('employeeId') employeeId: string,
     @Req() req: any,
   ) {
-    return this.tenantService.deleteEmployee(tenantId, employeeId, req.user?.id, scopeOf(req));
+    return this.tenantService.deleteEmployee(tenantId, employeeId, req.user?.id, scopeOf(req), managerOf(req));
   }
 
   @Post(':id/employees/:employeeId/locations')
@@ -560,6 +590,13 @@ export class CorporateTenantController {
     @Body() dto: CreateEmployeeLocationDto,
     @Req() req: any,
   ) {
-    return this.tenantService.addEmployeeLocation(tenantId, employeeId, dto, req.user?.id, scopeOf(req));
+    return this.tenantService.addEmployeeLocation(
+      tenantId,
+      employeeId,
+      dto,
+      req.user?.id,
+      scopeOf(req),
+      managerOf(req),
+    );
   }
 }

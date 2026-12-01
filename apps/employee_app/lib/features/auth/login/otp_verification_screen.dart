@@ -57,7 +57,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     if (!mounted) return;
 
     if (result == AuthStatus.authenticated) {
-      context.go(AppRoutes.employeeVerified);
+      context.go(authProvider.currentUser?.mustChangePassword == true
+          ? AppRoutes.temporaryPasswordSetup
+          : AppRoutes.employeeVerified);
     } else if (result == AuthStatus.notEligible) {
       context.go(AppRoutes.transportUnavailable);
     } else {

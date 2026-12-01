@@ -138,6 +138,7 @@ model User {
   phone              String?            @unique
   email              String?            @unique
   passwordHash       String?            @map("password_hash")
+  mustChangePassword Boolean            @default(false) @map("must_change_password")
   fullName           String?            @map("full_name")
   role               UserRole           @default(DRIVER)
   status             UserStatus         @default(ACTIVE)
@@ -164,6 +165,10 @@ model User {
   notificationPreference NotificationPreference?
   corporateTenant        CorporateTenant?        @relation(fields: [corporateTenantId], references: [id], onDelete: SetNull)
   corporateEmployee      CorporateEmployee?
+  managedCorporateEmployees CorporateEmployee[]   @relation("CorporateEmployeeManager")
+  submittedManagerRequests CorporateManagerRequest[] @relation("CorporateManagerRequestSubmitter")
+  reviewedManagerRequests CorporateManagerRequest[] @relation("CorporateManagerRequestReviewer")
+  managedShiftTemplates CorporateShiftTemplate[] @relation("CorporateShiftTemplateManager")
   corporateTicketMessages CorporateTicketMessage[]
 
   @@index([corporateTenantId])
@@ -1148,6 +1153,19 @@ enum CorporateStopStatus {
   CANCELLED
 }
 
+enum CorporateManagerRequestType {
+  ID_UNBLOCK
+  ADDRESS_CHANGE
+  MANUAL_TRIP
+}
+
+enum CorporateManagerRequestStatus {
+  PENDING
+  PROCESSING
+  APPROVED
+  REJECTED
+}
+
 enum CorporateInvoiceStatus {
   DRAFT
   ISSUED
@@ -1190,6 +1208,7 @@ model CorporateTenant {
 
   offices           CorporateOffice[]
   employees         CorporateEmployee[]
+  managerRequests   CorporateManagerRequest[]
   rosters           CorporateRoster[]
   transportRequests CorporateTransportRequest[]
   routes            CorporateRoute[]
@@ -1239,7 +1258,6 @@ model CorporateOffice {
   rosters        CorporateRoster[]
   routes         CorporateRoute[]
   // WS-F back-relations
-  shiftTemplates CorporateShiftTemplate[]
   holidays       CorporateHoliday[]
   departments    CorporateDepartment[]
   transportZones CorporateTransportZone[]
@@ -1267,10 +1285,14 @@ model CorporateEmployee {
   isActive     Boolean         @default(true) @map("is_active")
   /// Login account of this employee (EMPLOYEE role). Null until the employee is onboarded to the rider app.
   userId       String?         @unique @map("user_id") @db.Uuid
+  /// Corporate manager responsible for this employee. Null means not yet assigned.
+  managerUserId String?        @map("manager_user_id") @db.Uuid
+  accessBlockedByNoShows Boolean @default(false) @map("access_blocked_by_no_shows")
   createdAt    DateTime        @default(now()) @map("created_at")
   updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at")
 
   user              User?                       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  manager           User?                       @relation("CorporateEmployeeManager", fields: [managerUserId], references: [id], onDelete: SetNull)
   tenant            CorporateTenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   office            CorporateOffice             @relation(fields: [officeId], references: [id])
   locations         CorporateEmployeeLocation[]
@@ -1282,9 +1304,11 @@ model CorporateEmployee {
   departmentRef     CorporateDepartment?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   costCenterRef     CorporateCostCenter?        @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
   rosterEntries     CorporateRosterEntry[]
+  managerRequests   CorporateManagerRequest[]
 
   @@unique([tenantId, employeeCode])
   @@index([tenantId])
+  @@index([managerUserId])
   @@index([tenantId, phoneNumber])
   @@index([tenantId, isActive])
   @@index([officeId])
@@ -1308,6 +1332,35 @@ model CorporateEmployeeLocation {
   @@index([employeeId])
   @@index([h3Res8Index])
   @@map("corporate_employee_locations")
+}
+
+model CorporateManagerRequest {
+  id              String                         @id @default(uuid()) @db.Uuid
+  tenantId        String                         @map("tenant_id") @db.Uuid
+  employeeId      String                         @map("employee_id") @db.Uuid
+  type            CorporateManagerRequestType
+  status          CorporateManagerRequestStatus  @default(PENDING)
+  requestedAddress String?                       @map("requested_address")
+  pickupAddress   String?                        @map("pickup_address")
+  dropoffAddress  String?                        @map("dropoff_address")
+  scheduledDate   DateTime?                      @map("scheduled_date") @db.Date
+  scheduledTime   String?                        @map("scheduled_time") @db.VarChar(5)
+  reason          String?
+  submittedById   String                         @map("submitted_by_id") @db.Uuid
+  reviewedById    String?                        @map("reviewed_by_id") @db.Uuid
+  reviewedAt      DateTime?                      @map("reviewed_at")
+  reviewNotes     String?                        @map("review_notes")
+  createdAt       DateTime                       @default(now()) @map("created_at")
+  updatedAt       DateTime                       @updatedAt @map("updated_at")
+
+  tenant      CorporateTenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee    CorporateEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  submittedBy User              @relation("CorporateManagerRequestSubmitter", fields: [submittedById], references: [id], onDelete: Cascade)
+  reviewedBy  User?             @relation("CorporateManagerRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status, type, createdAt])
+  @@index([employeeId, type, status])
+  @@map("corporate_manager_requests")
 }
 
 model CorporateRoster {
@@ -2175,23 +2228,26 @@ model CorporateTenantPolicy {
 model CorporateShiftTemplate {
   id          String   @id @default(uuid()) @db.Uuid
   tenantId    String   @map("tenant_id") @db.Uuid
-  officeId    String   @map("office_id") @db.Uuid
+  managerUserId String? @map("manager_user_id") @db.Uuid
   name        String   @db.VarChar(64)
   loginTime   String   @map("login_time") @db.VarChar(5)
   logoutTime  String   @map("logout_time") @db.VarChar(5)
   /// ISO weekdays the shift runs on (1 = Monday ... 7 = Sunday).
   weekdays    Int[]
+  /// Employee records assigned to this recurring shift.
+  employeeIds String[] @default([]) @map("employee_ids") @db.Uuid
   /// Logout falls on the next IST calendar day (e.g. login 20:00, logout 02:00).
   isOvernight Boolean  @default(false) @map("is_overnight")
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 
-  tenant CorporateTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  office CorporateOffice @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  tenant  CorporateTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  manager User?           @relation("CorporateShiftTemplateManager", fields: [managerUserId], references: [id], onDelete: SetNull)
 
-  @@unique([tenantId, officeId, name])
-  @@index([tenantId, officeId])
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@index([managerUserId])
   @@map("corporate_shift_templates")
 }
 

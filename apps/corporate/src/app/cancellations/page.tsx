@@ -46,16 +46,6 @@ function getWeekStartDateKey(dateKey: string): string {
   return shiftDateKey(dateKey, -((day + 6) % 7));
 }
 
-function getMetricForPreset(
-  preset: CancellationDatePreset,
-): CancellationMetric | null {
-  if (preset === "all") return "all";
-  if (preset === "today") return "today";
-  if (preset === "week") return "week";
-  if (preset === "month") return "month";
-  return null;
-}
-
 function isWithinPreset(
   dateValue: string,
   preset: CancellationDatePreset,
@@ -181,35 +171,47 @@ export default function CancellationRequestsPage() {
   }, [loadCancellations, sessionStatus]);
 
   const today = getIndiaDateKey(new Date());
-  const counts = useMemo(
-    () => ({
-      all: records.length,
-      today: records.filter((record) =>
-        isWithinPreset(record.updatedAt, "today", "", today),
-      ).length,
-      week: records.filter((record) =>
-        isWithinPreset(record.updatedAt, "week", "", today),
-      ).length,
-      month: records.filter((record) =>
-        isWithinPreset(record.updatedAt, "month", "", today),
-      ).length,
-    }),
-    [records, today],
-  );
-  const absentTodayCount = useMemo(
-    () =>
-      noShowRoutes.reduce((count, routeItem) => {
-        if (!isWithinPreset(routeItem.shiftDate, "today", "", today)) {
-          return count;
-        }
-        return (
-          count +
-          (routeItem.stops ?? []).filter((stop) => stop.status === "NO_SHOW")
-            .length
-        );
-      }, 0),
-    [noShowRoutes, today],
-  );
+  const counts = useMemo(() => {
+    const employeeIds = new Set<string>();
+    let noShowCount = 0;
+
+    records.forEach((record) => {
+      const employee = record.employee;
+      const key = employee?.id
+        ? `id:${employee.id}`
+        : employee?.employeeCode
+          ? `code:${employee.employeeCode}`
+          : employee?.fullName
+            ? `name:${employee.fullName.trim().toLocaleLowerCase()}`
+            : null;
+      if (key) employeeIds.add(key);
+    });
+
+    noShowRoutes.forEach((routeItem) => {
+      (routeItem.stops ?? [])
+        .filter((stop) => stop.status === "NO_SHOW")
+        .forEach((stop) => {
+          noShowCount += 1;
+          const employee = stop.employee;
+          const key = employee?.id
+            ? `id:${employee.id}`
+            : employee?.employeeCode
+              ? `code:${employee.employeeCode}`
+              : stop.employeePhone
+                ? `phone:${stop.employeePhone}`
+                : employee?.fullName || stop.employeeName
+                  ? `name:${(employee?.fullName ?? stop.employeeName ?? "").trim().toLocaleLowerCase()}`
+                  : null;
+          if (key) employeeIds.add(key);
+        });
+    });
+
+    return {
+      cancellations: records.length,
+      noShow: routeError ? null : noShowCount,
+      employees: routeError ? null : employeeIds.size,
+    };
+  }, [records, noShowRoutes, routeError]);
 
   const routeOptions = useMemo(
     () =>
@@ -229,7 +231,7 @@ export default function CancellationRequestsPage() {
                 .filter((stop) => stop.status === "NO_SHOW")
                 .map((stop) => {
                   const entry: CancellationTableEntry = {
-                    kind: "absent",
+                    kind: "noShow",
                     route,
                     stop,
                   };
@@ -258,7 +260,7 @@ export default function CancellationRequestsPage() {
   const filteredRecords = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     const entries: CancellationTableEntry[] = [
-      ...(employeeStatus === "absent"
+      ...(employeeStatus === "noShow"
         ? []
         : records.map((record) => ({ kind: "cancelled" as const, record }))),
       ...(employeeStatus === "cancelled"
@@ -267,7 +269,7 @@ export default function CancellationRequestsPage() {
             (routeItem.stops ?? [])
               .filter((stop) => stop.status === "NO_SHOW")
               .map((stop) => ({
-                kind: "absent" as const,
+                kind: "noShow" as const,
                 route: routeItem,
                 stop,
               })),
@@ -326,9 +328,13 @@ export default function CancellationRequestsPage() {
   ]);
 
   const selectMetric = (metric: CancellationMetric) => {
-    const preset: CancellationDatePreset = metric === "all" ? "all" : metric;
-    setDatePreset(preset);
-    setCustomDate("");
+    setEmployeeStatus(
+      metric === "cancellations"
+        ? "cancelled"
+        : metric === "noShow"
+          ? "noShow"
+          : "all",
+    );
   };
 
   const resetFilters = () => {
@@ -340,10 +346,15 @@ export default function CancellationRequestsPage() {
     setRoute("");
   };
 
-  const activeMetric = getMetricForPreset(datePreset);
+  const activeMetric: CancellationMetric =
+    employeeStatus === "cancelled"
+      ? "cancellations"
+      : employeeStatus === "noShow"
+        ? "noShow"
+        : "employees";
   const emptyMessage =
-    employeeStatus === "absent"
-      ? "No employees marked absent were found for the selected filters."
+    employeeStatus === "noShow"
+      ? "No employees recorded as no-show were found for the selected filters."
       : employeeStatus === "cancelled"
       ? "No cancelled requests were found for the selected filters."
         : datePreset === "custom"
@@ -388,7 +399,7 @@ export default function CancellationRequestsPage() {
                 lineHeight: 1.2,
               }}
             >
-              Cancellation Requests
+              Cancellations & No Show
             </h1>
           </div>
           <p
@@ -398,59 +409,10 @@ export default function CancellationRequestsPage() {
               color: "var(--text-secondary)",
             }}
           >
-            View cancelled bookings and employees marked absent.
+            Review employees who cancelled trips and employees recorded as no-show.
           </p>
         </div>
       </header>
-
-      <section
-        role="note"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          padding: "14px 16px",
-          border: "1px solid var(--border-subtle)",
-          borderLeft: "3px solid var(--brand-primary)",
-          borderRadius: "var(--radius-lg)",
-          backgroundColor: "var(--bg-surface)",
-          boxShadow: "var(--shadow-xs)",
-        }}
-      >
-        <span
-          aria-hidden="true"
-          style={{
-            width: 34,
-            height: 34,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-            borderRadius: "var(--radius-md)",
-            backgroundColor: "var(--brand-primary-subtle)",
-            color: "var(--brand-primary)",
-          }}
-        >
-          <Info size={17} />
-        </span>
-        <div>
-          <h2
-            style={{
-              marginBottom: 2,
-              color: "var(--text-primary)",
-              fontSize: 13,
-              fontWeight: 700,
-            }}
-          >
-            Cancellation timing
-          </h2>
-          <p style={{ color: "var(--text-secondary)", fontSize: 12 }}>
-            Cancellation eligibility is validated by the Corporate API. Date
-            filters use the last-updated time for cancellations and the
-            scheduled route date for absences.
-          </p>
-        </div>
-      </section>
 
       {routeError !== null && !error && (
         <section
@@ -474,7 +436,7 @@ export default function CancellationRequestsPage() {
             style={{ flexShrink: 0, marginTop: 1 }}
           />
           <p>
-            Absence records could not be loaded: {routeError}.
+            No-show records could not be loaded: {routeError}.
             {" "}Cancelled requests are still available.
           </p>
         </section>
@@ -486,7 +448,6 @@ export default function CancellationRequestsPage() {
         <>
           <CancellationSummaryCards
             counts={counts}
-            absentTodayCount={routeError ? null : absentTodayCount}
             activeMetric={activeMetric}
             loading={loading}
             onSelect={selectMetric}

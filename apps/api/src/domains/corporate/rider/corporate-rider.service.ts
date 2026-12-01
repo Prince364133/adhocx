@@ -74,11 +74,23 @@ export class CorporateRiderService {
   /**
    * Helper: Resolves an employee record by authenticated userId (or direct employeeId).
    */
-  async resolveEmployee(userOrEmployeeId: string): Promise<any> {
+  async resolveEmployee(
+    userOrEmployeeId: string,
+    allowNoShowBlocked = false,
+  ): Promise<any> {
     const employee = await this.db.corporateEmployee.findFirst({
       where: {
-        OR: [{ userId: userOrEmployeeId }, { id: userOrEmployeeId }],
-        isActive: true,
+        OR: allowNoShowBlocked
+          ? [
+              { userId: userOrEmployeeId, isActive: true },
+              { id: userOrEmployeeId, isActive: true },
+              { userId: userOrEmployeeId, accessBlockedByNoShows: true },
+              { id: userOrEmployeeId, accessBlockedByNoShows: true },
+            ]
+          : [
+              { userId: userOrEmployeeId, isActive: true },
+              { id: userOrEmployeeId, isActive: true },
+            ],
         tenant: { status: 'ACTIVE' },
       },
       include: {
@@ -100,7 +112,7 @@ export class CorporateRiderService {
    * Fetches the commuter's profile, company info, assigned office, and default pickup location.
    */
   async getRiderProfile(userId: string): Promise<RiderProfileResponse> {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
     const loc = emp.locations && emp.locations.length > 0 ? emp.locations[0] : null;
 
     return {
@@ -140,7 +152,7 @@ export class CorporateRiderService {
    * Aggregates upcoming scheduled shift rides with pickup & drop times and 9-hour modification lock status.
    */
   async getRiderSchedule(userId: string, startDate?: string, endDate?: string): Promise<RiderScheduleResponse> {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
 
     const now = new Date();
     const istNow = new Date(now.getTime() + 330 * 60_000);
@@ -288,7 +300,7 @@ export class CorporateRiderService {
     offset: number = 0,
     options: RiderTripsOptions = {},
   ): Promise<RiderTripSummary[]> {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
 
     const stops: any[] = await (this.db.corporateRouteStop as any).findMany({
       where: {
@@ -374,7 +386,7 @@ export class CorporateRiderService {
    * Next active or upcoming trip card for the commuter home screen (EMP-02-01, EMP-02-02).
    */
   async getRiderNextTrip(userId: string): Promise<RiderNextTripResponse> {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
 
     const stop: any = await this.db.corporateRouteStop.findFirst({
       where: {
@@ -803,7 +815,7 @@ export class CorporateRiderService {
    * Submits a commuter support ticket with SLA auto-calculation.
    */
   async createSupportTicket(userId: string, dto: CreateSupportTicketDto): Promise<SupportTicketResponse> {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
     return this.tickets.createTicket(emp, dto, { userId, role: 'EMPLOYEE' });
   }
 
@@ -812,7 +824,7 @@ export class CorporateRiderService {
    * Lists commuter's active and resolved support tickets.
    */
   async getRiderSupportTickets(userId: string): Promise<SupportTicketResponse[]> {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
     return this.tickets.listEmployeeTickets(emp.id);
   }
 
@@ -928,7 +940,7 @@ export class CorporateRiderService {
    * Commuter push/in-app notification stream backed by persisted Notification rows.
    */
   async getRiderNotifications(userId: string): Promise<RiderNotificationItem[]> {
-    await this.resolveEmployee(userId);
+    await this.resolveEmployee(userId, true);
 
     const rows = await this.db.notification.findMany({
       where: { userId },

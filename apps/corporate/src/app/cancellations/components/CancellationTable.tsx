@@ -13,7 +13,7 @@ import type {
 
 export type CancellationTableEntry =
   | { kind: "cancelled"; record: BookingRequestItem }
-  | { kind: "absent"; route: RouteListItem; stop: RouteStop };
+  | { kind: "noShow"; route: RouteListItem; stop: RouteStop };
 
 export function getEntryLocations(
   entry: CancellationTableEntry,
@@ -49,7 +49,7 @@ const columns = [
   "Shift Time",
   "Direction",
   "Last Updated",
-  "Employee Status",
+  "Trip Outcome",
 ];
 
 function formatIndiaDate(date: string): string {
@@ -155,7 +155,7 @@ export function CancellationTable({
             Employee trip history
           </h2>
           <p style={{ marginTop: 3, fontSize: 12, color: "var(--text-muted)" }}>
-            Cancelled requests and employees marked absent
+            Employees who cancelled trips and employees recorded as no-show
           </p>
         </div>
         <span
@@ -267,7 +267,7 @@ export function CancellationTable({
                     key={
                       entry.kind === "cancelled"
                         ? `cancelled-${entry.record.id}`
-                        : `absent-${entry.route.id}-${entry.stop.id}`
+                        : `no-show-${entry.route.id}-${entry.stop.id}`
                     }
                     style={{
                       borderBottom: "1px solid var(--border-subtle)",
@@ -389,7 +389,7 @@ export function CancellationTable({
                         }}
                       >
                         {isCancellation && <XCircle size={13} />}
-                        {isCancellation ? "Cancelled" : "Absent"}
+                        {isCancellation ? "Cancelled" : "No-show"}
                       </span>
                     </td>
                   </tr>

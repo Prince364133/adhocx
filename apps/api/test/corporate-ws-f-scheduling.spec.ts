@@ -171,16 +171,16 @@ describe('WS-F overnight shifts and shift templates', () => {
     const db = new FakeDb();
     seedTenant(db);
     const svc = new CorporateShiftTemplateService(db as any, fakeAudit() as any);
-    const night = await svc.createShiftTemplate(TENANT, { officeId: OFFICE.id, name: 'Night', loginTime: '20:00', logoutTime: '02:00' });
+    const night = await svc.createShiftTemplate(TENANT, { name: 'Night', loginTime: '20:00', logoutTime: '02:00' });
     expect(night.isOvernight).toBe(true);
     expect(night.weekdays).toEqual([1, 2, 3, 4, 5]);
     await expect(
-      svc.createShiftTemplate(TENANT, { officeId: OFFICE.id, name: 'Bad', loginTime: '09:00', logoutTime: '18:00', isOvernight: true }),
+      svc.createShiftTemplate(TENANT, { name: 'Bad', loginTime: '09:00', logoutTime: '18:00', isOvernight: true }),
     ).rejects.toThrow(BadRequestException);
     await expect(
-      svc.createShiftTemplate(TENANT, { officeId: OFFICE.id, name: 'Bad2', loginTime: '09:00', logoutTime: '18:00', weekdays: [0] }),
+      svc.createShiftTemplate(TENANT, { name: 'Bad2', loginTime: '09:00', logoutTime: '18:00', weekdays: [0] }),
     ).rejects.toThrow(BadRequestException);
-    await expect(svc.createShiftTemplate(TENANT, { officeId: OFFICE.id, name: 'Night', loginTime: '21:00', logoutTime: '03:00' })).rejects.toThrow(ConflictException);
+    await expect(svc.createShiftTemplate(TENANT, { name: 'Night', loginTime: '21:00', logoutTime: '03:00' })).rejects.toThrow(ConflictException);
   });
 });
 

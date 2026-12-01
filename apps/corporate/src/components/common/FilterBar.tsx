@@ -14,6 +14,7 @@ export interface FilterBarShiftOption {
 export interface FilterBarProps {
   showOffices?: boolean;
   showDateRange?: boolean;
+  showRefresh?: boolean;
   dateRangeLabel?: string;
   showShifts?: boolean;
   shifts?: FilterBarShiftOption[];
@@ -43,6 +44,7 @@ function formatCurrentWeekRange(): string {
 export const FilterBar: React.FC<FilterBarProps> = ({
   showOffices = true,
   showDateRange = true,
+  showRefresh = true,
   dateRangeLabel,
   showShifts = false,
   shifts,
@@ -301,29 +303,30 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </div>
       )}
 
-      {/* Refresh Button */}
-      <button
-        type="button"
-        onClick={handleRefresh}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          backgroundColor: 'var(--brand-action)',
-          color: '#FFFFFF',
-          border: 'none',
-          borderRadius: 'var(--radius-md, 6px)',
-          padding: '7px 14px',
-          fontSize: '12px',
-          fontWeight: 600,
-          cursor: 'pointer',
-          boxShadow: '0 1px 2px rgba(var(--brand-primary-rgb), 0.2)',
-          transition: 'background-color 0.15s ease',
-        }}
-      >
-        <RefreshCw size={12} className={isRefreshing ? 'spin' : ''} />
-        <span>Refresh</span>
-      </button>
+      {showRefresh && (
+        <button
+          type="button"
+          onClick={handleRefresh}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            backgroundColor: 'var(--brand-action)',
+            color: '#FFFFFF',
+            border: 'none',
+            borderRadius: 'var(--radius-md, 6px)',
+            padding: '7px 14px',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            boxShadow: '0 1px 2px rgba(var(--brand-primary-rgb), 0.2)',
+            transition: 'background-color 0.15s ease',
+          }}
+        >
+          <RefreshCw size={12} className={isRefreshing ? 'spin' : ''} />
+          <span>Refresh</span>
+        </button>
+      )}
     </div>
   );
 };

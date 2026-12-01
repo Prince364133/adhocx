@@ -4,6 +4,7 @@ import '../models/auth_state.dart';
 import '../models/employee_user.dart';
 import '../repositories/employee_auth_repository.dart';
 import '../repositories/http_employee_auth_repository.dart';
+import 'auth_route_refresh_notifier.dart';
 
 class EmployeeAuthProvider extends ChangeNotifier {
   final EmployeeAuthRepository _repository;
@@ -44,6 +45,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
     } catch (_) {
     } finally {
       _sessionChecked = true;
+      _notifyAuthRouteChange();
       notifyListeners();
     }
   }
@@ -53,6 +55,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
       status: AuthStatus.authenticated,
       user: user,
     );
+    _notifyAuthRouteChange();
     notifyListeners();
   }
 
@@ -70,7 +73,8 @@ class EmployeeAuthProvider extends ChangeNotifier {
     if (_state.errorMessage != null || _state.status == AuthStatus.invalidOtp) {
       _state = _state.copyWith(
         errorMessage: null,
-        status: _state.user != null ? AuthStatus.authenticated : AuthStatus.otpSent,
+        status:
+            _state.user != null ? AuthStatus.authenticated : AuthStatus.otpSent,
       );
       notifyListeners();
     }
@@ -105,6 +109,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
         user: user,
         errorMessage: null,
       );
+      _notifyAuthRouteChange();
       notifyListeners();
       return AuthStatus.authenticated;
     } catch (e) {
@@ -114,6 +119,14 @@ class EmployeeAuthProvider extends ChangeNotifier {
       );
       notifyListeners();
       return AuthStatus.error;
+    }
+  }
+
+  Future<void> changePassword({required String password}) async {
+    await _repository.changePassword(password: password);
+    final user = _state.user;
+    if (user != null) {
+      updateCurrentUser(user.copyWith(mustChangePassword: false));
     }
   }
 
@@ -164,6 +177,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
         user: user,
         errorMessage: null,
       );
+      _notifyAuthRouteChange();
       notifyListeners();
       return AuthStatus.authenticated;
     } on InvalidOtpException catch (e) {
@@ -213,6 +227,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
         user: user,
         errorMessage: null,
       );
+      _notifyAuthRouteChange();
       notifyListeners();
       return AuthStatus.authenticated;
     } on TransportIneligibleException catch (e) {
@@ -256,6 +271,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
     _countdownTimer?.cancel();
     await _repository.signOut();
     _state = const AuthState();
+    _notifyAuthRouteChange();
     notifyListeners();
   }
 
@@ -263,7 +279,12 @@ class EmployeeAuthProvider extends ChangeNotifier {
     _countdownTimer?.cancel();
     await _repository.deleteAccount();
     _state = const AuthState();
+    _notifyAuthRouteChange();
     notifyListeners();
+  }
+
+  void _notifyAuthRouteChange() {
+    AuthRouteRefreshNotifier.instance.refresh();
   }
 
   @override

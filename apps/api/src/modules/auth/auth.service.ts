@@ -1150,7 +1150,7 @@ export class AuthService implements OnModuleInit {
     try {
       updatedUser = await this.db.user.update({
         where: { id: userId },
-        data: { passwordHash },
+        data: { passwordHash, mustChangePassword: false },
         include: { vendor: true, driver: true },
       });
       this.logger.log(`🔒 Password set and persisted successfully for user ${userId}`);
@@ -1241,7 +1241,7 @@ export class AuthService implements OnModuleInit {
 
       await this.db.user.update({
         where: { id: user.id },
-        data: { passwordHash },
+        data: { passwordHash, mustChangePassword: false },
       });
 
       await this.invalidateOtps(value);
@@ -1399,6 +1399,7 @@ export class AuthService implements OnModuleInit {
         fullName: user.fullName || user.driver?.fullName || user.vendor?.fullName || undefined,
         isApproved,
         hasPassword,
+        mustChangePassword: user.mustChangePassword ?? false,
         isOnboarded,
         corporateTenantId: corporateClaims.corporateTenantId || user?.corporateTenantId || undefined,
         corporateRole: corporateClaims.corporateRole || user?.corporateRole || undefined,
@@ -1732,6 +1733,7 @@ export class AuthService implements OnModuleInit {
         photoUrl: profilePhoto,
         isApproved,
         hasPassword,
+        mustChangePassword: user?.mustChangePassword ?? false,
         isOnboarded,
         corporateTenantId: corporateClaims.corporateTenantId || user?.corporateTenantId || undefined,
         corporateRole: corporateClaims.corporateRole || user?.corporateRole || undefined,
@@ -1863,6 +1865,7 @@ export class AuthService implements OnModuleInit {
       photoUrl: effectivePhoto,
       status: user.status,
       hasPassword,
+      mustChangePassword: user.mustChangePassword ?? false,
       isOnboarded,
       corporateTenantId: corporateClaims.corporateTenantId || user.corporateTenantId || undefined,
       corporateRole: corporateClaims.corporateRole || user.corporateRole || undefined,

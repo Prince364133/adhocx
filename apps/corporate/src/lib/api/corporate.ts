@@ -17,6 +17,7 @@ import type {
   AuthResponse,
   BookingQueueResponse,
   CorporateRateCard,
+  CorporateManagerRequest,
   CorporateUser,
   CreditNote,
   Dashboard,
@@ -44,6 +45,7 @@ import type {
   RouteTimeline,
   RouteTracking,
   ShiftTemplate,
+  ShiftAssignmentImportResult,
   SosAlert,
   SafetyIncident,
   SupportTicket,
@@ -229,12 +231,14 @@ export const analyticsApi = {
 };
 
 export interface EmployeeInput {
-  officeId: string;
+  officeId?: string;
   employeeCode: string;
   fullName: string;
   email: string;
   phoneNumber: string;
-  gender: 'MALE' | 'FEMALE' | 'OTHER';
+  temporaryPassword?: string;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER';
+  managerUserId?: string;
   department?: string;
   costCenter?: string;
   homeAddress: string;
@@ -249,6 +253,7 @@ export type EmployeeUpdate = Partial<
     costCenter: string;
     homeAddress: string;
     landmark?: string;
+    managerUserId: string | null;
   }
 >;
 
@@ -274,11 +279,16 @@ export const employeeApi = {
   get: (tenantId: string, employeeId: string) => apiRequest<Employee>(`/corporate/tenants/${tenantId}/employees/${employeeId}`),
   requests: (tenantId: string, employeeId: string, limit = 30) => apiRequest<EmployeeRequestsResponse>(`/corporate/tenants/${tenantId}/employees/${employeeId}/requests${qs({ limit })}`),
   create: (tenantId: string, body: EmployeeInput) =>
-    apiRequest<Employee>(`/corporate/tenants/${tenantId}/employees`, {
+    apiRequest<Employee & { credentialsEmailStatus: 'SENT' | 'DELIVERY_FAILED' | 'EXISTING_ACCOUNT' | 'UNAVAILABLE' }>(`/corporate/tenants/${tenantId}/employees`, {
       method: 'POST',
       body,
     }),
   update: (tenantId: string, employeeId: string, body: EmployeeUpdate) => apiRequest<Employee>(`/corporate/tenants/${tenantId}/employees/${employeeId}`, { method: 'PATCH', body }),
+  resetPassword: (tenantId: string, employeeId: string) =>
+    apiRequest<{ success: boolean; emailSent: boolean }>(`/corporate/tenants/${tenantId}/employees/${employeeId}/password/reset`, {
+      method: 'POST',
+      body: {},
+    }),
   delete: (tenantId: string, employeeId: string) =>
     apiRequest<DeleteEmployeeResult>(`/corporate/tenants/${tenantId}/employees/${employeeId}`, {
       method: 'DELETE',
@@ -301,6 +311,16 @@ export const employeeApi = {
 };
 
 export const employeesApi = employeeApi;
+
+export const managerRequestsApi = {
+  list: (tenantId: string, status?: string) =>
+    apiRequest<CorporateManagerRequest[]>(`/corporate/tenants/${tenantId}/manager-requests${qs({ status })}`),
+  review: (tenantId: string, requestId: string, body: { decision: 'APPROVE' | 'REJECT'; notes?: string }) =>
+    apiRequest<CorporateManagerRequest>(`/corporate/tenants/${tenantId}/manager-requests/${requestId}/review`, {
+      method: 'POST',
+      body,
+    }),
+};
 
 export const rosterApi = {
   downloadTemplate: () => apiDownload('/corporate/rosters/template', 'AdhocX_Corporate_Roster_Template.xlsx'),
@@ -339,21 +359,46 @@ export const rosterApi = {
 };
 
 export const schedulingApi = {
-  shiftTemplates: (tenantId: string, officeId?: string) => apiRequest<ShiftTemplate[]>(`/corporate/scheduling/shift-templates${qs({ tenantId, officeId })}`),
+  shiftTemplates: (tenantId: string) => apiRequest<ShiftTemplate[]>(`/corporate/scheduling/shift-templates${qs({ tenantId })}`),
   createShiftTemplate: (
     tenantId: string,
     body: {
-      officeId: string;
       name: string;
       loginTime: string;
       logoutTime: string;
       weekdays: number[];
+      employeeIds?: string[];
     },
   ) =>
     apiRequest<ShiftTemplate>('/corporate/scheduling/shift-templates', {
       method: 'POST',
       body: { ...body, tenantId },
     }),
+  updateShiftTemplate: (
+    tenantId: string,
+    shiftId: string,
+    body: {
+      name?: string;
+      loginTime?: string;
+      logoutTime?: string;
+      weekdays?: number[];
+      employeeIds?: string[];
+      isActive?: boolean;
+    },
+  ) =>
+    apiRequest<ShiftTemplate>(`/corporate/scheduling/shift-templates/${shiftId}`, {
+      method: 'PATCH',
+      body: { ...body, tenantId },
+    }),
+  importShiftEmployees: (tenantId: string, shiftId: string, file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('tenantId', tenantId);
+    return apiRequest<ShiftAssignmentImportResult>(
+      `/corporate/scheduling/shift-templates/${shiftId}/import${qs({ tenantId })}`,
+      { method: 'POST', formData },
+    );
+  },
   holidays: (tenantId: string, from?: string, to?: string) => apiRequest<Holiday[]>(`/corporate/scheduling/holidays${qs({ tenantId, from, to })}`),
   createHoliday: (tenantId: string, body: { officeId?: string | null; holidayDate: string; name: string }) =>
     apiRequest<Holiday>('/corporate/scheduling/holidays', {
@@ -555,7 +600,7 @@ export const supportApi = {
   },
   listMessages: (ticketId: string) =>
     apiRequest<CorporateTicketMessage[]>(`/corporate/support/tickets/${ticketId}/messages`),
-  sendMessage: (ticketId: string, body: { message: string }) =>
+  sendMessage: (ticketId: string, body: { message: string; isInternal?: boolean }) =>
     apiRequest<CorporateTicketMessage>(`/corporate/support/tickets/${ticketId}/messages`, {
       method: 'POST',
       body,
@@ -564,6 +609,16 @@ export const supportApi = {
     apiRequest<SupportTicket>(`/corporate/support/tickets/${ticketId}/reopen`, {
       method: 'POST',
       body: body || {},
+    }),
+  assign: (ticketId: string, body: { assignedToUserId: string | null; notes?: string }) =>
+    apiRequest<SupportTicket>(`/corporate/support/tickets/${ticketId}/assign`, {
+      method: 'PATCH',
+      body,
+    }),
+  changePriority: (ticketId: string, priority: string) =>
+    apiRequest<SupportTicket>(`/corporate/support/tickets/${ticketId}/priority`, {
+      method: 'PATCH',
+      body: { priority },
     }),
   updateStatus: (ticketId: string, status: string, notes?: string) =>
     apiRequest<SupportTicket>(`/corporate/support/tickets/${ticketId}/status`, {

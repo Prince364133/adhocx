@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../repositories/http_employee_rider_repository.dart';
 import '../../../shared/components/components.dart';
 import '../../../state/employee_feature_provider.dart';
 import '../../../theme/app_colors.dart';
@@ -29,6 +30,10 @@ class _AddressUpdateRequestScreenState
   late final TextEditingController _pin;
   late final TextEditingController _details;
   late final TextEditingController _reason;
+  Map<String, dynamic> _summary = const {};
+  Object? _loadError;
+  bool _loadingSummary = true;
+  bool _requesting = false;
 
   @override
   void initState() {
@@ -50,16 +55,8 @@ class _AddressUpdateRequestScreenState
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
-    final address = context.read<EmployeeFeatureProvider>().registeredAddress;
-    _house.text = address.houseNumber;
-    _building.text = address.building;
-    _locality.text = address.locality;
-    _landmark.text = address.landmark;
-    _city.text = address.city;
-    _state.text = address.state;
-    _pin.text = address.pinCode;
-    _details.text = address.additionalDetails;
     _initialized = true;
+    _refreshSummary();
   }
 
   @override
@@ -87,14 +84,52 @@ class _AddressUpdateRequestScreenState
         additionalDetails: _details.text.trim(),
       );
 
-  Future<void> _submit(EmployeeFeatureProvider features) async {
+  Future<void> _refreshSummary() async {
+    setState(() {
+      _loadingSummary = true;
+      _loadError = null;
+    });
+    try {
+      final summary = await context
+          .read<HttpEmployeeRiderRepository>()
+          .getManagerRequestSummary();
+      if (!mounted) return;
+      setState(() {
+        _summary = summary;
+        _loadingSummary = false;
+      });
+      context
+          .read<EmployeeFeatureProvider>()
+          .updateManagerRequestSummary(summary);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error;
+        _loadingSummary = false;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    await features.submitAddressRequest(
-      proposedAddress: _proposedAddress,
-      reason: _reason.text.trim(),
-    );
-    if (!mounted) return;
-    Navigator.of(context).pop();
+    setState(() => _requesting = true);
+    try {
+      await context.read<HttpEmployeeRiderRepository>().requestAddressChange(
+            requestedAddress: _proposedAddress.fullAddress,
+            reason: _reason.text.trim(),
+          );
+      await _refreshSummary();
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _requesting = false);
+    }
   }
 
   Widget _field(
@@ -120,11 +155,13 @@ class _AddressUpdateRequestScreenState
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    final features = context.watch<EmployeeFeatureProvider>();
-    final hasPending = features.addressRequests.any(
-      (request) =>
-          request['status']?.toString().toUpperCase() == 'PENDING',
+    final requests =
+        (_summary['addressRequests'] as List?)?.whereType<Map>().toList() ??
+            const [];
+    final hasPending = requests.any(
+      (request) => request['status']?.toString().toUpperCase() == 'PENDING',
     );
+    final registeredAddress = _summary['registeredAddress']?.toString().trim();
 
     return Scaffold(
       backgroundColor: p.background,
@@ -154,7 +191,11 @@ class _AddressUpdateRequestScreenState
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
-                          features.registeredAddress.fullAddress,
+                          registeredAddress?.isNotEmpty == true
+                              ? registeredAddress!
+                              : _loadingSummary
+                                  ? 'Loading registered address...'
+                                  : 'No registered address is on file.',
                           style: AppTypography.small(
                             color: p.textPrimary,
                             fontWeight: FontWeight.w600,
@@ -165,6 +206,13 @@ class _AddressUpdateRequestScreenState
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
+                if (_loadError != null) ...[
+                  Text(
+                    'Could not load request status: $_loadError',
+                    style: AppTypography.small(color: AppColors.error),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 Text(
                   'Proposed address',
                   style: AppTypography.h4(
@@ -259,7 +307,9 @@ class _AddressUpdateRequestScreenState
                 EmployeePrimaryButton(
                   label: 'Submit Request',
                   icon: Icons.send_rounded,
-                  onPressed: hasPending ? null : () => _submit(features),
+                  onPressed: hasPending || _loadingSummary || _requesting
+                      ? null
+                      : _submit,
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 EmployeeSecondaryButton(

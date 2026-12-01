@@ -24,6 +24,9 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   Future<EmployeeUser?> getCurrentUser() async => null;
 
   @override
+  Future<void> changePassword({required String password}) async {}
+
+  @override
   Future<void> signOut() async {}
 
   @override
@@ -136,6 +139,19 @@ void main() {
       );
     });
 
+    testWidgets('offers email and password sign-in for emailed credentials',
+        (tester) async {
+      await pumpScreen(tester);
+
+      await tester.tap(find.text('Sign in with email and password'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Email address'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Use SMS OTP instead'), findsOneWidget);
+    });
+
     testWidgets('shows an inset prefix divider inside the outlined phone field',
         (tester) async {
       await pumpScreen(tester);
@@ -147,15 +163,19 @@ void main() {
         findsOneWidget,
       );
       expect(
-        tester.getSize(
-          find.byKey(const ValueKey('employee-phone-prefix-divider')),
-        ).height,
+        tester
+            .getSize(
+              find.byKey(const ValueKey('employee-phone-prefix-divider')),
+            )
+            .height,
         18,
       );
       expect(
-        tester.getSize(
-          find.byKey(const ValueKey('employee-phone-prefix-divider')),
-        ).width,
+        tester
+            .getSize(
+              find.byKey(const ValueKey('employee-phone-prefix-divider')),
+            )
+            .width,
         2,
       );
     });

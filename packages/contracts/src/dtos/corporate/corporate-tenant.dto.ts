@@ -136,12 +136,14 @@ export interface UpdateCorporateTransportZoneDto extends Partial<CreateCorporate
 }
 
 export interface CreateCorporateEmployeeDto {
-  officeId: string;
+  officeId?: string;
   employeeCode: string;
   fullName: string;
   email: string;
   phoneNumber: string;
-  gender: CorporateGender;
+  temporaryPassword?: string;
+  gender?: CorporateGender;
+  managerUserId?: string;
   department?: string;
   costCenter?: string;
   homeAddress: string;
@@ -163,6 +165,7 @@ export interface UpdateCorporateEmployeeDto {
   latitude?: number;
   longitude?: number;
   isActive?: boolean;
+  managerUserId?: string | null;
 }
 
 export interface CreateEmployeeLocationDto {

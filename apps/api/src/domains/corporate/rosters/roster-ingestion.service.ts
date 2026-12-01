@@ -375,12 +375,8 @@ export class RosterIngestionService {
     const officeCodeMap = this.buildOfficeMap(offices);
     const templates = await this.db.corporateShiftTemplate.findMany({
       where: { tenantId, isActive: true },
-      select: { officeId: true, loginTime: true, logoutTime: true, isOvernight: true, isActive: true, weekdays: true },
+      select: { loginTime: true, logoutTime: true, isOvernight: true, isActive: true, weekdays: true },
     });
-    const templatesByOffice = new Map<string, ShiftTemplateLike[]>();
-    for (const t of templates) {
-      templatesByOffice.set(t.officeId, [...(templatesByOffice.get(t.officeId) ?? []), t]);
-    }
 
     const firstRow = rows[0];
     const headOffice = this.resolveRowOffice(firstRow.officeCode, offices, officeCodeMap);
@@ -414,7 +410,7 @@ export class RosterIngestionService {
         const rowOffice = this.resolveRowOffice(row.officeCode, offices, officeCodeMap);
         if (!rowOffice) continue;
         const point = await this.upsertEmployeeFromRow(tx, tenantId, row, rowOffice);
-        for (const line of this.buildDemandLines(tenantId, point, row, rowOffice, templatesByOffice.get(rowOffice.id))) {
+        for (const line of this.buildDemandLines(tenantId, point, row, rowOffice, templates)) {
           entries.push({
             rosterId: roster.id,
             tenantId,

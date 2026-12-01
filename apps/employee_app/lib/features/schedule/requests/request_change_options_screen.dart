@@ -17,6 +17,7 @@ class RequestChangeOptionsScreen extends StatefulWidget {
     'Change Pickup Time',
     'Change Drop Location',
     'Change Drop Time',
+    'Request a Manual Trip',
   ];
 
   @override
@@ -87,10 +88,12 @@ class _RequestChangeOptionsScreenState
               ),
               child: EmployeePrimaryButton(
                 label: 'Continue',
-                onPressed: () => context.push(
-                  AppRoutes.changeDetails,
-                  extra: options[_selected],
-                ),
+                onPressed: () => _selected == options.length - 1
+                    ? context.push(AppRoutes.manualTripRequest)
+                    : context.push(
+                        AppRoutes.changeDetails,
+                        extra: options[_selected],
+                      ),
               ),
             ),
           ],
@@ -141,7 +144,9 @@ class _OptionCard extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
                   color: selected ? p.accent : p.textMuted,
                   size: 22,
                 ),
