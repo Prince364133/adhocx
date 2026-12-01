@@ -384,5 +384,40 @@ void main() {
       await _settleSplash(tester);
       expect(harness.path, AppRoutes.welcome);
     });
+
+    testWidgets(
+        '11. authenticated navigation resolves Batch 08 routes without Page Not Found',
+        (tester) async {
+      final repository = _FakeAuthRepository()..sessionUser = _employeeUser();
+      final harness = await _pumpRouter(tester, repository: repository);
+      await harness.authProvider.ensureSessionChecked();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      const batch08Routes = <String>[
+        AppRoutes.historyOverview,
+        AppRoutes.historyDetails,
+        AppRoutes.historyAnalytics,
+        AppRoutes.historyFeedback,
+        AppRoutes.notificationsCenter,
+        AppRoutes.profileDetails,
+        AppRoutes.profileEdit,
+        AppRoutes.changePassword,
+        AppRoutes.manageEmergencyContacts,
+        AppRoutes.emergencyContactForm,
+        AppRoutes.myNoShows,
+        AppRoutes.addressRequestStatus,
+        AppRoutes.addressUpdateForm,
+        AppRoutes.manualTripRequest,
+      ];
+
+      for (final route in batch08Routes) {
+        harness.router.go(route);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(harness.path, route, reason: 'Failed resolving $route');
+        expect(find.textContaining('GoException'), findsNothing);
+      }
+    });
   });
 }

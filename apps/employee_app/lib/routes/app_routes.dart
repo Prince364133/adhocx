@@ -593,6 +593,53 @@ class AppRoutes {
             path: safetyLiveChat,
             builder: (context, state) => const LiveSupportChatScreen()),
 
+        // Batch 08
+        GoRoute(
+            path: historyOverview,
+            builder: (context, state) => const TripHistoryOverviewScreen()),
+        GoRoute(
+            path: historyDetails,
+            builder: (context, state) => TripHistoryDetailsScreen(
+                  trip: DriverRatingTrip.tryParse(state.extra),
+                )),
+        GoRoute(
+            path: historyAnalytics,
+            builder: (context, state) => const TripSummaryAnalyticsScreen()),
+        GoRoute(
+            path: historyFeedback,
+            builder: (context, state) => const TripFeedbackFormScreen()),
+        GoRoute(
+            path: notificationsCenter,
+            builder: (context, state) => const NotificationsCenterScreen()),
+        GoRoute(
+            path: profileDetails,
+            builder: (context, state) => const ProfileMyDetailsScreen()),
+        GoRoute(
+            path: profileEdit,
+            builder: (context, state) => const EditProfileScreen()),
+        GoRoute(
+            path: changePassword,
+            builder: (context, state) => const ChangePasswordScreen()),
+        GoRoute(
+          path: manageEmergencyContacts,
+          builder: (context, state) => const ManageEmergencyContactsScreen(),
+        ),
+        GoRoute(
+          path: emergencyContactForm,
+          builder: (context, state) => EmergencyContactFormScreen(
+            contact: state.extra is EmployeeEmergencyContact
+                ? state.extra as EmployeeEmergencyContact
+                : null,
+          ),
+        ),
+        GoRoute(
+          path: myNoShows,
+          builder: (context, state) => const MyNoShowsScreen(),
+        ),
+        GoRoute(
+          path: addressRequestStatus,
+          builder: (context, state) => const AddressRequestStatusScreen(),
+        ),
         GoRoute(
           path: addressUpdateForm,
           builder: (context, state) => const AddressUpdateRequestScreen(),
