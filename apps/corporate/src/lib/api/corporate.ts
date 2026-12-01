@@ -58,6 +58,8 @@ import type {
   Tenant,
   TenantIntegrations,
   TransportZone,
+  VehicleCategory,
+  CorporateTenantPolicy,
 } from './types';
 
 export interface AnalyticsParams {
@@ -701,6 +703,20 @@ export const usersApi = {
     }),
   update: (tenantId: string, userId: string, body: { corporateRole?: string; officeIds?: string[]; password?: string }) =>
     apiRequest<CorporateUser>(`/corporate/tenants/${tenantId}/users/${userId}`, { method: 'PATCH', body }),
+};
+
+export const policyApi = {
+  getEffective: (tenantId: string, at?: string) =>
+    apiRequest<CorporateTenantPolicy>(`/corporate/tenants/${tenantId}/policy${qs({ at })}`),
+  listVersions: (tenantId: string) =>
+    apiRequest<CorporateTenantPolicy[]>(`/corporate/tenants/${tenantId}/policy/versions`),
+  createVersion: (tenantId: string, body: Partial<CorporateTenantPolicy>) =>
+    apiRequest<CorporateTenantPolicy>(`/corporate/tenants/${tenantId}/policy`, {
+      method: 'POST',
+      body,
+    }),
+  getVehicleCategories: (tenantId: string) =>
+    apiRequest<VehicleCategory[]>(`/corporate/tenants/${tenantId}/vehicle-categories`),
 };
 
 export const notificationsApi = {

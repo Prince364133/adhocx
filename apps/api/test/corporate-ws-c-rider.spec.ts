@@ -197,8 +197,13 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       expect(profile.defaultPickupLocation?.addressText).toContain('Green Meadows');
       expect(mockDb.corporateEmployee.findFirst).toHaveBeenCalledWith({
         where: {
-          OR: [{ userId: 'user-priya-1' }, { id: 'user-priya-1' }],
-          isActive: true,
+          OR: [
+            { userId: 'user-priya-1', isActive: true },
+            { id: 'user-priya-1', isActive: true },
+            { userId: 'user-priya-1', accessBlockedByNoShows: true },
+            { id: 'user-priya-1', accessBlockedByNoShows: true },
+          ],
+          tenant: { status: 'ACTIVE' },
         },
         include: expect.any(Object),
       });
@@ -262,11 +267,15 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       const res = await riderService.getRiderSchedule('user-priya-1');
 
       expect(res.totalRides).toBe(2);
-      expect(res.schedule[0].canCancel).toBe(true); // 24h away >= 9h cutoff
-      expect(res.schedule[0].canReschedule).toBe(true);
-      expect(res.schedule[1].canCancel).toBe(false); // 2h away < 9h cutoff (STRICTLY LOCKED)
-      expect(res.schedule[1].canReschedule).toBe(false);
-      expect(res.schedule[1].vehicleCategory).toBe('SUV');
+      const futureItem = res.schedule.find((s) => s.requestId === 'req-future-1')!;
+      const lockedItem = res.schedule.find((s) => s.requestId === 'req-locked-1')!;
+      expect(futureItem).toBeDefined();
+      expect(lockedItem).toBeDefined();
+      expect(futureItem.canCancel).toBe(true); // 48h away >= 9h cutoff
+      expect(futureItem.canReschedule).toBe(true);
+      expect(lockedItem.canCancel).toBe(false); // 2h away < 9h cutoff (STRICTLY LOCKED)
+      expect(lockedItem.canReschedule).toBe(false);
+      expect(lockedItem.vehicleCategory).toBe('SUV');
     });
   });
 
@@ -547,7 +556,10 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
           vehicleCategory: 'SEDAN',
           office: mockOffice,
           driver: mockDriver,
-          stops: [{ id: 'stop-live-1' }, { id: 'stop-live-2' }],
+          stops: [
+            { id: 'stop-live-1', employeeId: 'emp-priya-1', status: 'ARRIVED' },
+            { id: 'stop-live-2', employeeId: 'emp-co-2', status: 'PENDING' },
+          ],
           sosAlerts: [],
         },
       };

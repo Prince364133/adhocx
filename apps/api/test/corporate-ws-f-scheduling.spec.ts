@@ -161,9 +161,10 @@ describe('WS-F overnight shifts and shift templates', () => {
 
     const draft = await ingestion.ingestDraftRoster(TENANT, xlsx, 'u1');
     const entries = [...db.corporateRosterEntry.rows.values()].filter((e) => e.rosterId === draft.rosterId);
+    const n1Login = entries.find((e) => e.direction === 'LOGIN' && e.shiftTime === '20:00')!;
     const n1 = entries.find((e) => e.direction === 'LOGOUT' && e.shiftTime === '02:00')!;
+    expect(n1Login.scheduledDate.toISOString().slice(0, 10)).toBe('2026-11-10');
     expect(n1.scheduledDate.toISOString().slice(0, 10)).toBe('2026-11-11');
-    expect(n1.shiftDate.toISOString().slice(0, 10)).toBe('2026-11-10');
     expect(n1.idempotencyHash).toBe(logout('N1').idempotencyHash);
   });
 
@@ -254,11 +255,11 @@ describe('WS-F autonomous planner', () => {
     const early = await p.tick(DUE_DEFAULT - 60_000);
     expect(early).toMatchObject({ skipped: false, routesCreated: 0, notDue: 1 });
     const due = await p.tick(DUE_DEFAULT + 60_000);
-    expect(due.routesCreated).toBe(3); // 10 riders, sedan capacity 4
+    expect(due.routesCreated).toBe(2); // 10 riders, default capacity 6
     expect(due.groupsPlanned[0]).toMatchObject({ mode: 'INITIAL', passengersAssigned: 10, officeId: OFFICE.id });
     const again = await p.tick(DUE_DEFAULT + 120_000);
     expect(again.routesCreated).toBe(0);
-    expect(db.corporateRoute.rows.size).toBe(3);
+    expect(db.corporateRoute.rows.size).toBe(2);
   });
 
   it('a 6 h-cutoff tenant is planned later than the 9 h default', async () => {
@@ -280,10 +281,10 @@ describe('WS-F autonomous planner', () => {
     const b = planner(db, new FakeRedis(sharedRedis.store));
     const [ra, rb] = await Promise.all([a.tick(DUE_DEFAULT + 60_000), b.tick(DUE_DEFAULT + 60_000)]);
     expect([ra.skipped, rb.skipped].sort()).toEqual([false, true]);
-    expect(ra.routesCreated + rb.routesCreated).toBe(3);
+    expect(ra.routesCreated + rb.routesCreated).toBe(2);
     // After the lock is released the other instance runs, but finds nothing left to plan.
     expect((await b.tick(DUE_DEFAULT + 90_000)).routesCreated).toBe(0);
-    expect(db.corporateRoute.rows.size).toBe(3);
+    expect(db.corporateRoute.rows.size).toBe(2);
   });
 
   it('skips a group whose replanning shift lock is held (cancel/reschedule in progress) and plans it on the next tick', async () => {

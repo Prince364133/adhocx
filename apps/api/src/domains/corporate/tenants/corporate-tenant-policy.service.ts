@@ -231,7 +231,7 @@ export class CorporateTenantPolicyService {
     return this.getActiveCategoryCapacities();
   }
 
-  private async getActiveCategoryCapacities(): Promise<Array<{ vehicleType: string; maxSeats: number }>> {
+  async getActiveCategoryCapacities(): Promise<Array<{ vehicleType: string; maxSeats: number }>> {
     const rows = this.db.vehiclePricingTier
       ? await this.db.vehiclePricingTier.findMany({
           where: { isActive: true },

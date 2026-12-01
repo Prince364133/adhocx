@@ -569,7 +569,11 @@ export class CorporateTripExecutionService {
       });
     }
 
-    if (stop.employeeId) {
+    if (
+      stop.employeeId &&
+      typeof (this.db.corporateRouteStop as any)?.findMany === 'function' &&
+      typeof (this.db.corporateEmployee as any)?.updateMany === 'function'
+    ) {
       const recentOutcomes = await this.db.corporateRouteStop.findMany({
         where: { employeeId: stop.employeeId, status: { in: ['NO_SHOW', 'BOARDED'] } },
         orderBy: [{ plannedEta: 'desc' }, { id: 'desc' }],

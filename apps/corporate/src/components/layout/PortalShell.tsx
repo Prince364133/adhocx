@@ -26,6 +26,7 @@ import {
   Scale,
   CalendarClock,
   ClipboardCheck,
+  Settings,
 } from 'lucide-react';
 import { SessionProvider, useSession } from '../../lib/auth/SessionContext';
 import { CorporatePermission } from '../../lib/auth/permissions';
@@ -102,8 +103,20 @@ function computeProfileInitials(companyName?: string | null, fallbackName?: stri
 
 function Sidebar() {
   const pathname = usePathname() ?? '';
-  const { can } = useSession();
+  const { corporateRole, can } = useSession();
   const [billingOpen, setBillingOpen] = useState(() => pathname.startsWith('/billing'));
+
+  const filteredNavItems = NAV_ITEMS.filter((item) => {
+    if (item.permission && !can(item.permission)) {
+      return false;
+    }
+    // TRANSPORT (managers) cannot access billing, support, company profile, analytics, or route optimization
+    if (corporateRole === 'TRANSPORT') {
+      const restrictedPaths = ['/billing', '/support', '/company-profile', '/dashboard/analytics', '/route-optimization', '/settings/routing'];
+      return !restrictedPaths.some((path) => item.href.startsWith(path));
+    }
+    return true;
+  });
 
   return (
     <aside
@@ -134,7 +147,7 @@ function Sidebar() {
 
         {/* Navigation List */}
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          {NAV_ITEMS.filter((item) => !item.permission || can(item.permission)).map((item) => {
+          {filteredNavItems.map((item) => {
             const active = isActive(pathname, item.href);
             if (item.children) {
               return (
@@ -277,9 +290,10 @@ function Sidebar() {
 }
 
 function TopBar() {
-  const { user, tenant, tenantError, logout, status } = useSession();
+  const { user, tenant, tenantError, logout, status, corporateRole } = useSession();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [notifications, setNotifications] = useState<InAppNotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
@@ -287,6 +301,7 @@ function TopBar() {
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const notificationDropdownRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const settingsMenuRef = useRef<HTMLDivElement>(null);
   const notificationsInFlightRef = useRef(false);
   const notificationsMountedRef = useRef(true);
 
@@ -402,6 +417,27 @@ function TopBar() {
     };
   }, [showUserMenu]);
 
+  useEffect(() => {
+    if (!showSettingsMenu) return;
+
+    function handleOutsidePointerDown(event: PointerEvent) {
+      if (settingsMenuRef.current && !settingsMenuRef.current.contains(event.target as Node)) {
+        setShowSettingsMenu(false);
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setShowSettingsMenu(false);
+    }
+
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [showSettingsMenu]);
+
   async function handleMarkNotificationRead(notification: InAppNotificationItem) {
     if (notification.isRead) return;
     setNotificationError(null);
@@ -475,6 +511,102 @@ function TopBar() {
 
       {/* Right: Actions, Alerts, ThemeToggle, User Profile */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        {/* Settings Menu */}
+        {corporateRole !== 'TRANSPORT' && (
+        <div style={{ position: 'relative' }} ref={settingsMenuRef}>
+          <button
+            type="button"
+            aria-label="Settings"
+            aria-haspopup="dialog"
+            aria-expanded={showSettingsMenu}
+            onClick={() => setShowSettingsMenu((isOpen) => !isOpen)}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: '50%',
+              padding: 0,
+              cursor: 'pointer',
+              backgroundColor: showSettingsMenu ? 'var(--brand-primary-subtle)' : 'var(--bg-surface-muted)',
+              border: `1px solid ${showSettingsMenu ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
+              boxShadow: showSettingsMenu ? '0 0 0 3px var(--focus-ring)' : 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Settings size={16} color={showSettingsMenu ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
+          </button>
+
+          {showSettingsMenu && (
+            <section
+              role="dialog"
+              aria-label="Settings"
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                right: 0,
+                width: 280,
+                maxHeight: 'min(400px, calc(100vh - 84px))',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                backgroundColor: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--radius-lg)',
+                boxShadow: 'var(--shadow-elevated)',
+                zIndex: 100,
+              }}
+            >
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
+                <h3 style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                  Root Configurations
+                </h3>
+              </div>
+              <div style={{ padding: '8px 0', overflowY: 'auto' }}>
+                <Link
+                  href="/settings/routing"
+                  onClick={() => setShowSettingsMenu(false)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 16px',
+                    textDecoration: 'none',
+                    fontSize: 13,
+                    color: 'var(--text-secondary)',
+                    transition: 'background-color 0.15s ease',
+                  }}
+                  onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-surface-hover)'}
+                  onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                >
+                  <Settings size={16} style={{ color: 'var(--text-muted)' }} />
+                  <span>Route Planning</span>
+                </Link>
+                <Link
+                  href="/company-profile"
+                  onClick={() => setShowSettingsMenu(false)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 16px',
+                    textDecoration: 'none',
+                    fontSize: 13,
+                    color: 'var(--text-secondary)',
+                    transition: 'background-color 0.15s ease',
+                  }}
+                  onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-surface-hover)'}
+                  onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                >
+                  <Building2 size={16} style={{ color: 'var(--text-muted)' }} />
+                  <span>Company Profile</span>
+                </Link>
+              </div>
+            </section>
+          )}
+        </div>
+        )}
+
         {/* Notification Bell with Badge */}
         <div style={{ position: 'relative' }} ref={notificationDropdownRef}>
           <button
@@ -865,28 +997,35 @@ function TopBar() {
                     {profileSubtitle}
                   </div>
                 )}
+                {corporateRole === 'TRANSPORT' && (
+                  <div style={{ fontSize: 10, color: 'var(--brand-primary)', fontWeight: 600, marginTop: 2 }}>
+                    Manager Access
+                  </div>
+                )}
               </div>
-              <Link
-                href="/company-profile"
-                role="menuitem"
-                onClick={() => setShowUserMenu(false)}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '8px 12px',
-                  borderRadius: '4px',
-                  color: 'var(--text-primary)',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  textDecoration: 'none',
-                  marginTop: 2,
-                }}
-              >
-                <Building2 size={14} />
-                <span>Company Profile</span>
-              </Link>
+              {corporateRole !== 'TRANSPORT' && (
+                <Link
+                  href="/company-profile"
+                  role="menuitem"
+                  onClick={() => setShowUserMenu(false)}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 12px',
+                    borderRadius: '4px',
+                    color: 'var(--text-primary)',
+                    fontSize: 13,
+                    fontWeight: 500,
+                    textDecoration: 'none',
+                    marginTop: 2,
+                  }}
+                >
+                  <Building2 size={14} />
+                  <span>Company Profile</span>
+                </Link>
+              )}
               <button
                 type="button"
                 role="menuitem"

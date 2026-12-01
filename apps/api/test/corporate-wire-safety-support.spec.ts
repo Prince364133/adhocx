@@ -747,7 +747,7 @@ describe('wire/safety-support: SOS lifecycle, escalation scheduler, support tick
     });
 
     it('next-trip alias returns exactly what GET /corporate/me/trips/next returns', async () => {
-      const riderController = new CorporateRiderController(rider);
+      const riderController = new CorporateRiderController(rider, {} as any);
       expect(meta(CorporateRiderController, 'getNextTrip', 'path')).toBe('trips/next');
       const canonical = await riderController.getNextTrip({ user: { id: 'user-emp-1' } });
       const alias = await exec.getMyNextTrip({ user: { id: 'user-emp-1' } });

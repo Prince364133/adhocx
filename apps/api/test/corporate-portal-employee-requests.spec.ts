@@ -82,6 +82,7 @@ describe('Corporate portal: employee commute history endpoint', () => {
       UserRole.ADMIN,
       UserRole.CORPORATE_ADMIN,
       UserRole.CORPORATE_MANAGER,
+      UserRole.OPS,
     ]);
     expect(Reflect.getMetadata(CORPORATE_RESOURCE_KEY, fn)).toEqual(expect.objectContaining({ kind: 'tenant', param: 'id' }));
     expect(Reflect.getMetadata(CORPORATE_PERMISSION_KEY, fn)).toBe('employees:read');

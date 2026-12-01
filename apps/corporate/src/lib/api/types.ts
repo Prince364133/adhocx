@@ -316,6 +316,34 @@ export interface CorporateManagerRequest {
   };
 }
 
+export interface CorporateTenantPolicy {
+  tenantId: string;
+  version: number | null;
+  effectiveFrom: string | null;
+  source: 'TENANT_POLICY' | 'DEFAULT';
+  cancelCutoffHours: number;
+  defaultVehicleCategory: string;
+  defaultCapacity: number;
+  escalationLeadMinutes: number;
+  officeArrivalBufferMinutes: number;
+  stopDwellMinutes: number;
+  approachLeadMinutes: number;
+  dispatchWindowMinutes: number;
+  dispatchRetryIntervalMinutes: number;
+  // Route optimization settings
+  pickupRadiusKm: number;
+  maxRouteDistanceKm: number;
+  maxDetourMinutes: number;
+  avoidTolls: boolean;
+  avoidHighways: boolean;
+  considerTraffic: boolean;
+}
+
+export interface VehicleCategory {
+  vehicleType: string;
+  maxSeats: number;
+}
+
 export type CorporateEmployee = Employee;
 export type CorporateRoute = RouteListItem;
 export type CorporateRouteStop = RouteStop;

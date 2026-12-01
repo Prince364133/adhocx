@@ -38,12 +38,18 @@ void main() {
       ),
     );
 
+    final cards = find.byType(EmployeeTripCard);
+    final normalCard = tester.getRect(cards.first);
+    final rateCard = tester.getRect(cards.last);
     final completedBadges = find.text('Completed');
     final rateAction = tester.getRect(find.text('Rate'));
     final normalBadge = tester.getRect(completedBadges.first);
     final rateBadge = tester.getRect(completedBadges.last);
 
     expect((rateBadge.center.dy - rateAction.center.dy).abs(), lessThan(2));
-    expect((normalBadge.center.dy - rateBadge.center.dy).abs(), lessThan(2));
+    expect(
+      ((normalBadge.center.dy - normalCard.top) - (rateBadge.center.dy - rateCard.top)).abs(),
+      lessThan(2),
+    );
   });
 }

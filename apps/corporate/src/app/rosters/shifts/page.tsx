@@ -23,7 +23,8 @@ const weekdays = [
 type ShiftField = 'name' | 'loginTime' | 'logoutTime' | 'weekdays';
 
 export default function ShiftManagementPage() {
-  const { tenantId } = useSession();
+  const { tenantId, corporateRole } = useSession();
+  const canCreateShifts = corporateRole !== 'TRANSPORT';
   const [shifts, setShifts] = useState<ShiftTemplate[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -219,18 +220,20 @@ export default function ShiftManagementPage() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" onClick={() => {
-            setEditingId(null);
-            setForm({ name: '', loginTime: '', logoutTime: '', weekdays: [], employeeIds: [] });
-            setFormError(null);
-            setFieldErrors({});
-            setEmployeeSearch('');
-            setImportResult(null);
-            setImportError(null);
-            setShowCreateForm((shown) => !shown);
-          }} disabled={!tenantId} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', border: 0, borderRadius: 6, background: '#5728B2', color: '#fff' }}>
-            <Plus size={16} /> Create shift
-          </button>
+          {canCreateShifts && (
+            <button type="button" onClick={() => {
+              setEditingId(null);
+              setForm({ name: '', loginTime: '', logoutTime: '', weekdays: [], employeeIds: [] });
+              setFormError(null);
+              setFieldErrors({});
+              setEmployeeSearch('');
+              setImportResult(null);
+              setImportError(null);
+              setShowCreateForm((shown) => !shown);
+            }} disabled={!tenantId} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', border: 0, borderRadius: 6, background: '#5728B2', color: '#fff' }}>
+              <Plus size={16} /> Create shift
+            </button>
+          )}
         </div>
       </div>
 
@@ -502,27 +505,29 @@ export default function ShiftManagementPage() {
                       <td>{shift.employeeIds?.length ?? 0}</td>
                       <td>{shift.isActive ? 'Active' : 'Inactive'}</td>
                       <td>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingId(shift.id);
-                            setFormError(null);
-                            setFieldErrors({});
-                            setEmployeeSearch('');
-                            setImportResult(null);
-                            setImportError(null);
-                            setForm({
-                              name: shift.name,
-                              loginTime: shift.loginTime,
-                              logoutTime: shift.logoutTime,
-                              weekdays: shift.weekdays ?? [],
-                              employeeIds: shift.employeeIds ?? [],
-                            });
-                            setShowCreateForm(true);
-                          }}
-                        >
-                          Edit
-                        </button>
+                        {canCreateShifts && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(shift.id);
+                              setFormError(null);
+                              setFieldErrors({});
+                              setEmployeeSearch('');
+                              setImportResult(null);
+                              setImportError(null);
+                              setForm({
+                                name: shift.name,
+                                loginTime: shift.loginTime,
+                                logoutTime: shift.logoutTime,
+                                weekdays: shift.weekdays ?? [],
+                                employeeIds: shift.employeeIds ?? [],
+                              });
+                              setShowCreateForm(true);
+                            }}
+                          >
+                            Edit
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

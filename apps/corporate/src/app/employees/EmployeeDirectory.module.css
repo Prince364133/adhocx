@@ -233,6 +233,9 @@
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr { transition: background-color .12s ease; }
 .table tbody tr:hover { background: var(--bg-surface-hover); }
+.table tbody tr.clickableRow { cursor: pointer; }
+.table tbody tr.clickableRow:hover { background: var(--bg-surface-hover); }
+.table tbody tr.clickableRow:active { background: var(--bg-surface-pressed); }
 
 .employeeCode { color: var(--text-secondary) !important; font-size: 11px !important; font-weight: 600; letter-spacing: .015em; }
 .employeeCell { display: flex; align-items: center; gap: 10px; }
@@ -327,6 +330,7 @@
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
 .overlay { position: fixed; z-index: 1200; inset: 0; display: flex; justify-content: flex-end; background: rgb(15 23 42 / 38%); backdrop-filter: blur(1px); }
+.overlay.centered { justify-content: center; align-items: center; }
 .drawer { display: flex; width: min(480px, 100%); height: 100%; flex-direction: column; overflow-y: auto; border-left: 1px solid var(--border-subtle); background: var(--bg-surface); box-shadow: var(--shadow-elevated); animation: slideIn .18s ease-out; }
 @keyframes slideIn { from { transform: translateX(14px); opacity: .75; } to { transform: translateX(0); opacity: 1; } }
 .drawerHeader { display: flex; min-height: 76px; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border-subtle); padding: 17px 22px; }
@@ -403,6 +407,18 @@
 .fileRow button { display: grid; width: 25px; height: 25px; place-items: center; border: 0; border-radius: 4px; color: var(--text-muted); background: transparent; cursor: pointer; }
 .fileRow button:hover { color: var(--color-danger); background: var(--bg-surface-muted); }
 .templateLink { display: inline-flex; align-items: center; gap: 7px; border: 0; margin-top: 20px; padding: 0; color: var(--brand-primary); background: transparent; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+
+.importModal { width: 95%; max-width: 1600px; height: 90vh; max-height: 90vh; margin: auto; border-radius: 10px; background: var(--bg-surface); box-shadow: var(--shadow-elevated); display: flex; flex-direction: column; position: relative; }
+.importModalBody { flex: 1; overflow: hidden; padding: 22px; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.importSummary { display: flex; gap: 20px; padding: 12px 16px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-surface-muted); font-size: 12px; font-weight: 600; flex-shrink: 0; }
+.importTableContainer { flex: 1; overflow: auto; border: 1px solid var(--border-subtle); border-radius: 8px; min-height: 0; }
+.importTable { width: 100%; border-collapse: collapse; font-size: 11px; }
+.importTable thead { background: var(--bg-surface-muted); position: sticky; top: 0; z-index: 10; }
+.importTable th { padding: 10px 8px; text-align: left; border-bottom: 2px solid var(--border-subtle); color: var(--text-muted); font-size: 10px; font-weight: 600; white-space: nowrap; }
+.importTable td { padding: 8px; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.importTable tbody tr:hover { background: var(--bg-surface-hover); }
+.importTable input, .importTable select { width: 100%; min-width: 120px; padding: 6px 8px; border: 1px solid var(--border-subtle); border-radius: 4px; font-size: 11px; background: var(--bg-input); }
+.importTable input:focus, .importTable select:focus { outline: none; border-color: var(--border-focus); box-shadow: 0 0 0 2px rgba(var(--brand-primary-rgb), 0.12); }
 .importNote, .importMessage { margin-top: 12px; color: var(--text-muted); font-size: 10px; line-height: 1.6; }
 .importMessage { color: var(--color-success); }
 

@@ -15,7 +15,6 @@ import { AuditService } from '../../../modules/audit/audit.service';
 import { NotificationsService } from '../../../modules/notifications/notifications.service';
 import { H3Service } from '../../../modules/locations/h3.service';
 import { sanitizeRealName } from '../../../common/utils/name.util';
-import { hashPassword } from '../../../common/utils/password.util';
 import { assertPhoneAvailable, normalizeIndianPhone, getPhoneVariants } from '../../../common/utils/uniqueness.util';
 import { hashPassword } from '../../../common/utils/password.util';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
