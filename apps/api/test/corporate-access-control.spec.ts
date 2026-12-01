@@ -185,10 +185,12 @@ describe('Corporate access control', () => {
         runChain(CorporateTenantController, 'createTenant',
           req(undefined, { headers: { authorization: `Bearer ${caToken}` }, body: { code: 'NEW' } })),
       ).rejects.toThrow(ForbiddenException);
+      // adminRescheduleOrCancel is open to corporate tenant roles (portal admins reschedule
+      // on behalf of employees); a same-tenant request resolves, cross-tenant is denied below.
       await expect(
         runChain(CorporateTripExecutionController, 'adminRescheduleOrCancel',
           req(undefined, { headers: { authorization: `Bearer ${caToken}` }, params: { id: 'req-1' } })),
-      ).rejects.toThrow(ForbiddenException);
+      ).resolves.toBe(true);
     });
 
     // Drivers carry no corporate tenant claim; these handlers self-scope by the caller's Driver row.
@@ -318,10 +320,11 @@ describe('Corporate access control', () => {
         .rejects.toThrow(/SUSPENDED/);
     });
 
-    it('cannot reschedule booking requests after the module moves to Ops', () => {
+    it('corporate roles may reschedule requests inside their own tenant only', () => {
       const rolesGuard = new RolesGuard(new Reflector());
       for (const user of [corpAdmin1, manager1]) {
-        expect(() =>
+        // Same-tenant request: allowed by roles + tenant scope.
+        expect(
           rolesGuard.canActivate(
             ctx(
               CorporateTripExecutionController,
@@ -329,8 +332,18 @@ describe('Corporate access control', () => {
               req(user, { params: { id: 'req-2' }, body: { employeeId: 'emp-2', action: 'CANCEL' } }),
             ),
           ),
-        ).toThrow(ForbiddenException);
+        ).toBe(true);
       }
+      // Cross-tenant request is still denied by the access guard.
+      return expect(
+        guard.canActivate(
+          ctx(
+            CorporateTripExecutionController,
+            'rescheduleOrCancel',
+            req(corpAdmin1, { params: { id: 'req-9' }, body: { employeeId: 'emp-9', action: 'CANCEL' } }),
+          ),
+        ),
+      ).rejects.toThrow(ForbiddenException);
     });
 
     it('cannot read driver earnings (not a tenant resource)', async () => {
@@ -409,6 +422,15 @@ describe('Corporate access control', () => {
         req(employeeE1, { body: { routeId: 'route-2', latitude: 1, longitude: 2 } })))).rejects.toThrow(ForbiddenException);
       await expect(guard.canActivate(ctx(CorporateSafetyController, 'triggerSos',
         req(employeeE1, { body: { latitude: 1, longitude: 2 } })))).rejects.toThrow(BadRequestException);
+    });
+
+    it('SOS with an unknown routeId is 404 and an employee without a corporate profile is 403', async () => {
+      await expect(guard.canActivate(ctx(CorporateSafetyController, 'triggerSos',
+        req(employeeE1, { body: { routeId: 'route-404', latitude: 1, longitude: 2 } })))).rejects.toThrow(NotFoundException);
+
+      const noProfile = { id: 'u-emp-x', role: UserRole.EMPLOYEE, corporateTenantId: T1.id };
+      await expect(guard.canActivate(ctx(CorporateSafetyController, 'triggerSos',
+        req(noProfile, { body: { routeId: 'route-1', latitude: 1, longitude: 2 } })))).rejects.toThrow(ForbiddenException);
     });
   });
 
@@ -507,7 +529,12 @@ describe('Corporate access control', () => {
 
     it('privileged operations are ADMIN/OPS-only', () => {
       const rolesOf = (c: any, m: string) => Reflect.getMetadata(ROLES_KEY, c.prototype[m]);
-      expect(rolesOf(CorporateTripExecutionController, 'adminRescheduleOrCancel')).toEqual([UserRole.ADMIN]);
+      expect(rolesOf(CorporateTripExecutionController, 'adminRescheduleOrCancel')).toEqual([
+        UserRole.ADMIN,
+        UserRole.OPS,
+        UserRole.CORPORATE_ADMIN,
+        UserRole.CORPORATE_MANAGER,
+      ]);
       expect(rolesOf(CorporateDispatchController, 'forceStartDispatch')).toEqual([UserRole.ADMIN, UserRole.OPS]);
       expect(rolesOf(CorporateTenantController, 'createTenant')).toEqual([UserRole.ADMIN]);
       expect(rolesOf(CorporateTenantController, 'listTenants')).toEqual([UserRole.ADMIN, UserRole.OPS]);
@@ -516,7 +543,7 @@ describe('Corporate access control', () => {
       expect(rolesOf(CorporateBillingController, 'createPayoutBatch')).toEqual([UserRole.ADMIN]);
       expect(rolesOf(CorporateBillingController, 'approvePayoutBatch')).toEqual([UserRole.ADMIN]);
       expect(rolesOf(CorporateBillingController, 'submitPayoutBatch')).toEqual([UserRole.ADMIN]);
-      expect(rolesOf(CorporateRouteCancellationController, 'cancel')).toEqual([UserRole.ADMIN]);
+      expect(rolesOf(CorporateRouteCancellationController, 'cancel')).toEqual([UserRole.ADMIN, UserRole.OPS]);
       expect(rolesOf(CorporateSafetyController, 'resolveAlert')).toEqual([UserRole.ADMIN, UserRole.OPS]);
     });
   });

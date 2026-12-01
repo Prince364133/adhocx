@@ -75,62 +75,24 @@ class AddressRequestStatusScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.infoContainer,
+                    borderRadius: AppRadius.borderLg,
+                  ),
+                  child: Text(
+                    'Your request is awaiting a manager decision. Your registered address will only change if the request is approved.',
+                    style: AppTypography.small(
+                      color: AppColors.infoText,
+                    ),
+                  ),
+                ),
                 for (final request in pending) ...[
                   AddressRequestHistoryCard(request: request),
                   const SizedBox(height: AppSpacing.md),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: AppColors.infoContainer,
-                      borderRadius: AppRadius.borderLg,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Frontend simulation only',
-                          style: AppTypography.caption(
-                            color: AppColors.infoText,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Choose a local demonstration result. This is not a real manager decision.',
-                          style: AppTypography.small(
-                            color: AppColors.infoText,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: EmployeePrimaryButton(
-                                label: 'Approve',
-                                backgroundColor: AppColors.success,
-                                onPressed: () =>
-                                    features.simulateAddressDecision(
-                                  request['id'].toString(),
-                                  true,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: EmployeeDangerButton(
-                                label: 'Reject',
-                                onPressed: () =>
-                                    features.simulateAddressDecision(
-                                  request['id'].toString(),
-                                  false,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ],
               const SizedBox(height: AppSpacing.xxl),
@@ -142,6 +104,32 @@ class AddressRequestStatusScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
+              if (features.addressRequestsSyncFailed)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withAlpha(20),
+                    borderRadius: AppRadius.borderLg,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Could not refresh address requests. The list below may be out of date.',
+                          style: AppTypography.small(color: AppColors.error),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => context
+                            .read<EmployeeFeatureProvider>()
+                            .refreshBackendState(),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
               if (features.addressRequests.isEmpty)
                 const EmployeeEmptyState(
                   icon: Icons.location_on_outlined,

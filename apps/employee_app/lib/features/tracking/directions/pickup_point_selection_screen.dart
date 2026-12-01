@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../shared/components/components.dart';
+import '../../../shared/components/map/employee_map_canvas.dart';
 import '../../../state/employee_feature_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
@@ -64,7 +65,9 @@ class PickupPointSelectionScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'No nearby pickup points available',
+                        features.pickupSyncFailed
+                            ? 'Could not load pickup points'
+                            : 'No nearby pickup points available',
                         textAlign: TextAlign.center,
                         style: AppTypography.h4(
                           color: p.textPrimary,
@@ -73,17 +76,27 @@ class PickupPointSelectionScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'Try again later or use your registered pickup location.',
+                        features.pickupSyncFailed
+                            ? 'Check your connection and try again.'
+                            : 'Try again later or use your registered pickup location.',
                         textAlign: TextAlign.center,
                         style: AppTypography.small(
                           color: p.textSecondary,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      EmployeeSecondaryButton(
-                        label: 'Go Back',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                      ),
+                      if (features.pickupSyncFailed)
+                        EmployeePrimaryButton(
+                          label: 'Retry',
+                          onPressed: () => context
+                              .read<EmployeeFeatureProvider>()
+                              .refreshBackendState(),
+                        )
+                      else
+                        EmployeeSecondaryButton(
+                          label: 'Go Back',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
                     ],
                   ),
                 ),
@@ -91,10 +104,26 @@ class PickupPointSelectionScreen extends StatelessWidget {
             : LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 760;
-                  final map = _MockPickupMap(
-                    points: points,
-                    selectedId: features.selectedPickupPointId,
-                    onSelected: features.selectPickupPoint,
+                  final map = EmployeeMapCanvas(
+                    height: 220,
+                    borderRadius: 16,
+                    markers: [
+                      for (final point in points)
+                        if (point.latitude != null && point.longitude != null)
+                          EmployeeMapMarkerSpec(
+                            id: point.id,
+                            latitude: point.latitude!,
+                            longitude: point.longitude!,
+                            title: point.name,
+                            snippet:
+                                '${point.landmark} • ${point.distance}',
+                            selected: features.selectedPickupPointId ==
+                                point.id,
+                            kind: EmployeeMapMarkerKind.location,
+                          ),
+                    ],
+                    selectedMarkerId: features.selectedPickupPointId,
+                    onMarkerTap: features.selectPickupPoint,
                   );
                   final list = ListView.separated(
                     padding: const EdgeInsets.fromLTRB(
@@ -223,33 +252,6 @@ class PickupPointSelectionScreen extends StatelessWidget {
 
                   return Column(
                     children: [
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.pageHorizontal,
-                          vertical: AppSpacing.sm,
-                        ),
-                        color: AppColors.softLavender,
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.info_outline_rounded,
-                              size: 18,
-                              color: AppColors.deepPurple,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                'Alternative pickup locations are demonstrations. Your registered residential address will not change.',
-                                style: AppTypography.caption(
-                                  color: AppColors.deepPurple,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                       Expanded(child: content),
                       if (selected != null)
                         Container(
@@ -320,172 +322,3 @@ class PickupPointSelectionScreen extends StatelessWidget {
   }
 }
 
-class _MockPickupMap extends StatelessWidget {
-  final List<PickupPointOption> points;
-  final String? selectedId;
-  final ValueChanged<String> onSelected;
-
-  const _MockPickupMap({
-    required this.points,
-    required this.selectedId,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = EmployeePalette.of(context);
-    return Container(
-      height: 220,
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: p.surfaceElevated,
-        borderRadius: AppRadius.borderXxl,
-        border: Border.all(color: p.border),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CustomPaint(
-            painter: _MapPlaceholderPainter(
-              roadColor: p.borderSubtle,
-              landColor: p.surfaceElevated,
-            ),
-          ),
-          Positioned(
-            left: 180,
-            top: 128,
-            child: Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: AppColors.deepPurple,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 3),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.deepPurple.withAlpha(80),
-                    blurRadius: 10,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          for (final point in points)
-            Positioned(
-              left: point.x * 520 - 18,
-              top: point.y * 220 - 18,
-              child: Semantics(
-                button: true,
-                label: point.name,
-                child: GestureDetector(
-                  onTap: () => onSelected(point.id),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: selectedId == point.id ? 44 : 36,
-                    height: selectedId == point.id ? 44 : 36,
-                    decoration: BoxDecoration(
-                      color: selectedId == point.id
-                          ? AppColors.brightPurple
-                          : p.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selectedId == point.id
-                            ? Colors.white
-                            : AppColors.brightPurple,
-                        width: selectedId == point.id ? 3 : 2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.brightPurple.withAlpha(55),
-                          blurRadius: 8,
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      Icons.location_on_rounded,
-                      size: selectedId == point.id ? 24 : 20,
-                      color: selectedId == point.id
-                          ? Colors.white
-                          : AppColors.brightPurple,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          Positioned(
-            left: 12,
-            bottom: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: AppRadius.borderMd,
-                border: Border.all(color: p.border),
-              ),
-              child: Text(
-                'Approximate registered location',
-                style: AppTypography.caption(
-                  color: p.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MapPlaceholderPainter extends CustomPainter {
-  final Color roadColor;
-  final Color landColor;
-
-  const _MapPlaceholderPainter({
-    required this.roadColor,
-    required this.landColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = landColor;
-    canvas.drawRect(Offset.zero & size, paint);
-
-    final road = Paint()
-      ..color = roadColor
-      ..strokeWidth = 12
-      ..style = PaintingStyle.stroke;
-    final path = Path()
-      ..moveTo(-10, size.height * 0.72)
-      ..quadraticBezierTo(
-        size.width * 0.35,
-        size.height * 0.55,
-        size.width,
-        size.height * 0.70,
-      );
-    canvas.drawPath(path, road);
-
-    final vertical = Paint()
-      ..color = roadColor
-      ..strokeWidth = 9
-      ..style = PaintingStyle.stroke;
-    final verticalPath = Path()
-      ..moveTo(size.width * 0.48, -10)
-      ..quadraticBezierTo(
-        size.width * 0.40,
-        size.height * 0.5,
-        size.width * 0.52,
-        size.height + 10,
-      );
-    canvas.drawPath(verticalPath, vertical);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MapPlaceholderPainter oldDelegate) =>
-      roadColor != oldDelegate.roadColor ||
-      landColor != oldDelegate.landColor;
-}

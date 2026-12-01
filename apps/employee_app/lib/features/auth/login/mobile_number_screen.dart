@@ -5,14 +5,15 @@ import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
+import 'package:adhocx_employee/models/auth_state.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
 
-/// Screen: Enter Indian Mobile Number (+91) for Corporate Commuter Authentication.
-/// Email and Google auth completely removed as per SMS phone authentication mandate.
+/// Screen: Employee sign-in with registered Indian mobile number (+91) and
+/// password. Password recovery lives behind the "Forgot password?" link.
 ///
 /// Number entry uses the platform phone keyboard and remains editable at the
 /// cursor, including selection and paste.
@@ -25,12 +26,15 @@ class MobileNumberScreen extends StatefulWidget {
 
 class _MobileNumberScreenState extends State<MobileNumberScreen> {
   final TextEditingController _inputController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
+  bool _obscurePassword = true;
 
   @override
   void initState() {
     super.initState();
     _inputController.addListener(_rebuild);
+    _passwordController.addListener(_rebuild);
     _inputFocus.addListener(_rebuild);
   }
 
@@ -41,6 +45,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   @override
   void dispose() {
     _inputController.dispose();
+    _passwordController.dispose();
     _inputFocus.dispose();
     super.dispose();
   }
@@ -48,10 +53,11 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   bool _isValidIndianMobile(String digits) =>
       RegExp(r'^[6-9]\d{9}$').hasMatch(digits);
 
-  Future<void> _handleSendOtp() async {
+  Future<void> _handleSignIn() async {
     final authProvider = context.read<EmployeeAuthProvider>();
     if (authProvider.isLoading) return;
     final digits = _inputController.text;
+    final password = _passwordController.text;
 
     if (!_isValidIndianMobile(digits)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -64,12 +70,22 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
       _inputFocus.requestFocus();
       return;
     }
+    if (password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter your password.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
 
-    final success = await authProvider.sendOtp('+91 $digits');
-    if (mounted && success) {
-      context.push(AppRoutes.otpVerify);
-    } else if (mounted) {
-      _inputFocus.requestFocus();
+    final status = await authProvider.loginWithPassword(
+      identifier: digits,
+      password: password,
+    );
+    if (mounted && status == AuthStatus.authenticated) {
+      context.go(AppRoutes.employeeVerified);
     }
   }
 
@@ -85,7 +101,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final authProvider = context.watch<EmployeeAuthProvider>();
-    final isReady = _inputController.text.length == 10;
+    final isReady = _inputController.text.length == 10 &&
+        _passwordController.text.isNotEmpty;
 
     return Scaffold(
       backgroundColor: p.background,
@@ -120,16 +137,32 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           ),
                           const SizedBox(height: AppSpacing.md),
                           Text(
-                            'Enter Mobile Number',
+                            'Sign In',
                             style: AppTypography.h2(color: p.textPrimary),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(
-                            "We'll send a 6-digit SMS OTP to verify your Indian mobile number via MSG91.",
+                            'Enter your registered mobile number and password to continue.',
                             style: AppTypography.body(color: p.textSecondary),
                           ),
                           const SizedBox(height: AppSpacing.xxl),
                           _buildPhoneField(p),
+                          const SizedBox(height: AppSpacing.lg),
+                          _buildPasswordField(p),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () =>
+                                  context.push(AppRoutes.forgotPassword),
+                              child: Text(
+                                'Forgot password?',
+                                style: AppTypography.small(
+                                  color: p.accent,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
                           if (authProvider.errorMessage != null) ...[
                             const SizedBox(height: AppSpacing.md),
                             Row(
@@ -168,9 +201,9 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                     AppSpacing.lg,
                   ),
                   child: EmployeePrimaryButton(
-                    label: 'Send SMS OTP',
+                    label: 'Sign In',
                     isLoading: authProvider.isLoading,
-                    onPressed: isReady ? _handleSendOtp : null,
+                    onPressed: isReady ? _handleSignIn : null,
                   ),
                 ),
               ),
@@ -264,6 +297,72 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
             focusedErrorBorder: border(AppColors.error, 1.8),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordField(EmployeePalette p) {
+    final hasText = _passwordController.text.isNotEmpty;
+
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+          borderRadius: AppRadius.borderMd,
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Password *',
+          style: AppTypography.caption(
+            color: p.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        TextField(
+          controller: _passwordController,
+          obscureText: _obscurePassword,
+          enableSuggestions: false,
+          autocorrect: false,
+          cursorColor: p.accent,
+          style: AppTypography.body(color: p.textPrimary),
+          decoration: InputDecoration(
+            hintText: 'Enter your password',
+            hintStyle: AppTypography.body(color: p.textMuted),
+            suffixIcon: IconButton(
+              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+              onPressed: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                size: 20,
+                color: p.textMuted,
+              ),
+            ),
+            filled: true,
+            fillColor: p.isDark ? AppColors.surfaceElevatedDark : p.surface,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            enabledBorder: border(p.border, 1.2),
+            focusedBorder: border(p.accent, 1.8),
+            errorBorder: border(AppColors.error, 1.2),
+            focusedErrorBorder: border(AppColors.error, 1.8),
+          ),
+        ),
+        if (hasText && _passwordController.text.length < 6)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              'Password must be at least 6 characters.',
+              style: AppTypography.small(color: AppColors.errorText),
+            ),
+          ),
       ],
     );
   }

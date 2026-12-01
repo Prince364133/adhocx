@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/repositories/http_employee_auth_repository.dart';
 import 'package:adhocx_employee/services/employee_api_client.dart';
@@ -58,5 +60,58 @@ void main() {
     expect(await repository.getCurrentUser(), isNull);
     expect(await client.getAccessToken(), isNull);
     expect(await client.getCachedUser(), isNull);
+  });
+
+  test('resetPassword strips whitespace from the identifier', () async {
+    http.Request? captured;
+    final client = EmployeeApiClient(
+      baseUrl: 'http://localhost:7001/api/v1',
+      httpClient: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          '{"success":true,"message":"Password has been reset successfully."}',
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final repository = HttpEmployeeAuthRepository(client: client);
+
+    await repository.resetPassword(
+      identifier: '+91 9876543210',
+      otp: '123456',
+      newPassword: 'new-secret-password',
+    );
+
+    expect(captured, isNotNull);
+    expect(captured!.url.path, endsWith('/auth/password/reset'));
+    final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+    expect(body['identifier'], '+919876543210');
+    expect(body['otp'], '123456');
+    expect(body['password'], 'new-secret-password');
+    expect(body.keys.toSet(), {'identifier', 'otp', 'password'});
+  });
+
+  test('resetPassword preserves API error propagation', () async {
+    final client = EmployeeApiClient(
+      baseUrl: 'http://localhost:7001/api/v1',
+      httpClient: MockClient(
+        (_) async => http.Response(
+          '{"error":{"message":"Invalid or expired OTP code"}}',
+          401,
+          headers: {'content-type': 'application/json'},
+        ),
+      ),
+    );
+    final repository = HttpEmployeeAuthRepository(client: client);
+
+    await expectLater(
+      repository.resetPassword(
+        identifier: '+91 9876543210',
+        otp: '123456',
+        newPassword: 'new-secret-password',
+      ),
+      throwsA(isA<Exception>()),
+    );
   });
 }

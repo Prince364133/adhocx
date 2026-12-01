@@ -961,6 +961,123 @@ describe("NotificationsService", () => {
     expect(mockDb.notificationPreference.upsert).toHaveBeenCalled();
   });
 
+  it("should persist employee app per-category notification preferences", async () => {
+    await service.updatePreferences("usr-1", {
+      tripUpdates: false,
+      scheduleChanges: true,
+      supportComplaints: false,
+      safetySos: true,
+      promotional: true,
+    });
+
+    expect(mockDb.notificationPreference.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "usr-1" },
+        update: expect.objectContaining({
+          tripUpdates: false,
+          scheduleChanges: true,
+          supportComplaints: false,
+          safetySos: true,
+          promotional: true,
+        }),
+        create: expect.objectContaining({
+          tripUpdates: false,
+          scheduleChanges: true,
+          supportComplaints: false,
+          safetySos: true,
+          promotional: true,
+        }),
+      }),
+    );
+  });
+
+  it("should return persisted per-category preferences on getPreferences", async () => {
+    mockDb.notificationPreference.findUnique.mockResolvedValueOnce({
+      id: "pref-1",
+      userId: "usr-1",
+      pushEnabled: true,
+      emailEnabled: true,
+      smsEnabled: true,
+      tripAlerts: true,
+      marketingPromos: false,
+      tripUpdates: false,
+      scheduleChanges: true,
+      supportComplaints: false,
+      safetySos: true,
+      promotional: true,
+    });
+
+    const pref = await service.getPreferences("usr-1");
+    expect(pref.tripUpdates).toBe(false);
+    expect(pref.scheduleChanges).toBe(true);
+    expect(pref.supportComplaints).toBe(false);
+    expect(pref.safetySos).toBe(true);
+    expect(pref.marketingPromos).toBe(false);
+    expect(pref.promotional).toBe(true);
+  });
+
+  it("returns null promotional when the employee never configured it", async () => {
+    mockDb.notificationPreference.findUnique.mockResolvedValueOnce({
+      id: "pref-1",
+      userId: "usr-1",
+      pushEnabled: true,
+      emailEnabled: true,
+      smsEnabled: true,
+      tripAlerts: true,
+      marketingPromos: true,
+      tripUpdates: true,
+      scheduleChanges: true,
+      supportComplaints: true,
+      safetySos: true,
+      promotional: null,
+    });
+
+    const pref = await service.getPreferences("usr-1");
+    expect(pref.promotional).toBeNull();
+  });
+
+  it("employee promotional toggle overrides marketingPromos for promo pushes", async () => {
+    const basePref = {
+      id: "pref-1",
+      userId: "usr-1",
+      pushEnabled: true,
+      emailEnabled: true,
+      smsEnabled: true,
+      tripAlerts: true,
+      marketingPromos: true,
+      tripUpdates: true,
+      scheduleChanges: true,
+      supportComplaints: true,
+      safetySos: true,
+    };
+    const promoPayload = {
+      title: "Promo",
+      body: "New features inside",
+      type: NotificationType.MARKETING_PROMO,
+      data: {},
+      saveInApp: false,
+    };
+
+    // Explicit employee opt-out wins over marketingPromos=true.
+    mockDb.notificationPreference.findUnique.mockResolvedValueOnce({
+      ...basePref,
+      promotional: false,
+    });
+    mockDb.deviceToken.findMany.mockClear();
+    const blocked = await service.sendPushToUser("usr-1", promoPayload);
+    expect(blocked.totalTokens).toBe(0);
+    expect(mockDb.deviceToken.findMany).not.toHaveBeenCalled();
+
+    // Explicit employee opt-in wins over marketingPromos=false.
+    mockDb.notificationPreference.findUnique.mockResolvedValueOnce({
+      ...basePref,
+      marketingPromos: false,
+      promotional: true,
+    });
+    await service.sendPushToUser("usr-1", promoPayload);
+    expect(mockDb.deviceToken.findMany).toHaveBeenCalled();
+  });
+
   it("should track notification interaction clicks and CTR", async () => {
     const result = await service.trackInteraction("usr-1", "notif-1");
     expect(result.success).toBe(true);

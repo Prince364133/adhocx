@@ -1,4 +1,4 @@
-import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, NotFoundException, Optional } from '@nestjs/common';
 import * as ExcelJS from 'exceljs';
 import * as crypto from 'crypto';
 import * as h3 from 'h3-js';
@@ -12,6 +12,7 @@ import {
   RosterDraftOutput,
 } from './roster-validation.types';
 import { resolveLogoutDate, ShiftTemplateLike } from '../scheduling/shift-calendar';
+import { CorporateTenantService } from '../tenants/corporate-tenant.service';
 
 /** createMany batch size for roster entries. */
 const ENTRY_BATCH = 1000;
@@ -38,6 +39,7 @@ export class RosterIngestionService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    @Optional() private readonly tenantService?: CorporateTenantService,
   ) {}
 
   /**
@@ -260,6 +262,7 @@ export class RosterIngestionService {
     let skippedDuplicates = 0;
 
     // Use transaction for consistency
+    const provisioningContacts = new Map<string, { fullName: string; phoneNumber: string; email: string }>();
     const result = await this.db.$transaction(async (tx) => {
       // 1. Group rows by roster date & shift time to create CorporateRoster header records
       const firstRow = rows[0];
@@ -288,6 +291,11 @@ export class RosterIngestionService {
         const rowOffice = this.resolveRowOffice(row.officeCode, activeOffices, officeCodeMap);
         if (!rowOffice) continue;
         const point = await this.upsertEmployeeFromRow(tx, tenantId, row, rowOffice);
+        provisioningContacts.set(point.employeeId, {
+          fullName: point.fullName,
+          phoneNumber: point.phoneNumber,
+          email: point.email,
+        });
 
         // 2. Generate Transport Requests (LOGIN: home -> office, LOGOUT: office -> home)
         for (const line of this.buildDemandLines(tenantId, point, row, rowOffice)) {
@@ -332,6 +340,8 @@ export class RosterIngestionService {
         duplicateRequestsSkipped: skippedDuplicates,
       };
     });
+
+    await this.provisionRosterEmployeeLogins(tenantId, provisioningContacts);
 
     this.logger.log(
       `Roster published: ${result.totalEmployeesProcessed} employees, ${loginCreated} login, ${logoutCreated} logout requests.`,
@@ -460,13 +470,34 @@ export class RosterIngestionService {
     return output;
   }
 
+  /**
+   * Provisions Employee App login accounts (with emailed default passwords)
+   * for every employee touched by a roster upload. Runs after the roster
+   * transaction commits; per-employee failures are logged, never fatal.
+   */
+  private async provisionRosterEmployeeLogins(
+    tenantId: string,
+    contacts: Map<string, { fullName: string; phoneNumber: string; email: string }>,
+  ): Promise<void> {
+    if (!this.tenantService || contacts.size === 0) return;
+    for (const [employeeId, info] of contacts) {
+      try {
+        await this.tenantService.ensureEmployeeLoginAccount(employeeId, tenantId, info);
+      } catch (err: any) {
+        this.logger.warn(
+          `Employee login provisioning failed for ${employeeId}: ${err?.message ?? err}`,
+        );
+      }
+    }
+  }
+
   /** Upserts the employee of a roster row and records its home location. */
   private async upsertEmployeeFromRow(
     tx: any,
     tenantId: string,
     row: RosterRowData,
     rowOffice: any,
-  ): Promise<{ employeeId: string; lat: number; lng: number; h3Index: string }> {
+  ): Promise<{ employeeId: string; lat: number; lng: number; h3Index: string; fullName: string; phoneNumber: string; email: string }> {
     const genderVal = row.gender.toUpperCase() as 'MALE' | 'FEMALE' | 'OTHER';
 
     // Coordinates resolution: use provided or default to the office position
@@ -526,7 +557,15 @@ export class RosterIngestionService {
       },
     });
 
-    return { employeeId: employee.id, lat: empLat, lng: empLng, h3Index };
+    return {
+      employeeId: employee.id,
+      lat: empLat,
+      lng: empLng,
+      h3Index,
+      fullName: row.fullName.trim(),
+      phoneNumber: row.phoneNumber.trim(),
+      email: row.email.trim(),
+    };
   }
 
   /**

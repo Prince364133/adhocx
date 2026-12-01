@@ -137,6 +137,7 @@ export class AuthService implements OnModuleInit {
   private async invalidateOtps(value: string, requestId?: string): Promise<void> {
     await this.redis.del(`otp_direct:${value}`);
     await this.redis.del(`otp_reset:${value}`);
+    await this.redis.del(`otp_purpose:${value}`);
     if (requestId) await this.redis.del(`otp:${requestId}:${value}`);
   }
 
@@ -381,22 +382,25 @@ export class AuthService implements OnModuleInit {
       throw new BadRequestException('Database connectivity error. Please try again.');
     }
 
+    // Identical response for unknown identifier, missing password and wrong
+    // password: the API must not reveal whether an account exists.
+    const invalidCredentials = () =>
+      new UnauthorizedException('Invalid mobile number or password. Please try again or use Forgot Password.');
+
     if (!user) {
       this.logger.warn(`Login failed: user with identifier ${value} not found`);
-      throw new UnauthorizedException('No account found with this email or mobile number. Please check your credentials or sign up.');
+      throw invalidCredentials();
     }
 
     if (!user.passwordHash) {
       this.logger.warn(`Login failed: user ${value} has not set a password yet`);
-      throw new BadRequestException(
-        'No password set for this account. Please sign in with OTP or click "Forgot Password" to set a password.',
-      );
+      throw invalidCredentials();
     }
 
     const isValidPassword = await this.verifyPassword(dto.password, user.passwordHash);
     if (!isValidPassword) {
       this.logger.warn(`Login failed: invalid password for user ${value}`);
-      throw new UnauthorizedException('Incorrect password. Please try again or reset your password.');
+      throw invalidCredentials();
     }
     await this.upgradePasswordHashIfNeeded(user.id, dto.password, user.passwordHash);
 
@@ -496,13 +500,43 @@ export class AuthService implements OnModuleInit {
 
     let existingUser: any = null;
     const requestedRoleUpper = dto.role?.toUpperCase();
+    const isPasswordReset = dto.purpose === 'PASSWORD_RESET';
     const isPortalOrEmployeeLogin =
+      !isPasswordReset &&
       dto.isRegister !== true &&
       (requestedRoleUpper === 'EMPLOYEE' ||
         requestedRoleUpper === 'CORPORATE_ADMIN' ||
         requestedRoleUpper === 'CORPORATE_MANAGER');
-    // If explicit login / password recovery (isRegister === false) or corporate/employee login, verify user exists and matches role
-    if (dto.isRegister === false || isPortalOrEmployeeLogin) {
+
+    if (isPasswordReset) {
+      // Password recovery: resolve the account WITHOUT auto-provisioning and
+      // answer identically whether or not it exists, so the endpoint never
+      // discloses registered mobile numbers.
+      try {
+        existingUser = isEmail
+          ? await this.db.user.findFirst({
+              where: { email: { equals: value, mode: 'insensitive' } },
+            })
+          : await this.db.user.findFirst({
+              where: { phone: { in: phoneVariants || [value] } },
+            });
+      } catch (_) {}
+
+      const accountUsable =
+        existingUser &&
+        existingUser.status !== 'SUSPENDED' &&
+        existingUser.status !== 'DEACTIVATED' &&
+        existingUser.status !== 'BANNED';
+      if (!accountUsable) {
+        // Generic success shape — no OTP is generated or dispatched.
+        return {
+          requestId: `req_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+          retryAfterSeconds: this.configService.get<number>('auth.otpResendDelaySeconds') || 30,
+          message: 'If this mobile number is registered, a verification code has been sent.',
+        };
+      }
+    } else if (dto.isRegister === false || isPortalOrEmployeeLogin) {
       try {
         if (isEmail) {
           existingUser = await this.db.user.findFirst({
@@ -668,6 +702,9 @@ export class AuthService implements OnModuleInit {
     try {
       await this.redis.set(`otp:${requestId}:${value}`, otp, expirySeconds);
       await this.redis.set(`otp_direct:${value}`, otp, expirySeconds);
+      // Bind the OTP to the purpose it was requested for; verifyOtp rejects
+      // codes presented for a different flow.
+      await this.redis.set(`otp_purpose:${value}`, isPasswordReset ? 'PASSWORD_RESET' : 'LOGIN', expirySeconds);
       await this.redis.set(`otp_delay:${value}`, '1', 30);
       await this.redis.del(`ratelimit:otp_verify:${value}`);
     } catch (_) {}
@@ -686,16 +723,21 @@ export class AuthService implements OnModuleInit {
       requestId,
       expiresAt: new Date(expiresAt).toISOString(),
       retryAfterSeconds: this.configService.get<number>('auth.otpResendDelaySeconds') || 30,
-      message: localTestOtp
-        ? 'Local test OTP is ready'
-        : `OTP sent successfully to ${value} via ${channel}`,
+      message: isPasswordReset
+        ? 'If this mobile number is registered, a verification code has been sent.'
+        : localTestOtp
+          ? 'Local test OTP is ready'
+          : `OTP sent successfully to ${value} via ${channel}`,
     };
   }
 
   /**
-   * Verify OTP and issue JWT session tokens
+   * Verify OTP. Default (no purpose) is normal OTP sign-in and issues JWT
+   * session tokens. `purpose: 'PASSWORD_RESET'` only accepts codes requested
+   * for password recovery and returns a recovery-only result — no session
+   * tokens are minted and no authenticated session is created.
    */
-  async verifyOtp(dto: VerifyOtpDto): Promise<AuthResponseDto> {
+  async verifyOtp(dto: VerifyOtpDto): Promise<AuthResponseDto | { success: boolean; message: string }> {
     const { requestId, phone, email, otp, countryCode } = dto;
     const rawIdentifier = email ? email.trim().toLowerCase() : phone?.trim();
 
@@ -706,6 +748,7 @@ export class AuthService implements OnModuleInit {
     const { isEmail, value } = this.normalizeIdentifier(rawIdentifier, countryCode);
 
     let cachedOtp: string | null = null;
+    let storedPurpose: string | null = null;
     try {
       if (requestId) {
         cachedOtp = await this.redis.get(`otp:${requestId}:${value}`);
@@ -713,22 +756,37 @@ export class AuthService implements OnModuleInit {
       if (!cachedOtp) {
         cachedOtp = await this.redis.get(`otp_direct:${value}`);
       }
+      storedPurpose = await this.redis.get(`otp_purpose:${value}`);
     } catch (_) {}
 
     const allowTestOtp = isLocalTestOtpEnabled();
     const isMasterOtp = allowTestOtp && (otp === '123456' || otp === '528471');
+
+    // A 6-digit code is guessable without a limit: 5 attempts per 10 minutes,
+    // enforced before matching so a locked-out code cannot be guessed correctly.
+    // On exceeding, the code is voided.
+    await this.enforceAttemptLimit(
+      `otp_verify:${value}`,
+      5,
+      10 * 60,
+      'Too many incorrect codes. Request a new OTP and try again.',
+      () => this.invalidateOtps(value, requestId),
+    );
+
     const isMatch = isMasterOtp || (Boolean(cachedOtp) && this.otpEquals(cachedOtp!, otp));
 
     if (!isMatch) {
-      // A 6-digit code is guessable without a limit: 5 incorrect tries per 10 minutes, then the code is voided.
-      await this.enforceAttemptLimit(
-        `otp_verify:${value}`,
-        5,
-        10 * 60,
-        'Too many incorrect codes. Request a new OTP and try again.',
-        () => this.invalidateOtps(value, requestId),
-      );
       throw new UnauthorizedException('Invalid or expired OTP code');
+    }
+
+    // Purpose binding: the code must have been requested for the same flow it
+    // is being verified for. Codes predating purpose tracking (no stored
+    // purpose) are treated as LOGIN so legacy OTP login keeps working, while
+    // PASSWORD_RESET always requires an explicit recovery request.
+    const requestedPurpose = dto.purpose === 'PASSWORD_RESET' ? 'PASSWORD_RESET' : 'LOGIN';
+    const effectiveStoredPurpose = storedPurpose === 'PASSWORD_RESET' ? 'PASSWORD_RESET' : 'LOGIN';
+    if (effectiveStoredPurpose !== requestedPurpose) {
+      throw new UnauthorizedException('This verification code cannot be used for this action');
     }
 
     // Reset attempt lockout on successful match
@@ -745,7 +803,15 @@ export class AuthService implements OnModuleInit {
       }
       if (requestId) await this.redis.del(`otp:${requestId}:${value}`);
       await this.redis.del(`otp_direct:${value}`);
+      await this.redis.del(`otp_purpose:${value}`);
     } catch (_) {}
+
+    // Password recovery stops here: the code has been converted into the
+    // single-use `otp_reset` credential consumed by /auth/password/reset.
+    // No user resolution, linking, or token issuance happens for recovery.
+    if (requestedPurpose === 'PASSWORD_RESET') {
+      return { success: true, message: 'OTP verified successfully' };
+    }
 
     // Find or create user in live authoritative DB
     let user: any = null;
@@ -1142,6 +1208,19 @@ export class AuthService implements OnModuleInit {
         select: { id: true, passwordHash: true, status: true },
       })
       .catch(() => null);
+
+    // Changing an existing password requires proof of the current one.
+    // First-time password creation (no hash yet, e.g. post-OTP signup) stays
+    // possible without it.
+    if (existingUser?.passwordHash) {
+      if (!dto.currentPassword) {
+        throw new BadRequestException('Current password is required to change your password');
+      }
+      const currentOk = await this.verifyPassword(dto.currentPassword, existingUser.passwordHash);
+      if (!currentOk) {
+        throw new UnauthorizedException('Current password is incorrect');
+      }
+    }
 
     const hadPasswordAlready = Boolean(existingUser?.passwordHash);
     const passwordHash = await this.hashPassword(dto.password);

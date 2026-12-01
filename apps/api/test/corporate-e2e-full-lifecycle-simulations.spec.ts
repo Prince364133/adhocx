@@ -1158,7 +1158,7 @@ describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
     expect(reqRes.requestId).toBeDefined();
 
     const otp = getCachedOtp(reqRes.requestId, `+91${ctx.corpAdminPhone}`);
-    const loginRes = await authService.verifyOtp({
+    const loginRes: any = await authService.verifyOtp({
       requestId: reqRes.requestId,
       phone: ctx.corpAdminPhone,
       otp,
@@ -1653,7 +1653,7 @@ describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
     });
     const otp = getCachedOtp(reqRes.requestId, `+91${ctx.emp1Phone}`);
 
-    const loginRes = await authService.verifyOtp({
+    const loginRes: any = await authService.verifyOtp({
       requestId: reqRes.requestId,
       phone: ctx.emp1Phone,
       otp,

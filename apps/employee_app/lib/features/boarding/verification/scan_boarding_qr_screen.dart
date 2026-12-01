@@ -183,7 +183,7 @@ class _ScanBoardingQrScreenState extends State<ScanBoardingQrScreen> {
             TextButton(
               onPressed: () => context.push(AppRoutes.boardingOtpInput),
               child: Text(
-                'Enter Boarding OTP Instead',
+                'View Boarding OTP Instead',
                 style: AppTypography.small(
                   color: Colors.white.withAlpha(200),
                   fontWeight: FontWeight.w600,

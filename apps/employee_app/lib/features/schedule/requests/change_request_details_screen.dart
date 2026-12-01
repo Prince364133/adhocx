@@ -100,6 +100,7 @@ class _ChangeRequestDetailsScreenState
 
     setState(() => _submitting = true);
     String tripDateLabel = formatScheduleDayLabel(DateTime.now());
+    var ticketCreated = false;
     try {
       if (data != null) {
         final isTime = changeType.endsWith('Time');
@@ -129,12 +130,19 @@ class _ChangeRequestDetailsScreenState
               },
             );
           } else {
-            await data.repository.createTicket(
-              category: 'ROUTE_ISSUE',
-              subject: changeType,
-              description:
-                  'Requested $changeType: $newValue${reason.isNotEmpty ? '\nReason: $reason' : ''}',
+            // No modifiable schedule item: surface a structured error instead of
+            // silently converting the reschedule into an unrelated support ticket.
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'This shift cannot be rescheduled right now. It may be inside '
+                  'the modification cutoff window or no longer modifiable.',
+                ),
+                backgroundColor: AppColors.error,
+              ),
             );
+            return;
           }
         } else if (isPickupLocation) {
           await data.updateProfile(homeAddress: newValue);
@@ -146,6 +154,7 @@ class _ChangeRequestDetailsScreenState
                 description:
                     'Updated default pickup address to: $newValue\nReason: $reason',
               );
+              ticketCreated = true;
             } catch (_) {}
           }
         } else {
@@ -155,6 +164,11 @@ class _ChangeRequestDetailsScreenState
             description:
                 'Requested $changeType: $newValue${reason.isNotEmpty ? '\nReason: $reason' : ''}',
           );
+          ticketCreated = true;
+        }
+        if (ticketCreated) {
+          // Keep the provider-managed ticket list (My Requests) consistent.
+          await data.loadTickets(force: true);
         }
       }
       if (!mounted) return;

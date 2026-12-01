@@ -1,11 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
 
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
@@ -32,53 +31,10 @@ class EmployeeEmergencyContact {
     }
     return EmployeeEmergencyContact(id: id, name: name, phone: phone);
   }
-
-  Map<String, String> toJson() => {'id': id, 'name': name, 'phone': phone};
-}
-
-class EmployeeEmergencyContactsStore {
-  static const _storageKey = 'employee_emergency_contacts_v1';
-  final SharedPreferences? _preferences;
-
-  const EmployeeEmergencyContactsStore({SharedPreferences? preferences})
-      : _preferences = preferences;
-
-  Future<List<EmployeeEmergencyContact>> load() async {
-    final preferences = _preferences ?? await SharedPreferences.getInstance();
-    final encoded = preferences.getString(_storageKey);
-    if (encoded == null) return const [];
-
-    final decoded = jsonDecode(encoded);
-    if (decoded is! List) {
-      throw const FormatException('Saved emergency contacts are invalid');
-    }
-    return decoded.map((value) {
-      if (value is! Map) {
-        throw const FormatException('Saved emergency contact is invalid');
-      }
-      return EmployeeEmergencyContact.fromJson(
-        Map<String, dynamic>.from(value),
-      );
-    }).toList(growable: false);
-  }
-
-  Future<void> save(List<EmployeeEmergencyContact> contacts) async {
-    final preferences = _preferences ?? await SharedPreferences.getInstance();
-    final saved = await preferences.setString(
-      _storageKey,
-      jsonEncode(contacts.map((contact) => contact.toJson()).toList()),
-    );
-    if (!saved) throw StateError('Unable to save emergency contacts');
-  }
 }
 
 class ManageEmergencyContactsScreen extends StatefulWidget {
-  final EmployeeEmergencyContactsStore store;
-
-  const ManageEmergencyContactsScreen({
-    super.key,
-    this.store = const EmployeeEmergencyContactsStore(),
-  });
+  const ManageEmergencyContactsScreen({super.key});
 
   @override
   State<ManageEmergencyContactsScreen> createState() =>
@@ -90,56 +46,119 @@ class _ManageEmergencyContactsScreenState
   List<EmployeeEmergencyContact> _contacts = const [];
   bool _isLoading = true;
   String? _loadError;
+  bool _mutating = false;
+
+  EmployeeDataProvider? _data() {
+    try {
+      return context.read<EmployeeDataProvider>();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _loadContacts();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadContacts());
   }
 
-  Future<void> _loadContacts() async {
+  List<EmployeeEmergencyContact> _parseContacts(
+    List<Map<String, dynamic>> raw,
+  ) {
+    final contacts = <EmployeeEmergencyContact>[];
+    for (final item in raw) {
+      try {
+        contacts.add(EmployeeEmergencyContact.fromJson(item));
+      } catch (_) {
+        // Skip malformed rows rather than failing the whole list.
+      }
+    }
+    return contacts;
+  }
+
+  Future<void> _loadContacts({bool force = true}) async {
+    final data = _data();
+    if (data == null) {
+      setState(() {
+        _loadError = 'Emergency contacts are unavailable right now.';
+        _isLoading = false;
+      });
+      return;
+    }
     setState(() {
       _isLoading = true;
       _loadError = null;
     });
     try {
-      final contacts = await widget.store.load();
+      await data.loadEmergencyContacts(force: force);
       if (!mounted) return;
       setState(() {
-        _contacts = contacts;
+        _contacts = _parseContacts(data.emergencyContacts);
         _isLoading = false;
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _loadError = 'Unable to load contacts: $error';
+        _loadError = 'Unable to load contacts. Check your connection and retry.';
         _isLoading = false;
       });
     }
   }
 
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   Future<void> _addContact() async {
+    final data = _data();
+    if (data == null || _mutating) return;
     final contact = await context.push<EmployeeEmergencyContact>(
       AppRoutes.emergencyContactForm,
     );
-    if (contact != null) {
-      await _saveContacts([..._contacts, contact]);
+    if (contact == null) return;
+    setState(() => _mutating = true);
+    try {
+      await data.createEmergencyContact(
+        name: contact.name,
+        phone: contact.phone,
+      );
+      await _loadContacts();
+    } catch (error) {
+      _showError('Unable to save contact: $error');
+    } finally {
+      if (mounted) setState(() => _mutating = false);
     }
   }
 
   Future<void> _editContact(EmployeeEmergencyContact existing) async {
+    final data = _data();
+    if (data == null || _mutating) return;
     final updated = await context.push<EmployeeEmergencyContact>(
       AppRoutes.emergencyContactForm,
       extra: existing,
     );
     if (updated == null) return;
-    await _saveContacts([
-      for (final contact in _contacts)
-        if (contact.id == existing.id) updated else contact,
-    ]);
+    setState(() => _mutating = true);
+    try {
+      await data.updateEmergencyContact(
+        existing.id,
+        name: updated.name,
+        phone: updated.phone,
+      );
+      await _loadContacts();
+    } catch (error) {
+      _showError('Unable to update contact: $error');
+    } finally {
+      if (mounted) setState(() => _mutating = false);
+    }
   }
 
   Future<void> _deleteContact(EmployeeEmergencyContact contact) async {
+    final data = _data();
+    if (data == null || _mutating) return;
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -158,21 +177,14 @@ class _ManageEmergencyContactsScreenState
       ),
     );
     if (shouldDelete != true) return;
-    await _saveContacts(
-      _contacts.where((item) => item.id != contact.id).toList(),
-    );
-  }
-
-  Future<void> _saveContacts(List<EmployeeEmergencyContact> contacts) async {
+    setState(() => _mutating = true);
     try {
-      await widget.store.save(contacts);
-      if (!mounted) return;
-      setState(() => _contacts = contacts);
+      await data.deleteEmergencyContact(contact.id);
+      await _loadContacts();
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to save contacts: $error')),
-      );
+      _showError('Unable to delete contact: $error');
+    } finally {
+      if (mounted) setState(() => _mutating = false);
     }
   }
 
@@ -218,12 +230,12 @@ class _ManageEmergencyContactsScreenState
           ),
           IconButton(
             tooltip: 'Edit ${contact.name}',
-            onPressed: () => _editContact(contact),
+            onPressed: _mutating ? null : () => _editContact(contact),
             icon: Icon(Icons.edit_outlined, color: p.accent),
           ),
           IconButton(
             tooltip: 'Delete ${contact.name}',
-            onPressed: () => _deleteContact(contact),
+            onPressed: _mutating ? null : () => _deleteContact(contact),
             icon: const Icon(Icons.delete_outline_rounded,
                 color: AppColors.error),
           ),
@@ -269,7 +281,7 @@ class _ManageEmergencyContactsScreenState
                           const SizedBox(height: AppSpacing.md),
                           EmployeeSecondaryButton(
                             label: 'Retry',
-                            onPressed: _loadContacts,
+                            onPressed: () => _loadContacts(),
                           ),
                         ],
                       ),
@@ -287,9 +299,9 @@ class _ManageEmergencyContactsScreenState
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       EmployeePrimaryButton(
-                        label: 'Add Contact',
+                        label: _mutating ? 'Saving…' : 'Add Contact',
                         icon: Icons.add_rounded,
-                        onPressed: _addContact,
+                        onPressed: _mutating ? null : _addContact,
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       if (_contacts.isEmpty)

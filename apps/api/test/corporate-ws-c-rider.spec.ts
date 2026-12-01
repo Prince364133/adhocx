@@ -178,6 +178,7 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
         where: {
           OR: [{ userId: 'user-priya-1' }, { id: 'user-priya-1' }],
           isActive: true,
+          tenant: { status: 'ACTIVE' },
         },
         include: expect.any(Object),
       });
@@ -241,11 +242,12 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       const res = await riderService.getRiderSchedule('user-priya-1');
 
       expect(res.totalRides).toBe(2);
-      expect(res.schedule[0].canCancel).toBe(true); // 24h away >= 9h cutoff
-      expect(res.schedule[0].canReschedule).toBe(true);
-      expect(res.schedule[1].canCancel).toBe(false); // 2h away < 9h cutoff (STRICTLY LOCKED)
-      expect(res.schedule[1].canReschedule).toBe(false);
-      expect(res.schedule[1].vehicleCategory).toBe('SUV');
+      // Schedule is sorted ascending by date+shift: the 2h-away ride locks first.
+      expect(res.schedule[0].canCancel).toBe(false); // 2h away < 9h cutoff (STRICTLY LOCKED)
+      expect(res.schedule[0].canReschedule).toBe(false);
+      expect(res.schedule[0].vehicleCategory).toBe('SUV');
+      expect(res.schedule[1].canCancel).toBe(true); // ~46h away >= 9h cutoff
+      expect(res.schedule[1].canReschedule).toBe(true);
     });
   });
 
@@ -336,7 +338,10 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
           vehicleCategory: 'SEDAN',
           office: mockOffice,
           driver: mockDriver,
-          stops: [{ id: 'stop-live-1' }, { id: 'stop-live-2' }],
+          stops: [
+            { id: 'stop-live-1' },
+            { id: 'stop-live-2', employeeId: 'emp-copax-1', status: 'PENDING' },
+          ],
           sosAlerts: [],
         },
       };
@@ -475,7 +480,9 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       const mockStop = {
         id: 'stop-feed-1',
         employeeId: 'emp-priya-1',
-        route: { id: 'route-1', tenantId: mockTenant.id },
+        routeId: 'route-1',
+        status: 'COMPLETED',
+        route: { id: 'route-1', tenantId: mockTenant.id, status: 'COMPLETED', driverId: 'drv-ramesh-1' },
       };
 
       mockDb.corporateRouteStop.findFirst.mockResolvedValue(mockStop);
@@ -521,7 +528,9 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       const mockStop = {
         id: 'stop-feed-1',
         employeeId: 'emp-priya-1',
-        route: { id: 'route-1', tenantId: mockTenant.id },
+        routeId: 'route-1',
+        status: 'COMPLETED',
+        route: { id: 'route-1', tenantId: mockTenant.id, status: 'COMPLETED', driverId: 'drv-ramesh-1' },
       };
 
       mockDb.corporateRouteStop.findFirst.mockResolvedValue(mockStop);

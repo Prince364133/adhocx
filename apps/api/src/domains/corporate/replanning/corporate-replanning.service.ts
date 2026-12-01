@@ -13,6 +13,7 @@ import { NotificationsService } from '../../../modules/notifications/notificatio
 import { AuditService } from '../../../modules/audit/audit.service';
 import { withdrawCorporateRouteOffer } from '../dispatch/corporate-dispatch.service';
 import { TripEventRecorder } from '../tracking/trip-event-recorder.service';
+import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
 import {
   evaluateCutoff,
@@ -136,6 +137,9 @@ export class CorporateReplanningService {
   /** WS-B trip timeline (property-injected so the constructor signature is unchanged). */
   @Optional() @Inject(TripEventRecorder) private readonly tripEvents?: TripEventRecorder;
 
+  /** Monthly no-show block enforcement (property-injected; optional for tests). */
+  @Optional() @Inject(CorporateNoShowService) private readonly noShowService?: CorporateNoShowService;
+
   static routeLockKey(routeId: string): string {
     return `corporate:replan:route:${routeId}`;
   }
@@ -235,6 +239,11 @@ export class CorporateReplanningService {
     }
     if (req.shiftTime !== lockedShiftTime) {
       throw new ConflictException('Request shift changed concurrently; please retry');
+    }
+
+    // Blocked employees (monthly no-show limit reached) cannot be re-inserted into a route.
+    if (action === 'RESCHEDULE' && req.employeeId) {
+      await this.noShowService?.assertEmployeeAllocatable(req.tenantId, req.employeeId);
     }
 
     const stop = req.routeStop;
@@ -398,7 +407,7 @@ export class CorporateReplanningService {
       routeIds.map((id) => CorporateReplanningService.routeLockKey(id)),
       () =>
         this.db.$transaction(async (tx: Tx) => {
-          return this.apply(tx, req, action, newShiftTime, working, inPlace, insertion, dateChanged ? targetDate : undefined);
+          return this.apply(tx, req, action, newShiftTime, working, inPlace, insertion, dateChanged ? targetDate : undefined, ctx.reason);
         }),
     );
 
@@ -423,6 +432,7 @@ export class CorporateReplanningService {
         ...(ctx.newShiftDate ? { fromDate: toDateOnly(req.scheduledDate), toDate: ctx.newShiftDate } : {}),
         cutoff: ctx.cutoff as any,
         override: ctx.override as any,
+        reason: ctx.reason,
         removal: removal as any,
         insertion: insertion ? { ...insertion, route: undefined, passenger: undefined } : undefined,
         merges: merges as any,
@@ -671,6 +681,7 @@ export class CorporateReplanningService {
     inPlace: InPlaceCancellation[],
     insertion: { route: WorkingRoute; passenger: Passenger } | undefined,
     newScheduledDate?: Date,
+    modificationReason?: string,
   ): Promise<{
     request: Record<string, any>;
     insertion?: { routeId: string; stopId: string; stopSequence: number };
@@ -832,8 +843,13 @@ export class CorporateReplanningService {
       where: { id: req.id, status: req.status, shiftTime: req.shiftTime },
       data:
         action === 'CANCEL'
-          ? { status: 'CANCELLED' }
-          : { status: 'PLANNED', shiftTime: newShiftTime, ...(newScheduledDate ? { scheduledDate: newScheduledDate } : {}) },
+          ? { status: 'CANCELLED', modificationReason: modificationReason ?? null }
+          : {
+              status: 'PLANNED',
+              shiftTime: newShiftTime,
+              ...(newScheduledDate ? { scheduledDate: newScheduledDate } : {}),
+              modificationReason: modificationReason ?? null,
+            },
     });
     if (reqUpdate.count !== 1) throw new StaleReplanStateError(`request ${req.id} changed`);
     const request = await tx.corporateTransportRequest.findUnique({ where: { id: req.id } });

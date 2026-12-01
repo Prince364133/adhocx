@@ -413,6 +413,70 @@ function kycDeclinedEmailTemplate(fullName: string, reason: string): string {
 </html>`;
 }
 
+function employeeCredentialsEmailTemplate(
+  fullName: string,
+  mobileNumber: string,
+  password: string,
+): string {
+  const recipient = fullName ? fullName.trim() : 'Employee';
+  const escape = (v: string) =>
+    v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your AdhocX Employee Account</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F8FAFC; color: #0F172A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F8FAFC; min-height: 100vh;">
+    <tr>
+      <td align="center" style="padding: 40px 16px;">
+        <table role="presentation" width="480" cellpadding="0" cellspacing="0" border="0" style="max-width: 480px; width: 100%; background-color: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; padding: 32px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
+          <tr>
+            <td style="padding-bottom: 24px; border-bottom: 1px solid #F1F5F9;">
+              <span style="font-size: 22px; font-weight: 800; color: #0F172A; letter-spacing: -0.5px;">Adhoc<span style="color: #2563EB;">X</span></span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding-top: 24px;">
+              <h2 style="margin: 0 0 12px 0; font-size: 18px; font-weight: 700; color: #0F172A;">Your Employee App login is ready</h2>
+              <p style="margin: 0 0 16px 0; font-size: 14px; color: #475569;">Hello <strong>${escape(recipient)}</strong>,</p>
+              <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #475569;">
+                Your corporate transport account has been provisioned. Sign in to the AdhocX Employee App with the credentials below.
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 20px 0; background-color: #F1F5F9; border-radius: 6px;">
+                <tr>
+                  <td style="padding: 14px 16px; font-size: 13px; color: #475569;">
+                    <div style="margin-bottom: 8px;"><strong>Mobile number:</strong> ${escape(mobileNumber)}</div>
+                    <div><strong>Default password:</strong> <code style="font-size: 14px; background-color: #FFFFFF; padding: 2px 8px; border-radius: 4px; border: 1px solid #E2E8F0;">${escape(password)}</code></div>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin: 0 0 8px 0; font-size: 13px; line-height: 1.6; color: #475569;">
+                1. Install/open the AdhocX Employee App.<br>
+                2. Enter your registered mobile number and the password above.<br>
+                3. You can change your password anytime from Profile &rarr; Change Password.
+              </p>
+              <p style="margin: 16px 0 0 0; font-size: 12px; color: #94A3B8;">
+                If you did not expect this account, please contact your HR administrator. Keep this password confidential.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding-top: 24px; border-top: 1px solid #F1F5F9; font-size: 11px; color: #94A3B8;">
+              <p style="margin: 0;">© 2026 AdhocX Technologies Inc. All rights reserved.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 function welcomeEmailTemplate(fullName: string, role: string): string {
   const recipient = fullName ? fullName.trim() : role === 'DRIVER' ? 'Driver' : 'User';
 
@@ -1047,7 +1111,10 @@ export class NotificationsService implements OnModuleInit {
           if (!pref.pushEnabled) {
             allowPush = false;
           }
-          if (type === NotificationType.MARKETING_PROMO && !pref.marketingPromos) {
+          // The employee app's per-category promotional toggle (when explicitly
+          // set) takes precedence over the generic marketingPromos channel pref.
+          const promoAllowed = pref.promotional ?? pref.marketingPromos;
+          if (type === NotificationType.MARKETING_PROMO && !promoAllowed) {
             allowPush = false;
           }
           if (type === NotificationType.TRIP_STATUS && !pref.tripAlerts) {
@@ -1947,6 +2014,11 @@ export class NotificationsService implements OnModuleInit {
         smsEnabled: true,
         tripAlerts: true,
         marketingPromos: true,
+        tripUpdates: true,
+        scheduleChanges: true,
+        supportComplaints: true,
+        safetySos: true,
+        promotional: null,
       };
     }
 
@@ -1962,6 +2034,11 @@ export class NotificationsService implements OnModuleInit {
           smsEnabled: true,
           tripAlerts: true,
           marketingPromos: true,
+          tripUpdates: true,
+          scheduleChanges: true,
+          supportComplaints: true,
+          safetySos: true,
+          promotional: null,
         },
       });
     }
@@ -1984,6 +2061,11 @@ export class NotificationsService implements OnModuleInit {
         smsEnabled: dto.smsEnabled ?? true,
         tripAlerts: dto.tripAlerts ?? true,
         marketingPromos: dto.marketingPromos ?? true,
+        tripUpdates: dto.tripUpdates ?? true,
+        scheduleChanges: dto.scheduleChanges ?? true,
+        supportComplaints: dto.supportComplaints ?? true,
+        safetySos: dto.safetySos ?? true,
+        promotional: dto.promotional ?? null,
         quietHoursStart: dto.quietHoursStart,
         quietHoursEnd: dto.quietHoursEnd,
       },
@@ -1993,6 +2075,11 @@ export class NotificationsService implements OnModuleInit {
         ...(dto.smsEnabled !== undefined ? { smsEnabled: dto.smsEnabled } : {}),
         ...(dto.tripAlerts !== undefined ? { tripAlerts: dto.tripAlerts } : {}),
         ...(dto.marketingPromos !== undefined ? { marketingPromos: dto.marketingPromos } : {}),
+        ...(dto.tripUpdates !== undefined ? { tripUpdates: dto.tripUpdates } : {}),
+        ...(dto.scheduleChanges !== undefined ? { scheduleChanges: dto.scheduleChanges } : {}),
+        ...(dto.supportComplaints !== undefined ? { supportComplaints: dto.supportComplaints } : {}),
+        ...(dto.safetySos !== undefined ? { safetySos: dto.safetySos } : {}),
+        ...(dto.promotional !== undefined ? { promotional: dto.promotional } : {}),
         ...(dto.quietHoursStart !== undefined ? { quietHoursStart: dto.quietHoursStart } : {}),
         ...(dto.quietHoursEnd !== undefined ? { quietHoursEnd: dto.quietHoursEnd } : {}),
       },
@@ -2541,6 +2628,30 @@ export class NotificationsService implements OnModuleInit {
     }
 
     throw new Error('Either phone or email must be provided to send OTP');
+  }
+
+  /**
+   * Sends a newly provisioned employee their mobile number and generated
+   * default password. The plaintext password appears only in this email —
+   * callers must persist solely its hash.
+   */
+  async sendEmployeeCredentialsEmail(payload: {
+    email: string;
+    fullName?: string | null;
+    mobileNumber: string;
+    password: string;
+  }): Promise<{ success: boolean; messageId: string | null }> {
+    const messageId = await this.sendEmail(
+      payload.email,
+      'Your AdhocX Employee App login credentials',
+      employeeCredentialsEmailTemplate(
+        payload.fullName || '',
+        payload.mobileNumber,
+        payload.password,
+      ),
+      `Your AdhocX Employee App account is ready.\n\nMobile number: ${payload.mobileNumber}\nDefault password: ${payload.password}\n\nSign in to the AdhocX Employee App with these credentials. You can change your password anytime from Profile > Change Password.\n\nIf you did not expect this account, contact your HR administrator.`,
+    );
+    return { success: !!messageId, messageId };
   }
 
   // ─── KYC Status Alerts ──────────────────────────────────────────────────────

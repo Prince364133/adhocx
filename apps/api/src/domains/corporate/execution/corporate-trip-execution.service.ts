@@ -43,6 +43,7 @@ import {
 } from '../replanning/cutoff-policy';
 import { TripEventRecorder } from '../tracking/trip-event-recorder.service';
 import { CorporateGpsIngestService } from '../tracking/corporate-gps-ingest.service';
+import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 
 @Injectable()
 export class CorporateTripExecutionService {
@@ -74,6 +75,8 @@ export class CorporateTripExecutionService {
   /** WS-B: trip timeline + GPS pipeline (property-injected; absent in narrow unit-test modules). */
   @Optional() @Inject(TripEventRecorder) private readonly tripEvents?: TripEventRecorder;
   @Optional() @Inject(CorporateGpsIngestService) private readonly gpsIngestProvider?: CorporateGpsIngestService;
+  /** Monthly no-show block persistence (property-injected; absent in narrow unit-test modules). */
+  @Optional() @Inject(CorporateNoShowService) private readonly noShowService?: CorporateNoShowService;
   private gpsIngestFallback?: CorporateGpsIngestService;
   private get gpsIngest(): CorporateGpsIngestService {
     return this.gpsIngestProvider ?? (this.gpsIngestFallback ??= new CorporateGpsIngestService(this.redis));
@@ -627,6 +630,23 @@ export class CorporateTripExecutionService {
       },
     });
 
+    // Persist the durable no-show block if this no-show reached the monthly
+    // limit. The flag survives month rollover until a manager approves a
+    // reactivation request; failure here must not fail the no-show marking.
+    if (stop.employeeId && this.noShowService) {
+      try {
+        await this.noShowService.getBlockState(
+          stop.route.tenantId,
+          stop.employeeId,
+          departureTime,
+        );
+      } catch (err) {
+        this.logger.warn(
+          `Failed to evaluate no-show block for employee ${stop.employeeId}: ${err}`,
+        );
+      }
+    }
+
     return {
       stopId,
       routeId,
@@ -723,6 +743,10 @@ export class CorporateTripExecutionService {
     if (override && (!override.actorUserId || !override.reason)) {
       throw new BadRequestException('Cutoff override requires actorUserId and reason');
     }
+    // Employee-supplied reason: trimmed, length-capped, persisted on the request.
+    const reason = typeof dto.reason === 'string' && dto.reason.trim() !== ''
+      ? dto.reason.trim().slice(0, 500)
+      : undefined;
 
     const req: any = await this.db.corporateTransportRequest.findUnique({
       where: { id: requestId },
@@ -796,7 +820,7 @@ export class CorporateTripExecutionService {
     }
 
     if (this.replanning) {
-      const ctx = { now, override, cutoff, newShiftDate: dto.newShiftDate };
+      const ctx = { now, override, cutoff, newShiftDate: dto.newShiftDate, reason };
       const result =
         dto.action === 'CANCEL'
           ? await this.replanning.cancelRequest(requestId, ctx)
@@ -809,7 +833,7 @@ export class CorporateTripExecutionService {
     if (dto.action === 'CANCEL') {
       const updated = await this.db.corporateTransportRequest.update({
         where: { id: requestId },
-        data: { status: 'CANCELLED' },
+        data: { status: 'CANCELLED', modificationReason: reason ?? null },
       });
       await this.db.corporateRouteStop.updateMany({
         where: { transportRequestId: requestId },
@@ -823,6 +847,7 @@ export class CorporateTripExecutionService {
         shiftTime: dto.newShiftTime,
         ...(dto.newShiftDate ? { scheduledDate: new Date(`${dto.newShiftDate}T00:00:00.000Z`) } : {}),
         status: 'RESCHEDULED',
+        modificationReason: reason ?? null,
       },
     });
   }

@@ -27,6 +27,11 @@ import {
 } from '@adhocx/contracts';
 import { CorporateRole, userRoleForCorporateRole } from './corporate-permissions';
 import { GoogleGeocodingAdapter } from '../routing/google-geocoding.adapter';
+import { NotificationsService } from '../../../modules/notifications/notifications.service';
+import {
+  generateDefaultPassword,
+  hashPassword as hashPbkdf2Password,
+} from '../../../common/utils/password.util';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -42,6 +47,7 @@ export class CorporateTenantService {
     private readonly h3Service: H3Service,
     @Optional() private readonly geocoder?: GoogleGeocodingAdapter,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -904,7 +910,14 @@ export class CorporateTenantService {
     return this.getEmployeeById(tenantId, employee.id);
   }
 
-  private async ensureEmployeeLoginAccount(
+  /**
+   * Ensures the employee has a User login account (EMPLOYEE role) and, when the
+   * account has no password yet, generates a secure default password, stores
+   * only its PBKDF2 hash, and emails the credentials to the employee's
+   * registered address. Idempotent: existing accounts are never duplicated and
+   * employees who already have a password are untouched.
+   */
+  async ensureEmployeeLoginAccount(
     employeeId: string,
     tenantId: string,
     info: { fullName: string; phoneNumber?: string | null; email?: string | null },
@@ -916,7 +929,14 @@ export class CorporateTenantService {
     const variants = getPhoneVariants(normalizedPhone);
     const existingUser = await this.db.user.findFirst({
       where: { phone: { in: variants.length > 0 ? variants : [normalizedPhone] } },
-      select: { id: true, role: true, corporateTenantId: true, status: true },
+      select: {
+        id: true,
+        role: true,
+        corporateTenantId: true,
+        status: true,
+        passwordHash: true,
+        email: true,
+      },
     });
 
     if (existingUser) {
@@ -938,6 +958,9 @@ export class CorporateTenantService {
               status: 'ACTIVE',
             },
           });
+          // Backfill credentials for accounts provisioned before password
+          // auth existed — never overwrites an existing password.
+          await this.maybeIssueEmployeeCredentials(existingUser, info, normalizedPhone);
         }
       } else {
         this.logger.warn(
@@ -957,6 +980,7 @@ export class CorporateTenantService {
       if (!emailTaken) safeEmail = rawEmail;
     }
 
+    const defaultPassword = generateDefaultPassword();
     const createdUser = await this.db.user.create({
       data: {
         phone: normalizedPhone,
@@ -965,6 +989,7 @@ export class CorporateTenantService {
         role: UserRole.EMPLOYEE as any,
         corporateTenantId: tenantId,
         status: 'ACTIVE',
+        passwordHash: await hashPbkdf2Password(defaultPassword),
       },
     });
     if (createdUser?.id && typeof this.db.corporateEmployee?.update === 'function') {
@@ -972,6 +997,59 @@ export class CorporateTenantService {
         where: { id: employeeId },
         data: { userId: createdUser.id },
       });
+    }
+    await this.sendEmployeeCredentialsEmail(createdUser, info, normalizedPhone, defaultPassword);
+  }
+
+  /**
+   * Issues a generated default password to an employee login account that has
+   * none yet. Only the PBKDF2 hash is stored; the plaintext travels solely in
+   * the credentials email. No-op when the account already has a password.
+   */
+  private async maybeIssueEmployeeCredentials(
+    user: { id: string; passwordHash?: string | null; email?: string | null },
+    info: { fullName: string; email?: string | null },
+    mobileNumber: string,
+  ): Promise<void> {
+    if (user.passwordHash) return;
+    const password = generateDefaultPassword();
+    await this.db.user.update({
+      where: { id: user.id },
+      data: { passwordHash: await hashPbkdf2Password(password) },
+    });
+    await this.sendEmployeeCredentialsEmail(user, info, mobileNumber, password);
+  }
+
+  /** Best-effort credentials email; failures are logged, never thrown. */
+  private async sendEmployeeCredentialsEmail(
+    user: { id?: string; email?: string | null } | null | undefined,
+    info: { fullName: string; email?: string | null },
+    mobileNumber: string,
+    password: string,
+  ): Promise<void> {
+    const toEmail = (user?.email || info.email || '').trim().toLowerCase();
+    if (
+      !this.notifications ||
+      !toEmail ||
+      !EMAIL_PATTERN.test(toEmail) ||
+      toEmail.endsWith('@roster.corporate.local')
+    ) {
+      this.logger.warn(
+        `Employee credentials email skipped for user ${user?.id ?? 'new'}: no usable email address`,
+      );
+      return;
+    }
+    try {
+      await this.notifications.sendEmployeeCredentialsEmail({
+        email: toEmail,
+        fullName: info.fullName,
+        mobileNumber,
+        password,
+      });
+    } catch (err: any) {
+      this.logger.warn(
+        `Employee credentials email failed for user ${user?.id ?? 'new'}: ${err?.message ?? err}`,
+      );
     }
   }
 

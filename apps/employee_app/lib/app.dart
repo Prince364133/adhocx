@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:sizer/sizer.dart';
 import 'routes/app_routes.dart';
 import 'shared/components/feedback/employee_no_page_transitions.dart';
+import 'state/employee_auth_provider.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_provider.dart';
 
-class EmployeeApp extends StatelessWidget {
+class EmployeeApp extends StatefulWidget {
   const EmployeeApp({super.key});
 
   static const PageTransitionsTheme _transitions = PageTransitionsTheme(
@@ -21,6 +23,21 @@ class EmployeeApp extends StatelessWidget {
   );
 
   @override
+  State<EmployeeApp> createState() => _EmployeeAppState();
+}
+
+class _EmployeeAppState extends State<EmployeeApp> {
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    // The router is bound once to the auth provider; the provider's
+    // notifications drive GoRouter redirects on every auth change.
+    _router = AppRoutes.createRouter(context.read<EmployeeAuthProvider>());
+  }
+
+  @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
 
@@ -30,15 +47,15 @@ class EmployeeApp extends StatelessWidget {
           title: 'AdhocX Employee',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme.copyWith(
-            pageTransitionsTheme: _transitions,
+            pageTransitionsTheme: EmployeeApp._transitions,
           ),
           darkTheme: AppTheme.darkTheme.copyWith(
-            pageTransitionsTheme: _transitions,
+            pageTransitionsTheme: EmployeeApp._transitions,
           ),
           themeMode: ThemeProvider.darkModeReady
               ? themeProvider.themeMode
               : ThemeMode.light,
-          routerConfig: AppRoutes.router,
+          routerConfig: _router,
         );
       },
     );

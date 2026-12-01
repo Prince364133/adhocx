@@ -14,10 +14,40 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   Future<void> sendOtp(String mobileNumber) async {}
   @override
   Future<EmployeeUser?> getCurrentUser() async => null;
+    @override
+  Future<EmployeeUser> loginWithPassword({
+    required String identifier,
+    required String password,
+  }) async =>
+      throw UnimplementedError('loginWithPassword not stubbed');
+
   @override
+  Future<void> requestPasswordResetOtp(String mobileNumber) async {}
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String mobileNumber,
+    required String otp,
+  }) async {}
+
+  @override
+  Future<void> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) async {}
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
+
+@override
   Future<void> signOut() async {}
   @override
   Future<void> deleteAccount() async {}
+
   @override
   Future<EmployeeUser> verifyOtp({
     required String mobileNumber,

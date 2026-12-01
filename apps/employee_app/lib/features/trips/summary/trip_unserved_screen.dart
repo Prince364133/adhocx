@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
@@ -8,15 +7,45 @@ import 'package:adhocx_employee/shared/illustrations/trip_illustrations.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
+import '../../safety_support/widgets/safety_widgets.dart';
 
-class TripUnservedScreen extends StatelessWidget {
+class TripUnservedScreen extends StatefulWidget {
   const TripUnservedScreen({super.key});
 
-  static const _helpline = '+91 78935 45818';
+  @override
+  State<TripUnservedScreen> createState() => _TripUnservedScreenState();
+}
 
-  Future<void> _callHelpline() async {
-    final uri = Uri.parse('tel:${_helpline.replaceAll(' ', '')}');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
+class _TripUnservedScreenState extends State<TripUnservedScreen> {
+  static const _nationalEmergency = '112';
+
+  String? _helplinePhone;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadHelpline());
+  }
+
+  Future<void> _loadHelpline() async {
+    final data = maybeEmployeeData(context);
+    if (data == null) return;
+    try {
+      await data.loadSafetyContacts();
+    } catch (_) {
+      // Cached contacts (if any) are still used below.
+    }
+    if (!mounted) return;
+    setState(() {
+      _helplinePhone = data.primarySafetyContact?['phone']?.toString();
+    });
+  }
+
+  void _callHelpline() {
+    final phone = (_helplinePhone != null && _helplinePhone!.isNotEmpty)
+        ? _helplinePhone!
+        : _nationalEmergency;
+    dialNumber(phone);
   }
 
   void _showSupportSheet(BuildContext context) {
@@ -26,6 +55,8 @@ class TripUnservedScreen extends StatelessWidget {
       child: Builder(
         builder: (sheetContext) {
           final p = EmployeePalette.of(sheetContext);
+          final hasHelpline =
+              _helplinePhone != null && _helplinePhone!.isNotEmpty;
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -44,14 +75,16 @@ class TripUnservedScreen extends StatelessWidget {
                     leading:
                         Icon(Icons.phone_in_talk_rounded, color: p.accent),
                     title: Text(
-                      'Emergency Transport Helpline',
+                      hasHelpline
+                          ? 'Emergency Transport Helpline'
+                          : 'National Emergency ($_nationalEmergency)',
                       style: AppTypography.bodyMedium(
                         color: p.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     subtitle: Text(
-                      _helpline,
+                      hasHelpline ? _helplinePhone! : _nationalEmergency,
                       style: AppTypography.small(color: p.accent),
                     ),
                     trailing: Icon(Icons.call_rounded, color: p.accent),

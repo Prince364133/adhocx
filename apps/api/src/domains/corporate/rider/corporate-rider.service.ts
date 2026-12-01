@@ -15,6 +15,8 @@ import { CorporateTripExecutionService } from '../execution/corporate-trip-execu
 import { CorporateSupportTicketService } from '../safety/corporate-support-ticket.service';
 import {
   CreateSupportTicketDto,
+  RiderLocationItem,
+  RiderLocationsResponse,
   RiderNextTripResponse,
   RiderNotificationItem,
   RiderProfileResponse,
@@ -132,6 +134,33 @@ export class CorporateRiderService {
             longitude: Number(loc.longitude),
           }
         : null,
+    };
+  }
+
+  /**
+   * GET /corporate/me/locations
+   * Fetches all registered pickup/drop locations for the authenticated employee.
+   */
+  async getRiderLocations(userId: string): Promise<RiderLocationsResponse> {
+    const emp = await this.resolveEmployee(userId);
+
+    const locations = await this.db.corporateEmployeeLocation.findMany({
+      where: { employeeId: emp.id },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    const locationItems: RiderLocationItem[] = locations.map((loc) => ({
+      id: loc.id,
+      addressText: loc.addressText,
+      landmark: loc.landmark,
+      latitude: Number(loc.latitude),
+      longitude: Number(loc.longitude),
+      isDefault: loc.isDefault,
+    }));
+
+    return {
+      employeeId: emp.id,
+      locations: locationItems,
     };
   }
 

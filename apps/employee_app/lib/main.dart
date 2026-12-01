@@ -9,6 +9,7 @@ import 'state/employee_data_provider.dart';
 import 'state/employee_permission_provider.dart';
 import 'theme/theme_provider.dart';
 import 'state/employee_feature_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,23 +17,50 @@ void main() async {
   final apiClient = EmployeeApiClient();
   final authRepository = HttpEmployeeAuthRepository(client: apiClient);
   final riderRepository = HttpEmployeeRiderRepository(client: apiClient);
+  final prefs = await SharedPreferences.getInstance();
+
+  final dataProvider = EmployeeDataProvider(
+    repository: riderRepository,
+    preferences: prefs,
+  );
+  final authProvider = EmployeeAuthProvider(repository: authRepository);
+  final featureProvider = EmployeeFeatureProvider(
+    preferences: prefs,
+    dataProvider: dataProvider,
+    authProvider: authProvider,
+  );
+
+  // Clear only employee-specific cached state when the session ends —
+  // device preferences such as theme and language are preserved.
+  void clearEmployeeState() {
+    dataProvider.clear();
+    featureProvider.clearUserData();
+  }
+
+  // A definitively rejected session (refresh refused / fresh token still
+  // 401) resets auth state; the router's refreshListenable then redirects
+  // protected routes to the public login flow.
+  apiClient.onSessionInvalidated = () {
+    authProvider.handleSessionExpired();
+    clearEmployeeState();
+  };
+  authProvider.onSessionCleared = clearEmployeeState;
 
   runApp(
     MultiProvider(
       providers: [
         Provider<EmployeeApiClient>.value(value: apiClient),
         Provider<HttpEmployeeRiderRepository>.value(value: riderRepository),
-        ChangeNotifierProvider(
-          create: (_) => EmployeeAuthProvider(repository: authRepository),
+        Provider<SharedPreferences>.value(value: prefs),
+        ChangeNotifierProvider<EmployeeDataProvider>.value(
+          value: dataProvider,
         ),
-        ChangeNotifierProvider(
-          create: (_) => EmployeeDataProvider(repository: riderRepository),
-        ),
+        ChangeNotifierProvider<EmployeeAuthProvider>.value(value: authProvider),
         ChangeNotifierProvider(
           create: (_) => EmployeePermissionProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => EmployeeFeatureProvider(),
+        ChangeNotifierProvider<EmployeeFeatureProvider>.value(
+          value: featureProvider,
         ),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],

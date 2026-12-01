@@ -45,6 +45,7 @@ class _AddressUpdateRequestScreenState
   }
 
   bool _initialized = false;
+  bool _submitting = false;
 
   @override
   void didChangeDependencies() {
@@ -88,13 +89,27 @@ class _AddressUpdateRequestScreenState
       );
 
   Future<void> _submit(EmployeeFeatureProvider features) async {
-    if (!_formKey.currentState!.validate()) return;
-    await features.submitAddressRequest(
-      proposedAddress: _proposedAddress,
-      reason: _reason.text.trim(),
-    );
-    if (!mounted) return;
-    Navigator.of(context).pop();
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    setState(() => _submitting = true);
+    try {
+      await features.submitAddressRequest(
+        proposedAddress: _proposedAddress,
+        reason: _reason.text.trim(),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not submit the address request. Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   Widget _field(
@@ -257,9 +272,10 @@ class _AddressUpdateRequestScreenState
                     ),
                   ),
                 EmployeePrimaryButton(
-                  label: 'Submit Request',
+                  label: _submitting ? 'Submitting…' : 'Submit Request',
                   icon: Icons.send_rounded,
-                  onPressed: hasPending ? null : () => _submit(features),
+                  onPressed:
+                      hasPending || _submitting ? null : () => _submit(features),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 EmployeeSecondaryButton(

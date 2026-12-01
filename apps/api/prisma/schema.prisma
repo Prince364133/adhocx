@@ -147,24 +147,28 @@ model User {
   corporateRole      CorporateUserRole? @map("corporate_role")
   /// WS-F: office scope of a corporate user. Empty => all offices of the tenant.
   corporateOfficeIds String[]           @default([]) @map("corporate_office_ids") @db.Uuid
+  /// Remote migration 20261130114000: flag set when a temp/default password must be rotated.
+  mustChangePassword Boolean            @default(false) @map("must_change_password")
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
 
-  vendor                 Vendor?
-  driver                 Driver?
-  auditLogs              AuditLog[]
-  reviewsWritten         Review[]                @relation("ReviewsWritten")
-  reviewsReceived        Review[]                @relation("ReviewsReceived")
-  filedDisputes          Dispute[]               @relation("ReporterDisputes")
-  accusedDisputes        Dispute[]               @relation("AccusedDisputes")
-  couponRedemptions      CouponRedemption[]
-  deviceTokens           DeviceToken[]
-  notifications          Notification[]
+  vendor                         Vendor?
+  driver                         Driver?
+  auditLogs                      AuditLog[]
+  reviewsWritten                 Review[]                        @relation("ReviewsWritten")
+  reviewsReceived                Review[]                        @relation("ReviewsReceived")
+  filedDisputes                  Dispute[]                       @relation("ReporterDisputes")
+  accusedDisputes                Dispute[]                       @relation("AccusedDisputes")
+  couponRedemptions              CouponRedemption[]
+  deviceTokens                   DeviceToken[]
+  notifications                  Notification[]
   notificationCampaignRecipients NotificationCampaignRecipient[]
-  notificationPreference NotificationPreference?
-  corporateTenant        CorporateTenant?        @relation(fields: [corporateTenantId], references: [id], onDelete: SetNull)
-  corporateEmployee      CorporateEmployee?
-  corporateTicketMessages CorporateTicketMessage[]
+  notificationPreference         NotificationPreference?
+  corporateTenant                CorporateTenant?                @relation(fields: [corporateTenantId], references: [id], onDelete: SetNull)
+  corporateEmployee              CorporateEmployee?
+  corporateTicketMessages        CorporateTicketMessage[]
+  corporateAddressRequestsDecided CorporateAddressRequest[]
+  corporateNoShowReactivationsDecided CorporateNoShowReactivationRequest[]
 
   @@index([corporateTenantId])
   @@map("users")
@@ -240,36 +244,36 @@ model Driver {
   createdAt           DateTime                 @default(now()) @map("created_at")
   updatedAt           DateTime                 @updatedAt @map("updated_at")
 
-  user                 User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicles             Vehicle[]
-  offers               Offer[]
-  assignments          Assignment[]
-  trips                Trip[]
-  settlements          Settlement[]
-  reviewsReceived      Review[]                    @relation("DriverReviewsReceived")
-  subscriptionPayments DriverSubscriptionPayment[]
-  corporateRoutes      CorporateRoute[]
-  corporateEarnings    CorporateDriverEarning[]
-  corporateOffers      CorporateDriverOffer[]
-  corporatePayouts     CorporatePayout[] // wire/billing-payouts
+  user                   User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicles               Vehicle[]
+  offers                 Offer[]
+  assignments            Assignment[]
+  trips                  Trip[]
+  settlements            Settlement[]
+  reviewsReceived        Review[]                    @relation("DriverReviewsReceived")
+  subscriptionPayments   DriverSubscriptionPayment[]
+  corporateRoutes        CorporateRoute[]
+  corporateEarnings      CorporateDriverEarning[]
+  corporateOffers        CorporateDriverOffer[]
+  corporatePayouts       CorporatePayout[] // wire/billing-payouts
   corporateTripFeedbacks CorporateTripFeedback[]
 
-  fleetId              String?                     @map("fleet_id") @db.Uuid
-  fleetAssignedAt      DateTime?                   @map("fleet_assigned_at")
-  fleet                Fleet?                      @relation(fields: [fleetId], references: [id], onDelete: SetNull)
-  fleetHistories       FleetDriverHistory[]
+  fleetId         String?              @map("fleet_id") @db.Uuid
+  fleetAssignedAt DateTime?            @map("fleet_assigned_at")
+  fleet           Fleet?               @relation(fields: [fleetId], references: [id], onDelete: SetNull)
+  fleetHistories  FleetDriverHistory[]
 
-  referredBy           Driver?                     @relation("DriverReferrals", fields: [referredById], references: [id], onDelete: SetNull)
-  referees             Driver[]                    @relation("DriverReferrals")
-  referralsMade        DriverReferral[]            @relation("ReferrerReferrals")
-  referralReceived     DriverReferral?             @relation("RefereeReferral")
+  referredBy       Driver?          @relation("DriverReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referees         Driver[]         @relation("DriverReferrals")
+  referralsMade    DriverReferral[] @relation("ReferrerReferrals")
+  referralReceived DriverReferral?  @relation("RefereeReferral")
 
-  @@map("drivers")
   /// Dispatch DB fallback: available + verified + fresh location, narrowed by a lat/lng box.
   @@index([availabilityStatus, verificationStatus, lastLocationAt], map: "drivers_dispatch_fallback_idx")
   @@index([referralCode])
   @@index([referredById])
   @@index([fleetId])
+  @@map("drivers")
 }
 
 model DriverReferral {
@@ -285,8 +289,8 @@ model DriverReferral {
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")
 
-  referrerDriver    Driver         @relation("ReferrerReferrals", fields: [referrerDriverId], references: [id], onDelete: Cascade)
-  refereeDriver     Driver         @relation("RefereeReferral", fields: [refereeDriverId], references: [id], onDelete: Cascade)
+  referrerDriver Driver @relation("ReferrerReferrals", fields: [referrerDriverId], references: [id], onDelete: Cascade)
+  refereeDriver  Driver @relation("RefereeReferral", fields: [refereeDriverId], references: [id], onDelete: Cascade)
 
   @@index([referrerDriverId, status])
   @@index([refereeDriverId])
@@ -311,11 +315,11 @@ model Vehicle {
   trips           Trip[]
   corporateRoutes CorporateRoute[]
 
-  @@map("vehicles")
+  @@unique([driverId, registrationNumber])
   /// Foreign key lookups (dispatch loads candidates' vehicles); Postgres does not index FKs itself.
   @@index([driverId])
   @@index([registrationNumber])
-  @@unique([driverId, registrationNumber])
+  @@map("vehicles")
 }
 
 model Requirement {
@@ -380,9 +384,9 @@ model Offer {
   @@index([status, expiresAt])
   @@index([requirementId, status])
   @@index([driverId, countsForAr, respondedAt])
-  @@map("offers")
   /// A driver's live offers (GET /offers: driverId + SENT + not expired).
   @@index([driverId, status, expiresAt])
+  @@map("offers")
 }
 
 model Assignment {
@@ -439,9 +443,9 @@ model Trip {
   pricingSnapshot TripPricingSnapshot?
 
   @@index([vendorId, status, completedAt])
-  @@map("trips")
   /// Driver app polling (GET /trips, GET /offers active-trip check): without it every poll scans all trips.
   @@index([driverId, status])
+  @@map("trips")
 }
 
 model TripEvent {
@@ -710,17 +714,24 @@ model Notification {
 }
 
 model NotificationPreference {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @unique @map("user_id") @db.Uuid
-  pushEnabled     Boolean  @default(true) @map("push_enabled")
-  emailEnabled    Boolean  @default(true) @map("email_enabled")
-  smsEnabled      Boolean  @default(true) @map("sms_enabled")
-  tripAlerts      Boolean  @default(true) @map("trip_alerts")
-  marketingPromos Boolean  @default(true) @map("marketing_promos")
-  quietHoursStart String?  @map("quiet_hours_start")
-  quietHoursEnd   String?  @map("quiet_hours_end")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @map("user_id") @db.Uuid
+  pushEnabled       Boolean  @default(true) @map("push_enabled")
+  emailEnabled      Boolean  @default(true) @map("email_enabled")
+  smsEnabled        Boolean  @default(true) @map("sms_enabled")
+  tripAlerts        Boolean  @default(true) @map("trip_alerts")
+  marketingPromos   Boolean  @default(true) @map("marketing_promos")
+  tripUpdates       Boolean  @default(true) @map("trip_updates")
+  scheduleChanges   Boolean  @default(true) @map("schedule_changes")
+  supportComplaints Boolean  @default(true) @map("support_complaints")
+  safetySos         Boolean  @default(true) @map("safety_sos")
+  // Employee app "Promotional Updates" toggle. NULL = never configured, which
+  // preserves the legacy OFF default; an explicit boolean is an opted choice.
+  promotional       Boolean?
+  quietHoursStart   String?  @map("quiet_hours_start")
+  quietHoursEnd     String?  @map("quiet_hours_end")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -728,20 +739,20 @@ model NotificationPreference {
 }
 
 model NotificationCampaign {
-  id            String   @id @default(uuid()) @db.Uuid
-  title         String
-  body          String
-  imageUrl      String?  @map("image_url")
-  actionUrl     String?  @map("action_url")
-  targetRole    String?  @map("target_role")
-  targetFilter  Json?    @map("target_filter")
-  totalTargeted Int      @default(0) @map("total_targeted")
-  successCount  Int      @default(0) @map("success_count")
-  failureCount  Int      @default(0) @map("failure_count")
-  status        String   @default("SENT")
-  sentBy        String?  @map("sent_by")
-  recipientTrackingEnabled Boolean @default(false) @map("recipient_tracking_enabled")
-  createdAt     DateTime @default(now()) @map("created_at")
+  id                       String   @id @default(uuid()) @db.Uuid
+  title                    String
+  body                     String
+  imageUrl                 String?  @map("image_url")
+  actionUrl                String?  @map("action_url")
+  targetRole               String?  @map("target_role")
+  targetFilter             Json?    @map("target_filter")
+  totalTargeted            Int      @default(0) @map("total_targeted")
+  successCount             Int      @default(0) @map("success_count")
+  failureCount             Int      @default(0) @map("failure_count")
+  status                   String   @default("SENT")
+  sentBy                   String?  @map("sent_by")
+  recipientTrackingEnabled Boolean  @default(false) @map("recipient_tracking_enabled")
+  createdAt                DateTime @default(now()) @map("created_at")
 
   recipients NotificationCampaignRecipient[]
 
@@ -750,26 +761,26 @@ model NotificationCampaign {
 }
 
 model NotificationCampaignRecipient {
-  id                    String   @id @default(uuid()) @db.Uuid
-  campaignId            String   @map("campaign_id") @db.Uuid
-  userId                String?  @map("user_id") @db.Uuid
-  recipientName         String?  @map("recipient_name")
-  recipientPhone        String?  @map("recipient_phone")
-  recipientRole         String?  @map("recipient_role")
-  recipientEmail        String?  @map("recipient_email")
-  recipientProfile      Json?    @map("recipient_profile")
-  deviceDetails         Json?    @map("device_details")
-  status                String   @default("PENDING") @db.VarChar(16)
-  deviceCount           Int      @default(0) @map("device_count")
-  providerAcceptedCount Int      @default(0) @map("provider_accepted_count")
-  providerFailedCount   Int      @default(0) @map("provider_failed_count")
-  providerMessageIds    String[] @default([]) @map("provider_message_ids")
+  id                    String    @id @default(uuid()) @db.Uuid
+  campaignId            String    @map("campaign_id") @db.Uuid
+  userId                String?   @map("user_id") @db.Uuid
+  recipientName         String?   @map("recipient_name")
+  recipientPhone        String?   @map("recipient_phone")
+  recipientRole         String?   @map("recipient_role")
+  recipientEmail        String?   @map("recipient_email")
+  recipientProfile      Json?     @map("recipient_profile")
+  deviceDetails         Json?     @map("device_details")
+  status                String    @default("PENDING") @db.VarChar(16)
+  deviceCount           Int       @default(0) @map("device_count")
+  providerAcceptedCount Int       @default(0) @map("provider_accepted_count")
+  providerFailedCount   Int       @default(0) @map("provider_failed_count")
+  providerMessageIds    String[]  @default([]) @map("provider_message_ids")
   attemptedAt           DateTime? @map("attempted_at")
   deliveredAt           DateTime? @map("delivered_at")
   failedAt              DateTime? @map("failed_at")
-  failureReason         String?  @map("failure_reason") @db.Text
-  createdAt             DateTime @default(now()) @map("created_at")
-  updatedAt             DateTime @updatedAt @map("updated_at")
+  failureReason         String?   @map("failure_reason") @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
 
   campaign NotificationCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   user     User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -781,19 +792,19 @@ model NotificationCampaignRecipient {
 }
 
 model VehiclePricingTier {
-  id                 String   @id @default(uuid()) @db.Uuid
-  vehicleType        String   @unique @map("vehicle_type") @db.VarChar(50)
-  categoryLabel      String   @map("category_label")
-  seatingCapacity    String   @map("seating_capacity")
-  description        String
-  iconKey            String?  @default("car") @map("icon_key")
-  baseFare           Decimal  @map("base_fare") @db.Decimal(10, 2)
-  baseKm             Decimal  @map("base_km") @db.Decimal(10, 2)
-  perKmRate          Decimal  @map("per_km_rate") @db.Decimal(10, 2)
-  surgeMultiplier    Decimal  @default(1.00) @map("surge_multiplier") @db.Decimal(4, 2)
-  isActive           Boolean  @default(true) @map("is_active")
-  updatedAt          DateTime @updatedAt @map("updated_at")
-  updatedBy          String?  @map("updated_by")
+  id              String   @id @default(uuid()) @db.Uuid
+  vehicleType     String   @unique @map("vehicle_type") @db.VarChar(50)
+  categoryLabel   String   @map("category_label")
+  seatingCapacity String   @map("seating_capacity")
+  description     String
+  iconKey         String?  @default("car") @map("icon_key")
+  baseFare        Decimal  @map("base_fare") @db.Decimal(10, 2)
+  baseKm          Decimal  @map("base_km") @db.Decimal(10, 2)
+  perKmRate       Decimal  @map("per_km_rate") @db.Decimal(10, 2)
+  surgeMultiplier Decimal  @default(1.00) @map("surge_multiplier") @db.Decimal(4, 2)
+  isActive        Boolean  @default(true) @map("is_active")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  updatedBy       String?  @map("updated_by")
 
   @@map("vehicle_pricing_tiers")
 }
@@ -961,26 +972,26 @@ model ZonalQuoteSnapshot {
 // ==========================================
 
 model PricingPlan {
-  id              String                @id @default(uuid()) @db.Uuid
-  vehicleCategory String                @default("ALL") @map("vehicle_category") @db.VarChar(50)
+  id              String    @id @default(uuid()) @db.Uuid
+  vehicleCategory String    @default("ALL") @map("vehicle_category") @db.VarChar(50)
   version         String
   name            String?
-  status          String                @default("DRAFT") // DRAFT, ACTIVE, SCHEDULED, RETIRED
-  effectiveFrom   DateTime              @default(now()) @map("effective_from")
-  effectiveTo     DateTime?             @map("effective_to")
-  createdBy       String?               @map("created_by")
-  publishedBy     String?               @map("published_by")
-  publishedAt     DateTime?             @map("published_at")
-  createdAt       DateTime              @default(now()) @map("created_at")
-  updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at")
+  status          String    @default("DRAFT") // DRAFT, ACTIVE, SCHEDULED, RETIRED
+  effectiveFrom   DateTime  @default(now()) @map("effective_from")
+  effectiveTo     DateTime? @map("effective_to")
+  createdBy       String?   @map("created_by")
+  publishedBy     String?   @map("published_by")
+  publishedAt     DateTime? @map("published_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at")
   /// Peak windows in IST: [{ start: "08:00", end: "11:00", label? }]. Null/empty = never peak.
-  peakWindowsJson Json?                 @map("peak_windows_json")
+  peakWindowsJson Json?     @map("peak_windows_json")
   /// Admin slab-generator settings (step km, max km, uplift %). Display only; never used for pricing.
-  rateConfigJson  Json?                 @map("rate_config_json")
+  rateConfigJson  Json?     @map("rate_config_json")
 
-  slabs           PricingSlab[]
-  quotes          TripQuote[]
-  snapshots       TripPricingSnapshot[]
+  slabs     PricingSlab[]
+  quotes    TripQuote[]
+  snapshots TripPricingSnapshot[]
 
   @@unique([vehicleCategory, version])
   @@index([vehicleCategory, status])
@@ -988,19 +999,19 @@ model PricingPlan {
 }
 
 model PricingSlab {
-  id                    String      @id @default(uuid()) @db.Uuid
-  planId                String      @map("plan_id") @db.Uuid
-  minDistanceMExclusive Int         @map("min_distance_m_exclusive")
-  maxDistanceMInclusive Int         @map("max_distance_m_inclusive")
-  vendorPricePaise      Int         @map("vendor_price_paise")
-  driverPayoutPaise     Int         @map("driver_payout_paise")
+  id                    String  @id @default(uuid()) @db.Uuid
+  planId                String  @map("plan_id") @db.Uuid
+  minDistanceMExclusive Int     @map("min_distance_m_exclusive")
+  maxDistanceMInclusive Int     @map("max_distance_m_inclusive")
+  vendorPricePaise      Int     @map("vendor_price_paise")
+  driverPayoutPaise     Int     @map("driver_payout_paise")
   /// Peak-hour rates. Null = same as the standard rate (no implicit surcharge).
-  vendorPeakPricePaise  Int?        @map("vendor_peak_price_paise")
-  driverPeakPayoutPaise Int?        @map("driver_peak_payout_paise")
-  active                Boolean     @default(true)
-  sortOrder             Int         @default(0) @map("sort_order")
+  vendorPeakPricePaise  Int?    @map("vendor_peak_price_paise")
+  driverPeakPayoutPaise Int?    @map("driver_peak_payout_paise")
+  active                Boolean @default(true)
+  sortOrder             Int     @default(0) @map("sort_order")
 
-  plan                  PricingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  plan PricingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   @@index([planId, active])
   @@map("pricing_slabs")
@@ -1024,30 +1035,30 @@ model PricingAudit {
 }
 
 model TripQuote {
-  id                String       @id @default(uuid()) @db.Uuid
-  vendorId          String       @map("vendor_id")
-  pickupAddress     String?      @map("pickup_address")
-  pickupLat         Decimal?     @map("pickup_lat") @db.Decimal(10, 7)
-  pickupLng         Decimal?     @map("pickup_lng") @db.Decimal(10, 7)
-  dropAddress       String?      @map("drop_address")
-  dropLat           Decimal?     @map("drop_lat") @db.Decimal(10, 7)
-  dropLng           Decimal?     @map("drop_lng") @db.Decimal(10, 7)
-  vehicleCategory   String       @default("ALL") @map("vehicle_category") @db.VarChar(50)
-  routeDistanceM    Int          @map("route_distance_m")
-  planId            String?      @map("plan_id") @db.Uuid
-  planVersion       String?      @map("plan_version")
-  slabId            String?      @map("slab_id") @db.Uuid
-  vendorPricePaise  Int          @map("vendor_price_paise")
-  driverPayoutPaise Int          @map("driver_payout_paise")
-  hasEscort         Boolean      @default(false) @map("has_escort")
-  escortFarePaise   Int          @default(0) @map("escort_fare_paise")
+  id                String    @id @default(uuid()) @db.Uuid
+  vendorId          String    @map("vendor_id")
+  pickupAddress     String?   @map("pickup_address")
+  pickupLat         Decimal?  @map("pickup_lat") @db.Decimal(10, 7)
+  pickupLng         Decimal?  @map("pickup_lng") @db.Decimal(10, 7)
+  dropAddress       String?   @map("drop_address")
+  dropLat           Decimal?  @map("drop_lat") @db.Decimal(10, 7)
+  dropLng           Decimal?  @map("drop_lng") @db.Decimal(10, 7)
+  vehicleCategory   String    @default("ALL") @map("vehicle_category") @db.VarChar(50)
+  routeDistanceM    Int       @map("route_distance_m")
+  planId            String?   @map("plan_id") @db.Uuid
+  planVersion       String?   @map("plan_version")
+  slabId            String?   @map("slab_id") @db.Uuid
+  vendorPricePaise  Int       @map("vendor_price_paise")
+  driverPayoutPaise Int       @map("driver_payout_paise")
+  hasEscort         Boolean   @default(false) @map("has_escort")
+  escortFarePaise   Int       @default(0) @map("escort_fare_paise")
   /// Pickup instant the quote was priced for, and whether that fell in a peak window. A booking's
   /// reporting time must fall in the same pricing period or the quote is refused.
-  pricedForTime     DateTime?    @map("priced_for_time")
-  isPeak            Boolean      @default(false) @map("is_peak")
-  expiresAt         DateTime     @map("expires_at")
-  status            String       @default("ACTIVE") // ACTIVE, CONFIRMED, EXPIRED
-  routeSummary      String?      @map("route_summary")
+  pricedForTime     DateTime? @map("priced_for_time")
+  isPeak            Boolean   @default(false) @map("is_peak")
+  expiresAt         DateTime  @map("expires_at")
+  status            String    @default("ACTIVE") // ACTIVE, CONFIRMED, EXPIRED
+  routeSummary      String?   @map("route_summary")
   /// Distance source and routing policy used (PRD 6 audit), e.g. GOOGLE_ROUTES / TRAFFIC_UNAWARE.
   routeSource       String?   @map("route_source") @db.VarChar(32)
   routingPreference String?   @map("routing_preference") @db.VarChar(32)
@@ -1064,22 +1075,22 @@ model TripQuote {
 }
 
 model TripPricingSnapshot {
-  id                String       @id @default(uuid()) @db.Uuid
-  tripId            String?      @unique @map("trip_id") @db.Uuid
-  requirementId     String?      @unique @map("requirement_id") @db.Uuid
-  quoteId           String?      @map("quote_id") @db.Uuid
-  planId            String?      @map("plan_id") @db.Uuid
-  planVersion       String       @map("plan_version")
-  distanceM         Int          @map("distance_m")
-  slabId            String?      @map("slab_id") @db.Uuid
-  vendorPricePaise  Int          @map("vendor_price_paise")
-  driverPayoutPaise Int          @map("driver_payout_paise")
-  grossSpreadPaise  Int          @map("gross_spread_paise")
-  hasEscort         Boolean      @default(false) @map("has_escort")
-  escortFarePaise   Int          @default(0) @map("escort_fare_paise")
-  quotedAt          DateTime     @default(now()) @map("quoted_at")
-  overrideReason    String?      @map("override_reason")
-  createdAt         DateTime     @default(now()) @map("created_at")
+  id                String   @id @default(uuid()) @db.Uuid
+  tripId            String?  @unique @map("trip_id") @db.Uuid
+  requirementId     String?  @unique @map("requirement_id") @db.Uuid
+  quoteId           String?  @map("quote_id") @db.Uuid
+  planId            String?  @map("plan_id") @db.Uuid
+  planVersion       String   @map("plan_version")
+  distanceM         Int      @map("distance_m")
+  slabId            String?  @map("slab_id") @db.Uuid
+  vendorPricePaise  Int      @map("vendor_price_paise")
+  driverPayoutPaise Int      @map("driver_payout_paise")
+  grossSpreadPaise  Int      @map("gross_spread_paise")
+  hasEscort         Boolean  @default(false) @map("has_escort")
+  escortFarePaise   Int      @default(0) @map("escort_fare_paise")
+  quotedAt          DateTime @default(now()) @map("quoted_at")
+  overrideReason    String?  @map("override_reason")
+  createdAt         DateTime @default(now()) @map("created_at")
 
   trip        Trip?        @relation(fields: [tripId], references: [id], onDelete: Cascade)
   requirement Requirement? @relation(fields: [requirementId], references: [id], onDelete: Cascade)
@@ -1127,6 +1138,28 @@ enum CorporateRequestStatus {
   CANCELLED
   RESCHEDULED
   UNSERVED
+}
+
+enum CorporateAddressRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CorporateNoShowReactivationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum CorporateSafetyContactCategory {
+  COMPANY
+  SECURITY
+  POLICE
+  MEDICAL
+  FIRE
+  OTHER
 }
 
 enum CorporateRouteStatus {
@@ -1208,6 +1241,10 @@ model CorporateTenant {
   // wire/billing-payouts back-relations
   invoiceDisputes   CorporateInvoiceDispute[]
   creditNotes       CorporateCreditNote[]
+  addressRequests   CorporateAddressRequest[]
+  employeeEmergencyContacts CorporateEmployeeEmergencyContact[]
+  safetyContacts    CorporateSafetyContact[]
+  noShowReactivations CorporateNoShowReactivationRequest[]
 
   @@map("corporate_tenants")
 }
@@ -1263,6 +1300,11 @@ model CorporateEmployee {
   departmentId String?         @map("department_id") @db.Uuid
   costCenterId String?         @map("cost_center_id") @db.Uuid
   isActive     Boolean         @default(true) @map("is_active")
+  /// Persistent no-show block: set when the monthly no-show limit is reached,
+  /// cleared only by an APPROVED reactivation request. Survives month rollover
+  /// (the monthly counter resets independently).
+  noShowAccessBlocked Boolean   @default(false) @map("no_show_access_blocked")
+  noShowBlockedAt     DateTime? @map("no_show_blocked_at")
   /// Login account of this employee (EMPLOYEE role). Null until the employee is onboarded to the rider app.
   userId       String?         @unique @map("user_id") @db.Uuid
   createdAt    DateTime        @default(now()) @map("created_at")
@@ -1280,6 +1322,9 @@ model CorporateEmployee {
   departmentRef     CorporateDepartment?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   costCenterRef     CorporateCostCenter?        @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
   rosterEntries     CorporateRosterEntry[]
+  addressRequests   CorporateAddressRequest[]
+  emergencyContacts CorporateEmployeeEmergencyContact[]
+  noShowReactivations CorporateNoShowReactivationRequest[]
 
   @@unique([tenantId, employeeCode])
   @@index([tenantId])
@@ -1306,6 +1351,110 @@ model CorporateEmployeeLocation {
   @@index([employeeId])
   @@index([h3Res8Index])
   @@map("corporate_employee_locations")
+}
+
+model CorporateAddressRequest {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  employeeId      String   @map("employee_id") @db.Uuid
+  previousAddress String   @map("previous_address")
+  proposedAddress String   @map("proposed_address")
+  landmark        String?
+  latitude        Decimal? @db.Decimal(10, 7)
+  longitude       Decimal? @db.Decimal(10, 7)
+  h3Res8Index     String?  @map("h3_res8_index") @db.VarChar(15)
+  reason          String?  @db.VarChar(500)
+  status          CorporateAddressRequestStatus @default(PENDING)
+  decidedById     String?  @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime? @map("decided_at")
+  rejectionReason String?  @map("rejection_reason") @db.VarChar(500)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant    CorporateTenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee  CorporateEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  decidedBy User?             @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status])
+  @@index([employeeId, status])
+  @@map("corporate_address_requests")
+}
+
+/// Personal emergency contacts an employee manages from the rider app.
+/// Synced per employee account; ownership is enforced via employeeId.
+model CorporateEmployeeEmergencyContact {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  employeeId String   @map("employee_id") @db.Uuid
+  name       String   @db.VarChar(128)
+  phone      String   @db.VarChar(32)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant   CorporateTenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee CorporateEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([tenantId])
+  @@map("corporate_employee_emergency_contacts")
+}
+
+/// Organization-level safety/helpline numbers configured per tenant.
+/// Readable by employees; writable only by authorized corporate roles.
+model CorporateSafetyContact {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  name       String   @db.VarChar(128)
+  phone      String   @db.VarChar(32)
+  category   CorporateSafetyContactCategory @default(OTHER)
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant CorporateTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, isActive])
+  @@map("corporate_safety_contacts")
+}
+
+/// Employee request to restore trip-allocation eligibility after reaching
+/// the monthly no-show limit. Approval snapshots the monthly count so the
+/// employee is re-blocked after 3 additional no-shows in the same IST month.
+/// Requests are scoped to an IST calendar month (monthKey) and expire when
+/// the month ends.
+model CorporateNoShowReactivationRequest {
+  id                   String   @id @default(uuid()) @db.Uuid
+  tenantId             String   @map("tenant_id") @db.Uuid
+  employeeId           String   @map("employee_id") @db.Uuid
+  /// IST calendar month this request belongs to, e.g. "2026-11".
+  monthKey             String   @map("month_key") @db.VarChar(7)
+  /// Employee-supplied explanation (physical column: explanation).
+  reason               String   @map("explanation") @db.VarChar(1000)
+  status               CorporateNoShowReactivationStatus @default(PENDING)
+  /// Physical column pending_employee_id — legacy dedupe slot, unused by the
+  /// monthly policy but preserved for existing rows/indexes.
+  pendingEmployeeId    String?  @unique @map("pending_employee_id") @db.Uuid
+  /// Monthly no-show count captured when a manager approves the request.
+  noShowCountAtDecision Int?    @map("no_show_count_at_decision")
+  /// Manager who reviewed the request (physical column: reviewed_by_id).
+  decidedById          String?  @map("reviewed_by_id") @db.Uuid
+  /// Decision timestamp (physical column: reviewed_at).
+  decidedAt            DateTime? @map("reviewed_at")
+  /// Manager remarks (physical column: manager_notes).
+  decisionRemarks      String?  @map("manager_notes") @db.VarChar(1000)
+  /// Submission timestamp (physical column: submitted_at).
+  createdAt            DateTime @default(now()) @map("submitted_at")
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant    CorporateTenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee  CorporateEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  decidedBy User?             @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status])
+  @@index([tenantId, monthKey])
+  @@index([employeeId, monthKey])
+  @@map("corporate_no_show_reactivation_requests")
 }
 
 model CorporateRoster {
@@ -1338,22 +1487,23 @@ model CorporateRoster {
 }
 
 model CorporateTransportRequest {
-  id              String                      @id @default(uuid()) @db.Uuid
-  tenantId        String                      @map("tenant_id") @db.Uuid
-  rosterId        String?                     @map("roster_id") @db.Uuid
-  employeeId      String                      @map("employee_id") @db.Uuid
-  scheduledDate   DateTime                    @map("scheduled_date") @db.Date
-  shiftTime       String                      @map("shift_time") @db.VarChar(8)
-  direction       CorporateTransportDirection
-  pickupLat       Decimal                     @map("pickup_lat") @db.Decimal(10, 7)
-  pickupLng       Decimal                     @map("pickup_lng") @db.Decimal(10, 7)
-  dropoffLat      Decimal                     @map("dropoff_lat") @db.Decimal(10, 7)
-  dropoffLng      Decimal                     @map("dropoff_lng") @db.Decimal(10, 7)
-  h3PickupIndex   String                      @map("h3_pickup_index") @db.VarChar(15)
-  status          CorporateRequestStatus      @default(APPROVED)
-  idempotencyHash String                      @unique @map("idempotency_hash") @db.VarChar(64)
-  createdAt       DateTime                    @default(now()) @map("created_at")
-  updatedAt       DateTime                    @default(now()) @updatedAt @map("updated_at")
+  id                 String                      @id @default(uuid()) @db.Uuid
+  tenantId           String                      @map("tenant_id") @db.Uuid
+  rosterId           String?                     @map("roster_id") @db.Uuid
+  employeeId         String                      @map("employee_id") @db.Uuid
+  scheduledDate      DateTime                    @map("scheduled_date") @db.Date
+  shiftTime          String                      @map("shift_time") @db.VarChar(8)
+  direction          CorporateTransportDirection
+  pickupLat          Decimal                     @map("pickup_lat") @db.Decimal(10, 7)
+  pickupLng          Decimal                     @map("pickup_lng") @db.Decimal(10, 7)
+  dropoffLat         Decimal                     @map("dropoff_lat") @db.Decimal(10, 7)
+  dropoffLng         Decimal                     @map("dropoff_lng") @db.Decimal(10, 7)
+  h3PickupIndex      String                      @map("h3_pickup_index") @db.VarChar(15)
+  status             CorporateRequestStatus      @default(APPROVED)
+  modificationReason String?                     @map("modification_reason") @db.VarChar(500)
+  idempotencyHash    String                      @unique @map("idempotency_hash") @db.VarChar(64)
+  createdAt          DateTime                    @default(now()) @map("created_at")
+  updatedAt          DateTime                    @default(now()) @updatedAt @map("updated_at")
 
   tenant    CorporateTenant     @relation(fields: [tenantId], references: [id])
   roster    CorporateRoster?    @relation(fields: [rosterId], references: [id])
@@ -1382,15 +1532,15 @@ model CorporateRoute {
   targetOfficeArrivalTime DateTime                    @map("target_office_arrival_time")
   estDistanceMeters       Int                         @map("est_distance_meters")
   estDurationSeconds      Int                         @map("est_duration_seconds")
-  status                    CorporateRouteStatus        @default(PLANNED)
-  driverId                  String?                     @map("driver_id") @db.Uuid
-  vehicleId                 String?                     @map("vehicle_id") @db.Uuid
-  dispatchStatus            String                      @default("PENDING") @map("dispatch_status") @db.VarChar(32)
-  dispatchAttempts          Int                         @default(0) @map("dispatch_attempts")
-  dispatchWindowStartedAt   DateTime?                   @map("dispatch_window_started_at")
-  lastDispatchAttemptAt     DateTime?                   @map("last_dispatch_attempt_at")
-  dispatchFailureReason     String?                     @map("dispatch_failure_reason") @db.VarChar(500)
-  createdAt                 DateTime                    @default(now()) @map("created_at")
+  status                  CorporateRouteStatus        @default(PLANNED)
+  driverId                String?                     @map("driver_id") @db.Uuid
+  vehicleId               String?                     @map("vehicle_id") @db.Uuid
+  dispatchStatus          String                      @default("PENDING") @map("dispatch_status") @db.VarChar(32)
+  dispatchAttempts        Int                         @default(0) @map("dispatch_attempts")
+  dispatchWindowStartedAt DateTime?                   @map("dispatch_window_started_at")
+  lastDispatchAttemptAt   DateTime?                   @map("last_dispatch_attempt_at")
+  dispatchFailureReason   String?                     @map("dispatch_failure_reason") @db.VarChar(500)
+  createdAt               DateTime                    @default(now()) @map("created_at")
   updatedAt               DateTime                    @default(now()) @updatedAt @map("updated_at")
 
   tenant         CorporateTenant          @relation(fields: [tenantId], references: [id])
@@ -1964,6 +2114,7 @@ model CorporateCreditNote {
   @@index([invoiceId])
   @@map("corporate_credit_notes")
 }
+
 // ===== end wire/billing-payouts =====
 
 // ===== WS-B: tracking & events =====
@@ -2143,14 +2294,14 @@ model CorporateCostCenter {
 
 /// Versioned operational policy per tenant. Every edit inserts a new version; active = highest version with effective_from <= now.
 model CorporateTenantPolicy {
-  id                         String   @id @default(uuid()) @db.Uuid
-  tenantId                   String   @map("tenant_id") @db.Uuid
-  version                    Int
-  effectiveFrom              DateTime @map("effective_from")
-  cancelCutoffHours          Int      @default(9) @map("cancel_cutoff_hours")
-  maxRideMinutes             Int      @default(120) @map("max_ride_minutes")
-  defaultVehicleCategory     String   @map("default_vehicle_category") @db.VarChar(32)
-  defaultCapacity            Int      @map("default_capacity")
+  id                           String   @id @default(uuid()) @db.Uuid
+  tenantId                     String   @map("tenant_id") @db.Uuid
+  version                      Int
+  effectiveFrom                DateTime @map("effective_from")
+  cancelCutoffHours            Int      @default(9) @map("cancel_cutoff_hours")
+  maxRideMinutes               Int      @default(120) @map("max_ride_minutes")
+  defaultVehicleCategory       String   @map("default_vehicle_category") @db.VarChar(32)
+  defaultCapacity              Int      @map("default_capacity")
   escalationLeadMinutes        Int      @default(30) @map("escalation_lead_minutes")
   officeArrivalBufferMinutes   Int      @default(10) @map("office_arrival_buffer_minutes")
   stopDwellMinutes             Int      @default(10) @map("stop_dwell_minutes")
@@ -2159,9 +2310,9 @@ model CorporateTenantPolicy {
   dispatchRetryIntervalMinutes Int      @default(5) @map("dispatch_retry_interval_minutes")
   searchRadiusKm               Int      @default(10) @map("search_radius_km")
   nightShiftStart              String   @default("20:00") @map("night_shift_start") @db.VarChar(5)
-  nightShiftEnd              String   @default("06:00") @map("night_shift_end") @db.VarChar(5)
-  createdById                String?  @map("created_by_id") @db.Uuid
-  createdAt                  DateTime @default(now()) @map("created_at")
+  nightShiftEnd                String   @default("06:00") @map("night_shift_end") @db.VarChar(5)
+  createdById                  String?  @map("created_by_id") @db.Uuid
+  createdAt                    DateTime @default(now()) @map("created_at")
 
   tenant CorporateTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -2213,10 +2364,10 @@ model CorporateHoliday {
 /// Demand line of a DRAFT / APPROVED roster version. Publishing turns each line into a
 /// CorporateTransportRequest with the same idempotencyHash (createMany skipDuplicates).
 model CorporateRosterEntry {
-  id              String                      @id @default(uuid()) @db.Uuid
-  rosterId        String                      @map("roster_id") @db.Uuid
-  tenantId        String                      @map("tenant_id") @db.Uuid
-  employeeId      String                      @map("employee_id") @db.Uuid
+  id         String @id @default(uuid()) @db.Uuid
+  rosterId   String @map("roster_id") @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  employeeId String @map("employee_id") @db.Uuid
 
   officeId        String                      @map("office_id") @db.Uuid
   scheduledDate   DateTime                    @map("scheduled_date") @db.Date
@@ -2246,36 +2397,36 @@ model CorporateRosterEntry {
 // =============================================================================
 
 model DigioVerification {
-  id               String   @id @default(uuid())
-  tenantId         String?  @map("tenant_id")
-  userId           String?  @map("user_id")
-  driverId         String?  @map("driver_id")
-  vendorId         String?  @map("vendor_id")
-  vehicleId        String?  @map("vehicle_id")
+  id        String  @id @default(uuid())
+  tenantId  String? @map("tenant_id")
+  userId    String? @map("user_id")
+  driverId  String? @map("driver_id")
+  vendorId  String? @map("vendor_id")
+  vehicleId String? @map("vehicle_id")
 
-  verificationType String   @map("verification_type")
-  category         String   @default("KYC")
-  status           String   @default("PENDING")
-  verified         Boolean  @default(false)
+  verificationType String  @map("verification_type")
+  category         String  @default("KYC")
+  status           String  @default("PENDING")
+  verified         Boolean @default(false)
 
-  identifier       String?
-  uniqueRequestId  String   @unique @map("unique_request_id")
-  digioRequestId   String?  @unique @map("digio_request_id")
-  referenceId      String?  @map("reference_id")
+  identifier      String?
+  uniqueRequestId String  @unique @map("unique_request_id")
+  digioRequestId  String? @unique @map("digio_request_id")
+  referenceId     String? @map("reference_id")
 
-  verifiedName     String?  @map("verified_name")
-  matchScore       Float?   @map("match_score")
-  complianceOk     Boolean? @map("compliance_ok")
-  complianceNotes  String?  @map("compliance_notes")
-  errorMessage     String?  @map("error_message")
+  verifiedName    String?  @map("verified_name")
+  matchScore      Float?   @map("match_score")
+  complianceOk    Boolean? @map("compliance_ok")
+  complianceNotes String?  @map("compliance_notes")
+  errorMessage    String?  @map("error_message")
 
-  summary          Json?
-  rawResponse      Json?    @map("raw_response")
+  summary     Json?
+  rawResponse Json? @map("raw_response")
 
-  verifiedAt       DateTime? @map("verified_at")
-  expiresAt        DateTime? @map("expires_at")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  updatedAt        DateTime  @updatedAt @map("updated_at")
+  verifiedAt DateTime? @map("verified_at")
+  expiresAt  DateTime? @map("expires_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
 
   @@index([userId, verificationType])
   @@index([driverId, verificationType])
@@ -2308,45 +2459,51 @@ enum FleetStatus {
   INACTIVE
 }
 
+enum FleetCodeStatus {
+  ACTIVE
+  DISABLED
+}
+
 model Fleet {
-  id            String               @id @default(uuid()) @db.Uuid
-  name          String               @db.VarChar(120)
-  code          String               @unique @db.VarChar(24)
-  ownerName     String               @map("owner_name") @db.VarChar(120)
-  phone         String               @db.VarChar(20)
-  email         String?              @db.VarChar(120)
-  status        FleetStatus          @default(ACTIVE)
-  city          String?              @db.VarChar(80)
-  address       String?
-  gstin         String?              @db.VarChar(30)
+  id        String      @id @default(uuid()) @db.Uuid
+  name      String      @db.VarChar(120)
+  code      String      @unique @db.VarChar(24)
+  ownerName String      @map("owner_name") @db.VarChar(120)
+  phone     String      @db.VarChar(20)
+  email     String?     @db.VarChar(120)
+  status    FleetStatus @default(ACTIVE)
+  city      String?     @db.VarChar(80)
+  address   String?
+  gstin     String?     @db.VarChar(30)
   notes         String?
-  createdAt     DateTime             @default(now()) @map("created_at")
-  updatedAt     DateTime             @updatedAt @map("updated_at")
+  codeRotatedAt DateTime?      @map("code_rotated_at")
+  codeStatus    FleetCodeStatus @default(ACTIVE) @map("code_status")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
 
   drivers       Driver[]
   driverHistory FleetDriverHistory[]
 
-  @@map("fleets")
   @@index([status])
   @@index([code])
+  @@map("fleets")
 }
 
 model FleetDriverHistory {
-  id                  String   @id @default(uuid()) @db.Uuid
-  fleetId             String   @map("fleet_id") @db.Uuid
-  driverId            String   @map("driver_id") @db.Uuid
-  action              String   @db.VarChar(30) // ASSIGNED, TRANSFERRED, REMOVED
-  fromFleetId         String?  @map("from_fleet_id") @db.Uuid
-  toFleetId           String?  @map("to_fleet_id") @db.Uuid
-  performedByAdminId  String?  @map("performed_by_admin_id") @db.Uuid
-  notes               String?
-  createdAt           DateTime @default(now()) @map("created_at")
+  id                 String   @id @default(uuid()) @db.Uuid
+  fleetId            String   @map("fleet_id") @db.Uuid
+  driverId           String   @map("driver_id") @db.Uuid
+  action             String   @db.VarChar(30) // ASSIGNED, TRANSFERRED, REMOVED
+  fromFleetId        String?  @map("from_fleet_id") @db.Uuid
+  toFleetId          String?  @map("to_fleet_id") @db.Uuid
+  performedByAdminId String?  @map("performed_by_admin_id") @db.Uuid
+  notes              String?
+  createdAt          DateTime @default(now()) @map("created_at")
 
-  fleet               Fleet    @relation(fields: [fleetId], references: [id], onDelete: Cascade)
-  driver              Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  fleet  Fleet  @relation(fields: [fleetId], references: [id], onDelete: Cascade)
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
-  @@map("fleet_driver_histories")
   @@index([fleetId])
   @@index([driverId])
+  @@map("fleet_driver_histories")
 }
-

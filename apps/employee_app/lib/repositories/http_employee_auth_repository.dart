@@ -79,6 +79,7 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
   }
 
   /// Direct credentials authentication (supports phone or email + password)
+  @override
   Future<EmployeeUser> loginWithPassword({
     required String identifier,
     required String password,
@@ -111,6 +112,110 @@ class HttpEmployeeAuthRepository implements EmployeeAuthRepository {
       throw Exception(e.message);
     } catch (e) {
       throw Exception('Unable to sign in. Please verify your connection.');
+    }
+  }
+
+  @override
+  Future<void> requestPasswordResetOtp(String mobileNumber) async {
+    final cleanPhone = mobileNumber.trim().replaceAll(RegExp(r'\s+'), '');
+    try {
+      await _client.post('/auth/otp/request', body: {
+        'phone': cleanPhone,
+        'countryCode': '+91',
+        'channel': 'SMS',
+        'role': 'EMPLOYEE',
+        'isRegister': false,
+        'purpose': 'PASSWORD_RESET',
+      });
+    } on ApiException catch (e) {
+      debugPrint(
+          '[HttpEmployeeAuthRepository] requestPasswordResetOtp error: ${e.message}');
+      throw Exception(e.message);
+    } catch (e) {
+      debugPrint(
+          '[HttpEmployeeAuthRepository] requestPasswordResetOtp error: $e');
+      throw Exception(
+          'Unable to reach authentication service. Please check connection.');
+    }
+  }
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String mobileNumber,
+    required String otp,
+  }) async {
+    final clean = mobileNumber.trim();
+    final cleanPhone = clean.replaceAll(RegExp(r'\s+'), '');
+    try {
+      // Recovery verification is purpose-bound: the backend only accepts a
+      // code requested with PASSWORD_RESET and returns a recovery-only
+      // result — no session tokens are issued or stored. A successful match
+      // converts the code into a single-use reset-only OTP.
+      await _client.post('/auth/otp/verify', body: {
+        'phone': cleanPhone,
+        'countryCode': '+91',
+        'otp': otp.trim(),
+        'role': 'EMPLOYEE',
+        'purpose': 'PASSWORD_RESET',
+      });
+    } on ApiException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('expired')) {
+        throw ExpiredOtpException(e.message);
+      }
+      throw InvalidOtpException(e.message);
+    }
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) async {
+    // The identifier may carry display formatting (e.g. "+91 9876543210");
+    // the OTP request/verify paths strip whitespace, so the reset request
+    // must send the same normalized value or the backend resolves a
+    // different Redis key and rejects the verified code as expired.
+    final normalizedIdentifier =
+        identifier.trim().replaceAll(RegExp(r'\s+'), '');
+    try {
+      await _client.post('/auth/password/reset', body: {
+        'identifier': normalizedIdentifier,
+        'otp': otp.trim(),
+        'password': newPassword,
+      });
+    } on ApiException catch (e) {
+      debugPrint('[HttpEmployeeAuthRepository] resetPassword error: ${e.message}');
+      throw Exception(e.message);
+    } catch (e) {
+      debugPrint('[HttpEmployeeAuthRepository] resetPassword error: $e');
+      throw Exception(
+          'Unable to reset password. Please check your connection.');
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _client.post('/auth/password', body: {
+        'currentPassword': currentPassword,
+        'password': newPassword,
+      });
+    } on ApiException catch (e) {
+      debugPrint(
+          '[HttpEmployeeAuthRepository] changePassword error: ${e.message}');
+      if (e.statusCode == 401) {
+        throw Exception('Current password is incorrect.');
+      }
+      throw Exception(e.message);
+    } catch (e) {
+      debugPrint('[HttpEmployeeAuthRepository] changePassword error: $e');
+      throw Exception(
+          'Unable to change password. Please check your connection.');
     }
   }
 

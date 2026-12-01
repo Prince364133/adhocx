@@ -31,3 +31,20 @@ export function needsPasswordRehash(storedHash: string): boolean {
   return iterations < PBKDF2_ITERATIONS;
 }
 
+/**
+ * Cryptographically secure default password for provisioned employee accounts.
+ * 12 characters from an unambiguous alphabet (no 0/O, 1/l/I) — ~62 bits of
+ * entropy, comfortably above the 6-character policy minimum. Returned in
+ * plaintext exactly once for the credentials email; only its PBKDF2 hash is
+ * persisted.
+ */
+export function generateDefaultPassword(): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.randomBytes(12);
+  let out = '';
+  for (let i = 0; i < 12; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+

@@ -244,6 +244,111 @@ describe('WS-F roster lifecycle DRAFT -> APPROVED -> PUBLISHED', () => {
   });
 });
 
+describe('Employee login provisioning is gated on roster publication', () => {
+  let db: FakeDb;
+  const rows = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      employeeId: `P${i}`, officeCode: 'HYD', rosterDate: '2026-11-10', loginTime: '08:00', logoutTime: '17:00',
+      latitude: 17.46 + i * 0.001, longitude: 78.35,
+    }));
+  const fakeTenant = () => ({
+    ensureEmployeeLoginAccount: jest.fn().mockResolvedValue(undefined),
+  });
+
+  beforeEach(() => {
+    db = new FakeDb();
+    seedTenant(db);
+  });
+
+  it('draft upload creates employee records but provisions no logins and sends no emails', async () => {
+    const tenant = fakeTenant();
+    const ingestion = new RosterIngestionService(db as any, fakeAudit() as any, tenant as any);
+
+    const draft = await ingestion.ingestDraftRoster(TENANT, await buildRosterXlsx(rows(3)), 'u-hr');
+
+    expect(draft.status).toBe('DRAFT');
+    expect(db.corporateEmployee.rows.size).toBe(3);
+    expect(tenant.ensureEmployeeLoginAccount).not.toHaveBeenCalled();
+  });
+
+  it('approval alone does not provision; publishing the approved draft does, once per active employee', async () => {
+    const tenant = fakeTenant();
+    const ingestion = new RosterIngestionService(db as any, fakeAudit() as any);
+    const lifecycle = new RosterLifecycleService(db as any, fakeAudit() as any, tenant as any);
+
+    const draft = await ingestion.ingestDraftRoster(TENANT, await buildRosterXlsx(rows(3)), 'u-hr');
+    await lifecycle.approve(draft.rosterId, { id: 'u-hr' });
+    expect(tenant.ensureEmployeeLoginAccount).not.toHaveBeenCalled();
+
+    await lifecycle.publish(draft.rosterId, { id: 'u-tr' });
+    expect(tenant.ensureEmployeeLoginAccount).toHaveBeenCalledTimes(3);
+    const employeeIds = new Set(
+      [...db.corporateEmployee.rows.values()].map((e: any) => e.id),
+    );
+    for (const call of tenant.ensureEmployeeLoginAccount.mock.calls) {
+      expect(employeeIds.has(call[0])).toBe(true);
+      expect(call[1]).toBe(TENANT);
+      expect(call[2]).toMatchObject({ fullName: expect.any(String) });
+    }
+  });
+
+  it('direct published upload still provisions accounts post-commit', async () => {
+    const tenant = fakeTenant();
+    const ingestion = new RosterIngestionService(db as any, fakeAudit() as any, tenant as any);
+
+    await ingestion.ingestAndPublishRoster(TENANT, await buildRosterXlsx(rows(2)), 'u-hr');
+
+    expect(tenant.ensureEmployeeLoginAccount).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-publishing is idempotent: no duplicate provisioning calls', async () => {
+    const tenant = fakeTenant();
+    const ingestion = new RosterIngestionService(db as any, fakeAudit() as any);
+    const lifecycle = new RosterLifecycleService(db as any, fakeAudit() as any, tenant as any);
+
+    const draft = await ingestion.ingestDraftRoster(TENANT, await buildRosterXlsx(rows(2)), 'u');
+    await lifecycle.approve(draft.rosterId);
+    await lifecycle.publish(draft.rosterId);
+    const again = await lifecycle.publish(draft.rosterId);
+
+    expect(again.idempotent).toBe(true);
+    expect(tenant.ensureEmployeeLoginAccount).toHaveBeenCalledTimes(2);
+  });
+
+  it('inactive employees are skipped at publish time', async () => {
+    const tenant = fakeTenant();
+    const ingestion = new RosterIngestionService(db as any, fakeAudit() as any);
+    const lifecycle = new RosterLifecycleService(db as any, fakeAudit() as any, tenant as any);
+
+    const draft = await ingestion.ingestDraftRoster(TENANT, await buildRosterXlsx(rows(3)), 'u');
+    const inactive = [...db.corporateEmployee.rows.values()].find((e: any) => e.employeeCode === 'P0') as any;
+    inactive.isActive = false;
+
+    await lifecycle.approve(draft.rosterId);
+    await lifecycle.publish(draft.rosterId);
+
+    expect(tenant.ensureEmployeeLoginAccount).toHaveBeenCalledTimes(2);
+    const provisionedIds = tenant.ensureEmployeeLoginAccount.mock.calls.map((c: any[]) => c[0]);
+    expect(provisionedIds).not.toContain(inactive.id);
+  });
+
+  it('a provisioning failure does not roll back a successful publication', async () => {
+    const tenant = {
+      ensureEmployeeLoginAccount: jest.fn().mockRejectedValue(new Error('smtp down')),
+    };
+    const ingestion = new RosterIngestionService(db as any, fakeAudit() as any);
+    const lifecycle = new RosterLifecycleService(db as any, fakeAudit() as any, tenant as any);
+
+    const draft = await ingestion.ingestDraftRoster(TENANT, await buildRosterXlsx(rows(2)), 'u');
+    await lifecycle.approve(draft.rosterId);
+    const result = await lifecycle.publish(draft.rosterId);
+
+    expect(result.status).toBe('PUBLISHED');
+    expect(db.corporateRoster.rows.get(draft.rosterId)?.status).toBe('PUBLISHED');
+    expect(db.corporateTransportRequest.rows.size).toBe(4);
+  });
+});
+
 describe('WS-F autonomous planner', () => {
   it('plans nothing before pickup - (cutoff + lead), plans at the window, and a second run creates nothing', async () => {
     const db = new FakeDb();

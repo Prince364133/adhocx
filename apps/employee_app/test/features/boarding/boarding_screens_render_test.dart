@@ -146,38 +146,49 @@ void main() {
     });
   }
 
-  testWidgets('boarding OTP input accepts 4-digit code; right code verifies',
+  testWidgets('boarding OTP screen displays the backend-issued OTP for the driver',
       (tester) async {
     final provider = _seededBoardingProvider(boardingOtp: '4829');
     await _pump(tester, const BoardingOtpInputScreen(), dataProvider: provider);
-    await tester.enterText(find.byType(TextField), '4829');
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('4829'), findsOneWidget);
+    expect(find.text('Your Boarding OTP'), findsOneWidget);
+  });
+
+  testWidgets('boarding OTP screen performs no local OTP comparison',
+      (tester) async {
+    final provider = _seededBoardingProvider(boardingOtp: '4829');
+    await _pump(tester, const BoardingOtpInputScreen(), dataProvider: provider);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // No OTP input field exists: the employee cannot submit a code at all.
+    expect(find.byType(TextField), findsNothing);
+    // The only action navigates to the backend-status polling screen.
+    await tester.tap(find.text('Check Boarding Status'));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('LANDED ${AppRoutes.verifyingBoarding}'), findsOneWidget);
+    expect(find.text('LANDED ${AppRoutes.wrongOtp}'), findsNothing);
+    expect(find.text('LANDED ${AppRoutes.boardingSuccessful}'), findsNothing);
   });
 
-  testWidgets('a wrong boarding OTP opens the Invalid OTP state',
-      (tester) async {
-    final provider = _seededBoardingProvider(boardingOtp: '4829');
-    await _pump(tester, const BoardingOtpInputScreen(), dataProvider: provider);
-    await tester.enterText(find.byType(TextField), '1111');
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(find.text('LANDED ${AppRoutes.wrongOtp}'), findsOneWidget);
-  });
-
-  testWidgets('missing expected OTP never accepts arbitrary input',
+  testWidgets('missing boarding OTP shows unavailable state but still allows status check',
       (tester) async {
     final provider = _seededBoardingProvider(boardingOtp: null);
     await _pump(tester, const BoardingOtpInputScreen(), dataProvider: provider);
-    await tester.enterText(find.byType(TextField), '1234');
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('LANDED ${AppRoutes.verifyingBoarding}'), findsNothing);
     expect(find.textContaining('No active boarding OTP'), findsOneWidget);
+    await tester.tap(find.text('Check Boarding Status'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('LANDED ${AppRoutes.verifyingBoarding}'), findsOneWidget);
   });
 
   testWidgets('VerifyingBoardingScreen navigates on BOARDED tracking status',

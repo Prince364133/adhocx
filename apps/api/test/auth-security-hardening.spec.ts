@@ -240,7 +240,12 @@ describe('password setup & reset session handling', () => {
       driver: { id: 'd1', verificationStatus: 'VERIFIED' },
     });
 
-    const res = await svc.setPassword('u-existing', { password: 'new-strong-password' });
+    // Changing an existing password now requires the current password.
+    jest.spyOn(svc as any, 'verifyPassword').mockResolvedValue(true);
+    const res = await svc.setPassword('u-existing', {
+      currentPassword: 'old-strong-password',
+      password: 'new-strong-password',
+    });
     expect(res.success).toBe(true);
     expect(res.accessToken).toBeTruthy();
 
@@ -294,7 +299,11 @@ describe('password setup & reset session handling', () => {
     const redis = fakeRedis();
     const svc = new AuthService(
       db,
-      { signAsync: jest.fn(), verifyAsync: jest.fn(), decode: jest.fn(() => ({ sub: 'u-drv-1' })) } as any,
+      {
+        signAsync: jest.fn(),
+        verifyAsync: jest.fn(),
+        decode: jest.fn(() => ({ sub: 'u-drv-1', exp: Math.floor(Date.now() / 1000) + 3600 })),
+      } as any,
       { get: jest.fn() } as any,
       redis as any,
       { sendOtp: jest.fn() } as any,

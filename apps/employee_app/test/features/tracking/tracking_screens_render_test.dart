@@ -1,5 +1,5 @@
 import 'package:adhocx_employee/features/tracking/tracking.dart';
-import 'package:adhocx_employee/shared/illustrations/tracking_illustrations.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -60,7 +60,7 @@ void main() {
     await _pump(tester, const TripLiveMapFullScreen());
 
     expect(
-      tester.getSize(find.byType(VectorLiveMapCanvas)),
+      tester.getSize(find.byType(EmployeeMapCanvas)),
       const Size(360, 640),
     );
     await tester.pumpWidget(const SizedBox.shrink());

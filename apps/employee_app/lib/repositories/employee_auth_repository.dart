@@ -11,6 +11,40 @@ abstract class EmployeeAuthRepository {
     required String otp,
   });
 
+  /// Authenticate with a registered mobile number (or email) and password.
+  /// Returns the authenticated employee profile on success; throws on
+  /// invalid credentials or transport ineligibility.
+  Future<EmployeeUser> loginWithPassword({
+    required String identifier,
+    required String password,
+  });
+
+  /// Request a password-recovery OTP for a registered mobile number.
+  /// The backend answers generically whether or not the number is registered.
+  Future<void> requestPasswordResetOtp(String mobileNumber);
+
+  /// Verify a password-recovery OTP WITHOUT creating a session. The verified
+  /// code may then be submitted once to [resetPassword].
+  /// Throws [InvalidOtpException]/[ExpiredOtpException] on failure.
+  Future<void> verifyPasswordResetOtp({
+    required String mobileNumber,
+    required String otp,
+  });
+
+  /// Reset the account password after a successful recovery OTP verification.
+  Future<void> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  });
+
+  /// Change the password of the currently authenticated employee.
+  /// Requires the current password; throws when it is incorrect.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
   /// Authenticate using Corporate Single Sign-On with company email.
   Future<EmployeeUser> authenticateWithSso(String companyEmail);
 

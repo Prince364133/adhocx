@@ -1,4 +1,4 @@
-import { Injectable, Logger, BadRequestException, ConflictException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ConflictException, InternalServerErrorException, NotFoundException, Optional } from '@nestjs/common';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import * as ExcelJS from 'exceljs';
 import * as XLSX from '@e965/xlsx';
@@ -22,6 +22,12 @@ import {
 import { getPhoneVariants, normalizeIndianPhone } from '../../../common/utils/uniqueness.util';
 import { istWallClockToUtc } from '../replanning/cutoff-policy';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
+import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
+import { NotificationsService } from '../../../modules/notifications/notifications.service';
+import {
+  generateDefaultPassword,
+  hashPassword as hashPbkdf2Password,
+} from '../../../common/utils/password.util';
 
 /** Office pins farther than this from their geocoded address must be corrected before planning or commit. */
 const OFFICE_PLAN_MAX_DRIFT_KM = 2;
@@ -238,6 +244,8 @@ export class CorporateRoutePlannerService {
     private readonly geocodingAdapter: GoogleGeocodingAdapter,
     private readonly routesAdapter: GoogleRoutesV2Adapter,
     private readonly db: DatabaseService,
+    @Optional() private readonly noShowService?: CorporateNoShowService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   private async getActiveVehicleCategories(): Promise<PlannerVehicleCategoryDefinition[]> {
@@ -1116,6 +1124,7 @@ export class CorporateRoutePlannerService {
               employeesLinked++;
               employeesToProvision.push(resolvedEmp);
               await this.assertEmployeeNotOnLiveRoute(tx, tenantId, resolvedEmp.id, routeShiftDate, direction, stop.name);
+              await this.assertEmployeeNoShowAllocatable(tenantId, resolvedEmp.id);
             }
 
             let transportRequestId: string | null = null;
@@ -1321,7 +1330,7 @@ export class CorporateRoutePlannerService {
     try {
       const existingUser = await tx.user.findFirst({
         where: { phone: { in: getPhoneVariants(normalizedPhone) } },
-        select: { id: true, role: true, corporateTenantId: true },
+        select: { id: true, role: true, corporateTenantId: true, passwordHash: true, email: true },
       });
 
       if (existingUser) {
@@ -1350,6 +1359,21 @@ export class CorporateRoutePlannerService {
           where: { id: employee.id },
           data: { userId: existingUser.id },
         });
+        // Backfill credentials for accounts created before password auth.
+        if (!existingUser.passwordHash && typeof tx.user.update === 'function') {
+          const password = generateDefaultPassword();
+          await tx.user.update({
+            where: { id: existingUser.id },
+            data: { passwordHash: await hashPbkdf2Password(password) },
+          });
+          await this.sendEmployeeCredentialsEmail(
+            existingUser.id,
+            existingUser.email || employee.email,
+            employee.fullName,
+            normalizedPhone,
+            password,
+          );
+        }
         return;
       }
 
@@ -1363,6 +1387,7 @@ export class CorporateRoutePlannerService {
         if (!emailOwner) safeEmail = rawEmail;
       }
 
+      const defaultPassword = generateDefaultPassword();
       const createdUser = await tx.user.create({
         data: {
           phone: normalizedPhone,
@@ -1371,6 +1396,7 @@ export class CorporateRoutePlannerService {
           role: 'EMPLOYEE',
           corporateTenantId: tenantId,
           status: 'ACTIVE',
+          passwordHash: await hashPbkdf2Password(defaultPassword),
         },
         select: { id: true },
       });
@@ -1379,9 +1405,50 @@ export class CorporateRoutePlannerService {
         where: { id: employee.id },
         data: { userId: createdUser.id },
       });
+
+      await this.sendEmployeeCredentialsEmail(
+        createdUser.id,
+        safeEmail || employee.email,
+        employee.fullName,
+        normalizedPhone,
+        defaultPassword,
+      );
     } catch (err: any) {
       this.logger.warn(
         `Could not auto-provision EMPLOYEE login for corporateEmployee ${employee.id} (${normalizedPhone}): ${err?.message ?? err}`,
+      );
+    }
+  }
+
+  /** Best-effort credentials email; failures are logged, never thrown. */
+  private async sendEmployeeCredentialsEmail(
+    userId: string,
+    rawEmail: string | null | undefined,
+    fullName: string | null | undefined,
+    mobileNumber: string,
+    password: string,
+  ): Promise<void> {
+    const toEmail = String(rawEmail ?? '').trim().toLowerCase();
+    if (
+      !this.notifications ||
+      !toEmail.includes('@') ||
+      toEmail.endsWith('@roster.corporate.local')
+    ) {
+      this.logger.warn(
+        `Employee credentials email skipped for user ${userId}: no usable email address`,
+      );
+      return;
+    }
+    try {
+      await this.notifications.sendEmployeeCredentialsEmail({
+        email: toEmail,
+        fullName,
+        mobileNumber,
+        password,
+      });
+    } catch (err: any) {
+      this.logger.warn(
+        `Employee credentials email failed for user ${userId}: ${err?.message ?? err}`,
       );
     }
   }
@@ -1414,6 +1481,14 @@ export class CorporateRoutePlannerService {
           'Cancel that route (or remove the employee) before committing again.',
       );
     }
+  }
+
+  private async assertEmployeeNoShowAllocatable(
+    tenantId: string,
+    employeeId: string,
+  ): Promise<void> {
+    if (!this.noShowService) return;
+    await this.noShowService.assertEmployeeAllocatable(tenantId, employeeId);
   }
 
   /**
@@ -2190,6 +2265,7 @@ export class CorporateRoutePlannerService {
         if (resolvedEmp) {
           employeesToProvision.push(resolvedEmp);
           await this.assertEmployeeNotOnLiveRoute(tx, dto.tenantId, resolvedEmp.id, dto.shiftDate, direction, stop.name);
+          await this.assertEmployeeNoShowAllocatable(dto.tenantId, resolvedEmp.id);
         }
 
         const plannedEta = stop.plannedEta
@@ -2502,6 +2578,7 @@ export class CorporateRoutePlannerService {
           route.direction as 'LOGIN' | 'LOGOUT',
           dto.name.trim(),
         );
+        await this.assertEmployeeNoShowAllocatable(route.tenantId, resolvedEmp.id);
       }
 
       if (!isLogout) {

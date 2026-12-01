@@ -37,6 +37,15 @@ export class RequestOtpDto {
   @IsOptional()
   @IsString()
   referralCode?: string;
+
+  /**
+   * Optional flow marker. `PASSWORD_RESET` requests an OTP for account
+   * recovery only: the API answers generically whether or not the identifier
+   * is registered and never auto-provisions an account.
+   */
+  @IsOptional()
+  @IsString()
+  purpose?: string;
 }
 
 export class RequestOtpResponseDto {
@@ -83,6 +92,15 @@ export class VerifyOtpDto {
   @IsOptional()
   @IsString()
   referralCode?: string;
+
+  /**
+   * Optional flow marker. `PASSWORD_RESET` verifies a recovery OTP: the code
+   * must have been requested with the same purpose, and verification returns
+   * a recovery-only result without issuing session tokens.
+   */
+  @IsOptional()
+  @IsString()
+  purpose?: string;
 }
 
 export class SocialAuthDto {
@@ -146,6 +164,10 @@ export class ResetPasswordDto {
 }
 
 export class SetPasswordDto {
+  @IsOptional()
+  @IsString()
+  currentPassword?: string;
+
   @IsNotEmpty({ message: 'Password is required' })
   @IsString()
   @Length(6, 100, { message: 'Password must be at least 6 characters' })

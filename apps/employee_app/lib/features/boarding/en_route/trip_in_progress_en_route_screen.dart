@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
-import 'package:adhocx_employee/shared/illustrations/tracking_illustrations.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
@@ -16,6 +16,7 @@ class TripInProgressEnRouteScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return TripDataBuilder(
       load: () => loadLiveTripSnapshot(context),
+      refreshInterval: const Duration(seconds: 15),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
         final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
@@ -60,7 +61,12 @@ class TripInProgressEnRouteScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xxl),
-                        VectorLiveMapCanvas(height: 200, etaBadge: 'ETA $eta'),
+                        EmployeeMapCanvas(
+                          height: 200,
+                          markers: liveTripMapMarkers(snapshot),
+                          etaLabel: 'ETA $eta',
+                          interactive: false,
+                        ),
                         const SizedBox(height: AppSpacing.xxl),
                         AppCard(
                           width: double.infinity,
