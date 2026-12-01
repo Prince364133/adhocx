@@ -357,6 +357,8 @@ model Requirement {
   pricingSnapshot TripPricingSnapshot?
   tripQuote       TripQuote?
 
+  @@index([vendorId, createdAt])
+  @@index([status, createdAt])
   @@map("requirements")
 }
 
@@ -409,6 +411,10 @@ model Assignment {
   vehicle     Vehicle?    @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   trip        Trip?
 
+  @@index([requirementId])
+  @@index([driverId])
+  @@index([vehicleId])
+  @@index([createdAt])
   @@map("assignments")
 }
 
@@ -449,6 +455,8 @@ model Trip {
   @@map("trips")
   /// Driver app polling (GET /trips, GET /offers active-trip check): without it every poll scans all trips.
   @@index([driverId, status])
+  @@index([requirementId])
+  @@index([vehicleId])
 }
 
 model TripEvent {
@@ -462,6 +470,7 @@ model TripEvent {
 
   trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
+  @@index([tripId, eventType, createdAt])
   @@map("trip_events")
 }
 
@@ -481,6 +490,9 @@ model Review {
   driver   Driver? @relation("DriverReviewsReceived", fields: [driverId], references: [id], onDelete: SetNull)
 
   @@unique([tripId, reviewerId])
+  @@index([driverId, createdAt])
+  @@index([reviewerId])
+  @@index([revieweeId])
   @@map("reviews")
 }
 
@@ -503,6 +515,7 @@ model Dispute {
   @@index([tripId, status])
   @@index([reporterId])
   @@index([status])
+  @@index([accusedId])
   @@map("disputes")
 }
 
@@ -520,6 +533,10 @@ model Payment {
   requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
   vendor      Vendor      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
 
+  @@index([requirementId])
+  @@index([vendorId, createdAt])
+  @@index([status, createdAt])
+  @@index([status, updatedAt])
   @@map("payments")
 }
 
@@ -554,6 +571,9 @@ model Settlement {
 
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
+  @@index([driverId, createdAt])
+  @@index([status, createdAt])
+  @@index([status, processedAt])
   @@map("settlements")
 }
 
@@ -1067,6 +1087,7 @@ model TripQuote {
   requirement Requirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
 
   @@index([vendorId, status])
+  @@index([planId])
   @@map("trip_quotes")
 }
 
@@ -1093,6 +1114,7 @@ model TripPricingSnapshot {
   plan        PricingPlan? @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@index([planVersion])
+  @@index([planId])
   @@map("trip_pricing_snapshots")
 }
 
@@ -1319,6 +1341,8 @@ model CorporateEmployee {
   @@index([tenantId, phoneNumber])
   @@index([tenantId, isActive])
   @@index([officeId])
+  @@index([departmentId])
+  @@index([costCenterId])
   @@map("corporate_employees")
 }
 
@@ -1367,6 +1391,7 @@ model CorporateManagerRequest {
 
   @@index([tenantId, status, type, createdAt])
   @@index([employeeId, type, status])
+  @@index([employeeId, type, createdAt])
   @@map("corporate_manager_requests")
 }
 
@@ -1443,6 +1468,7 @@ model CorporateTransportRequest {
   @@index([tenantId, status, scheduledDate])
   @@index([employeeId])
   @@index([employeeId, scheduledDate])
+  @@index([rosterId, status])
   @@index([h3PickupIndex])
   @@map("corporate_transport_requests")
 }
@@ -1486,6 +1512,8 @@ model CorporateRoute {
   @@index([tenantId, shiftDate, shiftTime])
   @@index([shiftDate, tenantId, status])
   @@index([tenantId, status, shiftDate])
+  @@index([officeId, tenantId, shiftDate, shiftTime, direction])
+  @@index([vehicleId])
   @@index([driverId])
   @@index([driverId, status, targetPickup1Time])
   @@index([status])
@@ -2178,6 +2206,7 @@ model CorporateDepartment {
 
   @@unique([tenantId, code])
   @@index([tenantId])
+  @@index([tenantId, officeId])
   @@map("corporate_departments")
 }
 
@@ -2323,6 +2352,7 @@ model CorporateRosterEntry {
 
   @@unique([rosterId, idempotencyHash])
   @@index([rosterId])
+  @@index([employeeId])
   @@index([tenantId, scheduledDate])
   @@map("corporate_roster_entries")
 }
@@ -2558,7 +2588,8 @@ model FleetPayoutRequest {
   requestedBy FleetAdminUser @relation(fields: [requestedById], references: [id], onDelete: Restrict)
 
   @@map("fleet_payout_requests")
-  @@index([fleetId, status])
+  @@index([fleetId, status, createdAt])
+  @@index([requestedById])
   @@index([createdAt])
 }
 
