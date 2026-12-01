@@ -17,6 +17,7 @@ export interface CreateCorporateTenantDto {
   primaryContactEmail?: string;
   primaryContactPhone?: string;
   createPortalAdmin?: boolean;
+  portalAdminPassword?: string;
   billingAddress?: string;
   billingSameAsRegistered?: boolean;
   officeName?: string;
@@ -82,7 +83,7 @@ export interface OnboardCorporateCompanyDto {
   shiftTemplate?: OnboardCorporateShiftInputDto;
 }
 
-export interface UpdateCorporateTenantDto extends Partial<Omit<CreateCorporateTenantDto, 'code' | 'createPortalAdmin'>> {
+export interface UpdateCorporateTenantDto extends Partial<Omit<CreateCorporateTenantDto, 'code' | 'createPortalAdmin' | 'portalAdminPassword'>> {
   status?: CorporateTenantStatus;
   logoUrl?: string | null;
 }

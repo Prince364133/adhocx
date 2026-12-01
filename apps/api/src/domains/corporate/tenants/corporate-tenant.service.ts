@@ -15,6 +15,7 @@ import { AuditService } from '../../../modules/audit/audit.service';
 import { NotificationsService } from '../../../modules/notifications/notifications.service';
 import { H3Service } from '../../../modules/locations/h3.service';
 import { sanitizeRealName } from '../../../common/utils/name.util';
+import { hashPassword } from '../../../common/utils/password.util';
 import { assertPhoneAvailable, normalizeIndianPhone, getPhoneVariants } from '../../../common/utils/uniqueness.util';
 import { hashPassword } from '../../../common/utils/password.util';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
@@ -69,12 +70,13 @@ export class CorporateTenantService {
       throw new BadRequestException('Company name and legal business name are required');
     }
     const profile = this.validateTenantProfile(dto);
-    let portalAdmin: { fullName: string; email: string; phone: string } | undefined;
+    let portalAdmin: { fullName: string; email: string; phone: string; passwordHash?: string } | undefined;
 
     if (dto.createPortalAdmin) {
       const fullName = sanitizeRealName(dto.primaryContactName);
       const email = dto.primaryContactEmail?.trim().toLowerCase();
       const phone = normalizeIndianPhone(dto.primaryContactPhone);
+      const rawPassword = dto.portalAdminPassword?.trim() ?? '';
       if (!fullName) {
         throw new BadRequestException('A valid primary contact name is required to create the Corporate Super Admin account');
       }
@@ -84,7 +86,11 @@ export class CorporateTenantService {
       if (!phone || phone.replace(/\D/g, '').length < 10) {
         throw new BadRequestException('A valid primary contact phone number is required to create the Corporate Super Admin account');
       }
-      portalAdmin = { fullName, email, phone };
+      if (rawPassword && rawPassword.length < 8) {
+        throw new BadRequestException('Corporate portal password must be at least 8 characters');
+      }
+      const passwordHash = rawPassword ? await hashPassword(rawPassword) : undefined;
+      portalAdmin = { fullName, email, phone, passwordHash };
     }
 
     const created = await this.db.$transaction(async (tx) => {
@@ -145,6 +151,7 @@ export class CorporateTenantService {
             fullName: portalAdmin.fullName,
             email: portalAdmin.email,
             phone: portalAdmin.phone,
+            ...(portalAdmin.passwordHash ? { passwordHash: portalAdmin.passwordHash } : {}),
             role: userRoleForCorporateRole(corporateRole) as any,
             corporateRole: corporateRole as any,
             corporateTenantId: tenant.id,
