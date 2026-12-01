@@ -56,6 +56,22 @@ export class CorporateRiderController {
     return this.riderService.getRiderSchedule(userId, startDate, endDate);
   }
 
+  @Get('no-shows')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Get the authenticated commuter’s persisted no-show history' })
+  async getNoShows(
+    @Req() req: any,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+  ) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.riderService.getRiderNoShows(
+      userId,
+      limit ? Number.parseInt(limit, 10) : 100,
+      offset ? Number.parseInt(offset, 10) : 0,
+    );
+  }
+
   @Get('trips')
   @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Get commuter trip history with driver, vehicle and OTP details' })

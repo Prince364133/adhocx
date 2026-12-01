@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../repositories/http_employee_rider_repository.dart';
+
 class EmployeeAddress {
   final String houseNumber;
   final String building;
@@ -137,7 +139,10 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   static const _notificationKey = 'employee_feature_notifications_v1';
 
   final SharedPreferences? _preferences;
+  final HttpEmployeeRiderRepository? _riderRepository;
   bool _loading = true;
+  bool noShowsLoading = false;
+  String? noShowsError;
 
   int noShowCount = 0;
   List<Map<String, dynamic>> noShowHistory = const [];
@@ -156,8 +161,12 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   bool get isLoading => _loading;
   bool get transportationBlocked => noShowCount >= 3;
 
-  EmployeeFeatureProvider({SharedPreferences? preferences})
-      : _preferences = preferences {
+  EmployeeFeatureProvider({
+    SharedPreferences? preferences,
+    HttpEmployeeRiderRepository? riderRepository,
+  })  : _preferences = preferences,
+        _riderRepository = riderRepository {
+    noShowsLoading = riderRepository != null;
     nearbyPickupPoints = const [
       PickupPointOption(
         id: 'gateway',
@@ -192,41 +201,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
 
   Future<void> _initialize() async {
     final prefs = _preferences ?? await SharedPreferences.getInstance();
-
-    final noShowJson = prefs.getString(_noShowKey);
-    if (noShowJson != null) {
-      final data = jsonDecode(noShowJson) as Map<String, dynamic>;
-      noShowCount = (data['count'] as num?)?.toInt() ?? 0;
-      noShowHistory = (data['history'] as List?)
-              ?.whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList() ??
-          const [];
-      reactivationStatus = data['reactivationStatus']?.toString();
-      reactivationReason = data['reactivationReason']?.toString();
-      reactivationRemarks = data['reactivationRemarks']?.toString();
-    } else {
-      noShowHistory = [
-        {
-          'number': 1,
-          'date': '2026-11-18',
-          'time': '08:10',
-          'tripType': 'Morning Pickup',
-          'tripReference': 'AX-PK-1842',
-          'status': 'Confirmed',
-        },
-        {
-          'number': 2,
-          'date': '2026-11-24',
-          'time': '18:48',
-          'tripType': 'Evening Logout',
-          'tripReference': 'AX-LG-2316',
-          'status': 'Confirmed',
-        },
-      ];
-      noShowCount = 2;
-      await _saveNoShow(prefs);
-    }
 
     final addressJson = prefs.getString(_addressKey);
     if (addressJson != null) {
@@ -273,6 +247,47 @@ class EmployeeFeatureProvider extends ChangeNotifier {
 
     _loading = false;
     notifyListeners();
+
+    if (_riderRepository != null) {
+      await loadNoShows();
+    }
+  }
+
+  Future<void> loadNoShows() async {
+    final repository = _riderRepository;
+    if (repository == null) return;
+
+    noShowsLoading = true;
+    noShowsError = null;
+    notifyListeners();
+
+    try {
+      final response = await repository.getNoShows();
+      final count = response['count'];
+      final history = response['history'];
+      if (count is! num || history is! List) {
+        throw const FormatException('Invalid no-show history response');
+      }
+
+      noShowCount = count.toInt();
+      noShowHistory = history.whereType<Map>().map((record) {
+        final item = Map<String, dynamic>.from(record);
+        final plannedAt =
+            DateTime.tryParse(item['plannedAt']?.toString() ?? '');
+        final localTime = plannedAt?.toLocal();
+        return {
+          ...item,
+          'time': localTime == null
+              ? ''
+              : '${localTime.hour.toString().padLeft(2, '0')}:${localTime.minute.toString().padLeft(2, '0')}',
+        };
+      }).toList();
+    } catch (error) {
+      noShowsError = error.toString();
+    } finally {
+      noShowsLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> _saveNoShow(SharedPreferences prefs) async {
@@ -422,8 +437,7 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         request['proposedAddressJson'] is Map<String, dynamic>) {
       registeredAddress =
           EmployeeAddress.fromJson(request['proposedAddressJson'] as Map<String, dynamic>);
-    } else if (approved &&
-        request['proposedAddressJson'] is Map) {
+    } else if (approved && request['proposedAddressJson'] is Map) {
       registeredAddress = EmployeeAddress.fromJson(
         Map<String, dynamic>.from(request['proposedAddressJson'] as Map),
       );

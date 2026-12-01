@@ -32,7 +32,8 @@ void main() async {
           create: (_) => EmployeePermissionProvider(),
         ),
         ChangeNotifierProvider(
-          create: (_) => EmployeeFeatureProvider(),
+          create: (_) =>
+              EmployeeFeatureProvider(riderRepository: riderRepository),
         ),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],

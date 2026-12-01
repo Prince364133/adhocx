@@ -17,6 +17,7 @@ import {
   CreateSupportTicketDto,
   RiderNextTripResponse,
   RiderNotificationItem,
+  RiderNoShowsResponse,
   RiderProfileResponse,
   RiderScheduleItem,
   RiderScheduleResponse,
@@ -367,6 +368,64 @@ export class CorporateRiderService {
         femaleSafeDropConfirmed,
       };
     });
+  }
+
+  /**
+   * GET /corporate/me/no-shows
+   * Reads no-show records from the employee's persisted route stops.
+   */
+  async getRiderNoShows(
+    userId: string,
+    limit: number = 100,
+    offset: number = 0,
+  ): Promise<RiderNoShowsResponse> {
+    const emp = await this.resolveEmployee(userId);
+    const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.trunc(limit))) : 100;
+    const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.trunc(offset)) : 0;
+    const where = { employeeId: emp.id, status: 'NO_SHOW' as const };
+
+    const [count, stops] = await Promise.all([
+      this.db.corporateRouteStop.count({ where }),
+      this.db.corporateRouteStop.findMany({
+        where,
+        select: {
+          id: true,
+          routeId: true,
+          plannedEta: true,
+          noShowReason: true,
+          route: {
+            select: {
+              shiftDate: true,
+              direction: true,
+            },
+          },
+        },
+        orderBy: [{ plannedEta: 'desc' }, { id: 'desc' }],
+        take: safeLimit,
+        skip: safeOffset,
+      }),
+    ]);
+
+    const history = stops
+      .map((stop, index) => ({
+        stopId: stop.id,
+        number: Math.max(0, count - safeOffset - index),
+        date: stop.route.shiftDate.toISOString().slice(0, 10),
+        plannedAt: stop.plannedEta,
+        tripType: stop.route.direction === CorporateTransportDirection.LOGIN ? 'Morning Pickup' : 'Evening Logout',
+        tripReference: `CR-${stop.routeId.slice(0, 8).toUpperCase()}`,
+        status: 'Confirmed' as const,
+        reason: stop.noShowReason,
+      }))
+      .reverse();
+
+    return {
+      employeeId: emp.id,
+      count,
+      history,
+      limit: safeLimit,
+      offset: safeOffset,
+    };
   }
 
   /**
@@ -760,8 +819,19 @@ export class CorporateRiderService {
       throw new NotFoundException(`Stop ${stopId} not found for employee ${emp.fullName}`);
     }
 
-    if (stop.route.status !== CorporateRouteStatus.COMPLETED || stop.status === 'CANCELLED' || stop.status === 'NO_SHOW') {
-      throw new BadRequestException('Feedback can only be submitted for a completed trip');
+    if (stop.route.status !== CorporateRouteStatus.COMPLETED) {
+      this.logger.warn(
+        `Trip feedback rejected for stop ${stopId}: route status is ${stop.route.status}`,
+      );
+      throw new BadRequestException(
+        `Feedback can only be submitted after the route is completed. Current route status: ${stop.route.status}`,
+      );
+    }
+
+    if (stop.status === 'CANCELLED' || stop.status === 'NO_SHOW') {
+      throw new BadRequestException(
+        `Feedback is unavailable for a ${stop.status.toLowerCase().replace('_', ' ')} stop`,
+      );
     }
 
     if (!stop.route.driverId) {

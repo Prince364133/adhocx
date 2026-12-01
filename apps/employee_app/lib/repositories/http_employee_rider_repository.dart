@@ -58,6 +58,22 @@ class HttpEmployeeRiderRepository {
     return data is List ? data : [];
   }
 
+  /// Fetches persisted no-show count and paginated history for the signed-in employee.
+  Future<Map<String, dynamic>> getNoShows({
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    final res = await _client.get(
+      '/corporate/me/no-shows',
+      queryParams: {'limit': limit.toString(), 'offset': offset.toString()},
+    );
+    final data = res['data'] ?? res;
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Invalid no-show history response');
+    }
+    return data;
+  }
+
   /// Real-time live trip tracking with GPS, ETA, and dynamic QR token
   Future<Map<String, dynamic>> getTripTracking(String tripId) async {
     final res = await _client.get('/corporate/me/trips/$tripId/tracking');

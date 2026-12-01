@@ -107,10 +107,45 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
     final p = EmployeePalette.of(context);
     final features = context.watch<EmployeeFeatureProvider>();
 
-    if (features.isLoading) {
+    if (features.isLoading || features.noShowsLoading) {
       return const EmployeeLoadingScaffold(
         appBar: EmployeeAppBar(title: 'My No-Shows'),
         skeletonLayout: SkeletonLayout.analytics,
+      );
+    }
+
+    if (features.noShowsError != null) {
+      return Scaffold(
+        backgroundColor: p.background,
+        appBar: const EmployeeAppBar(title: 'My No-Shows'),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Could not load your No-Show history.',
+                    style: AppTypography.bodyMedium(color: p.textPrimary),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    features.noShowsError!,
+                    style: AppTypography.small(color: p.textSecondary),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  EmployeePrimaryButton(
+                    label: 'Retry',
+                    onPressed: features.loadNoShows,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
     }
 
@@ -122,7 +157,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
       appBar: const EmployeeAppBar(title: 'My No-Shows'),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () async {},
+          onRefresh: features.loadNoShows,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(

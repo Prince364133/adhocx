@@ -120,6 +120,25 @@ export interface RiderTripSummary {
   femaleSafeDropConfirmed: boolean;
 }
 
+export interface RiderNoShowHistoryItem {
+  stopId: string;
+  number: number;
+  date: string;
+  plannedAt: Date;
+  tripType: string;
+  tripReference: string;
+  status: 'Confirmed';
+  reason: string | null;
+}
+
+export interface RiderNoShowsResponse {
+  employeeId: string;
+  count: number;
+  history: RiderNoShowHistoryItem[];
+  limit: number;
+  offset: number;
+}
+
 export interface RiderTripsOptions {
   /** Only stops in these statuses (e.g. past trips: BOARDED, NO_SHOW, CANCELLED). */
   stopStatuses?: CorporateStopStatus[];
