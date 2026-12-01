@@ -10,9 +10,10 @@ WORKDIR /app
 
 # Stage 2: Install dependencies
 FROM base AS dependencies
-COPY package.json pnpm-workspace.yaml turbo.json pnpm-lock.yaml* ./
+COPY package.json pnpm-workspace.yaml turbo.json pnpm-lock.yaml* .npmrc* ./
 COPY packages/config/package.json packages/config/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/ui/package.json packages/ui/
 COPY apps/admin/package.json apps/admin/
 RUN pnpm install --frozen-lockfile
 
