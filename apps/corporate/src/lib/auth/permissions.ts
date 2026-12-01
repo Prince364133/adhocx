@@ -74,6 +74,7 @@ const MATRIX: Record<CorporateRole, ReadonlySet<CorporatePermission>> = {
     'offices:write',
     'employees:read',
     'employees:write',
+    'users:read',
     'departments:read',
     'zones:read',
     'zones:write',

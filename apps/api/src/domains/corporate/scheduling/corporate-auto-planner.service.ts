@@ -190,7 +190,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
     const shiftAt = istWallClockToUtc(group.shiftDate, group.shiftTime);
     const pickupLeadMinutes =
       group.direction === 'LOGIN'
-        ? policy.officeArrivalBufferMinutes + policy.maxRideMinutes
+        ? policy.officeArrivalBufferMinutes + 120 // Default max ride time in minutes
         : LOGOUT_REPORTING_BUFFER_MINUTES;
     const earliestPickupMs = shiftAt.getTime() - pickupLeadMinutes * 60_000;
     const dueAt = new Date(earliestPickupMs - (policy.cancelCutoffHours + this.config.leadHours) * 3600_000);
@@ -280,7 +280,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
         direction: group.direction,
         vehicleCategory: policy.defaultVehicleCategory as VehicleCategory,
         maxCapacity: policy.defaultCapacity,
-        maxRideTimeMinutes: policy.maxRideMinutes,
+        maxRideTimeMinutes: 120, // Default max ride time in minutes
         officeBufferMinutes: policy.officeArrivalBufferMinutes,
       });
       const outcome: AutoPlanGroupOutcome = {

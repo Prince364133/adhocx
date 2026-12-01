@@ -2,7 +2,9 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Check, ChevronDown, Download, Eye, EyeOff, FilterX, Mail, Phone, Plus, Search, Trash2, Users, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Check, ChevronDown, Download, FilterX, Loader2, Mail, Phone, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import styles from './EmployeeDirectory.module.css';
 import { employeeApi, usersApi } from '../../lib/api/corporate';
 import type { CorporateUser, Employee, Office } from '../../lib/api/types';
@@ -23,12 +25,17 @@ interface EmployeeRecord {
   email: string;
   phone: string;
   gender: Employee['gender'];
-  department: string;
   costCenter: string;
   officeId: string;
   office: string;
   managerUserId: string | null;
   homeAddress: string;
+  houseFlatNumber: string;
+  buildingAndStreet: string;
+  areaOrLocality: string;
+  city: string;
+  state: string;
+  pinCode: string;
   status: EmploymentStatus;
 }
 
@@ -38,7 +45,6 @@ interface EmployeeFormValues {
   email: string;
   phone: string;
   gender: Employee['gender'];
-  department: string;
   costCenter: string;
   officeId: string;
   managerUserId: string;
@@ -69,7 +75,6 @@ const INITIAL_FORM: EmployeeFormValues = {
   email: '',
   phone: '',
   gender: 'OTHER',
-  department: '',
   costCenter: '',
   officeId: '',
   managerUserId: '',
@@ -84,24 +89,59 @@ const INITIAL_FORM: EmployeeFormValues = {
 };
 
 function addressFields(address: string): Pick<EmployeeFormValues, AddressField> {
-  const parts = address.split(',').map((part) => part.trim());
-  if (parts.length === ADDRESS_FIELDS.length) {
+  const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
+  
+  // Try to extract PIN code (usually last part, 6 digits)
+  const pinCodeMatch = parts[parts.length - 1]?.match(/^\d{6}$/);
+  const pinCode = pinCodeMatch ? pinCodeMatch[0] : '';
+  
+  // Try to extract state (usually second to last part)
+  const state = parts.length >= 2 && !pinCodeMatch ? parts[parts.length - 1] : parts.length >= 3 ? parts[parts.length - 2] : '';
+  
+  // Try to extract city (usually before state)
+  const city = parts.length >= 2 && !pinCodeMatch ? parts[parts.length - 2] : parts.length >= 3 ? parts[parts.length - 3] : '';
+  
+  // Remaining parts are address components
+  const remainingParts = pinCodeMatch ? parts.slice(0, -1) : parts.length >= 3 ? parts.slice(0, -2) : parts;
+  
+  // Assign address fields
+  if (remainingParts.length >= 3) {
     return {
-      houseFlatNumber: parts[0],
-      buildingAndStreet: parts[1],
-      areaOrLocality: parts[2],
-      city: parts[3],
-      state: parts[4],
-      pinCode: parts[5],
+      houseFlatNumber: remainingParts[0],
+      buildingAndStreet: remainingParts[1],
+      areaOrLocality: remainingParts[2],
+      city,
+      state,
+      pinCode,
+    };
+  } else if (remainingParts.length === 2) {
+    return {
+      houseFlatNumber: remainingParts[0],
+      buildingAndStreet: remainingParts[1],
+      areaOrLocality: '',
+      city,
+      state,
+      pinCode,
+    };
+  } else if (remainingParts.length === 1) {
+    return {
+      houseFlatNumber: '',
+      buildingAndStreet: remainingParts[0],
+      areaOrLocality: '',
+      city,
+      state,
+      pinCode,
     };
   }
+  
+  // Fallback: use original address as building & street
   return {
     houseFlatNumber: '',
     buildingAndStreet: address,
     areaOrLocality: '',
-    city: '',
-    state: '',
-    pinCode: '',
+    city,
+    state,
+    pinCode,
   };
 }
 
@@ -227,6 +267,8 @@ function ManagerSelect({
 }
 
 function mapEmployee(employee: Employee): EmployeeRecord {
+  const homeAddress = employee.locations?.find((location) => location.isDefault)?.addressText ?? employee.locations?.[0]?.addressText ?? '';
+  const addressParts = addressFields(homeAddress);
   return {
     id: employee.id,
     employeeId: employee.employeeCode,
@@ -234,12 +276,12 @@ function mapEmployee(employee: Employee): EmployeeRecord {
     email: employee.email,
     phone: employee.phoneNumber,
     gender: employee.gender,
-    department: employee.department ?? '',
     costCenter: employee.costCenter ?? '',
     officeId: employee.officeId,
     office: employee.office?.name ?? '',
     managerUserId: employee.managerUserId ?? null,
-    homeAddress: employee.locations?.find((location) => location.isDefault)?.addressText ?? employee.locations?.[0]?.addressText ?? '',
+    homeAddress,
+    ...addressParts,
     status: employee.isActive ? 'Active' : 'Inactive',
   };
 }
@@ -314,7 +356,6 @@ function EmployeeEditor({
     email: employee.email,
     phone: employee.phone,
     gender: employee.gender,
-    department: employee.department,
     costCenter: employee.costCenter,
     officeId: employee.officeId,
     managerUserId: employee.managerUserId ?? '',
@@ -325,11 +366,6 @@ function EmployeeEditor({
   const [saving, setSaving] = useState(false);
   const [addressEdited, setAddressEdited] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
-  const [customPasswordEnabled, setCustomPasswordEnabled] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const update = <K extends keyof EmployeeFormValues,>(field: K, value: EmployeeFormValues[K]) => {
@@ -353,21 +389,11 @@ function EmployeeEditor({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!event.currentTarget.reportValidity()) return;
-    if (!employee && customPasswordEnabled) {
-      if (newPassword.length < 10 || newPassword.length > 100) {
-        setPasswordError('Use a password between 10 and 100 characters.');
-        return;
-      }
-      if (newPassword !== confirmPassword) {
-        setPasswordError('Passwords do not match.');
-        return;
-      }
-    }
     setPasswordError(null);
     setSaving(true);
     try {
       const homeAddress = addressEdited ? formatAddress(values) : values.homeAddress;
-      if (await onSave({ ...values, homeAddress }, customPasswordEnabled ? newPassword : undefined)) onClose();
+      if (await onSave({ ...values, homeAddress }, !employee ? 'employee123' : undefined)) onClose();
     } finally {
       setSaving(false);
     }
@@ -377,81 +403,8 @@ function EmployeeEditor({
     <fieldset className={`${styles.fieldset} ${styles.passwordSetup}`}>
       <legend>Password Setup</legend>
       <p className={`${styles.fieldFull} ${styles.passwordHint}`}>
-        A unique 10-character password will be generated and emailed automatically when the employee has no existing account.
+        Default password will be set to employee123. Employees can change their password from their employer profile.
       </p>
-      <button
-        type="button"
-        className={styles.changePasswordButton}
-        aria-expanded={customPasswordEnabled}
-        onClick={() => {
-          const enabled = !customPasswordEnabled;
-          setCustomPasswordEnabled(enabled);
-          if (!enabled) {
-            setNewPassword('');
-            setConfirmPassword('');
-            setPasswordError(null);
-          }
-        }}
-        disabled={saving}
-      >
-        {customPasswordEnabled ? 'Use generated password' : 'Change Password'}
-      </button>
-      {customPasswordEnabled && (
-        <>
-          <div className={styles.field}>
-            <span>New Password <b>*</b></span>
-            <div className={styles.passwordInput}>
-              <input
-                required
-                minLength={10}
-                maxLength={100}
-                aria-label="New Password"
-                autoComplete="new-password"
-                type={showNewPassword ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(event) => {
-                  setNewPassword(event.target.value);
-                  setPasswordError(null);
-                }}
-              />
-              <button
-                type="button"
-                aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
-                onClick={() => setShowNewPassword((visible) => !visible)}
-              >
-                {showNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-            <small className={styles.passwordHint}>Use 10–100 characters.</small>
-          </div>
-          <div className={styles.field}>
-            <span>Confirm Password <b>*</b></span>
-            <div className={styles.passwordInput}>
-              <input
-                required
-                minLength={10}
-                maxLength={100}
-                aria-label="Confirm Password"
-                autoComplete="new-password"
-                type={showConfirmPassword ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={(event) => {
-                  setConfirmPassword(event.target.value);
-                  setPasswordError(null);
-                }}
-              />
-              <button
-                type="button"
-                aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                onClick={() => setShowConfirmPassword((visible) => !visible)}
-              >
-                {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-          </div>
-          {passwordError && <p role="alert" className={`${styles.formError} ${styles.fieldFull}`}>{passwordError}</p>}
-        </>
-      )}
     </fieldset>
   ) : null;
 
@@ -461,7 +414,7 @@ function EmployeeEditor({
         <header className={styles.drawerHeader}>
           <div>
             <h2 id="employee-form-title">{employee ? 'Edit employee' : 'Add employee'}</h2>
-            <p>{employee ? 'Changes are saved to the tenant employee record.' : 'Create an employee record. A temporary password will be emailed to the employee.'}</p>
+            <p>{employee ? 'Changes are saved to the tenant employee record.' : 'Create an employee record. Default password will be set to employee123.'}</p>
           </div>
           <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close"><X size={18} /></button>
         </header>
@@ -533,10 +486,6 @@ function EmployeeEditor({
                 </fieldset>
                 <fieldset className={styles.fieldset}>
                   <legend>Work information</legend>
-                  <label className={styles.field}>
-                    <span>Department</span>
-                    <input value={values.department} onChange={(event) => update('department', event.target.value)} />
-                  </label>
                   <label className={styles.field}>
                     <span>Cost center</span>
                     <input value={values.costCenter} onChange={(event) => update('costCenter', event.target.value)} />
@@ -665,6 +614,14 @@ export default function EmployeeDirectory({
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(new Set());
+  const [bulkAction, setBulkAction] = useState<'delete' | 'activate' | 'deactivate' | null>(null);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [importData, setImportData] = useState<any[] | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState(0);
+  const [importStatus, setImportStatus] = useState('');
+  const [showImportModal, setShowImportModal] = useState(false);
   const requestSequence = useRef(0);
   const pageRef = useRef(1);
   const canWrite = can('employees:write');
@@ -809,7 +766,6 @@ export default function EmployeeDirectory({
           email: values.email.trim(),
           phoneNumber: values.phone.trim(),
           gender: values.gender,
-          department: values.department.trim(),
           costCenter: values.costCenter.trim(),
           officeId: values.officeId,
           isActive: values.status === 'Active',
@@ -830,7 +786,6 @@ export default function EmployeeDirectory({
           ...(temporaryPassword !== undefined ? { temporaryPassword } : {}),
           ...(managerAccess ? {} : {
             gender: values.gender,
-            department: values.department.trim() || undefined,
             costCenter: values.costCenter.trim() || undefined,
             officeId: values.officeId,
             ...(canAssignManager && values.managerUserId ? { managerUserId: values.managerUserId } : {}),
@@ -957,6 +912,197 @@ export default function EmployeeDirectory({
     setDrawerMode(employee ? 'edit' : 'add');
   };
 
+  const toggleSelectEmployee = (employeeId: string) => {
+    setSelectedEmployeeIds((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(employeeId)) {
+        newSet.delete(employeeId);
+      } else {
+        newSet.add(employeeId);
+      }
+      return newSet;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedEmployeeIds.size === employees.length) {
+      setSelectedEmployeeIds(new Set());
+    } else {
+      setSelectedEmployeeIds(new Set(employees.map((e) => e.id)));
+    }
+  };
+
+  const handleBulkAction = async () => {
+    if (!bulkAction || selectedEmployeeIds.size === 0 || !tenantId) return;
+    setBulkProcessing(true);
+    try {
+      const ids = Array.from(selectedEmployeeIds);
+      if (bulkAction === 'delete') {
+        await Promise.all(ids.map((id) => employeeApi.delete(tenantId, id)));
+        notify(`Deleted ${ids.length} employees.`);
+      } else if (bulkAction === 'activate') {
+        await Promise.all(ids.map((id) => employeeApi.update(tenantId, id, { isActive: true })));
+        notify(`Activated ${ids.length} employees.`);
+      } else if (bulkAction === 'deactivate') {
+        await Promise.all(ids.map((id) => employeeApi.update(tenantId, id, { isActive: false })));
+        notify(`Deactivated ${ids.length} employees.`);
+      }
+      setSelectedEmployeeIds(new Set());
+      await loadEmployees();
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Bulk action failed.');
+    } finally {
+      setBulkProcessing(false);
+      setBulkAction(null);
+    }
+  };
+
+  const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const data = e.target?.result;
+      const workbook = XLSX.read(data, { type: 'binary' });
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const json = XLSX.utils.sheet_to_json(worksheet);
+      const parsedData = json.map((row: any) => {
+        // Helper to get value with case-insensitive key matching
+        const getValue = (keys: string[], fallback = '') => {
+          for (const key of keys) {
+            if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
+              return String(row[key]).trim();
+            }
+          }
+          return fallback;
+        };
+
+        const genderValue = getValue(['Gender', 'gender', 'GENDER']);
+        // Normalize gender values
+        let normalizedGender = 'OTHER';
+        if (genderValue) {
+          const upper = genderValue.toUpperCase();
+          if (upper === 'MALE' || upper === 'M') normalizedGender = 'MALE';
+          else if (upper === 'FEMALE' || upper === 'F') normalizedGender = 'FEMALE';
+          else if (upper === 'OTHER' || upper === 'O') normalizedGender = 'OTHER';
+        }
+
+        return {
+          rowIndex: 0,
+          employeeId: getValue(['Employee ID', 'EmployeeId', 'EMPLOYEE ID']),
+          fullName: getValue(['Employee Name', 'FullName', 'EMPLOYEE NAME']),
+          email: getValue(['Email ID', 'Email', 'EMAIL']),
+          phone: getValue(['Phone Number', 'Phone', 'PHONE']),
+          gender: normalizedGender,
+          houseFlatNumber: getValue(['House/Flat number', 'House/Flat', 'House/Flat Number']),
+          buildingAndStreet: getValue(['Building and street', 'Building & Street', 'Building and Street']),
+          areaOrLocality: getValue(['Area or locality', 'Area/Locality', 'Area or Locality']),
+          city: getValue(['City', 'CITY']),
+          state: getValue(['State', 'STATE']),
+          pinCode: getValue(['PIN Code', 'PIN code', 'Pin Code', 'pinCode', 'PINCODE']),
+          managerName: getValue(['Manager', 'MANAGER']),
+          homeAddress: [
+            getValue(['House/Flat number', 'House/Flat', 'House/Flat Number']),
+            getValue(['Building and street', 'Building & Street', 'Building and Street']),
+            getValue(['Area or locality', 'Area/Locality', 'Area or Locality']),
+            getValue(['City', 'CITY']),
+            getValue(['State', 'STATE']),
+            getValue(['PIN Code', 'PIN code', 'Pin Code', 'pinCode', 'PINCODE'])
+          ].filter(Boolean).join(', '),
+        };
+      });
+      parsedData.forEach((item: any, idx: number) => item.rowIndex = idx + 1);
+      setImportData(parsedData);
+      setShowImportModal(true);
+    };
+    reader.readAsBinaryString(file);
+    event.target.value = '';
+  };
+
+  const validateEmployee = (emp: any) => {
+    const errors: string[] = [];
+    if (!emp.employeeId) errors.push('Employee ID');
+    if (!emp.fullName) errors.push('Name');
+    if (!emp.email) errors.push('Email');
+    if (!emp.phone) errors.push('Phone');
+    if (!emp.city) errors.push('City');
+    if (!emp.state) errors.push('State');
+    if (!emp.pinCode) errors.push('PIN Code');
+    if (!emp.gender) errors.push('Gender');
+    return errors;
+  };
+
+  const findManagerByName = (name: string) => {
+    if (!name) return null;
+    const normalizedName = name.trim().toLowerCase();
+    return managers.find((manager) => {
+      const displayName = manager.fullName || manager.email || manager.phone || '';
+      return displayName.trim().toLowerCase() === normalizedName;
+    })?.id || null;
+  };
+
+  const confirmImport = async () => {
+    if (!importData || !tenantId) return;
+    setImporting(true);
+    setImportProgress(0);
+    setImportStatus('Starting import...');
+    let successCount = 0;
+    let errorCount = 0;
+    const totalEmployees = importData.length;
+    const batchSize = 10;
+    const maxRetries = 3;
+    const validEmployees = importData.filter(emp => validateEmployee(emp).length === 0);
+    const invalidCount = importData.length - validEmployees.length;
+    if (invalidCount > 0) errorCount += invalidCount;
+    for (let i = 0; i < validEmployees.length; i += batchSize) {
+      const batch = validEmployees.slice(i, i + batchSize);
+      const batchPromises = batch.map(async (emp, batchIndex) => {
+        const globalIndex = i + batchIndex;
+        const managerUserId = findManagerByName(emp.managerName);
+        const employeeData = {
+          employeeCode: emp.employeeId,
+          fullName: emp.fullName,
+          email: emp.email,
+          phoneNumber: emp.phone,
+          gender: emp.gender,
+          officeId: offices[0]?.id || '',
+          homeAddress: emp.homeAddress,
+          managerUserId: managerUserId || undefined,
+          temporaryPassword: 'employee123',
+        };
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
+          try {
+            await employeeApi.create(tenantId, employeeData);
+            setImportStatus(`Importing ${emp.fullName}...`);
+            return { success: true, employee: emp.fullName };
+          } catch (error) {
+            if (attempt === maxRetries) {
+              return { success: false, employee: emp.fullName, error };
+            }
+            await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt - 1) * 1000));
+          }
+        }
+      });
+      const results = await Promise.all(batchPromises);
+      results.forEach((result) => {
+        if (result && result.success) successCount++;
+        else errorCount++;
+      });
+      const processedCount = Math.min(i + batchSize, validEmployees.length);
+      setImportProgress(Math.round((processedCount / totalEmployees) * 100));
+      setImportStatus(`Processed ${processedCount} of ${totalEmployees} employees...`);
+    }
+    setImportStatus('Completing import...');
+    await loadEmployees();
+    setShowImportModal(false);
+    setImportData(null);
+    notify(`Import completed: ${successCount} employees added, ${errorCount} failed.`);
+    setImporting(false);
+    setImportProgress(0);
+    setImportStatus('');
+  };
+
   return (
     <main className={styles.page}>
       <div className={styles.heading}>
@@ -966,11 +1112,25 @@ export default function EmployeeDirectory({
           <p>Employees associated with your authorized scope.</p>
         </div>
         <div className={styles.headerActions}>
-          {!managerAccess && (
-            <button type="button" className={styles.secondaryButton} onClick={exportCsv} disabled={loading || employees.length === 0}>
-              <Download size={15} /> Export CSV
-            </button>
-          )}
+          <input
+            type="file"
+            id="import-excel"
+            accept=".xlsx,.xls,.csv"
+            style={{ display: 'none' }}
+            onChange={handleImport}
+            disabled={importing || loading}
+          />
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            onClick={() => document.getElementById('import-excel')?.click()}
+            disabled={importing || loading}
+          >
+            <Upload size={15} /> {importing ? 'Importing…' : 'Import'}
+          </button>
+          <button type="button" className={styles.secondaryButton} onClick={exportCsv} disabled={loading || employees.length === 0}>
+            <Download size={15} /> Export CSV
+          </button>
           {canWrite && (
             <button type="button" className={styles.primaryButton} onClick={() => openEditor(null)} disabled={!managerAccess && offices.length === 0}>
               <Plus size={16} /> Add employee
@@ -994,6 +1154,11 @@ export default function EmployeeDirectory({
         </section>
       )}
 
+      <div style={{ backgroundColor: 'var(--color-info-bg)', border: '1px solid var(--color-info-border)', color: 'var(--color-info)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <Mail size={16} aria-hidden="true" />
+        <span>Default Password: All employees have the default password employee123. Employees can change their password from their employer profile.</span>
+      </div>
+
       <section className={styles.directory} aria-label="Employee records">
         {!managerAccess && (
           <div className={styles.toolbar}>
@@ -1005,51 +1170,90 @@ export default function EmployeeDirectory({
           </div>
         )}
 
+        {selectedEmployeeIds.size > 0 && (
+          <div style={{ padding: '12px 16px', backgroundColor: 'var(--bg-surface-muted)', borderRadius: '8px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 600 }}>{selectedEmployeeIds.size} employee{selectedEmployeeIds.size > 1 ? 's' : ''} selected</span>
+            <button type="button" className={styles.secondaryButton} onClick={() => setBulkAction('delete')} disabled={bulkProcessing}>
+              <Trash2 size={14} /> Delete
+            </button>
+            <button type="button" className={styles.secondaryButton} onClick={() => setBulkAction('activate')} disabled={bulkProcessing}>
+              <Check size={14} /> Activate
+            </button>
+            <button type="button" className={styles.secondaryButton} onClick={() => setBulkAction('deactivate')} disabled={bulkProcessing}>
+              <Users size={14} /> Deactivate
+            </button>
+            <button type="button" className={styles.secondaryButton} onClick={() => setSelectedEmployeeIds(new Set())} disabled={bulkProcessing}>
+              Clear selection
+            </button>
+          </div>
+        )}
+
+        {bulkAction && (
+          <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && setBulkAction(null)}>
+            <section className={styles.confirmDialog} role="alertdialog" aria-modal="true">
+              <h2>{bulkAction === 'delete' ? 'Delete selected employees?' : bulkAction === 'activate' ? 'Activate selected employees?' : 'Deactivate selected employees?'}</h2>
+              <p>Are you sure you want to {bulkAction} {selectedEmployeeIds.size} employee{selectedEmployeeIds.size > 1 ? 's' : ''}?</p>
+              <div className={styles.confirmActions}>
+                <button type="button" className={styles.secondaryButton} onClick={() => setBulkAction(null)} disabled={bulkProcessing}>Cancel</button>
+                <button type="button" className={styles.primaryButton} onClick={() => void handleBulkAction()} disabled={bulkProcessing}>
+                  {bulkProcessing ? 'Processing…' : 'Confirm'}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead><tr><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Address</th>{canAssignManager && <th>Manager</th>}{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
+            <thead><tr><th style={{ width: '40px' }}><input type="checkbox" checked={selectedEmployeeIds.size === employees.length && employees.length > 0} onChange={toggleSelectAll} aria-label="Select all employees" /></th><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Gender</th><th>Cost Center</th><th>House/Flat</th><th>Building & Street</th><th>Area/Locality</th><th>City</th><th>State</th><th>PIN Code</th><th>Manager</th>{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
             <tbody>
-              {loading && <TableSkeletonRows columns={managerAccess ? 5 : canAssignManager ? 7 : 6} rows={8} />}
+              {loading && <TableSkeletonRows columns={managerAccess ? 13 : 14} rows={8} />}
               {!loading && loadError && (
-                <tr><td className={styles.emptyState} colSpan={managerAccess ? 5 : canAssignManager ? 7 : 6}>
+                <tr><td className={styles.emptyState} colSpan={managerAccess ? 13 : 14}>
                   <strong>Unable to load employees</strong><span>{loadError}</span>
                   <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Try again</button>
                 </td></tr>
               )}
               {!loading && !loadError && employees.length === 0 && (
-                <tr><td className={styles.emptyState} colSpan={managerAccess ? 5 : canAssignManager ? 7 : 6}>
+                <tr><td className={styles.emptyState} colSpan={managerAccess ? 13 : 14}>
                   {!managerAccess && <Users size={22} />}<strong>No employees found</strong>
                   {!managerAccess && <span>{filtersActive ? 'Try adjusting the filters.' : 'This tenant has no employee records yet.'}</span>}
                   {!managerAccess && filtersActive && <button type="button" onClick={clearFilters}>Clear filters</button>}
                 </td></tr>
               )}
-              {!loading && !loadError && employees.map((employee) => (
-                <tr key={employee.id}>
+              {!loading && !loadError && employees.map((employee) => {
+                const hasDuplicatePhone = employees.some((e) => e.id !== employee.id && e.phone === employee.phone);
+                const manager = managers.find((m) => m.id === employee.managerUserId);
+                return (
+                <tr 
+                  key={employee.id} 
+                  style={hasDuplicatePhone ? { backgroundColor: 'var(--color-error-bg)' } : undefined}
+                  onClick={() => { setSelectedEmployee(employee); setDrawerMode('view'); }}
+                  className={styles.clickableRow}
+                >
+                  <td><input type="checkbox" checked={selectedEmployeeIds.has(employee.id)} onChange={(e) => { e.stopPropagation(); toggleSelectEmployee(employee.id); }} aria-label={`Select ${employee.fullName}`} /></td>
                   <td><div className={styles.employeeCell}><EmployeeAvatar name={employee.fullName} /><div className={styles.employeeIdentity}><strong>{employee.fullName}</strong></div></div></td>
                   <td className={styles.employeeCode}>{employee.employeeId}</td>
-                  <td><a className={styles.phoneLink} href={`tel:${employee.phone.replace(/[^\d+]/g, '')}`}>{employee.phone}</a></td>
+                  <td>
+                    <a className={styles.phoneLink} href={`tel:${employee.phone.replace(/[^\d+]/g, '')}`}>{employee.phone}</a>
+                    {hasDuplicatePhone && <span style={{ color: 'var(--color-error)', marginLeft: '8px' }}>⚠ Duplicate</span>}
+                  </td>
                   <td>{employee.email || 'Not provided'}</td>
-                  <td>{employee.homeAddress || 'Not provided'}</td>
-                  {canAssignManager && <td>
-                    <select
-                      aria-label={`Assign manager to ${employee.fullName}`}
-                      value={employee.managerUserId ?? ''}
-                      disabled={managerAssignmentSavingId === employee.id || Boolean(managerLoadError)}
-                      onChange={(event) => void assignManager(employee, event.target.value)}
-                    >
-                      <option value="">Unassigned</option>
-                      {managers.map((manager) => (
-                        <option key={manager.id} value={manager.id}>
-                          {manager.fullName || manager.email || manager.phone || 'Manager'}
-                        </option>
-                      ))}
-                    </select>
-                  </td>}
+                  <td>{employee.gender || '-'}</td>
+                  <td>{employee.costCenter || '-'}</td>
+                  <td>{employee.houseFlatNumber || '-'}</td>
+                  <td>{employee.buildingAndStreet || '-'}</td>
+                  <td>{employee.areaOrLocality || '-'}</td>
+                  <td>{employee.city || '-'}</td>
+                  <td>{employee.state || '-'}</td>
+                  <td>{employee.pinCode || '-'}</td>
+                  <td>{manager?.fullName || manager?.email || '-'}</td>
                   {!managerAccess && <td><div className={styles.rowActions}>
-                    <button type="button" className={styles.actionButton} aria-label={`View ${employee.fullName}`} title="View details" onClick={() => { setSelectedEmployee(employee); setDrawerMode('view'); }}><Search size={15} /></button>
+                    <button type="button" className={styles.actionButton} aria-label={`Delete ${employee.fullName}`} title="Delete employee" onClick={(e) => { e.stopPropagation(); setDeleteTarget(employee); }}><Trash2 size={15} /></button>
                   </div></td>}
                 </tr>
-              ))}
+              );
+              })}
             </tbody>
           </table>
         </div>
@@ -1117,6 +1321,298 @@ export default function EmployeeDirectory({
                 {deleting ? 'Deleting…' : 'Delete employee'}
               </button>
             </div>
+          </section>
+        </div>
+      )}
+      {showImportModal && importData && (
+        <div className={`${styles.overlay} ${styles.centered}`} onMouseDown={(event) => event.target === event.currentTarget && setShowImportModal(false)}>
+          <section className={styles.importModal} role="dialog" aria-modal="true" aria-labelledby="import-preview-title">
+            <header className={styles.drawerHeader}>
+              <div>
+                <h2 id="import-preview-title">Import Employees Preview</h2>
+                <p>Review and complete employee information before importing. Required fields: Employee ID, Name, Email, Phone, City, State, PIN Code, Gender.</p>
+              </div>
+              <button type="button" className={styles.iconButton} onClick={() => setShowImportModal(false)} aria-label="Close"><X size={18} /></button>
+            </header>
+            <div className={styles.importModalBody}>
+              <div className={styles.importSummary}>
+                <span>Total: {importData.length}</span>
+                <span style={{color: '#16a34a'}}>Ready: {importData.filter(e => validateEmployee(e).length === 0).length}</span>
+                <span style={{color: '#dc2626'}}>Incomplete: {importData.filter(e => validateEmployee(e).length > 0).length}</span>
+              </div>
+              <div className={styles.importTableContainer}>
+                <table className={styles.importTable}>
+                  <thead>
+                    <tr>
+                      <th>Row</th>
+                      <th>Employee ID *</th>
+                      <th>Name *</th>
+                      <th>Email *</th>
+                      <th>Phone *</th>
+                      <th>House/Flat</th>
+                      <th>Building & Street</th>
+                      <th>Area/Locality</th>
+                      <th>City *</th>
+                      <th>State *</th>
+                      <th>PIN Code *</th>
+                      <th>Gender *</th>
+                      <th>Manager</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importData.map((emp, index) => {
+                      const errors = validateEmployee(emp);
+                      const hasErrors = errors.length > 0;
+                      return (
+                        <tr key={index} style={{backgroundColor: hasErrors ? '#fef2f2' : 'transparent'}}>
+                          <td>{emp.rowIndex}</td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.employeeId}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].employeeId = e.target.value;
+                                setImportData(newData);
+                              }}
+                              style={{border: hasErrors && !emp.employeeId ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.fullName}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].fullName = e.target.value;
+                                setImportData(newData);
+                              }}
+                              style={{border: hasErrors && !emp.fullName ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="email"
+                              value={emp.email}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].email = e.target.value;
+                                setImportData(newData);
+                              }}
+                              style={{border: hasErrors && !emp.email ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="tel"
+                              value={emp.phone}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].phone = e.target.value;
+                                setImportData(newData);
+                              }}
+                              style={{border: hasErrors && !emp.phone ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.houseFlatNumber}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].houseFlatNumber = e.target.value;
+                                const addressParts = [e.target.value, emp.buildingAndStreet, emp.areaOrLocality, emp.city, emp.state, emp.pinCode].filter(Boolean);
+                                newData[index].homeAddress = addressParts.join(', ');
+                                setImportData(newData);
+                              }}
+                              style={{border: '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.buildingAndStreet}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].buildingAndStreet = e.target.value;
+                                const addressParts = [emp.houseFlatNumber, e.target.value, emp.areaOrLocality, emp.city, emp.state, emp.pinCode].filter(Boolean);
+                                newData[index].homeAddress = addressParts.join(', ');
+                                setImportData(newData);
+                              }}
+                              style={{border: '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.areaOrLocality}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].areaOrLocality = e.target.value;
+                                const addressParts = [emp.houseFlatNumber, emp.buildingAndStreet, e.target.value, emp.city, emp.state, emp.pinCode].filter(Boolean);
+                                newData[index].homeAddress = addressParts.join(', ');
+                                setImportData(newData);
+                              }}
+                              style={{border: '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.city}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].city = e.target.value;
+                                const addressParts = [emp.houseFlatNumber, emp.buildingAndStreet, emp.areaOrLocality, e.target.value, emp.state, emp.pinCode].filter(Boolean);
+                                newData[index].homeAddress = addressParts.join(', ');
+                                setImportData(newData);
+                              }}
+                              style={{border: hasErrors && !emp.city ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.state}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].state = e.target.value;
+                                const addressParts = [emp.houseFlatNumber, emp.buildingAndStreet, emp.areaOrLocality, emp.city, e.target.value, emp.pinCode].filter(Boolean);
+                                newData[index].homeAddress = addressParts.join(', ');
+                                setImportData(newData);
+                              }}
+                              style={{border: hasErrors && !emp.state ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.pinCode}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].pinCode = e.target.value;
+                                const addressParts = [emp.houseFlatNumber, emp.buildingAndStreet, emp.areaOrLocality, emp.city, emp.state, e.target.value].filter(Boolean);
+                                newData[index].homeAddress = addressParts.join(', ');
+                                setImportData(newData);
+                              }}
+                              style={{border: hasErrors && !emp.pinCode ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            <select
+                              value={emp.gender}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].gender = e.target.value;
+                                setImportData(newData);
+                              }}
+                              style={{border: hasErrors && !emp.gender ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            >
+                              <option value="">Select</option>
+                              <option value="MALE">Male</option>
+                              <option value="FEMALE">Female</option>
+                              <option value="OTHER">Other</option>
+                            </select>
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              value={emp.managerName}
+                              onChange={(e) => {
+                                const newData = [...importData];
+                                newData[index].managerName = e.target.value;
+                                setImportData(newData);
+                              }}
+                              style={{border: '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                            />
+                          </td>
+                          <td>
+                            {hasErrors ? <span style={{ color: '#dc2626', fontSize: '11px' }}>Missing: {errors.join(', ')}</span> : <span style={{ color: '#16a34a', fontSize: '11px' }}>Ready</span>}
+                          </td>
+                          <td>
+                            <button type="button" onClick={() => {
+                              const newData = importData.filter((_, i) => i !== index);
+                              setImportData(newData);
+                            }} style={{ color: '#dc2626', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '11px' }}>
+                              Remove
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <footer className={styles.drawerFooter}>
+              <button type="button" className={styles.secondaryButton} onClick={() => setShowImportModal(false)}>Cancel</button>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={() => void confirmImport()}
+                disabled={importing || importData.filter(e => validateEmployee(e).length === 0).length === 0}
+              >
+                {importing ? 'Importing…' : `Import ${importData.filter(e => validateEmployee(e).length === 0).length} Employees`}
+              </button>
+            </footer>
+            <AnimatePresence>
+              {importing && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '10px',
+                    zIndex: 10,
+                  }}
+                >
+                  <motion.div
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.3 }}
+                    style={{ textAlign: 'center' }}
+                  >
+                    <motion.div
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 1.5, repeat: Infinity, ease: 'linear' }}
+                      style={{ marginBottom: '20px' }}
+                    >
+                      <Loader2 size={48} style={{ color: 'var(--brand-primary)' }} />
+                    </motion.div>
+                    <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
+                      Importing Employees
+                    </h3>
+                    <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '24px' }}>
+                      {importStatus}
+                    </p>
+                    <div style={{ width: '300px', height: '8px', backgroundColor: 'var(--bg-surface-muted)', borderRadius: '4px', overflow: 'hidden', marginBottom: '12px' }}>
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${importProgress}%` }}
+                        transition={{ duration: 0.3 }}
+                        style={{
+                          height: '100%',
+                          backgroundColor: 'var(--brand-primary)',
+                          borderRadius: '4px',
+                        }}
+                      />
+                    </div>
+                    <p style={{ fontSize: '16px', fontWeight: 700, color: 'var(--brand-primary)' }}>
+                      {importProgress}%
+                    </p>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </section>
         </div>
       )}

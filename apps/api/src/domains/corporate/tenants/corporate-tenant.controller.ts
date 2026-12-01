@@ -354,6 +354,15 @@ export class CorporateTenantController {
     return this.policyService.createPolicyVersion(tenantId, body, req.user?.id);
   }
 
+  @Get(':id/vehicle-categories')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('policy:read')
+  @ApiOperation({ summary: 'List active vehicle categories with capacities for route optimization' })
+  public async getVehicleCategories() {
+    return this.policyService.getActiveCategoryCapacities();
+  }
+
   // ---------------------------------------------------------------------------
   // OFFICES
   // ---------------------------------------------------------------------------

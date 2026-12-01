@@ -83,6 +83,7 @@ export const CORPORATE_ROLE_PERMISSIONS: Readonly<Record<CorporateRole, Readonly
     'offices:write',
     'employees:read',
     'employees:write',
+    'users:read',
     'departments:read',
     'zones:read',
     'zones:write',

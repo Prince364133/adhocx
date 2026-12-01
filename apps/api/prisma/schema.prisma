@@ -2201,7 +2201,6 @@ model CorporateTenantPolicy {
   version                    Int
   effectiveFrom              DateTime @map("effective_from")
   cancelCutoffHours          Int      @default(9) @map("cancel_cutoff_hours")
-  maxRideMinutes             Int      @default(120) @map("max_ride_minutes")
   defaultVehicleCategory     String   @map("default_vehicle_category") @db.VarChar(32)
   defaultCapacity            Int      @map("default_capacity")
   escalationLeadMinutes        Int      @default(30) @map("escalation_lead_minutes")
@@ -2210,9 +2209,13 @@ model CorporateTenantPolicy {
   approachLeadMinutes          Int      @default(30) @map("approach_lead_minutes")
   dispatchWindowMinutes        Int      @default(30) @map("dispatch_window_minutes")
   dispatchRetryIntervalMinutes Int      @default(5) @map("dispatch_retry_interval_minutes")
-  searchRadiusKm               Int      @default(10) @map("search_radius_km")
-  nightShiftStart              String   @default("20:00") @map("night_shift_start") @db.VarChar(5)
-  nightShiftEnd              String   @default("06:00") @map("night_shift_end") @db.VarChar(5)
+  // Route optimization settings
+  pickupRadiusKm               Int      @default(50) @map("pickup_radius_km")
+  maxRouteDistanceKm           Int      @default(50) @map("max_route_distance_km")
+  maxDetourMinutes             Int      @default(15) @map("max_detour_minutes")
+  avoidTolls                   Boolean  @default(false) @map("avoid_tolls")
+  avoidHighways                Boolean  @default(false) @map("avoid_highways")
+  considerTraffic              Boolean  @default(true) @map("consider_traffic")
   createdById                String?  @map("created_by_id") @db.Uuid
   createdAt                  DateTime @default(now()) @map("created_at")
 

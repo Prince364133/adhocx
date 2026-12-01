@@ -1,13 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../../modules/audit/audit.service';
-import { RESCHEDULE_CUTOFF_HOURS, isValidShiftTime } from '../replanning/cutoff-policy';
+import { RESCHEDULE_CUTOFF_HOURS } from '../replanning/cutoff-policy';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
 
 /** Operating policy of a corporate tenant at a point in time (CP-ROS-03, CP-ADM-03). */
 export interface CorporateTenantPolicyValues {
   cancelCutoffHours: number;
-  maxRideMinutes: number;
   defaultVehicleCategory: string;
   defaultCapacity: number;
   escalationLeadMinutes: number;
@@ -16,9 +15,13 @@ export interface CorporateTenantPolicyValues {
   approachLeadMinutes: number;
   dispatchWindowMinutes: number;
   dispatchRetryIntervalMinutes: number;
-  searchRadiusKm: number;
-  nightShiftStart: string;
-  nightShiftEnd: string;
+  // Route optimization settings
+  pickupRadiusKm: number;
+  maxRouteDistanceKm: number;
+  maxDetourMinutes: number;
+  avoidTolls: boolean;
+  avoidHighways: boolean;
+  considerTraffic: boolean;
 }
 
 export interface EffectiveTenantPolicy extends CorporateTenantPolicyValues {
@@ -34,18 +37,21 @@ export type CreateTenantPolicyInput = Partial<CorporateTenantPolicyValues> & { e
 /** Platform defaults. They match the constants the planner, replanner, and 30m+30m dispatch lifecycle use. */
 export const DEFAULT_TENANT_POLICY: Readonly<CorporateTenantPolicyValues> = Object.freeze({
   cancelCutoffHours: RESCHEDULE_CUTOFF_HOURS,
-  maxRideMinutes: 120,
   defaultVehicleCategory: 'SEDAN',
-  defaultCapacity: 4,
+  defaultCapacity: 7,
   escalationLeadMinutes: 30,
   officeArrivalBufferMinutes: 10,
   stopDwellMinutes: 10,
   approachLeadMinutes: 30,
   dispatchWindowMinutes: 30,
   dispatchRetryIntervalMinutes: 5,
-  searchRadiusKm: 10,
-  nightShiftStart: '20:00',
-  nightShiftEnd: '06:00',
+  // Route optimization defaults
+  pickupRadiusKm: 50,
+  maxRouteDistanceKm: 50,
+  maxDetourMinutes: 15,
+  avoidTolls: false,
+  avoidHighways: false,
+  considerTraffic: true,
 });
 
 const INT_RANGES: Record<string, [number, number]> = {
@@ -58,7 +64,9 @@ const INT_RANGES: Record<string, [number, number]> = {
   approachLeadMinutes: [5, 120],
   dispatchWindowMinutes: [5, 120],
   dispatchRetryIntervalMinutes: [1, 30],
-  searchRadiusKm: [1, 25],
+  pickupRadiusKm: [1, 100],
+  maxRouteDistanceKm: [10, 200],
+  maxDetourMinutes: [0, 60],
 };
 /** effectiveFrom may lag `now` by this much (clock skew between client and server). */
 const PAST_EFFECTIVE_TOLERANCE_MS = 5 * 60_000;
@@ -104,27 +112,29 @@ export class CorporateTenantPolicyService {
     }
     const categories = await this.getActiveCategoryCapacities();
     const categoryCapacity = this.resolvePolicyCategoryCapacity(defaultVehicleCategory, categories);
-    if (storedCapacity > categoryCapacity) {
-      throw new BadRequestException(`Stored tenant policy capacity exceeds the active category capacity of ${categoryCapacity}`);
-    }
+    // Cap the capacity to the category's maximum instead of throwing an error
+    const cappedCapacity = Math.min(storedCapacity, categoryCapacity);
     return {
       tenantId,
       version: row.version,
       effectiveFrom: row.effectiveFrom,
       source: 'TENANT_POLICY',
       cancelCutoffHours: row.cancelCutoffHours,
-      maxRideMinutes: row.maxRideMinutes,
       defaultVehicleCategory,
-      defaultCapacity: storedCapacity,
+      defaultCapacity: cappedCapacity,
       escalationLeadMinutes: row.escalationLeadMinutes,
       officeArrivalBufferMinutes: row.officeArrivalBufferMinutes,
       stopDwellMinutes: row.stopDwellMinutes ?? DEFAULT_TENANT_POLICY.stopDwellMinutes,
       approachLeadMinutes: row.approachLeadMinutes ?? DEFAULT_TENANT_POLICY.approachLeadMinutes,
       dispatchWindowMinutes: row.dispatchWindowMinutes ?? DEFAULT_TENANT_POLICY.dispatchWindowMinutes,
       dispatchRetryIntervalMinutes: row.dispatchRetryIntervalMinutes ?? DEFAULT_TENANT_POLICY.dispatchRetryIntervalMinutes,
-      searchRadiusKm: row.searchRadiusKm ?? DEFAULT_TENANT_POLICY.searchRadiusKm,
-      nightShiftStart: row.nightShiftStart,
-      nightShiftEnd: row.nightShiftEnd,
+      // Route optimization fields
+      pickupRadiusKm: row.pickupRadiusKm ?? DEFAULT_TENANT_POLICY.pickupRadiusKm,
+      maxRouteDistanceKm: row.maxRouteDistanceKm ?? DEFAULT_TENANT_POLICY.maxRouteDistanceKm,
+      maxDetourMinutes: row.maxDetourMinutes ?? DEFAULT_TENANT_POLICY.maxDetourMinutes,
+      avoidTolls: row.avoidTolls ?? DEFAULT_TENANT_POLICY.avoidTolls,
+      avoidHighways: row.avoidHighways ?? DEFAULT_TENANT_POLICY.avoidHighways,
+      considerTraffic: row.considerTraffic ?? DEFAULT_TENANT_POLICY.considerTraffic,
     };
   }
 
@@ -153,11 +163,8 @@ export class CorporateTenantPolicyService {
     const values = this.validate({ ...this.pickValues(base), ...this.pickValues(input ?? {}) });
     const categories = await this.getActiveCategoryCapacities();
     const categoryCapacity = this.resolvePolicyCategoryCapacity(values.defaultVehicleCategory, categories);
-    if (values.defaultCapacity > categoryCapacity) {
-      throw new BadRequestException(
-        `defaultCapacity ${values.defaultCapacity} exceeds the ${categoryCapacity} seats available for ${values.defaultVehicleCategory}`,
-      );
-    }
+    // Cap the capacity to the category's maximum instead of throwing an error
+    values.defaultCapacity = Math.min(values.defaultCapacity, categoryCapacity);
 
     for (let attempt = 1; ; attempt++) {
       try {
@@ -207,7 +214,8 @@ export class CorporateTenantPolicyService {
     return validateTenantPolicyValues(v);
   }
 
-  private async getActiveCategoryCapacities(): Promise<Array<{ vehicleType: string; maxSeats: number }>> {
+  /** Public method to fetch active vehicle categories for the Corporate Panel */
+  async getActiveCategoryCapacities(): Promise<Array<{ vehicleType: string; maxSeats: number }>> {
     const rows = this.db.vehiclePricingTier
       ? await this.db.vehiclePricingTier.findMany({
           where: { isActive: true },
@@ -257,9 +265,6 @@ export function validateTenantPolicyValues(v: Partial<CorporateTenantPolicyValue
   out.defaultVehicleCategory = String(out.defaultVehicleCategory).trim().toUpperCase();
   if (!out.defaultVehicleCategory) {
     throw new BadRequestException('defaultVehicleCategory must not be empty');
-  }
-  for (const key of ['nightShiftStart', 'nightShiftEnd']) {
-    if (!isValidShiftTime(out[key])) throw new BadRequestException(`${key} must be HH:mm`);
   }
   return out;
 }

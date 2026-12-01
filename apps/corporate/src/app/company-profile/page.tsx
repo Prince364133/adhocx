@@ -349,7 +349,9 @@ export default function CompanyProfilePage() {
     setManagersError(null);
     try {
       const data = await usersApi.list(tenantId);
-      setManagers(data);
+      const Managers = data.filter(user=> user.role==='CORPORATE_MANAGER')
+      setManagers(Managers);
+      console.log('Managers:', Managers);
     } catch (error) {
       setManagersError(errorText(error));
     } finally {
