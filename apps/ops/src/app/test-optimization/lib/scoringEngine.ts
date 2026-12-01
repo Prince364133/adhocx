@@ -143,7 +143,7 @@ export function scoreRouteCandidates(
         ? Math.round(((cand.distanceKm - bestItem.cand.distanceKm) / bestItem.cand.distanceKm) * 100)
         : 0;
 
-    let reason = '';
+    let reason: string;
     if (isRecommended) {
       if (cand.candidateType === 'SHORTEST_DISTANCE' || profile === 'DISTANCE_PRIORITY') {
         reason = `Recommended (Score ${item.score}): Lowest total road distance (${cand.formattedDistance}) delivering maximum fleet fuel economy and lowest driver payout.`;

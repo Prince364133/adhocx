@@ -2,7 +2,7 @@
 title: Endpoint Reference by Controller
 description: Browse source-traced AdhocX API endpoints grouped by controller.
 status: partial
-last_reviewed: "2026-11-23"
+last_reviewed: "2026-12-01"
 ---
 
 # Endpoint Reference by Controller
@@ -20,6 +20,7 @@ Use the [endpoint index](../exact-controller-endpoints.md) to compare method and
 - [CorporateOperationsController](./corporate-operations-controller.md) — 4 method decorators; source `apps/api/src/domains/corporate/operations/corporate-operations.controller.ts`.
 - [CorporateRouteCancellationController](./corporate-route-cancellation-controller.md) — 1 method decorators; source `apps/api/src/domains/corporate/operations/corporate-operations.controller.ts`.
 - [CorporateOpsDriversController](./corporate-ops-drivers-controller.md) — 6 method decorators; source `apps/api/src/domains/corporate/operations/corporate-operations.controller.ts`.
+- [CorporateNoShowReactivationController](./corporate-no-show-reactivation-controller.md) — 2 method decorators; source `apps/api/src/domains/corporate/rider/corporate-no-show-reactivation.controller.ts`.
 - [CorporateRiderController](./corporate-rider-controller.md) — 12 method decorators; source `apps/api/src/domains/corporate/rider/corporate-rider.controller.ts`.
 - [CorporateRosterController](./corporate-roster-controller.md) — 8 method decorators; source `apps/api/src/domains/corporate/rosters/corporate-roster.controller.ts`.
 - [CorporateRoutingController](./corporate-routing-controller.md) — 17 method decorators; source `apps/api/src/domains/corporate/routing/corporate-routing.controller.ts`.
@@ -28,6 +29,7 @@ Use the [endpoint index](../exact-controller-endpoints.md) to compare method and
 - [OpsSupportTicketController](./ops-support-ticket-controller.md) — 4 method decorators; source `apps/api/src/domains/corporate/safety/corporate-support-ticket.controller.ts`.
 - [CorporateSchedulingController](./corporate-scheduling-controller.md) — 5 method decorators; source `apps/api/src/domains/corporate/scheduling/corporate-scheduling.controller.ts`.
 - [CorporateTenantController](./corporate-tenant-controller.md) — 34 method decorators; source `apps/api/src/domains/corporate/tenants/corporate-tenant.controller.ts`.
+- [CorporateManagerRequestsController](./corporate-manager-requests-controller.md) — 2 method decorators; source `apps/api/src/domains/corporate/tenants/corporate-manager-requests.controller.ts`.
 - [CorporateTrackingController](./corporate-tracking-controller.md) — 5 method decorators; source `apps/api/src/domains/corporate/tracking/corporate-tracking.controller.ts`.
 - [AdminController](./admin-controller.md) — 39 method decorators; source `apps/api/src/modules/admin/admin.controller.ts`.
 - [AppUpdateController](./app-update-controller.md) — 1 method decorators; source `apps/api/src/modules/app-update/app-update.controller.ts`.

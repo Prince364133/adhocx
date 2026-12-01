@@ -3,37 +3,26 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   ShieldAlert,
-  AlertTriangle,
   Radio,
   CheckCircle2,
   RefreshCw,
-  Search,
   Phone,
-  Car,
-  Building2,
   MapPin,
   Clock,
   Battery,
   ExternalLink,
-  Check,
-  Send,
   AlertOctagon,
   Copy,
   User,
-  ShieldCheck,
-  Filter,
   Eye,
-  FileText,
 } from "lucide-react";
-import { adminApi, getApiBaseUrl, getStoredAdminToken } from "../../../lib/api/client";
-import { CorporateSosAlert, CorporateSosStatus } from "../../../lib/api/types";
+import { adminApi, getApiBaseUrl } from "../../../lib/api/client";
+import { CorporateSosAlert } from "../../../lib/api/types";
 import {
   PageHeader,
   KpiStrip,
-  MetricCard,
   SegmentedTabs,
   FilterBar,
-  DataTable,
   StatusBadge,
   Button,
   Drawer,
@@ -136,7 +125,6 @@ export default function AdminSosCommandCenterPage() {
     void loadAlerts(true);
 
     // 1. Establish SSE Connection
-    const token = getStoredAdminToken();
     const baseUrl = getApiBaseUrl();
     const sseUrl = `${baseUrl}/notifications/events?channel=admin:command-center:sos`;
 

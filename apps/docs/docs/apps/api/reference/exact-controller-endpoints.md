@@ -2,7 +2,7 @@
 title: API Endpoint Reference
 description: Source-derived route-by-route reference grouped by NestJS controller.
 status: partial
-last_reviewed: "2026-11-23"
+last_reviewed: "2026-12-01"
 ---
 
 # API Endpoint Reference
@@ -26,6 +26,7 @@ The configured `/api/v1` prefix and exclusions are described in [API conventions
 | `API-CTRL-CORPORATE-OPERATIONS` | CorporateOperationsController (Corporate ETS - Command Centre Operations) | 4 | 4 | [Open controller reference](./endpoints/corporate-operations-controller.md) | `apps/api/src/domains/corporate/operations/corporate-operations.controller.ts` |
 | `API-CTRL-CORPORATE-ROUTE-CANCELLATION` | CorporateRouteCancellationController (Corporate ETS - Command Centre Operations) | 1 | 1 | [Open controller reference](./endpoints/corporate-route-cancellation-controller.md) | `apps/api/src/domains/corporate/operations/corporate-operations.controller.ts` |
 | `API-CTRL-CORPORATE-OPS-DRIVERS` | CorporateOpsDriversController (Corporate ETS - Command Centre Operations) | 6 | 6 | [Open controller reference](./endpoints/corporate-ops-drivers-controller.md) | `apps/api/src/domains/corporate/operations/corporate-operations.controller.ts` |
+| `API-CTRL-CORPORATE-NO-SHOW-REACTIVATION` | CorporateNoShowReactivationController (Corporate No-Show Reactivation) | 2 | 2 | [Open controller reference](./endpoints/corporate-no-show-reactivation-controller.md) | `apps/api/src/domains/corporate/rider/corporate-no-show-reactivation.controller.ts` |
 | `API-CTRL-CORPORATE-RIDER` | CorporateRiderController (Corporate Rider Self-Service) | 12 | 12 | [Open controller reference](./endpoints/corporate-rider-controller.md) | `apps/api/src/domains/corporate/rider/corporate-rider.controller.ts` |
 | `API-CTRL-CORPORATE-ROSTER` | CorporateRosterController (Corporate ETS - Rosters) | 8 | 8 | [Open controller reference](./endpoints/corporate-roster-controller.md) | `apps/api/src/domains/corporate/rosters/corporate-roster.controller.ts` |
 | `API-CTRL-CORPORATE-ROUTING` | CorporateRoutingController (Corporate ETS - Routing) | 17 | 17 | [Open controller reference](./endpoints/corporate-routing-controller.md) | `apps/api/src/domains/corporate/routing/corporate-routing.controller.ts` |
@@ -34,6 +35,7 @@ The configured `/api/v1` prefix and exclusions are described in [API conventions
 | `API-CTRL-OPS-SUPPORT-TICKET` | OpsSupportTicketController (OPS - Support Tickets) | 4 | 4 | [Open controller reference](./endpoints/ops-support-ticket-controller.md) | `apps/api/src/domains/corporate/safety/corporate-support-ticket.controller.ts` |
 | `API-CTRL-CORPORATE-SCHEDULING` | CorporateSchedulingController (Corporate ETS - Scheduling (shift templates, holidays, auto-planner)) | 5 | 5 | [Open controller reference](./endpoints/corporate-scheduling-controller.md) | `apps/api/src/domains/corporate/scheduling/corporate-scheduling.controller.ts` |
 | `API-CTRL-CORPORATE-TENANT` | CorporateTenantController (Corporate ETS - Tenants, Offices & Employees) | 34 | 34 | [Open controller reference](./endpoints/corporate-tenant-controller.md) | `apps/api/src/domains/corporate/tenants/corporate-tenant.controller.ts` |
+| `API-CTRL-CORPORATE-MANAGER-REQUESTS` | CorporateManagerRequestsController (Corporate Manager Requests) | 2 | 2 | [Open controller reference](./endpoints/corporate-manager-requests-controller.md) | `apps/api/src/domains/corporate/tenants/corporate-manager-requests.controller.ts` |
 | `API-CTRL-CORPORATE-TRACKING` | CorporateTrackingController (Corporate ETS - Tracking, Timeline & Playback) | 5 | 5 | [Open controller reference](./endpoints/corporate-tracking-controller.md) | `apps/api/src/domains/corporate/tracking/corporate-tracking.controller.ts` |
 | `API-CTRL-ADMIN` | AdminController (Admin Operations) | 39 | 39 | [Open controller reference](./endpoints/admin-controller.md) | `apps/api/src/modules/admin/admin.controller.ts` |
 | `API-CTRL-APP-UPDATE` | AppUpdateController (App Update) | 1 | 1 | [Open controller reference](./endpoints/app-update-controller.md) | `apps/api/src/modules/app-update/app-update.controller.ts` |

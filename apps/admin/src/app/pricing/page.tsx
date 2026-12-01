@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   TrendingUp,
   Sparkles,
-  Zap,
   Settings,
 } from 'lucide-react';
 import { adminApi } from '../../lib/api/client';

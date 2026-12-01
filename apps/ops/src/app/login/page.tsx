@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   Radio,
   ShieldCheck,
@@ -18,7 +18,6 @@ import { opsApi, setOpsSession } from '../../lib/api/opsClient';
 import { ThemeToggle } from '../../components/common/ThemeToggle';
 
 function LoginContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get('redirect') || '/';
 

@@ -453,8 +453,8 @@ function determineGroupVehicleType(
   officeLat: number,
   officeLng: number,
   vehicleSelection: VehicleCategorySelection,
-  maxTripKm: number,
-  safetyOptions?: SequencingSafetyOptions,
+  _maxTripKm: number,
+  _safetyOptions?: SequencingSafetyOptions,
 ): 'SEDAN' | 'SUV' {
   if (vehicleSelection === 'SUV') return 'SUV';
   if (vehicleSelection === 'SEDAN') return 'SEDAN';
@@ -759,13 +759,13 @@ export function optimizeFleetWithLocalSearch(
   maxTripKm: number = 50,
   safetyOptions?: SequencingSafetyOptions,
 ): FleetCandidateSolution {
-  let currentGroups = initialGroups.filter((g) => g.length > 0).map((g) => [...g]);
+  const currentGroups = initialGroups.filter((g) => g.length > 0).map((g) => [...g]);
   if (currentGroups.length === 0) {
     return evaluateFleetCandidate([], officeLat, officeLng, vehicleSelection, maxTripKm, safetyOptions);
   }
 
   // Pre-evaluate initial groups using cached solver
-  let currentEvals = currentGroups.map((g) => {
+  const currentEvals = currentGroups.map((g) => {
     const vType = determineGroupVehicleType(g, officeLat, officeLng, vehicleSelection, maxTripKm, safetyOptions);
     return {
       vType,
@@ -1067,7 +1067,7 @@ export function clusterEmployeesWithSweep(
   vehicleSelection: VehicleCategorySelection = 'ALL',
   maxTripKm: number = 50,
   constraints?: Partial<OptimizationConstraints>,
-  safetyPolicy?: SafetyPolicyConfig,
+  _safetyPolicy?: SafetyPolicyConfig,
 ): FleetClusterGroup[] & { unassignedEmployees?: UnassignedEmployeeRecord[] } {
   if (!employees || employees.length === 0) return [];
 
@@ -1192,8 +1192,8 @@ export function clusterEmployeesWithSweep(
 
   for (let idx = 0; idx < verifiedClusters.length; idx++) {
     const cluster = verifiedClusters[idx];
-    let category: 'SEDAN' | 'SUV' = 'SEDAN';
-    let capacity = 4;
+    let category: 'SEDAN' | 'SUV';
+    let capacity: number;
 
     if (vehicleSelection === 'SUV') {
       category = 'SUV';

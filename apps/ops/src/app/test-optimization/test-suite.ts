@@ -8,15 +8,13 @@ import {
   parseRawCsv,
   validateEmployeeCsv,
   geocodeAddress,
-  haversineDistanceKm,
-  estimateRoadDistanceKm,
   clusterEmployeesWithSweep,
   optimizeClusterPickupSequence,
   schedulePickupTimes,
   buildAuthoritativeGoogleMapsUrl,
   scoreRouteCandidates,
 } from './lib/geoUtils';
-import { TestEmployee, RouteOption, RawCsvRow } from './types';
+import { TestEmployee, RouteOption } from './types';
 
 // Assertion helper
 function assert(condition: boolean, testName: string) {

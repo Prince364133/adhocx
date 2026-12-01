@@ -2,12 +2,12 @@
 title: Ops Exact Route Inventory
 description: Source-derived inventory and behavior summary for every Ops App Router page.
 status: source-mapped
-last_reviewed: "2026-11-23"
+last_reviewed: "2026-12-01"
 ---
 
 # Ops Exact Route Inventory
 
-**Coverage status:** Source-mapped. The 29 entries reconcile to all 29
+**Coverage status:** Source-mapped. The 30 entries reconcile to all 30
 `apps/ops/src/app/**/page.tsx` files. The [route-by-route reference](./route-by-route-reference.md)
 provides the detailed functional, frontend, API, backend and data trace.
 
@@ -42,6 +42,7 @@ provides the detailed functional, frontend, API, backend and data trace.
 | `/safety/incidents/resolve` | Re-exports Corporate incident-resolution page | `apps/ops/src/app/safety/incidents/resolve/page.tsx` |
 | `/safety/reports` | Re-exports Corporate safety reports page | `apps/ops/src/app/safety/reports/page.tsx` |
 | `/support` | Assigned support ticket queue and progress updates | `apps/ops/src/app/support/page.tsx` |
+| `/test-optimization` | Route optimization testing lab (CSV upload, sweep/TSP clustering, and detour audit) | `apps/ops/src/app/test-optimization/page.tsx` |
 
 ## Route behavior
 

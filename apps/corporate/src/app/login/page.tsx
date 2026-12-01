@@ -266,7 +266,6 @@ function LoginContent() {
         )}
 
         {/* Credentials Form (Password Mode) */}
-        {true && (
           <form onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             {/* Corporate Email or Mobile Input */}
             <div style={{ width: '100%', boxSizing: 'border-box' }}>
@@ -425,7 +424,6 @@ function LoginContent() {
               )}
             </button>
           </form>
-        )}
 
         {/* Security & Compliance Notice */}
         <div

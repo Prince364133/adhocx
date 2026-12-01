@@ -1064,7 +1064,7 @@ export function optimizeGroups<T extends CorridorableEmployee>(
     const currentGroups = initialGroups.filter((g) => g.length > 0).map((g) => [...g]);
     if (currentGroups.length === 0) return evaluateFleet([]);
 
-    let currentEvals = currentGroups.map((g) => evaluateGroup(g));
+    const currentEvals = currentGroups.map((g) => evaluateGroup(g));
     let improved = true;
     let iterations = 0;
     const isLargeFleet = currentGroups.length > 12;
