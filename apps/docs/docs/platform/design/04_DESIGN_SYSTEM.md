@@ -6,7 +6,7 @@
 **Version:** V2 (Admin Reference Standard)
 **Last Updated:** 2026-11-27
 
-> **Canonical Reference:** All web dashboards across AdhocX (`apps/admin`, `apps/ops`, `apps/corporate`, and future portals) must strictly follow [`DESIGN.md`](../../../../DESIGN.md) and the reference implementation in `apps/admin/src/styles/style.css`.
+> **Canonical Reference:** All web dashboards across AdhocX (`apps/admin`, `apps/ops`, `apps/corporate`, and future portals) must strictly follow root `DESIGN.md` and the reference implementation in `apps/admin/src/styles/style.css`.
 
 ---
 

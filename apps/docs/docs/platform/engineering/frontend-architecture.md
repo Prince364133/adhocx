@@ -11,7 +11,7 @@ for all AdhocX web dashboards (`apps/admin`, `apps/ops`, `apps/corporate`).
 UI behavior that is not shared by every app is identified separately.
 
 > **Design & UX Source of Truth:** All web dashboards must strictly follow
-> [`DESIGN.md`](../../../../DESIGN.md), [`UX.md`](../../../../UX.md),
+> root `DESIGN.md`, `UX.md`,
 > [`04_DESIGN_SYSTEM.md`](../design/04_DESIGN_SYSTEM.md), and
 > [`05_UI_UX_GUIDELINES.md`](../design/05_UI_UX_GUIDELINES.md).
 

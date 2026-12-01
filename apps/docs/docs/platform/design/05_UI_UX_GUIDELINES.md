@@ -6,7 +6,7 @@
 **Version:** V2 (Admin Reference Standard)
 **Last Updated:** 2026-11-27
 
-> **Canonical Reference:** All web dashboards across AdhocX (`apps/admin`, `apps/ops`, `apps/corporate`, and future portals) must strictly follow [`UX.md`](../../../../UX.md) and the 5-band `apps/admin` dashboard pattern (`AdminShell` -> `Sidebar` + `Header` + full-width `.admin-content` -> `<main className="admin-page">` -> `PageHeader` -> `SegmentedTabs` filter bar -> `KpiStrip` -> `Card` + `DataTable` -> `Drawer` / `ConfirmDialog`).
+> **Canonical Reference:** All web dashboards across AdhocX (`apps/admin`, `apps/ops`, `apps/corporate`, and future portals) must strictly follow root `UX.md` and the 5-band `apps/admin` dashboard pattern (`AdminShell` -> `Sidebar` + `Header` + full-width `.admin-content` -> `<main className="admin-page">` -> `PageHeader` -> `SegmentedTabs` filter bar -> `KpiStrip` -> `Card` + `DataTable` -> `Drawer` / `ConfirmDialog`).
 
 ---
 
