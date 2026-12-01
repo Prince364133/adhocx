@@ -17,6 +17,7 @@ import { H3Service } from '../../../modules/locations/h3.service';
 import { sanitizeRealName } from '../../../common/utils/name.util';
 import { assertPhoneAvailable, normalizeIndianPhone, getPhoneVariants } from '../../../common/utils/uniqueness.util';
 import { hashPassword } from '../../../common/utils/password.util';
+import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
 import {
   CreateCorporateTenantDto,
   UpdateCorporateTenantDto,
@@ -106,14 +107,23 @@ export class CorporateTenantService {
       });
 
       if (typeof (tx as any).corporateTenantPolicy?.create === 'function') {
+        const vehicleTiers = typeof (tx as any).vehiclePricingTier?.findMany === 'function'
+          ? await (tx as any).vehiclePricingTier.findMany({
+              where: { isActive: true },
+              select: { vehicleType: true, seatingCapacity: true },
+            })
+          : [];
+        const maxActiveCapacity = vehicleTiers.length > 0
+          ? Math.max(...vehicleTiers.map((tier: any) => calculateTierMaxSeats(tier.vehicleType, tier.seatingCapacity)))
+          : 6;
         await tx.corporateTenantPolicy.create({
           data: {
             tenantId: tenant.id,
             version: 1,
             effectiveFrom: new Date(),
             createdById: actorUserId ?? null,
-            defaultVehicleCategory: 'SEDAN',
-            defaultCapacity: 4,
+            defaultVehicleCategory: 'ALL',
+            defaultCapacity: Math.min(6, maxActiveCapacity),
           },
         });
       }

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { opsApi, ShiftOptimizationResponse } from '../../lib/api/opsClient';
+import { opsApi } from '../../lib/api/opsClient';
 import { escapeHtml } from '../../lib/opsHelpers';
 import {
   CorporateRouteItem,
@@ -37,7 +37,6 @@ import {
   ExternalLink,
   Radar,
   Map as MapIcon,
-  Database,
   Search,
 } from 'lucide-react';
 
@@ -138,11 +137,10 @@ function getLocationShortcut(address: string, fallback: string): string {
 
 export default function RouteOptimizerPage() {
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState<'FILE_UPLOAD' | 'DB_SHIFT' | 'MANUAL'>(() => {
+  const [activeTab, setActiveTab] = useState<'FILE_UPLOAD' | 'MANUAL'>(() => {
     if (typeof window !== 'undefined') {
       const tabParam = new URLSearchParams(window.location.search).get('tab')?.toUpperCase();
       if (tabParam === 'MANUAL') return 'MANUAL';
-      if (tabParam === 'DB_SHIFT') return 'DB_SHIFT';
     }
     return 'FILE_UPLOAD';
   });
@@ -176,10 +174,9 @@ export default function RouteOptimizerPage() {
   const [avoidHighways, setAvoidHighways] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
-  // DB Shift State
+  // Company & Office Hub State
   const [vehicleCategories, setVehicleCategories] = useState<VehicleCategoryOption[]>([]);
   const [tenants, setTenants] = useState<CorporateTenantOption[]>([]);
-  const [selectedTenantId, setSelectedTenantId] = useState<string>('');
   const [selectedUploadTenantId, setSelectedUploadTenantId] = useState<string>('');
   const [selectedOfficeId, setSelectedOfficeId] = useState<string>('');
   const [uploadCompanyLoading, setUploadCompanyLoading] = useState(false);
@@ -203,11 +200,7 @@ export default function RouteOptimizerPage() {
     savedOfficeAddress?: string;
     plannedOfficeName?: string;
   }>({ open: false });
-  const [shiftDate, setShiftDate] = useState<string>(new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10));
-  const [loginShiftTime, setLoginShiftTime] = useState<string>('08:00');
-  const [logoutShiftTime, setLogoutShiftTime] = useState<string>('17:00');
   const [direction, setDirection] = useState<'LOGIN' | 'LOGOUT' | 'BOTH'>('LOGIN');
-  const [dbVehicleCategory, setDbVehicleCategory] = useState('ALL');
 
   // Solver & UI State
   const [viewMode, setViewMode] = useState<'MAP' | 'TOPOLOGY'>('MAP');
@@ -229,8 +222,6 @@ export default function RouteOptimizerPage() {
     routeIds?: string[];
   } | null>(null);
   const [committing, setCommitting] = useState(false);
-  const [dbOptimizing, setDbOptimizing] = useState(false);
-  const [dbOptimizeResult, setDbOptimizeResult] = useState<ShiftOptimizationResponse | null>(null);
   const [rosterDirectionResults, setRosterDirectionResults] = useState<Array<RoutePlanningDirectionOutcome>>([]);
   const [planSettings, setPlanSettings] = useState<RosterPlanSettings | null>(null);
 
@@ -254,8 +245,6 @@ export default function RouteOptimizerPage() {
         }),
       ).size > 1,
   );
-  const dbDirectionResults =
-    dbOptimizeResult && 'plans' in dbOptimizeResult ? dbOptimizeResult.plans : [];
 
   useEffect(() => {
     let cancelled = false;
@@ -302,7 +291,6 @@ export default function RouteOptimizerPage() {
         }
         if (tenant) {
           setUploadCompanyLoading(true);
-          setSelectedTenantId(tenant.id);
           setSelectedUploadTenantId(tenant.id);
           if (typeof window !== 'undefined') {
             try {
@@ -346,7 +334,6 @@ export default function RouteOptimizerPage() {
   }, []);
 
   async function handleSelectCompany(nextTenantId: string) {
-    setSelectedTenantId(nextTenantId);
     setSelectedUploadTenantId(nextTenantId);
     setSelectedOfficeId('');
     setOfficeAddress('');
@@ -442,8 +429,6 @@ export default function RouteOptimizerPage() {
       if (tabParam === 'MANUAL') {
         setPlanResult(null);
         setActiveTab('MANUAL');
-      } else if (tabParam === 'DB_SHIFT') {
-        setActiveTab('DB_SHIFT');
       } else if (tabParam === 'FILE_UPLOAD') {
         setActiveTab('FILE_UPLOAD');
       }
@@ -548,14 +533,13 @@ export default function RouteOptimizerPage() {
       const res = await opsApi.getTenants({ limit: 100, minimal: true });
       const items = res?.items ?? [];
       setTenants(items);
-      const preferredId = selectedUploadTenantId || selectedTenantId;
+      const preferredId = selectedUploadTenantId;
       let tenant = (preferredId ? items.find((item) => item.id === preferredId) : undefined) ?? items[0];
       if (tenant && !tenant.offices?.length) {
         tenant = await opsApi.getTenant(tenant.id);
       }
       if (tenant) {
         setTenants((current) => [tenant!, ...current.filter((item) => item.id !== tenant!.id)]);
-        setSelectedTenantId(tenant.id);
         setSelectedUploadTenantId(tenant.id);
         const office =
           tenant.offices?.find((item) => item.id === selectedOfficeId) ?? tenant.offices?.[0];
@@ -1102,68 +1086,6 @@ export default function RouteOptimizerPage() {
     }
   }
 
-  async function handleOptimizeDbShift(e: React.FormEvent) {
-    e.preventDefault();
-    if (vehicleCategories.length === 0) {
-      setErrorMsg('Add an active vehicle category in Pricing before planning routes.');
-      return;
-    }
-    if (!selectedTenantId || !selectedOfficeId) {
-      notifyMissingOffices(tenants.find((item) => item.id === selectedTenantId));
-      setErrorMsg('Please select a tenant and office hub');
-      return;
-    }
-
-    const liveDwell = Number(stopDwellMinutes);
-    if (!Number.isInteger(liveDwell) || liveDwell < 1 || liveDwell > 10) {
-      setErrorMsg('Wait per stop must be a whole number of minutes between 1 and 10.');
-      return;
-    }
-    if ((direction === 'LOGIN' || direction === 'BOTH') && !/^\d{2}:\d{2}$/.test(loginShiftTime)) {
-      setErrorMsg('Enter a valid Login shift time.');
-      return;
-    }
-    if ((direction === 'LOGOUT' || direction === 'BOTH') && !/^\d{2}:\d{2}$/.test(logoutShiftTime)) {
-      setErrorMsg('Enter a valid Logout shift time.');
-      return;
-    }
-
-    setDbOptimizing(true);
-    setErrorMsg(null);
-    setDbOptimizeResult(null);
-
-    try {
-      const result = await opsApi.optimizeShiftRoutes({
-        tenantId: selectedTenantId,
-        officeId: selectedOfficeId,
-        shiftDate,
-        ...(direction === 'LOGIN' || direction === 'BOTH' ? { loginTime: loginShiftTime } : {}),
-        ...(direction === 'LOGOUT' || direction === 'BOTH' ? { logoutTime: logoutShiftTime } : {}),
-        direction,
-        vehicleCategory: dbVehicleCategory,
-        stopDwellMinutes: liveDwell,
-        routingPreference,
-        avoidTolls,
-        avoidHighways,
-      });
-      setDbOptimizeResult(result);
-      if ('plans' in result) {
-        const failures = result.plans.filter((plan) => !plan.success);
-        if (failures.length > 0) {
-          setErrorMsg(
-            `Partial optimization result: ${failures
-              .map((plan) => `${plan.direction} (${plan.shiftTime}) failed: ${plan.error}`)
-              .join('; ')}`,
-          );
-        }
-      }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to auto-optimize database shift.');
-    } finally {
-      setDbOptimizing(false);
-    }
-  }
-
   async function handleCommitToDatabase() {
     if (!planResult || !planSettings || isMultiOfficePlan) return;
     if (!selectedUploadTenant || !selectedOfficeId) {
@@ -1236,12 +1158,13 @@ export default function RouteOptimizerPage() {
             plan: directionPlan,
             shiftDate: arrivalParts
               ? `${arrivalParts.year}-${arrivalParts.month}-${arrivalParts.day}`
-              : shiftDate,
+              : (routeDirection === 'LOGIN' ? loginDeadline : logoutDeadline).slice(0, 10) ||
+                new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
             shiftTime: arrivalParts
               ? `${arrivalParts.hour}:${arrivalParts.minute}`
               : routeDirection === 'LOGIN'
-                ? loginShiftTime
-                : logoutShiftTime,
+                ? loginDeadline.slice(11, 16) || '08:00'
+                : logoutDeadline.slice(11, 16) || '17:00',
             direction: routeDirection,
             // Commit with the settings the plan was calculated with, not later form edits.
             vehicleCategory: planSettings.vehicleCategory,
@@ -1612,29 +1535,6 @@ export default function RouteOptimizerPage() {
                 >
                   <FileSpreadsheet size={14} />
                   <span>Roster Ingest</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('DB_SHIFT')}
-                  style={{
-                    flex: 1,
-                    padding: '12px 10px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    background: activeTab === 'DB_SHIFT' ? 'var(--brand-primary-subtle)' : 'transparent',
-                    color: activeTab === 'DB_SHIFT' ? 'var(--brand-blue-500, #5728B2)' : 'var(--text-muted)',
-                    border: 'none',
-                    borderBottom: activeTab === 'DB_SHIFT' ? '2px solid var(--brand-blue-500, #5728B2)' : '2px solid transparent',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <Database size={14} />
-                  <span>Live Shift</span>
                 </button>
                 <button
                   type="button"
@@ -2072,296 +1972,6 @@ export default function RouteOptimizerPage() {
                       leftIcon={calculating ? <RefreshCw className="spin" size={16} /> : <Play size={16} />}
                     >
                       {calculating ? 'Solving CVRPTW Routes...' : 'Calculate Routes'}
-                    </Button>
-                  </div>
-                </form>
-              ) : activeTab === 'DB_SHIFT' ? (
-                /* DATABASE SHIFT AUTO-OPTIMIZER FORM */
-                <form onSubmit={handleOptimizeDbShift} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-                  <div style={{ padding: '16px 20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1, minHeight: 0 }}>
-                    {/* Tenant Selector */}
-                    <div>
-                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                        Corporate Client (Tenant) *
-                      </label>
-                      <select
-                        value={selectedTenantId}
-                        onChange={(e) => void handleSelectCompany(e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          backgroundColor: 'var(--bg-input)',
-                          border: '1px solid var(--border-subtle)',
-                          borderRadius: '6px',
-                          color: 'var(--text-primary)',
-                          fontSize: '13px',
-                          outline: 'none',
-                        }}
-                      >
-                        {tenants.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name} ({t.code})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Office Site Selector */}
-                    <div>
-                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                        Office / Hub Location *
-                      </label>
-                      <select
-                        value={selectedOfficeId}
-                        onChange={(e) => setSelectedOfficeId(e.target.value)}
-                        style={{
-                          width: '100%',
-                          padding: '8px 12px',
-                          backgroundColor: 'var(--bg-input)',
-                          border: '1px solid var(--border-subtle)',
-                          borderRadius: '6px',
-                          color: 'var(--text-primary)',
-                          fontSize: '13px',
-                          outline: 'none',
-                        }}
-                      >
-                        {tenants
-                          .find((t) => t.id === selectedTenantId)
-                          ?.offices?.map((off) => (
-                            <option key={off.id} value={off.id}>
-                              {off.name} ({off.code})
-                            </option>
-                          ))}
-                      </select>
-                    </div>
-
-                    {/* Shift date */}
-                    <div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                          Shift Date *
-                        </label>
-                        <input
-                          type="date"
-                          required
-                          value={shiftDate}
-                          onChange={(e) => setShiftDate(e.target.value)}
-                          style={{
-                            width: '100%',
-                            padding: '8px 12px',
-                            backgroundColor: 'var(--bg-input)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: '6px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                            outline: 'none',
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Direction-specific shift times */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                      {(direction === 'LOGIN' || direction === 'BOTH') && (
-                        <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                          Login Time *
-                        </label>
-                        <input
-                          type="time"
-                          required
-                          value={loginShiftTime}
-                          onChange={(e) => setLoginShiftTime(e.target.value)}
-                          style={{
-                            width: '100%',
-                            padding: '8px 12px',
-                            backgroundColor: 'var(--bg-input)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: '6px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                            outline: 'none',
-                          }}
-                        />
-                        </div>
-                      )}
-                      {(direction === 'LOGOUT' || direction === 'BOTH') && (
-                        <div>
-                          <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                            Logout Time *
-                          </label>
-                          <input
-                            type="time"
-                            required
-                            value={logoutShiftTime}
-                            onChange={(e) => setLogoutShiftTime(e.target.value)}
-                            style={{
-                              width: '100%',
-                              padding: '8px 12px',
-                              backgroundColor: 'var(--bg-input)',
-                              border: '1px solid var(--border-subtle)',
-                              borderRadius: '6px',
-                              color: 'var(--text-primary)',
-                              fontSize: '13px',
-                              outline: 'none',
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Direction & Vehicle Category */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                          Trip Direction
-                        </label>
-                        <select
-                          value={direction}
-                          onChange={(e) => setDirection(e.target.value as 'LOGIN' | 'LOGOUT' | 'BOTH')}
-                          style={{
-                            width: '100%',
-                            padding: '8px 12px',
-                            backgroundColor: 'var(--bg-input)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: '6px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                            outline: 'none',
-                          }}
-                        >
-                          <option value="LOGIN">LOGIN (Pickup to Office)</option>
-                          <option value="LOGOUT">LOGOUT (Office to Drop)</option>
-                          <option value="BOTH">BOTH (Login + Logout)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                          Vehicle Category
-                        </label>
-                        <select
-                          value={dbVehicleCategory}
-                          onChange={(e) => setDbVehicleCategory(e.target.value)}
-                          disabled={vehicleCategories.length === 0}
-                          style={{
-                            width: '100%',
-                            padding: '8px 12px',
-                            backgroundColor: 'var(--bg-input)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: '6px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                            outline: 'none',
-                          }}
-                        >
-                          <option value="ALL">Auto-assign across all active categories</option>
-                          {vehicleCategories.map((category) => (
-                            <option key={category.vehicleType} value={category.vehicleType}>
-                              {category.categoryLabel} ({category.maxSeats} seats)
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-                      <legend style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                        Routing strategy (choose one)
-                      </legend>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
-                        {([
-                          ['TRAFFIC_UNAWARE', 'Traffic-unaware'],
-                          ['TRAFFIC_AWARE', 'Traffic-aware'],
-                          ['TRAFFIC_AWARE_OPTIMAL', 'Traffic-aware optimal'],
-                        ] as const).map(([value, label]) => (
-                          <label
-                            key={`live-${value}`}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              border: `1px solid ${routingPreference === value ? 'var(--brand-blue-500, #5728B2)' : 'var(--border-subtle)'}`,
-                              borderRadius: '6px',
-                              padding: '8px',
-                              fontSize: '11px',
-                              color: 'var(--text-secondary)',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <input
-                              type="radio"
-                              name="live-routing-strategy"
-                              value={value}
-                              checked={routingPreference === value}
-                              onChange={() => setRoutingPreference(value)}
-                            />
-                            {label}
-                          </label>
-                        ))}
-                      </div>
-                      <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        Traffic-unaware is not a guarantee of the shortest route.
-                      </div>
-                    </fieldset>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      <input type="checkbox" checked={avoidTolls} onChange={(e) => setAvoidTolls(e.target.checked)} />
-                      Avoid toll roads
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      <input type="checkbox" checked={avoidHighways} onChange={(e) => setAvoidHighways(e.target.checked)} />
-                      Avoid highways
-                    </label>
-
-                    {/* DB Shift Optimization Summary if run */}
-                    {dbOptimizeResult && (
-                      <div
-                        style={{
-                          padding: '12px 14px',
-                          borderRadius: '8px',
-                          backgroundColor: 'var(--color-success-bg)',
-                          border: '1px solid var(--color-success-border)',
-                          fontSize: '12px',
-                          color: 'var(--color-success)',
-                        }}
-                      >
-                        <strong>{dbDirectionResults.some((plan) => !plan.success) ? 'Partial Optimization:' : 'Optimization Result:'}</strong>
-                        <div style={{ marginTop: '4px', color: 'var(--text-primary)' }}>
-                          • Created {dbOptimizeResult.routesCreated ?? 0} active routes<br />
-                          • Categories: {Object.entries(dbOptimizeResult.vehicleCategoryCounts ?? {})
-                            .map(([category, count]) => `${category} ${count}`)
-                            .join(' / ') || 'none'}<br />
-                          • Assigned {dbOptimizeResult.passengersAssigned ?? 0} employee bookings<br />
-                          • Unassigned {dbOptimizeResult.unassignedRequests ?? 0} requests<br />
-                          {!('plans' in dbOptimizeResult) &&
-                            dbOptimizeResult.warnings?.map((warning) => (
-                              <span key={warning} style={{ color: 'var(--color-warning)' }}>• {warning}<br /></span>
-                            ))}
-                          {dbDirectionResults.map((plan) => (
-                            <span key={plan.direction} style={{ color: plan.success ? 'var(--text-secondary)' : 'var(--color-danger)' }}>
-                              • {plan.direction} ({plan.shiftTime}): {plan.success
-                                ? `${plan.summary?.routesCreated ?? 0} routes, ${plan.summary?.passengersAssigned ?? 0} assigned, ${plan.summary?.unassignedRequests ?? 0} unassigned`
-                                : `failed: ${plan.error}`}<br />
-                              {plan.summary?.warnings?.map((warning) => (
-                                <span key={warning} style={{ color: 'var(--color-warning)' }}>  • {warning}<br /></span>
-                              ))}
-                            </span>
-                          ))}
-                          • Visible immediately on the Live Dispatch Board
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Action Button */}
-                  <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border-subtle)' }}>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      style={{ width: '100%' }}
-                      disabled={dbOptimizing || vehicleCategories.length === 0}
-                      leftIcon={dbOptimizing ? <RefreshCw className="spin" size={16} /> : <Cpu size={16} />}
-                    >
-                      {dbOptimizing ? 'Optimizing Fleet...' : 'Auto-Optimize Shift Routes'}
                     </Button>
                   </div>
                 </form>

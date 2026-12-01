@@ -52,6 +52,9 @@ import type {
   SupportTicket,
   CorporateTicketMessage,
   CorporateTicketActivity,
+  CorporateRoutePolicy,
+  CorporateVehicleCategory,
+  CreateCorporateRoutePolicyInput,
   Tenant,
   TenantIntegrations,
   TransportZone,
@@ -142,6 +145,19 @@ export const tenantApi = {
     }),
   geofences: (tenantId: string, officeId: string) => apiRequest<OfficeGeofenceDetails>(`/corporate/tenants/${tenantId}/offices/${officeId}/geofences`),
   integrations: (tenantId: string) => apiRequest<TenantIntegrations>(`/corporate/tenants/${tenantId}/integrations`),
+  routePolicy: (tenantId: string, at?: string) =>
+    apiRequest<CorporateRoutePolicy>(
+      `/corporate/tenants/${encodeURIComponent(tenantId)}/policy${qs({ at })}`,
+    ),
+  routePolicyVehicleCategories: (tenantId: string) =>
+    apiRequest<CorporateVehicleCategory[]>(
+      `/corporate/tenants/${encodeURIComponent(tenantId)}/policy/vehicle-categories`,
+    ),
+  createRoutePolicyVersion: (tenantId: string, body: CreateCorporateRoutePolicyInput) =>
+    apiRequest<CorporateRoutePolicy>(`/corporate/tenants/${encodeURIComponent(tenantId)}/policy`, {
+      method: 'POST',
+      body,
+    }),
   costCenters: (tenantId: string) => apiRequest<any[]>(`/corporate/tenants/${tenantId}/cost-centers`),
   departments: (tenantId: string, includeInactive?: boolean) =>
     apiRequest<Department[]>(

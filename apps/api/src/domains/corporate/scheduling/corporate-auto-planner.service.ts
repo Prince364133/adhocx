@@ -282,6 +282,10 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
         maxCapacity: policy.defaultCapacity,
         maxRideTimeMinutes: policy.maxRideMinutes,
         officeBufferMinutes: policy.officeArrivalBufferMinutes,
+        stopDwellMinutes: policy.stopDwellMinutes,
+        routingPreference: policy.routingPreference,
+        avoidTolls: policy.avoidTolls,
+        avoidHighways: policy.avoidHighways,
       });
       const outcome: AutoPlanGroupOutcome = {
         ...group,

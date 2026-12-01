@@ -19,7 +19,6 @@ import {
   Radio,
   Route as RouteIcon,
   Search,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -641,13 +640,8 @@ function OpsRoutesContent() {
             No matching corporate routes found
           </div>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '6px 0 18px' }}>
-            Upload an employee roster CSV/Excel in the Route Optimizer to generate sorted cab routes for {companyDisplayName} and save them here.
+            No routes are currently available for {companyDisplayName}. Try adjusting your filters or check again later.
           </p>
-          <Link href={`/planner?tenantId=${encodeURIComponent(selectedTenantId)}`} style={{ textDecoration: 'none' }}>
-            <Button variant="primary" leftIcon={<Sparkles size={15} />}>
-              Go to Route Optimizer
-            </Button>
-          </Link>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

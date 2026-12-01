@@ -893,14 +893,7 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
                   {/* Driver / Vehicle + Match Indicators */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-secondary)' }}>
-                      <Car size={12} />
-                      <span>
-                        {route.driver?.fullName || 'Unassigned driver'}
-                        {route.vehicle?.registrationNumber ? ` · ${route.vehicle.registrationNumber}` : ` · ${route.vehicleCategory}`}
-                      </span>
-                    </div>
-
-                    {matchReasons.length > 0 && (
+                  {matchReasons.length > 0 && (
                       <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                         {matchReasons.map((reason) => (
                           <span
@@ -919,7 +912,12 @@ export const CompanyRouteSearchPanel: React.FC<CompanyRouteSearchPanelProps> = (
                         ))}
                       </div>
                     )}
-                  </div>
+                  </div>          <Car size={12} />
+                      <span>
+                        {route.driver?.fullName || 'Unassigned driver'}
+                        {route.vehicle?.registrationNumber ? ` · ${route.vehicle.registrationNumber}` : ` · ${route.vehicleCategory}`}
+                      </span>
+                    </div>
 
                   {/* Collapsed Employee Chips Preview */}
                   {!isExpanded && employeeStops.length > 0 && (

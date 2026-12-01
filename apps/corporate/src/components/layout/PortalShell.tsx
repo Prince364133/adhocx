@@ -43,12 +43,14 @@ interface NavItem {
   label: string;
   icon: React.ReactNode;
   badge?: string | number;
+  permission?: CorporatePermission;
   children?: NavItem[];
 }
 
 const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Overview', icon: <LayoutDashboard size={18} /> },
   { href: '/routes', label: 'Routes', icon: <Route size={18} /> },
+  { href: '/settings/routing', label: 'Route Planning', icon: <Route size={18} />, permission: 'policy:read' },
   { href: '/employees', label: 'Employees', icon: <Users size={18} /> },
   { href: '/cancellations', label: 'Cancellations & No-Show', icon: <CalendarX size={18} /> },
   { href: '/no-show-reactivation', label: 'No-Show Reactivation', icon: <ShieldAlert size={18} /> },
@@ -100,6 +102,7 @@ function computeProfileInitials(companyName?: string | null, fallbackName?: stri
 
 function Sidebar() {
   const pathname = usePathname() ?? '';
+  const { can } = useSession();
   const [billingOpen, setBillingOpen] = useState(() => pathname.startsWith('/billing'));
 
   return (
@@ -131,7 +134,7 @@ function Sidebar() {
 
         {/* Navigation List */}
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => !item.permission || can(item.permission)).map((item) => {
             const active = isActive(pathname, item.href);
             if (item.children) {
               return (
