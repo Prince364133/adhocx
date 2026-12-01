@@ -44,6 +44,7 @@ const EMPTY_DRAFT: CompanyDraft = {
   primaryContactName: "",
   primaryContactEmail: "",
   primaryContactPhone: "",
+  portalAdminPassword: "",
   gstin: "",
   cin: "",
   billingAddress: "",
@@ -172,6 +173,13 @@ export function CompanyOnboardingDrawer({
       setError(phoneError);
       return;
     }
+    if (
+      draft.portalAdminPassword?.trim() &&
+      draft.portalAdminPassword.trim().length < 8
+    ) {
+      setError("Corporate portal password must be at least 8 characters.");
+      return;
+    }
     if (!draft.billingSameAsRegistered && !draft.billingAddress?.trim()) {
       setError(
         "Enter the billing address, or select “Same as registered address”.",
@@ -206,6 +214,7 @@ export function CompanyOnboardingDrawer({
         primaryContactEmail: draft.primaryContactEmail?.trim(),
         primaryContactPhone: draft.primaryContactPhone?.trim(),
         createPortalAdmin: true,
+        portalAdminPassword: draft.portalAdminPassword?.trim() || undefined,
         billingAddress: draft.billingSameAsRegistered
           ? undefined
           : draft.billingAddress?.trim(),
@@ -544,6 +553,16 @@ export function CompanyOnboardingDrawer({
               hint="10-digit Indian mobile number for Corporate Super Admin SMS OTP login."
               maxLength={24}
               placeholder="+91 98765 43210"
+            />
+            <Field
+              label="Corporate portal password"
+              name="portalAdminPassword"
+              value={draft.portalAdminPassword ?? ""}
+              onChange={changeField}
+              type="password"
+              hint="Optional initial password (minimum 8 characters) for Corporate Super Admin login."
+              maxLength={128}
+              placeholder="Minimum 8 characters"
             />
             <Field
               label="Registered office address"

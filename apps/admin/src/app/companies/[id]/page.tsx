@@ -411,7 +411,11 @@ export default function CompanyProfilePage() {
       setOffices(officeItems);
       setDepartments(departmentItems);
       setZones(zoneItems);
-      setUsers(userItems);
+     //setUsers(userItems);
+     setUsers(
+  userItems.filter((user) => user.corporateRole === "CORP_SUPER_ADMIN"),
+);
+     
       setOrganizationDraft({
         name: profile.name || "",
         industry: profile.industry || "",

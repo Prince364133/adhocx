@@ -85,11 +85,12 @@ export interface CreateCorporateTenantInput {
   primaryContactEmail?: string;
   primaryContactPhone?: string;
   createPortalAdmin?: boolean;
+  portalAdminPassword?: string;
   billingAddress?: string;
   billingSameAsRegistered?: boolean;
 }
 
-export type UpdateCorporateTenantInput = Partial<Omit<CreateCorporateTenantInput, 'code' | 'createPortalAdmin'>> & {
+export type UpdateCorporateTenantInput = Partial<Omit<CreateCorporateTenantInput, 'code' | 'createPortalAdmin' | 'portalAdminPassword'>> & {
   status?: CorporateTenantListItem['status'];
 };
 
