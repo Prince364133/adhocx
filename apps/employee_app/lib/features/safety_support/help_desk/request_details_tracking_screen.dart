@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
@@ -108,6 +109,12 @@ class _RequestDetailsTrackingScreenState
       EmployeeDataProvider.formatDisplayTime(ticket['createdAt']?.toString()),
     ].where((s) => s.isNotEmpty).join(', ');
     final description = ticket['description']?.toString() ?? '';
+    final attachments = (ticket['attachments'] as List?)
+            ?.whereType<Map>()
+            .map((a) => Map<String, dynamic>.from(a))
+            .where((a) => (a['url']?.toString() ?? '').isNotEmpty)
+            .toList() ??
+        const <Map<String, dynamic>>[];
     final resolutionNotes = ticket['resolutionNotes']?.toString().trim() ?? '';
     final isResolved = statusRaw == 'RESOLVED' || statusRaw == 'CLOSED';
     final isInProgress = statusRaw == 'IN_PROGRESS' ||
@@ -219,6 +226,20 @@ class _RequestDetailsTrackingScreenState
                   ],
                 ),
               ),
+              if (attachments.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xl),
+                TripSectionCard(
+                  title: 'Attachments',
+                  child: Wrap(
+                    spacing: AppSpacing.sm + 2,
+                    runSpacing: AppSpacing.sm + 2,
+                    children: [
+                      for (final attachment in attachments)
+                        _TicketAttachmentThumb(attachment: attachment),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.xl),
               TripSectionCard(
                 title: 'Ticket Progress',
@@ -279,6 +300,68 @@ class _RequestDetailsTrackingScreenState
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tappable attachment thumbnail. The backend returns a short-lived signed
+/// URL per attachment; tapping opens it in the browser / image viewer.
+class _TicketAttachmentThumb extends StatelessWidget {
+  final Map<String, dynamic> attachment;
+
+  const _TicketAttachmentThumb({required this.attachment});
+
+  Future<void> _open() async {
+    final url = attachment['url']?.toString() ?? '';
+    if (url.isEmpty) return;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    final name = attachment['fileName']?.toString() ?? 'Attachment';
+    final url = attachment['url']?.toString() ?? '';
+    return Tooltip(
+      message: name,
+      child: InkWell(
+        onTap: _open,
+        borderRadius: AppRadius.borderXl,
+        child: ClipRRect(
+          borderRadius: AppRadius.borderXl,
+          child: Image.network(
+            url,
+            width: 72,
+            height: 72,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(
+              width: 72,
+              height: 72,
+              color: p.surfaceElevated,
+              child: Icon(Icons.broken_image_outlined, color: p.textMuted),
+            ),
+            loadingBuilder: (_, child, progress) => progress == null
+                ? child
+                : Container(
+                    width: 72,
+                    height: 72,
+                    color: p.surfaceElevated,
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: p.accent,
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),

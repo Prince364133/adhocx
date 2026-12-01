@@ -52,11 +52,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       _errorMessage = null;
     });
     try {
-      await context.read<EmployeeAuthProvider>().resetPassword(
-            identifier: widget.phoneNumber,
-            otp: widget.otp,
-            newPassword: _passwordController.text,
-          );
+      final authProvider = context.read<EmployeeAuthProvider>();
+      final ok = await authProvider.resetPassword(
+        identifier: widget.phoneNumber,
+        otp: widget.otp,
+        newPassword: _passwordController.text,
+      );
+      if (!ok) {
+        throw Exception(
+            authProvider.errorMessage ?? 'Unable to reset password.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

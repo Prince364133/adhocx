@@ -1,7 +1,8 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../../modules/audit/audit.service';
 import { toDateOnly } from '../replanning/cutoff-policy';
+import { CorporateTenantService } from '../tenants/corporate-tenant.service';
 
 export interface RosterActor {
   id?: string;
@@ -49,6 +50,7 @@ export class RosterLifecycleService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    @Optional() private readonly tenantService?: CorporateTenantService,
   ) {}
 
   async approve(rosterId: string, actor: RosterActor = {}, now: Date = new Date()): Promise<RosterApproveResult> {
@@ -97,7 +99,7 @@ export class RosterLifecycleService {
       if (!roster) throw new NotFoundException(`Corporate roster ${rosterId} not found`);
       if (claim.count === 0) {
         if (roster.status === 'PUBLISHED') {
-          return { roster, idempotent: true, entries: 0, created: 0, holidaySkipped: 0 };
+          return { roster, idempotent: true, entries: 0, created: 0, holidaySkipped: 0, employeeIds: [] as string[] };
         }
         throw new ConflictException(`Roster ${rosterId} is ${roster.status}; approve it before publishing`);
       }
@@ -132,8 +134,17 @@ export class RosterLifecycleService {
         });
         created += res.count;
       }
-      return { roster, idempotent: false, entries: entries.length, created, holidaySkipped: entries.length - lines.length };
+      const employeeIds = [...new Set(entries.map((e) => e.employeeId))];
+      return { roster, idempotent: false, entries: entries.length, created, holidaySkipped: entries.length - lines.length, employeeIds };
     });
+
+    // Employee App login provisioning happens only once the roster is actually
+    // published — draft uploads and approvals never create credentials. Runs
+    // after the publish transaction commits; per-employee failures are
+    // warn-only so they can never roll back a successful publication.
+    if (!result.idempotent && result.employeeIds.length > 0) {
+      await this.provisionPublishedEmployeeLogins(result.roster.tenantId, result.employeeIds);
+    }
 
     const out: RosterPublishResult = {
       rosterId,
@@ -160,6 +171,39 @@ export class RosterLifecycleService {
       );
     }
     return out;
+  }
+
+  /**
+   * Provisions Employee App login accounts (with emailed default passwords)
+   * for the employees of a just-published roster version. Inactive employees
+   * are skipped; provisioning is idempotent so re-published versions reuse
+   * existing accounts and never resend credentials.
+   */
+  private async provisionPublishedEmployeeLogins(tenantId: string, employeeIds: string[]): Promise<void> {
+    if (!this.tenantService) return;
+    let employees: any[];
+    try {
+      employees = await this.db.corporateEmployee.findMany({
+        where: { id: { in: employeeIds }, tenantId, isActive: true },
+        select: { id: true, fullName: true, phoneNumber: true, email: true },
+      });
+    } catch (err: any) {
+      this.logger.warn(`Employee provisioning lookup failed for roster publish (tenant ${tenantId}): ${err?.message ?? err}`);
+      return;
+    }
+    for (const emp of employees) {
+      try {
+        await this.tenantService.ensureEmployeeLoginAccount(emp.id, tenantId, {
+          fullName: emp.fullName,
+          phoneNumber: emp.phoneNumber,
+          email: emp.email,
+        });
+      } catch (err: any) {
+        this.logger.warn(
+          `Employee login provisioning failed for ${emp.id}: ${err?.message ?? err}`,
+        );
+      }
+    }
   }
 
   /** Holiday keys `<officeId>:<day>` and `*:<day>` (tenant-wide) covering the entries' shift days. */

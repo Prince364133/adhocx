@@ -88,6 +88,10 @@ describe('Ops CSV commit -> Employee OTP login provisioning', () => {
       corporateTenantPolicy: {
         findFirst: jest.fn(async () => null),
       },
+      // EMPLOYEE login provisioning runs outside the route transaction on the
+      // root db client; share the tx mocks so assertions observe it.
+      user: tx.user,
+      corporateEmployee: tx.corporateEmployee,
       $transaction: jest.fn(async (fn: any) => fn(tx)),
     };
 

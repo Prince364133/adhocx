@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
-import 'package:adhocx_employee/shared/illustrations/tracking_illustrations.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -17,6 +17,7 @@ class LiveTrackingOverviewScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return TripDataBuilder(
       load: () => loadLiveTripSnapshot(context),
+      refreshInterval: const Duration(seconds: 15),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
         final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
@@ -103,10 +104,11 @@ class LiveTrackingOverviewScreen extends StatelessWidget {
                           child: GestureDetector(
                             onTap: () =>
                                 context.push(AppRoutes.tripLiveMapFull),
-                            child: VectorLiveMapCanvas(
+                            child: EmployeeMapCanvas(
                               height: 220,
-                              etaBadge: 'ETA $etaLabel',
-                              showControls: true,
+                              markers: liveTripMapMarkers(snapshot),
+                              etaLabel: 'ETA $etaLabel',
+                              interactive: false,
                             ),
                           ),
                         ),

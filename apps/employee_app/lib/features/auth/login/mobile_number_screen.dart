@@ -12,7 +12,9 @@ import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
 
-/// Employee sign-in with phone + password (plus OTP fallback) or issued email + password.
+/// Screen: Employee sign-in with registered Indian mobile number (+91) and
+/// password (or emailed credentials). Password recovery lives behind the
+/// "Forgot password?" link.
 class MobileNumberScreen extends StatefulWidget {
   const MobileNumberScreen({super.key});
 
@@ -30,6 +32,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   String? _passwordError;
   bool _showOtpFallback = false;
   bool _usePasswordLogin = false;
+  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -62,7 +65,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     if (authProvider.isLoading) return;
     final digits = _inputController.text;
     final phoneValid = _isValidIndianMobile(digits);
-    final passwordValid = _passwordController.text.isNotEmpty;
+    final password = _passwordController.text;
+    final passwordValid = password.isNotEmpty;
 
     setState(() {
       _phoneError =
@@ -77,8 +81,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     }
 
     final result = await authProvider.loginWithPassword(
-      identifier: '+91 $digits',
-      password: _passwordController.text,
+      identifier: digits,
+      password: password,
     );
     if (!mounted) return;
     if (result == AuthStatus.authenticated) {
@@ -88,6 +92,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
       return;
     }
 
+    _inputFocus.requestFocus();
     setState(() => _showOtpFallback = authProvider.canUseOtpFallback);
   }
 
@@ -101,26 +106,6 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     if (!mounted) return;
     if (sent) {
       context.push(AppRoutes.otpVerify);
-    }
-  }
-
-  Future<void> _handleForgotPassword() async {
-    final digits = _inputController.text;
-    if (!_isValidIndianMobile(digits)) {
-      setState(() {
-        _phoneError = 'Enter a valid 10-digit Indian mobile number.';
-      });
-      _inputFocus.requestFocus();
-      return;
-    }
-
-    final phone = '+91 $digits';
-    final authProvider = context.read<EmployeeAuthProvider>();
-    authProvider.setPhoneNumber(phone);
-    final sent = await authProvider.sendOtp(phone);
-    if (!mounted) return;
-    if (sent) {
-      context.push(AppRoutes.otpVerify, extra: true);
     }
   }
 
@@ -159,6 +144,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     final p = EmployeePalette.of(context);
     final authProvider = context.watch<EmployeeAuthProvider>();
     final isEmailReady = _emailController.text.trim().isNotEmpty &&
+        _passwordController.text.isNotEmpty;
+    final isReady = _inputController.text.length == 10 &&
         _passwordController.text.isNotEmpty;
 
     return Scaffold(
@@ -203,7 +190,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           Text(
                             _usePasswordLogin
                                 ? 'Use the email address and temporary password sent by your manager.'
-                                : 'Sign in with your registered phone number and password.',
+                                : 'Enter your registered mobile number and password to continue.',
                             style: AppTypography.body(color: p.textSecondary),
                           ),
                           const SizedBox(height: AppSpacing.xxl),
@@ -212,23 +199,20 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           else ...[
                             _buildPhoneField(p),
                             const SizedBox(height: AppSpacing.lg),
-                            EmployeePasswordField(
-                              controller: _passwordController,
-                              label: 'Password',
-                              errorText: _passwordError,
-                              textInputAction: TextInputAction.done,
-                              onChanged: (_) {
-                                if (_passwordError != null ||
-                                    _showOtpFallback) {
-                                  setState(() {
-                                    _passwordError = null;
-                                    _showOtpFallback = false;
-                                  });
-                                }
-                                context
-                                    .read<EmployeeAuthProvider>()
-                                    .clearError();
-                              },
+                            _buildPasswordField(p),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () =>
+                                    context.push(AppRoutes.forgotPassword),
+                                child: Text(
+                                  'Forgot password?',
+                                  style: AppTypography.small(
+                                    color: p.accent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                           if (authProvider.errorMessage != null) ...[
@@ -301,16 +285,10 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                                   label: const Text('Verify with OTP instead'),
                                 ),
                               ),
-                            TextButton(
-                              onPressed: authProvider.isLoading
-                                  ? null
-                                  : _handleForgotPassword,
-                              child: const Text('Forgot Password?'),
-                            ),
                             EmployeePrimaryButton(
                               label: 'Sign In',
                               isLoading: authProvider.isLoading,
-                              onPressed: _handleSignIn,
+                              onPressed: isReady ? _handleSignIn : null,
                             ),
                           ],
                         ),
@@ -443,6 +421,83 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
             errorText: _phoneError,
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordField(EmployeePalette p) {
+    final hasText = _passwordController.text.isNotEmpty;
+
+    OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
+          borderRadius: AppRadius.borderMd,
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Password *',
+          style: AppTypography.caption(
+            color: p.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        TextField(
+          controller: _passwordController,
+          focusNode: _passwordFocus,
+          obscureText: _obscurePassword,
+          enableSuggestions: false,
+          autocorrect: false,
+          cursorColor: p.accent,
+          style: AppTypography.body(color: p.textPrimary),
+          onChanged: (_) {
+            if (_passwordError != null || _showOtpFallback) {
+              setState(() {
+                _passwordError = null;
+                _showOtpFallback = false;
+              });
+            }
+            context.read<EmployeeAuthProvider>().clearError();
+          },
+          decoration: InputDecoration(
+            hintText: 'Enter your password',
+            hintStyle: AppTypography.body(color: p.textMuted),
+            errorText: _passwordError,
+            suffixIcon: IconButton(
+              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+              onPressed: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                size: 20,
+                color: p.textMuted,
+              ),
+            ),
+            filled: true,
+            fillColor: p.isDark ? AppColors.surfaceElevatedDark : p.surface,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            enabledBorder: border(p.border, 1.2),
+            focusedBorder: border(p.accent, 1.8),
+            errorBorder: border(AppColors.error, 1.2),
+            focusedErrorBorder: border(AppColors.error, 1.8),
+          ),
+        ),
+        if (hasText && _passwordController.text.length < 6)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              'Password must be at least 6 characters.',
+              style: AppTypography.small(color: AppColors.errorText),
+            ),
+          ),
       ],
     );
   }

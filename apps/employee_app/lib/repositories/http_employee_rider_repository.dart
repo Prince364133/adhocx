@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:http/http.dart' as http;
 import '../services/employee_api_client.dart';
 
 class HttpEmployeeRiderRepository {
@@ -61,6 +62,12 @@ class HttpEmployeeRiderRepository {
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
+  /// Fetches all registered pickup/drop locations for the authenticated employee
+  Future<Map<String, dynamic>> getEmployeeLocations() async {
+    final res = await _client.get('/corporate/me/locations');
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
   /// Updates commuter profile details and default pickup location
   Future<Map<String, dynamic>> updateProfile({
     String? fullName,
@@ -78,6 +85,113 @@ class HttpEmployeeRiderRepository {
     if (latitude != null) body['latitude'] = latitude;
     if (longitude != null) body['longitude'] = longitude;
     final res = await _client.patch('/corporate/me', body: body);
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Submits an address-change request for manager approval.
+  /// The registered address is only updated after a manager approves it.
+  Future<Map<String, dynamic>> submitAddressRequest({
+    required String addressText,
+    String? landmark,
+    double? latitude,
+    double? longitude,
+    String? reason,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/address-requests',
+      body: {
+        'addressText': addressText,
+        if (landmark != null && landmark.trim().isNotEmpty)
+          'landmark': landmark.trim(),
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        if (reason != null && reason.trim().isNotEmpty)
+          'reason': reason.trim(),
+      },
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Lists the authenticated employee's address-change request history
+  Future<List<dynamic>> getAddressRequests() async {
+    final res = await _client.get('/corporate/me/address-requests');
+    final data = res['data'] ?? res;
+    if (data is List) return data;
+    if (data is Map && data['items'] is List) {
+      return data['items'] as List<dynamic>;
+    }
+    return [];
+  }
+
+  /// Lists the authenticated employee's personal emergency contacts
+  Future<List<dynamic>> getEmergencyContacts() async {
+    final res = await _client.get('/corporate/me/emergency-contacts');
+    final data = res['data'] ?? res;
+    if (data is List) return data;
+    if (data is Map && data['items'] is List) {
+      return data['items'] as List<dynamic>;
+    }
+    return [];
+  }
+
+  /// Adds a personal emergency contact for the authenticated employee
+  Future<Map<String, dynamic>> createEmergencyContact({
+    required String name,
+    required String phone,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/emergency-contacts',
+      body: {'name': name.trim(), 'phone': phone.trim()},
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Updates one of the authenticated employee's emergency contacts
+  Future<Map<String, dynamic>> updateEmergencyContact(
+    String contactId, {
+    String? name,
+    String? phone,
+  }) async {
+    final body = <String, dynamic>{};
+    if (name != null) body['name'] = name.trim();
+    if (phone != null) body['phone'] = phone.trim();
+    final res = await _client.patch(
+      '/corporate/me/emergency-contacts/$contactId',
+      body: body,
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Deletes one of the authenticated employee's emergency contacts
+  Future<void> deleteEmergencyContact(String contactId) async {
+    await _client.delete('/corporate/me/emergency-contacts/$contactId');
+  }
+
+  /// Lists active organization safety contacts for the caller's tenant
+  Future<List<dynamic>> getSafetyContacts() async {
+    final res = await _client.get('/corporate/me/safety-contacts');
+    final data = res['data'] ?? res;
+    if (data is List) return data;
+    if (data is Map && data['items'] is List) {
+      return data['items'] as List<dynamic>;
+    }
+    return [];
+  }
+
+  /// Fetches the authenticated employee's monthly no-show status and history
+  Future<Map<String, dynamic>> getNoShowStatus() async {
+    final res = await _client.get('/corporate/me/no-shows');
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Submits a manager reactivation request while transportation is blocked
+  Future<Map<String, dynamic>> submitNoShowReactivation({
+    required String reason,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/no-show-reactivation',
+      body: {'reason': reason.trim()},
+    );
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
@@ -181,21 +295,40 @@ class HttpEmployeeRiderRepository {
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
-  /// Submits commuter support ticket
+  /// Submits commuter support ticket.
+  ///
+  /// Without [attachments] this posts JSON to `/corporate/me/tickets` (unchanged
+  /// legacy behaviour). With attachments it posts multipart to
+  /// `/corporate/support/tickets` — the endpoint that accepts the `attachments`
+  /// file parts, stores them, and links them to the created ticket.
   Future<Map<String, dynamic>> createTicket({
     required String category,
     required String subject,
     required String description,
     String priority = 'MEDIUM',
+    List<http.MultipartFile> attachments = const [],
   }) async {
-    final res = await _client.post(
-      '/corporate/me/tickets',
-      body: {
+    if (attachments.isEmpty) {
+      final res = await _client.post(
+        '/corporate/me/tickets',
+        body: {
+          'category': category,
+          'subject': subject,
+          'description': description,
+          'priority': priority,
+        },
+      );
+      return (res['data'] ?? res) as Map<String, dynamic>;
+    }
+    final res = await _client.postMultipart(
+      '/corporate/support/tickets',
+      fields: {
         'category': category,
         'subject': subject,
         'description': description,
         'priority': priority,
       },
+      files: attachments,
     );
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
@@ -222,6 +355,12 @@ class HttpEmployeeRiderRepository {
   /// Marks all in-app notifications as read on the backend in a single request
   Future<void> markAllNotificationsRead() async {
     await _client.markAllNotificationsRead();
+  }
+
+  /// Fetches the current user's notification preferences from the backend
+  Future<Map<String, dynamic>> getNotificationPreferences() async {
+    final res = await _client.get('/notifications/preferences');
+    return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
   /// Persists notification channel preferences on the backend

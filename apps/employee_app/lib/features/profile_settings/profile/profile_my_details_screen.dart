@@ -235,6 +235,11 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
                               'Support',
                               AppRoutes.safetyReportIncident
                             ),
+                            (
+                              Icons.lock_outline_rounded,
+                              'Change Password',
+                              AppRoutes.changePassword
+                            ),
                           ]) ...[
                             EmployeeNavTile(
                               icon: icon,

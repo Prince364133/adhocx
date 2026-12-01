@@ -172,7 +172,7 @@ describe('SMS OTP Dispatch & Verification Flow (MSG91 mocked)', () => {
       expect(cachedOtp).toHaveLength(6);
 
       // 3. Verify OTP using countryCode + phone
-      const verifyRes = await authService.verifyOtp({
+      const verifyRes: any = await authService.verifyOtp({
         requestId: requestRes.requestId,
         countryCode: '+91',
         phone: '9876543210',

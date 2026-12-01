@@ -8,6 +8,7 @@ import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
+import 'incident_attachments.dart';
 
 /// Shared scaffold for incident / complaint / lost-property forms,
 /// wired directly to POST /corporate/me/tickets.
@@ -19,7 +20,6 @@ class IncidentFormScreen extends StatefulWidget {
   final String descriptionLabel;
   final String descriptionHint;
   final String mediaLabel;
-  final List<IconData> mediaIcons;
   final String submitLabel;
   final String submittedMessage;
   final String ticketCategory;
@@ -35,13 +35,16 @@ class IncidentFormScreen extends StatefulWidget {
     required this.descriptionLabel,
     required this.descriptionHint,
     this.mediaLabel = 'Add Photos / Video (Optional)',
-    this.mediaIcons = const [Icons.image_outlined],
     required this.submitLabel,
     required this.submittedMessage,
     this.ticketCategory = 'GENERAL_SUPPORT',
     this.ticketSubject,
     this.ticketPriority = 'MEDIUM',
+    this.attachmentPicker,
   });
+
+  /// Injectable for tests; defaults to the platform image picker.
+  final Future<AttachmentPickResult> Function()? attachmentPicker;
 
   @override
   State<IncidentFormScreen> createState() => _IncidentFormScreenState();
@@ -50,7 +53,10 @@ class IncidentFormScreen extends StatefulWidget {
 class _IncidentFormScreenState extends State<IncidentFormScreen> {
   static const _maxLength = 200;
   final TextEditingController _description = TextEditingController();
+  final List<TicketAttachment> _attachments = [];
   bool _submitting = false;
+  bool _picking = false;
+  String? _attachmentError;
 
   @override
   void initState() {
@@ -62,6 +68,47 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
   void dispose() {
     _description.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAttachments() async {
+    if (_picking || _submitting) return;
+    final remaining = kMaxTicketAttachments - _attachments.length;
+    if (remaining <= 0) {
+      setState(() => _attachmentError =
+          'You can attach up to $kMaxTicketAttachments photos.');
+      return;
+    }
+    setState(() {
+      _picking = true;
+      _attachmentError = null;
+    });
+    try {
+      final picker = widget.attachmentPicker ?? pickTicketImages;
+      final result = await picker();
+      if (!mounted) return;
+      final room = kMaxTicketAttachments - _attachments.length;
+      final accepted = result.attachments.take(room).toList();
+      setState(() {
+        _attachments.addAll(accepted);
+        _attachmentError = result.error ??
+            (result.attachments.length > accepted.length
+                ? 'Only $kMaxTicketAttachments photos can be attached.'
+                : null);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _attachmentError =
+          'Could not open photo picker: ${e.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  void _removeAttachment(int index) {
+    setState(() {
+      _attachments.removeAt(index);
+      _attachmentError = null;
+    });
   }
 
   Future<void> _submit() async {
@@ -77,6 +124,9 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
           subject: widget.ticketSubject ?? widget.title,
           description: desc,
           priority: widget.ticketPriority,
+          attachments: _attachments
+              .map((a) => a.toMultipartFile())
+              .toList(growable: false),
         );
         await data.loadTickets(force: true);
       }
@@ -157,14 +207,12 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
               ),
               const SizedBox(height: AppSpacing.lg),
               FormFieldLabel(widget.mediaLabel),
-              Row(
-                children: [
-                  for (final icon in widget.mediaIcons) ...[
-                    _MediaTile(icon: icon),
-                    const SizedBox(width: AppSpacing.sm + 2),
-                  ],
-                  const _MediaTile(icon: Icons.add_rounded, isAdd: true),
-                ],
+              IncidentAttachmentsBar(
+                attachments: _attachments,
+                picking: _picking,
+                error: _attachmentError,
+                onAdd: _pickAttachments,
+                onRemove: _removeAttachment,
               ),
               const SizedBox(height: AppSpacing.xxxl),
               EmployeePrimaryButton(
@@ -291,27 +339,4 @@ class FormValueBox extends StatelessWidget {
   }
 }
 
-class _MediaTile extends StatelessWidget {
-  final IconData icon;
-  final bool isAdd;
 
-  const _MediaTile({required this.icon, this.isAdd = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = EmployeePalette.of(context);
-    return Tooltip(
-      message: 'Attachments coming soon',
-      child: Container(
-        width: 60,
-        height: 60,
-        decoration: BoxDecoration(
-          color: isAdd ? p.surface : p.surfaceElevated,
-          borderRadius: AppRadius.borderXl,
-          border: Border.all(color: isAdd ? p.borderSubtle : p.border),
-        ),
-        child: Icon(icon, color: p.textMuted, size: isAdd ? 28 : 24),
-      ),
-    );
-  }
-}

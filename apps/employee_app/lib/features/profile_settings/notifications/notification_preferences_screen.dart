@@ -33,23 +33,56 @@ class _NotificationPreferencesScreenState
   }
 
   Future<void> _loadPreferences() async {
+    // Local cache is the baseline; backend values override only the fields the
+    // server actually returns, so absent/null fields keep the local preference.
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
       setState(() {
         _tripUpdates =
-            prefs.getBool(NotificationPreferencesScreen.keyTripUpdates) ?? true;
+            prefs.getBool(NotificationPreferencesScreen.keyTripUpdates) ??
+                true;
         _scheduleChanges =
             prefs.getBool(NotificationPreferencesScreen.keyScheduleChanges) ??
                 true;
         _supportComplaints =
-            prefs.getBool(NotificationPreferencesScreen.keySupportComplaints) ??
+            prefs.getBool(
+                    NotificationPreferencesScreen.keySupportComplaints) ??
                 true;
         _promotional =
             prefs.getBool(NotificationPreferencesScreen.keyPromotional) ??
                 false;
       });
     } catch (_) {}
+
+    try {
+      final data = maybeEmployeeData(context);
+      if (data == null) return;
+      final remote = await data.repository.getNotificationPreferences();
+      if (!mounted) return;
+      setState(() {
+        void adopt(String key, void Function(bool value) apply) {
+          final value = remote[key];
+          if (value is bool) apply(value);
+        }
+
+        adopt('tripUpdates', (v) => _tripUpdates = v);
+        adopt('scheduleChanges', (v) => _scheduleChanges = v);
+        adopt('supportComplaints', (v) => _supportComplaints = v);
+        adopt('promotional', (v) => _promotional = v);
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(NotificationPreferencesScreen.keyTripUpdates,
+          _tripUpdates);
+      await prefs.setBool(NotificationPreferencesScreen.keyScheduleChanges,
+          _scheduleChanges);
+      await prefs.setBool(NotificationPreferencesScreen.keySupportComplaints,
+          _supportComplaints);
+      await prefs.setBool(NotificationPreferencesScreen.keyPromotional,
+          _promotional);
+    } catch (_) {
+      // Backend unreachable: the local cache above remains authoritative.
+    }
   }
 
   Future<void> _updatePreference(String key, bool value) async {

@@ -4,11 +4,18 @@ import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
 
-/// Boarding OTP Input backed by live nextTrip / tracking boardingOtp (4-digit backend default).
+/// Displays the employee's boarding OTP so it can be shared with the driver.
+///
+/// Boarding is verified authoritatively by the driver through
+/// `POST /corporate/trips/routes/:id/stops/:stopId/verify-otp` (driver/admin/ops
+/// only). This screen never compares the OTP locally — the employee cannot and
+/// must not confirm boarding. "Check Status" only navigates to the polling
+/// screen, which reflects the backend `stopStatus` (BOARDED) transition.
 class BoardingOtpInputScreen extends StatefulWidget {
   const BoardingOtpInputScreen({super.key});
 
@@ -17,20 +24,9 @@ class BoardingOtpInputScreen extends StatefulWidget {
 }
 
 class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
-  String _code = '';
-  String? _expectedOtp;
+  String? _boardingOtp;
   int? _dwellRemainingSeconds;
   bool _loading = true;
-  bool _hasError = false;
-  String? _errorMessage;
-
-  int get _otpLength {
-    final exp = _expectedOtp?.trim();
-    if (exp != null && exp.length >= 4 && exp.length <= 8) {
-      return exp.length;
-    }
-    return 4;
-  }
 
   @override
   void initState() {
@@ -47,36 +43,17 @@ class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
         next['boardingOtp']?.toString().trim();
     if (mounted) {
       setState(() {
-        _expectedOtp = (rawOtp != null && rawOtp.isNotEmpty) ? rawOtp : null;
+        _boardingOtp = (rawOtp != null && rawOtp.isNotEmpty) ? rawOtp : null;
         _dwellRemainingSeconds = tracking['dwellRemainingSeconds'] is num
             ? (tracking['dwellRemainingSeconds'] as num).toInt()
             : null;
-        _hasError = false;
-        _errorMessage = null;
         _loading = false;
       });
     }
   }
 
-  void _verify() {
-    if (_code.length != _otpLength) return;
-    final expected = _expectedOtp?.trim();
-    if (expected == null || expected.isEmpty) {
-      setState(() {
-        _hasError = true;
-        _errorMessage =
-            'No active boarding OTP is available for this trip. Tap Refresh or check with your driver.';
-      });
-      return;
-    }
-    final ok = _code == expected;
-    if (!ok) {
-      setState(() {
-        _hasError = true;
-        _errorMessage = 'Incorrect boarding OTP.';
-      });
-    }
-    context.push(ok ? AppRoutes.verifyingBoarding : AppRoutes.wrongOtp);
+  void _checkStatus() {
+    context.push(AppRoutes.verifyingBoarding);
   }
 
   String get _dwellText {
@@ -96,7 +73,7 @@ class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
       );
     }
     final p = EmployeePalette.of(context);
-    final otpLength = _otpLength;
+    final otp = _boardingOtp;
 
     return Scaffold(
       backgroundColor: p.background,
@@ -116,36 +93,52 @@ class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'Enter Boarding OTP',
+                      'Your Boarding OTP',
                       style: AppTypography.h2(color: p.textPrimary),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Enter the $otpLength-digit boarding OTP for your assigned cab.',
+                      'Show this code to your driver. Boarding is confirmed '
+                      'by the driver — you do not need to enter it.',
                       textAlign: TextAlign.center,
                       style: AppTypography.body(color: p.textSecondary),
                     ),
                     const SizedBox(height: AppSpacing.xxxl + 4),
-                    EmployeeOtpInput(
-                      key: ValueKey('boarding-otp-$otpLength'),
-                      length: otpLength,
-                      hasError: _hasError,
-                      onChanged: (value) => setState(() {
-                        _code = value;
-                        if (_hasError) {
-                          _hasError = false;
-                          _errorMessage = null;
-                        }
-                      }),
-                      onCompleted: (value) {
-                        _code = value;
-                        _verify();
-                      },
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.pageHorizontal,
+                          vertical: AppSpacing.md + 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.accentTint,
+                          borderRadius: AppRadius.borderXxl,
+                          border: Border.all(
+                            color: p.accent.withAlpha(77),
+                          ),
+                        ),
+                        child: Semantics(
+                          label: otp != null
+                              ? 'Boarding code ${otp.split('').join(' ')}'
+                              : 'Boarding code unavailable',
+                          excludeSemantics: true,
+                          child: Text(
+                            otp ?? '------',
+                            style: AppTypography.display(
+                              color: otp != null ? p.accent : p.textMuted,
+                              fontSize: 32,
+                              fontWeight: FontWeight.w900,
+                              overflow: null,
+                            ).copyWith(letterSpacing: 8),
+                          ),
+                        ),
+                      ),
                     ),
-                    if (_errorMessage != null) ...[
+                    if (otp == null) ...[
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        _errorMessage!,
+                        'No active boarding OTP is available for this trip '
+                        'yet. It appears once your cab arrives at your stop.',
                         textAlign: TextAlign.center,
                         style: AppTypography.small(
                           color: AppColors.error,
@@ -185,7 +178,7 @@ class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  _expectedOtp != null
+                                  _boardingOtp != null
                                       ? 'Refreshed active boarding OTP.'
                                       : 'No active boarding OTP returned yet.',
                                 ),
@@ -214,8 +207,9 @@ class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
                 AppSpacing.lg,
               ),
               child: EmployeePrimaryButton(
-                label: 'Verify Boarding',
-                onPressed: _code.length == otpLength ? _verify : null,
+                label: 'Check Boarding Status',
+                icon: Icons.sync_rounded,
+                onPressed: _checkStatus,
               ),
             ),
           ],

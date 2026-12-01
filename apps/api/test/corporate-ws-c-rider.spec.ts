@@ -267,6 +267,7 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       const res = await riderService.getRiderSchedule('user-priya-1');
 
       expect(res.totalRides).toBe(2);
+      // Schedule includes both future (~48h, unlocked) and near (~2h, locked) rides.
       const futureItem = res.schedule.find((s) => s.requestId === 'req-future-1')!;
       const lockedItem = res.schedule.find((s) => s.requestId === 'req-locked-1')!;
       expect(futureItem).toBeDefined();
@@ -475,11 +476,13 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
 
       expect(mockDb.corporateNoShowReactivationRequest.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: {
+          data: expect.objectContaining({
+            tenantId: mockTenant.id,
+            monthKey: expect.stringMatching(/^\d{4}-\d{2}$/),
             employeeId: 'emp-priya-1',
             pendingEmployeeId: 'emp-priya-1',
             explanation: 'I missed the pickup due to an emergency.',
-          },
+          }),
         }),
       );
       expect(result.status).toBe('PENDING');

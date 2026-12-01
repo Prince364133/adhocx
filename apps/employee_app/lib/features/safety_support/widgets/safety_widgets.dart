@@ -1,12 +1,10 @@
 import 'package:url_launcher/url_launcher.dart';
 
-/// Standard national & 24/7 corporate safety helplines.
-const List<Map<String, String>> kDefaultEmergencyContacts = [
-  {
-    'name': '24/7 Transport Safety Desk',
-    'phone': '1800-419-7000',
-    'type': 'company',
-  },
+/// National emergency fallback numbers (statutory, not company-configured).
+/// Organization safety contacts are fetched from the backend via
+/// [EmployeeDataProvider.safetyContacts]; company-specific numbers must never
+/// be hardcoded here.
+const List<Map<String, String>> kNationalEmergencyContacts = [
   {
     'name': 'National Emergency Response',
     'phone': '112',

@@ -15,6 +15,7 @@ import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service'
 import { ITravelTimeMatrixPort, TRAVEL_TIME_MATRIX_PORT } from './travel-time-matrix.port';
 import { HaversineTravelTimeMatrix } from './haversine-travel-time-matrix';
 import { CorporateRoutePlanner, PlannerPassenger, PlanResult } from './corporate-route-planner';
+import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 
 @Injectable()
 export class RouteSolverService {
@@ -35,6 +36,7 @@ export class RouteSolverService {
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
     @Optional() @Inject(TRAVEL_TIME_MATRIX_PORT) travelTimeMatrix?: ITravelTimeMatrixPort,
+    @Optional() private readonly noShowService?: CorporateNoShowService,
   ) {
     this.planner = new CorporateRoutePlanner(travelTimeMatrix ?? new HaversineTravelTimeMatrix());
   }
@@ -153,6 +155,47 @@ export class RouteSolverService {
         vehicleCategoryCounts: {},
         passengersAssigned: 0,
         unassignedRequests: 0,
+        blockedRequests: 0,
+        blockedEmployeeIds: [],
+        averagePassengersPerRoute: 0,
+        estimatedTotalDistanceMeters: 0,
+        routes: [],
+      };
+    }
+
+    // Monthly no-show policy: employees blocked by the no-show limit must not
+    // receive trip assignments. Their requests stay APPROVED/unrouted so ops
+    // can see and handle them; they are reported via blockedRequests.
+    const blockedEmployeeIds = this.noShowService
+      ? await this.noShowService.getBlockedEmployeeIds(
+          tenantId,
+          requests.map((r: any) => r.employeeId),
+        )
+      : new Set<string>();
+    const allocatableRequests = requests.filter(
+      (r: any) => !blockedEmployeeIds.has(r.employeeId),
+    );
+    const blockedRequests = requests.length - allocatableRequests.length;
+    if (blockedRequests > 0) {
+      this.logger.warn(
+        `Skipping ${blockedRequests} transport request(s) for employees blocked by the monthly no-show limit`,
+      );
+    }
+
+    if (allocatableRequests.length === 0) {
+      return {
+        tenantId,
+        officeId,
+        shiftDate,
+        shiftTime,
+        direction,
+        totalRequestsEvaluated: requests.length,
+        routesCreated: 0,
+        vehicleCategoryCounts: {},
+        passengersAssigned: 0,
+        unassignedRequests: 0,
+        blockedRequests,
+        blockedEmployeeIds: [...blockedEmployeeIds],
         averagePassengersPerRoute: 0,
         estimatedTotalDistanceMeters: 0,
         routes: [],
@@ -160,7 +203,7 @@ export class RouteSolverService {
     }
 
     this.logger.log(
-      `Optimizing routes for ${requests.length} requests (Shift: ${shiftDate} ${shiftTime} ${direction}, Cap: ${maxCapacity})`,
+      `Optimizing routes for ${allocatableRequests.length} requests (Shift: ${shiftDate} ${shiftTime} ${direction}, Cap: ${maxCapacity})`,
     );
 
     const officeLat = Number(office.latitude);
@@ -168,7 +211,7 @@ export class RouteSolverService {
 
     // Sweep clustering + exact/2-opt sequencing + local search on road travel times
     const { routes: plannedRoutes, plan } = await this.planRoutes(
-      requests,
+      allocatableRequests,
       direction,
       officeLat,
       officeLng,
@@ -285,7 +328,9 @@ export class RouteSolverService {
         return counts;
       }, {}),
       passengersAssigned: assignedPassengers,
-      unassignedRequests: requests.length - assignedPassengers,
+      unassignedRequests: allocatableRequests.length - assignedPassengers,
+      blockedRequests,
+      blockedEmployeeIds: [...blockedEmployeeIds],
       averagePassengersPerRoute:
         createdRoutesSummary.length > 0
           ? Number((assignedPassengers / createdRoutesSummary.length).toFixed(2))

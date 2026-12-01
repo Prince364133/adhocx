@@ -55,6 +55,8 @@ export interface RescheduleRequestDto {
   newShiftTime?: string; // HH:mm
   newShiftDate?: string; // YYYY-MM-DD (reschedule to another day; defaults to the current day)
   action: 'CANCEL' | 'RESCHEDULE';
+  /** Optional free-text reason supplied by the employee; persisted on the request. */
+  reason?: string;
 }
 
 export interface AdminRescheduleRequestDto {

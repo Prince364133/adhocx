@@ -81,6 +81,7 @@ describe('Corporate Mobile Bridge & Driver/Employee Flow Verification', () => {
       {
         id: 'stop-p1',
         routeId: 'route-test-corp-1',
+        transportRequestId: 'req-shift-1',
         stopSequence: 1,
         status: 'PENDING',
         plannedEta: new Date('2026-11-10T00:30:00.000Z'),
@@ -170,10 +171,15 @@ describe('Corporate Mobile Bridge & Driver/Employee Flow Verification', () => {
           return null;
         }),
         findMany: jest.fn(async ({ where }: any) => {
-          if (where.employeeId === dummyEmployee.id) {
-            return [{ ...dummyRoute.stops[0], route: dummyRoute, employee: dummyEmployee }];
+          if (where.employeeId !== dummyEmployee.id) return [];
+          const stop = { ...dummyRoute.stops[0], route: dummyRoute, employee: dummyEmployee };
+          // Honour the transportRequestId filter used by the rider schedule query.
+          if ('transportRequestId' in where) {
+            const want = where.transportRequestId ?? null;
+            const has = stop.transportRequestId ?? null;
+            if (want !== has) return [];
           }
-          return [];
+          return [stop];
         }),
         update: jest.fn(async ({ data }: any) => {
           return { ...dummyRoute.stops[0], ...data };
@@ -194,6 +200,7 @@ describe('Corporate Mobile Bridge & Driver/Employee Flow Verification', () => {
             dropoffLng: 78.3808,
           },
         ]),
+        update: jest.fn(async ({ data }: any) => ({ id: 'req-shift-1', ...data })),
       },
     };
 

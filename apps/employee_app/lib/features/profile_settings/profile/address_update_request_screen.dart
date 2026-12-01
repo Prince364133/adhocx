@@ -50,6 +50,7 @@ class _AddressUpdateRequestScreenState
   }
 
   bool _initialized = false;
+  bool _submitting = false;
 
   @override
   void didChangeDependencies() {
@@ -111,8 +112,11 @@ class _AddressUpdateRequestScreenState
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _requesting = true);
+    if (_submitting || _requesting || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _requesting = true;
+      _submitting = true;
+    });
     try {
       await context.read<HttpEmployeeRiderRepository>().requestAddressChange(
             requestedAddress: _proposedAddress.fullAddress,
@@ -128,7 +132,12 @@ class _AddressUpdateRequestScreenState
         );
       }
     } finally {
-      if (mounted) setState(() => _requesting = false);
+      if (mounted) {
+        setState(() {
+          _requesting = false;
+          _submitting = false;
+        });
+      }
     }
   }
 
@@ -305,9 +314,11 @@ class _AddressUpdateRequestScreenState
                     ),
                   ),
                 EmployeePrimaryButton(
-                  label: 'Submit Request',
+                  label: (_submitting || _requesting)
+                      ? 'Submitting…'
+                      : 'Submit Request',
                   icon: Icons.send_rounded,
-                  onPressed: hasPending || _loadingSummary || _requesting
+                  onPressed: hasPending || _loadingSummary || _requesting || _submitting
                       ? null
                       : _submit,
                 ),

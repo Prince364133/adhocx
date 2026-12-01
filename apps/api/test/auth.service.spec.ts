@@ -9,6 +9,17 @@ import { UserRole } from '@adhocx/contracts';
 
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 
+// Google OAuth now requires a verified idToken; mock the verifier so unit tests
+// can supply the payload the token would have carried.
+let mockGooglePayload: any = null;
+jest.mock('google-auth-library', () => ({
+  OAuth2Client: jest.fn().mockImplementation(() => ({
+    verifyIdToken: jest.fn().mockImplementation(async () => ({
+      getPayload: () => mockGooglePayload,
+    })),
+  })),
+}));
+
 describe('AuthService Unit Tests', () => {
   let service: AuthService;
   let db: any;
@@ -38,6 +49,11 @@ describe('AuthService Unit Tests', () => {
     jwt = {
       signAsync: jest.fn().mockResolvedValue('test_token'),
       verifyAsync: jest.fn(),
+      // Logout blacklists the token until its JWT exp claim; emulate a token
+      // with one hour of remaining validity.
+      decode: jest
+        .fn()
+        .mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 }),
     };
 
     redis = {
@@ -73,6 +89,7 @@ describe('AuthService Unit Tests', () => {
               if (key === 'auth.jwtAccessExpiresIn') return '15m';
               if (key === 'auth.jwtRefreshSecret') return 'test_refresh_secret';
               if (key === 'auth.jwtRefreshExpiresIn') return '7d';
+              if (key === 'GOOGLE_CLIENT_ID') return 'test-google-client-id';
               return null;
             }),
           },
@@ -218,7 +235,7 @@ describe('AuthService Unit Tests', () => {
       vendor: null,
     });
 
-    const result = await service.verifyOtp({
+    const result: any = await service.verifyOtp({
       requestId: otpRes.requestId,
       phone: '+919876543210',
       otp: sentOtp,
@@ -323,8 +340,14 @@ describe('AuthService Unit Tests', () => {
       };
     });
 
+    mockGooglePayload = {
+      email: 'newuser@gmail.com',
+      email_verified: true,
+      name: 'New User',
+    };
     const res = await service.socialAuth({
       provider: 'GOOGLE',
+      idToken: 'fake-google-id-token',
       email: 'newuser@gmail.com',
       fullName: 'New User',
       role: 'VENDOR',
@@ -349,8 +372,14 @@ describe('AuthService Unit Tests', () => {
       role: UserRole.DRIVER,
     });
 
+    mockGooglePayload = {
+      email: 'driver@gmail.com',
+      email_verified: true,
+      name: 'Existing Driver',
+    };
     const res = await service.socialAuth({
       provider: 'GOOGLE',
+      idToken: 'fake-google-id-token',
       email: 'driver@gmail.com',
       role: 'VENDOR',
     });

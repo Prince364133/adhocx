@@ -11,6 +11,8 @@ export interface ReplanContext {
   cutoff?: CutoffEvaluation;
   /** RESCHEDULE only: target day (YYYY-MM-DD). Defaults to the request's current scheduled day. */
   newShiftDate?: string;
+  /** Employee/admin-supplied free-text reason; persisted on the request as modificationReason. */
+  reason?: string;
 }
 
 export interface RouteRemovalOutcome {

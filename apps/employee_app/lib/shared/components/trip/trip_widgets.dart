@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
+import 'package:adhocx_employee/shared/maps/map_env.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
@@ -62,13 +66,87 @@ Future<Map<String, dynamic>> loadLiveLatestTrip(BuildContext context) async {
   return const {};
 }
 
+/// Builds real map markers from a [loadLiveTripSnapshot] result.
+///
+/// Uses only coordinates actually returned by the APIs:
+/// - pickup: `nextTrip.pickupLocation {latitude, longitude}`
+/// - driver: `tracking.driverLocation {latitude, longitude}`
+///
+/// The drop/office destination is not part of the next-trip or tracking
+/// payloads, so no drop marker is invented. Points with missing or invalid
+/// coordinates are skipped.
+List<EmployeeMapMarkerSpec> liveTripMapMarkers(
+  Map<String, dynamic> snapshot,
+) {
+  final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+  final tracking =
+      (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
+
+  bool valid(num? lat, num? lng) =>
+      lat != null &&
+      lng != null &&
+      lat.isFinite &&
+      lng.isFinite &&
+      lat.abs() <= 90 &&
+      lng.abs() <= 180 &&
+      !(lat == 0 && lng == 0);
+
+  final markers = <EmployeeMapMarkerSpec>[];
+
+  final pickup = next['pickupLocation'];
+  if (pickup is Map) {
+    final lat = pickup['latitude'];
+    final lng = pickup['longitude'];
+    if (valid(lat is num ? lat : null, lng is num ? lng : null)) {
+      markers.add(
+        EmployeeMapMarkerSpec(
+          id: 'pickup',
+          latitude: (lat as num).toDouble(),
+          longitude: (lng as num).toDouble(),
+          title: 'Pickup',
+          snippet: pickup['addressText']?.toString(),
+          kind: EmployeeMapMarkerKind.pickup,
+        ),
+      );
+    }
+  }
+
+  final driverLocation = tracking['driverLocation'];
+  if (driverLocation is Map) {
+    final lat = driverLocation['latitude'];
+    final lng = driverLocation['longitude'];
+    if (valid(lat is num ? lat : null, lng is num ? lng : null)) {
+      markers.add(
+        EmployeeMapMarkerSpec(
+          id: 'driver',
+          latitude: (lat as num).toDouble(),
+          longitude: (lng as num).toDouble(),
+          title: 'Driver',
+          kind: EmployeeMapMarkerKind.driver,
+        ),
+      );
+    }
+  }
+
+  return markers;
+}
+
 /// Loads live trip data once and shows the shared loading screen meanwhile.
+/// When [refreshInterval] is set (live tracking screens), the snapshot is
+/// reloaded on that cadence so map markers and ETA reflect new telemetry.
+/// Disabled under `flutter test` where periodic timers cannot settle.
 class TripDataBuilder extends StatefulWidget {
   final Future<Map<String, dynamic>?> Function() load;
   final Widget Function(BuildContext context, Map<String, dynamic> data)
       builder;
+  final Duration? refreshInterval;
 
-  const TripDataBuilder({super.key, required this.load, required this.builder});
+  const TripDataBuilder({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.refreshInterval,
+  });
 
   @override
   State<TripDataBuilder> createState() => _TripDataBuilderState();
@@ -76,15 +154,27 @@ class TripDataBuilder extends StatefulWidget {
 
 class _TripDataBuilderState extends State<TripDataBuilder> {
   late Future<Map<String, dynamic>?> _future;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _future = widget.load();
+    final interval = widget.refreshInterval;
+    if (interval != null && !isFlutterTestEnv) {
+      _refreshTimer = Timer.periodic(interval, (_) => _reload());
+    }
   }
 
   void _reload() {
+    if (!mounted) return;
     setState(() => _future = widget.load());
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   @override

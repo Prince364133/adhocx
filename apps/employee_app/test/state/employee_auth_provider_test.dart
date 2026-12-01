@@ -87,6 +87,25 @@ class _FakeEmployeeAuthRepository implements EmployeeAuthRepository {
   }
 
   @override
+  Future<void> requestPasswordResetOtp(String mobileNumber) =>
+      sendOtp(mobileNumber);
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String mobileNumber,
+    required String otp,
+  }) async {}
+
+  @override
+  Future<void> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) async {
+    _password = newPassword;
+  }
+
+  @override
   Future<EmployeeUser?> getCurrentUser() async => null;
 
   @override
