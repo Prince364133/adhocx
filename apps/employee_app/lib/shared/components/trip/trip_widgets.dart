@@ -34,7 +34,8 @@ Future<Map<String, dynamic>> loadLiveTripSnapshot(
       await data.loadNextTrip(force: force) ?? const <String, dynamic>{};
   Map<String, dynamic>? tracking;
   if (nextTrip['hasActiveTrip'] == true) {
-    final id = nextTrip['stopId']?.toString() ?? nextTrip['routeId']?.toString();
+    final id =
+        nextTrip['stopId']?.toString() ?? nextTrip['routeId']?.toString();
     if (id != null && id.isNotEmpty) {
       tracking = await data.loadTracking(tripOrStopId: id, force: force);
     }
@@ -79,8 +80,7 @@ List<EmployeeMapMarkerSpec> liveTripMapMarkers(
   Map<String, dynamic> snapshot,
 ) {
   final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
-  final tracking =
-      (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
+  final tracking = (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
 
   bool valid(num? lat, num? lng) =>
       lat != null &&
@@ -198,8 +198,7 @@ class _TripDataBuilderState extends State<TripDataBuilder> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.cloud_off_rounded,
-                        size: 40, color: p.textMuted),
+                    Icon(Icons.cloud_off_rounded, size: 40, color: p.textMuted),
                     const SizedBox(height: AppSpacing.md),
                     Text(
                       'Unable to load trip information',
@@ -325,7 +324,7 @@ class TripHeadline extends StatelessWidget {
 /// call button (opens the contact-driver sheet).
 class TripDriverRow extends StatelessWidget {
   final String name;
-  final String rating;
+  final String? rating;
   final String? vehicleNumber;
   final double avatarRadius;
 
@@ -364,39 +363,48 @@ class TripDriverRow extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    const Icon(Icons.star_rounded,
-                        color: AppColors.starAmber, size: 16),
-                    const SizedBox(width: AppSpacing.xs),
-                    Flexible(
-                      child: Text(
-                        rating,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption(
-                          color: p.textSecondary,
-                          fontWeight: FontWeight.w600,
+                if ((rating?.isNotEmpty ?? false) ||
+                    (vehicleNumber?.isNotEmpty ?? false)) ...[
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      if (rating?.isNotEmpty ?? false) ...[
+                        const Icon(
+                          Icons.star_rounded,
+                          color: AppColors.starAmber,
+                          size: 16,
                         ),
-                      ),
-                    ),
-                    if (vehicleNumber != null) ...[
-                      const SizedBox(width: AppSpacing.md),
-                      Flexible(
-                        child: Text(
-                          vehicleNumber!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption(
-                            color: p.accent,
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            rating!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(
+                              color: p.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
+                      if ((rating?.isNotEmpty ?? false) &&
+                          (vehicleNumber?.isNotEmpty ?? false))
+                        const SizedBox(width: AppSpacing.md),
+                      if (vehicleNumber?.isNotEmpty ?? false)
+                        Flexible(
+                          child: Text(
+                            vehicleNumber!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(
+                              color: p.accent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                     ],
-                  ],
-                ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -454,25 +462,33 @@ class TripVehicleCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  model,
-                  style: AppTypography.h4(
-                    color: p.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                if (model.isNotEmpty)
+                  Text(
+                    model,
+                    style: AppTypography.h4(
+                      color: p.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  plate,
-                  style: AppTypography.small(
-                    color: p.accent,
-                    fontWeight: FontWeight.w700,
+                if (plate.isNotEmpty) ...[
+                  if (model.isNotEmpty) const SizedBox(height: 2),
+                  Text(
+                    plate,
+                    style: AppTypography.small(
+                      color: p.accent,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(details,
-                    style: AppTypography.caption(color: p.textSecondary)),
+                ],
+                if (details.isNotEmpty) ...[
+                  if (model.isNotEmpty || plate.isNotEmpty)
+                    const SizedBox(height: 2),
+                  Text(
+                    details,
+                    style: AppTypography.caption(color: p.textSecondary),
+                  ),
+                ],
               ],
             ),
           ),

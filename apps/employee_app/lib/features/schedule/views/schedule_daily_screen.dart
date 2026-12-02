@@ -47,9 +47,8 @@ class _ScheduleDailyScreenState extends State<ScheduleDailyScreen> {
     final iso = EmployeeDataProvider.formatIsoDate(_selectedDate);
     if (mounted) {
       setState(() {
-        _dayItems = data!.scheduleItems
-            .where((item) => item['date'] == iso)
-            .toList();
+        _dayItems =
+            data!.scheduleItems.where((item) => item['date'] == iso).toList();
         _loading = false;
       });
     }
@@ -122,20 +121,37 @@ class _ScheduleDailyScreenState extends State<ScheduleDailyScreen> {
               child: Builder(
                 builder: (_) {
                   final item = _dayItems[i];
-                  final dir = (item['direction'] ?? '').toString().toUpperCase();
+                  final dir =
+                      (item['direction'] ?? '').toString().toUpperCase();
                   final isDrop = dir == 'LOGOUT' || dir == 'DROP';
+                  final isPickup = dir == 'LOGIN' || dir == 'PICKUP';
                   final time = EmployeeDataProvider.formatDisplayTime(
                     item['pickupTime']?.toString() ??
                         item['shiftTime']?.toString(),
                   );
-                  final pickup = item['pickupAddress']?.toString() ?? 'Pickup';
-                  final office = item['officeAddress']?.toString() ?? 'Office';
+                  final pickup = item['pickupAddress']?.toString() ?? '';
+                  final office = item['officeAddress']?.toString() ?? '';
+                  final route = isDrop
+                      ? [office, pickup]
+                          .where((point) => point.isNotEmpty)
+                          .join(' → ')
+                      : isPickup
+                          ? [pickup, office]
+                              .where((point) => point.isNotEmpty)
+                              .join(' → ')
+                          : [pickup, office]
+                              .where((point) => point.isNotEmpty)
+                              .join(' • ');
                   return shiftCard(
                     ScheduleLegRow(
                       isDrop: isDrop,
-                      label: isDrop ? 'Logout (Drop)' : 'Login (Pickup)',
-                      time: time.isNotEmpty ? time : 'Scheduled',
-                      route: isDrop ? '$office → $pickup' : '$pickup → $office',
+                      label: isDrop
+                          ? 'Logout (Drop)'
+                          : isPickup
+                              ? 'Login (Pickup)'
+                              : 'Trip',
+                      time: time,
+                      route: route,
                     ),
                     () => context.push(
                       isDrop

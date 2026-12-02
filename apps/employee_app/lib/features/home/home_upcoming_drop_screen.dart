@@ -8,11 +8,7 @@ class HomeUpcomingDropScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const HomeUpcomingTripView(
-      tripKey: 'upcoming_drop',
-      isDrop: true,
       greeting: 'Good Afternoon,',
-      fallbackTitle: 'Office Drop (Logout)',
-      fallbackTime: '6:30 PM',
     );
   }
 }

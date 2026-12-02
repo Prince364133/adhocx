@@ -27,7 +27,7 @@ class _TripFeedbackFormScreenState extends State<TripFeedbackFormScreen> {
     'Other',
   ];
 
-  int _rating = 5;
+  int _rating = 0;
   bool _submitting = false;
   final Set<String> _selectedTags = {};
   final TextEditingController _feedback = TextEditingController();
@@ -57,22 +57,26 @@ class _TripFeedbackFormScreenState extends State<TripFeedbackFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting || _rating == 0) return;
     setState(() => _submitting = true);
-    final data = maybeEmployeeData(context);
-    final stopId = await _resolveStopId();
-    final comment = _feedback.text.trim();
 
     try {
-      if (data != null && stopId != null && stopId.isNotEmpty) {
-        await data.repository.submitFeedback(
-          stopId,
-          rating: _rating,
-          feltSafe: _rating >= 3,
-          tags: _selectedTags.toList(),
-          comment: comment.isNotEmpty ? comment : null,
-        );
+      final data = maybeEmployeeData(context);
+      if (data == null) {
+        throw StateError('Trip data is unavailable. Please try again later.');
       }
+      final stopId = await _resolveStopId();
+      if (stopId == null || stopId.isEmpty) {
+        throw StateError('No trip is available to receive this feedback.');
+      }
+      final comment = _feedback.text.trim();
+      await data.repository.submitFeedback(
+        stopId,
+        rating: _rating,
+        feltSafe: _rating >= 3,
+        tags: _selectedTags.toList(),
+        comment: comment.isNotEmpty ? comment : null,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -133,7 +137,9 @@ class _TripFeedbackFormScreenState extends State<TripFeedbackFormScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'How was your last trip?',
+                _rating == 0
+                    ? 'Select a rating for your last trip'
+                    : 'How was your last trip?',
                 textAlign: TextAlign.center,
                 style: AppTypography.h4(
                   color: p.textPrimary,
@@ -200,7 +206,7 @@ class _TripFeedbackFormScreenState extends State<TripFeedbackFormScreen> {
               EmployeePrimaryButton(
                 label: 'Submit Feedback',
                 isLoading: _submitting,
-                onPressed: _submitting ? null : _submit,
+                onPressed: _submitting || _rating == 0 ? null : _submit,
               ),
             ],
           ),

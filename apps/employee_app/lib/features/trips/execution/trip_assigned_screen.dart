@@ -12,7 +12,8 @@ class TripAssignedScreen extends StatelessWidget {
     return TripDataBuilder(
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final driver = (tracking['driver'] ?? next['driver']) as Map?;
@@ -21,13 +22,13 @@ class TripAssignedScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
-        final driverRating = driver?['rating']?.toString() ?? 'Verified';
+        final driverRating = driver?['rating']?.toString();
         final model = vehicle?['model']?.toString() ??
             vehicle?['vehicleType']?.toString() ??
-            'Pending assignment';
+            '';
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString() ??
-            'Pending';
+            '';
         final detailsParts = [
           if (vehicle?['color'] != null &&
               vehicle!['color'].toString().isNotEmpty)
@@ -59,9 +60,7 @@ class TripAssignedScreen extends StatelessWidget {
             TripVehicleCard(
               model: model,
               plate: plate,
-              details: detailsParts.isNotEmpty
-                  ? detailsParts.join(' • ')
-                  : 'Corporate Cab',
+              details: detailsParts.isNotEmpty ? detailsParts.join(' • ') : '',
             ),
             const SizedBox(height: AppSpacing.xxl),
             const EmployeeStepTracker(currentStep: TripStep.assigned),
@@ -71,14 +70,12 @@ class TripAssignedScreen extends StatelessWidget {
                 TripInfoItem(
                   icon: Icons.location_on_outlined,
                   label: 'Pickup Point',
-                  value: pickupLoc?.isNotEmpty == true
-                      ? pickupLoc!
-                      : 'Not yet assigned',
+                  value: pickupLoc?.isNotEmpty == true ? pickupLoc! : '',
                 ),
                 TripInfoItem(
                   icon: Icons.access_time_rounded,
                   label: 'Pickup Time',
-                  value: pickupTime.isNotEmpty ? pickupTime : 'Pending',
+                  value: pickupTime,
                 ),
               ],
             ),

@@ -255,7 +255,8 @@ class HttpEmployeeAuthRepository
       _cachedUser = null;
       await _client.clearSession();
     } on ApiException catch (e) {
-      debugPrint('[HttpEmployeeAuthRepository] resetPassword error: ${e.message}');
+      debugPrint(
+          '[HttpEmployeeAuthRepository] resetPassword error: ${e.message}');
       throw Exception(e.message);
     } catch (e) {
       debugPrint('[HttpEmployeeAuthRepository] resetPassword error: $e');
@@ -367,11 +368,16 @@ class HttpEmployeeAuthRepository
         phone: data['phoneNumber']?.toString() ??
             fallbackUser?['phone']?.toString() ??
             '',
-        isTransportEligible: true,
+        isTransportEligible: data['isTransportEligible'] as bool? ??
+            fallbackUser?['isTransportEligible'] as bool?,
         mustChangePassword: authData['mustChangePassword'] as bool? ??
             fallbackUser?['mustChangePassword'] as bool? ??
             false,
-        createdAt: DateTime.now(),
+        createdAt: DateTime.tryParse(
+          data['createdAt']?.toString() ??
+              fallbackUser?['createdAt']?.toString() ??
+              '',
+        ),
       );
 
       _cachedUser = user;
@@ -404,10 +410,12 @@ class HttpEmployeeAuthRepository
           office: fallbackUser['officeName']?.toString() ?? '',
           email: fallbackUser['email']?.toString() ?? '',
           phone: fallbackUser['phone']?.toString() ?? '',
-          isTransportEligible: true,
+          isTransportEligible: fallbackUser['isTransportEligible'] as bool?,
           mustChangePassword:
               fallbackUser['mustChangePassword'] as bool? ?? false,
-          createdAt: DateTime.now(),
+          createdAt: DateTime.tryParse(
+            fallbackUser['createdAt']?.toString() ?? '',
+          ),
         );
         _cachedUser = user;
         await _client.saveCachedUser(user.toJson());

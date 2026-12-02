@@ -7,13 +7,14 @@ import '../../../widgets/common/app_card.dart';
 import '../buttons/employee_pill_filter.dart';
 import '../feedback/employee_entrance.dart';
 
-/// Driver & vehicle card with rating, registration plate and contact actions.
+/// Driver & vehicle card with API-provided rating and verification status.
 /// Built on the Driver app's AppCard and tokens; light/dark aware.
 class EmployeeDriverCard extends StatelessWidget {
   final String name;
-  final double rating;
+  final double? rating;
+  final bool isVerified;
   final String? vehicleModel;
-  final String vehicleNumber;
+  final String? vehicleNumber;
   final String? phone;
   final String? experience;
   final VoidCallback? onCall;
@@ -23,9 +24,10 @@ class EmployeeDriverCard extends StatelessWidget {
   const EmployeeDriverCard({
     super.key,
     required this.name,
-    this.rating = 4.8,
+    this.rating,
+    this.isVerified = false,
     this.vehicleModel,
-    required this.vehicleNumber,
+    this.vehicleNumber,
     this.phone,
     this.experience,
     this.onCall,
@@ -44,27 +46,29 @@ class EmployeeDriverCard extends StatelessWidget {
         isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
     final border = isDark ? AppColors.borderDark : AppColors.borderLight;
 
-    final plate = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm + 2,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: isDark
-            ? AppColors.surfaceElevatedDark
-            : AppColors.surfaceElevatedLight,
-        borderRadius: AppRadius.borderMd,
-        border: Border.all(color: border),
-      ),
-      child: Text(
-        vehicleNumber,
-        maxLines: 1,
-        style: AppTypography.micro(
-          color: textPrimary,
-          fontWeight: FontWeight.w800,
-        ).copyWith(letterSpacing: 0.5),
-      ),
-    );
+    final plate = (vehicleNumber?.isNotEmpty ?? false)
+        ? Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm + 2,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.surfaceElevatedDark
+                  : AppColors.surfaceElevatedLight,
+              borderRadius: AppRadius.borderMd,
+              border: Border.all(color: border),
+            ),
+            child: Text(
+              vehicleNumber!,
+              maxLines: 1,
+              style: AppTypography.micro(
+                color: textPrimary,
+                fontWeight: FontWeight.w800,
+              ).copyWith(letterSpacing: 0.5),
+            ),
+          )
+        : null;
 
     return EmployeeEntrance(
       delay: const Duration(milliseconds: 80),
@@ -90,18 +94,19 @@ class EmployeeDriverCard extends StatelessWidget {
                             color: AppColors.primary,
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            color: AppColors.success,
-                            shape: BoxShape.circle,
+                        if (isVerified)
+                          Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: const BoxDecoration(
+                              color: AppColors.success,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.check,
+                              size: 10,
+                              color: Colors.white,
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.check,
-                            size: 10,
-                            color: Colors.white,
-                          ),
-                        ),
                       ],
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -118,35 +123,44 @@ class EmployeeDriverCard extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 16,
-                                color: AppColors.starAmber,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                rating.toStringAsFixed(1),
-                                style: AppTypography.caption(
-                                  color: textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (experience != null)
-                                Flexible(
-                                  child: Text(
-                                    ' • $experience',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style:
-                                        AppTypography.caption(color: textMuted),
+                          if (rating != null ||
+                              (experience?.isNotEmpty ?? false)) ...[
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                if (rating != null) ...[
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    size: 16,
+                                    color: AppColors.starAmber,
                                   ),
-                                ),
-                            ],
-                          ),
-                          if (vehicleModel != null) ...[
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    rating!.toStringAsFixed(1),
+                                    style: AppTypography.caption(
+                                      color: textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                                if (rating != null &&
+                                    (experience?.isNotEmpty ?? false))
+                                  const SizedBox(width: AppSpacing.xs),
+                                if (experience?.isNotEmpty ?? false)
+                                  Flexible(
+                                    child: Text(
+                                      experience!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.caption(
+                                        color: textMuted,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                          if (vehicleModel?.isNotEmpty ?? false) ...[
                             const SizedBox(height: 2),
                             Text(
                               vehicleModel!,
@@ -159,13 +173,13 @@ class EmployeeDriverCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (!compact) ...[
+                    if (!compact && plate != null) ...[
                       const SizedBox(width: AppSpacing.sm),
                       plate,
                     ],
                   ],
                 ),
-                if (compact) ...[
+                if (compact && plate != null) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Align(alignment: Alignment.centerRight, child: plate),
                 ],

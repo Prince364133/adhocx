@@ -47,7 +47,8 @@ class _ContactDriverSheetScreenState extends State<ContactDriverSheetScreen> {
     if (cleanPhone.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Driver phone number is not available yet.')),
+        const SnackBar(
+            content: Text('Driver phone number is not available yet.')),
       );
       return;
     }
@@ -64,10 +65,9 @@ class _ContactDriverSheetScreenState extends State<ContactDriverSheetScreen> {
         'Not yet assigned';
     final rating = (_driver?['rating'] is num)
         ? (_driver!['rating'] as num).toDouble()
-        : 5.0;
+        : null;
     final vehicleNumber = _vehicle?['registrationNumber']?.toString() ??
-        _vehicle?['plateNumber']?.toString() ??
-        'Pending assignment';
+        _vehicle?['plateNumber']?.toString();
     final phone = _driver?['phoneNumber']?.toString() ??
         _driver?['phone']?.toString() ??
         '';

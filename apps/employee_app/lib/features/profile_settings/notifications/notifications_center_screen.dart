@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
-import 'package:adhocx_employee/state/employee_feature_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -90,12 +89,8 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     EmployeeDataProvider? data;
-    EmployeeFeatureProvider? features;
     try {
       data = context.watch<EmployeeDataProvider>();
-    } catch (_) {}
-    try {
-      features = context.watch<EmployeeFeatureProvider>();
     } catch (_) {}
 
     if (!_initialized && (data?.loadingNotifications ?? false)) {
@@ -105,10 +100,7 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
       );
     }
 
-    final items = [
-      ...?features?.featureNotifications,
-      ...(data?.notifications ?? const <Map<String, dynamic>>[]),
-    ]
+    final items = (data?.notifications ?? const <Map<String, dynamic>>[])
         .where(_matches)
         .toList();
 
@@ -196,7 +188,8 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
                                             ),
                                           ),
                                           if (ts.isNotEmpty) ...[
-                                            const SizedBox(width: AppSpacing.sm),
+                                            const SizedBox(
+                                                width: AppSpacing.sm),
                                             Text(
                                               ts,
                                               style: AppTypography.micro(

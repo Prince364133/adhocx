@@ -83,7 +83,7 @@
         <!-- Google Maps API Key -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyB8uEHtGy96QPbx3eIxG0s0_WYlWpB8QVI" />
+            android:value="${googleMapsApiKey}" />
 
         <!-- Firebase Cloud Messaging Notification Defaults -->
         <meta-data

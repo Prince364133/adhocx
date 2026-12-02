@@ -19,13 +19,13 @@ class BoardingSuccessfulScreen extends StatelessWidget {
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final planned = EmployeeDataProvider.formatDisplayTime(
           next['plannedEta']?.toString() ?? next['shiftTime']?.toString(),
         );
         final boardedAt = EmployeeDataProvider.formatDisplayTime(
-          next['actualArrivalTime']?.toString() ??
-              DateTime.now().toIso8601String(),
+          next['actualArrivalTime']?.toString(),
         );
         final destName = next['officeDestination'] is Map
             ? (next['officeDestination'] as Map)['name']?.toString()
@@ -43,21 +43,19 @@ class BoardingSuccessfulScreen extends StatelessWidget {
               children: [
                 BoardingTimelineRow(
                   title: 'Picked Up',
-                  time: planned.isNotEmpty ? planned : 'Scheduled',
+                  time: planned,
                   isDone: true,
                 ),
                 Divider(color: p.border, height: AppSpacing.xxl),
                 BoardingTimelineRow(
                   title: 'Boarded',
-                  time: boardedAt.isNotEmpty ? boardedAt : 'Confirmed',
+                  time: boardedAt,
                   isDone: true,
                 ),
                 Divider(color: p.border, height: AppSpacing.xxl),
                 BoardingTimelineRow(
                   title: 'In Progress',
-                  time: destName != null
-                      ? 'En route to $destName'
-                      : 'On the way to destination',
+                  time: destName != null ? 'En route to $destName' : '',
                   isDone: false,
                 ),
               ],

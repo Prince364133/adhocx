@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/components/components.dart';
+import '../../../shared/components/map/employee_map_canvas.dart';
 import '../../../state/employee_data_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
@@ -21,11 +20,9 @@ class PickupPointSelectionScreen extends StatefulWidget {
 
 class _PickupPointSelectionScreenState
     extends State<PickupPointSelectionScreen> {
-  static const _fallbackCenter = LatLng(17.385, 78.4867);
-
   final _addressController = TextEditingController();
   final _landmarkController = TextEditingController();
-  LatLng _selectedPoint = _fallbackCenter;
+  LatLng? _selectedPoint;
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -53,12 +50,17 @@ class _PickupPointSelectionScreenState
       final pickupLongitude = _coordinate(pickup?['longitude']);
       final officeLatitude = _coordinate(office?['latitude']);
       final officeLongitude = _coordinate(office?['longitude']);
-
       if (!mounted) return;
       setState(() {
-        if (pickupLatitude != null && pickupLongitude != null) {
+        if (pickupLatitude != null &&
+            pickupLongitude != null &&
+            pickupLatitude.abs() <= 90 &&
+            !(pickupLatitude == 0 && pickupLongitude == 0)) {
           _selectedPoint = LatLng(pickupLatitude, pickupLongitude);
-        } else if (officeLatitude != null && officeLongitude != null) {
+        } else if (officeLatitude != null &&
+            officeLongitude != null &&
+            officeLatitude.abs() <= 90 &&
+            !(officeLatitude == 0 && officeLongitude == 0)) {
           _selectedPoint = LatLng(officeLatitude, officeLongitude);
         }
         _addressController.text = pickup?['addressText']?.toString() ?? '';
@@ -75,14 +77,22 @@ class _PickupPointSelectionScreenState
   }
 
   double? _coordinate(dynamic value) {
-    if (value is! num || !value.toDouble().isFinite) return null;
-    return value.toDouble();
+    if (value is! num) return null;
+    final coordinate = value.toDouble();
+    if (!coordinate.isFinite || coordinate.abs() > 180) return null;
+    return coordinate;
   }
 
   Future<void> _save() async {
     final address = _addressController.text.trim();
+    final selectedPoint = _selectedPoint;
     if (address.isEmpty) {
       setState(() => _error = 'Enter a pickup address or area name.');
+      return;
+    }
+    if (selectedPoint == null) {
+      setState(() =>
+          _error = 'A map location is required to save this pickup point.');
       return;
     }
 
@@ -95,8 +105,8 @@ class _PickupPointSelectionScreenState
       await context.read<EmployeeDataProvider>().updateProfile(
             homeAddress: address,
             landmark: _landmarkController.text.trim(),
-            latitude: _selectedPoint.latitude,
-            longitude: _selectedPoint.longitude,
+            latitude: selectedPoint.latitude,
+            longitude: selectedPoint.longitude,
           );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -138,52 +148,42 @@ class _PickupPointSelectionScreenState
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.pageHorizontal,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: FlutterMap(
-                          options: MapOptions(
-                            initialCenter: _selectedPoint,
-                            initialZoom: 15,
-                            onTap: (_, point) =>
-                                setState(() => _selectedPoint = point),
-                          ),
-                          children: [
-                            TileLayer(
-                              urlTemplate:
-                                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              userAgentPackageName: 'com.adhocx.employee',
-                            ),
-                            MarkerLayer(
-                              markers: [
-                                Marker(
-                                  point: _selectedPoint,
-                                  width: 48,
-                                  height: 48,
-                                  child: const Icon(
-                                    Icons.location_pin,
-                                    size: 44,
-                                    color: AppColors.deepPurple,
+                      child: _selectedPoint == null
+                          ? Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: palette.surfaceElevated,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.xl),
+                                  child: Text(
+                                    'Map coordinates are unavailable. Add a location to your profile or office to enable map selection.',
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.small(
+                                      color: palette.textSecondary,
+                                    ),
                                   ),
                                 ),
-                              ],
-                            ),
-                            RichAttributionWidget(
-                              attributions: [
-                                TextSourceAttribution(
-                                  'OpenStreetMap contributors',
-                                  onTap: () {
-                                    launchUrl(
-                                      Uri.parse(
-                                        'https://www.openstreetmap.org/copyright',
-                                      ),
-                                    );
-                                  },
+                              ),
+                            )
+                          : EmployeeMapCanvas(
+                              height: double.infinity,
+                              markers: [
+                                EmployeeMapMarkerSpec(
+                                  id: 'selected-pickup',
+                                  latitude: _selectedPoint!.latitude,
+                                  longitude: _selectedPoint!.longitude,
+                                  title: 'Pickup point',
+                                  selected: true,
+                                  kind: EmployeeMapMarkerKind.pickup,
                                 ),
                               ],
+                              onTap: (point) =>
+                                  setState(() => _selectedPoint = point),
+                              borderRadius: 16,
                             ),
-                          ],
-                        ),
-                      ),
                     ),
                   ),
                   Padding(
@@ -197,7 +197,9 @@ class _PickupPointSelectionScreenState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'Pin: ${_selectedPoint.latitude.toStringAsFixed(6)}, ${_selectedPoint.longitude.toStringAsFixed(6)}',
+                          _selectedPoint == null
+                              ? 'Map coordinates unavailable'
+                              : 'Pin: ${_selectedPoint!.latitude.toStringAsFixed(6)}, ${_selectedPoint!.longitude.toStringAsFixed(6)}',
                           style: AppTypography.caption(
                             color: palette.textSecondary,
                           ),

@@ -17,20 +17,21 @@ class VehicleDetailsScreen extends StatelessWidget {
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final vehicle = (tracking['vehicle'] ?? next['vehicle']) as Map?;
 
         final model = vehicle?['model']?.toString() ??
             vehicle?['vehicleType']?.toString() ??
-            'Not yet assigned';
+            '';
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString() ??
-            'Pending assignment';
+            '';
         final color = vehicle?['color']?.toString();
-        final category =
-            vehicle?['category']?.toString() ?? vehicle?['vehicleType']?.toString();
+        final category = vehicle?['category']?.toString() ??
+            vehicle?['vehicleType']?.toString();
 
         Widget specPill(IconData icon, String text) => Container(
               padding: const EdgeInsets.symmetric(
@@ -55,30 +56,6 @@ class VehicleDetailsScreen extends StatelessWidget {
                   ),
                 ],
               ),
-            );
-
-        Widget verification(String title, String status) => Row(
-              children: [
-                const Icon(Icons.check_circle_rounded,
-                    size: 20, color: AppColors.success),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppTypography.bodyMedium(
-                      color: p.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Text(
-                  status,
-                  style: AppTypography.small(
-                    color: AppColors.successText,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
             );
 
         return Scaffold(
@@ -108,38 +85,37 @@ class VehicleDetailsScreen extends StatelessWidget {
                               size: 56, color: p.accent),
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          'Verified Commercial Fleet',
-                          style: AppTypography.micro(color: p.textMuted),
-                        ),
                       ],
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg + 2),
-                  Text(
-                    model,
-                    style: AppTypography.h2(color: p.textPrimary),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md + 2,
-                      vertical: AppSpacing.xs + 2,
+                  if (model.isNotEmpty)
+                    Text(
+                      model,
+                      style: AppTypography.h2(color: p.textPrimary),
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.warningContainer,
-                      borderRadius: AppRadius.borderMd,
-                      border: Border.all(color: AppColors.starAmber, width: 1.5),
+                  if (plate.isNotEmpty) ...[
+                    if (model.isNotEmpty) const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md + 2,
+                        vertical: AppSpacing.xs + 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.warningContainer,
+                        borderRadius: AppRadius.borderMd,
+                        border:
+                            Border.all(color: AppColors.starAmber, width: 1.5),
+                      ),
+                      child: Text(
+                        plate,
+                        style: AppTypography.bodyMedium(
+                          color: AppColors.warningText,
+                          fontWeight: FontWeight.w800,
+                        ).copyWith(letterSpacing: 1.0),
+                      ),
                     ),
-                    child: Text(
-                      plate,
-                      style: AppTypography.bodyMedium(
-                        color: AppColors.warningText,
-                        fontWeight: FontWeight.w800,
-                      ).copyWith(letterSpacing: 1.0),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg + 2),
+                  ],
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: AppSpacing.sm,
@@ -150,22 +126,6 @@ class VehicleDetailsScreen extends StatelessWidget {
                       if (category != null && category.isNotEmpty)
                         specPill(Icons.directions_car_outlined, category),
                     ],
-                  ),
-                  const SizedBox(height: AppSpacing.xxl + 4),
-                  AppCard(
-                    width: double.infinity,
-                    child: Column(
-                      children: [
-                        verification('Registration (RC)',
-                            vehicle != null ? 'Verified' : 'Pending'),
-                        Divider(color: p.border, height: AppSpacing.xxl),
-                        verification('Insurance',
-                            vehicle != null ? 'Valid' : 'Pending'),
-                        Divider(color: p.border, height: AppSpacing.xxl),
-                        verification('Fitness / Permit',
-                            vehicle != null ? 'Valid' : 'Pending'),
-                      ],
-                    ),
                   ),
                 ],
               ),

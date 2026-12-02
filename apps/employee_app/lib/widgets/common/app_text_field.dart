@@ -59,13 +59,15 @@ class AppTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isPhone = keyboardType == TextInputType.phone;
-    final effectiveHint = hintText ?? hint ?? (isPhone ? '98765 43210' : null);
-    final effectiveFormatters = inputFormatters ?? (isPhone
-        ? [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(10),
-          ]
-        : null);
+    final effectiveHint =
+        hintText ?? hint ?? (isPhone ? 'Enter mobile number' : null);
+    final effectiveFormatters = inputFormatters ??
+        (isPhone
+            ? [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(10),
+              ]
+            : null);
 
     Widget? effectivePrefix = prefixIcon;
     if (isPhone && (effectivePrefix == null || effectivePrefix is Icon)) {
@@ -86,13 +88,17 @@ class AppTextField extends StatelessWidget {
             Icon(
               Icons.phone_iphone_rounded,
               size: 18,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              color: isDark
+                  ? AppColors.textSecondaryDark
+                  : AppColors.textSecondaryLight,
             ),
             const SizedBox(width: AppSpacing.xs),
             Text(
               '+91',
               style: AppTypography.body(
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                color: isDark
+                    ? AppColors.textPrimaryDark
+                    : AppColors.textPrimaryLight,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -109,7 +115,9 @@ class AppTextField extends StatelessWidget {
           Text(
             label!,
             style: AppTypography.caption(
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              color: isDark
+                  ? AppColors.textSecondaryDark
+                  : AppColors.textSecondaryLight,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -132,17 +140,20 @@ class AppTextField extends StatelessWidget {
           validator: validator,
           cursorColor: isDark ? AppColors.primaryLight : AppColors.primary,
           style: AppTypography.body(
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
           decoration: InputDecoration(
             hintText: effectiveHint,
             hintStyle: AppTypography.body(
-              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+              color:
+                  isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
             ),
             prefixIcon: effectivePrefix,
             suffixIcon: suffixIcon,
             filled: true,
-            fillColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
+            fillColor:
+                isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.lg,
               vertical: AppSpacing.md,
@@ -178,7 +189,8 @@ class AppTextField extends StatelessWidget {
             disabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
               borderSide: BorderSide(
-                color: (isDark ? AppColors.borderDark : AppColors.borderLight).withAlpha(120),
+                color: (isDark ? AppColors.borderDark : AppColors.borderLight)
+                    .withAlpha(120),
                 width: 1,
               ),
             ),
@@ -195,7 +207,8 @@ class AppTextField extends StatelessWidget {
           Text(
             helperText!,
             style: AppTypography.caption(
-              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+              color:
+                  isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
             ),
           ),
         ],

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:adhocx_employee/features/boarding/completion/driver_safety_rating_sheet.dart';
 import 'package:adhocx_employee/features/trips/summary/driver_rating_trip.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
-import 'package:adhocx_employee/shared/illustrations/tracking_illustrations.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -21,6 +21,14 @@ class TripHistoryDetailsScreen extends StatefulWidget {
 
 class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
   bool _submitted = false;
+
+  void _openTripMap() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const _TripDetailsFullMapScreen(),
+      ),
+    );
+  }
 
   Future<void> _rateDriver() async {
     final trip = widget.trip;
@@ -109,7 +117,12 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const VectorLiveMapCanvas(height: 180),
+              EmployeeMapCanvas(
+                height: 180,
+                markers: const [],
+                interactive: true,
+                onTap: (_) => _openTripMap(),
+              ),
               const SizedBox(height: AppSpacing.lg),
               AppCard(
                 child: Column(
@@ -193,6 +206,27 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TripDetailsFullMapScreen extends StatelessWidget {
+  const _TripDetailsFullMapScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return Scaffold(
+      backgroundColor: p.background,
+      appBar: const EmployeeAppBar(title: 'Trip Map'),
+      body: LayoutBuilder(
+        builder: (context, constraints) => EmployeeMapCanvas(
+          height: constraints.maxHeight,
+          markers: const [],
+          interactive: true,
+          borderRadius: 0,
         ),
       ),
     );

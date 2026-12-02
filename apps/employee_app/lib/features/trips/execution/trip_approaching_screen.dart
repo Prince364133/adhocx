@@ -16,7 +16,8 @@ class TripApproachingScreen extends StatelessWidget {
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final driver = (tracking['driver'] ?? next['driver']) as Map?;
@@ -28,7 +29,7 @@ class TripApproachingScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
-        final driverRating = driver?['rating']?.toString() ?? 'Verified';
+        final driverRating = driver?['rating']?.toString();
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString();
 

@@ -22,9 +22,8 @@
     content="886573696369-84dnfvb9jaegbqp8deosr3ucf8tq93ms.apps.googleusercontent.com" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
-  <!-- Google Maps Platform JavaScript API -->
-  <script
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyB8uEHtGy96QPbx3eIxG0s0_WYlWpB8QVI&libraries=places"></script>
+  <!-- Generated from GOOGLE_MAPS_BROWSER_API_KEY before Flutter starts/builds. -->
+  <script src="maps-config.js"></script>
 
   <title>AdhocX</title>
   <link rel="manifest" href="manifest.json" />
@@ -53,7 +52,21 @@
     })();
   </script>
 
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    window.googleMapsReady
+      .then(function () {
+        var flutterBootstrap = document.createElement("script");
+        flutterBootstrap.src = "flutter_bootstrap.js";
+        flutterBootstrap.async = true;
+        document.body.appendChild(flutterBootstrap);
+      })
+      .catch(function (error) {
+        var detail = document.getElementById("load-error-detail");
+        var loadError = document.getElementById("load-error");
+        if (detail) detail.textContent = error.message;
+        if (loadError) loadError.style.display = "block";
+      });
+  </script>
 
   <script>
     var appLoaded = false;

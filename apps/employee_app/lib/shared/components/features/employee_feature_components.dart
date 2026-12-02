@@ -108,123 +108,46 @@ class FeatureSectionCard extends StatelessWidget {
 
 class NoShowProgress extends StatelessWidget {
   final int count;
+  final int? limit;
 
-  const NoShowProgress({super.key, required this.count});
+  const NoShowProgress({super.key, required this.count, this.limit});
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    final stages = [
-      (
-        'First No-Show',
-        'Warning',
-        AppColors.starAmber,
-        'You have received your first No-Show.'
-      ),
-      (
-        'Second No-Show',
-        'Important Warning',
-        AppColors.brandOrange,
-        'One more No-Show will restrict transportation.'
-      ),
-      (
-        'Third No-Show',
-        'Critical',
-        AppColors.error,
-        'Future transportation access has been blocked.'
-      ),
-    ];
+    final progress = limit == null
+        ? null
+        : limit! <= 0
+            ? 1.0
+            : (count / limit!).clamp(0.0, 1.0).toDouble();
 
     return FeatureSectionCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.xl,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (var i = 0; i < stages.length; i++) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Column(
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 320),
-                      curve: Curves.easeOutCubic,
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: i < count ? stages[i].$3 : p.surfaceElevated,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: i < count ? stages[i].$3 : p.border,
-                          width: i < count ? 3 : 1,
-                        ),
-                        boxShadow: i < count &&
-                                !MediaQuery.disableAnimationsOf(context)
-                            ? [
-                                BoxShadow(
-                                  color: stages[i].$3.withAlpha(70),
-                                  blurRadius: 12,
-                                  spreadRadius: 3,
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Center(
-                        child: Text(
-                          '${i + 1}',
-                          style: AppTypography.h4(
-                            color: i < count ? Colors.white : p.textMuted,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (i < stages.length - 1)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 320),
-                        width: 3,
-                        height: 50,
-                        color: i < count ? stages[i].$3 : p.border,
-                      ),
-                  ],
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          stages[i].$1,
-                          style: AppTypography.bodyMedium(
-                            color: i < count ? stages[i].$3 : p.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          stages[i].$2,
-                          style: AppTypography.caption(
-                            color: p.textMuted,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          i < count ? stages[i].$4 : 'Inactive',
-                          style: AppTypography.small(
-                            color: i < count ? p.textPrimary : p.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          Text(
+            limit == null
+                ? '$count recorded · organization limit unavailable'
+                : '$count of $limit no-shows',
+            style: AppTypography.small(
+              color: p.textPrimary,
+              fontWeight: FontWeight.w600,
             ),
-          ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (progress != null)
+            ClipRRect(
+              borderRadius: AppRadius.borderPill,
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                backgroundColor: p.surfaceElevated,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  progress >= 1 ? AppColors.error : AppColors.brightPurple,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -234,8 +157,7 @@ class NoShowProgress extends StatelessWidget {
 class NoShowStatusCard extends StatelessWidget {
   final int count;
 
-  /// Backend-authoritative block state. When null it falls back to the
-  /// legacy `count >= 3` heuristic.
+  /// Backend-authoritative block state.
   final bool? blocked;
 
   const NoShowStatusCard({super.key, required this.count, this.blocked});
@@ -243,36 +165,29 @@ class NoShowStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    final c = count.clamp(0, 3);
-    final isBlocked = blocked ?? (count >= 3);
-    final data = switch ((c, isBlocked)) {
-      (0, _) => (
-          'Excellent!',
-          'No recorded No-Shows. Keep maintaining your schedule.',
-          'Transportation Active',
-          AppColors.success,
-        ),
-      (_, true) => (
+    final isBlocked = blocked == true;
+    final data = switch ((count == 0, isBlocked, blocked == null)) {
+      (_, true, _) => (
           'Transportation Access Blocked',
           'Your future transportation services are restricted. Please submit a reactivation request for manager approval.',
           'Transportation Blocked',
           AppColors.error,
         ),
-      (1, _) => (
-          'First Warning',
-          'You have one recorded No-Show. Please ensure you are available for your scheduled trip.',
-          'Transportation Active',
-          AppColors.starAmber,
+      (_, _, true) => (
+          'No-Show Status Unavailable',
+          'Your no-show count is $count. Transportation access status has not been provided.',
+          'Status Unavailable',
+          p.textMuted,
         ),
-      (2, _) => (
-          'Important Warning',
-          'You have two recorded No-Shows. One more No-Show will restrict your future transportation access.',
+      (true, _, _) => (
+          'Excellent!',
+          'No recorded No-Shows. Keep maintaining your schedule.',
           'Transportation Active',
-          AppColors.brandOrange,
+          AppColors.success,
         ),
       _ => (
           'Transportation Active',
-          'Your transportation access is active.',
+          'You have $count recorded No-Show${count == 1 ? '' : 's'}. Your transportation access is active.',
           'Transportation Active',
           AppColors.success,
         ),
@@ -458,7 +373,9 @@ class AddressRequestHistoryCard extends StatelessWidget {
           if (remarks.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
-              isRejected ? 'Rejection reason: $remarks' : 'Manager notes: $remarks',
+              isRejected
+                  ? 'Rejection reason: $remarks'
+                  : 'Manager notes: $remarks',
               style: AppTypography.caption(
                 color: p.textSecondary,
                 fontWeight: FontWeight.w600,

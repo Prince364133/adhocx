@@ -93,8 +93,8 @@ class EmployeeConfirmationSheet extends StatelessWidget {
 /// Driver contact sheet body: masked call and in-app chat options.
 class EmployeeDriverContactSheet extends StatelessWidget {
   final String driverName;
-  final double rating;
-  final String vehicleNumber;
+  final double? rating;
+  final String? vehicleNumber;
   final String phone;
   final VoidCallback onCall;
   final VoidCallback onChat;
@@ -102,8 +102,8 @@ class EmployeeDriverContactSheet extends StatelessWidget {
   const EmployeeDriverContactSheet({
     super.key,
     required this.driverName,
-    this.rating = 4.8,
-    required this.vehicleNumber,
+    this.rating,
+    this.vehicleNumber,
     required this.phone,
     required this.onCall,
     required this.onChat,
@@ -128,40 +128,49 @@ class EmployeeDriverContactSheet extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm + 2),
         Text(driverName, style: AppTypography.h3(color: textPrimary)),
         const SizedBox(height: AppSpacing.xs),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.star_rounded, size: 16, color: AppColors.starAmber),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              rating.toStringAsFixed(1),
-              style: AppTypography.small(
-                color: textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: 2,
-              ),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.surfaceElevatedDark
-                    : AppColors.surfaceElevatedLight,
-                borderRadius: AppRadius.borderSm,
-              ),
-              child: Text(
-                vehicleNumber,
-                style: AppTypography.micro(
-                  color: textSecondary,
-                  fontWeight: FontWeight.w700,
+        if (rating != null || (vehicleNumber?.isNotEmpty ?? false))
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (rating != null) ...[
+                const Icon(
+                  Icons.star_rounded,
+                  size: 16,
+                  color: AppColors.starAmber,
                 ),
-              ),
-            ),
-          ],
-        ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  rating!.toStringAsFixed(1),
+                  style: AppTypography.small(
+                    color: textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              if (rating != null && (vehicleNumber?.isNotEmpty ?? false))
+                const SizedBox(width: AppSpacing.sm),
+              if (vehicleNumber?.isNotEmpty ?? false)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.surfaceElevatedDark
+                        : AppColors.surfaceElevatedLight,
+                    borderRadius: AppRadius.borderSm,
+                  ),
+                  child: Text(
+                    vehicleNumber!,
+                    style: AppTypography.micro(
+                      color: textSecondary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         const SizedBox(height: AppSpacing.xxl),
         _ContactOption(
           icon: Icons.phone_rounded,
@@ -177,7 +186,7 @@ class EmployeeDriverContactSheet extends StatelessWidget {
           iconColor: AppColors.primary,
           iconBg: AppColors.primary.withAlpha(26),
           title: 'In-App Chat',
-          subtitle: 'Quick messages & canned responses',
+          subtitle: 'Chat with transport support',
           onTap: onChat,
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -213,28 +222,30 @@ class _ContactOption extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: ListTile(
-      onTap: onTap,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.borderLg,
-        side: BorderSide(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-          width: 1.2,
+        onTap: onTap,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.borderLg,
+          side: BorderSide(
+            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            width: 1.2,
+          ),
         ),
-      ),
-      leading: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm + 2),
-        decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-        child: Icon(icon, color: iconColor, size: 20),
-      ),
-      title: Text(
-        title,
-        style: AppTypography.bodyMedium(
-          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-          fontWeight: FontWeight.w600,
+        leading: Container(
+          padding: const EdgeInsets.all(AppSpacing.sm + 2),
+          decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+          child: Icon(icon, color: iconColor, size: 20),
         ),
-      ),
-      subtitle: Text(subtitle, style: AppTypography.caption(color: textMuted)),
-      trailing: Icon(Icons.chevron_right_rounded, color: textMuted),
+        title: Text(
+          title,
+          style: AppTypography.bodyMedium(
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle:
+            Text(subtitle, style: AppTypography.caption(color: textMuted)),
+        trailing: Icon(Icons.chevron_right_rounded, color: textMuted),
       ),
     );
   }

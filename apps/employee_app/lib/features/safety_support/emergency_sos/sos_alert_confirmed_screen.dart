@@ -22,9 +22,9 @@ class SosAlertConfirmedScreen extends StatelessWidget {
     } catch (_) {}
 
     final alertTime = EmployeeDataProvider.formatDisplayTime(
-      alert?['createdAt']?.toString() ?? DateTime.now().toIso8601String(),
+      alert?['createdAt']?.toString(),
     );
-    final alertStatus = alert?['status']?.toString() ?? 'ACTIVE';
+    final alertStatus = alert?['status']?.toString() ?? 'Status unavailable';
 
     Widget step(String title, String status,
         {bool done = false, bool active = false}) {
@@ -169,16 +169,18 @@ class SosAlertConfirmedScreen extends StatelessWidget {
                       ),
                       child: Column(
                         children: [
-                          step('Alert Received', alertTime, done: true),
+                          step(
+                            'Alert Received',
+                            alertTime.isNotEmpty
+                                ? alertTime
+                                : 'Time unavailable',
+                            done: true,
+                          ),
                           Divider(
                               color: Colors.white.withAlpha(31),
                               height: AppSpacing.xl),
                           step('Command Center Status', alertStatus,
                               active: true),
-                          Divider(
-                              color: Colors.white.withAlpha(31),
-                              height: AppSpacing.xl),
-                          step('In Contact', 'Pending'),
                         ],
                       ),
                     ),

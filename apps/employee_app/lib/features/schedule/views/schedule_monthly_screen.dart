@@ -69,7 +69,8 @@ class _ScheduleMonthlyScreenState extends State<ScheduleMonthlyScreen> {
   }
 
   void _shiftMonth(int deltaMonths) {
-    final next = DateTime(_focusedMonth.year, _focusedMonth.month + deltaMonths, 1);
+    final next =
+        DateTime(_focusedMonth.year, _focusedMonth.month + deltaMonths, 1);
     final maxDay = DateTime(next.year, next.month + 1, 0).day;
     setState(() {
       _focusedMonth = next;
@@ -110,7 +111,13 @@ class _ScheduleMonthlyScreenState extends State<ScheduleMonthlyScreen> {
         Row(
           children: [
             for (final day in const [
-              'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'
+              'Mon',
+              'Tue',
+              'Wed',
+              'Thu',
+              'Fri',
+              'Sat',
+              'Sun'
             ])
               Expanded(
                 child: Text(
@@ -144,7 +151,8 @@ class _ScheduleMonthlyScreenState extends State<ScheduleMonthlyScreen> {
               if (index < _leadingEmptyCells) return const SizedBox.shrink();
               final day = index - _leadingEmptyCells + 1;
               final isSelected = day == _selectedDay;
-              final date = DateTime(_focusedMonth.year, _focusedMonth.month, day);
+              final date =
+                  DateTime(_focusedMonth.year, _focusedMonth.month, day);
               final isWeekend = date.weekday == DateTime.saturday ||
                   date.weekday == DateTime.sunday;
               final dayTrips = _tripsByDay[day] ?? const [];
@@ -170,7 +178,8 @@ class _ScheduleMonthlyScreenState extends State<ScheduleMonthlyScreen> {
                   },
                   child: Container(
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primary : Colors.transparent,
+                      color:
+                          isSelected ? AppColors.primary : Colors.transparent,
                       shape: BoxShape.circle,
                     ),
                     child: Column(
@@ -192,8 +201,7 @@ class _ScheduleMonthlyScreenState extends State<ScheduleMonthlyScreen> {
                             width: 4,
                             height: 4,
                             decoration: BoxDecoration(
-                              color:
-                                  hasBoth ? p.accent : AppColors.brandOrange,
+                              color: hasBoth ? p.accent : AppColors.brandOrange,
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -216,14 +224,17 @@ class _ScheduleMonthlyScreenState extends State<ScheduleMonthlyScreen> {
                   extra: item,
                 ),
                 child: ScheduleLegRow(
-                  isDrop: (item['direction'] ?? '').toString().toUpperCase() ==
-                      'LOGOUT',
+                  isDrop: ['LOGOUT', 'DROP'].contains(
+                    (item['direction'] ?? '').toString().toUpperCase(),
+                  ),
                   time: EmployeeDataProvider.formatDisplayTime(
                     item['pickupTime']?.toString() ??
                         item['shiftTime']?.toString(),
                   ),
-                  route:
-                      '${item['pickupAddress'] ?? 'Pickup'} → ${item['officeAddress'] ?? 'Office'}',
+                  route: [
+                    item['pickupAddress']?.toString() ?? '',
+                    item['officeAddress']?.toString() ?? '',
+                  ].where((point) => point.isNotEmpty).join(' → '),
                 ),
               ),
             ),

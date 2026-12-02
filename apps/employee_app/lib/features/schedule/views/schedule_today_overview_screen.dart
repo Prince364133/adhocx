@@ -48,7 +48,8 @@ class _ScheduleTodayOverviewScreenState
       data.loadProfile(force: force),
       data.loadSchedule(
         startDate: DateTime(now.year, now.month, now.day),
-        endDate: DateTime(now.year, now.month, now.day).add(const Duration(days: 7)),
+        endDate:
+            DateTime(now.year, now.month, now.day).add(const Duration(days: 7)),
         force: force,
       ),
       data.loadNotifications(force: force),
@@ -276,15 +277,20 @@ class _ScheduleTodayOverviewScreenState
   }) {
     final dir = (item['direction'] ?? '').toString().toUpperCase();
     final isDrop = dir == 'LOGOUT' || dir == 'DROP';
+    final isPickup = dir == 'LOGIN' || dir == 'PICKUP';
     final time = EmployeeDataProvider.formatDisplayTime(
       item['pickupTime']?.toString() ?? item['shiftTime']?.toString(),
     );
-    final pickup = item['pickupAddress']?.toString() ?? 'Pickup';
-    final office = item['officeAddress']?.toString() ?? 'Office';
-    final routeText = isDrop ? '$office → $pickup' : '$pickup → $office';
+    final pickup = item['pickupAddress']?.toString() ?? '';
+    final office = item['officeAddress']?.toString() ?? '';
+    final routeText = isDrop
+        ? [office, pickup].where((point) => point.isNotEmpty).join(' → ')
+        : isPickup
+            ? [pickup, office].where((point) => point.isNotEmpty).join(' → ')
+            : [pickup, office].where((point) => point.isNotEmpty).join(' • ');
     return ScheduleLegRow(
       isDrop: isDrop,
-      time: time.isNotEmpty ? time : 'Scheduled',
+      time: time,
       route: routeText,
       tiled: tiled,
     );

@@ -96,7 +96,8 @@ class PickupPointDetailsScreen extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.location_on_rounded, size: 22, color: p.accent),
+                      Icon(Icons.location_on_rounded,
+                          size: 22, color: p.accent),
                       const SizedBox(width: AppSpacing.sm + 2),
                       Expanded(
                         child: Text(
@@ -147,12 +148,21 @@ class PickupPointDetailsScreen extends StatelessWidget {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                Text(
-                                  '${confirmed.landmark} • ${confirmed.distance}',
-                                  style: AppTypography.small(
-                                    color: p.textSecondary,
+                                if ([
+                                  confirmed.landmark,
+                                  confirmed.distance,
+                                ].any((value) => value.isNotEmpty))
+                                  Text(
+                                    [
+                                      confirmed.landmark,
+                                      confirmed.distance,
+                                    ]
+                                        .where((value) => value.isNotEmpty)
+                                        .join(' • '),
+                                    style: AppTypography.small(
+                                      color: p.textSecondary,
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),

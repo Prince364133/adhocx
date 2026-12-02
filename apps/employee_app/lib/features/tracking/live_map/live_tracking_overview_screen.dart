@@ -20,7 +20,8 @@ class LiveTrackingOverviewScreen extends StatelessWidget {
       refreshInterval: const Duration(seconds: 15),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final hasActiveTrip = next['hasActiveTrip'] == true;
@@ -36,14 +37,17 @@ class LiveTrackingOverviewScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
-        final rating = driver?['rating']?.toString() ?? 'Verified';
+        final rating = driver?['rating']?.toString();
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString() ??
-            'Pending';
+            '';
         final model = vehicle?['model']?.toString() ??
             vehicle?['vehicleType']?.toString() ??
             '';
-        final vehicleInfo = [plate, if (model.isNotEmpty) model].join(' • ');
+        final vehicleInfo = [
+          if (plate.isNotEmpty) plate,
+          if (model.isNotEmpty) model,
+        ].join(' • ');
         final title = EmployeeDataProvider.formatDirectionLabel(
           next['direction']?.toString(),
         );

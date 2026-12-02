@@ -275,8 +275,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           children: [
                             if (_showOtpFallback)
                               Padding(
-                                padding:
-                                    const EdgeInsets.only(bottom: AppSpacing.sm),
+                                padding: const EdgeInsets.only(
+                                    bottom: AppSpacing.sm),
                                 child: TextButton.icon(
                                   onPressed: authProvider.isLoading
                                       ? null
@@ -371,7 +371,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
             }
           },
           decoration: InputDecoration(
-            hintText: '98765 43210',
+            hintText: 'Enter mobile number',
             hintStyle: AppTypography.body(color: p.textMuted),
             prefixIcon: Container(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

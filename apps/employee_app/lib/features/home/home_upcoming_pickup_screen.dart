@@ -8,11 +8,7 @@ class HomeUpcomingPickupScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const HomeUpcomingTripView(
-      tripKey: 'upcoming_pickup',
-      isDrop: false,
       greeting: 'Good Morning,',
-      fallbackTitle: 'Office Pickup (Login)',
-      fallbackTime: '8:15 AM',
     );
   }
 }

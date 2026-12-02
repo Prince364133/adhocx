@@ -19,12 +19,14 @@ class CabAssignedOverviewScreen extends StatelessWidget {
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final driver = (tracking['driver'] ?? next['driver']) as Map?;
         final vehicle = (tracking['vehicle'] ?? next['vehicle']) as Map?;
-        final stops = next['routeStops'] is List ? next['routeStops'] as List : const [];
+        final stops =
+            next['routeStops'] is List ? next['routeStops'] as List : const [];
 
         final pickupTime = EmployeeDataProvider.formatDisplayTime(
           next['plannedEta']?.toString() ?? next['shiftTime']?.toString(),
@@ -33,22 +35,22 @@ class CabAssignedOverviewScreen extends StatelessWidget {
           next['direction']?.toString(),
         );
         final pickupLoc = next['pickupLocation'] is Map
-            ? (next['pickupLocation'] as Map)['addressText']?.toString() ?? 'Pickup'
-            : 'Pickup';
+            ? (next['pickupLocation'] as Map)['addressText']?.toString() ?? ''
+            : '';
         final officeDest = next['officeDestination'] is Map
-            ? (next['officeDestination'] as Map)['name']?.toString() ?? 'Office'
-            : 'Office';
+            ? (next['officeDestination'] as Map)['name']?.toString() ?? ''
+            : '';
 
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
-        final driverRating = driver?['rating']?.toString() ?? 'Verified';
+        final driverRating = driver?['rating']?.toString();
         final vehicleModel = vehicle?['model']?.toString() ??
             vehicle?['vehicleType']?.toString() ??
-            'Vehicle pending';
+            '';
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString() ??
-            'Pending';
+            '';
         final etaMins = tracking['estimatedArrivalMinutes'];
 
         return Scaffold(
@@ -111,7 +113,9 @@ class CabAssignedOverviewScreen extends StatelessWidget {
                             const SizedBox(width: AppSpacing.sm + 2),
                             Expanded(
                               child: Text(
-                                '$pickupLoc → $officeDest',
+                                [pickupLoc, officeDest]
+                                    .where((point) => point.isNotEmpty)
+                                    .join(' → '),
                                 style: AppTypography.small(
                                   color: p.textSecondary,
                                   fontWeight: FontWeight.w600,
@@ -140,7 +144,7 @@ class CabAssignedOverviewScreen extends StatelessWidget {
                       plate: plate,
                       details: vehicle?['category']?.toString() ??
                           vehicle?['vehicleType']?.toString() ??
-                          'Corporate Cab',
+                          '',
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),

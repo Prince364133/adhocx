@@ -72,7 +72,8 @@ class TripArrivedScreen extends StatelessWidget {
     return TripDataBuilder(
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final driver = (tracking['driver'] ?? next['driver']) as Map?;
@@ -82,7 +83,7 @@ class TripArrivedScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
-        final driverRating = driver?['rating']?.toString() ?? 'Verified';
+        final driverRating = driver?['rating']?.toString();
 
         return TripStageScaffold(
           title: "Today's Pickup",
