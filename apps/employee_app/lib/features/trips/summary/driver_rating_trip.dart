@@ -79,18 +79,45 @@ class DriverRatingTrip {
 
   bool get isCompleted => routeStatus.toUpperCase() == 'COMPLETED';
 
+  bool get isNoShowStop => stopStatus.trim().toUpperCase() == 'NO_SHOW';
+
+  bool get isCancelledStop {
+    final normalized = stopStatus.trim().toUpperCase();
+    return normalized == 'CANCELLED' || normalized == 'CANCELED';
+  }
+
   bool get canRate =>
       isCompleted &&
-      !['CANCELLED', 'NO_SHOW'].contains(stopStatus.trim().toUpperCase()) &&
+      !isNoShowStop &&
+      !isCancelledStop &&
       !hasFeedback &&
       stopId.isNotEmpty &&
       driverId.isNotEmpty;
+
+  String? get ratingUnavailableReason {
+    if (canRate || hasFeedback) return null;
+    if (isNoShowStop) {
+      return 'Rating is unavailable because this trip was marked as a No-Show.';
+    }
+    if (isCancelledStop) {
+      return 'Rating is unavailable for cancelled trips.';
+    }
+    if (!isCompleted) {
+      return 'Driver rating opens once this trip is completed.';
+    }
+    if (driverId.isEmpty) {
+      return 'Driver details are unavailable for this trip.';
+    }
+    return null;
+  }
 
   bool get isDrop => direction.toUpperCase() == 'LOGOUT';
 
   String get title => isDrop ? 'Logout Trip' : 'Login Trip';
 
   String get displayStatus {
+    if (isNoShowStop) return 'No-Show';
+    if (isCancelledStop) return 'Cancelled';
     switch (routeStatus.toUpperCase()) {
       case 'COMPLETED':
         return 'Completed';

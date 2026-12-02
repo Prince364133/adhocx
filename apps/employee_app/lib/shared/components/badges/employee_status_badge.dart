@@ -72,6 +72,9 @@ class EmployeeStatusBadge extends StatelessWidget {
         s.contains('active')) {
       variant = BadgeVariant.inProgress;
     } else if (s.contains('cancel') ||
+        s.contains('no-show') ||
+        s.contains('no show') ||
+        s.contains('no_show') ||
         s.contains('reject') ||
         s.contains('error')) {
       variant = BadgeVariant.cancelled;

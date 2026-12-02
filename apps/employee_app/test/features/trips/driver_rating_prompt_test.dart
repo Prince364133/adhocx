@@ -16,13 +16,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _trip({
   String routeStatus = 'COMPLETED',
+  String stopStatus = 'DROPPED',
   bool hasFeedback = false,
 }) =>
     {
       'stopId': 'stop-123',
       'routeId': 'route-456',
       'routeStatus': routeStatus,
-      'status': 'DROPPED',
+      'status': stopStatus,
       'shiftDate': '2026-11-16',
       'shiftTime': '08:15',
       'direction': 'LOGIN',
@@ -151,5 +152,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Did this driver make you feel safe?'), findsOneWidget);
+  });
+
+  testWidgets('NO_SHOW and CANCELLED stops show accurate badge and reason on Trip Details',
+      (tester) async {
+    final repository = _repository(
+      routeStatus: 'COMPLETED',
+      hasFeedback: false,
+    );
+    final noShowTrip = DriverRatingTrip.tryParse(_trip(stopStatus: 'NO_SHOW'))!;
+    await tester.pumpWidget(
+      _app(repository, TripHistoryDetailsScreen(trip: noShowTrip)),
+    );
+    expect(find.text('No-Show'), findsOneWidget);
+    expect(find.text('Rate Driver'), findsNothing);
+    expect(
+      find.text('Rating is unavailable because this trip was marked as a No-Show.'),
+      findsOneWidget,
+    );
+
+    final cancelledTrip =
+        DriverRatingTrip.tryParse(_trip(stopStatus: 'CANCELLED'))!;
+    await tester.pumpWidget(
+      _app(repository, TripHistoryDetailsScreen(trip: cancelledTrip)),
+    );
+    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.text('Rate Driver'), findsNothing);
+    expect(
+      find.text('Rating is unavailable for cancelled trips.'),
+      findsOneWidget,
+    );
   });
 }

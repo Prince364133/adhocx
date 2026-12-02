@@ -112,7 +112,8 @@ class _TripCompletedScreenState extends State<TripCompletedScreen> {
             EmployeePrimaryButton(
               label: 'Provide Feedback',
               icon: Icons.star_border_rounded,
-              onPressed: () => context.push(AppRoutes.postTripFeedback),
+              onPressed: () =>
+                  context.push(AppRoutes.postTripFeedback, extra: trip),
             ),
             const SizedBox(height: AppSpacing.md),
             EmployeeTextLink(

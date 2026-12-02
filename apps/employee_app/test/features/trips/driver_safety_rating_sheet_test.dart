@@ -46,15 +46,27 @@ void main() {
         );
 
     expect(tripWithStatus('COMPLETED').canRate, isTrue);
+    expect(tripWithStatus('COMPLETED').displayStatus, 'Completed');
+    expect(tripWithStatus('COMPLETED').ratingUnavailableReason, isNull);
     expect(tripWithStatus('IN_TRANSIT').canRate, isFalse);
+    expect(tripWithStatus('IN_TRANSIT').displayStatus, 'In Progress');
+    expect(tripWithStatus('IN_TRANSIT').ratingUnavailableReason, isNotNull);
     expect(tripWithStatus('CANCELLED').canRate, isFalse);
     expect(
       tripWithStatus('COMPLETED', stopStatus: 'CANCELLED').canRate,
       isFalse,
     );
     expect(
+      tripWithStatus('COMPLETED', stopStatus: 'CANCELLED').displayStatus,
+      'Cancelled',
+    );
+    expect(
       tripWithStatus('COMPLETED', stopStatus: 'NO_SHOW').canRate,
       isFalse,
+    );
+    expect(
+      tripWithStatus('COMPLETED', stopStatus: 'NO_SHOW').displayStatus,
+      'No-Show',
     );
   });
 

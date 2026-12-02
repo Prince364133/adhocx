@@ -167,11 +167,32 @@ class _TripHistoryOverviewScreenState extends State<TripHistoryOverviewScreen> {
                               ),
                             ],
                           )
-                        : null,
-                    onTap: () => context.push(
-                      AppRoutes.tripHistoryDetails,
-                      extra: trip.toJson(),
-                    ),
+                        : trip.hasFeedback
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.star_rounded,
+                                      color: AppColors.starAmber, size: 17),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Text(
+                                    trip.feedbackRating != null
+                                        ? '${trip.feedbackRating}'
+                                        : 'Rated',
+                                    style: AppTypography.caption(
+                                      color: p.textSecondary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : null,
+                    onTap: () async {
+                      await context.push(
+                        AppRoutes.tripHistoryDetails,
+                        extra: trip.toJson(),
+                      );
+                      if (mounted) _reloadTrips();
+                    },
                   ),
                 const SizedBox(height: AppSpacing.lg),
               ],

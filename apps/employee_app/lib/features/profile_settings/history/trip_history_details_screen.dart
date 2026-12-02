@@ -190,6 +190,30 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
                     ),
                   ),
                 ),
+              ] else if (trip.ratingUnavailableReason != null) ...[
+                const SizedBox(height: AppSpacing.lg),
+                AppCard(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 20,
+                        color: p.textMuted,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          trip.ratingUnavailableReason!,
+                          style: AppTypography.small(
+                            color: p.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ],
           ),
