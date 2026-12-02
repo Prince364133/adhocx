@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:adhocx_employee/features/auth/login/forgot_password_screen.dart';
+import 'package:adhocx_employee/features/auth/login/set_new_password_screen.dart';
 import 'package:adhocx_employee/features/auth/onboarding/splash_screen.dart';
 import 'package:adhocx_employee/features/auth/onboarding/welcome_screen.dart';
 import 'package:adhocx_employee/features/profile_settings/settings/about_adhocx_screen.dart';
@@ -418,6 +420,22 @@ void main() {
         expect(harness.path, route, reason: 'Failed resolving $route');
         expect(find.textContaining('GoException'), findsNothing);
       }
+    });
+
+    testWidgets(
+        '12. resetPassword route accepts both phone and identifier extra payloads',
+        (tester) async {
+      final repository = _FakeAuthRepository();
+      final harness = await _pumpRouter(tester, repository: repository);
+      await _settleSplash(tester);
+
+      harness.router.push(
+        AppRoutes.resetPassword,
+        extra: {'phone': '+919876543210', 'otp': '123456'},
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SetNewPasswordScreen), findsOneWidget);
+      expect(find.byType(ForgotPasswordScreen), findsNothing);
     });
   });
 }

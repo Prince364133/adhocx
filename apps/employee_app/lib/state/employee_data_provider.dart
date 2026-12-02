@@ -614,7 +614,7 @@ class EmployeeDataProvider extends ChangeNotifier {
         final response = await _repository.getNoShows();
         if (gen != _generation) return;
         final rawHistory = response['history'];
-        final rawCount = response['count'];
+        final rawCount = response['count'] ?? response['monthlyCount'];
         if (rawCount is! num ||
             rawHistory is! List ||
             rawHistory.any((item) => item is! Map)) {
@@ -625,6 +625,8 @@ class EmployeeDataProvider extends ChangeNotifier {
         _noShows = {
           ...response,
           'count': rawCount.toInt(),
+          'monthlyCount': (response['monthlyCount'] as num?)?.toInt() ??
+              rawCount.toInt(),
           'history': rawHistory
               .whereType<Map>()
               .map((item) => Map<String, dynamic>.from(item))

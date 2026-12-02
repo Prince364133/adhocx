@@ -673,4 +673,83 @@ void main() {
     harness.data.dispose();
     harness.auth.dispose();
   });
+
+  test(
+      'manager address requests merge cleanly and do not clobber monthly no-show status',
+      () async {
+    final recordedNoShowQueries = <Map<String, String>>[];
+    final mockHttp = MockClient((req) async {
+      final path = req.url.path;
+      if (path.endsWith('/corporate/me/no-shows')) {
+        recordedNoShowQueries.add(Map<String, String>.from(req.url.queryParameters));
+        return _ok({
+          'monthKey': '2026-12',
+          'monthlyCount': 1,
+          'limit': 3,
+          'blocked': false,
+          'history': [],
+          'reactivation': null,
+        });
+      }
+      if (path.endsWith('/corporate/me/address-requests')) {
+        return _ok([
+          {
+            'id': 'self-1',
+            'status': 'APPROVED',
+            'previousAddress': 'Old St',
+            'proposedAddress': 'New St',
+            'createdAt': '2026-12-01T00:00:00.000Z',
+          },
+        ]);
+      }
+      if (path.endsWith('/corporate/me/locations')) {
+        return _ok({'locations': []});
+      }
+      return _ok(<String, dynamic>{});
+    });
+
+    final harness = await _createAuthenticatedHarness(
+      mockHttp: mockHttp,
+      sessionUser: _FakeAuthRepository.user,
+    );
+    final features = harness.features;
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    recordedNoShowQueries.clear();
+    await harness.data.loadNoShows(force: true);
+
+    // Default getNoShows() call omits limit/offset so API uses CorporateNoShowService.
+    expect(recordedNoShowQueries, isNotEmpty);
+    expect(recordedNoShowQueries.first, isEmpty);
+
+    features.updateManagerRequestSummary({
+      'consecutiveNoShowCount': 9,
+      'accessBlocked': true,
+      'addressRequests': [
+        {
+          'id': 'mgr-1',
+          'status': 'PENDING',
+          'requestedAddress': '77 Bannerghatta Rd',
+        },
+      ],
+    });
+
+    expect(features.noShowCount, 1);
+    expect(features.transportationBlocked, isFalse);
+    expect(
+      features.addressRequests.map((r) => r['id']),
+      containsAll(['mgr-1', 'self-1']),
+    );
+
+    // Refreshing backend state keeps the manager-submitted request visible.
+    await features.refreshBackendState();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(
+      features.addressRequests.map((r) => r['id']),
+      containsAll(['mgr-1', 'self-1']),
+    );
+
+    features.dispose();
+    harness.data.dispose();
+    harness.auth.dispose();
+  });
 }

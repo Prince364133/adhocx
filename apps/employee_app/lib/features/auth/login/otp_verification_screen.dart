@@ -59,9 +59,11 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       final verified = await authProvider.verifyPasswordResetOtp(_otpCode);
       if (!mounted) return;
       if (verified) {
+        setState(() => _isVerifying = false);
         context.push(
           AppRoutes.resetPassword,
           extra: {
+            'identifier': authProvider.currentPhone,
             'phone': authProvider.currentPhone,
             'otp': _otpCode,
           },

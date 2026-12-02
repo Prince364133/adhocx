@@ -88,7 +88,7 @@ export class CorporateNoShowService {
   }
 
   /** Prisma `where` fragment matching NO_SHOW stops whose event instant falls in the month. */
-  private noShowMonthWhere(
+  static noShowMonthWhere(
     employeeId: string | { in: string[] },
     tenantId: string,
     monthKey: string,
@@ -120,7 +120,11 @@ export class CorporateNoShowService {
     db: any = this.db,
   ): Promise<number> {
     return db.corporateRouteStop.count({
-      where: this.noShowMonthWhere(employeeId, tenantId, monthKey),
+      where: CorporateNoShowService.noShowMonthWhere(
+        employeeId,
+        tenantId,
+        monthKey,
+      ),
     });
   }
 
@@ -266,7 +270,11 @@ export class CorporateNoShowService {
     const [counts, approvals, flaggedEmployees] = await Promise.all([
       db.corporateRouteStop.groupBy({
         by: ['employeeId'],
-        where: this.noShowMonthWhere({ in: unique }, tenantId, monthKey) as any,
+        where: CorporateNoShowService.noShowMonthWhere(
+          { in: unique },
+          tenantId,
+          monthKey,
+        ) as any,
         _count: { _all: true },
       }),
       db.corporateNoShowReactivationRequest.findMany({
@@ -383,7 +391,11 @@ export class CorporateNoShowService {
     const [state, stops, latestRequest] = await Promise.all([
       this.getBlockState(emp.tenantId, emp.id),
       this.db.corporateRouteStop.findMany({
-        where: this.noShowMonthWhere(emp.id, emp.tenantId, currentMonthKey) as any,
+        where: CorporateNoShowService.noShowMonthWhere(
+          emp.id,
+          emp.tenantId,
+          currentMonthKey,
+        ) as any,
         orderBy: { actualDepartureTime: 'desc' },
         take: 100,
         include: { route: { select: { direction: true, shiftDate: true } } },

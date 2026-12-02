@@ -105,11 +105,13 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
         findFirst: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       corporateNoShowReactivationRequest: {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn(),
         create: jest.fn(),
+        update: jest.fn(),
         updateMany: jest.fn(),
         findUnique: jest.fn(),
       },
@@ -536,6 +538,47 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
         }),
       );
       expect(result).toMatchObject({ status: 'APPROVED' });
+    });
+
+    it('snapshots monthly noShowCountAtDecision and clears block flags on APPROVED review', async () => {
+      mockDb.corporateNoShowReactivationRequest.updateMany.mockResolvedValue({
+        count: 1,
+      });
+      mockDb.corporateNoShowReactivationRequest.findUnique.mockResolvedValue({
+        id: 'reactivation-2',
+        employeeId: 'emp-priya-1',
+        monthKey: '2026-12',
+        status: 'APPROVED',
+      });
+      mockDb.corporateRouteStop.count.mockResolvedValue(3);
+      mockDb.corporateNoShowReactivationRequest.update.mockResolvedValue({});
+      mockDb.corporateEmployee.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await riderService.reviewNoShowReactivationRequest(
+        mockTenant.id,
+        'reactivation-2',
+        'manager-1',
+        'APPROVED',
+        'Cleared with baseline',
+      );
+
+      expect(mockDb.corporateNoShowReactivationRequest.update).toHaveBeenCalledWith({
+        where: { id: 'reactivation-2' },
+        data: { noShowCountAtDecision: 3 },
+      });
+      expect(mockDb.corporateEmployee.updateMany).toHaveBeenCalledWith({
+        where: { id: 'emp-priya-1', tenantId: mockTenant.id },
+        data: {
+          noShowAccessBlocked: false,
+          noShowBlockedAt: null,
+          accessBlockedByNoShows: false,
+          isActive: true,
+        },
+      });
+      expect(result).toMatchObject({
+        status: 'APPROVED',
+        noShowCountAtDecision: 3,
+      });
     });
   });
 

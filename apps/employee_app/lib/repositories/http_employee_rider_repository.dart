@@ -228,12 +228,16 @@ class HttpEmployeeRiderRepository {
 
   /// Fetches the authenticated employee's database-backed no-show count/history.
   Future<Map<String, dynamic>> getNoShows({
-    int limit = 100,
-    int offset = 0,
+    int? limit,
+    int? offset,
   }) async {
+    final queryParams = <String, String>{
+      if (limit != null) 'limit': limit.toString(),
+      if (offset != null) 'offset': offset.toString(),
+    };
     final res = await _client.get(
       '/corporate/me/no-shows',
-      queryParams: {'limit': limit.toString(), 'offset': offset.toString()},
+      queryParams: queryParams.isEmpty ? null : queryParams,
     );
     final data = res['data'] ?? res;
     if (data is! Map<String, dynamic>) {

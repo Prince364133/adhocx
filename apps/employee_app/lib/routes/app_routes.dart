@@ -264,7 +264,8 @@ class AppRoutes {
             builder: (context, state) {
               final extra = state.extra;
               if (extra is Map) {
-                final identifier = extra['identifier']?.toString() ?? '';
+                final identifier =
+                    (extra['identifier'] ?? extra['phone'])?.toString() ?? '';
                 final otp = extra['otp']?.toString() ?? '';
                 if (identifier.isNotEmpty && otp.length == 6) {
                   return SetNewPasswordScreen(

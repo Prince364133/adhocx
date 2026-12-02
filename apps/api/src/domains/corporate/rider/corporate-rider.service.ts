@@ -37,6 +37,7 @@ import {
   CorporateTransportDirection,
 } from '@adhocx/contracts';
 import { evaluateCutoff, IST_OFFSET_MINUTES, resolveCancelCutoffHours, resolvePickupTime } from '../replanning/cutoff-policy';
+import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 import { classifyGpsFreshness, CorporateGpsKeys } from '../tracking/tracking.types';
 
 /** Request states that can no longer be cancelled or rescheduled. */
@@ -336,7 +337,7 @@ export class CorporateRiderService {
     reactivationRequest: Record<string, unknown> | null;
     history: Array<Record<string, unknown>>;
   }> {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
     const historyWhere = {
       employeeId: emp.id,
       status: 'NO_SHOW' as const,
@@ -572,22 +573,46 @@ export class CorporateRiderService {
         },
       },
     });
-    if (
-      decision === 'APPROVED' &&
-      reviewed?.employeeId &&
-      typeof (this.db.corporateEmployee as any)?.updateMany === 'function'
-    ) {
-      await this.db.corporateEmployee
-        .updateMany({
-          where: { id: reviewed.employeeId, tenantId },
-          data: {
-            noShowAccessBlocked: false,
-            noShowBlockedAt: null,
-            accessBlockedByNoShows: false,
-            isActive: true,
-          },
-        })
-        .catch(() => undefined);
+    if (decision === 'APPROVED' && reviewed?.employeeId) {
+      if (
+        typeof (this.db.corporateRouteStop as any)?.count === 'function' &&
+        typeof (this.db.corporateNoShowReactivationRequest as any)?.update ===
+          'function'
+      ) {
+        const monthKey =
+          (reviewed as any).monthKey || CorporateNoShowService.istMonthKey();
+        const monthlyCount = await this.db.corporateRouteStop
+          .count({
+            where: CorporateNoShowService.noShowMonthWhere(
+              reviewed.employeeId,
+              tenantId,
+              monthKey,
+            ),
+          })
+          .catch(() => null);
+        if (typeof monthlyCount === 'number') {
+          await this.db.corporateNoShowReactivationRequest
+            .update({
+              where: { id: requestId },
+              data: { noShowCountAtDecision: monthlyCount },
+            })
+            .catch(() => undefined);
+          (reviewed as any).noShowCountAtDecision = monthlyCount;
+        }
+      }
+      if (typeof (this.db.corporateEmployee as any)?.updateMany === 'function') {
+        await this.db.corporateEmployee
+          .updateMany({
+            where: { id: reviewed.employeeId, tenantId },
+            data: {
+              noShowAccessBlocked: false,
+              noShowBlockedAt: null,
+              accessBlockedByNoShows: false,
+              isActive: true,
+            },
+          })
+          .catch(() => undefined);
+      }
     }
     return reviewed;
   }

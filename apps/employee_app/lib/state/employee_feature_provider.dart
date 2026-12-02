@@ -194,6 +194,7 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   /// never seeded with placeholder data.
   EmployeeAddress registeredAddress = const EmployeeAddress();
   List<Map<String, dynamic>> addressRequests = const [];
+  List<Map<String, dynamic>> _managerAddressRequests = const [];
 
   String? confirmedPickupPointId;
   String? selectedPickupPointId;
@@ -245,6 +246,7 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     featureNotifications = const [];
     registeredAddress = const EmployeeAddress();
     addressRequests = const [];
+    _managerAddressRequests = const [];
     noShowCount = 0;
     noShowLimit = 3;
     noShowMonthKey = null;
@@ -313,11 +315,32 @@ class EmployeeFeatureProvider extends ChangeNotifier {
       }
     }
 
-    addressRequests = data.addressRequests
-        .map(_mapBackendAddressRequest)
-        .toList(growable: false);
+    _rebuildAddressRequests();
 
     _syncNoShowState(data.noShowStatus);
+  }
+
+  void _rebuildAddressRequests() {
+    final selfService = (_dataProvider?.addressRequests ?? const [])
+        .map(_mapBackendAddressRequest)
+        .toList(growable: false);
+    if (_managerAddressRequests.isEmpty) {
+      addressRequests = selfService;
+      return;
+    }
+    if (selfService.isEmpty) {
+      addressRequests =
+          List<Map<String, dynamic>>.unmodifiable(_managerAddressRequests);
+      return;
+    }
+    final seenIds = <String>{};
+    final merged = <Map<String, dynamic>>[];
+    for (final item in [..._managerAddressRequests, ...selfService]) {
+      final id = item['id']?.toString().trim() ?? '';
+      if (id.isNotEmpty && !seenIds.add(id)) continue;
+      merged.add(item);
+    }
+    addressRequests = List<Map<String, dynamic>>.unmodifiable(merged);
   }
 
   /// Mirrors `GET /corporate/me/no-shows` into the local fields consumed by
@@ -487,28 +510,34 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   }
 
   void updateManagerRequestSummary(Map<String, dynamic> summary) {
-    noShowCount =
-        (summary['consecutiveNoShowCount'] as num?)?.toInt() ?? noShowCount;
-    noShowHistory = (summary['noShowHistory'] as List?)
-            ?.whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList() ??
-        noShowHistory;
-    final idRequest = summary['idUnblockRequest'];
-    reactivationStatus = idRequest is Map
-        ? idRequest['status']?.toString().toUpperCase()
-        : null;
-    noShowBlocked = (summary['accessBlocked'] as bool?) ??
-        (noShowCount >= noShowLimit && reactivationStatus != 'APPROVED');
-    addressRequests = (summary['addressRequests'] as List?)
-            ?.whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList() ??
-        addressRequests;
+    if (_dataProvider?.noShowStatus == null) {
+      noShowCount =
+          (summary['consecutiveNoShowCount'] as num?)?.toInt() ?? noShowCount;
+      noShowHistory = (summary['noShowHistory'] as List?)
+              ?.whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList() ??
+          noShowHistory;
+      final idRequest = summary['idUnblockRequest'];
+      reactivationStatus = idRequest is Map
+          ? idRequest['status']?.toString().toUpperCase()
+          : null;
+      noShowBlocked = (summary['accessBlocked'] as bool?) ??
+          (noShowCount >= noShowLimit && reactivationStatus != 'APPROVED');
+    }
+    if (summary['addressRequests'] is List) {
+      _managerAddressRequests = (summary['addressRequests'] as List)
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
+    }
+    _rebuildAddressRequests();
     final address = summary['registeredAddress']?.toString().trim() ?? '';
-    registeredAddress = address.isEmpty
-        ? const EmployeeAddress()
-        : EmployeeAddress(addressText: address, building: address);
+    if (address.isNotEmpty || _dataProvider?.profile == null) {
+      registeredAddress = address.isEmpty
+          ? const EmployeeAddress()
+          : EmployeeAddress(addressText: address, building: address);
+    }
     notifyListeners();
   }
 
