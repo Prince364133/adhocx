@@ -107,7 +107,7 @@ const breadcrumbs = [
           <div class="drv-hero-actions">
             <a href="#onboarding" class="btn-pill-primary drv-btn-primary" id="btn-view-onboarding">
               <span>View Onboarding Requirements</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="drv-btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="5" y1="12" x2="19" y2="12"></line>
                 <polyline points="12 5 19 12 12 19"></polyline>
               </svg>
@@ -119,7 +119,7 @@ const breadcrumbs = [
               class="btn-pill-secondary drv-btn-secondary"
               id="btn-hero-play-store"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M3.609 1.814L13.793 12 3.61 22.186a2.372 2.372 0 0 1-.61-.914V2.728c.15-.36.368-.679.609-.914zm11.233 11.235l2.424 2.424-11.838 6.786 9.414-9.21zm2.424-2.098l3.197 1.832c.983.563.983 1.48 0 2.044l-3.197 1.832-2.316-2.316 2.316-3.392zm-2.424-.326L5.428 1.411l11.838 6.786-2.424 2.428z"/>
               </svg>
               <span>Download Driver App (Google Play)</span>
@@ -129,24 +129,27 @@ const breadcrumbs = [
           <!-- Value Checks -->
           <div class="drv-hero-checks">
             <div class="drv-check-item">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5" aria-hidden="true">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-              </svg>
+              <span class="drv-check-icon" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
               <span>Pre-Scheduled Shift Rosters</span>
             </div>
             <div class="drv-check-item">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5" aria-hidden="true">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-              </svg>
+              <span class="drv-check-icon" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
               <span>Direct Bank Account Payouts</span>
             </div>
             <div class="drv-check-item">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5" aria-hidden="true">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-              </svg>
+              <span class="drv-check-icon" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
               <span>24 Business-Hour Activation</span>
             </div>
           </div>
@@ -155,16 +158,25 @@ const breadcrumbs = [
         <!-- Right Hero Column: Driver & Vehicle Photography Card -->
         <div class="drv-hero-visual-wrapper">
           <div class="drv-hero-image-card">
-            <img 
-              src="/images/drivers/hero-driver-partner.jpg" 
-              alt="Professional commercial yellow-plate cab driver in Hyderabad with vehicle"
-              class="drv-hero-photo"
-              width="1200"
-              height="800"
-              loading="eager"
-              decoding="async"
-              fetchpriority="high"
-            />
+            <div class="drv-hero-media">
+              <img 
+                src="/images/drivers/hero-driver-partner.jpg" 
+                alt="Professional commercial yellow-plate cab driver in Hyderabad with vehicle"
+                class="drv-hero-photo"
+                width="1200"
+                height="800"
+                loading="eager"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
+            <div class="drv-hero-card-meta">
+              <span class="drv-meta-status">
+                <span class="drv-meta-dot" aria-hidden="true"></span>
+                Direct Bank Settlements
+              </span>
+              <span class="drv-meta-pill">Hyderabad Corridors</span>
+            </div>
           </div>
         </div>
       </div>
@@ -192,62 +204,68 @@ const breadcrumbs = [
       <!-- 3 Eligibility Cards -->
       <div class="drv-eligibility-grid">
         <!-- Card 1: 4-Seater Sedans -->
-        <div class="drv-eligibility-card">
-          <div class="drv-card-top-icon box-purple">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <rect x="2" y="7" width="20" height="12" rx="2"></rect>
-              <circle cx="7" cy="19" r="2"></circle>
-              <circle cx="17" cy="19" r="2"></circle>
-              <line x1="2" y1="12" x2="22" y2="12"></line>
-            </svg>
+        <div class="drv-eligibility-card drv-card-sedan">
+          <div class="drv-card-head">
+            <div class="drv-card-top-icon box-purple">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="2" y="7" width="20" height="12" rx="2"></rect>
+                <circle cx="7" cy="19" r="2"></circle>
+                <circle cx="17" cy="19" r="2"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+              </svg>
+            </div>
+            <span class="drv-card-badge">Yellow-Plate T/TR Board</span>
           </div>
-          <div class="drv-card-badge">Yellow-Plate T/TR Board</div>
           <h3 class="drv-card-h3">Eligible 4-Seater Sedans</h3>
           <p class="drv-card-p">
             Maruti Dzire, Toyota Etios, Hyundai Aura, Tata Tigor EV (Yellow-Plate T/TR registration).
           </p>
           <ul class="drv-card-specs">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> AC Sedan with commercial yellow registration</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Clean, sanitized interiors &amp; working seatbelts</li>
+            <li><span class="drv-spec-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>AC Sedan with commercial yellow registration</span></li>
+            <li><span class="drv-spec-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Clean, sanitized interiors &amp; working seatbelts</span></li>
           </ul>
         </div>
 
         <!-- Card 2: 6/7-Seater MUVs & SUVs -->
-        <div class="drv-eligibility-card">
-          <div class="drv-card-top-icon box-purple">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3 3 0 0 0 2 12v4c0 .6.4 1 1 1h2"></path>
-              <circle cx="7" cy="17" r="2"></circle>
-              <circle cx="17" cy="17" r="2"></circle>
-            </svg>
+        <div class="drv-eligibility-card drv-card-muv">
+          <div class="drv-card-head">
+            <div class="drv-card-top-icon box-orange">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3 3 0 0 0 2 12v4c0 .6.4 1 1 1h2"></path>
+                <circle cx="7" cy="17" r="2"></circle>
+                <circle cx="17" cy="17" r="2"></circle>
+              </svg>
+            </div>
+            <span class="drv-card-badge badge-orange">Yellow Board MUVs</span>
           </div>
-          <div class="drv-card-badge">Yellow Board MUVs</div>
           <h3 class="drv-card-h3">Eligible 6/7-Seater MUVs &amp; SUVs</h3>
           <p class="drv-card-p">
             Maruti Ertiga, XL6, Kia Carens, Toyota Innova Crysta (Commercial yellow board).
           </p>
           <ul class="drv-card-specs">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> High-capacity employee shift roasters</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Executive airport and client delegation mobility</li>
+            <li><span class="drv-spec-check check-orange"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>High-capacity employee shift rosters</span></li>
+            <li><span class="drv-spec-check check-orange"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Executive airport and client delegation mobility</span></li>
           </ul>
         </div>
 
         <!-- Card 3: Direct Contract Model -->
         <div class="drv-eligibility-card drv-card-contract">
-          <div class="drv-card-top-icon box-green">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <line x1="12" y1="1" x2="12" y2="23"></line>
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-            </svg>
+          <div class="drv-card-head">
+            <div class="drv-card-top-icon box-green">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="12" y1="1" x2="12" y2="23"></line>
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+              </svg>
+            </div>
+            <span class="drv-card-badge badge-green">Direct Bank Transfer</span>
           </div>
-          <div class="drv-card-badge badge-green">Direct Bank Transfer</div>
           <h3 class="drv-card-h3">Direct Contract Model</h3>
           <p class="drv-card-p">
             You contract directly with AdhocX. Payouts are made straight to your verified bank account without intermediary cuts.
           </p>
           <ul class="drv-card-specs">
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Agreed driver payout shown before accepting</li>
-            <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg> Automated electronic bank transfers with UTR proofs</li>
+            <li><span class="drv-spec-check check-green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Agreed driver payout shown before accepting</span></li>
+            <li><span class="drv-spec-check check-green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Automated electronic bank transfers with UTR proofs</span></li>
           </ul>
         </div>
       </div>
@@ -263,9 +281,17 @@ const breadcrumbs = [
             class="drv-fleet-img"
             loading="lazy"
           />
-          <div class="drv-fleet-caption">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-            <span>Verified Commercial Fleet &bull; HITEC City, Gachibowli &amp; Financial District Corridors</span>
+        </div>
+        <div class="drv-fleet-caption">
+          <div class="drv-fleet-caption-main">
+            <span class="drv-fleet-live-dot" aria-hidden="true"></span>
+            <span class="drv-fleet-caption-title">Verified Commercial Fleet</span>
+            <span class="drv-fleet-caption-sep" aria-hidden="true">&bull;</span>
+            <span class="drv-fleet-caption-corridors">HITEC City, Gachibowli &amp; Financial District Corridors</span>
+          </div>
+          <div class="drv-fleet-badges">
+            <span class="drv-fleet-tag tag-amber">T/TR Yellow-Plate Only</span>
+            <span class="drv-fleet-tag tag-purple">4 &amp; 7 Seater Ready</span>
           </div>
         </div>
       </div>
@@ -294,13 +320,16 @@ const breadcrumbs = [
       <div class="drv-tech-grid">
         <!-- Feature 1: Paperless Onboarding & Verification -->
         <div class="drv-tech-card">
-          <div class="drv-tech-icon-box">
-            <!-- Lucide FileCheck -->
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <polyline points="9 15 11 17 15 13"></polyline>
-            </svg>
+          <div class="drv-tech-head">
+            <div class="drv-tech-icon-box">
+              <!-- Lucide FileCheck -->
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <polyline points="9 15 11 17 15 13"></polyline>
+              </svg>
+            </div>
+            <span class="drv-tech-badge">01 &bull; Onboarding</span>
           </div>
           <h3 class="drv-tech-title">Paperless Onboarding &amp; Verification</h3>
           <p class="drv-tech-p">
@@ -310,15 +339,18 @@ const breadcrumbs = [
 
         <!-- Feature 2: Pre-Scheduled Route Offers -->
         <div class="drv-tech-card">
-          <div class="drv-tech-icon-box">
-            <!-- Lucide CalendarClock -->
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="16" y1="2" x2="16" y2="6"></line>
-              <line x1="8" y1="2" x2="8" y2="6"></line>
-              <line x1="3" y1="10" x2="21" y2="10"></line>
-              <circle cx="12" cy="14" r="2"></circle>
-            </svg>
+          <div class="drv-tech-head">
+            <div class="drv-tech-icon-box">
+              <!-- Lucide CalendarClock -->
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+                <circle cx="12" cy="14" r="2"></circle>
+              </svg>
+            </div>
+            <span class="drv-tech-badge">02 &bull; Scheduling</span>
           </div>
           <h3 class="drv-tech-title">Pre-Scheduled Route Offers</h3>
           <p class="drv-tech-p">
@@ -328,12 +360,15 @@ const breadcrumbs = [
 
         <!-- Feature 3: Ordered Stops & Boarding Scanner -->
         <div class="drv-tech-card">
-          <div class="drv-tech-icon-box">
-            <!-- Lucide MapPin / QrCode -->
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-              <circle cx="12" cy="10" r="3"></circle>
-            </svg>
+          <div class="drv-tech-head">
+            <div class="drv-tech-icon-box">
+              <!-- Lucide MapPin / QrCode -->
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+              </svg>
+            </div>
+            <span class="drv-tech-badge">03 &bull; Navigation</span>
           </div>
           <h3 class="drv-tech-title">Ordered Stops &amp; Boarding Scanner</h3>
           <p class="drv-tech-p">
@@ -343,17 +378,20 @@ const breadcrumbs = [
 
         <!-- Feature 4: Transparent Payouts to Bank -->
         <div class="drv-tech-card">
-          <div class="drv-tech-icon-box">
-            <!-- Lucide Landmark / Wallet -->
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <line x1="3" y1="21" x2="21" y2="21"></line>
-              <line x1="3" y1="10" x2="21" y2="10"></line>
-              <polyline points="5 10 12 3 19 10"></polyline>
-              <line x1="6" y1="10" x2="6" y2="21"></line>
-              <line x1="10" y1="10" x2="10" y2="21"></line>
-              <line x1="14" y1="10" x2="14" y2="21"></line>
-              <line x1="18" y1="10" x2="18" y2="21"></line>
-            </svg>
+          <div class="drv-tech-head">
+            <div class="drv-tech-icon-box">
+              <!-- Lucide Landmark / Wallet -->
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="3" y1="21" x2="21" y2="21"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+                <polyline points="5 10 12 3 19 10"></polyline>
+                <line x1="6" y1="10" x2="6" y2="21"></line>
+                <line x1="10" y1="10" x2="10" y2="21"></line>
+                <line x1="14" y1="10" x2="14" y2="21"></line>
+                <line x1="18" y1="10" x2="18" y2="21"></line>
+              </svg>
+            </div>
+            <span class="drv-tech-badge">04 &bull; Payouts</span>
           </div>
           <h3 class="drv-tech-title">Transparent Payouts to Bank</h3>
           <p class="drv-tech-p">
@@ -363,12 +401,15 @@ const breadcrumbs = [
 
         <!-- Feature 5: 24/7 Dispatch Desk Assistance -->
         <div class="drv-tech-card">
-          <div class="drv-tech-icon-box">
-            <!-- Lucide Headset -->
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
-              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
-            </svg>
+          <div class="drv-tech-head">
+            <div class="drv-tech-icon-box">
+              <!-- Lucide Headset -->
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+              </svg>
+            </div>
+            <span class="drv-tech-badge">05 &bull; Support</span>
           </div>
           <h3 class="drv-tech-title">24/7 Dispatch Desk Assistance</h3>
           <p class="drv-tech-p">
@@ -378,12 +419,15 @@ const breadcrumbs = [
 
         <!-- Feature 6: Compliance Alerts & Safety Training -->
         <div class="drv-tech-card">
-          <div class="drv-tech-icon-box">
-            <!-- Lucide ShieldCheck -->
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              <polyline points="9 12 11 14 15 10"></polyline>
-            </svg>
+          <div class="drv-tech-head">
+            <div class="drv-tech-icon-box">
+              <!-- Lucide ShieldCheck -->
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <polyline points="9 12 11 14 15 10"></polyline>
+              </svg>
+            </div>
+            <span class="drv-tech-badge">06 &bull; Safety</span>
           </div>
           <h3 class="drv-tech-title">Compliance Alerts &amp; Safety Training</h3>
           <p class="drv-tech-p">
@@ -549,7 +593,7 @@ const breadcrumbs = [
         <div class="drv-conversion-grid">
           <!-- Left: Call to Action Details -->
           <div class="drv-conversion-copy">
-            <div class="drv-eyebrow-badge badge-on-dark">
+            <div class="drv-eyebrow-badge badge-android-live">
               <span class="drv-pulse-dot"></span>
               <span>Available on Android</span>
             </div>
@@ -562,15 +606,21 @@ const breadcrumbs = [
 
             <div class="drv-conversion-features">
               <div class="drv-conv-feat">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span class="drv-conv-check" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </span>
                 <span>Direct corporate contracts with no broker intermediaries</span>
               </div>
               <div class="drv-conv-feat">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span class="drv-conv-check" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </span>
                 <span>Pre-scheduled shift rosters before you accept</span>
               </div>
               <div class="drv-conv-feat">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span class="drv-conv-check" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </span>
                 <span>Automated bank payouts with complete ledger transparency</span>
               </div>
             </div>
@@ -584,13 +634,17 @@ const breadcrumbs = [
                 class="drv-playstore-btn"
                 id="btn-bottom-playstore"
               >
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M3.609 1.814L13.793 12 3.61 22.186a2.372 2.372 0 0 1-.61-.914V2.728c.15-.36.368-.679.609-.914zm11.233 11.235l2.424 2.424-11.838 6.786 9.414-9.21zm2.424-2.098l3.197 1.832c.983.563.983 1.48 0 2.044l-3.197 1.832-2.316-2.316 2.316-3.392zm-2.424-.326L5.428 1.411l11.838 6.786-2.424 2.428z"/>
+                <svg class="drv-play-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#0EA5E9" d="M3.61 1.814L13.793 12 3.61 22.186a2.372 2.372 0 0 1-.61-.914V2.728c.15-.36.368-.679.61-.914z"/>
+                  <path fill="#22C55E" d="M13.793 12L5.428 1.411l11.838 6.786L13.793 12z"/>
+                  <path fill="#F59E0B" d="M17.266 10.197l3.197 1.832c.983.563.983 1.48 0 2.044l-3.197 1.832-3.473-3.905 3.473-1.803z"/>
+                  <path fill="#EF4444" d="M13.793 12l3.473 3.905-11.838 6.786L13.793 12z"/>
                 </svg>
                 <div>
                   <span class="btn-micro">GET IT ON</span>
                   <span class="btn-title">Google Play</span>
                 </div>
+                <span class="drv-play-arrow" aria-hidden="true">&rarr;</span>
               </a>
             </div>
           </div>
@@ -666,16 +720,49 @@ const breadcrumbs = [
   </section>
 
   <!-- Contextual Driver Resources Strip -->
-  <section style="padding: var(--space-8) 0 var(--space-10); background: var(--color-surface); border-top: 1px solid var(--color-border);">
-    <div class="container text-center">
-      <p style="color: var(--color-text-secondary); margin-bottom: var(--space-4); font-size: 0.95rem; font-weight: 500;">
-        Explore driver partner resources and platform details:
+  <section class="drv-resources-strip">
+    <div class="container">
+      <p class="drv-resources-label">
+        Explore driver partner resources and platform details
       </p>
-      <div style="display: flex; gap: var(--space-4); justify-content: center; flex-wrap: wrap;">
-        <a href="/drivers" class="btn btn-secondary">Driver Partner Network Hyderabad &rarr;</a>
-        <a href="/safety" class="btn btn-secondary">Safety & Compliance Mandate &rarr;</a>
-        <a href="/blogs/commercial-4-seater-and-7-seater-driver-economics" class="btn btn-secondary">Driver Economics Breakdown &rarr;</a>
-        <a href="/faq" class="btn btn-secondary">Driver Help & FAQ &rarr;</a>
+      <nav class="drv-resources-row" aria-label="Driver partner resources and platform details">
+        <a href="/drivers" class="drv-resource-pill">
+          <span>Driver Partner Network Hyderabad</span>
+          <span class="drv-resource-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a href="/safety" class="drv-resource-pill">
+          <span>Safety &amp; Compliance Mandate</span>
+          <span class="drv-resource-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a href="/blogs/commercial-4-seater-and-7-seater-driver-economics" class="drv-resource-pill">
+          <span>Driver Economics Breakdown</span>
+          <span class="drv-resource-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a href="/faq" class="drv-resource-pill">
+          <span>Driver Help &amp; FAQ</span>
+          <span class="drv-resource-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+      </nav>
+      <div class="drv-resources-playstore">
+        <a 
+          href="https://play.google.com/store/apps/details?id=com.adhocx.app" 
+          target="_blank" 
+          rel="noopener noreferrer" 
+          class="drv-playstore-btn"
+          id="btn-resources-playstore"
+        >
+          <svg class="drv-play-svg" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#0EA5E9" d="M3.61 1.814L13.793 12 3.61 22.186a2.372 2.372 0 0 1-.61-.914V2.728c.15-.36.368-.679.61-.914z"/>
+            <path fill="#22C55E" d="M13.793 12L5.428 1.411l11.838 6.786L13.793 12z"/>
+            <path fill="#F59E0B" d="M17.266 10.197l3.197 1.832c.983.563.983 1.48 0 2.044l-3.197 1.832-3.473-3.905 3.473-1.803z"/>
+            <path fill="#EF4444" d="M13.793 12l3.473 3.905-11.838 6.786L13.793 12z"/>
+          </svg>
+          <div>
+            <span class="btn-micro">GET IT ON</span>
+            <span class="btn-title">Google Play</span>
+          </div>
+          <span class="drv-play-arrow" aria-hidden="true">&rarr;</span>
+        </a>
       </div>
     </div>
   </section>
@@ -709,13 +796,13 @@ const breadcrumbs = [
   .drv-hero-container {
     position: relative;
     z-index: 2;
-    max-width: 1240px;
+    max-width: 1360px;
   }
 
   .drv-hero-grid {
     display: grid;
-    grid-template-columns: 1.08fr 0.92fr;
-    gap: clamp(1.75rem, 3.2vw, 3rem);
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(1.75rem, 3.2vw, 3.25rem);
     align-items: center;
   }
 
@@ -723,21 +810,21 @@ const breadcrumbs = [
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.3rem 0.75rem;
+    padding: 0.34rem 0.85rem;
     border-radius: 9999px;
-    background: rgba(87, 40, 178, 0.06);
-    border: 1px solid rgba(87, 40, 178, 0.18);
+    background: rgba(87, 40, 178, 0.07);
+    border: 1px solid rgba(87, 40, 178, 0.2);
     font-size: 0.75rem;
     font-weight: 700;
     color: var(--color-primary-600, #5728B2);
-    letter-spacing: 0.02em;
-    margin-bottom: 0.875rem;
+    letter-spacing: 0.025em;
+    margin-bottom: 1rem;
     width: fit-content;
   }
 
   .drv-pulse-dot {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: var(--color-primary-600, #5728B2);
     display: inline-block;
@@ -751,28 +838,28 @@ const breadcrumbs = [
   }
 
   .drv-hero-h1 {
-    font-size: clamp(1.85rem, 2.5vw, 2.5rem);
+    font-size: clamp(2.1rem, 3.1vw, 2.85rem);
     font-weight: 850;
-    line-height: 1.18;
-    letter-spacing: -0.025em;
+    line-height: 1.14;
+    letter-spacing: -0.028em;
     color: #0F172A;
     margin-bottom: 0.5rem;
   }
 
   .drv-hero-subhead {
-    font-size: clamp(1.05rem, 1.4vw, 1.25rem);
+    font-size: clamp(1.06rem, 1.45vw, 1.28rem);
     font-weight: 700;
     line-height: 1.35;
     color: var(--color-primary-600, #5728B2);
-    margin-bottom: 0.875rem;
+    margin-bottom: 0.9rem;
   }
 
   .drv-hero-desc {
-    font-size: 0.9375rem;
+    font-size: 0.95rem;
     color: #475569;
-    line-height: 1.6;
-    margin-bottom: 1.35rem;
-    max-width: 32rem;
+    line-height: 1.65;
+    margin-bottom: 1.5rem;
+    max-width: 35rem;
   }
 
   .drv-hero-actions {
@@ -780,73 +867,122 @@ const breadcrumbs = [
     gap: 0.75rem;
     align-items: center;
     flex-wrap: wrap;
-    margin-bottom: 1.35rem;
+    margin-bottom: 1.45rem;
   }
 
   .drv-btn-primary {
-    background: var(--color-accent-orange, #FF5F09);
+    position: relative;
+    overflow: hidden;
+    background: #EA580C;
     color: #FFFFFF !important;
-    padding: 0.65rem 1.35rem;
-    font-weight: 600;
+    padding: 0.74rem 1.4rem;
+    font-weight: 700;
     font-size: 0.875rem;
     border-radius: 9999px;
-    box-shadow: 0 4px 14px rgba(255, 95, 9, 0.3);
+    white-space: nowrap;
+    box-shadow: 0 6px 18px -4px rgba(234, 88, 12, 0.36);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .drv-btn-arrow {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .drv-btn-primary:hover {
-    background: #E04E00;
+    background: #F97316;
     color: #FFFFFF;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -6px rgba(234, 88, 12, 0.44);
+  }
+
+  .drv-btn-primary:hover .drv-btn-arrow {
+    transform: translateX(3px);
   }
 
   .drv-btn-secondary {
     background: #FFFFFF;
     color: #0F172A !important;
     border: 1.5px solid #CBD5E1;
-    padding: 0.65rem 1.35rem;
+    padding: 0.74rem 1.3rem;
     font-weight: 600;
     font-size: 0.875rem;
     border-radius: 9999px;
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.48rem;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
   }
 
   .drv-btn-secondary:hover {
-    background: #F8FAFC;
-    border-color: #94A3B8;
+    background: #FAF5FF;
+    border-color: #C4B5FD;
+    color: #5728B2 !important;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
   }
 
   .drv-hero-checks {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.625rem 1.25rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding-top: 0;
+    max-width: 38rem;
   }
 
   .drv-check-item {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    font-size: 0.78125rem;
+    gap: 0.45rem;
+    font-size: 0.8rem;
     font-weight: 600;
-    color: #334155;
+    color: #1E293B;
+    white-space: nowrap;
+  }
+
+  .drv-check-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #DCFCE7;
+    color: #15803D;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
   /* ---- HERO VISUAL (RIGHT COLUMN) ---- */
   .drv-hero-visual-wrapper {
     position: relative;
     width: 100%;
-    max-width: 520px;
+    max-width: 560px;
     margin-left: auto;
   }
 
   .drv-hero-image-card {
     position: relative;
-    border-radius: 1rem;
+    padding: 8px;
+    border-radius: 22px;
     overflow: hidden;
-    box-shadow: 0 16px 36px -10px rgba(1, 13, 45, 0.14), 0 6px 14px -4px rgba(1, 13, 45, 0.06);
-    border: 1px solid #E2E8F0;
+    box-shadow:
+      0 24px 48px -12px rgba(15, 23, 42, 0.14),
+      0 4px 16px -4px rgba(87, 40, 178, 0.08);
+    border: 1.5px solid #E2E8F0;
     background: #FFFFFF;
-    aspect-ratio: 16 / 10.5;
+  }
+
+  .drv-hero-media {
+    border-radius: 15px;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
   }
 
   .drv-hero-photo {
@@ -854,11 +990,43 @@ const breadcrumbs = [
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 0.5s ease;
   }
 
-  .drv-hero-image-card:hover .drv-hero-photo {
-    transform: scale(1.02);
+  .drv-hero-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.72rem 0.65rem 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .drv-meta-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0F172A;
+  }
+
+  .drv-meta-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16A34A;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    flex-shrink: 0;
+  }
+
+  .drv-meta-pill {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #5728B2;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.24rem 0.72rem;
+    border-radius: 9999px;
   }
 
   .drv-hero-image-overlay {
@@ -972,23 +1140,23 @@ const breadcrumbs = [
 
   /* ---- ELIGIBILITY SECTION ---- */
   .drv-eligibility-section {
-    padding: clamp(4rem, 7vw, 6rem) 0;
-    background: #FFFFFF;
+    padding: clamp(3rem, 5.5vw, 4.75rem) 0;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
     border-bottom: 1px solid #E2E8F0;
   }
 
   .drv-section-header {
     text-align: center;
     max-width: 100%;
-    margin: 0 auto clamp(2.5rem, 5vw, 4rem) auto;
+    margin: 0 auto clamp(2rem, 4vw, 3.25rem) auto;
   }
 
   .drv-section-h2 {
     font-size: clamp(1.75rem, 2.8vw, 2.5rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
+    font-weight: 850;
+    letter-spacing: -0.025em;
     color: #0F172A;
-    margin-bottom: 0.875rem;
+    margin-bottom: 0.75rem;
     line-height: 1.2;
   }
 
@@ -999,61 +1167,123 @@ const breadcrumbs = [
   }
 
   .drv-section-desc {
-    font-size: clamp(1rem, 1.3vw, 1.125rem);
+    font-size: clamp(0.98rem, 1.25vw, 1.08rem);
     color: #64748B;
     line-height: 1.6;
-    max-width: 50rem;
+    max-width: 48rem;
     margin-left: auto;
     margin-right: auto;
   }
 
   .drv-eligibility-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 1.75rem;
-    margin-bottom: 3.5rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 3rem;
+  }
+
+  @media (max-width: 960px) {
+    .drv-eligibility-grid {
+      grid-template-columns: 1fr;
+    }
   }
 
   .drv-eligibility-card {
+    position: relative;
+    overflow: hidden;
     background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 1.25rem;
-    padding: 2rem;
-    box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.05);
-    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 20px;
+    padding: 1.65rem 1.75rem;
+    box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.06);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease;
     display: flex;
     flex-direction: column;
   }
 
+  .drv-eligibility-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #8B5CF6 100%);
+    opacity: 0.9;
+    transition: opacity 0.25s ease;
+  }
+
   .drv-eligibility-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 16px 36px -8px rgba(1, 13, 45, 0.1);
-    border-color: #CBD5E1;
+    transform: translateY(-5px);
+    box-shadow: 0 20px 38px -10px rgba(87, 40, 178, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+    border-color: #C4B5FD;
+  }
+
+  .drv-card-muv::before {
+    background: linear-gradient(90deg, #EA580C 0%, #FB923C 100%);
+  }
+
+  .drv-card-muv:hover {
+    border-color: #FDBA74;
+    box-shadow: 0 20px 38px -10px rgba(234, 88, 12, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
   }
 
   .drv-card-contract {
-    border: 2px solid #10B981;
+    border-color: #BBF7D0;
     background: linear-gradient(180deg, #FFFFFF 0%, #F0FDF4 100%);
   }
 
+  .drv-card-contract::before {
+    background: linear-gradient(90deg, #16A34A 0%, #34D399 100%);
+  }
+
+  .drv-card-contract:hover {
+    border-color: #86EFAC;
+    box-shadow: 0 20px 38px -10px rgba(22, 163, 74, 0.16), 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .drv-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.15rem;
+    flex-wrap: wrap;
+  }
+
   .drv-card-top-icon {
-    width: 3rem;
-    height: 3rem;
-    border-radius: 0.75rem;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 1.25rem;
+    flex-shrink: 0;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .drv-eligibility-card:hover .drv-card-top-icon {
+    transform: scale(1.06);
   }
 
   .box-purple {
-    background: #ECE6FE;
+    background: #F3E8FF;
     color: #5728B2;
+    border: 1px solid #E9D5FF;
+  }
+
+  .box-orange {
+    background: #FFF7ED;
+    color: #EA580C;
+    border: 1px solid #FED7AA;
   }
 
   .box-green {
     background: #DCFCE7;
-    color: #10B981;
+    color: #15803D;
+    border: 1px solid #BBF7D0;
   }
 
   .drv-card-badge {
@@ -1061,26 +1291,39 @@ const breadcrumbs = [
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--color-primary-600, #5728B2);
-    margin-bottom: 0.5rem;
+    color: #5728B2;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.28rem 0.72rem;
+    border-radius: 9999px;
+    line-height: 1.2;
+  }
+
+  .badge-orange {
+    color: #C2410C;
+    background: #FFF7ED;
+    border-color: #FED7AA;
   }
 
   .badge-green {
-    color: #059669;
+    color: #15803D;
+    background: #FFFFFF;
+    border-color: #BBF7D0;
   }
 
   .drv-card-h3 {
-    font-size: 1.3rem;
+    font-size: 1.24rem;
     font-weight: 800;
     color: #0F172A;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.55rem;
+    letter-spacing: -0.015em;
   }
 
   .drv-card-p {
-    font-size: 0.925rem;
+    font-size: 0.915rem;
     color: #475569;
     line-height: 1.6;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
   }
 
   .drv-card-specs {
@@ -1089,30 +1332,63 @@ const breadcrumbs = [
     margin: auto 0 0 0;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    border-top: 1px solid #F1F5F9;
-    padding-top: 1.25rem;
-    font-size: 0.85rem;
+    gap: 0.65rem;
+    border-top: 1px solid #E2E8F0;
+    padding-top: 1.05rem;
+    font-size: 0.84rem;
+    font-weight: 500;
     color: #334155;
   }
 
   .drv-card-specs li {
     display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
+    align-items: center;
+    gap: 0.55rem;
+    line-height: 1.4;
+  }
+
+  .drv-spec-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    color: #5728B2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .drv-spec-check.check-orange {
+    background: #FFF7ED;
+    border-color: #FED7AA;
+    color: #EA580C;
+  }
+
+  .drv-spec-check.check-green {
+    background: #DCFCE7;
+    border-color: #BBF7D0;
+    color: #15803D;
   }
 
   /* Fleet Showcase Image Banner */
   .drv-fleet-showcase-box {
-    margin-top: 2rem;
+    margin-top: 1.75rem;
+    padding: 10px;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 24px;
+    box-shadow:
+      0 24px 48px -14px rgba(15, 23, 42, 0.12),
+      0 4px 16px -4px rgba(87, 40, 178, 0.06);
   }
 
   .drv-fleet-img-wrap {
     position: relative;
-    border-radius: 1.25rem;
+    border-radius: 16px;
     overflow: hidden;
-    border: 1px solid #E2E8F0;
-    box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.1);
+    background: #F8FAFC;
   }
 
   .drv-fleet-img {
@@ -1120,151 +1396,403 @@ const breadcrumbs = [
     height: auto;
     display: block;
     object-fit: cover;
-    aspect-ratio: 16 / 8;
+    aspect-ratio: 16 / 7.5;
   }
 
   .drv-fleet-caption {
-    position: absolute;
-    bottom: 1rem;
-    left: 1rem;
-    background: rgba(15, 23, 42, 0.88);
-    backdrop-filter: blur(8px);
-    color: #FFFFFF;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    padding: 0.5rem 1rem;
-    border-radius: 9999px;
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem 1.25rem;
+    flex-wrap: wrap;
+    padding: 0.9rem 0.75rem 0.45rem;
+  }
+
+  .drv-fleet-caption-main {
+    display: inline-flex;
+    align-items: center;
     gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.86rem;
+    color: #0F172A;
+  }
+
+  .drv-fleet-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16A34A;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    flex-shrink: 0;
+  }
+
+  .drv-fleet-caption-title {
+    font-weight: 800;
+    color: #0F172A;
+  }
+
+  .drv-fleet-caption-sep {
+    color: #94A3B8;
+  }
+
+  .drv-fleet-caption-corridors {
+    font-weight: 500;
+    color: #475569;
+  }
+
+  .drv-fleet-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .drv-fleet-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.28rem 0.72rem;
+    border-radius: 9999px;
+    line-height: 1.2;
+  }
+
+  .drv-fleet-tag.tag-amber {
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FDE68A;
+  }
+
+  .drv-fleet-tag.tag-purple {
+    background: #FAF5FF;
+    color: #5728B2;
+    border: 1px solid #E9D5FF;
+  }
+
+  @media (max-width: 640px) {
+    .drv-fleet-showcase-box {
+      padding: 8px;
+      border-radius: 18px;
+    }
+    .drv-fleet-img-wrap {
+      border-radius: 12px;
+    }
+    .drv-fleet-img {
+      aspect-ratio: 16 / 10;
+    }
+    .drv-fleet-caption {
+      padding: 0.75rem 0.4rem 0.3rem;
+    }
   }
 
   /* ---- TECHNOLOGY SECTION (6 FEATURES) ---- */
   .drv-tech-section {
-    padding: clamp(4rem, 7vw, 6rem) 0;
-    background: #F8FAFC;
+    padding: clamp(2.25rem, 4vw, 3.25rem) 0 clamp(1.5rem, 2.8vw, 2.25rem);
+    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
     border-bottom: 1px solid #E2E8F0;
   }
 
   .drv-tech-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.75rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.4rem;
   }
 
   .drv-tech-card {
+    position: relative;
+    overflow: hidden;
     background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 1.25rem;
-    padding: 2rem;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.04);
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 20px;
+    padding: 1.65rem 1.75rem;
+    box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease;
+  }
+
+  .drv-tech-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #8B5CF6 100%);
+    opacity: 0.85;
+    transition: opacity 0.25s ease;
+  }
+
+  .drv-tech-card:nth-child(3n+2)::before {
+    background: linear-gradient(90deg, #EA580C 0%, #FB923C 100%);
+  }
+
+  .drv-tech-card:nth-child(3n+3)::before {
+    background: linear-gradient(90deg, #16A34A 0%, #34D399 100%);
   }
 
   .drv-tech-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 16px 36px -8px rgba(1, 13, 45, 0.09);
-    border-color: #CBD5E1;
+    transform: translateY(-5px);
+    box-shadow: 0 20px 38px -10px rgba(87, 40, 178, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+    border-color: #C4B5FD;
+  }
+
+  .drv-tech-card:nth-child(3n+2):hover {
+    border-color: #FDBA74;
+    box-shadow: 0 20px 38px -10px rgba(234, 88, 12, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .drv-tech-card:nth-child(3n+3):hover {
+    border-color: #86EFAC;
+    box-shadow: 0 20px 38px -10px rgba(22, 163, 74, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .drv-tech-card:hover::before {
+    opacity: 1;
+  }
+
+  .drv-tech-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1.1rem;
   }
 
   .drv-tech-icon-box {
-    width: 3.25rem;
-    height: 3.25rem;
-    border-radius: 0.75rem;
-    background: #EFF6FF;
-    color: var(--color-primary-600, #5728B2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 1.25rem;
-  }
-
-  .drv-tech-title {
-    font-size: 1.2rem;
-    font-weight: 800;
-    color: #0F172A;
-    margin-bottom: 0.65rem;
-    line-height: 1.3;
-  }
-
-  .drv-tech-p {
-    font-size: 0.9rem;
-    color: #64748B;
-    line-height: 1.65;
-    margin: 0;
-  }
-
-  /* ---- ONBOARDING SECTION ---- */
-  .drv-onboard-section {
-    padding: clamp(4rem, 7vw, 6rem) 0;
-    background: #FFFFFF;
-    border-bottom: 1px solid #E2E8F0;
-  }
-
-  .drv-onboard-wrapper {
-    max-width: 1040px;
-    margin: 0 auto;
-  }
-
-  .drv-docs-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 1.25rem;
-    margin-bottom: 2.5rem;
-  }
-
-  .drv-doc-card {
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-radius: 1rem;
-    padding: 1.25rem;
-    display: flex;
-    align-items: flex-start;
-    gap: 1rem;
-    transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
-  }
-
-  .drv-doc-card:hover {
-    background: #FFFFFF;
-    border-color: var(--color-primary-600, #5728B2);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
-  }
-
-  .drv-doc-icon-wrap {
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 0.5rem;
-    background: #ECE6FE;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
     color: #5728B2;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .drv-tech-card:nth-child(3n+2) .drv-tech-icon-box {
+    background: #FFF7ED;
+    border-color: #FED7AA;
+    color: #EA580C;
+  }
+
+  .drv-tech-card:nth-child(3n+3) .drv-tech-icon-box {
+    background: #DCFCE7;
+    border-color: #BBF7D0;
+    color: #15803D;
+  }
+
+  .drv-tech-card:hover .drv-tech-icon-box {
+    transform: scale(1.06);
+  }
+
+  .drv-tech-badge {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.26rem 0.68rem;
+    border-radius: 9999px;
+    background: #FAF5FF;
+    color: #5728B2;
+    border: 1px solid #E9D5FF;
+    line-height: 1.2;
+  }
+
+  .drv-tech-card:nth-child(3n+2) .drv-tech-badge {
+    background: #FFF7ED;
+    color: #C2410C;
+    border-color: #FED7AA;
+  }
+
+  .drv-tech-card:nth-child(3n+3) .drv-tech-badge {
+    background: #F0FDF4;
+    color: #15803D;
+    border-color: #BBF7D0;
+  }
+
+  .drv-tech-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0F172A;
+    margin-bottom: 0.55rem;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+
+  .drv-tech-p {
+    font-size: 0.895rem;
+    color: #475569;
+    line-height: 1.62;
+    margin: 0;
+  }
+
+  /* ---- ONBOARDING SECTION ---- */
+  .drv-onboard-section {
+    padding: clamp(1.5rem, 2.8vw, 2.25rem) 0 clamp(1.35rem, 2.5vw, 2rem);
+    background: #FFFFFF;
+    border-bottom: 1px solid #E2E8F0;
+  }
+
+  .drv-onboard-wrapper {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .drv-docs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  @media (max-width: 960px) {
+    .drv-docs-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .drv-docs-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .drv-doc-card {
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 1.35rem 1.4rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.05);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease,
+      box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.24s ease;
+  }
+
+  .drv-doc-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #5728B2 0%, #8B5CF6 100%);
+    opacity: 0;
+    transition: opacity 0.24s ease;
+  }
+
+  .drv-doc-card:nth-child(3n+2)::before {
+    background: linear-gradient(90deg, #EA580C 0%, #FB923C 100%);
+  }
+
+  .drv-doc-card:nth-child(3n+3)::before {
+    background: linear-gradient(90deg, #16A34A 0%, #34D399 100%);
+  }
+
+  .drv-doc-card:hover {
+    background: #FFFFFF;
+    border-color: #C4B5FD;
+    transform: translateY(-4px);
+    box-shadow: 0 18px 34px -10px rgba(87, 40, 178, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .drv-doc-card:nth-child(3n+2):hover {
+    border-color: #FDBA74;
+    box-shadow: 0 18px 34px -10px rgba(234, 88, 12, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .drv-doc-card:nth-child(3n+3):hover {
+    border-color: #86EFAC;
+    box-shadow: 0 18px 34px -10px rgba(22, 163, 74, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+  }
+
+  .drv-doc-card:hover::before {
+    opacity: 1;
+  }
+
+  .drv-doc-icon-wrap {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
+    color: #5728B2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .drv-doc-card:nth-child(3n+2) .drv-doc-icon-wrap {
+    background: #FFF7ED;
+    border-color: #FED7AA;
+    color: #EA580C;
+  }
+
+  .drv-doc-card:nth-child(3n+3) .drv-doc-icon-wrap {
+    background: #DCFCE7;
+    border-color: #BBF7D0;
+    color: #15803D;
+  }
+
+  .drv-doc-card:hover .drv-doc-icon-wrap {
+    transform: scale(1.06);
   }
 
   .drv-doc-info {
     flex: 1;
+    min-width: 0;
   }
 
   .drv-doc-num {
-    font-size: 0.6875rem;
+    display: inline-block;
+    font-size: 0.68rem;
     font-weight: 800;
-    color: #94A3B8;
-    margin-bottom: 0.15rem;
+    letter-spacing: 0.06em;
+    color: #5728B2;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.14rem 0.55rem;
+    border-radius: 9999px;
+    margin-bottom: 0.45rem;
+    line-height: 1.2;
+  }
+
+  .drv-doc-card:nth-child(3n+2) .drv-doc-num {
+    color: #C2410C;
+    background: #FFF7ED;
+    border-color: #FED7AA;
+  }
+
+  .drv-doc-card:nth-child(3n+3) .drv-doc-num {
+    color: #15803D;
+    background: #F0FDF4;
+    border-color: #BBF7D0;
   }
 
   .drv-doc-title {
-    font-size: 0.95rem;
-    font-weight: 700;
+    font-size: 0.98rem;
+    font-weight: 800;
     color: #0F172A;
-    margin: 0 0 0.25rem 0;
+    margin: 0 0 0.3rem 0;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
   }
 
   .drv-doc-desc {
-    font-size: 0.8125rem;
-    color: #64748B;
-    line-height: 1.5;
+    font-size: 0.83rem;
+    color: #475569;
+    line-height: 1.55;
     margin: 0;
   }
 
@@ -1330,102 +1858,176 @@ const breadcrumbs = [
 
   /* ---- CONVERSION SECTION ---- */
   .drv-conversion-section {
-    padding: clamp(4rem, 7vw, 6rem) 0;
+    padding: clamp(1.35rem, 2.5vw, 2rem) 0 clamp(2.5rem, 4.5vw, 3.75rem);
     background: #FFFFFF;
   }
 
   .drv-conversion-card {
-    background: linear-gradient(135deg, #1E1035 0%, #2D145E 50%, #170B2C 100%);
-    border-radius: 1.5rem;
-    padding: clamp(2rem, 5vw, 3.5rem);
-    color: #FFFFFF;
-    box-shadow: 0 25px 60px -15px rgba(23, 11, 44, 0.4);
+    position: relative;
+    background:
+      radial-gradient(circle at 10% 15%, rgba(139, 92, 246, 0.14), transparent 44%),
+      radial-gradient(circle at 90% 85%, rgba(234, 88, 12, 0.10), transparent 42%),
+      linear-gradient(135deg, #FAF5FF 0%, #FFFFFF 52%, #FFF7ED 100%);
+    border-radius: 26px;
+    border: 1.5px solid #DDD6FE;
+    padding: clamp(2rem, 4.5vw, 3.5rem);
+    color: #0F172A;
+    box-shadow:
+      0 24px 56px -14px rgba(87, 40, 178, 0.14),
+      0 6px 20px -4px rgba(15, 23, 42, 0.05);
     overflow: hidden;
   }
 
+  .drv-conversion-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(87, 40, 178, 0.085) 1px, transparent 1px);
+    background-size: 24px 24px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .drv-conversion-card::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 55%, #EA580C 100%);
+    pointer-events: none;
+    z-index: 3;
+  }
+
   .drv-conversion-grid {
+    position: relative;
+    z-index: 2;
     display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: clamp(2rem, 5vw, 4rem);
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(2rem, 4.5vw, 3.75rem);
     align-items: center;
   }
 
-  .badge-on-dark {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.2);
-    color: #E2E8F0;
+  .badge-android-live {
+    background: #FFFFFF;
+    border-color: #DDD6FE;
+    color: #5728B2;
+    box-shadow: 0 2px 8px rgba(87, 40, 178, 0.08);
   }
 
-  .badge-on-dark .drv-pulse-dot {
-    background: #10B981;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+  .badge-android-live .drv-pulse-dot {
+    background: #16A34A;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
   }
 
   .drv-conversion-h2 {
-    font-size: clamp(2rem, 3.4vw, 2.75rem);
+    font-size: clamp(2rem, 3.3vw, 2.75rem);
     font-weight: 900;
-    letter-spacing: -0.02em;
-    color: #FFFFFF;
-    margin-bottom: 1rem;
-    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: #0F172A;
+    margin-bottom: 0.9rem;
+    line-height: 1.14;
   }
 
   .drv-conversion-p {
-    font-size: 1.05rem;
-    color: #CBD5E1;
-    line-height: 1.6;
-    margin-bottom: 2rem;
+    font-size: 1.02rem;
+    color: #475569;
+    line-height: 1.62;
+    margin-bottom: 1.75rem;
+    max-width: 34rem;
   }
 
   .drv-conversion-features {
     display: flex;
     flex-direction: column;
-    gap: 0.875rem;
-    margin-bottom: 2.25rem;
+    gap: 0.85rem;
+    margin-bottom: 2rem;
   }
 
   .drv-conv-feat {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    font-size: 0.925rem;
-    color: #F1F5F9;
+    font-size: 0.93rem;
+    font-weight: 600;
+    color: #1E293B;
+  }
+
+  .drv-conv-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #DCFCE7;
+    border: 1px solid #BBF7D0;
+    color: #15803D;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
   .drv-playstore-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.875rem;
-    background: #000000;
-    color: #FFFFFF;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 0.75rem;
-    padding: 0.75rem 1.5rem;
+    gap: 0.85rem;
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 14px;
+    padding: 0.75rem 1.35rem;
     text-decoration: none;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.12);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.24s ease;
+  }
+
+  .drv-play-svg {
+    flex-shrink: 0;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .drv-play-arrow {
+    color: #5728B2;
+    font-weight: 800;
+    font-size: 1rem;
+    margin-left: 0.2rem;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .drv-playstore-btn:hover {
-    background: #111827;
-    border-color: rgba(255, 255, 255, 0.5);
+    background: #FFFFFF;
+    border-color: #C4B5FD;
     transform: translateY(-2px);
-    color: #FFFFFF;
+    box-shadow: 0 16px 30px -8px rgba(87, 40, 178, 0.22);
+    color: #0F172A;
+  }
+
+  .drv-playstore-btn:hover .drv-play-svg {
+    transform: scale(1.06);
+  }
+
+  .drv-playstore-btn:hover .drv-play-arrow {
+    transform: translateX(3px);
   }
 
   .btn-micro {
     display: block;
-    font-size: 0.65rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    opacity: 0.8;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #64748B;
+    text-transform: uppercase;
   }
 
   .btn-title {
     display: block;
-    font-size: 1.15rem;
-    font-weight: 700;
-    line-height: 1.1;
+    font-size: 1.08rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #0F172A;
   }
 
   /* ---- PHONE SIMULATION MOCKUP (RIGHT) ---- */
@@ -1436,13 +2038,24 @@ const breadcrumbs = [
 
   .drv-phone-frame {
     width: 100%;
-    max-width: 360px;
+    max-width: 365px;
     background: #FFFFFF;
-    border-radius: 1.75rem;
+    border-radius: 26px;
     padding: 1.25rem;
     color: #0F172A;
-    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.35);
-    border: 3px solid rgba(255, 255, 255, 0.15);
+    box-shadow:
+      0 28px 56px -14px rgba(15, 23, 42, 0.16),
+      0 8px 22px -6px rgba(87, 40, 178, 0.1);
+    border: 2px solid #E2E8F0;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.3s ease;
+  }
+
+  .drv-phone-frame:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      0 34px 64px -14px rgba(15, 23, 42, 0.2),
+      0 10px 26px -6px rgba(87, 40, 178, 0.14);
   }
 
   .drv-phone-topbar {
@@ -1452,49 +2065,58 @@ const breadcrumbs = [
     font-size: 0.6875rem;
     padding-bottom: 0.75rem;
     border-bottom: 1px solid #E2E8F0;
-    margin-bottom: 0.875rem;
+    margin-bottom: 0.9rem;
   }
 
   .drv-online-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    font-weight: 700;
-    color: #10B981;
+    gap: 0.4rem;
+    font-weight: 800;
+    color: #15803D;
+    background: #F0FDF4;
+    border: 1px solid #DCFCE7;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
   }
 
   .drv-online-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #10B981;
+    background: #16A34A;
     display: inline-block;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+    animation: drvPulse 1.8s infinite ease-in-out;
   }
 
   .drv-phone-network {
-    font-weight: 600;
-    color: #94A3B8;
+    font-weight: 700;
+    color: #64748B;
   }
 
   .drv-app-route-offer {
     background: #F8FAFC;
     border: 1px solid #E2E8F0;
-    border-radius: 0.875rem;
-    padding: 0.875rem;
-    margin-bottom: 0.875rem;
+    border-radius: 14px;
+    padding: 0.9rem;
+    margin-bottom: 0.85rem;
   }
 
   .drv-offer-header {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     font-size: 0.65rem;
     font-weight: 700;
     color: #64748B;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.55rem;
   }
 
   .drv-offer-type {
-    color: var(--color-primary-600, #5728B2);
+    color: #5728B2;
+    font-weight: 800;
+    letter-spacing: 0.03em;
   }
 
   .drv-offer-dest {
@@ -1502,7 +2124,7 @@ const breadcrumbs = [
     align-items: flex-start;
     gap: 0.5rem;
     font-size: 0.8rem;
-    margin-bottom: 0.4rem;
+    margin-bottom: 0.45rem;
   }
 
   .drv-stop-dot {
@@ -1513,34 +2135,37 @@ const breadcrumbs = [
     flex-shrink: 0;
   }
 
-  .drv-stop-dot.green { background: #10B981; }
-  .drv-stop-dot.red { background: #EF4444; }
+  .drv-stop-dot.green { background: #16A34A; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16); }
+  .drv-stop-dot.red { background: #EA580C; box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.16); }
 
   .drv-stop-lbl {
     font-size: 0.575rem;
-    color: #94A3B8;
+    color: #64748B;
     text-transform: uppercase;
     font-weight: 700;
+    letter-spacing: 0.03em;
   }
 
   .drv-app-scsc-tag {
-    margin-top: 0.5rem;
-    background: #ECE6FE;
+    margin-top: 0.55rem;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
     color: #5728B2;
     font-size: 0.65rem;
     font-weight: 700;
-    padding: 0.35rem 0.5rem;
-    border-radius: 0.375rem;
+    padding: 0.38rem 0.55rem;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     gap: 0.35rem;
   }
 
   .drv-app-scanner-sim {
-    background: #F1F5F9;
-    border-radius: 0.75rem;
-    padding: 0.75rem;
-    margin-bottom: 0.875rem;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 0.78rem;
+    margin-bottom: 0.85rem;
   }
 
   .drv-scan-title {
@@ -1550,7 +2175,7 @@ const breadcrumbs = [
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.55rem;
   }
 
   .drv-otp-display {
@@ -1560,11 +2185,12 @@ const breadcrumbs = [
   }
 
   .otp-box {
-    width: 2rem;
-    height: 2rem;
-    border-radius: 0.375rem;
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: 8px;
     background: #FFFFFF;
-    border: 1px solid #CBD5E1;
+    border: 1.5px solid #CBD5E1;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1576,10 +2202,10 @@ const breadcrumbs = [
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-radius: 0.75rem;
-    padding: 0.65rem 0.875rem;
+    background: #F0FDF4;
+    border: 1px solid #DCFCE7;
+    border-radius: 14px;
+    padding: 0.68rem 0.875rem;
   }
 
   .drv-ledger-left {
@@ -1589,22 +2215,28 @@ const breadcrumbs = [
 
   .drv-ledger-title {
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 800;
     color: #0F172A;
   }
 
   .drv-ledger-ref {
     font-size: 0.625rem;
-    color: #64748B;
+    color: #475569;
   }
 
   .drv-payout-badge {
     background: #DCFCE7;
+    border: 1px solid #86EFAC;
     color: #166534;
     font-size: 0.6875rem;
-    font-weight: 700;
-    padding: 0.2rem 0.5rem;
+    font-weight: 800;
+    padding: 0.22rem 0.62rem;
     border-radius: 9999px;
+  }
+
+  .drv-resources-playstore {
+    display: none;
+    width: 100%;
   }
 
   /* ---- RESPONSIVE MEDIA QUERIES ---- */
@@ -1626,6 +2258,41 @@ const breadcrumbs = [
 
     .drv-conversion-mockup {
       order: 2;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .drv-tech-section {
+      padding-bottom: 1.15rem;
+    }
+
+    .drv-onboard-section {
+      padding-top: 1.15rem;
+      padding-bottom: 1rem;
+    }
+
+    .drv-docs-grid {
+      margin-bottom: 1rem;
+    }
+
+    .drv-conversion-section {
+      padding-top: 1rem;
+    }
+
+    .drv-conversion-btn-wrap {
+      display: none;
+    }
+
+    .drv-conversion-features {
+      margin-bottom: 0;
+    }
+
+    .drv-resources-playstore {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      margin-top: 1.5rem;
     }
   }
 
@@ -1669,6 +2336,97 @@ const breadcrumbs = [
     .drv-onboard-btn {
       width: 100%;
       justify-content: center;
+    }
+  }
+
+  /* Contextual Driver Resources Strip */
+  .drv-resources-strip {
+    padding: clamp(2.1rem, 4vw, 3rem) 0;
+    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .drv-resources-label {
+    text-align: center;
+    color: #475569;
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0 auto 1.15rem;
+  }
+
+  .drv-resources-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .drv-resource-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.56rem 1.08rem;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    color: #0F172A;
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .drv-resource-arrow {
+    color: #5728B2;
+    font-weight: 700;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .drv-resource-pill:hover {
+    transform: translateY(-2px);
+    background: #FAF5FF;
+    border-color: #C4B5FD;
+    color: #5728B2;
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.18);
+  }
+
+  .drv-resource-pill:hover .drv-resource-arrow {
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 768px) {
+    .drv-resources-row {
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      gap: 0.5rem;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      padding: 0.15rem 0 0.25rem;
+    }
+
+    .drv-resources-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .drv-resource-pill {
+      flex: 0 0 auto;
+      padding: 0.52rem 0.92rem;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      text-align: center;
     }
   }
 </style>

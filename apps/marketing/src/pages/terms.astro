@@ -22,42 +22,312 @@ const jsonLd = {
 >
   <section class="legal-page-section">
     <div class="legal-page-container">
-      <div class="legal-header">
-        <h1 class="legal-title">Terms & Conditions</h1>
-        <p class="legal-meta">Last Updated: October 2026 &bull; Effective Version 3.1</p>
-      </div>
-
-      <div class="legal-content-card">
-        <h2 id="operating-model">1. Commercial Marketplace Operating Model</h2>
-        <p>
-          AdhocX operates an automated, programmatic B2B dispatch and fulfillment marketplace connecting corporate enterprises ("Enterprise Bookers") with licensed commercial vehicle operators and independent chauffeurs ("Driver Partners") across Telangana (Hyderabad Tech Corridors & Regional Hubs). AdhocX enforces commercial motor vehicle compliance, transparent fixed tariffs, and programmatic dispatch telemetry.
+      <header class="terms-hero-header">
+        <span class="terms-hero-pill">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span>Commercial Service Agreement</span>
+        </span>
+        <h1 class="terms-hero-title">
+          Terms &amp; <span class="terms-hero-accent">Conditions</span>
+        </h1>
+        <p class="terms-hero-subtitle">
+          Governing <strong class="terms-brand">Adhoc<span class="terms-brand-x">X</span></strong> corporate transport contracts, commercial yellow-plate compliance, dispatch cutoff SLAs, and refund obligations.
         </p>
 
-        <h2 id="compliance">2. Yellow-Board Commercial Fleet Requirements & Telangana Compliance</h2>
-        <p>
-          AdhocX exclusively permits commercial yellow-plate motor cabs in 4-seater (Sedan) and 6/7-seater (MUV/SUV) categories in compliance with Section 66 of the Motor Vehicles Act, 1988 and Section 23 of the Telangana Shops and Establishments Act, 1988 (G.O.Ms.No. 40). Private white-board passenger vehicles are strictly prohibited from commercial fulfillment.
-        </p>
-        <ul>
-          <li>Drivers must possess a valid Commercial Driving License with required state transport authority badges (including Telangana RTO commercial badges and regional transport badges).</li>
-          <li>Vehicles must maintain up-to-date third-party and passenger commercial insurance, fitness certificates, and pollution control compliance.</li>
-          <li>Driver Partners agree to adhere to corporate safety standards, passenger dignity policies, and speed limit adherence.</li>
-        </ul>
+        <div class="terms-meta-pills" aria-label="Document version and jurisdiction">
+          <span class="terms-meta-pill">Last Updated: Oct 2026</span>
+          <span class="terms-meta-pill terms-meta-pill--ver">Version 3.1</span>
+          <span class="terms-meta-pill">Jurisdiction: Hyderabad, India</span>
+        </div>
 
-        <h2 id="refunds">3. Dispatch Cutoff Windows & Refund Terms</h2>
-        <p>
-          When an Enterprise Booker initiates a ride or shift requirement on the AdhocX platform, our dispatch engine searches for verified fleet partners within configured dispatch windows (configurable per corporate policy between 5 and 120 minutes, with a 30-minute system default, or a targeted 15-minute window for spot bookings). If a ride cannot be confirmed within the applicable window, the booking transitions to unfulfilled, and held funds are immediately credited back to the corporate escrow ledger. For corporate clients holding bank refund terms in their enterprise contract, bank refund instructions are initiated via IMPS/NEFT rails within an agreed 1-hour verification SLA window.
-        </p>
+        <nav class="terms-toc-nav" aria-label="Terms sections">
+          <a href="#operating-model" class="terms-toc-pill">1. Operating Model</a>
+          <a href="#compliance" class="terms-toc-pill">2. Telangana Compliance</a>
+          <a href="#refunds" class="terms-toc-pill">3. Cutoff &amp; Refunds</a>
+          <a href="#milestones" class="terms-toc-pill">4. Driver Milestones</a>
+          <a href="#jurisdiction" class="terms-toc-pill">5. Governing Law</a>
+        </nav>
+      </header>
 
-        <h2 id="milestones">4. Driver Partner Milestone Incentive Terms</h2>
-        <p>
-          Newly verified Driver Partners are eligible for the introductory Milestone promotional incentive program. Upon completing one hundred (100) verified, non-fraudulent trips within thirty (30) calendar days from account activation, the milestone incentive will be deposited directly into the driver's verified bank account in the subsequent payout cycle. AdhocX reserves the right to audit trips against GPS logs to prevent fraudulent trip completions.
-        </p>
+      <div class="legal-content-card terms-clauses-wrap">
+        <article class="terms-clause-card" id="operating-model">
+          <h2>1. Commercial Marketplace Operating Model</h2>
+          <p>
+            AdhocX operates an automated, programmatic B2B dispatch and fulfillment marketplace connecting corporate enterprises ("Enterprise Bookers") with licensed commercial vehicle operators and independent chauffeurs ("Driver Partners") across Telangana (Hyderabad Tech Corridors & Regional Hubs). AdhocX enforces commercial motor vehicle compliance, transparent fixed tariffs, and programmatic dispatch telemetry.
+          </p>
+        </article>
 
-        <h2 id="jurisdiction">5. Governing Law & Dispute Resolution</h2>
-        <p>
-          This Agreement shall be governed by and construed in accordance with the laws of the Republic of India. Any disputes arising out of or in connection with this platform shall be subject to the exclusive jurisdiction of the competent courts in Hyderabad, Telangana, India. For questions regarding these terms, please review our <a href="/privacy">Privacy Policy</a> or reach our team via <a href="/contact">Contact & Demo Request</a>.
-        </p>
+        <article class="terms-clause-card" id="compliance">
+          <h2>2. Yellow-Board Commercial Fleet Requirements &amp; Telangana Compliance</h2>
+          <p>
+            AdhocX exclusively permits commercial yellow-plate motor cabs in 4-seater (Sedan) and 6/7-seater (MUV/SUV) categories in compliance with Section 66 of the Motor Vehicles Act, 1988 and Section 23 of the Telangana Shops and Establishments Act, 1988 (G.O.Ms.No. 40). Private white-board passenger vehicles are strictly prohibited from commercial fulfillment.
+          </p>
+          <ul>
+            <li>Drivers must possess a valid Commercial Driving License with required state transport authority badges (including Telangana RTO commercial badges and regional transport badges).</li>
+            <li>Vehicles must maintain up-to-date third-party and passenger commercial insurance, fitness certificates, and pollution control compliance.</li>
+            <li>Driver Partners agree to adhere to corporate safety standards, passenger dignity policies, and speed limit adherence.</li>
+          </ul>
+        </article>
+
+        <article class="terms-clause-card" id="refunds">
+          <h2>3. Dispatch Cutoff Windows &amp; Refund Terms</h2>
+          <p>
+            When an Enterprise Booker initiates a ride or shift requirement on the AdhocX platform, our dispatch engine searches for verified fleet partners within configured dispatch windows (configurable per corporate policy between 5 and 120 minutes, with a 30-minute system default, or a targeted 15-minute window for spot bookings). If a ride cannot be confirmed within the applicable window, the booking transitions to unfulfilled, and held funds are immediately credited back to the corporate escrow ledger. For corporate clients holding bank refund terms in their enterprise contract, bank refund instructions are initiated via IMPS/NEFT rails within an agreed 1-hour verification SLA window.
+          </p>
+        </article>
+
+        <article class="terms-clause-card" id="milestones">
+          <h2>4. Driver Partner Milestone Incentive Terms</h2>
+          <p>
+            Newly verified Driver Partners are eligible for the introductory Milestone promotional incentive program. Upon completing one hundred (100) verified, non-fraudulent trips within thirty (30) calendar days from account activation, the milestone incentive will be deposited directly into the driver's verified bank account in the subsequent payout cycle. AdhocX reserves the right to audit trips against GPS logs to prevent fraudulent trip completions.
+          </p>
+        </article>
+
+        <article class="terms-clause-card" id="jurisdiction">
+          <h2>5. Governing Law &amp; Dispute Resolution</h2>
+          <p>
+            This Agreement shall be governed by and construed in accordance with the laws of the Republic of India. Any disputes arising out of or in connection with this platform shall be subject to the exclusive jurisdiction of the competent courts in Hyderabad, Telangana, India. For questions regarding these terms, please review our <a href="/privacy">Privacy Policy</a> or reach our team via <a href="/contact">Contact & Demo Request</a>.
+          </p>
+        </article>
       </div>
     </div>
   </section>
 </BaseLayout>
+
+<script is:inline>
+  function initTermsToc() {
+    const tocPills = document.querySelectorAll('.terms-toc-pill');
+    tocPills.forEach((pill) => {
+      pill.classList.remove('is-active');
+      if (pill.dataset.bound === 'true') return;
+      pill.dataset.bound = 'true';
+      pill.addEventListener('click', (event) => {
+        event.preventDefault();
+        tocPills.forEach((item) => item.classList.remove('is-active'));
+        pill.classList.add('is-active');
+        const targetId = pill.getAttribute('href');
+        const targetEl = targetId ? document.querySelector(targetId) : null;
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', initTermsToc);
+  document.addEventListener('astro:page-load', initTermsToc);
+  window.addEventListener('pageshow', () => {
+    document.querySelectorAll('.terms-toc-pill.is-active').forEach((pill) => {
+      pill.classList.remove('is-active');
+    });
+  });
+</script>
+
+<style>
+  .terms-hero-header {
+    max-width: 860px;
+    margin: 0 auto clamp(1.5rem, 3vw, 2.25rem);
+    text-align: center;
+  }
+
+  .terms-hero-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.38rem 0.9rem;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    border: 1px solid #DDD6FE;
+    color: #5B21B6;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    box-shadow: 0 2px 8px rgba(91, 33, 182, 0.08);
+    margin-bottom: 0.95rem;
+  }
+
+  .terms-hero-title {
+    font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+    font-weight: 850;
+    line-height: 1.15;
+    letter-spacing: -0.028em;
+    color: #0F172A;
+    margin: 0 0 0.75rem;
+  }
+
+  .terms-hero-accent {
+    color: #5728B2;
+  }
+
+  .terms-hero-subtitle {
+    max-width: 42rem;
+    margin: 0 auto 1.1rem;
+    font-size: clamp(0.94rem, 1.2vw, 1.03rem);
+    line-height: 1.6;
+    color: #475569;
+    text-align: center;
+  }
+
+  .terms-brand {
+    color: #5728B2;
+  }
+
+  .terms-brand-x {
+    color: #FF5F09;
+  }
+
+  .terms-meta-pills {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0;
+  }
+
+  .terms-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.28rem 0.75rem;
+    border-radius: 9999px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: #475569;
+    font-size: 0.74rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .terms-meta-pill--ver {
+    background: #F5F3FF;
+    border-color: #DDD6FE;
+    color: #5B21B6;
+  }
+
+  .terms-toc-nav {
+    display: none;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 0.42rem;
+  }
+
+  .terms-toc-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.36rem 0.82rem;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    color: #334155;
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px -4px rgba(15, 23, 42, 0.12);
+    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .terms-toc-pill:hover {
+    background: #F5F3FF;
+    border-color: #C4B5FD;
+    color: #5B21B6;
+  }
+
+  .terms-toc-pill.is-active {
+    background: #5B21B6;
+    border-color: #5B21B6;
+    color: #FFFFFF;
+    box-shadow: 0 6px 14px -6px rgba(91, 33, 182, 0.45);
+  }
+
+  .terms-clause-card {
+    scroll-margin-top: 90px;
+  }
+
+  .terms-clause-card h2 {
+    margin-top: 0;
+  }
+
+  .terms-clause-card + .terms-clause-card {
+    margin-top: 1.75rem;
+  }
+
+  @media (max-width: 768px) {
+    .terms-meta-pills {
+      margin-bottom: 0.9rem;
+    }
+
+    .terms-meta-pills,
+    .terms-toc-nav {
+      display: flex;
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      padding: 2px 2px 0.35rem;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .terms-meta-pills::-webkit-scrollbar,
+    .terms-toc-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .terms-toc-pill {
+      scroll-snap-align: start;
+    }
+
+    .legal-content-card.terms-clauses-wrap {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+      overflow: visible;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .legal-content-card.terms-clauses-wrap::before {
+      display: none;
+    }
+
+    .terms-clause-card {
+      position: relative;
+      overflow: hidden;
+      background: #FFFFFF;
+      border: 1.5px solid #DDD6FE;
+      border-radius: 18px;
+      padding: 1.2rem 1.1rem;
+      box-shadow: 0 12px 28px -16px rgba(87, 40, 178, 0.18), 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .terms-clause-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 18px;
+      right: 18px;
+      height: 3px;
+      background: linear-gradient(90deg, rgba(87, 40, 178, 0) 0%, rgba(87, 40, 178, 0.8) 50%, rgba(87, 40, 178, 0) 100%);
+      border-radius: 9999px;
+    }
+
+    .terms-clause-card + .terms-clause-card {
+      margin-top: 0;
+    }
+
+    .terms-clause-card ul:last-child,
+    .terms-clause-card p:last-child {
+      margin-bottom: 0;
+    }
+  }
+</style>

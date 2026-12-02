@@ -100,48 +100,63 @@ const jsonLd = [
        "Building India's Most Transparent Corporate Mobility Infrastructure."
        ========================================================================= -->
   <section class="about-hero-section" id="hero">
-    <div class="container about-hero-grid">
+    <div class="container about-hero-container about-hero-grid">
       <!-- Left Column: Copy & Actions -->
       <div class="about-hero-content">
+        <div class="about-hero-badge">
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span>Enterprise Mobility Infrastructure &bull; Hyderabad</span>
+        </div>
+
         <!-- H1 Title -->
         <h1 class="about-hero-h1">
-          Building India's Most Transparent <span class="h1-accent">Corporate Mobility Infrastructure.</span>
+          Building India's Most Transparent <br />
+          <span class="h1-accent">Corporate Mobility Infrastructure.</span>
         </h1>
 
         <!-- Subtitle Description -->
         <p class="about-hero-desc">
-          Estemporaneo Technologies Private Limited (<span class="logo-text">Adhoc<span class="logo-accent">X</span></span>) is replacing fragmented cab vendor cartels and manual spreadsheets with an algorithmic, audit-grade enterprise transport operating system built specifically for high-growth tech corridors.
+          Estemporaneo Technologies Private Limited (<span class="about-brand-inline">Adhoc<strong>X</strong></span>) is replacing fragmented cab vendor cartels and manual spreadsheets with an algorithmic, audit-grade enterprise transport operating system built specifically for high-growth tech corridors.
         </p>
 
         <!-- CTA Action Buttons -->
         <div class="about-hero-actions">
           <a href="/contact" class="btn-orange-primary" id="btn-hero-briefing">
             <span>Schedule Executive Briefing</span>
-            <span aria-hidden="true">&rarr;</span>
+            <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
           </a>
           <a href="/ets" class="btn-outline-pill" id="btn-hero-ets">
-            Explore ETS Platform
+            <span>Explore ETS Platform</span>
           </a>
         </div>
 
         <!-- Trust Bullets -->
-        <div class="about-hero-trust-bullets">
-          <div class="about-trust-bullet-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
+        <div class="about-hero-trust-bullets" role="list" aria-label="Enterprise platform highlights">
+          <div class="about-trust-bullet-item" role="listitem">
+            <span class="about-check-icon" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
             <span>100% Commercial Yellow-Plate</span>
           </div>
-          <div class="about-trust-bullet-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <span>H3 Spatial & Redis GEO Routing</span>
+          <div class="about-trust-bullet-item" role="listitem">
+            <span class="about-check-icon" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <span>H3 Spatial &amp; Redis GEO Routing</span>
           </div>
-          <div class="about-trust-bullet-item">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
+          <div class="about-trust-bullet-item" role="listitem">
+            <span class="about-check-icon" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
             <span>Zero Surge Guarantee</span>
           </div>
         </div>
@@ -150,16 +165,25 @@ const jsonLd = [
       <!-- Right Column: Professional Corporate Photography -->
       <div class="about-hero-visual">
         <div class="about-hero-img-frame">
-          <img
-            src="/images/hero-corporate-commute.jpg"
-            alt="AdhocX Corporate Mobility Infrastructure & Fleet Operations in Hyderabad"
-            class="about-hero-img"
-            width="520"
-            height="380"
-            loading="eager"
-            decoding="async"
-            fetchpriority="high"
-          />
+          <div class="about-hero-media">
+            <img
+              src="/images/about-hero-infrastructure.jpg"
+              alt="Elevated view of HITEC City glass tech towers and an organized fleet of white commercial yellow-plate corporate cabs and Innova MPVs"
+              class="about-hero-img"
+              width="1400"
+              height="788"
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
+            />
+          </div>
+          <div class="about-hero-card-meta">
+            <span class="about-meta-status">
+              <span class="about-meta-dot" aria-hidden="true"></span>
+              HITEC City Governance Active
+            </span>
+            <span class="about-meta-pill">H3 Routing &bull; Yellow-Plate</span>
+          </div>
         </div>
       </div>
     </div>
@@ -171,8 +195,8 @@ const jsonLd = [
        ========================================================================= -->
   <section class="about-shift-section" id="industry-shift">
     <div class="container">
-      <div class="about-section-header">
-        <span class="about-section-eyebrow">Structural Industry Shift</span>
+      <div class="about-section-header about-shift-header">
+        <span class="about-section-eyebrow about-shift-eyebrow">Structural Industry Shift</span>
         <h2 class="about-section-h2">Why Legacy Corporate Transport Fails Enterprise Procurement</h2>
         <p class="about-section-desc">
           For decades, Indian corporate employee transportation has been held hostage by multi-layered vendor cartels, unverified subcontracting, and opaque trip billing. We re-engineered the entire operational model from first principles.
@@ -183,28 +207,41 @@ const jsonLd = [
         <!-- Column 1: The Legacy Vendor Broker Model -->
         <div class="about-legacy-card">
           <div class="about-card-top-indicator">
-            <div class="indicator-icon-legacy" aria-hidden="true">✕</div>
-            <div>
-              <div class="indicator-title">The Legacy Vendor Broker Model</div>
-              <div class="indicator-sub">Fragmented Cartels & Manual Spreadsheets</div>
+            <div class="about-card-identity">
+              <div class="indicator-icon-legacy" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </div>
+              <div>
+                <div class="indicator-title">The Legacy Vendor Broker Model</div>
+                <div class="indicator-sub">Fragmented Cartels &amp; Manual Spreadsheets</div>
+              </div>
             </div>
+            <span class="about-shift-status-pill pill-legacy">High Risk</span>
           </div>
 
           <ul class="about-shift-list">
-            <li class="about-shift-item">
-              <span class="shift-bullet-neg">&bull;</span>
+            <li class="about-shift-item shift-item-neg">
+              <span class="shift-badge-neg" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </span>
               <span><strong>Multi-tiered Subcontracting:</strong> Primary vendors sublet demand to secondary and tertiary middlemen, diluting accountability and inflating costs by 20&ndash;35%.</span>
             </li>
-            <li class="about-shift-item">
-              <span class="shift-bullet-neg">&bull;</span>
-              <span><strong>Falsified Logsheets & Ghost Kilometers:</strong> Manual trip sheets and disconnected GPS devices result in inaccurate billing and unverified employee drops.</span>
+            <li class="about-shift-item shift-item-neg">
+              <span class="shift-badge-neg" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </span>
+              <span><strong>Falsified Logsheets &amp; Ghost Kilometers:</strong> Manual trip sheets and disconnected GPS devices result in inaccurate billing and unverified employee drops.</span>
             </li>
-            <li class="about-shift-item">
-              <span class="shift-bullet-neg">&bull;</span>
+            <li class="about-shift-item shift-item-neg">
+              <span class="shift-badge-neg" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </span>
               <span><strong>Severe Driver Attrition:</strong> Middlemen delay driver payouts by 45&ndash;90 days, creating sudden no-shows and shift disruptions for campus operations.</span>
             </li>
-            <li class="about-shift-item">
-              <span class="shift-bullet-neg">&bull;</span>
+            <li class="about-shift-item shift-item-neg">
+              <span class="shift-badge-neg" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </span>
               <span><strong>Compliance Blindspots:</strong> Private vehicles (white plates) and expired fitness certificates slip past manual campus security gate checks.</span>
             </li>
           </ul>
@@ -212,31 +249,42 @@ const jsonLd = [
 
         <!-- Column 2: The AdhocX Standard -->
         <div class="about-adhocx-card">
-          <div class="adhocx-card-badge">The AdhocX Standard</div>
-
           <div class="about-card-top-indicator">
-            <div class="indicator-icon-adhocx" aria-hidden="true">✓</div>
-            <div>
-              <div class="indicator-title"><span class="logo-text">Adhoc<span class="logo-accent">X</span></span> Direct Architecture</div>
-              <div class="indicator-sub">Audited Telemetry & Direct Settlements</div>
+            <div class="about-card-identity">
+              <div class="indicator-icon-adhocx" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </div>
+              <div>
+                <div class="indicator-title"><span class="brand-inline">Adhoc<span class="brand-accent">X</span></span> Direct Architecture</div>
+                <div class="indicator-sub">Audited Telemetry &amp; Direct Settlements</div>
+              </div>
             </div>
+            <span class="adhocx-card-badge">The <span class="brand-inline-white">Adhoc<span style="color:#FF8C42;">X</span></span> Standard</span>
           </div>
 
           <ul class="about-shift-list">
-            <li class="about-shift-item">
-              <span class="shift-bullet-pos">&bull;</span>
-              <span><strong>Direct Corporate Contract:</strong> Enterprise clients contract directly with AdhocX, without vendor intermediaries or sub-leasing.</span>
+            <li class="about-shift-item shift-item-pos">
+              <span class="shift-badge-pos" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <span><strong>Direct Corporate Contract:</strong> Enterprise clients contract directly with <span class="brand-inline">Adhoc<span class="brand-accent">X</span></span>, without vendor intermediaries or sub-leasing.</span>
             </li>
-            <li class="about-shift-item">
-              <span class="shift-bullet-pos">&bull;</span>
+            <li class="about-shift-item shift-item-pos">
+              <span class="shift-badge-pos" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
               <span><strong>Automated 3-Way Match Billing:</strong> Every billable kilometer is verified against approved roster requests, actual geofenced GPS telemetry, and contracted rate cards.</span>
             </li>
-            <li class="about-shift-item">
-              <span class="shift-bullet-pos">&bull;</span>
+            <li class="about-shift-item shift-item-pos">
+              <span class="shift-badge-pos" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
               <span><strong>Direct Bank Payouts to Drivers:</strong> Independent cab-owning drivers receive automated weekly bank transfers with zero platform deduction on corporate routes.</span>
             </li>
-            <li class="about-shift-item">
-              <span class="shift-bullet-pos">&bull;</span>
+            <li class="about-shift-item shift-item-pos">
+              <span class="shift-badge-pos" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
               <span><strong>100% Commercial RTA Verification:</strong> Every cab is independently verified for commercial yellow-board registration, active passenger insurance, and driver TR badges.</span>
             </li>
           </ul>
@@ -255,7 +303,10 @@ const jsonLd = [
       <!-- Left Column: Company Bio, Registered Office & Actions -->
       <div>
         <span class="about-section-eyebrow">Corporate Governance</span>
-        <h2 class="about-section-h2">Estemporaneo Technologies Private Limited</h2>
+        <h2 class="about-section-h2 about-gov-h2">
+          <span>Estemporaneo Technologies</span>
+          <span>Private Limited</span>
+        </h2>
         
         <p style="color: #475569; font-size: 1rem; line-height: 1.65; margin-bottom: 1rem;">
           Operating under the brand name <span class="logo-text">Adhoc<span class="logo-accent">X</span></span>, Estemporaneo Technologies Private Limited is a registered Indian technology enterprise dedicated to mission-critical employee transport and corporate logistics.
@@ -311,7 +362,7 @@ const jsonLd = [
   <section class="about-pillars-section" id="pillars">
     <div class="container">
       <div class="about-section-header">
-        <span class="about-section-eyebrow">Enterprise Technology</span>
+        <span class="about-section-eyebrow about-pillars-eyebrow">Enterprise Technology</span>
         <h2 class="about-section-h2">Architected for Governance, Safety and Speed</h2>
         <p class="about-section-desc">
           Four purpose-built technology and operational pillars engineered to eliminate risk and give enterprise mobility leaders total command over their daily commute programs.
@@ -321,65 +372,93 @@ const jsonLd = [
       <div class="about-pillars-grid">
         <!-- Pillar 1: Duty of Care -->
         <div class="about-pillar-card">
-          <div class="about-pillar-icon-box" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              <polyline points="9 12 11 14 15 10"></polyline>
-            </svg>
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-purple" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <polyline points="9 12 11 14 15 10"></polyline>
+              </svg>
+            </div>
+            <span class="about-pillar-tag tag-purple">Pillar 01</span>
           </div>
           <h3 class="about-pillar-title">Duty of Care</h3>
           <p class="about-pillar-desc">
             Mandatory women employee night escort protocols between 8:00 PM and 6:00 AM, sub-15s SOS dispatch, and direct police integration.
           </p>
+          <div class="about-pillar-meta meta-purple">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            Sub-15s SOS Dispatch
+          </div>
         </div>
 
         <!-- Pillar 2: H3 Spatial Routing -->
         <div class="about-pillar-card">
-          <div class="about-pillar-icon-box" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
-              <line x1="8" y1="2" x2="8" y2="18"></line>
-              <line x1="16" y1="6" x2="16" y2="22"></line>
-            </svg>
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-blue" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
+                <line x1="8" y1="2" x2="8" y2="18"></line>
+                <line x1="16" y1="6" x2="16" y2="22"></line>
+              </svg>
+            </div>
+            <span class="about-pillar-tag tag-blue">Pillar 02</span>
           </div>
           <h3 class="about-pillar-title">H3 Spatial Routing</h3>
           <p class="about-pillar-desc">
             High-density employee clustering algorithm optimizing travel durations to under 60 minutes and cutting empty deadhead kilometers.
           </p>
+          <div class="about-pillar-meta meta-blue">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            Under 60 Min Routing
+          </div>
         </div>
 
         <!-- Pillar 3: Zero Surge Billing -->
         <div class="about-pillar-card">
-          <div class="about-pillar-icon-box" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-              <line x1="6" y1="8" x2="6" y2="8"></line>
-              <line x1="10" y1="8" x2="18" y2="8"></line>
-              <line x1="6" y1="12" x2="6" y2="12"></line>
-              <line x1="10" y1="12" x2="18" y2="12"></line>
-            </svg>
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-orange" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                <line x1="6" y1="8" x2="6" y2="8"></line>
+                <line x1="10" y1="8" x2="18" y2="8"></line>
+                <line x1="6" y1="12" x2="6" y2="12"></line>
+                <line x1="10" y1="12" x2="18" y2="12"></line>
+              </svg>
+            </div>
+            <span class="about-pillar-tag tag-orange">Pillar 03</span>
           </div>
           <h3 class="about-pillar-title">Zero Surge Billing</h3>
           <p class="about-pillar-desc">
             Fixed commercial contract rate cards with transparent fuel indexation. No sudden surge pricing during rain or peak shifts.
           </p>
+          <div class="about-pillar-meta meta-orange">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            Fixed Contract Rate Cards
+          </div>
         </div>
 
         <!-- Pillar 4: Full Audit Trails -->
         <div class="about-pillar-card">
-          <div class="about-pillar-icon-box" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-              <polyline points="10 9 9 9 8 9"></polyline>
-            </svg>
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-green" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <polyline points="10 9 9 9 8 9"></polyline>
+              </svg>
+            </div>
+            <span class="about-pillar-tag tag-green">Pillar 04</span>
           </div>
           <h3 class="about-pillar-title">Full Audit Trails</h3>
           <p class="about-pillar-desc">
             Immutable event logging with UTC timestamps, user identity, and audited GPS coordinates for external statutory and internal finance audits.
           </p>
+          <div class="about-pillar-meta meta-green">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            UTC + GPS Audit Logs
+          </div>
         </div>
       </div>
     </div>
@@ -393,7 +472,7 @@ const jsonLd = [
   <section class="about-corridors-section" id="corridors">
     <div class="container">
       <div class="about-section-header">
-        <span class="about-section-eyebrow">Regional Operational Footprint</span>
+        <span class="about-section-eyebrow about-corridors-eyebrow">Regional Operational Footprint</span>
         <h2 class="about-section-h2">Active Across Hyderabad's Premier Technology Corridors</h2>
         <p class="about-section-desc">
           Our commercial fleet network and dedicated dispatch centers provide round-the-clock employee transit across all major IT, BFSI, and SEZ campuses in Telangana.
@@ -403,56 +482,80 @@ const jsonLd = [
       <div class="about-corridors-grid">
         <!-- Location 1: HITEC City & Madhapur -->
         <div class="about-corridor-card">
-          <div>
-            <h3 class="about-corridor-title">HITEC City & Madhapur</h3>
+          <div class="about-corridor-head">
+            <span class="about-corridor-icon icon-purple" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+            </span>
+            <span class="about-corridor-zone zone-purple">Zone 01</span>
+          </div>
+          <div class="about-corridor-body">
+            <h3 class="about-corridor-title">HITEC City &amp; Madhapur</h3>
             <p class="about-corridor-desc">
               Covering Raheja Mindspace, Cyber Towers, Cyber Gateway, V-Ascendas, and Knowledge City tech zones.
             </p>
           </div>
           <div class="about-corridor-badge">
-            <span class="dot-pulse"></span>
+            <span class="dot-pulse" aria-hidden="true"></span>
             <span>24/7 Primary Command Hub</span>
           </div>
         </div>
 
         <!-- Location 2: Gachibowli & Nanakramguda -->
         <div class="about-corridor-card">
-          <div>
-            <h3 class="about-corridor-title">Gachibowli & Nanakramguda</h3>
+          <div class="about-corridor-head">
+            <span class="about-corridor-icon icon-blue" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 17V7h4a3 3 0 0 1 0 6H9"></path></svg>
+            </span>
+            <span class="about-corridor-zone zone-blue">Zone 02</span>
+          </div>
+          <div class="about-corridor-body">
+            <h3 class="about-corridor-title">Gachibowli &amp; Nanakramguda</h3>
             <p class="about-corridor-desc">
               Serving DLF Cybercity, DivyaSree Orion, Phoenix Avance, Financial District SEZs, and Waverock IT Park.
             </p>
           </div>
           <div class="about-corridor-badge">
-            <span class="dot-pulse"></span>
+            <span class="dot-pulse" aria-hidden="true"></span>
             <span>Driver Onboarding Center</span>
           </div>
         </div>
 
         <!-- Location 3: Kokapet & Gandipet SEZs -->
         <div class="about-corridor-card">
-          <div>
-            <h3 class="about-corridor-title">Kokapet & Gandipet SEZs</h3>
+          <div class="about-corridor-head">
+            <span class="about-corridor-icon icon-orange" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+            </span>
+            <span class="about-corridor-zone zone-orange">Zone 03</span>
+          </div>
+          <div class="about-corridor-body">
+            <h3 class="about-corridor-title">Kokapet &amp; Gandipet SEZs</h3>
             <p class="about-corridor-desc">
               Dedicated multi-stop and nodal shift routes for Golden Mile corridor campuses and high-density tech parks.
             </p>
           </div>
           <div class="about-corridor-badge">
-            <span class="dot-pulse"></span>
+            <span class="dot-pulse" aria-hidden="true"></span>
             <span>Shift Nodal Transit</span>
           </div>
         </div>
 
         <!-- Location 4: Uppal & Pocharam Hubs -->
         <div class="about-corridor-card">
-          <div>
-            <h3 class="about-corridor-title">Uppal & Pocharam Hubs</h3>
+          <div class="about-corridor-head">
+            <span class="about-corridor-icon icon-green" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </span>
+            <span class="about-corridor-zone zone-green">Zone 04</span>
+          </div>
+          <div class="about-corridor-body">
+            <h3 class="about-corridor-title">Uppal &amp; Pocharam Hubs</h3>
             <p class="about-corridor-desc">
               East corridor long-haul transit connecting peripheral campuses to central Hyderabad residential clusters.
             </p>
           </div>
           <div class="about-corridor-badge">
-            <span class="dot-pulse"></span>
+            <span class="dot-pulse" aria-hidden="true"></span>
             <span>Long-Haul Nodal Fleet</span>
           </div>
         </div>
@@ -467,6 +570,10 @@ const jsonLd = [
        ========================================================================= -->
   <section class="about-conversion-section" id="conversion">
     <div class="container about-conversion-container">
+      <div class="about-conversion-eyebrow">
+        <span class="about-conversion-dot" aria-hidden="true"></span>
+        <span>Enterprise Fleet Consultation</span>
+      </div>
       <h2 class="about-conversion-h2">
         Ready to Modernize Your Enterprise Fleet Program?
       </h2>
@@ -478,7 +585,7 @@ const jsonLd = [
           <span>Book Enterprise Consultation</span>
           <span aria-hidden="true">&rarr;</span>
         </a>
-        <a href="/faq" class="btn-outline-pill btn-large" style="background: rgba(255, 255, 255, 0.1); color: #FFFFFF; border-color: rgba(255, 255, 255, 0.3);" id="btn-cta-faq">
+        <a href="/faq" class="btn-outline-pill btn-large about-conversion-secondary-btn" id="btn-cta-faq">
           Read Enterprise FAQ
         </a>
       </div>

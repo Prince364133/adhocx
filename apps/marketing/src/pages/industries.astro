@@ -130,6 +130,11 @@ const breadcrumbs = [
       <div class="ind-hero-grid">
         <!-- Left Hero Column: Copy & CTAs -->
         <div class="ind-hero-content">
+          <div class="ind-eyebrow-badge">
+            <span class="ind-pulse-dot" aria-hidden="true"></span>
+            <span>Industry-Specific Enterprise Transit</span>
+          </div>
+
           <!-- Main H1 Title -->
           <h1 class="ind-hero-h1">
             Tailored Employee Commute Solutions <br />
@@ -145,7 +150,7 @@ const breadcrumbs = [
           <div class="ind-hero-actions">
             <a href="#industry-sectors" class="btn-pill-primary ind-hero-btn-primary">
               <span>Explore Industry Solutions</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="ind-btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="5" y1="12" x2="19" y2="12"></line>
                 <polyline points="12 5 19 12 12 19"></polyline>
               </svg>
@@ -158,24 +163,27 @@ const breadcrumbs = [
           <!-- Enterprise Value Badges -->
           <div class="ind-hero-checks">
             <div class="ind-check-pill">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5" aria-hidden="true">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-              </svg>
+              <span class="ind-check-icon" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
               <span>100% Commercial Yellow-Plate</span>
             </div>
             <div class="ind-check-pill">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5" aria-hidden="true">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-              </svg>
+              <span class="ind-check-icon" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
               <span>SCSC Night Safety Compliant</span>
             </div>
             <div class="ind-check-pill">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary-600)" stroke-width="2.5" aria-hidden="true">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-              </svg>
+              <span class="ind-check-icon" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
               <span>3-Way Match Audit Invoicing</span>
             </div>
           </div>
@@ -184,16 +192,25 @@ const breadcrumbs = [
         <!-- Right Hero Column: Corporate Mobility Showcase -->
         <div class="ind-hero-visual-wrapper">
           <div class="ind-hero-image-card">
-            <img 
-              src="/images/industries/hero-industries.jpg" 
-              alt="AdhocX corporate employee transportation and commercial fleet outside modern Hyderabad IT campus" 
-              class="ind-hero-photo"
-              width="1400"
-              height="933"
-              loading="eager"
-              decoding="async"
-              fetchpriority="high"
-            />
+            <div class="ind-hero-media">
+              <img 
+                src="/images/industries/hero-industries.jpg" 
+                alt="AdhocX corporate employee transportation and commercial fleet outside modern Hyderabad IT campus" 
+                class="ind-hero-photo"
+                width="1400"
+                height="933"
+                loading="eager"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
+            <div class="ind-hero-card-meta">
+              <span class="ind-meta-status">
+                <span class="ind-meta-dot" aria-hidden="true"></span>
+                Multi-Sector Compliance Active
+              </span>
+              <span class="ind-meta-pill">IT &bull; BPO &bull; GCC &bull; BFSI</span>
+            </div>
           </div>
         </div>
       </div>
@@ -201,7 +218,7 @@ const breadcrumbs = [
   </section>
 
   <!-- =========================================================================
-       SECTOR QUICK-JUMP NAVIGATION BAR
+       SECTOR QUICK-JUMP NAVIGATION BAR (Non-Sticky Default Flow)
        ========================================================================= -->
   <nav class="ind-quicknav-bar" aria-label="Industry sector navigation">
     <div class="container">
@@ -240,6 +257,7 @@ const breadcrumbs = [
     <div class="container">
       <!-- Section Header -->
       <div class="ind-section-header">
+        <span class="ind-eyebrow-pill">Sector-Specific Playbooks</span>
         <h2 class="ind-section-h2">Engineered for Exact Operating Conditions</h2>
         <p class="ind-section-desc">
           Whether moving thousands of software engineers in peak hours or safeguarding overnight operations, AdhocX provides specialized mobility frameworks.
@@ -683,46 +701,54 @@ const breadcrumbs = [
 
       <div class="ind-standards-grid">
         <div class="ind-standard-card">
-          <div class="ind-std-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            </svg>
+          <div class="ind-std-head">
+            <div class="ind-std-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+            </div>
+            <h3 class="ind-std-title">100% Commercial Yellow-Plate</h3>
           </div>
-          <h3 class="ind-std-title">100% Commercial Yellow-Plate</h3>
           <p class="ind-std-p">Zero regulatory liability. Every cab operates with commercial RTO permits, valid passenger fitness, and commercial vehicle insurance.</p>
         </div>
 
         <div class="ind-standard-card">
-          <div class="ind-std-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <polyline points="16 11 18 13 22 9"></polyline>
-            </svg>
+          <div class="ind-std-head">
+            <div class="ind-std-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <polyline points="16 11 18 13 22 9"></polyline>
+              </svg>
+            </div>
+            <h3 class="ind-std-title">Verified &amp; Police-Checked Drivers</h3>
           </div>
-          <h3 class="ind-std-title">Verified &amp; Police-Checked Drivers</h3>
           <p class="ind-std-p">Rigorous Aadhaar, driving history, and local police verification before any driver receives their enterprise route assignment.</p>
         </div>
 
         <div class="ind-standard-card">
-          <div class="ind-std-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
+          <div class="ind-std-head">
+            <div class="ind-std-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+            </div>
+            <h3 class="ind-std-title">Automated Safe-Drop Routing</h3>
           </div>
-          <h3 class="ind-std-title">Automated Safe-Drop Routing</h3>
           <p class="ind-std-p">Intelligent algorithmic sequencing ensures female colleagues are never left as the first pickup or solitary last drop at night.</p>
         </div>
 
         <div class="ind-standard-card">
-          <div class="ind-std-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <line x1="12" y1="1" x2="12" y2="23"></line>
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-            </svg>
+          <div class="ind-std-head">
+            <div class="ind-std-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="12" y1="1" x2="12" y2="23"></line>
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+              </svg>
+            </div>
+            <h3 class="ind-std-title">Automated 3-Way Billing Match</h3>
           </div>
-          <h3 class="ind-std-title">Automated 3-Way Billing Match</h3>
           <p class="ind-std-p">Zero billing leakage. GPS telemetry matches automated digital duty slips directly against agreed enterprise contract rate cards.</p>
         </div>
       </div>
@@ -818,18 +844,18 @@ const breadcrumbs = [
   </section>
 
   <!-- Contextual Internal Solutions Navigation -->
-  <section style="padding: var(--space-8) 0 var(--space-10); background: var(--color-surface); border-top: 1px solid var(--color-border);">
+  <section style="padding: clamp(1.35rem, 2.4vw, 2rem) 0 clamp(1.75rem, 3vw, 2.5rem); background: var(--color-surface); border-top: 1px solid var(--color-border);">
     <div class="container text-center">
       <p style="color: var(--color-text-secondary); margin-bottom: var(--space-4); font-size: 0.95rem; font-weight: 500;">
         Explore tailored mobility capabilities across Hyderabad:
       </p>
-      <div style="display: flex; gap: var(--space-4); justify-content: center; flex-wrap: wrap;">
+      <nav class="ind-resources-row" aria-label="Tailored mobility capabilities across Hyderabad">
         <a href="/services" class="btn btn-secondary">Employee Transport Services &rarr;</a>
         <a href="/ets" class="btn btn-secondary">ETS Operating Software &rarr;</a>
         <a href="/safety" class="btn btn-secondary">Night Shift Escort Safety &rarr;</a>
         <a href="/pricing" class="btn btn-secondary">Enterprise Rate Cards &rarr;</a>
         <a href="/contact" class="btn btn-secondary">Schedule Consultation &rarr;</a>
-      </div>
+      </nav>
     </div>
   </section>
 </BaseLayout>
@@ -842,8 +868,8 @@ const breadcrumbs = [
   /* ---- HERO SECTION ---- */
   .ind-hero-section {
     position: relative;
-    padding: clamp(2rem, 3.5vw, 3.25rem) 0 clamp(2.5rem, 4vw, 3.5rem);
-    background: linear-gradient(180deg, #F9F8FE 0%, #FFFFFF 100%);
+    padding: clamp(1.25rem, 2.2vw, 2rem) 0 clamp(2.25rem, 4vw, 3.25rem);
+    background: linear-gradient(180deg, #FAF5FF 0%, #FFFFFF 100%);
     overflow: hidden;
     border-bottom: 1px solid var(--color-border, #E2E8F0);
   }
@@ -862,35 +888,39 @@ const breadcrumbs = [
   .ind-hero-container {
     position: relative;
     z-index: 2;
-    max-width: 1240px;
+    max-width: 1360px;
   }
 
   .ind-hero-grid {
     display: grid;
-    grid-template-columns: 1.08fr 0.92fr;
-    gap: clamp(1.75rem, 3.2vw, 3rem);
-    align-items: center;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(1.75rem, 3.2vw, 3.25rem);
+    align-items: start;
+  }
+
+  .ind-hero-content {
+    padding-top: clamp(0.75rem, 1.6vw, 1.35rem);
   }
 
   .ind-eyebrow-badge {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.3rem 0.75rem;
+    padding: 0.34rem 0.85rem;
     border-radius: 9999px;
-    background: rgba(87, 40, 178, 0.06);
-    border: 1px solid rgba(87, 40, 178, 0.18);
+    background: rgba(87, 40, 178, 0.07);
+    border: 1px solid rgba(87, 40, 178, 0.2);
     font-size: 0.75rem;
     font-weight: 700;
     color: var(--color-primary-600, #5728B2);
-    letter-spacing: 0.02em;
-    margin-bottom: 0.875rem;
+    letter-spacing: 0.025em;
+    margin-bottom: 1rem;
     width: fit-content;
   }
 
   .ind-pulse-dot {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
     background: var(--color-primary-600, #5728B2);
     display: inline-block;
@@ -904,12 +934,12 @@ const breadcrumbs = [
   }
 
   .ind-hero-h1 {
-    font-size: clamp(1.75rem, 2.35vw, 2.35rem);
-    font-weight: 800;
-    line-height: 1.2;
-    letter-spacing: -0.025em;
+    font-size: clamp(2.05rem, 3.05vw, 2.75rem);
+    font-weight: 850;
+    line-height: 1.15;
+    letter-spacing: -0.028em;
     color: #0F172A;
-    margin-bottom: 0.875rem;
+    margin-bottom: 0.9rem;
   }
 
   .ind-gradient-accent {
@@ -920,20 +950,21 @@ const breadcrumbs = [
   }
 
   .ind-brand-inline {
-    font-weight: 700;
-    color: #0F172A;
+    font-weight: 800;
+    color: var(--color-brand-adhoc, #5728B2);
   }
 
   .ind-brand-inline strong {
-    color: var(--color-accent-orange, #FF5F09);
+    color: var(--color-brand-x, #FF5F09);
+    font-weight: 800;
   }
 
   .ind-hero-desc {
-    font-size: 0.9375rem;
+    font-size: 0.96rem;
     color: #475569;
-    line-height: 1.6;
-    margin-bottom: 1.35rem;
-    max-width: 32rem;
+    line-height: 1.65;
+    margin-bottom: 1.5rem;
+    max-width: 35rem;
   }
 
   .ind-hero-actions {
@@ -941,59 +972,113 @@ const breadcrumbs = [
     gap: 0.75rem;
     align-items: center;
     flex-wrap: wrap;
-    margin-bottom: 1.35rem;
+    margin-bottom: 1.45rem;
   }
 
   .ind-hero-btn-primary {
-    background: var(--color-primary-600, #5728B2);
+    background: #EA580C;
     color: #FFFFFF !important;
-    padding: 0.65rem 1.35rem;
-    font-weight: 600;
+    padding: 0.74rem 1.4rem;
+    font-weight: 700;
     font-size: 0.875rem;
     border-radius: 9999px;
-    box-shadow: 0 4px 14px rgba(87, 40, 178, 0.3);
+    white-space: nowrap;
+    box-shadow: 0 6px 18px -4px rgba(234, 88, 12, 0.36);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .ind-btn-arrow {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ind-hero-btn-primary:hover {
+    background: #F97316;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -6px rgba(234, 88, 12, 0.44);
+  }
+
+  .ind-hero-btn-primary:hover .ind-btn-arrow {
+    transform: translateX(3px);
   }
 
   .ind-hero-btn-secondary {
     background: #FFFFFF;
     color: #0F172A !important;
     border: 1.5px solid #CBD5E1;
-    padding: 0.65rem 1.35rem;
+    padding: 0.74rem 1.35rem;
     font-weight: 600;
     font-size: 0.875rem;
     border-radius: 9999px;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .ind-hero-btn-secondary:hover {
+    background: #FAF5FF;
+    border-color: #C4B5FD;
+    color: #5728B2 !important;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
   }
 
   .ind-hero-checks {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.625rem 1.25rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
   }
 
   .ind-check-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    font-size: 0.78125rem;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
     font-weight: 600;
-    color: #334155;
+    color: #1E293B;
+  }
+
+  .ind-check-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #DCFCE7;
+    color: #15803D;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
   /* ---- HERO VISUAL (RIGHT COLUMN) ---- */
   .ind-hero-visual-wrapper {
     position: relative;
     width: 100%;
-    max-width: 520px;
+    max-width: 560px;
     margin-left: auto;
   }
 
   .ind-hero-image-card {
     position: relative;
-    border-radius: 1rem;
+    padding: 8px;
+    border-radius: 22px;
     overflow: hidden;
-    box-shadow: 0 16px 36px -10px rgba(1, 13, 45, 0.14), 0 6px 14px -4px rgba(1, 13, 45, 0.06);
-    border: 1px solid #E2E8F0;
+    box-shadow:
+      0 24px 48px -12px rgba(15, 23, 42, 0.14),
+      0 4px 16px -4px rgba(87, 40, 178, 0.08);
+    border: 1.5px solid #E2E8F0;
     background: #FFFFFF;
+  }
+
+  .ind-hero-media {
+    border-radius: 15px;
+    overflow: hidden;
     aspect-ratio: 16 / 10;
   }
 
@@ -1002,11 +1087,43 @@ const breadcrumbs = [
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 0.5s ease;
   }
 
-  .ind-hero-image-card:hover .ind-hero-photo {
-    transform: scale(1.02);
+  .ind-hero-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.72rem 0.65rem 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .ind-meta-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0F172A;
+  }
+
+  .ind-meta-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16A34A;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    flex-shrink: 0;
+  }
+
+  .ind-meta-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #5728B2;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.24rem 0.72rem;
+    border-radius: 9999px;
   }
 
   .ind-hero-image-overlay {
@@ -1108,22 +1225,20 @@ const breadcrumbs = [
     color: #FFFFFF;
   }
 
-  /* ---- SECTOR QUICKNAV BAR ---- */
+  /* ---- SECTOR QUICKNAV BAR (IN-FLOW, NON-STICKY) ---- */
   .ind-quicknav-bar {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(10px);
+    position: static;
+    background: #FFFFFF;
+    border-top: 1px solid #E2E8F0;
     border-bottom: 1px solid #E2E8F0;
-    padding: 0.75rem 0;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    padding: 0.78rem 0;
   }
 
   .ind-quicknav-wrapper {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    justify-content: center;
+    gap: 0.9rem;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
@@ -1134,11 +1249,15 @@ const breadcrumbs = [
   }
 
   .ind-quicknav-label {
-    font-size: 0.75rem;
-    font-weight: 700;
+    font-size: 0.72rem;
+    font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #64748B;
+    letter-spacing: 0.06em;
+    color: #5728B2;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.34rem 0.75rem;
+    border-radius: 9999px;
     white-space: nowrap;
   }
 
@@ -1152,43 +1271,92 @@ const breadcrumbs = [
   .ind-quicknav-item {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.4rem 0.875rem;
+    gap: 0.42rem;
+    padding: 0.46rem 0.95rem;
     border-radius: 9999px;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #475569;
+    color: #1E293B;
     text-decoration: none;
     white-space: nowrap;
-    transition: all 0.2s ease;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
   }
 
-  .ind-quicknav-item:hover {
-    background: #ECE6FE;
-    border-color: #5728B2;
+  .ind-quicknav-item svg {
     color: #5728B2;
+    flex-shrink: 0;
+  }
+
+  @media (hover: hover) {
+    .ind-quicknav-item:hover:not(.active) {
+      transform: translateY(-1px);
+      background: #FAF5FF;
+      border-color: #C4B5FD;
+      color: #5728B2;
+      box-shadow: 0 6px 14px -4px rgba(87, 40, 178, 0.16);
+    }
+  }
+
+  .ind-quicknav-item.active,
+  .ind-quicknav-item[aria-current="true"] {
+    background: #5728B2;
+    border-color: #5728B2;
+    color: #FFFFFF;
+    font-weight: 700;
+    transform: none;
+    box-shadow: 0 6px 16px -4px rgba(87, 40, 178, 0.38);
+  }
+
+  .ind-quicknav-item.active svg,
+  .ind-quicknav-item[aria-current="true"] svg {
+    color: #FFFFFF;
+  }
+
+  .ind-quicknav-item:focus-visible {
+    outline: 2px solid #5728B2;
+    outline-offset: 2px;
   }
 
   /* ---- SPECIALIZED VERTICALS SECTION ---- */
   .ind-sectors-section {
-    padding: clamp(4rem, 7vw, 6.5rem) 0;
-    background: linear-gradient(180deg, #FFFFFF 0%, #FAF8FF 25%, #F8F5FD 75%, #FFFFFF 100%);
+    scroll-margin-top: calc(var(--header-height, 4.5rem) + 1rem);
+    padding: clamp(2.25rem, 3.8vw, 3.25rem) 0 clamp(1.5rem, 2.5vw, 2.25rem);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAF8FF 45%, #F8FAFC 100%);
   }
 
   .ind-section-header {
     text-align: center;
     max-width: 100%;
-    margin: 0 auto clamp(2.5rem, 5vw, 4rem) auto;
+    margin: 0 auto clamp(2rem, 4vw, 3rem) auto;
+  }
+
+  .ind-eyebrow-pill {
+    display: inline-block;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
+    color: #5728B2;
+    padding: 0.28rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 0.85rem;
   }
 
   .ind-section-h2 {
-    font-size: clamp(1.75rem, 2.8vw, 2.5rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
+    font-size: clamp(1.85rem, 2.9vw, 2.55rem);
+    font-weight: 850;
+    letter-spacing: -0.025em;
     color: #0F172A;
-    margin-bottom: 0.875rem;
+    margin-bottom: 0.75rem;
     line-height: 1.2;
   }
 
@@ -1199,10 +1367,10 @@ const breadcrumbs = [
   }
 
   .ind-section-desc {
-    font-size: clamp(1rem, 1.3vw, 1.125rem);
-    color: #64748B;
+    font-size: clamp(0.98rem, 1.25vw, 1.08rem);
+    color: #475569;
     line-height: 1.6;
-    max-width: 52rem;
+    max-width: 48rem;
     margin-left: auto;
     margin-right: auto;
   }
@@ -1210,44 +1378,61 @@ const breadcrumbs = [
   .ind-verticals-stack {
     display: flex;
     flex-direction: column;
-    gap: clamp(2.5rem, 5vw, 4rem);
-    max-width: 1160px;
+    gap: clamp(1.75rem, 3.5vw, 2.75rem);
+    max-width: 1320px;
     margin: 0 auto;
   }
 
   /* ---- SECTOR CARD (MODERN CURVED SHAPE & THEME) ---- */
   .ind-sector-card {
+    scroll-margin-top: calc(var(--header-height, 4.5rem) + 1.25rem);
     display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: clamp(2rem, 4vw, 3.5rem);
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(1.75rem, 3.5vw, 3rem);
     align-items: center;
     background: #FFFFFF;
-    border: 1.5px solid rgba(87, 40, 178, 0.12);
-    border-radius: 32px;
-    padding: clamp(1.75rem, 4vw, 3rem);
-    box-shadow: 0 20px 45px -12px rgba(87, 40, 178, 0.08), 0 4px 16px rgba(15, 23, 42, 0.03);
+    border: 1.5px solid #E2E8F0;
+    border-radius: 24px;
+    padding: clamp(1.65rem, 3.2vw, 2.5rem);
+    box-shadow: 0 16px 38px -12px rgba(15, 23, 42, 0.07), 0 4px 12px rgba(87, 40, 178, 0.04);
     position: relative;
     overflow: hidden;
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease;
   }
 
-  /* Top glowing gradient accent to break harsh rectangular boundary */
   .ind-sector-card::before {
     content: '';
     position: absolute;
     top: 0;
-    left: 48px;
-    right: 48px;
-    height: 3px;
-    background: linear-gradient(90deg, rgba(87, 40, 178, 0) 0%, rgba(87, 40, 178, 0.85) 50%, rgba(87, 40, 178, 0) 100%);
-    border-radius: 9999px;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #8B5CF6 100%);
     pointer-events: none;
+  }
+
+  .ind-sector-card:nth-child(2)::before {
+    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 55%, #EA580C 100%);
+  }
+
+  .ind-sector-card:nth-child(3)::before {
+    background: linear-gradient(90deg, #EA580C 0%, #FB923C 100%);
+  }
+
+  .ind-sector-card:nth-child(4)::before {
+    background: linear-gradient(90deg, #16A34A 0%, #34D399 100%);
+  }
+
+  .ind-sector-card:nth-child(5)::before {
+    background: linear-gradient(90deg, #0284C7 0%, #38BDF8 100%);
   }
 
   .ind-sector-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 28px 56px -12px rgba(87, 40, 178, 0.16), 0 8px 24px rgba(15, 23, 42, 0.05);
-    border-color: rgba(87, 40, 178, 0.32);
+    box-shadow: 0 24px 48px -12px rgba(87, 40, 178, 0.14), 0 6px 18px rgba(15, 23, 42, 0.05);
+    border-color: #C4B5FD;
   }
 
   /* Alternate even cards (reverse columns) */
@@ -1260,62 +1445,59 @@ const breadcrumbs = [
 
   /* Featured Card Highlight (e.g. 24/7 BPO) */
   .ind-sector-card-featured {
-    border: 2px solid rgba(87, 40, 178, 0.35);
-    box-shadow: 0 24px 52px -10px rgba(87, 40, 178, 0.15), 0 6px 20px rgba(15, 23, 42, 0.04);
-    background: linear-gradient(145deg, #FFFFFF 0%, #FAF8FF 100%);
+    border: 1.5px solid #DDD6FE;
+    box-shadow: 0 20px 44px -12px rgba(87, 40, 178, 0.13), 0 4px 16px rgba(15, 23, 42, 0.04);
+    background: linear-gradient(155deg, #FFFFFF 0%, #FAF5FF 100%);
   }
 
   .ind-sector-card-featured::before {
-    background: linear-gradient(90deg, #5728B2 0%, #8B5CF6 50%, #5728B2 100%);
     height: 4px;
-    opacity: 0.95;
   }
 
   .ind-sector-top-meta {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
+    gap: 0.6rem;
+    margin-bottom: 0.95rem;
   }
 
   .ind-sector-num {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.125rem;
-    height: 2.125rem;
+    width: 1.9rem;
+    height: 1.9rem;
     border-radius: 50%;
-    background: #F3EEFF;
-    border: 1px solid rgba(87, 40, 178, 0.2);
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
     color: #5728B2;
-    font-size: 0.775rem;
+    font-size: 0.72rem;
     font-weight: 800;
-    letter-spacing: 0.02em;
     flex-shrink: 0;
   }
 
   .ind-sector-tag {
-    font-size: 0.725rem;
+    font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    padding: 0.35rem 0.85rem;
+    letter-spacing: 0.05em;
+    padding: 0.28rem 0.78rem;
     border-radius: 9999px;
-    background: #F5F0FF;
+    background: #FAF5FF;
     color: #5728B2;
-    border: 1px solid rgba(87, 40, 178, 0.18);
+    border: 1px solid #E9D5FF;
   }
 
   .tag-blue,
   .tag-green,
   .tag-purple-badge {
-    background: #F5F0FF;
+    background: #FAF5FF;
     color: #5728B2;
-    border: 1px solid rgba(87, 40, 178, 0.18);
+    border: 1px solid #E9D5FF;
   }
 
   .tag-purple-badge {
-    background: linear-gradient(135deg, #5728B2 0%, #431E8E 100%);
+    background: linear-gradient(135deg, #5728B2 0%, #6D28D9 100%);
     color: #FFFFFF;
     border: none;
     box-shadow: 0 2px 8px rgba(87, 40, 178, 0.25);
@@ -1324,155 +1506,161 @@ const breadcrumbs = [
   .ind-sector-icon-title {
     display: flex;
     align-items: center;
-    gap: 0.875rem;
-    margin-bottom: 1rem;
+    gap: 0.85rem;
+    margin-bottom: 0.85rem;
   }
 
   .ind-sector-icon-box {
-    width: 3.25rem;
-    height: 3.25rem;
-    border-radius: 1rem;
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: #F3EEFF;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
     color: #5728B2;
-    box-shadow: 0 4px 12px rgba(87, 40, 178, 0.1);
   }
 
   .box-blue,
   .box-purple,
   .box-green {
-    background: #F3EEFF;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
     color: #5728B2;
   }
 
   .ind-sector-h3 {
-    font-size: clamp(1.25rem, 2vw, 1.6rem);
-    font-weight: 800;
+    font-size: clamp(1.25rem, 2vw, 1.58rem);
+    font-weight: 850;
     color: #0F172A;
     line-height: 1.25;
+    letter-spacing: -0.02em;
     margin: 0;
   }
 
   .ind-sector-p {
-    font-size: 0.95rem;
+    font-size: 0.94rem;
     color: #475569;
-    line-height: 1.65;
-    margin-bottom: 1.5rem;
+    line-height: 1.62;
+    margin-bottom: 1.25rem;
   }
 
   .ind-feature-list {
     list-style: none;
     padding: 0;
-    margin: 0 0 1.75rem 0;
+    margin: 0 0 1.45rem 0;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    border-top: 1px solid rgba(87, 40, 178, 0.08);
-    padding-top: 1.25rem;
+    gap: 0.65rem;
+    border-top: 1px solid #F1F5F9;
+    padding-top: 1.15rem;
   }
 
   .ind-feature-item {
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
-    font-size: 0.9rem;
-    color: #334155;
+    gap: 0.65rem;
+    font-size: 0.89rem;
+    color: #1E293B;
+    font-weight: 500;
     line-height: 1.5;
   }
 
   .ind-feat-icon {
-    width: 1.4rem;
-    height: 1.4rem;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    background: #F3EEFF;
-    color: #5728B2;
+    background: #DCFCE7;
+    border: 1px solid #BBF7D0;
+    color: #15803D;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    margin-top: 0.15rem;
+    margin-top: 0.1rem;
   }
 
   .feat-purple,
   .feat-green {
-    background: #F3EEFF;
-    color: #5728B2;
+    background: #DCFCE7;
+    border-color: #BBF7D0;
+    color: #15803D;
   }
 
   .ind-sector-footer {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.85rem;
     flex-wrap: wrap;
-    border-top: 1px solid rgba(87, 40, 178, 0.08);
-    padding-top: 1.5rem;
+    border-top: 1px solid #F1F5F9;
+    padding-top: 1.25rem;
   }
 
   .ind-sector-cta-btn {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.75rem 1.625rem;
+    gap: 0.55rem;
+    padding: 0.72rem 1.45rem;
     border-radius: 9999px;
-    background: linear-gradient(135deg, #5728B2 0%, #431E8E 100%);
+    background: #EA580C;
     border: none;
     font-size: 0.875rem;
     font-weight: 700;
     color: #FFFFFF !important;
     text-decoration: none;
-    box-shadow: 0 4px 14px rgba(87, 40, 178, 0.3);
-    transition: all 0.25s ease;
+    box-shadow: 0 6px 18px -4px rgba(234, 88, 12, 0.36);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
     white-space: nowrap;
   }
 
   .ind-sector-cta-btn:hover {
-    background: linear-gradient(135deg, #431E8E 0%, #2E1065 100%);
+    background: #F97316;
     color: #FFFFFF !important;
     transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(87, 40, 178, 0.42);
+    box-shadow: 0 12px 24px -6px rgba(234, 88, 12, 0.44);
   }
 
   .btn-featured-cta {
-    background: linear-gradient(135deg, #5728B2 0%, #431E8E 100%);
+    background: #EA580C;
     color: #FFFFFF !important;
-    box-shadow: 0 6px 18px rgba(87, 40, 178, 0.35);
   }
 
   .btn-featured-cta:hover {
-    background: linear-gradient(135deg, #431E8E 0%, #2E1065 100%);
+    background: #F97316;
     color: #FFFFFF !important;
-    box-shadow: 0 8px 24px rgba(87, 40, 178, 0.45);
   }
 
   .ind-fleet-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    font-size: 0.775rem;
+    font-size: 0.76rem;
     color: #5728B2;
-    background: #FBF9FF;
-    border: 1px solid rgba(87, 40, 178, 0.2);
-    padding: 0.45rem 0.95rem;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.42rem 0.9rem;
     border-radius: 9999px;
     font-weight: 600;
+    white-space: nowrap;
   }
 
   .ind-fleet-pill span {
     font-weight: 800;
-    color: #3B1682;
+    color: #451E93;
   }
 
   .pill-purple {
-    background: #F5F0FF;
-    border-color: rgba(87, 40, 178, 0.25);
+    background: #FAF5FF;
+    border-color: #E9D5FF;
     color: #5728B2;
   }
 
   .pill-purple span {
-    color: #3B1682;
+    color: #451E93;
   }
 
   .ind-sector-media {
@@ -1481,12 +1669,12 @@ const breadcrumbs = [
 
   .ind-image-frame {
     position: relative;
-    border-radius: 24px;
+    border-radius: 18px;
     overflow: hidden;
     aspect-ratio: 16 / 10.5;
     background: #F1F5F9;
-    box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.12);
-    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.12);
+    border: 1.5px solid #E2E8F0;
   }
 
   .ind-sector-photo {
@@ -1494,11 +1682,6 @@ const breadcrumbs = [
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .ind-sector-card:hover .ind-sector-photo {
-    transform: scale(1.03);
   }
 
   .ind-photo-badge {
@@ -1526,7 +1709,7 @@ const breadcrumbs = [
 
   /* ---- UNIVERSAL STANDARDS SECTION ---- */
   .ind-standards-section {
-    padding: clamp(3.5rem, 6vw, 5rem) 0;
+    padding: clamp(1.75rem, 3vw, 2.5rem) 0;
     background: #F8FAFC;
     border-top: 1px solid #E2E8F0;
     border-bottom: 1px solid #E2E8F0;
@@ -1553,6 +1736,13 @@ const breadcrumbs = [
     border-color: rgba(87, 40, 178, 0.3);
   }
 
+  .ind-std-head {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 0.9rem;
+  }
+
   .ind-std-icon {
     width: 2.75rem;
     height: 2.75rem;
@@ -1562,14 +1752,16 @@ const breadcrumbs = [
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 1.25rem;
+    flex-shrink: 0;
+    margin-bottom: 0;
   }
 
   .ind-std-title {
-    font-size: 1.1rem;
-    font-weight: 700;
+    font-size: 1.06rem;
+    font-weight: 750;
     color: #0F172A;
-    margin-bottom: 0.5rem;
+    line-height: 1.3;
+    margin: 0;
   }
 
   .ind-std-p {
@@ -1581,7 +1773,8 @@ const breadcrumbs = [
 
   /* ---- ENTERPRISE PROPOSAL SECTION ---- */
   .ind-quote-section {
-    padding: clamp(4rem, 7vw, 6rem) 0;
+    scroll-margin-top: calc(var(--header-height, 4.5rem) + 1rem);
+    padding: clamp(1.75rem, 3vw, 2.75rem) 0;
     background: #FFFFFF;
   }
 
@@ -1677,11 +1870,20 @@ const breadcrumbs = [
 
   /* ---- RESPONSIVE MEDIA QUERIES ---- */
   @media (max-width: 1024px) {
+    .ind-quicknav-wrapper {
+      justify-content: flex-start;
+      padding: 0.1rem 0;
+    }
+
     .ind-hero-grid,
     .ind-sector-card,
     .ind-quote-wrapper {
-      grid-template-columns: 1fr;
-      gap: 2.5rem;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2rem;
+    }
+
+    .ind-hero-content {
+      padding-top: 0;
     }
 
     .ind-sector-card:nth-child(even) .ind-sector-content,
@@ -1691,11 +1893,45 @@ const breadcrumbs = [
 
     .ind-hero-visual-wrapper {
       max-width: 520px;
-      margin: 1.5rem auto 0;
+      margin: 0.5rem auto 0;
     }
   }
 
   @media (max-width: 640px) {
+    .ind-sectors-section {
+      padding: 1.75rem 0 1.25rem;
+    }
+
+    .ind-standards-section {
+      padding: 1.35rem 0;
+    }
+
+    .ind-quote-section {
+      padding: 1.35rem 0;
+    }
+
+    .ind-quicknav-bar {
+      padding: 0.85rem 0;
+    }
+
+    .ind-quicknav-wrapper {
+      flex-direction: column;
+      align-items: center;
+      gap: 0.6rem;
+      overflow-x: visible;
+    }
+
+    .ind-quicknav-pills {
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .ind-quicknav-item {
+      font-size: 0.78rem;
+      padding: 0.42rem 0.82rem;
+    }
+
     .ind-hero-actions {
       flex-direction: column !important;
       width: 100% !important;
@@ -1720,13 +1956,8 @@ const breadcrumbs = [
     }
 
     .ind-sector-card {
-      border-radius: 22px;
-      padding: 1.5rem;
-    }
-
-    .ind-sector-card::before {
-      left: 20px;
-      right: 20px;
+      border-radius: 20px;
+      padding: 1.35rem;
     }
 
     .ind-sector-footer {
@@ -1743,6 +1974,209 @@ const breadcrumbs = [
     .ind-fleet-pill {
       justify-content: center;
       text-align: center;
+      white-space: nowrap;
+      width: 100%;
+      max-width: 100%;
+      padding: 0.42rem 0.65rem;
+      font-size: clamp(9.5px, 2.7vw, 11.8px);
+      gap: 0.28rem;
+      letter-spacing: -0.01em;
+    }
+  }
+
+  .ind-resources-row {
+    display: flex;
+    gap: var(--space-4);
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 768px) {
+    .ind-sector-content,
+    .ind-quote-info-col {
+      min-width: 0;
+    }
+
+    .ind-feature-list {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      gap: 0.65rem;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      scroll-snap-type: x proximity;
+      padding: 0.95rem 0.1rem 0.3rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .ind-feature-list::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ind-feature-item {
+      flex: 0 0 clamp(220px, 68vw, 260px);
+      padding: 0.72rem 0.85rem;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      font-size: 0.8125rem;
+      line-height: 1.45;
+      scroll-snap-align: start;
+    }
+
+    .ind-trust-points {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      gap: 0.75rem;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      scroll-snap-type: x proximity;
+      padding: 0.15rem 0.1rem 0.35rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .ind-trust-points::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ind-trust-item {
+      flex: 0 0 clamp(235px, 74vw, 275px);
+      padding: 0.85rem 0.95rem;
+      background: #FBF9FF;
+      border: 1px solid #E9D5FF;
+      border-radius: 16px;
+      gap: 0.7rem;
+      scroll-snap-align: start;
+    }
+
+    .ind-resources-row {
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      gap: 0.55rem;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      padding: 0.15rem 0 0.25rem;
+    }
+
+    .ind-resources-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ind-resources-row .btn {
+      flex: 0 0 auto;
+      white-space: nowrap;
     }
   }
 </style>
+
+<script>
+  const navWrapper = document.querySelector('.ind-quicknav-wrapper');
+  const pills = Array.from(document.querySelectorAll('.ind-quicknav-item'));
+  const pillIds = new Set(
+    pills
+      .map((pill) => pill.getAttribute('href') || '')
+      .filter((href) => href.startsWith('#'))
+      .map((href) => href.slice(1))
+  );
+
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function getHeaderOffset() {
+    const header = document.querySelector('.header-sticky');
+    return (header ? header.getBoundingClientRect().height : 72) + 20;
+  }
+
+  function setActivePill(id) {
+    pills.forEach((pill) => {
+      const isMatch = Boolean(id) && pill.getAttribute('href') === `#${id}`;
+      pill.classList.toggle('active', isMatch);
+      if (isMatch) {
+        pill.setAttribute('aria-current', 'true');
+        if (navWrapper && navWrapper.scrollWidth > navWrapper.clientWidth) {
+          const left = pill.offsetLeft - navWrapper.clientWidth / 2 + pill.offsetWidth / 2;
+          navWrapper.scrollTo({
+            left: Math.max(0, left),
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          });
+        }
+      } else {
+        pill.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  function scrollToSection(targetEl) {
+    const targetTop = Math.max(
+      0,
+      Math.round(targetEl.getBoundingClientRect().top + window.scrollY - getHeaderOffset())
+    );
+    window.scrollTo({
+      top: targetTop,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }
+
+  function resetAllPills() {
+    setActivePill('');
+  }
+
+  // Always start with normal (un-highlighted) buttons on load/refresh
+  resetAllPills();
+
+  const navEntries = window.performance && window.performance.getEntriesByType
+    ? window.performance.getEntriesByType('navigation')
+    : [];
+  const isReload = navEntries.length > 0 && navEntries[0].type === 'reload';
+
+  if (isReload && window.location.hash) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+
+  document.querySelectorAll('.ind-hero-actions a[href^="#"], .ind-quicknav-item[href^="#"], .ind-sector-cta-btn[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener('click', (e) => {
+      const href = anchor.getAttribute('href') || '';
+      if (!href.startsWith('#') || href.length < 2) return;
+      const targetId = href.slice(1);
+      const targetEl = document.getElementById(targetId);
+      if (!targetEl) return;
+
+      e.preventDefault();
+      if (pillIds.has(targetId)) {
+        setActivePill(targetId);
+      } else {
+        resetAllPills();
+      }
+      if (window.location.hash) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      scrollToSection(targetEl);
+      if (anchor instanceof HTMLElement) anchor.blur();
+    });
+  });
+
+  if (!isReload && window.location.hash && window.location.hash.length > 1) {
+    const initialTarget = document.getElementById(window.location.hash.slice(1));
+    if (initialTarget) {
+      window.requestAnimationFrame(() => scrollToSection(initialTarget));
+    }
+  }
+
+  window.addEventListener('pageshow', resetAllPills);
+</script>

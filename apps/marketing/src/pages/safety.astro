@@ -27,233 +27,459 @@ const jsonLd = {
   jsonLd={jsonLd}
 >
   <!-- Hero Section -->
-  <section class="page-hero-section" style="background: linear-gradient(180deg, var(--color-primary-50) 0%, #ffffff 100%); padding: var(--space-16) 0 var(--space-12);">
-    <div class="container text-center">
-      <div class="badge badge-blue" style="margin-bottom: var(--space-4);">
-        <span class="status-dot-pulse"></span>
-        <span>Duty of Care &bull; Telangana RTA & Police Emergency Integration</span>
-      </div>
-      <h1 class="display-title safety-hero-title" style="color: var(--color-text-primary); margin-bottom: var(--space-6);">
-        Uncompromising Safety: Setting the Standard for Corporate Ground Transit.
-      </h1>
-      <p class="body-large" style="color: var(--color-text-secondary); margin: 0 auto var(--space-8); max-width: 860px; line-height: 1.6;">
-        Every employee commute on <span class="logo-text" style="font-size: 1.15em;">Adhoc<span class="logo-accent">X</span></span> is protected by multi-layered physical and digital security controls—from mandatory night escort guards to 24/7 telemetry monitoring and sub-15s emergency response.
-      </p>
-      <div style="display: flex; gap: var(--space-4); justify-content: center; flex-wrap: wrap;">
-        <a href="/contact" class="btn btn-primary btn-large">
-          Request Safety Audit &rarr;
-        </a>
-        <a href="#escort-protocol" class="btn btn-secondary btn-large">
-          Night Escort Protocols
-        </a>
+  <section class="saf-hero-section">
+    <div class="saf-hero-bg-grid" aria-hidden="true"></div>
+    <div class="container saf-hero-container">
+      <div class="saf-hero-grid">
+        <!-- Left Hero Column: Copy, CTAs & Value Checks -->
+        <div class="saf-hero-content">
+          <div class="saf-eyebrow-badge">
+            <span class="saf-eyebrow-lead">
+              <span class="saf-status-dot" aria-hidden="true"></span>
+              <span>Duty of Care</span>
+            </span>
+            <span class="saf-eyebrow-sep" aria-hidden="true">&bull;</span>
+            <span class="saf-eyebrow-sub">Telangana RTA &amp; Police Emergency</span>
+          </div>
+
+          <h1 class="saf-hero-title">
+            Uncompromising Safety: <br />
+            <span class="saf-hero-accent">Setting the Standard for Corporate Ground Transit.</span>
+          </h1>
+
+          <p class="saf-hero-subtitle">
+            Every employee commute on <span class="brand-inline">Adhoc<span class="brand-accent">X</span></span> is protected by multi-layered physical and digital security controls&mdash;from mandatory night escort guards to 24/7 telemetry monitoring and sub-15s emergency response.
+          </p>
+
+          <div class="saf-hero-actions">
+            <a href="/contact" class="saf-btn-primary">
+              <span>Request Safety Audit</span>
+              <svg class="saf-btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </a>
+            <a href="#escort-protocol" class="saf-btn-secondary">
+              <span>Night Escort Protocols</span>
+            </a>
+          </div>
+
+          <div class="saf-hero-checks" role="list" aria-label="Safety compliance pillars">
+            <div class="saf-check-pill" role="listitem">
+              <span class="saf-trust-check" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Telangana Shops Act Sec. 23 &amp; SCSC Compliant</span>
+            </div>
+            <div class="saf-check-pill" role="listitem">
+              <span class="saf-trust-check" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>100% VAHAN Verified Commercial Yellow-Plate</span>
+            </div>
+            <div class="saf-check-pill" role="listitem">
+              <span class="saf-trust-check" aria-hidden="true">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>&lt; 15s SOS Response &bull; 24/7 HITEC City Desk</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Hero Column: Safety Command Showcase Card -->
+        <div class="saf-hero-visual-wrapper">
+          <div class="saf-hero-image-card">
+            <div class="saf-hero-media">
+              <img
+                src="/images/service-night-safety.jpg"
+                alt="AdhocX verified yellow-plate commercial fleet with night shift escort safety protocol in Hyderabad"
+                class="saf-hero-photo"
+                width="1400"
+                height="875"
+                loading="eager"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
+            <div class="saf-hero-card-meta">
+              <span class="saf-meta-status">
+                <span class="saf-meta-dot" aria-hidden="true"></span>
+                24/7 HITEC City Command Active
+              </span>
+              <span class="saf-meta-pill">Escort Guards &bull; Dial 100 / 112</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- 4 Core Safety Commitments -->
-  <section style="background: var(--color-surface); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); padding: var(--space-8) 0;">
+  <section class="saf-metrics-strip" aria-label="Core safety SLA metrics">
     <div class="container">
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-6); text-align: center;">
-        <div>
-          <div style="font-size: 2rem; font-weight: 800; color: var(--color-primary-600);">&lt; 15 Sec</div>
-          <div style="font-size: 0.875rem; font-weight: 600; color: var(--color-text-secondary); margin-top: 4px;">SOS Signal Acknowledgment</div>
+      <div class="saf-metrics-grid">
+        <div class="saf-metric-card">
+          <div class="saf-metric-top">
+            <span class="saf-metric-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </span>
+            <span class="saf-metric-tag">Live Telemetry</span>
+          </div>
+          <div class="saf-metric-val">&lt; 15 Sec</div>
+          <div class="saf-metric-label">SOS Signal Acknowledgment</div>
         </div>
-        <div>
-          <div style="font-size: 2rem; font-weight: 800; color: var(--color-primary-600);">8 PM &ndash; 6 AM</div>
-          <div style="font-size: 0.875rem; font-weight: 600; color: var(--color-text-secondary); margin-top: 4px;">Mandatory Night Escort Hours</div>
+
+        <div class="saf-metric-card">
+          <div class="saf-metric-top">
+            <span class="saf-metric-icon saf-icon-amber" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            </span>
+            <span class="saf-metric-tag saf-tag-amber">SCSC Window</span>
+          </div>
+          <div class="saf-metric-val">8 PM &ndash; 6 AM</div>
+          <div class="saf-metric-label">Mandatory Night Escort Hours</div>
         </div>
-        <div>
-          <div style="font-size: 2rem; font-weight: 800; color: var(--color-primary-600);">100%</div>
-          <div style="font-size: 0.875rem; font-weight: 600; color: var(--color-text-secondary); margin-top: 4px;">Yellow-Board Fleet Verification</div>
+
+        <div class="saf-metric-card">
+          <div class="saf-metric-top">
+            <span class="saf-metric-icon saf-icon-green" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </span>
+            <span class="saf-metric-tag saf-tag-green">RTA &amp; VAHAN</span>
+          </div>
+          <div class="saf-metric-val">100%</div>
+          <div class="saf-metric-label">Yellow-Board Fleet Verification</div>
         </div>
-        <div>
-          <div style="font-size: 2rem; font-weight: 800; color: var(--color-primary-600);">Dial 100 / 112</div>
-          <div style="font-size: 0.875rem; font-weight: 600; color: var(--color-text-secondary); margin-top: 4px;">Direct Emergency Escalation</div>
+
+        <div class="saf-metric-card">
+          <div class="saf-metric-top">
+            <span class="saf-metric-icon saf-icon-rose" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+            </span>
+            <span class="saf-metric-tag saf-tag-rose">Police Sync</span>
+          </div>
+          <div class="saf-metric-val">Dial 100 / 112</div>
+          <div class="saf-metric-label">Direct Emergency Escalation</div>
         </div>
       </div>
     </div>
   </section>
 
   <!-- Section 1: Women Employee Night Escort Protocol -->
-  <section id="escort-protocol" style="padding: var(--space-16) 0; background: var(--color-surface-muted);">
+  <section id="escort-protocol" class="saf-escort-section">
     <div class="container">
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--space-12); align-items: center;">
-        <div>
-          <span class="badge badge-warm" style="margin-bottom: var(--space-3);">Statutory Night Shift Compliance</span>
-          <h2 style="font-size: 2rem; font-weight: 700; color: var(--color-text-primary); margin-bottom: var(--space-4);">
+      <div class="saf-escort-grid">
+        <div class="saf-escort-copy">
+          <span class="saf-pill saf-pill-warm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            Statutory Night Shift Compliance
+          </span>
+          <h2 class="saf-section-h2">
             Mandated Escort Protocols for Women Commuters
           </h2>
-          <p style="color: var(--color-text-secondary); font-size: 1rem; line-height: 1.6; margin-bottom: var(--space-4);">
+          <p class="saf-section-lead">
             In strict compliance with Section 23 of the Telangana Shops and Establishments Act, 1988 (G.O.Ms.No. 40) and Cyberabad Security Council (SCSC) guidelines, AdhocX enforces rigorous escort security for female employees traveling between <strong>8:00 PM and 6:00 AM</strong>.
           </p>
-          <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-4); font-size: 0.9375rem; color: var(--color-text-secondary);">
-            <li style="display: flex; gap: var(--space-3); align-items: flex-start;">
-              <div style="width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary-50); display: flex; align-items: center; justify-content: center; color: var(--color-primary-600); flex-shrink: 0; margin-top: 2px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+
+          <ul class="saf-rule-list" role="list">
+            <li class="saf-rule-item">
+              <div class="saf-rule-check" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
               </div>
-              <div>
-                <strong style="color: var(--color-text-primary);">First-Pickup & Last-Drop Rule:</strong> Our spatial algorithm sequences routes so that a female passenger is never the first person picked up alone or the last person dropped off alone with the driver without a certified security guard.
-              </div>
-            </li>
-            <li style="display: flex; gap: var(--space-3); align-items: flex-start;">
-              <div style="width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary-50); display: flex; align-items: center; justify-content: center; color: var(--color-primary-600); flex-shrink: 0; margin-top: 2px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </div>
-              <div>
-                <strong style="color: var(--color-text-primary);">Physical Escort Guard Verification:</strong> Trained security guards check into the driver app before trip departure. The driver cannot start an overnight female employee route without an authenticated guard check-in.
+              <div class="saf-rule-body">
+                <div class="saf-rule-meta">
+                  <span class="saf-rule-kicker">Rule 01 &bull; Spatial Routing</span>
+                </div>
+                <strong>First-Pickup &amp; Last-Drop Rule</strong>
+                <p>Our spatial algorithm sequences routes so that a female passenger is never the first person picked up alone or the last person dropped off alone with the driver without a certified security guard.</p>
               </div>
             </li>
-            <li style="display: flex; gap: var(--space-3); align-items: flex-start;">
-              <div style="width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary-50); display: flex; align-items: center; justify-content: center; color: var(--color-primary-600); flex-shrink: 0; margin-top: 2px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <li class="saf-rule-item">
+              <div class="saf-rule-check" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
               </div>
-              <div>
-                <strong style="color: var(--color-text-primary);">Safe-Reach Confirmation:</strong> Following final deboarding at the employee residence, an automated notification prompts the employee to confirm safe entry into their home. Failure to respond within 5 minutes triggers an immediate welfare call.
+              <div class="saf-rule-body">
+                <div class="saf-rule-meta">
+                  <span class="saf-rule-kicker">Rule 02 &bull; Pre-Trip Lock</span>
+                </div>
+                <strong>Physical Escort Guard Verification</strong>
+                <p>Trained security guards check into the driver app before trip departure. The driver cannot start an overnight female employee route without an authenticated guard check-in.</p>
+              </div>
+            </li>
+            <li class="saf-rule-item">
+              <div class="saf-rule-check" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+              </div>
+              <div class="saf-rule-body">
+                <div class="saf-rule-meta">
+                  <span class="saf-rule-kicker">Rule 03 &bull; 5-Min Welfare Check</span>
+                </div>
+                <strong>Safe-Reach Confirmation</strong>
+                <p>Following final deboarding at the employee residence, an automated notification prompts the employee to confirm safe entry into their home. Failure to respond within 5 minutes triggers an immediate welfare call.</p>
               </div>
             </li>
           </ul>
         </div>
 
-        <div style="background: var(--color-surface); border: 2px solid var(--color-border-amber); border-radius: var(--radius-xl); padding: var(--space-8); box-shadow: var(--shadow-md);">
-          <div style="display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4);">
-            <div style="width: 36px; height: 36px; border-radius: 8px; background: var(--color-amber-50); display: flex; align-items: center; justify-content: center; color: var(--color-amber-600);">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        <aside class="saf-checklist-card" aria-label="Night Shift Guard Checklist">
+          <div class="saf-checklist-header">
+            <div class="saf-checklist-meta-row">
+              <span class="saf-checklist-kicker">
+                <span class="saf-kicker-dot" aria-hidden="true"></span>
+                Mandatory Enforcement
+              </span>
+              <span class="saf-checklist-window">20:00&ndash;06:00 IST</span>
             </div>
-            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-text-primary); margin: 0;">Night Shift Guard Checklist</h3>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: var(--space-3); font-size: 0.875rem; color: var(--color-text-secondary);">
-            <div style="padding: var(--space-3) var(--space-4); background: var(--color-surface-muted); border-radius: var(--radius-md); border-left: 3px solid var(--color-amber-500);">
-              <strong>Hours Active:</strong> 20:00 to 06:00 IST every night
-            </div>
-            <div style="padding: var(--space-3) var(--space-4); background: var(--color-surface-muted); border-radius: var(--radius-md); border-left: 3px solid var(--color-amber-500);">
-              <strong>Guard Credentials:</strong> Uniformed, verified background checks, certified by recognized security agency
-            </div>
-            <div style="padding: var(--space-3) var(--space-4); background: var(--color-surface-muted); border-radius: var(--radius-md); border-left: 3px solid var(--color-amber-500);">
-              <strong>Vehicle Seating:</strong> Guard must be seated in the front passenger seat, never behind passengers
-            </div>
-            <div style="padding: var(--space-3) var(--space-4); background: var(--color-surface-muted); border-radius: var(--radius-md); border-left: 3px solid var(--color-amber-500);">
-              <strong>Campus Escort Hand-off:</strong> Physical confirmation logged at corporate facility gate before release
+            <div class="saf-checklist-brand-row">
+              <div class="saf-checklist-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+              </div>
+              <h3 class="saf-checklist-title">Night Shift Guard Checklist</h3>
             </div>
           </div>
-        </div>
+
+          <div class="saf-checklist-rows">
+            <div class="saf-check-row">
+              <span class="saf-check-step">01</span>
+              <div class="saf-check-body">
+                <strong>Hours Active</strong>
+                <span>20:00 to 06:00 IST every night</span>
+              </div>
+              <span class="saf-check-badge">Enforced</span>
+            </div>
+
+            <div class="saf-check-row">
+              <span class="saf-check-step">02</span>
+              <div class="saf-check-body">
+                <strong>Guard Credentials</strong>
+                <span>Uniformed, verified background checks, certified by recognized security agency</span>
+              </div>
+              <span class="saf-check-badge">Verified</span>
+            </div>
+
+            <div class="saf-check-row">
+              <span class="saf-check-step">03</span>
+              <div class="saf-check-body">
+                <strong>Vehicle Seating</strong>
+                <span>Guard must be seated in the front passenger seat, never behind passengers</span>
+              </div>
+              <span class="saf-check-badge">Protocol</span>
+            </div>
+
+            <div class="saf-check-row">
+              <span class="saf-check-step">04</span>
+              <div class="saf-check-body">
+                <strong>Campus Escort Hand-off</strong>
+                <span>Physical confirmation logged at corporate facility gate before release</span>
+              </div>
+              <span class="saf-check-badge">Logged</span>
+            </div>
+          </div>
+
+          <div class="saf-checklist-footer">
+            <div class="saf-checklist-lock">
+              <span class="saf-lock-dot" aria-hidden="true"></span>
+              <span><strong>Trip Dispatch Lock:</strong> Driver app blocks trip departure until guard check-in is logged.</span>
+            </div>
+            <span class="saf-audit-tag">G.O.Ms.No. 40 Audit</span>
+          </div>
+        </aside>
       </div>
     </div>
   </section>
 
   <!-- Section 2: 24/7 Command Center & Emergency Escalation -->
-  <section style="padding: var(--space-16) 0; background: var(--color-surface);">
+  <section class="saf-command-section">
     <div class="container">
-      <div class="text-center" style="max-width: 800px; margin: 0 auto var(--space-12);">
-        <span class="badge badge-blue" style="margin-bottom: var(--space-3);">Command & Control</span>
-        <h2 style="font-size: 2rem; font-weight: 700; color: var(--color-text-primary); margin-bottom: var(--space-4);">
-          24/7 HITEC City Incident Command Center
-        </h2>
-        <p style="color: var(--color-text-secondary); font-size: 1rem; line-height: 1.6;">
+      <div class="saf-section-header">
+        <span class="saf-pill saf-pill-purple">Command &amp; Control</span>
+        <h2 class="saf-section-h2">24/7 HITEC City Incident Command Center</h2>
+        <p class="saf-section-desc">
           Our centralized operations command center operates around the clock, continuously monitoring all active corporate trips across Telangana.
         </p>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-6);">
-        <div style="background: var(--color-surface-muted); padding: var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
-          <div style="font-weight: 700; font-size: 1.125rem; color: var(--color-text-primary); margin-bottom: var(--space-2);">Sub-15s SOS Intake</div>
-          <p style="font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0;">
+      <div class="saf-cards-grid-4">
+        <article class="saf-feature-card">
+          <div class="saf-card-head">
+            <div class="saf-card-icon saf-icon-purple" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            </div>
+            <h3 class="saf-card-title">Sub-15s SOS Intake</h3>
+            <span class="saf-card-chip">&lt; 15s Priority</span>
+          </div>
+          <p class="saf-card-text">
             When an employee triggers the in-app SOS or vehicle panic button, the incident is instantly prioritized with vehicle coordinates, driver identity, and passenger list.
           </p>
-        </div>
+        </article>
 
-        <div style="background: var(--color-surface-muted); padding: var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
-          <div style="font-weight: 700; font-size: 1.125rem; color: var(--color-text-primary); margin-bottom: var(--space-2);">Police Emergency Sync</div>
-          <p style="font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0;">
+        <article class="saf-feature-card">
+          <div class="saf-card-head">
+            <div class="saf-card-icon saf-icon-rose" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <h3 class="saf-card-title">Police Emergency Sync</h3>
+            <span class="saf-card-chip saf-chip-rose">Dial 100 / 112</span>
+          </div>
+          <p class="saf-card-text">
             Direct integration protocol with Telangana Police Emergency Response Center (Dial 100 / 112) for rapid police intercept dispatch if required.
           </p>
-        </div>
+        </article>
 
-        <div style="background: var(--color-surface-muted); padding: var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
-          <div style="font-weight: 700; font-size: 1.125rem; color: var(--color-text-primary); margin-bottom: var(--space-2);">Corridor Route Deviation Alarms</div>
-          <p style="font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0;">
-            If a vehicle diverges from its approved transit corridor (>500m) or remains stationary for over 5 minutes without reason, an audible dispatcher alarm triggers.
+        <article class="saf-feature-card">
+          <div class="saf-card-head">
+            <div class="saf-card-icon saf-icon-amber" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+            </div>
+            <h3 class="saf-card-title">Corridor Route Deviation Alarms</h3>
+            <span class="saf-card-chip saf-chip-amber">&gt; 500m / 5m Alert</span>
+          </div>
+          <p class="saf-card-text">
+            If a vehicle diverges from its approved transit corridor (&gt;500m) or remains stationary for over 5 minutes without reason, an audible dispatcher alarm triggers.
           </p>
-        </div>
+        </article>
 
-        <div style="background: var(--color-surface-muted); padding: var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
-          <div style="font-weight: 700; font-size: 1.125rem; color: var(--color-text-primary); margin-bottom: var(--space-2);">Corporate Security Alerts</div>
-          <p style="font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0;">
+        <article class="saf-feature-card">
+          <div class="saf-card-head">
+            <div class="saf-card-icon saf-icon-blue" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            </div>
+            <h3 class="saf-card-title">Corporate Security Alerts</h3>
+            <span class="saf-card-chip saf-chip-blue">SMS + Email Broadcast</span>
+          </div>
+          <p class="saf-card-text">
             Automated SMS and email notifications are broadcast to corporate facility heads and security teams during any live exception event.
           </p>
-        </div>
+        </article>
       </div>
     </div>
   </section>
 
   <!-- Section 3: 100% Commercial Fleet Verification -->
-  <section style="padding: var(--space-16) 0; background: var(--color-surface-muted); border-top: 1px solid var(--color-border);">
-    <div class="container text-center" style="margin: 0 auto var(--space-10);">
-      <span class="badge badge-warm" style="margin-bottom: var(--space-3);">Zero Private Cabs</span>
-      <h2 class="safety-sec3-title" style="font-size: 2rem; font-weight: 700; color: var(--color-text-primary); margin-bottom: var(--space-4);">
-        Rigorous Commercial Fleet & Driver Vetting
-      </h2>
-      <p style="color: var(--color-text-secondary); font-size: 1rem; line-height: 1.6; max-width: 760px; margin: 0 auto;">
-        Every vehicle and driver on the AdhocX platform undergoes independent multi-step verification before executing corporate trips.
-      </p>
-    </div>
-
+  <section class="saf-vetting-section">
     <div class="container">
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-6);">
-        <div style="background: var(--color-surface); padding: var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
-          <div style="font-weight: 700; font-size: 1rem; color: var(--color-text-primary); margin-bottom: var(--space-2);">Yellow-Plate Registration</div>
-          <p style="font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0;">
+      <div class="saf-section-header">
+        <span class="saf-pill saf-pill-warm">Zero Private Cabs</span>
+        <h2 class="saf-section-h2">Rigorous Commercial Fleet &amp; Driver Vetting</h2>
+        <p class="saf-section-desc">
+          Every vehicle and driver on the AdhocX platform undergoes independent multi-step verification before executing corporate trips.
+        </p>
+      </div>
+
+      <div class="saf-cards-grid-4">
+        <article class="saf-vet-card">
+          <div class="saf-card-head">
+            <span class="saf-vet-num">01</span>
+            <h3 class="saf-card-title">Yellow-Plate Registration</h3>
+            <span class="saf-vet-status">VAHAN Blocked</span>
+          </div>
+          <p class="saf-card-text">
             100% commercial registration verified against VAHAN database. Private (white-plate) vehicles are strictly blocked by software.
           </p>
-        </div>
+        </article>
 
-        <div style="background: var(--color-surface); padding: var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
-          <div style="font-weight: 700; font-size: 1rem; color: var(--color-text-primary); margin-bottom: var(--space-2);">RTA Fitness Certificates</div>
-          <p style="font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0;">
+        <article class="saf-vet-card">
+          <div class="saf-card-head">
+            <span class="saf-vet-num">02</span>
+            <h3 class="saf-card-title">RTA Fitness Certificates</h3>
+            <span class="saf-vet-status">7-Day Auto Lock</span>
+          </div>
+          <p class="saf-card-text">
             Continuous tracking of vehicle Fitness Certificate (FC) expiry. Vehicles are automatically suspended 7 days prior to expiry if unrenewed.
           </p>
-        </div>
+        </article>
 
-        <div style="background: var(--color-surface); padding: var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
-          <div style="font-weight: 700; font-size: 1rem; color: var(--color-text-primary); margin-bottom: var(--space-2);">Commercial Driver TR Badge</div>
-          <p style="font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0;">
+        <article class="saf-vet-card">
+          <div class="saf-card-head">
+            <span class="saf-vet-num">03</span>
+            <h3 class="saf-card-title">Commercial Driver TR Badge</h3>
+            <span class="saf-vet-status">Mandatory TR</span>
+          </div>
+          <p class="saf-card-text">
             Every driver partner holds a valid commercial driving license with mandatory Transport (TR) endorsement badge issued by the RTA.
           </p>
-        </div>
+        </article>
 
-        <div style="background: var(--color-surface); padding: var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--color-border);">
-          <div style="font-weight: 700; font-size: 1rem; color: var(--color-text-primary); margin-bottom: var(--space-2);">Police Background Verification</div>
-          <p style="font-size: 0.875rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0;">
+        <article class="saf-vet-card">
+          <div class="saf-card-head">
+            <span class="saf-vet-num">04</span>
+            <h3 class="saf-card-title">Police Background Verification</h3>
+            <span class="saf-vet-status">Address + Criminal</span>
+          </div>
+          <p class="saf-card-text">
             Formal police criminal background verification certificate and permanent residential address verification on file for every driver.
           </p>
-        </div>
+        </article>
       </div>
     </div>
   </section>
 
   <!-- CTA Strip -->
-  <section style="padding: var(--space-16) 0; background: linear-gradient(135deg, var(--color-primary-900) 0%, #2E1065 100%); color: #ffffff; text-align: center;">
-    <div class="container" style="position: relative; z-index: 1;">
-      <h2 class="safety-cta-title" style="font-size: 2.25rem; font-weight: 800; margin-bottom: var(--space-4); color: #ffffff;">
+  <section class="saf-cta-section">
+    <div class="saf-cta-bg-grid" aria-hidden="true"></div>
+    <div class="saf-cta-glow" aria-hidden="true"></div>
+    <div class="container saf-cta-inner">
+      <span class="saf-cta-eyebrow">
+        <span class="saf-cta-dot" aria-hidden="true"></span>
+        <span>Enterprise Duty-of-Care Walkthrough</span>
+      </span>
+      <h2 class="saf-cta-title">
         Review Our Complete Corporate Safety Handbook
       </h2>
-      <p style="font-size: 1.125rem; color: var(--color-primary-200); margin: 0 auto var(--space-8); max-width: 680px; line-height: 1.6;">
+      <p class="saf-cta-desc">
         Schedule an audit walk-through with our Hyderabad operations team or connect with our safety compliance desk.
       </p>
-      <div style="display: flex; gap: var(--space-4); justify-content: center; flex-wrap: wrap;">
-        <a href="/contact" class="btn btn-primary btn-large" style="border-color: var(--color-primary-400); box-shadow: 0 4px 16px rgba(87, 40, 178, 0.5);">
-          Contact Safety Command Desk &rarr;
+
+      <div class="saf-cta-actions">
+        <a href="/contact" class="saf-cta-primary">
+          <span>Contact Safety Command Desk</span>
+          <svg class="saf-cta-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
         </a>
-        <a href="/services" class="btn btn-outline btn-large" style="color: #ffffff; border-color: rgba(255,255,255,0.4);">
-          Corporate Commute Services
+        <a href="/faq" class="saf-cta-secondary">
+          <span>Safety Compliance FAQ</span>
         </a>
-        <a href="/ets" class="btn btn-outline btn-large" style="color: #ffffff; border-color: rgba(255,255,255,0.4);">
-          ETS Software Controls
+      </div>
+
+      <div class="saf-cta-links-grid" aria-label="Explore related safety resources">
+        <a href="/services" class="saf-cta-link-card">
+          <div class="saf-cta-link-top">
+            <span class="saf-cta-link-title">Corporate Commute Services</span>
+            <span class="saf-cta-link-arrow" aria-hidden="true">&rarr;</span>
+          </div>
+          <span class="saf-cta-link-desc">Dedicated yellow-plate shift fleets &amp; nodal routing</span>
         </a>
-        <a href="/employee-app" class="btn btn-outline btn-large" style="color: #ffffff; border-color: rgba(255,255,255,0.4);">
-          Employee SOS App
+
+        <a href="/ets" class="saf-cta-link-card">
+          <div class="saf-cta-link-top">
+            <span class="saf-cta-link-title">ETS Software Controls</span>
+            <span class="saf-cta-link-arrow" aria-hidden="true">&rarr;</span>
+          </div>
+          <span class="saf-cta-link-desc">Automated safe-drop rules &amp; corridor geofencing</span>
         </a>
-        <a href="/faq" class="btn btn-outline btn-large" style="color: #ffffff; border-color: rgba(255,255,255,0.4);">
-          Safety Compliance FAQ
+
+        <a href="/employee-app" class="saf-cta-link-card">
+          <div class="saf-cta-link-top">
+            <span class="saf-cta-link-title">Employee SOS App</span>
+            <span class="saf-cta-link-arrow" aria-hidden="true">&rarr;</span>
+          </div>
+          <span class="saf-cta-link-desc">1-tap panic button &amp; live trip tracking</span>
+        </a>
+
+        <a href="/faq" class="saf-cta-link-card">
+          <div class="saf-cta-link-top">
+            <span class="saf-cta-link-title">Safety Compliance FAQ</span>
+            <span class="saf-cta-link-arrow" aria-hidden="true">&rarr;</span>
+          </div>
+          <span class="saf-cta-link-desc">SCSC guidelines, Telangana Sec. 23 &amp; RTA rules</span>
         </a>
       </div>
     </div>
@@ -261,16 +487,1390 @@ const jsonLd = {
 </BaseLayout>
 
 <style>
-  .safety-hero-title {
-    font-size: clamp(1.4rem, 2.15vw, 2.25rem);
-    letter-spacing: -0.025em;
-    line-height: 1.25;
+  /* ---- HERO SECTION ---- */
+  .saf-hero-section {
+    position: relative;
+    background: linear-gradient(180deg, #F8F5FF 0%, #FFFFFF 100%);
+    padding: clamp(2.15rem, 3.6vw, 3.25rem) 0 clamp(2rem, 3.5vw, 3rem);
+    overflow: hidden;
+    border-bottom: 1px solid #E2E8F0;
   }
-  @media (min-width: 1024px) {
-    .safety-hero-title,
-    .safety-sec3-title,
-    .safety-cta-title {
+
+  .saf-hero-bg-grid {
+    position: absolute;
+    inset: 0;
+    background-size: 32px 32px;
+    background-image:
+      linear-gradient(to right, rgba(87, 40, 178, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(87, 40, 178, 0.04) 1px, transparent 1px);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .saf-hero-container {
+    position: relative;
+    z-index: 2;
+    max-width: 1360px;
+  }
+
+  .saf-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(1.75rem, 3.2vw, 3.25rem);
+    align-items: start;
+  }
+
+  .saf-hero-content {
+    padding-top: clamp(0.75rem, 1.6vw, 1.35rem);
+  }
+
+  .saf-eyebrow-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+    padding: 0.34rem 0.85rem;
+    border-radius: 9999px;
+    background: rgba(87, 40, 178, 0.07);
+    border: 1px solid rgba(87, 40, 178, 0.2);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #5728B2;
+    letter-spacing: 0.025em;
+    margin-bottom: 1rem;
+    width: fit-content;
+  }
+
+  .saf-eyebrow-lead {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+  }
+
+  .saf-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #5728B2;
+    display: inline-block;
+    box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.2);
+    animation: safPulse 2s infinite ease-in-out;
+    flex-shrink: 0;
+  }
+
+  @keyframes safPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.7; }
+  }
+
+  .saf-hero-title {
+    font-size: clamp(2.05rem, 3.05vw, 2.75rem);
+    font-weight: 850;
+    line-height: 1.15;
+    letter-spacing: -0.028em;
+    color: #0F172A;
+    margin: 0 0 0.9rem;
+  }
+
+  .saf-hero-accent {
+    color: #5728B2;
+    background: linear-gradient(135deg, #5728B2 0%, #733DD9 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .saf-hero-subtitle {
+    font-size: 0.96rem;
+    color: #475569;
+    line-height: 1.65;
+    margin: 0 0 1.5rem;
+    max-width: 35rem;
+  }
+
+  .saf-inline-brand {
+    font-weight: 700;
+    color: #0F172A;
+  }
+
+  .saf-inline-brand strong {
+    color: #EA580C;
+  }
+
+  .saf-hero-actions {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 1.45rem;
+  }
+
+  .saf-btn-primary,
+  .saf-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.74rem 1.4rem;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .saf-btn-primary {
+    background: #EA580C;
+    color: #FFFFFF;
+    font-weight: 700;
+    box-shadow: 0 6px 18px -4px rgba(234, 88, 12, 0.36);
+  }
+
+  .saf-btn-arrow {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .saf-btn-primary:hover {
+    background: #F97316;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -6px rgba(234, 88, 12, 0.44);
+  }
+
+  .saf-btn-primary:hover .saf-btn-arrow {
+    transform: translateX(3px);
+  }
+
+  .saf-btn-secondary {
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 1.5px solid #CBD5E1;
+    padding: 0.74rem 1.35rem;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+
+  .saf-btn-secondary:hover {
+    background: #FAF5FF;
+    border-color: #C4B5FD;
+    color: #5728B2;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
+  }
+
+  .saf-hero-checks {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+  }
+
+  .saf-check-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #1E293B;
+  }
+
+  .saf-trust-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #DCFCE7;
+    color: #15803D;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* ---- HERO VISUAL (RIGHT COLUMN) ---- */
+  .saf-hero-visual-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    margin-left: auto;
+  }
+
+  .saf-hero-image-card {
+    position: relative;
+    padding: 8px;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow:
+      0 24px 48px -12px rgba(15, 23, 42, 0.14),
+      0 4px 16px -4px rgba(87, 40, 178, 0.08);
+    border: 1.5px solid #E2E8F0;
+    background: #FFFFFF;
+  }
+
+  .saf-hero-media {
+    border-radius: 15px;
+    overflow: hidden;
+    aspect-ratio: 16 / 10;
+  }
+
+  .saf-hero-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .saf-hero-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.72rem 0.65rem 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .saf-meta-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0F172A;
+  }
+
+  .saf-meta-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16A34A;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    flex-shrink: 0;
+  }
+
+  .saf-meta-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #5728B2;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.24rem 0.72rem;
+    border-radius: 9999px;
+  }
+
+  /* ---- METRICS STRIP ---- */
+  .saf-metrics-strip {
+    background: #FFFFFF;
+    border-top: 1px solid #E2E8F0;
+    border-bottom: 1px solid #E2E8F0;
+    padding: clamp(1.5rem, 3vw, 2.25rem) 0;
+  }
+
+  .saf-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+
+  .saf-metric-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 1.15rem 1.25rem;
+  }
+
+  .saf-metric-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .saf-metric-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #EDE9FE;
+    color: #5728B2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .saf-icon-amber {
+    background: #FEF3C7;
+    color: #D97706;
+  }
+
+  .saf-icon-green {
+    background: #DCFCE7;
+    color: #15803D;
+  }
+
+  .saf-icon-rose {
+    background: #FFE4E6;
+    color: #BE123C;
+  }
+
+  .saf-metric-tag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #5728B2;
+    background: #F3E8FF;
+    padding: 0.22rem 0.55rem;
+    border-radius: 9999px;
+  }
+
+  .saf-tag-amber {
+    color: #B45309;
+    background: #FEF3C7;
+  }
+
+  .saf-tag-green {
+    color: #15803D;
+    background: #DCFCE7;
+  }
+
+  .saf-tag-rose {
+    color: #BE123C;
+    background: #FFE4E6;
+  }
+
+  .saf-metric-val {
+    font-size: clamp(1.55rem, 2.2vw, 1.95rem);
+    font-weight: 850;
+    letter-spacing: -0.02em;
+    color: #0F172A;
+    line-height: 1.15;
+  }
+
+  .saf-metric-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #475569;
+    margin-top: 0.3rem;
+  }
+
+  /* ---- SHARED SECTION HEADERS ---- */
+  .saf-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.32rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.9rem;
+  }
+
+  .saf-pill-warm {
+    background: #FEF3C7;
+    border: 1px solid #FDE68A;
+    color: #B45309;
+  }
+
+  .saf-pill-purple {
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
+    color: #5728B2;
+  }
+
+  .saf-section-header {
+    text-align: center;
+    max-width: 780px;
+    margin: 0 auto clamp(2.25rem, 4vw, 3rem);
+  }
+
+  .saf-section-h2 {
+    font-size: clamp(1.65rem, 2.7vw, 2.3rem);
+    font-weight: 850;
+    letter-spacing: -0.025em;
+    color: #0F172A;
+    line-height: 1.2;
+    margin: 0 0 0.85rem;
+  }
+
+  .saf-section-lead,
+  .saf-section-desc {
+    color: #475569;
+    font-size: 1rem;
+    line-height: 1.65;
+    margin: 0;
+  }
+
+  /* ---- SECTION 1: NIGHT ESCORT PROTOCOL ---- */
+  .saf-escort-section {
+    scroll-margin-top: calc(var(--header-height, 4.5rem) + 1.25rem);
+    padding: clamp(2rem, 3.8vw, 3rem) 0;
+    background: #F8FAFC;
+  }
+
+  .saf-escort-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: clamp(2rem, 4vw, 3.5rem);
+    align-items: center;
+  }
+
+  .saf-section-lead {
+    margin-bottom: 1.5rem;
+  }
+
+  .saf-rule-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .saf-rule-item {
+    display: flex;
+    gap: 0.95rem;
+    align-items: flex-start;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 1.05rem 1.2rem;
+    box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.05);
+  }
+
+  .saf-rule-check {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
+    color: #5728B2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .saf-rule-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .saf-rule-meta {
+    margin-bottom: 0.25rem;
+  }
+
+  .saf-rule-kicker {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #5728B2;
+  }
+
+  .saf-rule-item strong {
+    display: block;
+    font-size: 0.98rem;
+    font-weight: 750;
+    color: #0F172A;
+    margin-bottom: 0.28rem;
+  }
+
+  .saf-rule-item p {
+    font-size: 0.89rem;
+    color: #475569;
+    line-height: 1.58;
+    margin: 0;
+  }
+
+  .saf-checklist-card {
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1.5px solid #FDE68A;
+    border-radius: 22px;
+    padding: clamp(1.45rem, 2.6vw, 1.95rem);
+    box-shadow: 0 20px 42px -16px rgba(15, 23, 42, 0.1);
+  }
+
+  .saf-checklist-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #F59E0B 0%, #EA580C 55%, #5728B2 100%);
+  }
+
+  .saf-checklist-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding-bottom: 1.05rem;
+    margin-bottom: 1.05rem;
+    border-bottom: 1px solid #F1F5F9;
+  }
+
+  .saf-checklist-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .saf-checklist-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+
+  .saf-checklist-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
+    border: 1px solid #FCD34D;
+    color: #B45309;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .saf-checklist-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    font-size: 0.66rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.055em;
+    color: #92400E;
+    background: #FEF3C7;
+    border: 1px solid #FDE68A;
+    padding: 0.25rem 0.62rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  .saf-kicker-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #D97706;
+    flex-shrink: 0;
+  }
+
+  .saf-checklist-title {
+    font-size: clamp(1.06rem, 2.2vw, 1.2rem);
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.22;
+    letter-spacing: -0.015em;
+    margin: 0;
+  }
+
+  .saf-checklist-window {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #5728B2;
+    background: #F5F3FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.25rem 0.68rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  .saf-checklist-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .saf-check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    padding: 0.85rem 0.95rem;
+    background: #FFFDF5;
+    border: 1px solid #FDE68A;
+    border-radius: 14px;
+  }
+
+  .saf-check-step {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #B45309;
+    background: #FFFFFF;
+    border: 1px solid #FCD34D;
+    border-radius: 8px;
+    padding: 0.22rem 0.48rem;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .saf-check-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .saf-check-body strong {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #0F172A;
+    margin-bottom: 0.15rem;
+  }
+
+  .saf-check-body span {
+    display: block;
+    font-size: 0.82rem;
+    color: #475569;
+    line-height: 1.45;
+  }
+
+  .saf-check-badge {
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #15803D;
+    background: #DCFCE7;
+    padding: 0.22rem 0.55rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+  }
+
+  .saf-checklist-footer {
+    margin-top: 1.05rem;
+    padding-top: 0.95rem;
+    border-top: 1px solid #F1F5F9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .saf-checklist-lock {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.78rem;
+    color: #475569;
+    line-height: 1.4;
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .saf-checklist-lock strong {
+    color: #0F172A;
+  }
+
+  .saf-lock-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16A34A;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+    flex-shrink: 0;
+  }
+
+  .saf-audit-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #0F172A;
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  /* ---- SECTION 2 & 3: COMMAND CENTER & VETTING CARDS ---- */
+  .saf-command-section {
+    padding: clamp(1.75rem, 3.2vw, 2.75rem) 0;
+    background: #FFFFFF;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .saf-vetting-section {
+    padding: clamp(1.75rem, 3.2vw, 2.75rem) 0;
+    background: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .saf-cards-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+
+  .saf-feature-card,
+  .saf-vet-card {
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 20px;
+    padding: 1.45rem;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.07);
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  }
+
+  .saf-feature-card::before,
+  .saf-vet-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #8B5CF6 100%);
+  }
+
+  .saf-feature-card:nth-child(2)::before {
+    background: linear-gradient(90deg, #E11D48 0%, #FB7185 100%);
+  }
+
+  .saf-feature-card:nth-child(3)::before {
+    background: linear-gradient(90deg, #D97706 0%, #FBBF24 100%);
+  }
+
+  .saf-feature-card:nth-child(4)::before {
+    background: linear-gradient(90deg, #1D4ED8 0%, #60A5FA 100%);
+  }
+
+  .saf-vet-card::before {
+    background: linear-gradient(90deg, #5728B2 0%, #16A34A 100%);
+  }
+
+  .saf-feature-card:hover,
+  .saf-vet-card:hover {
+    transform: translateY(-3px);
+    border-color: #C4B5FD;
+    box-shadow: 0 16px 32px -10px rgba(87, 40, 178, 0.14);
+  }
+
+  .saf-card-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.65rem;
+    row-gap: 0.95rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid #F1F5F9;
+  }
+
+  .saf-card-icon,
+  .saf-vet-num {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .saf-card-chip,
+  .saf-vet-status {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .saf-card-title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 1.06rem;
+    font-weight: 780;
+    color: #0F172A;
+    margin: 0;
+    line-height: 1.28;
+    letter-spacing: -0.01em;
+  }
+
+  .saf-card-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .saf-icon-purple {
+    background: #EDE9FE;
+    border: 1px solid #DDD6FE;
+    color: #5728B2;
+  }
+
+  .saf-icon-blue {
+    background: #DBEAFE;
+    border: 1px solid #BFDBFE;
+    color: #1D4ED8;
+  }
+
+  .saf-card-icon.saf-icon-rose {
+    border: 1px solid #FECDD3;
+  }
+
+  .saf-card-icon.saf-icon-amber {
+    border: 1px solid #FDE68A;
+  }
+
+  .saf-card-chip {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #5728B2;
+    background: #F5F3FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.24rem 0.6rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  .saf-chip-rose {
+    color: #BE123C;
+    background: #FFF1F2;
+    border-color: #FECDD3;
+  }
+
+  .saf-chip-amber {
+    color: #B45309;
+    background: #FFFBEB;
+    border-color: #FDE68A;
+  }
+
+  .saf-chip-blue {
+    color: #1D4ED8;
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+  }
+
+  .saf-vet-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
+    color: #5728B2;
+    font-size: 0.8rem;
+    font-weight: 800;
+  }
+
+  .saf-vet-status {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #15803D;
+    background: #DCFCE7;
+    border: 1px solid #BBF7D0;
+    padding: 0.24rem 0.6rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  .saf-card-text {
+    font-size: 0.88rem;
+    color: #475569;
+    line-height: 1.58;
+    margin: 0;
+  }
+
+  /* ---- CTA SECTION ---- */
+  .saf-cta-section {
+    position: relative;
+    padding: clamp(1.85rem, 3.5vw, 3rem) 0;
+    background: linear-gradient(180deg, #F5F1FF 0%, #FFFFFF 100%);
+    border-top: 1px solid #E2E8F0;
+    border-bottom: 1px solid #E2E8F0;
+    color: #0F172A;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .saf-cta-bg-grid {
+    position: absolute;
+    inset: 0;
+    background-size: 32px 32px;
+    background-image:
+      linear-gradient(to right, rgba(87, 40, 178, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(87, 40, 178, 0.04) 1px, transparent 1px);
+    -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000000 35%, transparent 90%);
+    mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000000 35%, transparent 90%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .saf-cta-glow {
+    position: absolute;
+    top: -120px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 680px;
+    height: 280px;
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgba(124, 58, 237, 0.1) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .saf-cta-inner {
+    position: relative;
+    z-index: 1;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  .saf-cta-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #5728B2;
+    background: rgba(87, 40, 178, 0.07);
+    border: 1px solid rgba(87, 40, 178, 0.2);
+    padding: 0.36rem 0.95rem;
+    border-radius: 9999px;
+    margin-bottom: 1.15rem;
+  }
+
+  .saf-cta-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #5728B2;
+    box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.18);
+  }
+
+  .saf-cta-title {
+    font-size: clamp(1.75rem, 3vw, 2.55rem);
+    font-weight: 850;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    color: #0F172A;
+    margin: 0 auto 0.9rem;
+    max-width: 760px;
+  }
+
+  .saf-cta-desc {
+    font-size: clamp(1rem, 1.3vw, 1.08rem);
+    color: #475569;
+    margin: 0 auto 2rem;
+    max-width: 640px;
+    line-height: 1.65;
+  }
+
+  .saf-cta-actions {
+    display: flex;
+    gap: 0.85rem;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 2.35rem;
+  }
+
+  .saf-cta-primary,
+  .saf-cta-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    min-height: 48px;
+    padding: 0.78rem 1.6rem;
+    border-radius: 9999px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .saf-cta-primary {
+    background: #EA580C;
+    color: #FFFFFF;
+    border: 1.5px solid #EA580C;
+    box-shadow: 0 8px 20px -4px rgba(234, 88, 12, 0.36);
+  }
+
+  .saf-cta-arrow {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .saf-cta-primary:hover {
+    background: #F97316;
+    border-color: #F97316;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px -6px rgba(234, 88, 12, 0.45);
+  }
+
+  .saf-cta-primary:hover .saf-cta-arrow {
+    transform: translateX(3px);
+  }
+
+  .saf-cta-secondary {
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 1.5px solid #CBD5E1;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+
+  .saf-cta-secondary:hover {
+    background: #FAF5FF;
+    border-color: #C4B5FD;
+    color: #5728B2;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
+  }
+
+  .saf-cta-links-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.95rem;
+    text-align: left;
+  }
+
+  .saf-cta-link-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 1.05rem 1.2rem;
+    border-radius: 16px;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    text-decoration: none;
+    box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.06);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+
+  .saf-cta-link-card:hover {
+    background: #FAF5FF;
+    border-color: #C4B5FD;
+    box-shadow: 0 12px 24px -10px rgba(87, 40, 178, 0.14);
+  }
+
+  .saf-cta-link-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .saf-cta-link-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #0F172A;
+    line-height: 1.3;
+  }
+
+  .saf-cta-link-arrow {
+    font-size: 0.95rem;
+    color: #5728B2;
+    transition: transform 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .saf-cta-link-card:hover .saf-cta-link-arrow {
+    transform: translateX(3px);
+  }
+
+  .saf-cta-link-desc {
+    font-size: 0.8rem;
+    color: #64748B;
+    line-height: 1.45;
+  }
+
+  /* ---- RESPONSIVE BREAKPOINTS ---- */
+  @media (max-width: 1080px) {
+    .saf-hero-grid,
+    .saf-escort-grid {
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
+
+    .saf-hero-content {
+      padding-top: 0;
+    }
+
+    .saf-hero-visual-wrapper {
+      max-width: 520px;
+      margin: 0.5rem auto 0;
+    }
+
+    .saf-metrics-grid,
+    .saf-cards-grid-4,
+    .saf-cta-links-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 640px) {
+    .saf-eyebrow-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.38rem;
+      background: transparent;
+      border: none;
+      padding: 0;
+      border-radius: 0;
+      width: 100%;
+    }
+
+    .saf-eyebrow-sep {
+      display: none;
+    }
+
+    .saf-eyebrow-lead,
+    .saf-eyebrow-sub {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.32rem 0.8rem;
+      border-radius: 9999px;
+      background: rgba(87, 40, 178, 0.07);
+      border: 1px solid rgba(87, 40, 178, 0.2);
+      font-size: 0.74rem;
+      line-height: 1.3;
+    }
+
+    .saf-escort-section,
+    .saf-command-section,
+    .saf-vetting-section,
+    .saf-cta-section {
+      padding: 1.35rem 0;
+    }
+
+    .saf-section-header {
+      margin-bottom: 1.35rem;
+    }
+
+    .saf-cards-grid-4 {
+      grid-template-columns: 1fr;
+    }
+
+    .saf-cta-links-grid {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 0.7rem;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      padding: 0.15rem 0 0.25rem;
+    }
+
+    .saf-cta-links-grid::-webkit-scrollbar {
+      display: none;
+    }
+
+    .saf-cta-link-card {
+      flex: 0 0 auto;
+      width: 248px;
+      padding: 0.95rem 1.05rem;
+    }
+
+    .saf-metrics-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.7rem;
+    }
+
+    .saf-metric-card {
+      padding: 0.85rem 0.78rem;
+      border-radius: 14px;
+      min-width: 0;
+    }
+
+    .saf-metric-top {
+      gap: 0.35rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .saf-metric-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .saf-metric-icon svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .saf-metric-tag {
+      font-size: 0.56rem;
+      padding: 0.18rem 0.44rem;
       white-space: nowrap;
+    }
+
+    .saf-metric-val {
+      font-size: clamp(1.12rem, 4.4vw, 1.38rem);
+      white-space: nowrap;
+    }
+
+    .saf-metric-label {
+      font-size: 0.72rem;
+      line-height: 1.35;
+      margin-top: 0.25rem;
+    }
+
+    .saf-hero-actions,
+    .saf-cta-actions {
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .saf-btn-primary,
+    .saf-btn-secondary,
+    .saf-cta-primary,
+    .saf-cta-secondary {
+      width: 100%;
+      min-height: 48px;
+    }
+
+    .saf-checklist-card {
+      padding: 1.15rem 1rem;
+      border-radius: 18px;
+    }
+
+    .saf-checklist-header {
+      gap: 0.7rem;
+      padding-bottom: 0.9rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .saf-checklist-kicker {
+      font-size: 0.62rem;
+      padding: 0.22rem 0.54rem;
+    }
+
+    .saf-checklist-window {
+      font-size: 0.66rem;
+      padding: 0.22rem 0.58rem;
+    }
+
+    .saf-checklist-brand-row {
+      gap: 0.68rem;
+    }
+
+    .saf-checklist-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+    }
+
+    .saf-checklist-title {
+      font-size: clamp(1.02rem, 4.2vw, 1.14rem);
+    }
+
+    .saf-cards-grid-4 {
+      gap: 0.85rem;
+    }
+
+    .saf-feature-card,
+    .saf-vet-card {
+      padding: 1.1rem 1rem;
+      border-radius: 18px;
+      box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.08);
+      transition: none;
+    }
+
+    .saf-feature-card:hover,
+    .saf-vet-card:hover {
+      transform: none;
+      border-color: #E2E8F0;
+      box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.08);
+    }
+
+    .saf-card-head {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 0.78rem;
+      row-gap: 0.3rem;
+      padding-bottom: 0.76rem;
+      margin-bottom: 0.76rem;
+      border-bottom: 1px solid #F1F5F9;
+      align-items: center;
+    }
+
+    .saf-card-icon,
+    .saf-vet-num {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      align-self: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      flex-shrink: 0;
+    }
+
+    .saf-card-title {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: end;
+      font-size: 1.02rem;
+      font-weight: 800;
+      line-height: 1.24;
+      margin: 0;
+    }
+
+    .saf-card-chip,
+    .saf-vet-status {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: start;
+      justify-self: start;
+      font-size: 0.65rem;
+      padding: 0.19rem 0.56rem;
+      letter-spacing: 0.01em;
+    }
+
+    .saf-card-text {
+      font-size: 0.855rem;
+      line-height: 1.56;
+    }
+
+    .saf-check-row {
+      flex-wrap: wrap;
     }
   }
 </style>
+
+<script>
+  const escortLink = document.querySelector('a[href="#escort-protocol"]');
+  if (escortLink) {
+    escortLink.addEventListener('click', (e) => {
+      const target = document.getElementById('escort-protocol');
+      if (!target) return;
+      e.preventDefault();
+      const header = document.querySelector('.header-sticky');
+      const offset = (header ? header.getBoundingClientRect().height : 72) + 16;
+      const top = Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - offset));
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+      if (escortLink instanceof HTMLElement) escortLink.blur();
+    });
+  }
+</script>
