@@ -229,6 +229,29 @@ export class UpdateNotificationPreferenceDto {
   @IsBoolean()
   marketingPromos?: boolean;
 
+  /** Employee app per-category toggles (in-app notification feed). */
+  @IsOptional()
+  @IsBoolean()
+  tripUpdates?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  scheduleChanges?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  supportComplaints?: boolean;
+
+  /** Emergency alerts; always-on in the employee app, accepted for contract completeness. */
+  @IsOptional()
+  @IsBoolean()
+  safetySos?: boolean;
+
+  /** Employee app promotional toggle; NULL on read means never configured. */
+  @IsOptional()
+  @IsBoolean()
+  promotional?: boolean;
+
   @IsOptional()
   @IsString()
   quietHoursStart?: string;
@@ -246,6 +269,11 @@ export class NotificationPreferenceResponseDto {
   smsEnabled!: boolean;
   tripAlerts!: boolean;
   marketingPromos!: boolean;
+  tripUpdates?: boolean;
+  scheduleChanges?: boolean;
+  supportComplaints?: boolean;
+  safetySos?: boolean;
+  promotional?: boolean | null;
   quietHoursStart?: string;
   quietHoursEnd?: string;
   updatedAt!: string;

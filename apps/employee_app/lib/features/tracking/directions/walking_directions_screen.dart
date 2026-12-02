@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
-import 'package:adhocx_employee/shared/illustrations/tracking_illustrations.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
@@ -16,6 +16,7 @@ class WalkingDirectionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return TripDataBuilder(
       load: () => loadLiveTripSnapshot(context),
+      refreshInterval: const Duration(seconds: 15),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
         final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
@@ -33,7 +34,14 @@ class WalkingDirectionsScreen extends StatelessWidget {
           backgroundColor: p.background,
           body: Stack(
             children: [
-              const Positioned.fill(child: WalkingPathGraphic()),
+              Positioned.fill(
+                child: EmployeeMapCanvas(
+                  height: double.infinity,
+                  markers: liveTripMapMarkers(snapshot),
+                  interactive: true,
+                  borderRadius: 0,
+                ),
+              ),
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(

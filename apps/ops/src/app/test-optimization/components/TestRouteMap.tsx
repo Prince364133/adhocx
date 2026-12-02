@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { RouteOption, TestEmployee } from '../types';
-import { ExternalLink, Navigation, Compass, Layers, AlertCircle, RefreshCw } from 'lucide-react';
+import { ExternalLink, Navigation, Layers } from 'lucide-react';
 
 interface TestRouteMapProps {
   passengers: TestEmployee[];
@@ -29,7 +29,7 @@ export const TestRouteMap: React.FC<TestRouteMapProps> = ({
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [googleMapLoaded, setGoogleMapLoaded] = useState(false);
-  const [mapError, setMapError] = useState(false);
+  const [, setMapError] = useState(false);
   const [useSvgFallback, setUseSvgFallback] = useState(false);
   const googleMapInstance = useRef<any>(null);
   const activePolylineRef = useRef<any>(null);

@@ -11,21 +11,23 @@ import 'package:provider/provider.dart';
 class _FakeAuthRepository implements EmployeeAuthRepository {
   final sentTo = <String>[];
   final loginIdentifiers = <String>[];
-  final Object? sendOtpError;
+  final Object? sendOtpError = null;
+  final List<({String identifier, String password})> loginAttempts = [];
+  final Object? loginError;
 
-  _FakeAuthRepository({this.sendOtpError});
+  _FakeAuthRepository({this.loginError});
 
-  @override
-  Future<EmployeeUser> loginWithPassword({
-    required String identifier,
-    required String password,
-  }) async {
-    loginIdentifiers.add(identifier);
-    throw const InvalidCredentialsException(
-      'Incorrect password.',
-      allowOtpFallback: true,
-    );
-  }
+  static final _user = EmployeeUser(
+    id: 'emp-1',
+    employeeId: 'E1001',
+    fullName: 'Test Employee',
+    organization: 'AdhocX',
+    office: 'HYD-01',
+    email: 'emp@example.com',
+    phone: '9876543210',
+    isTransportEligible: true,
+    createdAt: DateTime.utc(2024),
+  );
 
   @override
   Future<void> sendOtp(String mobileNumber) async {
@@ -34,10 +36,43 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   }
 
   @override
-  Future<EmployeeUser?> getCurrentUser() async => null;
+  Future<EmployeeUser> loginWithPassword({
+    required String identifier,
+    required String password,
+  }) async {
+    loginIdentifiers.add(identifier);
+    loginAttempts.add((identifier: identifier, password: password));
+    if (loginError != null) throw loginError!;
+    return _user;
+  }
 
   @override
   Future<void> setPassword({required String password}) async {}
+
+  @override
+  Future<void> requestPasswordResetOtp(String mobileNumber) async {}
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String mobileNumber,
+    required String otp,
+  }) async {}
+
+  @override
+  Future<void> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) async {}
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
+
+  @override
+  Future<EmployeeUser?> getCurrentUser() async => null;
 
   @override
   Future<void> signOut() async {}
@@ -54,13 +89,6 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
 
   @override
   Future<EmployeeUser> authenticateWithSso(String companyEmail) =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
-  }) =>
       throw UnimplementedError();
 }
 
@@ -103,21 +131,24 @@ void main() {
     });
   });
 
-  group('MobileNumberScreen', () {
+  group('MobileNumberScreen (password sign-in)', () {
     late _FakeAuthRepository repo;
 
-    Finder phoneField() => find.byWidgetPredicate(
+    Finder phoneFinder() => find.byWidgetPredicate(
           (widget) =>
               widget is TextField && widget.keyboardType == TextInputType.phone,
         );
+
+    TextField phoneField(WidgetTester tester) =>
+        tester.widget<TextField>(phoneFinder());
 
     Finder passwordField() => find.byWidgetPredicate(
           (widget) => widget is TextField && widget.obscureText,
         );
 
-    Future<void> enterDigits(WidgetTester tester, String digits) async {
-      final controller = tester.widget<TextField>(phoneField()).controller!;
-      await tester.enterText(phoneField(), '${controller.text}$digits');
+    Future<void> enterPhone(WidgetTester tester, String digits) async {
+      final controller = phoneField(tester).controller!;
+      await tester.enterText(phoneFinder(), '${controller.text}$digits');
       await tester.pump();
     }
 
@@ -126,27 +157,30 @@ void main() {
       await tester.pump();
     }
 
-    Future<void> requestOtpFallback(WidgetTester tester) async {
-      await enterDigits(tester, '9876543210');
-      await enterPassword(tester, 'incorrect-password');
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Verify with OTP instead'));
-      await tester.pumpAndSettle();
-    }
-
     Future<void> pumpScreen(
       WidgetTester tester, {
-      Object? sendOtpError,
+      Object? loginError,
     }) async {
-      repo = _FakeAuthRepository(sendOtpError: sendOtpError);
+      repo = _FakeAuthRepository(loginError: loginError);
       final router = GoRouter(
         initialLocation: '/',
         routes: [
           GoRoute(path: '/', builder: (_, __) => const MobileNumberScreen()),
           GoRoute(
+            path: AppRoutes.homeUpcomingPickup,
+            builder: (_, __) => const Scaffold(body: Text('HOME')),
+          ),
+          GoRoute(
+            path: AppRoutes.employeeVerified,
+            builder: (_, __) => const Scaffold(body: Text('VERIFIED')),
+          ),
+          GoRoute(
             path: AppRoutes.otpVerify,
             builder: (_, __) => const Scaffold(body: Text('OTP SCREEN')),
+          ),
+          GoRoute(
+            path: AppRoutes.forgotPassword,
+            builder: (_, __) => const Scaffold(body: Text('FORGOT')),
           ),
           GoRoute(
             path: AppRoutes.welcome,
@@ -167,13 +201,14 @@ void main() {
         (tester) async {
       await pumpScreen(tester);
 
-      final field = tester.widget<TextField>(phoneField());
+      final field = phoneField(tester);
       expect(field.autofocus, isTrue);
       expect(field.readOnly, isFalse);
       expect(field.enableInteractiveSelection, isTrue);
       expect(field.keyboardType, TextInputType.phone);
       expect(find.text('Mobile Number (India) *'), findsOneWidget);
       expect(find.text('🇮🇳'), findsOneWidget);
+      expect(find.text('Password *'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('employee-keypad-backspace')),
         findsNothing,
@@ -197,7 +232,7 @@ void main() {
         (tester) async {
       await pumpScreen(tester);
 
-      final field = tester.widget<TextField>(phoneField());
+      final field = phoneField(tester);
       expect(field.decoration!.enabledBorder, isA<OutlineInputBorder>());
       expect(
         find.byKey(const ValueKey('employee-phone-prefix-divider')),
@@ -221,80 +256,112 @@ void main() {
       );
     });
 
-    testWidgets('native phone keyboard sends OTP for a valid number',
-        (tester) async {
+    testWidgets('signs in with mobile number and password', (tester) async {
       await pumpScreen(tester);
 
-      await requestOtpFallback(tester);
+      await enterPhone(tester, '9876543210');
+      await enterPassword(tester, 'secret123');
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle();
 
-      expect(repo.sentTo, ['+91 9876543210']);
-      expect(repo.loginIdentifiers, ['+91 9876543210']);
-      expect(find.text('OTP SCREEN'), findsOneWidget);
+      expect(repo.loginAttempts, hasLength(1));
+      expect(repo.loginAttempts.single.identifier, '9876543210');
+      expect(repo.loginAttempts.single.password, 'secret123');
+      expect(find.text('HOME'), findsOneWidget);
     });
 
-    testWidgets('native keyboard entry preserves the typed phone number',
-        (tester) async {
-      await pumpScreen(tester);
-      await enterDigits(tester, '73868');
-
-      final controller = tester.widget<TextField>(phoneField()).controller!;
-      expect(controller.text, '73868');
-    });
-
-    testWidgets('keeps native keyboard input available after a request fails',
+    testWidgets('offers OTP fallback when password login allows it',
         (tester) async {
       await pumpScreen(
         tester,
-        sendOtpError: Exception('Authentication service unavailable'),
+        loginError: const InvalidCredentialsException(
+          'Incorrect password.',
+          allowOtpFallback: true,
+        ),
       );
 
-      await enterDigits(tester, '9876543210');
+      await enterPhone(tester, '9876543210');
       await enterPassword(tester, 'incorrect-password');
       await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Verify with OTP instead'));
       await tester.pumpAndSettle();
 
-      await tester.tap(phoneField());
-      await tester.pump();
-      final field = tester.widget<TextField>(phoneField());
+      expect(repo.sentTo, ['+91 9876543210']);
+      expect(repo.loginIdentifiers, ['9876543210']);
+      expect(find.text('OTP SCREEN'), findsOneWidget);
+    });
+
+    testWidgets('native keyboard entry preserves the typed phone number',
+        (tester) async {
+      await pumpScreen(tester);
+      await enterPhone(tester, '73868');
+
+      expect(phoneField(tester).controller!.text, '73868');
+    });
+
+    testWidgets('keeps native keyboard input available after a login fails',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        loginError: Exception('Invalid mobile number or password'),
+      );
+
+      await enterPhone(tester, '9876543210');
+      await enterPassword(tester, 'wrongpass');
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle();
+
+      final field = phoneField(tester);
       expect(field.focusNode?.hasFocus, isTrue);
       expect(field.keyboardType, TextInputType.phone);
       expect(
-        find.text('Authentication service unavailable'),
+        find.text('Invalid mobile number or password'),
         findsOneWidget,
       );
     });
 
-    testWidgets('validates the phone number and password before sign-in',
+    testWidgets('Sign In stays disabled until phone and password are entered',
         (tester) async {
       await pumpScreen(tester);
-      await enterDigits(tester, '98765');
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
-      await tester.pumpAndSettle();
 
-      expect(repo.loginIdentifiers, isEmpty);
-      expect(find.text('Enter a valid 10-digit Indian mobile number.'),
-          findsOneWidget);
-      expect(find.text('Enter your password to continue.'), findsOneWidget);
+      ElevatedButton button() =>
+          tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+
+      await enterPhone(tester, '98765');
+      expect(button().onPressed, isNull);
+
+      await enterPhone(tester, '43210');
+      expect(button().onPressed, isNull);
+
+      await enterPassword(tester, 'secret123');
+      expect(button().onPressed, isNotNull);
     });
 
     testWidgets('invalid Indian number is rejected without calling the API',
         (tester) async {
       await pumpScreen(tester);
 
-      await enterDigits(tester, '1234567890');
-      await enterPassword(tester, 'some-password');
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
-      await tester.pumpAndSettle();
+      await enterPhone(tester, '1234567890');
+      await enterPassword(tester, 'secret123');
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pump();
 
-      expect(repo.loginIdentifiers, isEmpty);
-      expect(repo.sentTo, isEmpty);
+      expect(repo.loginAttempts, isEmpty);
       expect(
           find.textContaining('valid 10-digit Indian mobile'), findsOneWidget);
     });
 
-    testWidgets('phone field and Send button fit a narrow Android viewport',
+    testWidgets('Forgot password link opens the recovery flow', (tester) async {
+      await pumpScreen(tester);
+
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('FORGOT'), findsOneWidget);
+    });
+
+    testWidgets('phone and password fields fit a narrow Android viewport',
         (tester) async {
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;

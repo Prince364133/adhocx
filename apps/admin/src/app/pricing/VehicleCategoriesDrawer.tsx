@@ -10,16 +10,11 @@ import {
   Plus,
   Edit2,
   Trash2,
-  CheckCircle2,
-  AlertTriangle,
   X,
   Settings,
   RefreshCw,
   Sparkles,
   RotateCcw,
-  ShieldCheck,
-  ChevronDown,
-  ChevronUp,
 } from 'lucide-react';
 import { Drawer } from '../../components/common/Drawer';
 import { Button } from '../../components/common/Button';

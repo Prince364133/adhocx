@@ -18,7 +18,6 @@ class SosActivateScreen extends StatefulWidget {
   const SosActivateScreen({super.key});
 
   static const holdDuration = Duration(seconds: 3);
-  static const String helplineNumber = '1800-419-7000';
   static const String emergencyNumber = '112';
 
   @override
@@ -31,6 +30,33 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
   bool _sent = false;
   bool _sending = false;
   String? _dispatchError;
+  String? _helplinePhone;
+
+  /// Display text for the organization safety helpline in messages.
+  String get _helplineLabel =>
+      (_helplinePhone != null && _helplinePhone!.isNotEmpty)
+          ? '(${_helplinePhone})'
+          : '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadHelpline());
+  }
+
+  Future<void> _loadHelpline() async {
+    final data = maybeEmployeeData(context);
+    if (data == null) return;
+    try {
+      await data.loadSafetyContacts();
+    } catch (_) {
+      // Cached contacts (if any) are still used below.
+    }
+    if (!mounted) return;
+    setState(() {
+      _helplinePhone = data.primarySafetyContact?['phone']?.toString();
+    });
+  }
 
   @override
   void dispose() {
@@ -59,14 +85,15 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
             },
             child: const Text('Call 112'),
           ),
-          FilledButton.icon(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              dialNumber(SosActivateScreen.helplineNumber);
-            },
-            icon: const Icon(Icons.phone_rounded, size: 18),
-            label: const Text('Call Safety Helpline'),
-          ),
+          if (_helplinePhone != null && _helplinePhone!.isNotEmpty)
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                dialNumber(_helplinePhone!);
+              },
+              icon: const Icon(Icons.phone_rounded, size: 18),
+              label: Text('Call Safety Helpline $_helplineLabel'),
+            ),
         ],
       ),
     );
@@ -87,17 +114,20 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
     final data = maybeEmployeeData(context);
     if (data == null) {
       _showFailureDialog(
-        'Unable to reach the SOS dispatch service right now. Please call the 24/7 Safety Helpline (${SosActivateScreen.helplineNumber}) or 112 immediately.',
+        'Unable to reach the SOS dispatch service right now. Please call the 24/7 Safety Helpline $_helplineLabel or 112 immediately.',
       );
       return;
     }
 
     try {
+      await data.loadSafetyContacts();
+      _helplinePhone =
+          data.primarySafetyContact?['phone']?.toString() ?? _helplinePhone;
       final next = await data.loadNextTrip();
       final routeId = next?['routeId']?.toString() ?? data.activeRouteId;
       if (routeId == null || routeId.isEmpty) {
         _showFailureDialog(
-          'No active trip route was found to dispatch an automated SOS alert. Please call our 24/7 Safety Helpline (${SosActivateScreen.helplineNumber}) or 112 immediately.',
+          'No active trip route was found to dispatch an automated SOS alert. Please call our 24/7 Safety Helpline $_helplineLabel or 112 immediately.',
         );
         return;
       }
@@ -120,14 +150,18 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
       );
 
       if (!mounted) return;
-      setState(() => _sending = false);
+      setState(() {
+        _sending = false;
+        _helplinePhone =
+            data.primarySafetyContact?['phone']?.toString() ?? _helplinePhone;
+      });
       context.push(AppRoutes.sosAlertConfirmed, extra: alertPayload).then((_) {
         if (mounted) setState(() => _sent = false);
       });
     } catch (e) {
       final cleanError = e.toString().replaceFirst('Exception: ', '');
       _showFailureDialog(
-        'Failed to dispatch SOS alert ($cleanError). Please call the 24/7 Safety Helpline (${SosActivateScreen.helplineNumber}) or 112 immediately.',
+        'Failed to dispatch SOS alert ($cleanError). Please call the 24/7 Safety Helpline $_helplineLabel or 112 immediately.',
       );
     }
   }
@@ -194,18 +228,37 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
                               ),
                             ),
                             const SizedBox(height: AppSpacing.sm),
-                            FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: AppColors.errorText,
-                              ),
-                              onPressed: () =>
-                                  dialNumber(SosActivateScreen.helplineNumber),
-                              icon: const Icon(Icons.phone_in_talk_rounded,
-                                  size: 18),
-                              label: const Text(
-                                'Call Helpline (${SosActivateScreen.helplineNumber})',
-                              ),
+                            Wrap(
+                              spacing: AppSpacing.sm,
+                              runSpacing: AppSpacing.sm,
+                              children: [
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: AppColors.errorText,
+                                  ),
+                                  onPressed: () =>
+                                      dialNumber(SosActivateScreen.emergencyNumber),
+                                  icon: const Icon(Icons.call_rounded,
+                                      size: 18),
+                                  label: const Text('Call 112'),
+                                ),
+                                if (_helplinePhone != null &&
+                                    _helplinePhone!.isNotEmpty)
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      side: const BorderSide(
+                                          color: Colors.white),
+                                    ),
+                                    onPressed: () =>
+                                        dialNumber(_helplinePhone!),
+                                    icon: const Icon(Icons.phone_in_talk_rounded,
+                                        size: 18),
+                                    label: Text(
+                                        'Call Helpline $_helplineLabel'),
+                                  ),
+                              ],
                             ),
                           ],
                         ),

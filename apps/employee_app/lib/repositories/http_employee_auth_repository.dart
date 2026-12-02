@@ -147,58 +147,17 @@ class HttpEmployeeAuthRepository
         refreshToken: payload['refreshToken'] as String?,
       );
     } on ApiException catch (e) {
-      throw Exception(e.message);
-    } catch (e) {
-      if (e is Exception) rethrow;
-      throw Exception('Unable to change password. Please try again.');
-    }
-  }
-
-  @override
-  Future<void> verifyPasswordResetOtp({
-    required String mobileNumber,
-    required String otp,
-  }) async {
-    final cleanPhone = mobileNumber.trim().replaceAll(RegExp(r'\s+'), '');
-    try {
-      await _client.post('/auth/otp/verify', body: {
-        'phone': cleanPhone,
-        'otp': otp.trim(),
-        'countryCode': '+91',
-        'role': 'EMPLOYEE',
-        'isRegister': false,
-      });
-    } on ApiException catch (e) {
-      final message = e.message;
-      if (message.toLowerCase().contains('expired')) {
-        throw ExpiredOtpException(message);
+      debugPrint(
+          '[HttpEmployeeAuthRepository] changePassword error: ${e.message}');
+      if (e.statusCode == 401) {
+        throw Exception('Current password is incorrect.');
       }
-      throw InvalidOtpException(message);
-    }
-  }
-
-  @override
-  Future<void> resetPassword({
-    required String identifier,
-    required String otp,
-    required String newPassword,
-  }) async {
-    final cleanIdentifier = identifier.contains('@')
-        ? identifier.trim().toLowerCase()
-        : identifier.trim().replaceAll(RegExp(r'\s+'), '');
-    try {
-      await _client.post('/auth/password/reset', body: {
-        'identifier': cleanIdentifier,
-        'otp': otp.trim(),
-        'password': newPassword,
-      });
-      _cachedUser = null;
-      await _client.clearSession();
-    } on ApiException catch (e) {
       throw Exception(e.message);
     } catch (e) {
+      debugPrint('[HttpEmployeeAuthRepository] changePassword error: $e');
       if (e is Exception) rethrow;
-      throw Exception('Unable to reset password. Please try again.');
+      throw Exception(
+          'Unable to change password. Please check your connection.');
     }
   }
 
@@ -223,6 +182,86 @@ class HttpEmployeeAuthRepository
       }
     } on ApiException catch (e) {
       throw Exception(e.message);
+    }
+  }
+
+  @override
+  Future<void> requestPasswordResetOtp(String mobileNumber) async {
+    final cleanPhone = mobileNumber.trim().replaceAll(RegExp(r'\s+'), '');
+    try {
+      await _client.post('/auth/otp/request', body: {
+        'phone': cleanPhone,
+        'countryCode': '+91',
+        'channel': 'SMS',
+        'role': 'EMPLOYEE',
+        'isRegister': false,
+        'purpose': 'PASSWORD_RESET',
+      });
+    } on ApiException catch (e) {
+      debugPrint(
+          '[HttpEmployeeAuthRepository] requestPasswordResetOtp error: ${e.message}');
+      throw Exception(e.message);
+    } catch (e) {
+      debugPrint(
+          '[HttpEmployeeAuthRepository] requestPasswordResetOtp error: $e');
+      throw Exception(
+          'Unable to reach authentication service. Please check connection.');
+    }
+  }
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String mobileNumber,
+    required String otp,
+  }) async {
+    final cleanPhone = mobileNumber.trim().replaceAll(RegExp(r'\s+'), '');
+    try {
+      // Recovery verification is purpose-bound: the backend only accepts a
+      // code requested with PASSWORD_RESET and returns a recovery-only
+      // result — no session tokens are issued or stored.
+      await _client.post('/auth/otp/verify', body: {
+        'phone': cleanPhone,
+        'countryCode': '+91',
+        'otp': otp.trim(),
+        'role': 'EMPLOYEE',
+        'isRegister': false,
+        'purpose': 'PASSWORD_RESET',
+      });
+    } on ApiException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('expired')) {
+        throw ExpiredOtpException(e.message);
+      }
+      throw InvalidOtpException(e.message);
+    }
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) async {
+    // Strip formatting whitespace so recovery identifiers match the Redis OTP key.
+    final normalizedIdentifier = identifier.contains('@')
+        ? identifier.trim().toLowerCase()
+        : identifier.trim().replaceAll(RegExp(r'\s+'), '');
+    try {
+      await _client.post('/auth/password/reset', body: {
+        'identifier': normalizedIdentifier,
+        'otp': otp.trim(),
+        'password': newPassword,
+      });
+      _cachedUser = null;
+      await _client.clearSession();
+    } on ApiException catch (e) {
+      debugPrint('[HttpEmployeeAuthRepository] resetPassword error: ${e.message}');
+      throw Exception(e.message);
+    } catch (e) {
+      debugPrint('[HttpEmployeeAuthRepository] resetPassword error: $e');
+      if (e is Exception) rethrow;
+      throw Exception(
+          'Unable to reset password. Please check your connection.');
     }
   }
 

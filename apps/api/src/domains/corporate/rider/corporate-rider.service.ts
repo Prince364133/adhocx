@@ -16,6 +16,8 @@ import { CorporateTripExecutionService } from '../execution/corporate-trip-execu
 import { CorporateSupportTicketService } from '../safety/corporate-support-ticket.service';
 import {
   CreateSupportTicketDto,
+  RiderLocationItem,
+  RiderLocationsResponse,
   RiderNextTripResponse,
   RiderNotificationItem,
   RiderProfileResponse,
@@ -34,7 +36,8 @@ import {
   CorporateStopStatus,
   CorporateTransportDirection,
 } from '@adhocx/contracts';
-import { evaluateCutoff, resolveCancelCutoffHours, resolvePickupTime } from '../replanning/cutoff-policy';
+import { evaluateCutoff, IST_OFFSET_MINUTES, resolveCancelCutoffHours, resolvePickupTime } from '../replanning/cutoff-policy';
+import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 import { classifyGpsFreshness, CorporateGpsKeys } from '../tracking/tracking.types';
 
 /** Request states that can no longer be cancelled or rescheduled. */
@@ -145,6 +148,33 @@ export class CorporateRiderService {
             longitude: Number(loc.longitude),
           }
         : null,
+    };
+  }
+
+  /**
+   * GET /corporate/me/locations
+   * Fetches all registered pickup/drop locations for the authenticated employee.
+   */
+  async getRiderLocations(userId: string): Promise<RiderLocationsResponse> {
+    const emp = await this.resolveEmployee(userId);
+
+    const locations = await this.db.corporateEmployeeLocation.findMany({
+      where: { employeeId: emp.id },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    const locationItems: RiderLocationItem[] = locations.map((loc) => ({
+      id: loc.id,
+      addressText: loc.addressText,
+      landmark: loc.landmark,
+      latitude: Number(loc.latitude),
+      longitude: Number(loc.longitude),
+      isDefault: loc.isDefault,
+    }));
+
+    return {
+      employeeId: emp.id,
+      locations: locationItems,
     };
   }
 
@@ -307,7 +337,7 @@ export class CorporateRiderService {
     reactivationRequest: Record<string, unknown> | null;
     history: Array<Record<string, unknown>>;
   }> {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
     const historyWhere = {
       employeeId: emp.id,
       status: 'NO_SHOW' as const,
@@ -400,7 +430,7 @@ export class CorporateRiderService {
     userId: string,
     explanation: string,
   ) {
-    const emp = await this.resolveEmployee(userId);
+    const emp = await this.resolveEmployee(userId, true);
     const cleanExplanation = explanation?.trim();
     if (!cleanExplanation) {
       throw new BadRequestException('An explanation is required');
@@ -432,9 +462,15 @@ export class CorporateRiderService {
       );
     }
 
+    const monthKey = new Date(Date.now() + IST_OFFSET_MINUTES * 60_000)
+      .toISOString()
+      .slice(0, 7);
+
     try {
       return await this.db.corporateNoShowReactivationRequest.create({
         data: {
+          tenantId: emp.tenantId,
+          monthKey,
           employeeId: emp.id,
           pendingEmployeeId: emp.id,
           explanation: cleanExplanation,
@@ -529,7 +565,7 @@ export class CorporateRiderService {
         'Pending reactivation request was not found for this company',
       );
     }
-    return this.db.corporateNoShowReactivationRequest.findUnique({
+    const reviewed = await this.db.corporateNoShowReactivationRequest.findUnique({
       where: { id: requestId },
       include: {
         employee: {
@@ -537,6 +573,48 @@ export class CorporateRiderService {
         },
       },
     });
+    if (decision === 'APPROVED' && reviewed?.employeeId) {
+      if (
+        typeof (this.db.corporateRouteStop as any)?.count === 'function' &&
+        typeof (this.db.corporateNoShowReactivationRequest as any)?.update ===
+          'function'
+      ) {
+        const monthKey =
+          (reviewed as any).monthKey || CorporateNoShowService.istMonthKey();
+        const monthlyCount = await this.db.corporateRouteStop
+          .count({
+            where: CorporateNoShowService.noShowMonthWhere(
+              reviewed.employeeId,
+              tenantId,
+              monthKey,
+            ),
+          })
+          .catch(() => null);
+        if (typeof monthlyCount === 'number') {
+          await this.db.corporateNoShowReactivationRequest
+            .update({
+              where: { id: requestId },
+              data: { noShowCountAtDecision: monthlyCount },
+            })
+            .catch(() => undefined);
+          (reviewed as any).noShowCountAtDecision = monthlyCount;
+        }
+      }
+      if (typeof (this.db.corporateEmployee as any)?.updateMany === 'function') {
+        await this.db.corporateEmployee
+          .updateMany({
+            where: { id: reviewed.employeeId, tenantId },
+            data: {
+              noShowAccessBlocked: false,
+              noShowBlockedAt: null,
+              accessBlockedByNoShows: false,
+              isActive: true,
+            },
+          })
+          .catch(() => undefined);
+      }
+    }
+    return reviewed;
   }
 
   /**

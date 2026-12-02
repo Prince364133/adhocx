@@ -2,14 +2,13 @@
 title: Employee Exact Flutter Route Inventory
 description: Source-derived GoRouter route constants.
 status: source-mapped
-last_reviewed: "2026-11-23"
+last_reviewed: "2026-12-01"
 ---
 
 # Employee Exact Flutter Route Inventory
 
-**Coverage status:** Source-mapped. The 110 canonical route constants are
-source-derived from `apps/employee_app/lib/routes/app_routes.dart` and each
-maps to a registered GoRouter destination and screen source or redirect.
+**Coverage status:** Source-mapped. The 121 canonical route and navigation
+constants are source-derived from `apps/employee_app/lib/routes/app_routes.dart`.
 The source declares 21 additional named aliases, mapped in the
 [route/screen catalog](./screen-component-catalog.md). Functional workflows
 are described in the [commuter feature guide](./commuter-feature-guide.md);
@@ -22,8 +21,12 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `loginOptions` | `/login-options` | Authentication or account recovery |
 | `mobileNumber` | `/mobile-number` | Application feature screen or navigation state |
 | `otpVerify` | `/otp-verify` | Authentication or account recovery |
+| `forgotPassword` | `/forgot-password` | Authentication or account recovery |
+| `recoveryOtp` | `/forgot-password/otp` | Authentication or account recovery |
+| `resetPassword` | `/forgot-password/new-password` | Authentication or account recovery |
 | `companySso` | `/company-sso` | Authentication or account recovery |
 | `employeeVerified` | `/employee-verified` | Application feature screen or navigation state |
+| `temporaryPasswordSetup` | `/temporary-password-setup` | Mandatory temporary password change on first login |
 | `permissionLocation` | `/permission-location` | Onboarding, permission or setup state |
 | `permissionNotification` | `/permission-notification` | Onboarding, permission or setup state |
 | `onboardingSchedule` | `/onboarding/schedule` | Onboarding, permission or setup state |
@@ -77,6 +80,7 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `liveTrackingOverview` | `/tracking/overview` | Live tracking, map or vehicle position state |
 | `tripLiveMapFull` | `/tracking/map-full` | Live tracking, map or vehicle position state |
 | `pickupPointDetails` | `/tracking/pickup-point` | Live tracking, map or vehicle position state |
+| `pickupPointSelection` | `/tracking/pickup-point-selection` | Pickup point confirmation and selection flow |
 | `walkingDirections` | `/tracking/walking-directions` | Live tracking, map or vehicle position state |
 | `cabApproaching` | `/tracking/cab-approaching` | Live tracking, map or vehicle position state |
 | `cabArrived` | `/tracking/cab-arrived` | Live tracking, map or vehicle position state |
@@ -118,6 +122,7 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `notificationsCenter` | `/notifications` | Profile, settings or notification management |
 | `profileDetails` | `/profile/details` | Profile, settings or notification management |
 | `profileEdit` | `/profile/edit` | Profile, settings or notification management |
+| `changePassword` | `/profile/change-password` | Authenticated password update flow |
 | `manageEmergencyContacts` | `/profile/manage-contacts` | Profile, settings or notification management |
 | `emergencyContactForm` | `/profile/manage-contacts/form` | Profile, settings or notification management |
 | `settingsOverview` | `/settings` | Profile, settings or notification management |
@@ -127,10 +132,15 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `aboutAdhocx` | `/about` | Application feature screen or navigation state |
 | `logoutConfirm` | `/logout-confirm` | Application feature screen or navigation state |
 | `deleteAccount` | `/delete-account` | Application feature screen or navigation state |
+| `myNoShows` | `/no-shows` | Monthly / threshold no-show history and reactivation request |
+| `addressRequestStatus` | `/profile/address-request` | Address change request status timeline |
+| `addressUpdateForm` | `/profile/address-update-form` | Address change request submission form |
+| `manualTripRequest` | `/requests/manual-trip` | Manual trip request submission and history |
+| `postAuthHome` | `/home/upcoming-pickup` | Canonical post-login home landing route constant (`homeUpcomingPickup`) |
 
 ## Navigation behavior
 
-All 110 canonical path constants have a registered `GoRoute`. The
+All 120 canonical path constants have a registered `GoRoute` (`postAuthHome` aliases `homeUpcomingPickup`). The
 `/login-options` and `/company-sso` paths redirect to `/mobile-number`;
 they do not render distinct login or SSO pages. Alias constants do not add
 routes. There is no app-wide GoRouter authentication redirect: session

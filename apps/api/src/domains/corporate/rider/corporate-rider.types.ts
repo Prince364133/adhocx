@@ -305,3 +305,17 @@ export interface RiderNotificationItem {
   isRead?: boolean;
   metadata?: Record<string, any>;
 }
+
+export interface RiderLocationItem {
+  id: string;
+  addressText: string;
+  landmark?: string | null;
+  latitude: number;
+  longitude: number;
+  isDefault: boolean;
+}
+
+export interface RiderLocationsResponse {
+  employeeId: string;
+  locations: RiderLocationItem[];
+}

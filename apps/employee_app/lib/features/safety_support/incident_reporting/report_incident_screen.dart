@@ -64,10 +64,6 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
       ],
       descriptionLabel: 'Description *',
       descriptionHint: 'Describe what happened during your trip...',
-      mediaIcons: const [
-        Icons.image_outlined,
-        Icons.play_circle_outline_rounded,
-      ],
       submitLabel: 'Submit Report',
       submittedMessage: 'Incident reported successfully. Ticket created.',
     );

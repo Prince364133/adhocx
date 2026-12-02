@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../repositories/http_employee_rider_repository.dart';
 
 /// Shared live data store backed by [HttpEmployeeRiderRepository].
@@ -19,17 +21,30 @@ class EmployeeDataProvider extends ChangeNotifier {
   static const Duration _noShowsTtl = Duration(minutes: 2);
   static const Duration _ticketsTtl = Duration(seconds: 30);
   static const Duration _notificationsTtl = Duration(seconds: 30);
+  static const Duration _addressRequestsTtl = Duration(seconds: 30);
+  static const Duration _emergencyContactsTtl = Duration(seconds: 30);
+  static const Duration _safetyContactsTtl = Duration(seconds: 60);
+  static const Duration _noShowStatusTtl = Duration(seconds: 30);
   static const Duration _routeDetailsTtl = Duration(minutes: 5);
   static const int maxRouteDetailsCacheEntries = 20;
 
+  /// SharedPreferences key caching the last-known organization safety contacts
+  /// so safety screens can still show helplines while offline.
+  static const String safetyContactsCacheKey = 'employee_safety_contacts_v1';
+
   final HttpEmployeeRiderRepository _repository;
   final DateTime Function() _now;
+  final SharedPreferences? _preferences;
 
   EmployeeDataProvider({
     required HttpEmployeeRiderRepository repository,
     DateTime Function()? clock,
+    SharedPreferences? preferences,
   })  : _repository = repository,
-        _now = clock ?? DateTime.now;
+        _now = clock ?? DateTime.now,
+        _preferences = preferences {
+    _hydrateSafetyContactsCache();
+  }
 
   HttpEmployeeRiderRepository get repository => _repository;
 
@@ -37,11 +52,16 @@ class EmployeeDataProvider extends ChangeNotifier {
   Map<String, dynamic>? _nextTrip;
   Map<String, dynamic>? _activeTracking;
   Map<String, dynamic>? _scheduleResponse;
+  Map<String, dynamic>? _locations;
   List<Map<String, dynamic>> _scheduleItems = const [];
   List<Map<String, dynamic>> _tripsHistory = const [];
   Map<String, dynamic>? _noShows;
   List<Map<String, dynamic>> _tickets = const [];
   List<Map<String, dynamic>> _notifications = const [];
+  List<Map<String, dynamic>> _addressRequests = const [];
+  List<Map<String, dynamic>> _emergencyContacts = const [];
+  List<Map<String, dynamic>> _safetyContacts = const [];
+  Map<String, dynamic>? _noShowStatus;
   int _unreadCount = 0;
   final LinkedHashMap<String, Map<String, dynamic>> _routeDetailsCache =
       LinkedHashMap();
@@ -62,6 +82,10 @@ class EmployeeDataProvider extends ChangeNotifier {
   bool _loadingNoShows = false;
   bool _loadingTickets = false;
   bool _loadingNotifications = false;
+  bool _loadingAddressRequests = false;
+  bool _loadingEmergencyContacts = false;
+  bool _loadingSafetyContacts = false;
+  bool _loadingNoShowStatus = false;
 
   String? _profileError;
   String? _nextTripError;
@@ -71,6 +95,10 @@ class EmployeeDataProvider extends ChangeNotifier {
   String? _noShowsError;
   String? _ticketsError;
   String? _notificationsError;
+  String? _addressRequestsError;
+  String? _emergencyContactsError;
+  String? _safetyContactsError;
+  String? _noShowStatusError;
 
   // ─── Getters ──────────────────────────────────────────────────────────
 
@@ -82,6 +110,7 @@ class EmployeeDataProvider extends ChangeNotifier {
   List<Map<String, dynamic>> get scheduleItems => _scheduleItems;
 
   List<Map<String, dynamic>> get tripsHistory => _tripsHistory;
+  Map<String, dynamic>? get noShows => _noShows;
   int? get noShowCount => (_noShows?['count'] as num?)?.toInt();
   Map<String, dynamic>? get noShowReactivationRequest {
     final request = _noShows?['reactivationRequest'];
@@ -99,6 +128,17 @@ class EmployeeDataProvider extends ChangeNotifier {
 
   List<Map<String, dynamic>> get tickets => _tickets;
   List<Map<String, dynamic>> get notifications => _notifications;
+  List<Map<String, dynamic>> get addressRequests => _addressRequests;
+  List<Map<String, dynamic>> get emergencyContacts => _emergencyContacts;
+
+  /// Organization safety contacts. Falls back to the last-known cached list
+  /// when the backend is unreachable.
+  List<Map<String, dynamic>> get safetyContacts => _safetyContacts;
+
+  /// Monthly no-show status payload from `GET /corporate/me/no-shows`
+  /// (`monthKey`, `monthlyCount`, `limit`, `blocked`, `history`,
+  /// `reactivation`). Null until first successful load.
+  Map<String, dynamic>? get noShowStatus => _noShowStatus;
 
   bool get loadingProfile => _loadingProfile;
   bool get loadingNextTrip => _loadingNextTrip;
@@ -108,6 +148,10 @@ class EmployeeDataProvider extends ChangeNotifier {
   bool get loadingNoShows => _loadingNoShows;
   bool get loadingTickets => _loadingTickets;
   bool get loadingNotifications => _loadingNotifications;
+  bool get loadingAddressRequests => _loadingAddressRequests;
+  bool get loadingEmergencyContacts => _loadingEmergencyContacts;
+  bool get loadingSafetyContacts => _loadingSafetyContacts;
+  bool get loadingNoShowStatus => _loadingNoShowStatus;
 
   String? get profileError => _profileError;
   String? get nextTripError => _nextTripError;
@@ -117,6 +161,10 @@ class EmployeeDataProvider extends ChangeNotifier {
   String? get noShowsError => _noShowsError;
   String? get ticketsError => _ticketsError;
   String? get notificationsError => _notificationsError;
+  String? get addressRequestsError => _addressRequestsError;
+  String? get emergencyContactsError => _emergencyContactsError;
+  String? get safetyContactsError => _safetyContactsError;
+  String? get noShowStatusError => _noShowStatusError;
 
   bool get hasActiveTrip => _nextTrip?['hasActiveTrip'] == true;
 
@@ -305,6 +353,40 @@ class EmployeeDataProvider extends ChangeNotifier {
           debugPrint('[EmployeeDataProvider] loadProfile failed: $e');
         }
         return _profile;
+      } finally {
+        if (gen == _generation) {
+          _loadingProfile = false;
+          _notify();
+        }
+      }
+    });
+  }
+
+  Future<Map<String, dynamic>?> loadLocations({bool force = false}) {
+    const key = 'locations';
+    if (_inFlight.containsKey(key)) {
+      return _inFlight[key]! as Future<Map<String, dynamic>?>;
+    }
+    if (!force && _locations != null && _isFresh(key, _profileTtl)) {
+      return Future.value(_locations);
+    }
+    return _dedupe<Map<String, dynamic>?>(key, () async {
+      final gen = _generation;
+      _loadingProfile = true;
+      _profileError = null;
+      _notify();
+      try {
+        final result = await _repository.getEmployeeLocations();
+        if (gen != _generation) return _locations;
+        _locations = result;
+        _fetchedAt[key] = _now();
+        return _locations;
+      } catch (e) {
+        if (gen == _generation) {
+          _profileError = _cleanError(e);
+          debugPrint('[EmployeeDataProvider] loadLocations failed: $e');
+        }
+        return _locations;
       } finally {
         if (gen == _generation) {
           _loadingProfile = false;
@@ -532,7 +614,7 @@ class EmployeeDataProvider extends ChangeNotifier {
         final response = await _repository.getNoShows();
         if (gen != _generation) return;
         final rawHistory = response['history'];
-        final rawCount = response['count'];
+        final rawCount = response['count'] ?? response['monthlyCount'];
         if (rawCount is! num ||
             rawHistory is! List ||
             rawHistory.any((item) => item is! Map)) {
@@ -543,6 +625,8 @@ class EmployeeDataProvider extends ChangeNotifier {
         _noShows = {
           ...response,
           'count': rawCount.toInt(),
+          'monthlyCount': (response['monthlyCount'] as num?)?.toInt() ??
+              rawCount.toInt(),
           'history': rawHistory
               .whereType<Map>()
               .map((item) => Map<String, dynamic>.from(item))
@@ -653,6 +737,268 @@ class EmployeeDataProvider extends ChangeNotifier {
     });
   }
 
+  Future<List<Map<String, dynamic>>> loadAddressRequests({
+    bool force = false,
+  }) {
+    const key = 'addressRequests';
+    if (_inFlight.containsKey(key)) {
+      return _inFlight[key]! as Future<List<Map<String, dynamic>>>;
+    }
+    if (!force && _isFresh(key, _addressRequestsTtl)) {
+      return Future.value(_addressRequests);
+    }
+    return _dedupe<List<Map<String, dynamic>>>(key, () async {
+      final gen = _generation;
+      _loadingAddressRequests = true;
+      _addressRequestsError = null;
+      _notify();
+      try {
+        final raw = await _repository.getAddressRequests();
+        if (gen != _generation) return _addressRequests;
+        _addressRequests = raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _fetchedAt[key] = _now();
+        return _addressRequests;
+      } catch (e) {
+        if (gen == _generation) {
+          _addressRequestsError = _cleanError(e);
+          debugPrint('[EmployeeDataProvider] loadAddressRequests failed: $e');
+        }
+        return _addressRequests;
+      } finally {
+        if (gen == _generation) {
+          _loadingAddressRequests = false;
+          _notify();
+        }
+      }
+    });
+  }
+
+  /// Submits an address-change request (PENDING until a manager approves it)
+  /// and refreshes the cached request history.
+  Future<Map<String, dynamic>> submitAddressRequest({
+    required String addressText,
+    String? landmark,
+    double? latitude,
+    double? longitude,
+    String? reason,
+  }) async {
+    final result = await _repository.submitAddressRequest(
+      addressText: addressText,
+      landmark: landmark,
+      latitude: latitude,
+      longitude: longitude,
+      reason: reason,
+    );
+    _fetchedAt.remove('addressRequests');
+    await loadAddressRequests(force: true);
+    return result;
+  }
+
+  // ─── Emergency & safety contacts ──────────────────────────────────────
+
+  void _hydrateSafetyContactsCache() {
+    final raw = _preferences?.getString(safetyContactsCacheKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        _safetyContacts = decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (_) {
+      // Corrupt cache — ignore and let the next fetch repopulate it.
+    }
+  }
+
+  void _persistSafetyContactsCache() {
+    try {
+      _preferences?.setString(safetyContactsCacheKey, jsonEncode(_safetyContacts));
+    } catch (e) {
+      debugPrint('[EmployeeDataProvider] persistSafetyContactsCache failed: $e');
+    }
+  }
+
+  /// Returns the organization's primary safety contact (prefers category
+  /// COMPANY), or null when none are configured.
+  Map<String, dynamic>? get primarySafetyContact {
+    for (final c in _safetyContacts) {
+      if ((c['category']?.toString().toUpperCase() ?? '') == 'COMPANY') {
+        return c;
+      }
+    }
+    return _safetyContacts.isEmpty ? null : _safetyContacts.first;
+  }
+
+  Future<List<Map<String, dynamic>>> loadEmergencyContacts({
+    bool force = false,
+  }) {
+    const key = 'emergencyContacts';
+    if (_inFlight.containsKey(key)) {
+      return _inFlight[key]! as Future<List<Map<String, dynamic>>>;
+    }
+    if (!force && _emergencyContacts.isNotEmpty && _isFresh(key, _emergencyContactsTtl)) {
+      return Future.value(_emergencyContacts);
+    }
+    return _dedupe<List<Map<String, dynamic>>>(key, () async {
+      final gen = _generation;
+      _loadingEmergencyContacts = true;
+      _emergencyContactsError = null;
+      _notify();
+      try {
+        final raw = await _repository.getEmergencyContacts();
+        if (gen != _generation) return _emergencyContacts;
+        _emergencyContacts = raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _fetchedAt[key] = _now();
+        return _emergencyContacts;
+      } catch (e) {
+        if (gen == _generation) {
+          _emergencyContactsError = _cleanError(e);
+          debugPrint('[EmployeeDataProvider] loadEmergencyContacts failed: $e');
+        }
+        return _emergencyContacts;
+      } finally {
+        if (gen == _generation) {
+          _loadingEmergencyContacts = false;
+          _notify();
+        }
+      }
+    });
+  }
+
+  /// Loads organization safety contacts and caches the last-known list for
+  /// offline fallback. On failure the cached list is preserved.
+  Future<List<Map<String, dynamic>>> loadSafetyContacts({
+    bool force = false,
+  }) {
+    const key = 'safetyContacts';
+    if (_inFlight.containsKey(key)) {
+      return _inFlight[key]! as Future<List<Map<String, dynamic>>>;
+    }
+    if (!force && _safetyContacts.isNotEmpty && _isFresh(key, _safetyContactsTtl)) {
+      return Future.value(_safetyContacts);
+    }
+    return _dedupe<List<Map<String, dynamic>>>(key, () async {
+      final gen = _generation;
+      _loadingSafetyContacts = true;
+      _safetyContactsError = null;
+      _notify();
+      try {
+        final raw = await _repository.getSafetyContacts();
+        if (gen != _generation) return _safetyContacts;
+        _safetyContacts = raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        _fetchedAt[key] = _now();
+        _persistSafetyContactsCache();
+        return _safetyContacts;
+      } catch (e) {
+        if (gen == _generation) {
+          _safetyContactsError = _cleanError(e);
+          debugPrint('[EmployeeDataProvider] loadSafetyContacts failed: $e');
+        }
+        return _safetyContacts;
+      } finally {
+        if (gen == _generation) {
+          _loadingSafetyContacts = false;
+          _notify();
+        }
+      }
+    });
+  }
+
+  Future<Map<String, dynamic>> createEmergencyContact({
+    required String name,
+    required String phone,
+  }) async {
+    final created = await _repository.createEmergencyContact(
+      name: name,
+      phone: phone,
+    );
+    _fetchedAt.remove('emergencyContacts');
+    await loadEmergencyContacts(force: true);
+    return created;
+  }
+
+  Future<Map<String, dynamic>> updateEmergencyContact(
+    String contactId, {
+    String? name,
+    String? phone,
+  }) async {
+    final updated = await _repository.updateEmergencyContact(
+      contactId,
+      name: name,
+      phone: phone,
+    );
+    _fetchedAt.remove('emergencyContacts');
+    await loadEmergencyContacts(force: true);
+    return updated;
+  }
+
+  Future<void> deleteEmergencyContact(String contactId) async {
+    await _repository.deleteEmergencyContact(contactId);
+    _fetchedAt.remove('emergencyContacts');
+    await loadEmergencyContacts(force: true);
+  }
+
+  // ─── Monthly no-show status & reactivation ────────────────────────────
+
+  /// Loads the employee's monthly no-show count, block state, history and
+  /// latest reactivation request. Keeps the last-known payload on failure.
+  Future<Map<String, dynamic>?> loadNoShowStatus({bool force = false}) {
+    const key = 'noShowStatus';
+    if (_inFlight.containsKey(key)) {
+      return _inFlight[key]! as Future<Map<String, dynamic>?>;
+    }
+    if (!force &&
+        _noShowStatus != null &&
+        _isFresh(key, _noShowStatusTtl)) {
+      return Future.value(_noShowStatus);
+    }
+    return _dedupe<Map<String, dynamic>?>(key, () async {
+      final gen = _generation;
+      _loadingNoShowStatus = true;
+      _noShowStatusError = null;
+      _notify();
+      try {
+        final data = await _repository.getNoShowStatus();
+        if (gen != _generation) return _noShowStatus;
+        _noShowStatus = data;
+        _fetchedAt[key] = _now();
+        return _noShowStatus;
+      } catch (e) {
+        if (gen == _generation) {
+          _noShowStatusError = _cleanError(e);
+          debugPrint('[EmployeeDataProvider] loadNoShowStatus failed: $e');
+        }
+        return _noShowStatus;
+      } finally {
+        if (gen == _generation) {
+          _loadingNoShowStatus = false;
+          _notify();
+        }
+      }
+    });
+  }
+
+  /// Submits a manager reactivation request, then refreshes the status.
+  Future<Map<String, dynamic>> submitNoShowReactivation({
+    required String reason,
+  }) async {
+    final created = await _repository.submitNoShowReactivation(reason: reason);
+    _fetchedAt.remove('noShowStatus');
+    await loadNoShowStatus(force: true);
+    return created;
+  }
+
   Future<Map<String, dynamic>?> loadRouteDetails(
     String routeId, {
     bool force = false,
@@ -691,6 +1037,8 @@ class EmployeeDataProvider extends ChangeNotifier {
         loadProfile(force: force),
         loadNextTrip(force: force),
         loadNotifications(force: force),
+        loadAddressRequests(force: force),
+        loadSafetyContacts(force: force),
       ]);
     });
   }
@@ -739,6 +1087,10 @@ class EmployeeDataProvider extends ChangeNotifier {
     _noShows = null;
     _tickets = const [];
     _notifications = const [];
+    _addressRequests = const [];
+    _emergencyContacts = const [];
+    _safetyContacts = const [];
+    _noShowStatus = null;
     _unreadCount = 0;
     _routeDetailsCache.clear();
     _readNotificationIds.clear();
@@ -750,6 +1102,10 @@ class EmployeeDataProvider extends ChangeNotifier {
     _loadingNoShows = false;
     _loadingTickets = false;
     _loadingNotifications = false;
+    _loadingAddressRequests = false;
+    _loadingEmergencyContacts = false;
+    _loadingSafetyContacts = false;
+    _loadingNoShowStatus = false;
     _profileError = null;
     _nextTripError = null;
     _trackingError = null;
@@ -758,6 +1114,14 @@ class EmployeeDataProvider extends ChangeNotifier {
     _noShowsError = null;
     _ticketsError = null;
     _notificationsError = null;
+    _addressRequestsError = null;
+    _emergencyContactsError = null;
+    _safetyContactsError = null;
+    _noShowStatusError = null;
+    // Tenant-scoped safety contacts must not leak across accounts.
+    try {
+      _preferences?.remove(safetyContactsCacheKey);
+    } catch (_) {}
     _notify();
   }
 

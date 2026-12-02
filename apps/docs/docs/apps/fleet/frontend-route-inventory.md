@@ -1,7 +1,7 @@
 ---
 title: Frontend route inventory
 description: Sidebar navigation, route inventory, adaptive skeleton mapping, environment variables, and UI constraints for the AdhocX Fleet Portal (apps/fleet).
-last_reviewed: "2026-11-27"
+last_reviewed: "2026-12-01"
 ---
 
 # Frontend route inventory
@@ -35,6 +35,7 @@ Explicitly **excluded** from sidebar navigation: standalone `Trips`, `Vehicles`,
 | `/shifts` | `apps/fleet/src/app/shifts/page.tsx` | Feature-flagged shift management | `TablePageSkeleton` | Shift list, create shift with overlap conflict warning (`NEXT_PUBLIC_ENABLE_FLEET_SHIFTS=true`) |
 | `/support` | `apps/fleet/src/app/support/page.tsx` | Fleet support tickets | `TablePageSkeleton` | Create ticket modal with presigned/multipart attachments, `TicketDetailDrawer` (`DrawerSkeleton`), thread & reopen confirmation |
 | `/notifications` | `apps/fleet/src/app/notifications/page.tsx` | Fleet account & driver alerts | `TablePageSkeleton` | Read/unread filter, mark all read, deep links to related entities, sidebar/header unread counter badge |
+| `/account` | `apps/fleet/src/app/account/page.tsx` | Fleet profile & update request | `DashboardSkeleton` | View Fleet admin profile details and submit profile update requests via `SideDrawer` |
 
 ## 3. Environment Variables (`apps/fleet/.env.example`)
 

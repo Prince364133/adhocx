@@ -651,6 +651,69 @@ describe('reschedule -> removal + insertion into the new shift', () => {
     assertPlanValid();
   });
 
+  it('persists the employee-supplied reason on the request and in the audit trail', async () => {
+    const r = seedEmployee(...north(10), '08:00');
+    const old = seedRoute('08:00', [r, seedEmployee(...north(9), '08:00')]);
+    seedRoute('09:00', [seedEmployee(...north(10.5), '09:00')]);
+
+    const res = await exec.handleRescheduleOrCancel(
+      r.id,
+      {
+        employeeId: r.employeeId,
+        action: 'RESCHEDULE',
+        newShiftTime: '09:00',
+        reason: '  Doctor appointment  ',
+      },
+      { now: EARLY },
+    );
+
+    expect(res.status).toBe('PLANNED');
+    expect(request(r.id).modificationReason).toBe('Doctor appointment');
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'CORPORATE_REQUEST_RESCHEDULED_REPLANNED',
+        entityId: r.id,
+        metadata: expect.objectContaining({ reason: 'Doctor appointment' }),
+      }),
+    );
+    assertPlanValid();
+    expect(route(old.id)).toBeDefined();
+  });
+
+  it('clears the stored reason when a later modification supplies none', async () => {
+    const r = seedEmployee(...north(10), '08:00');
+    seedRoute('08:00', [r, seedEmployee(...north(9), '08:00')]);
+    seedRoute('09:00', [seedEmployee(...north(10.5), '09:00')]);
+    seedRoute('10:00', [seedEmployee(...north(10.2), '10:00')]);
+
+    await exec.handleRescheduleOrCancel(
+      r.id,
+      {
+        employeeId: r.employeeId,
+        action: 'RESCHEDULE',
+        newShiftTime: '09:00',
+        reason: 'Doctor appointment',
+      },
+      { now: EARLY },
+    );
+    expect(request(r.id).modificationReason).toBe('Doctor appointment');
+
+    await exec.handleRescheduleOrCancel(
+      r.id,
+      {
+        employeeId: r.employeeId,
+        action: 'RESCHEDULE',
+        newShiftTime: '10:00',
+      },
+      { now: EARLY },
+    );
+
+    expect(request(r.id).status).toBe('PLANNED');
+    expect(request(r.id).shiftTime).toBe('10:00');
+    expect(request(r.id).modificationReason).toBeNull();
+    assertPlanValid();
+  });
+
   it('when every 9:00 route is full, a new SEDAN route is created', async () => {
     const r = seedEmployee(...north(10), '08:00');
     seedRoute('08:00', [r, seedEmployee(...north(9), '08:00')]);

@@ -96,6 +96,9 @@ import { CorporateRiderController } from './rider/corporate-rider.controller';
 import { CorporateManagerRequestsService } from './tenants/corporate-manager-requests.service';
 import { CorporateManagerRequestsController } from './tenants/corporate-manager-requests.controller';
 import { CorporateNoShowReactivationController } from './rider/corporate-no-show-reactivation.controller';
+import { CorporateAddressRequestService } from './address-requests/corporate-address-request.service';
+import { CorporateEmergencyContactService } from './emergency-contacts/corporate-emergency-contact.service';
+import { CorporateNoShowService } from './no-shows/corporate-no-show.service';
 
 /**
  * Corporate ETS Domain (Bounded Context: Corporate Managed Commute Transportation)
@@ -160,6 +163,9 @@ import { CorporateNoShowReactivationController } from './rider/corporate-no-show
     RosterLifecycleService,
     CorporateShiftTemplateService,
     CorporateAutoPlannerService,
+    CorporateAddressRequestService,
+    CorporateEmergencyContactService,
+    CorporateNoShowService,
   ],
   controllers: [
     CorporateTenantController,

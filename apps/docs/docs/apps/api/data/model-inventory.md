@@ -2,7 +2,7 @@
 title: Prisma Model Inventory
 description: Source-derived inventory of Prisma models by domain.
 status: inventory
-last_reviewed: "2026-11-23"
+last_reviewed: "2026-12-01"
 ---
 
 # Prisma Model Inventory
@@ -96,6 +96,9 @@ their declared values.
 | `CorporateTenantPolicy` | Versioned policy |
 | `CorporateShiftTemplate` | Recurring shift |
 | `CorporateHoliday` | Tenant/office holiday |
+| `CorporateManagerRequest` | Manager-scoped ID unblock, address change, and manual trip requests |
+| `CorporateAddressRequest` | Employee address change proposal and manager approval record |
+| `CorporateNoShowReactivationRequest` | Monthly / threshold no-show reactivation request and baseline decision |
 
 ## Corporate Operations and Finance
 
@@ -127,6 +130,8 @@ their declared values.
 | `CorporateSupportTicketComment` | Public/internal comment |
 | `CorporateSupportTicketActivity` | Ticket audit activity |
 | `CorporateTicketMessage` | Shared support message |
+| `CorporateEmployeeEmergencyContact` | Employee personal emergency contact |
+| `CorporateSafetyContact` | Organization-level safety and helpline contact |
 
 ## Fleet Management and Portal
 
@@ -152,7 +157,7 @@ their declared values.
 
 ## Count Reconciliation
 
-All 86 model declarations in `apps/api/prisma/schema.prisma` (including the 11 Fleet models above) are represented
+All 91 model declarations in `apps/api/prisma/schema.prisma` (including the 11 Fleet models above) are represented
 in this inventory. The model-level field and relation details are documented in bounded-context pages and
 [Fleet database schema](../../fleet/database-schema.md). Deployment state, current row data
 and migrations applied to a live database were not introspected; see the

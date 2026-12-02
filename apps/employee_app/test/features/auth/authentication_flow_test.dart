@@ -1,6 +1,8 @@
+import 'package:adhocx_employee/features/auth/login/forgot_password_screen.dart';
 import 'package:adhocx_employee/features/auth/login/mobile_number_screen.dart';
 import 'package:adhocx_employee/features/auth/login/otp_verification_screen.dart';
-import 'package:adhocx_employee/features/auth/login/reset_password_screen.dart';
+import 'package:adhocx_employee/features/auth/login/recovery_otp_screen.dart';
+import 'package:adhocx_employee/features/auth/login/set_new_password_screen.dart';
 import 'package:adhocx_employee/features/profile_settings/profile/change_password_screen.dart';
 import 'package:adhocx_employee/models/auth_state.dart';
 import 'package:adhocx_employee/models/employee_user.dart';
@@ -35,12 +37,17 @@ class _FakeEmployeeAuthRepository
     createdAt: DateTime.utc(2026, 1, 1),
   );
 
+  bool _isKnownPhone(String value) {
+    final compact = value.replaceAll(RegExp(r'\s+'), '');
+    return compact == '+919876543210' || compact == '9876543210';
+  }
+
   @override
   Future<EmployeeUser> loginWithPassword({
     required String identifier,
     required String password,
   }) async {
-    if (identifier != phone) {
+    if (!_isKnownPhone(identifier)) {
       throw const InvalidCredentialsException('No account found.');
     }
     if (password != this.password) {
@@ -54,7 +61,7 @@ class _FakeEmployeeAuthRepository
 
   @override
   Future<void> sendOtp(String mobileNumber) async {
-    if (mobileNumber != phone) throw Exception('No account found.');
+    if (!_isKnownPhone(mobileNumber)) throw Exception('No account found.');
     otpRequested = true;
     otpExpired = false;
     otpRequests++;
@@ -74,6 +81,10 @@ class _FakeEmployeeAuthRepository
   }
 
   @override
+  Future<void> requestPasswordResetOtp(String mobileNumber) =>
+      sendOtp(mobileNumber);
+
+  @override
   Future<void> verifyPasswordResetOtp({
     required String mobileNumber,
     required String otp,
@@ -90,7 +101,7 @@ class _FakeEmployeeAuthRepository
     required String otp,
     required String newPassword,
   }) async {
-    if (identifier != phone || otp != _FakeEmployeeAuthRepository.otp) {
+    if (!_isKnownPhone(identifier) || otp != _FakeEmployeeAuthRepository.otp) {
       throw const InvalidOtpException();
     }
     password = newPassword;
@@ -141,13 +152,21 @@ GoRouter _router() => GoRouter(
           ),
         ),
         GoRoute(
+          path: AppRoutes.forgotPassword,
+          builder: (_, __) => const ForgotPasswordScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.recoveryOtp,
+          builder: (_, __) => const RecoveryOtpScreen(),
+        ),
+        GoRoute(
           path: AppRoutes.resetPassword,
           builder: (_, state) {
             final extra = state.extra is Map
                 ? state.extra! as Map
                 : const <String, dynamic>{};
-            return ResetPasswordScreen(
-              phoneNumber: extra['phone']?.toString() ?? '',
+            return SetNewPasswordScreen(
+              identifier: extra['identifier']?.toString() ?? '',
               otp: extra['otp']?.toString() ?? '',
             );
           },
@@ -207,6 +226,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, '9876543210');
     await tester.enterText(find.byType(TextField).last, 'valid-password');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -223,6 +243,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, '9876543210');
     await tester.enterText(find.byType(TextField).last, 'wrong-password');
+    await tester.pump();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
     await tester.pump();
 
@@ -274,14 +295,26 @@ void main() {
     addTearDown(app.provider.dispose);
     addTearDown(app.router.dispose);
 
-    await tester.enterText(find.byType(TextField).first, '9876543210');
-    await tester.tap(find.text('Forgot Password?'));
+    await tester.tap(find.text('Forgot password?'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Verify Your Phone Number'), findsOneWidget);
+    expect(find.byType(ForgotPasswordScreen), findsOneWidget);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(ForgotPasswordScreen),
+        matching: find.byType(TextField),
+      ),
+      '9876543210',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Send Verification Code'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(RecoveryOtpScreen), findsOneWidget);
 
     final otpField = find.descendant(
-      of: find.byType(OtpVerificationScreen),
+      of: find.byType(RecoveryOtpScreen),
       matching: find.byType(TextField),
     );
     await tester.enterText(otpField, '000000');
@@ -293,10 +326,10 @@ void main() {
     await tester.enterText(otpField, '123456');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Choose a new password'), findsOneWidget);
+    expect(find.byType(SetNewPasswordScreen), findsOneWidget);
 
     final resetFields = find.descendant(
-      of: find.byType(ResetPasswordScreen),
+      of: find.byType(SetNewPasswordScreen),
       matching: find.byType(TextField),
     );
     await tester.enterText(resetFields.at(0), 'new-password');

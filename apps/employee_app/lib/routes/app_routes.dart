@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 import '../features/trips/summary/driver_rating_trip.dart';
-import '../state/auth_route_refresh_notifier.dart';
 import '../state/employee_auth_provider.dart';
 
 // Unified Feature-Sliced Screen Architecture
@@ -17,7 +15,9 @@ class AppRoutes {
   static const String loginOptions = '/login-options';
   static const String mobileNumber = '/mobile-number';
   static const String otpVerify = '/otp-verify';
-  static const String resetPassword = '/reset-password';
+  static const String forgotPassword = '/forgot-password';
+  static const String recoveryOtp = '/forgot-password/otp';
+  static const String resetPassword = '/forgot-password/new-password';
   static const String companySso = '/company-sso';
   static const String employeeVerified = '/employee-verified';
   static const String temporaryPasswordSetup = '/temporary-password-setup';
@@ -169,441 +169,508 @@ class AppRoutes {
   static const String selectLanguage = settingsLanguage;
   static const String privacyData = settingsPrivacy;
 
-  static final GoRouter router = GoRouter(
-    initialLocation: splash,
-    refreshListenable: AuthRouteRefreshNotifier.instance,
-    redirect: (context, state) {
-      final authProvider = context.read<EmployeeAuthProvider>();
-      final mustChangePassword =
-          authProvider.currentUser?.mustChangePassword == true;
-      if (mustChangePassword &&
-          state.matchedLocation != temporaryPasswordSetup) {
+  // ─── Authentication route protection ────────────────────────────────
+  //
+  // Public routes are reachable without a session. Everything else is
+  // employee-specific and requires EmployeeAuthProvider.isAuthenticated.
+  static const Set<String> _publicPaths = {
+    splash,
+    welcome,
+    loginOptions,
+    mobileNumber,
+    otpVerify,
+    forgotPassword,
+    recoveryOtp,
+    resetPassword,
+    companySso,
+    invalidOtp,
+    transportUnavailable,
+  };
+
+  /// Landing route for authenticated users bounced off pre-auth screens.
+  /// Matches the destination SplashScreen uses after a successful session
+  /// check so post-login navigation stays consistent.
+  static const String postAuthHome = homeUpcomingPickup;
+
+  static String? _authRedirect(
+    EmployeeAuthProvider auth,
+    GoRouterState state,
+  ) {
+    final location = state.matchedLocation;
+
+    // Splash manages its own navigation (minimum brand delay + session
+    // check), so it must never be redirected away from or into a loop.
+    if (location == splash) return null;
+
+    // While the initial session check is pending, funnel every deep link
+    // through splash so protected screens never flash for signed-out users.
+    if (!auth.sessionChecked) return splash;
+
+    final isPublic = _publicPaths.contains(location);
+
+    if (auth.isAuthenticated) {
+      if (auth.currentUser?.mustChangePassword == true &&
+          location != temporaryPasswordSetup) {
         return temporaryPasswordSetup;
       }
-      if (!mustChangePassword &&
-          state.matchedLocation == temporaryPasswordSetup) {
-        return authProvider.isAuthenticated ? employeeVerified : mobileNumber;
+      if (auth.currentUser?.mustChangePassword != true &&
+          location == temporaryPasswordSetup) {
+        return postAuthHome;
       }
-      return null;
-    },
-    routes: [
-      // Batch 01
-      GoRoute(path: splash, builder: (context, state) => const SplashScreen()),
-      GoRoute(
-          path: welcome, builder: (context, state) => const WelcomeScreen()),
-      GoRoute(path: loginOptions, redirect: (context, state) => mobileNumber),
-      GoRoute(
-          path: mobileNumber,
-          builder: (context, state) => const MobileNumberScreen()),
-      GoRoute(
-          path: otpVerify,
-          builder: (context, state) => OtpVerificationScreen(
-                isPasswordReset: state.extra == true,
-              )),
-      GoRoute(
-        path: resetPassword,
-        builder: (context, state) {
-          final extra = state.extra;
-          final data = extra is Map ? extra : const <String, dynamic>{};
-          return ResetPasswordScreen(
-            phoneNumber: data['phone']?.toString() ?? '',
-            otp: data['otp']?.toString() ?? '',
-          );
-        },
-      ),
-      GoRoute(path: companySso, redirect: (context, state) => mobileNumber),
-      GoRoute(
-          path: employeeVerified,
-          builder: (context, state) => const EmployeeVerificationScreen()),
-      GoRoute(
-          path: temporaryPasswordSetup,
-          builder: (context, state) => const TemporaryPasswordScreen()),
-      GoRoute(
-          path: permissionLocation,
-          builder: (context, state) => const LocationPermissionScreen()),
-      GoRoute(
-          path: permissionNotification,
-          builder: (context, state) => const NotificationPermissionScreen()),
-      GoRoute(
-          path: onboardingSchedule,
-          builder: (context, state) => const OnboardingScheduleScreen()),
-      GoRoute(
-          path: onboardingTracking,
-          builder: (context, state) => const OnboardingTrackingScreen()),
-      GoRoute(
-          path: onboardingSafety,
-          builder: (context, state) => const OnboardingSafetyScreen()),
-      GoRoute(
-          path: onboardingComplete,
-          builder: (context, state) => const OnboardingCompleteScreen()),
-      GoRoute(
-          path: invalidOtp,
-          builder: (context, state) => const InvalidOtpScreen()),
-      GoRoute(
-          path: transportUnavailable,
-          builder: (context, state) => const TransportUnavailableScreen()),
-      GoRoute(
-          path: home,
-          builder: (context, state) => const HomeScreenPlaceholder()),
+      // The OTP screen performs its own navigation to the verification step
+      // once verifyOtp resolves; redirecting here would race that transition
+      // and repeatedly pull the user back through splash-adjacent routes.
+      if (location == otpVerify) return null;
+      return isPublic ? postAuthHome : null;
+    }
 
-      // Batch 02
-      GoRoute(
-          path: homeUpcomingPickup,
-          builder: (context, state) => const HomeUpcomingPickupScreen()),
-      GoRoute(
-          path: homeUpcomingDrop,
-          builder: (context, state) => const HomeUpcomingDropScreen()),
-      GoRoute(
-          path: homeNoTrips,
-          builder: (context, state) => const HomeNoUpcomingTripScreen()),
-      GoRoute(
-          path: tripPlanning,
-          builder: (context, state) => const TripPlanningScreen()),
-      GoRoute(
-          path: tripAssigned,
-          builder: (context, state) => const TripAssignedScreen()),
-      GoRoute(
-          path: tripApproaching,
-          builder: (context, state) => const TripApproachingScreen()),
-      GoRoute(
-          path: tripArrived,
-          builder: (context, state) => const TripArrivedScreen()),
-      GoRoute(
-          path: tripBoarded,
-          builder: (context, state) => const TripBoardedScreen()),
-      GoRoute(
-          path: tripInProgress,
-          builder: (context, state) => const TripInProgressScreen()),
-      GoRoute(
-          path: tripCompleted,
-          builder: (context, state) {
-            final extra = state.extra;
-            return TripCompletedScreen(
-              tripData: extra is Map ? Map<String, dynamic>.from(extra) : null,
-            );
-          }),
-      GoRoute(
-          path: tripCancelled,
-          builder: (context, state) => const TripCancelledScreen()),
-      GoRoute(
-          path: tripUnserved,
-          builder: (context, state) => const TripUnservedScreen()),
-      GoRoute(
-          path: tripDetails,
-          builder: (context, state) => const TripDetailsCompletedScreen()),
-      GoRoute(
-          path: tripDriverVehicle,
-          builder: (context, state) => const DriverVehicleDetailsScreen()),
+    return isPublic ? null : welcome;
+  }
 
-      // Batch 03
-      GoRoute(
-          path: scheduleToday,
-          builder: (context, state) => const ScheduleTodayOverviewScreen()),
-      GoRoute(
-          path: scheduleDaily,
-          builder: (context, state) => const ScheduleDailyScreen()),
-      GoRoute(
-          path: scheduleWeekly,
-          builder: (context, state) => const ScheduleWeeklyScreen()),
-      GoRoute(
-          path: scheduleMonthly,
-          builder: (context, state) => const ScheduleMonthlyScreen()),
-      GoRoute(
-          path: shiftDetailsLogin,
-          builder: (context, state) => const ShiftDetailsLoginScreen()),
-      GoRoute(
-          path: shiftDetailsOvernight,
-          builder: (context, state) => const ShiftDetailsOvernightScreen()),
-      GoRoute(
-          path: scheduleNoTrips,
-          builder: (context, state) => const ScheduleNoTripsScreen()),
-      GoRoute(
-          path: requestChangeOptions,
-          builder: (context, state) => const RequestChangeOptionsScreen()),
-      GoRoute(
-          path: changeDetails,
-          builder: (context, state) => const ChangeRequestDetailsScreen()),
-      GoRoute(
-          path: changeSubmitted,
-          builder: (context, state) {
-            final extra = state.extra;
-            return ChangeRequestSubmittedScreen(
-              request: extra is Map<String, dynamic> ? extra : null,
-            );
-          }),
-      GoRoute(
-          path: requestPending,
-          builder: (context, state) {
-            final extra = state.extra;
-            return RequestStatusPendingScreen(
-              request: extra is Map<String, dynamic> ? extra : null,
-            );
-          }),
-      GoRoute(
-          path: requestApproved,
-          builder: (context, state) => const RequestStatusApprovedScreen()),
-      GoRoute(
-          path: requestRejected,
-          builder: (context, state) => const RequestStatusRejectedScreen()),
-      GoRoute(
-          path: cancelTrip,
-          builder: (context, state) => const CancelTripRequestScreen()),
+  /// Builds the application router bound to the live auth provider. The
+  /// provider acts as `refreshListenable`, so every authentication state
+  /// change (login, logout, session expiry) re-evaluates the current route.
+  static GoRouter createRouter(
+    EmployeeAuthProvider authProvider, {
+    String? initialLocation,
+  }) {
+    return GoRouter(
+      initialLocation: initialLocation ?? splash,
+      refreshListenable: authProvider,
+      redirect: (context, state) => _authRedirect(authProvider, state),
+      routes: [
+        // Batch 01
+        GoRoute(
+            path: splash, builder: (context, state) => const SplashScreen()),
+        GoRoute(
+            path: welcome, builder: (context, state) => const WelcomeScreen()),
+        GoRoute(path: loginOptions, redirect: (context, state) => mobileNumber),
+        GoRoute(
+            path: mobileNumber,
+            builder: (context, state) => const MobileNumberScreen()),
+        GoRoute(
+            path: otpVerify,
+            builder: (context, state) => OtpVerificationScreen(
+                  isPasswordReset: state.extra == true,
+                )),
+        GoRoute(
+            path: forgotPassword,
+            builder: (context, state) => const ForgotPasswordScreen()),
+        GoRoute(
+            path: recoveryOtp,
+            builder: (context, state) => const RecoveryOtpScreen()),
+        GoRoute(
+            path: resetPassword,
+            builder: (context, state) {
+              final extra = state.extra;
+              if (extra is Map) {
+                final identifier =
+                    (extra['identifier'] ?? extra['phone'])?.toString() ?? '';
+                final otp = extra['otp']?.toString() ?? '';
+                if (identifier.isNotEmpty && otp.length == 6) {
+                  return SetNewPasswordScreen(
+                      identifier: identifier, otp: otp);
+                }
+              }
+              return const ForgotPasswordScreen();
+            }),
+        GoRoute(path: companySso, redirect: (context, state) => mobileNumber),
+        GoRoute(
+            path: employeeVerified,
+            builder: (context, state) => const EmployeeVerificationScreen()),
+        GoRoute(
+            path: temporaryPasswordSetup,
+            builder: (context, state) => const TemporaryPasswordScreen()),
+        GoRoute(
+            path: permissionLocation,
+            builder: (context, state) => const LocationPermissionScreen()),
+        GoRoute(
+            path: permissionNotification,
+            builder: (context, state) => const NotificationPermissionScreen()),
+        GoRoute(
+            path: onboardingSchedule,
+            builder: (context, state) => const OnboardingScheduleScreen()),
+        GoRoute(
+            path: onboardingTracking,
+            builder: (context, state) => const OnboardingTrackingScreen()),
+        GoRoute(
+            path: onboardingSafety,
+            builder: (context, state) => const OnboardingSafetyScreen()),
+        GoRoute(
+            path: onboardingComplete,
+            builder: (context, state) => const OnboardingCompleteScreen()),
+        GoRoute(
+            path: invalidOtp,
+            builder: (context, state) => const InvalidOtpScreen()),
+        GoRoute(
+            path: transportUnavailable,
+            builder: (context, state) => const TransportUnavailableScreen()),
+        GoRoute(
+            path: home,
+            builder: (context, state) => const HomeScreenPlaceholder()),
 
-      // Batch 04
-      GoRoute(
-          path: assignmentNotification,
-          builder: (context, state) => const AssignmentNotificationScreen()),
-      GoRoute(
-          path: cabAssignedOverview,
-          builder: (context, state) => const CabAssignedOverviewScreen()),
-      GoRoute(
-          path: driverDetails,
-          builder: (context, state) => const DriverDetailsScreen()),
-      GoRoute(
-          path: vehicleDetails,
-          builder: (context, state) => const VehicleDetailsScreen()),
-      GoRoute(
-          path: pickupSequence,
-          builder: (context, state) => const PickupSequenceScreen()),
-      GoRoute(
-          path: cabReassigned,
-          builder: (context, state) => const CabReassignedScreen()),
-      GoRoute(
-          path: assignmentDelayed,
-          builder: (context, state) => const AssignmentDelayedScreen()),
-      GoRoute(
-          path: driverReplaced,
-          builder: (context, state) => const DriverReplacedScreen()),
-      GoRoute(
-          path: driverDelay,
-          builder: (context, state) => const DriverDelayScreen()),
-      GoRoute(
-          path: vehicleIssue,
-          builder: (context, state) => const VehicleIssueScreen()),
-      GoRoute(
-        path: contactDriverSheet,
-        pageBuilder: (context, state) => CustomTransitionPage<void>(
-          key: state.pageKey,
-          opaque: false,
-          barrierColor: Colors.transparent,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-              child,
-          child: const ContactDriverSheetScreen(),
+        // Batch 02
+        GoRoute(
+            path: homeUpcomingPickup,
+            builder: (context, state) => const HomeUpcomingPickupScreen()),
+        GoRoute(
+            path: homeUpcomingDrop,
+            builder: (context, state) => const HomeUpcomingDropScreen()),
+        GoRoute(
+            path: homeNoTrips,
+            builder: (context, state) => const HomeNoUpcomingTripScreen()),
+        GoRoute(
+            path: tripPlanning,
+            builder: (context, state) => const TripPlanningScreen()),
+        GoRoute(
+            path: tripAssigned,
+            builder: (context, state) => const TripAssignedScreen()),
+        GoRoute(
+            path: tripApproaching,
+            builder: (context, state) => const TripApproachingScreen()),
+        GoRoute(
+            path: tripArrived,
+            builder: (context, state) => const TripArrivedScreen()),
+        GoRoute(
+            path: tripBoarded,
+            builder: (context, state) => const TripBoardedScreen()),
+        GoRoute(
+            path: tripInProgress,
+            builder: (context, state) => const TripInProgressScreen()),
+        GoRoute(
+            path: tripCompleted,
+            builder: (context, state) {
+              final extra = state.extra;
+              return TripCompletedScreen(
+                tripData:
+                    extra is Map ? Map<String, dynamic>.from(extra) : null,
+              );
+            }),
+        GoRoute(
+            path: tripCancelled,
+            builder: (context, state) => const TripCancelledScreen()),
+        GoRoute(
+            path: tripUnserved,
+            builder: (context, state) => const TripUnservedScreen()),
+        GoRoute(
+            path: tripDetails,
+            builder: (context, state) => const TripDetailsCompletedScreen()),
+        GoRoute(
+            path: tripDriverVehicle,
+            builder: (context, state) => const DriverVehicleDetailsScreen()),
+
+        // Batch 03
+        GoRoute(
+            path: scheduleToday,
+            builder: (context, state) => const ScheduleTodayOverviewScreen()),
+        GoRoute(
+            path: scheduleDaily,
+            builder: (context, state) => const ScheduleDailyScreen()),
+        GoRoute(
+            path: scheduleWeekly,
+            builder: (context, state) => const ScheduleWeeklyScreen()),
+        GoRoute(
+            path: scheduleMonthly,
+            builder: (context, state) => const ScheduleMonthlyScreen()),
+        GoRoute(
+            path: shiftDetailsLogin,
+            builder: (context, state) => const ShiftDetailsLoginScreen()),
+        GoRoute(
+            path: shiftDetailsOvernight,
+            builder: (context, state) => const ShiftDetailsOvernightScreen()),
+        GoRoute(
+            path: scheduleNoTrips,
+            builder: (context, state) => const ScheduleNoTripsScreen()),
+        GoRoute(
+            path: requestChangeOptions,
+            builder: (context, state) => const RequestChangeOptionsScreen()),
+        GoRoute(
+            path: changeDetails,
+            builder: (context, state) => const ChangeRequestDetailsScreen()),
+        GoRoute(
+            path: changeSubmitted,
+            builder: (context, state) {
+              final extra = state.extra;
+              return ChangeRequestSubmittedScreen(
+                request: extra is Map<String, dynamic> ? extra : null,
+              );
+            }),
+        GoRoute(
+            path: requestPending,
+            builder: (context, state) {
+              final extra = state.extra;
+              return RequestStatusPendingScreen(
+                request: extra is Map<String, dynamic> ? extra : null,
+              );
+            }),
+        GoRoute(
+            path: requestApproved,
+            builder: (context, state) => const RequestStatusApprovedScreen()),
+        GoRoute(
+            path: requestRejected,
+            builder: (context, state) => const RequestStatusRejectedScreen()),
+        GoRoute(
+            path: cancelTrip,
+            builder: (context, state) => const CancelTripRequestScreen()),
+
+        // Batch 04
+        GoRoute(
+            path: assignmentNotification,
+            builder: (context, state) => const AssignmentNotificationScreen()),
+        GoRoute(
+            path: cabAssignedOverview,
+            builder: (context, state) => const CabAssignedOverviewScreen()),
+        GoRoute(
+            path: driverDetails,
+            builder: (context, state) => const DriverDetailsScreen()),
+        GoRoute(
+            path: vehicleDetails,
+            builder: (context, state) => const VehicleDetailsScreen()),
+        GoRoute(
+            path: pickupSequence,
+            builder: (context, state) => const PickupSequenceScreen()),
+        GoRoute(
+            path: cabReassigned,
+            builder: (context, state) => const CabReassignedScreen()),
+        GoRoute(
+            path: assignmentDelayed,
+            builder: (context, state) => const AssignmentDelayedScreen()),
+        GoRoute(
+            path: driverReplaced,
+            builder: (context, state) => const DriverReplacedScreen()),
+        GoRoute(
+            path: driverDelay,
+            builder: (context, state) => const DriverDelayScreen()),
+        GoRoute(
+            path: vehicleIssue,
+            builder: (context, state) => const VehicleIssueScreen()),
+        GoRoute(
+          path: contactDriverSheet,
+          pageBuilder: (context, state) => CustomTransitionPage<void>(
+            key: state.pageKey,
+            opaque: false,
+            barrierColor: Colors.transparent,
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) => child,
+            child: const ContactDriverSheetScreen(),
+          ),
         ),
-      ),
-      GoRoute(
-          path: assignmentHistory,
-          builder: (context, state) => const AssignmentHistoryScreen()),
-      GoRoute(
-          path: noCabAvailable,
-          builder: (context, state) => const NoCabAvailableScreen()),
+        GoRoute(
+            path: assignmentHistory,
+            builder: (context, state) => const AssignmentHistoryScreen()),
+        GoRoute(
+            path: noCabAvailable,
+            builder: (context, state) => const NoCabAvailableScreen()),
 
-      // Batch 05
-      GoRoute(
-          path: liveTrackingOverview,
-          builder: (context, state) => const LiveTrackingOverviewScreen()),
-      GoRoute(
-          path: tripLiveMapFull,
-          builder: (context, state) => const TripLiveMapFullScreen()),
-      GoRoute(
-          path: pickupPointDetails,
-          builder: (context, state) => const PickupPointDetailsScreen()),
-      GoRoute(
-          path: pickupPointSelection,
-          builder: (context, state) => const PickupPointSelectionScreen()),
-      GoRoute(
-          path: walkingDirections,
-          builder: (context, state) => const WalkingDirectionsScreen()),
-      GoRoute(
-          path: cabApproaching,
-          builder: (context, state) => const CabApproachingScreen()),
-      GoRoute(
-          path: cabArrived,
-          builder: (context, state) => const CabArrivedScreen()),
-      GoRoute(
-          path: tripProgressOnTrip,
-          builder: (context, state) => const TripProgressOnTripScreen()),
-      GoRoute(
-          path: routeAndStops,
-          builder: (context, state) => const RouteAndStopsScreen()),
-      GoRoute(
-          path: gpsUnavailable,
-          builder: (context, state) => const GpsUnavailableScreen()),
-      GoRoute(
-          path: staleLocation,
-          builder: (context, state) => const StaleLocationScreen()),
-      GoRoute(
-          path: poorNetwork,
-          builder: (context, state) => const PoorNetworkScreen()),
-      GoRoute(
-          path: reconnecting,
-          builder: (context, state) => const ReconnectingScreen()),
+        // Batch 05
+        GoRoute(
+            path: liveTrackingOverview,
+            builder: (context, state) => const LiveTrackingOverviewScreen()),
+        GoRoute(
+            path: tripLiveMapFull,
+            builder: (context, state) => const TripLiveMapFullScreen()),
+        GoRoute(
+            path: pickupPointDetails,
+            builder: (context, state) => const PickupPointDetailsScreen()),
+        GoRoute(
+            path: pickupPointSelection,
+            builder: (context, state) => const PickupPointSelectionScreen()),
+        GoRoute(
+            path: walkingDirections,
+            builder: (context, state) => const WalkingDirectionsScreen()),
+        GoRoute(
+            path: cabApproaching,
+            builder: (context, state) => const CabApproachingScreen()),
+        GoRoute(
+            path: cabArrived,
+            builder: (context, state) => const CabArrivedScreen()),
+        GoRoute(
+            path: tripProgressOnTrip,
+            builder: (context, state) => const TripProgressOnTripScreen()),
+        GoRoute(
+            path: routeAndStops,
+            builder: (context, state) => const RouteAndStopsScreen()),
+        GoRoute(
+            path: gpsUnavailable,
+            builder: (context, state) => const GpsUnavailableScreen()),
+        GoRoute(
+            path: staleLocation,
+            builder: (context, state) => const StaleLocationScreen()),
+        GoRoute(
+            path: poorNetwork,
+            builder: (context, state) => const PoorNetworkScreen()),
+        GoRoute(
+            path: reconnecting,
+            builder: (context, state) => const ReconnectingScreen()),
 
-      // Batch 06
-      GoRoute(
-          path: boardingVerifyOptions,
-          builder: (context, state) => const BoardingVerifyOptionsScreen()),
-      GoRoute(
-          path: boardingOtpInput,
-          builder: (context, state) => const BoardingOtpInputScreen()),
-      GoRoute(
-          path: scanBoardingQr,
-          builder: (context, state) => const ScanBoardingQrScreen()),
-      GoRoute(
-          path: verifyingBoarding,
-          builder: (context, state) => const VerifyingBoardingScreen()),
-      GoRoute(
-          path: boardingSuccessful,
-          builder: (context, state) => const BoardingSuccessfulScreen()),
-      GoRoute(
-          path: wrongOtp, builder: (context, state) => const WrongOtpScreen()),
-      GoRoute(
-          path: boardingIssue,
-          builder: (context, state) => const BoardingIssueScreen()),
-      GoRoute(
-          path: tripInProgressEnRoute,
-          builder: (context, state) => const TripInProgressEnRouteScreen()),
-      GoRoute(
-          path: dropReached,
-          builder: (context, state) {
-            final extra = state.extra;
-            return DropReachedScreen(
-              tripData: extra is Map ? Map<String, dynamic>.from(extra) : null,
-            );
-          }),
-      GoRoute(
-          path: tripCompletedSummary,
-          builder: (context, state) {
-            final extra = state.extra;
-            return TripCompletedSummaryScreen(
-              tripData: extra is Map ? Map<String, dynamic>.from(extra) : null,
-            );
-          }),
-      GoRoute(
-          path: safeReachConfirmation,
-          builder: (context, state) => const SafeReachConfirmationScreen()),
-      GoRoute(
-          path: postTripFeedback,
-          builder: (context, state) => const PostTripFeedbackScreen()),
+        // Batch 06
+        GoRoute(
+            path: boardingVerifyOptions,
+            builder: (context, state) => const BoardingVerifyOptionsScreen()),
+        GoRoute(
+            path: boardingOtpInput,
+            builder: (context, state) => const BoardingOtpInputScreen()),
+        GoRoute(
+            path: scanBoardingQr,
+            builder: (context, state) => const ScanBoardingQrScreen()),
+        GoRoute(
+            path: verifyingBoarding,
+            builder: (context, state) => const VerifyingBoardingScreen()),
+        GoRoute(
+            path: boardingSuccessful,
+            builder: (context, state) => const BoardingSuccessfulScreen()),
+        GoRoute(
+            path: wrongOtp,
+            builder: (context, state) => const WrongOtpScreen()),
+        GoRoute(
+            path: boardingIssue,
+            builder: (context, state) => const BoardingIssueScreen()),
+        GoRoute(
+            path: tripInProgressEnRoute,
+            builder: (context, state) => const TripInProgressEnRouteScreen()),
+        GoRoute(
+            path: dropReached,
+            builder: (context, state) {
+              final extra = state.extra;
+              return DropReachedScreen(
+                tripData:
+                    extra is Map ? Map<String, dynamic>.from(extra) : null,
+              );
+            }),
+        GoRoute(
+            path: tripCompletedSummary,
+            builder: (context, state) {
+              final extra = state.extra;
+              return TripCompletedSummaryScreen(
+                tripData:
+                    extra is Map ? Map<String, dynamic>.from(extra) : null,
+              );
+            }),
+        GoRoute(
+            path: safeReachConfirmation,
+            builder: (context, state) => const SafeReachConfirmationScreen()),
+        GoRoute(
+            path: postTripFeedback,
+            builder: (context, state) => const PostTripFeedbackScreen()),
 
-      // Batch 07
-      GoRoute(
-          path: safetyOverview,
-          builder: (context, state) => const SafetyCenterOverviewScreen()),
-      GoRoute(
-          path: safetySos,
-          builder: (context, state) => const SosActivateScreen()),
-      GoRoute(
-          path: safetySosConfirmed,
-          builder: (context, state) => const SosAlertConfirmedScreen()),
-      GoRoute(
-          path: safetyTeamCall,
-          builder: (context, state) => const SafetyTeamCallScreen()),
-      GoRoute(
-          path: safetyReportIncident,
-          builder: (context, state) => const ReportIncidentScreen()),
-      GoRoute(
-          path: safetyRaiseComplaint,
-          builder: (context, state) => const RaiseComplaintScreen()),
-      GoRoute(
-          path: safetyLostProperty,
-          builder: (context, state) => const LostPropertyScreen()),
-      GoRoute(
-          path: safetyMyRequests,
-          builder: (context, state) => const MyRequestsTicketsScreen()),
-      GoRoute(
-          path: safetyRequestDetails,
-          builder: (context, state) => const RequestDetailsTrackingScreen()),
-      GoRoute(
-          path: safetyRequestResolved,
-          builder: (context, state) => const RequestResolvedScreen()),
-      GoRoute(
-          path: safetyEmergencyContacts,
-          builder: (context, state) => const EmergencyContactsScreen()),
-      GoRoute(
-          path: safetyTips,
-          builder: (context, state) => const SafetyTipsGuidelinesScreen()),
-      GoRoute(
-          path: safetyLiveChat,
-          builder: (context, state) => const LiveSupportChatScreen()),
+        // Batch 07
+        GoRoute(
+            path: safetyOverview,
+            builder: (context, state) => const SafetyCenterOverviewScreen()),
+        GoRoute(
+            path: safetySos,
+            builder: (context, state) => const SosActivateScreen()),
+        GoRoute(
+            path: safetySosConfirmed,
+            builder: (context, state) => const SosAlertConfirmedScreen()),
+        GoRoute(
+            path: safetyTeamCall,
+            builder: (context, state) => const SafetyTeamCallScreen()),
+        GoRoute(
+            path: safetyReportIncident,
+            builder: (context, state) => const ReportIncidentScreen()),
+        GoRoute(
+            path: safetyRaiseComplaint,
+            builder: (context, state) => const RaiseComplaintScreen()),
+        GoRoute(
+            path: safetyLostProperty,
+            builder: (context, state) => const LostPropertyScreen()),
+        GoRoute(
+            path: safetyMyRequests,
+            builder: (context, state) => const MyRequestsTicketsScreen()),
+        GoRoute(
+            path: safetyRequestDetails,
+            builder: (context, state) => const RequestDetailsTrackingScreen()),
+        GoRoute(
+            path: safetyRequestResolved,
+            builder: (context, state) => const RequestResolvedScreen()),
+        GoRoute(
+            path: safetyEmergencyContacts,
+            builder: (context, state) => const EmergencyContactsScreen()),
+        GoRoute(
+            path: safetyTips,
+            builder: (context, state) => const SafetyTipsGuidelinesScreen()),
+        GoRoute(
+            path: safetyLiveChat,
+            builder: (context, state) => const LiveSupportChatScreen()),
 
-      // Batch 08
-      GoRoute(
-          path: historyOverview,
-          builder: (context, state) => const TripHistoryOverviewScreen()),
-      GoRoute(
-          path: historyDetails,
-          builder: (context, state) => TripHistoryDetailsScreen(
-                trip: DriverRatingTrip.tryParse(state.extra),
-              )),
-      GoRoute(
-          path: historyAnalytics,
-          builder: (context, state) => const TripSummaryAnalyticsScreen()),
-      GoRoute(
-          path: historyFeedback,
-          builder: (context, state) => const TripFeedbackFormScreen()),
-      GoRoute(
-          path: notificationsCenter,
-          builder: (context, state) => const NotificationsCenterScreen()),
-      GoRoute(
-          path: profileDetails,
-          builder: (context, state) => const ProfileMyDetailsScreen()),
-      GoRoute(
-          path: profileEdit,
-          builder: (context, state) => const EditProfileScreen()),
-      GoRoute(
-        path: changePassword,
-        builder: (context, state) => const ChangePasswordScreen(),
-      ),
-      GoRoute(
-        path: manageEmergencyContacts,
-        builder: (context, state) => const ManageEmergencyContactsScreen(),
-      ),
-      GoRoute(
-        path: emergencyContactForm,
-        builder: (context, state) => EmergencyContactFormScreen(
-          contact: state.extra is EmployeeEmergencyContact
-              ? state.extra as EmployeeEmergencyContact
-              : null,
+        // Batch 08
+        GoRoute(
+            path: historyOverview,
+            builder: (context, state) => const TripHistoryOverviewScreen()),
+        GoRoute(
+            path: historyDetails,
+            builder: (context, state) => TripHistoryDetailsScreen(
+                  trip: DriverRatingTrip.tryParse(state.extra),
+                )),
+        GoRoute(
+            path: historyAnalytics,
+            builder: (context, state) => const TripSummaryAnalyticsScreen()),
+        GoRoute(
+            path: historyFeedback,
+            builder: (context, state) => const TripFeedbackFormScreen()),
+        GoRoute(
+            path: notificationsCenter,
+            builder: (context, state) => const NotificationsCenterScreen()),
+        GoRoute(
+            path: profileDetails,
+            builder: (context, state) => const ProfileMyDetailsScreen()),
+        GoRoute(
+            path: profileEdit,
+            builder: (context, state) => const EditProfileScreen()),
+        GoRoute(
+            path: changePassword,
+            builder: (context, state) => const ChangePasswordScreen()),
+        GoRoute(
+          path: manageEmergencyContacts,
+          builder: (context, state) => const ManageEmergencyContactsScreen(),
         ),
-      ),
-      GoRoute(
-        path: myNoShows,
-        builder: (context, state) => const MyNoShowsScreen(),
-      ),
-      GoRoute(
-        path: addressRequestStatus,
-        builder: (context, state) => const AddressRequestStatusScreen(),
-      ),
-      GoRoute(
-        path: addressUpdateForm,
-        builder: (context, state) => const AddressUpdateRequestScreen(),
-      ),
-      GoRoute(
-        path: manualTripRequest,
-        builder: (context, state) => const ManualTripRequestScreen(),
-      ),
-      GoRoute(
-          path: settingsOverview,
-          builder: (context, state) => const SettingsOverviewScreen()),
-      GoRoute(
-          path: settingsLanguage,
-          builder: (context, state) => const SelectLanguageScreen()),
-      GoRoute(
-          path: settingsNotifications,
-          builder: (context, state) => const NotificationPreferencesScreen()),
-      GoRoute(
-          path: settingsPrivacy,
-          builder: (context, state) => const PrivacyDataScreen()),
-      GoRoute(
-          path: aboutAdhocx,
-          builder: (context, state) => const AboutAdhocxScreen()),
-      GoRoute(
-          path: logoutConfirm,
-          builder: (context, state) => const LogoutConfirmScreen()),
-      GoRoute(
-          path: deleteAccount,
-          builder: (context, state) => const DeleteAccountScreen()),
-    ],
-  );
+        GoRoute(
+          path: emergencyContactForm,
+          builder: (context, state) => EmergencyContactFormScreen(
+            contact: state.extra is EmployeeEmergencyContact
+                ? state.extra as EmployeeEmergencyContact
+                : null,
+          ),
+        ),
+        GoRoute(
+          path: myNoShows,
+          builder: (context, state) => const MyNoShowsScreen(),
+        ),
+        GoRoute(
+          path: addressRequestStatus,
+          builder: (context, state) => const AddressRequestStatusScreen(),
+        ),
+        GoRoute(
+          path: addressUpdateForm,
+          builder: (context, state) => const AddressUpdateRequestScreen(),
+        ),
+        GoRoute(
+          path: manualTripRequest,
+          builder: (context, state) => const ManualTripRequestScreen(),
+        ),
+        GoRoute(
+            path: settingsOverview,
+            builder: (context, state) => const SettingsOverviewScreen()),
+        GoRoute(
+            path: settingsLanguage,
+            builder: (context, state) => const SelectLanguageScreen()),
+        GoRoute(
+            path: settingsNotifications,
+            builder: (context, state) => const NotificationPreferencesScreen()),
+        GoRoute(
+            path: settingsPrivacy,
+            builder: (context, state) => const PrivacyDataScreen()),
+        GoRoute(
+            path: aboutAdhocx,
+            builder: (context, state) => const AboutAdhocxScreen()),
+        GoRoute(
+            path: logoutConfirm,
+            builder: (context, state) => const LogoutConfirmScreen()),
+        GoRoute(
+            path: deleteAccount,
+            builder: (context, state) => const DeleteAccountScreen()),
+      ],
+    );
+  }
 }

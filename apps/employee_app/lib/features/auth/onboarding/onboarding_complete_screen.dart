@@ -17,7 +17,7 @@ class OnboardingCompleteScreen extends StatelessWidget {
       actions: [
         EmployeePrimaryButton(
           label: 'Go to Home',
-          onPressed: () => context.go(AppRoutes.home),
+          onPressed: () => context.go(AppRoutes.homeUpcomingPickup),
         ),
       ],
     );

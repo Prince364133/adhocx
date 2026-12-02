@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
@@ -32,14 +33,34 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
 
   Future<void> _loadProfile({bool force = false}) async {
     EmployeeDataProvider? data;
+    EmployeeFeatureProvider? features;
+    HttpEmployeeRiderRepository? repo;
     try {
       data = context.read<EmployeeDataProvider>();
     } catch (_) {
       data = null;
     }
-    if (data != null) {
-      await data.loadProfile(force: force);
+    try {
+      features = context.read<EmployeeFeatureProvider>();
+    } catch (_) {
+      features = null;
     }
+    try {
+      repo = context.read<HttpEmployeeRiderRepository>();
+    } catch (_) {
+      repo = null;
+    }
+    await Future.wait([
+      if (data != null) data.loadProfile(force: force),
+      if (data != null) data.loadAddressRequests(force: force),
+      if (repo != null && features != null)
+        repo
+            .getManagerRequestSummary()
+            .then<void>((summary) {
+              if (mounted) features?.updateManagerRequestSummary(summary);
+            })
+            .catchError((_) {}),
+    ]);
     if (mounted) setState(() => _initialized = true);
   }
 
@@ -234,6 +255,11 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
                               Icons.headset_mic_outlined,
                               'Support',
                               AppRoutes.safetyReportIncident
+                            ),
+                            (
+                              Icons.lock_outline_rounded,
+                              'Change Password',
+                              AppRoutes.changePassword
                             ),
                           ]) ...[
                             EmployeeNavTile(

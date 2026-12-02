@@ -62,14 +62,14 @@ class BoardingVerifyOptionsScreen extends StatelessWidget {
           ),
           title: 'Board Your Cab',
           message:
-              'Verify your boarding with the boarding OTP or dynamic QR code.',
+              'Show your boarding OTP or dynamic QR code to the driver.',
           content: BoardingTripPreviewCard(
             tripType: tripType,
             driverLine: driverLine,
           ),
           actions: [
             EmployeePrimaryButton(
-              label: 'Enter OTP',
+              label: 'View OTP',
               icon: Icons.pin_rounded,
               onPressed: () => context.push(AppRoutes.boardingOtpInput),
             ),

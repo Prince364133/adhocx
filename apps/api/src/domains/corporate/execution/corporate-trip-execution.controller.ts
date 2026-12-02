@@ -338,6 +338,7 @@ export class CorporateTripExecutionController {
         action: { type: 'string', enum: ['CANCEL', 'RESCHEDULE'] },
         newShiftTime: { type: 'string', example: '09:00' },
         newShiftDate: { type: 'string', example: '2026-11-05' },
+        reason: { type: 'string', example: 'Doctor appointment' },
       },
       required: ['action'],
     },
@@ -357,6 +358,7 @@ export class CorporateTripExecutionController {
       action: body.action,
       newShiftTime: body.newShiftTime,
       newShiftDate: body.newShiftDate,
+      reason: body.reason,
     });
   }
 

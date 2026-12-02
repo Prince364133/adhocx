@@ -16,7 +16,10 @@ import { NotificationsService } from '../../../modules/notifications/notificatio
 import { H3Service } from '../../../modules/locations/h3.service';
 import { sanitizeRealName } from '../../../common/utils/name.util';
 import { assertPhoneAvailable, normalizeIndianPhone, getPhoneVariants } from '../../../common/utils/uniqueness.util';
-import { hashPassword } from '../../../common/utils/password.util';
+import {
+  generateDefaultPassword,
+  hashPassword,
+} from '../../../common/utils/password.util';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
 import {
   CreateCorporateTenantDto,
@@ -972,12 +975,17 @@ export class CorporateTenantService {
       return emp;
     });
 
-    const credentialsEmailStatus = await this.ensureEmployeeLoginAccount(employee.id, tenantId, {
-      fullName: employee.fullName,
-      phoneNumber: normalizedPhone,
-      email: cleanedEmail,
-      temporaryPassword: dto.temporaryPassword,
-    });
+    const credentialsEmailStatus = await this.ensureEmployeeLoginAccount(
+      employee.id,
+      tenantId,
+      {
+        fullName: employee.fullName,
+        phoneNumber: normalizedPhone,
+        email: cleanedEmail,
+        temporaryPassword: dto.temporaryPassword,
+      },
+      { throwOnMissingEmail: true, preferLegacyEmail: true },
+    );
 
     await this.audit.log({
       action: 'CORPORATE_EMPLOYEE_CREATED',
@@ -991,10 +999,18 @@ export class CorporateTenantService {
     return { ...result, credentialsEmailStatus };
   }
 
-  private async ensureEmployeeLoginAccount(
+  /**
+   * Ensures the employee has a User login account (EMPLOYEE role) and, when the
+   * account has no password yet, generates a temporary/default password, stores
+   * only its PBKDF2 hash, and emails the credentials to the employee's
+   * registered address. Idempotent: existing accounts are never duplicated and
+   * employees who already have a password are untouched.
+   */
+  async ensureEmployeeLoginAccount(
     employeeId: string,
     tenantId: string,
     info: { fullName: string; phoneNumber?: string | null; email?: string | null; temporaryPassword?: string },
+    options?: { throwOnMissingEmail?: boolean; preferLegacyEmail?: boolean },
   ): Promise<EmployeeCredentialEmailStatus> {
     const normalizedPhone = info.phoneNumber ? normalizeIndianPhone(info.phoneNumber) : null;
     if (!normalizedPhone || normalizedPhone.replace(/\D/g, '').length < 10 || /^0+$/.test(normalizedPhone.replace(/\D/g, ''))) {
@@ -1003,7 +1019,14 @@ export class CorporateTenantService {
     const variants = getPhoneVariants(normalizedPhone);
     const existingUser = await this.db.user.findFirst({
       where: { phone: { in: variants.length > 0 ? variants : [normalizedPhone] } },
-      select: { id: true, role: true, corporateTenantId: true, status: true, email: true, passwordHash: true },
+      select: {
+        id: true,
+        role: true,
+        corporateTenantId: true,
+        status: true,
+        passwordHash: true,
+        email: true,
+      },
     });
 
     if (existingUser) {
@@ -1022,37 +1045,65 @@ export class CorporateTenantService {
             fullName: info.fullName || undefined,
             status: 'ACTIVE',
           };
-          if (info.email && existingUser.email?.toLowerCase() !== info.email.toLowerCase()) {
-            userUpdate.email = info.email;
-          }
-          if (!existingUser.passwordHash && info.email) {
-            const password = info.temporaryPassword ?? generateEmployeeTemporaryPassword();
-            userUpdate.passwordHash = await hashPassword(password);
-            userUpdate.mustChangePassword = true;
-            await this.db.user.update({ where: { id: existingUser.id }, data: userUpdate });
-            const emailSent = await this.notifications?.sendEmployeeCredentials(
-              info.email,
-              info.fullName,
-              password,
-            ) ?? false;
-            if (!emailSent) {
-              await this.db.user.update({
-                where: { id: existingUser.id },
-                data: { passwordHash: null },
-              });
-            }
-            return emailSent ? 'SENT' : 'DELIVERY_FAILED';
+          const incomingEmail = (info.email || '').trim().toLowerCase();
+          if (
+            incomingEmail &&
+            EMAIL_PATTERN.test(incomingEmail) &&
+            !incomingEmail.endsWith('@roster.corporate.local') &&
+            existingUser.email?.toLowerCase() !== incomingEmail
+          ) {
+            userUpdate.email = incomingEmail;
           }
           await this.db.user.update({ where: { id: existingUser.id }, data: userUpdate });
-        } else {
-          return 'UNAVAILABLE';
+          // Backfill credentials for accounts provisioned before password
+          // auth existed — never overwrites an existing password.
+          if (!existingUser.passwordHash) {
+            const targetEmail = (typeof userUpdate.email === 'string'
+              ? userUpdate.email
+              : existingUser.email || incomingEmail || '').trim().toLowerCase();
+            if (
+              targetEmail &&
+              EMAIL_PATTERN.test(targetEmail) &&
+              !targetEmail.endsWith('@roster.corporate.local')
+            ) {
+              const password =
+                info.temporaryPassword ??
+                (options?.preferLegacyEmail
+                  ? generateEmployeeTemporaryPassword()
+                  : generateDefaultPassword());
+              await this.db.user.update({
+                where: { id: existingUser.id },
+                data: {
+                  passwordHash: await hashPassword(password),
+                  mustChangePassword: true,
+                },
+              });
+              const emailSent = await this.dispatchEmployeeCredentialsEmail(
+                targetEmail,
+                info.fullName,
+                normalizedPhone,
+                password,
+                Boolean(options?.preferLegacyEmail),
+              );
+              if (!emailSent) {
+                await this.db.user.update({
+                  where: { id: existingUser.id },
+                  data: { passwordHash: null },
+                });
+                return 'DELIVERY_FAILED';
+              }
+              return 'SENT';
+            }
+          }
+          return 'EXISTING_ACCOUNT';
         }
+        return 'UNAVAILABLE';
       } else {
         this.logger.warn(
           `Employee ${employeeId} phone ${normalizedPhone} belongs to ${existingUser.role} account ${existingUser.id}; skipping auto-link`,
         );
       }
-      return existingUser.role === UserRole.EMPLOYEE ? 'EXISTING_ACCOUNT' : 'UNAVAILABLE';
+      return 'UNAVAILABLE';
     }
 
     const rawEmail = (info.email || '').trim().toLowerCase();
@@ -1065,11 +1116,16 @@ export class CorporateTenantService {
       if (!emailTaken) safeEmail = rawEmail;
     }
 
-    if (!safeEmail) {
+    if (!safeEmail && options?.throwOnMissingEmail) {
       throw new BadRequestException('A valid, unused employee email address is required to send account credentials');
     }
 
-    const password = info.temporaryPassword ?? generateEmployeeTemporaryPassword();
+    const password =
+      info.temporaryPassword ??
+      (options?.preferLegacyEmail
+        ? generateEmployeeTemporaryPassword()
+        : generateDefaultPassword());
+    const passwordHash = safeEmail ? await hashPassword(password) : null;
     const createdUser = await this.db.user.create({
       data: {
         phone: normalizedPhone,
@@ -1078,8 +1134,8 @@ export class CorporateTenantService {
         role: UserRole.EMPLOYEE as any,
         corporateTenantId: tenantId,
         status: 'ACTIVE',
-        passwordHash: await hashPassword(password),
-        mustChangePassword: true,
+        passwordHash,
+        mustChangePassword: Boolean(passwordHash),
       },
     });
     if (createdUser?.id && typeof this.db.corporateEmployee?.update === 'function') {
@@ -1088,7 +1144,19 @@ export class CorporateTenantService {
         data: { userId: createdUser.id },
       });
     }
-    const emailSent = await this.notifications?.sendEmployeeCredentials(safeEmail, info.fullName, password) ?? false;
+    if (!safeEmail) {
+      this.logger.warn(
+        `Employee credentials email skipped for user ${createdUser?.id ?? 'new'}: no usable email address`,
+      );
+      return 'UNAVAILABLE';
+    }
+    const emailSent = await this.dispatchEmployeeCredentialsEmail(
+      safeEmail,
+      info.fullName,
+      normalizedPhone,
+      password,
+      Boolean(options?.preferLegacyEmail),
+    );
     if (!emailSent && createdUser?.id) {
       await this.db.user.update({
         where: { id: createdUser.id },
@@ -1096,6 +1164,40 @@ export class CorporateTenantService {
       });
     }
     return emailSent ? 'SENT' : 'DELIVERY_FAILED';
+  }
+
+  /** Best-effort credentials email supporting both legacy and mobile-aware signatures. */
+  private async dispatchEmployeeCredentialsEmail(
+    email: string,
+    fullName: string,
+    mobileNumber: string,
+    password: string,
+    preferLegacyEmail: boolean,
+  ): Promise<boolean> {
+    if (!this.notifications) return false;
+    try {
+      if (preferLegacyEmail && typeof this.notifications.sendEmployeeCredentials === 'function') {
+        return Boolean(await this.notifications.sendEmployeeCredentials(email, fullName, password));
+      }
+      if (typeof this.notifications.sendEmployeeCredentialsEmail === 'function') {
+        const result = await this.notifications.sendEmployeeCredentialsEmail({
+          email,
+          fullName,
+          mobileNumber,
+          password,
+        });
+        return Boolean(result?.success);
+      }
+      if (typeof this.notifications.sendEmployeeCredentials === 'function') {
+        return Boolean(await this.notifications.sendEmployeeCredentials(email, fullName, password));
+      }
+      return false;
+    } catch (err: any) {
+      this.logger.warn(
+        `Employee credentials email failed for ${email}: ${err?.message ?? err}`,
+      );
+      return false;
+    }
   }
 
   async resetEmployeePassword(

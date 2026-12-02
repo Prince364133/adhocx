@@ -12,7 +12,13 @@ class EmployeeApiClient {
   final String baseUrl;
   final http.Client _httpClient;
 
-  Completer<String?>? _refreshCompleter;
+  Completer<_RefreshResult>? _refreshCompleter;
+
+  /// Invoked when the persisted session is definitively rejected — the
+  /// refresh token was refused, or a freshly refreshed token still receives
+  /// 401. Not invoked for transient network failures or server errors, so a
+  /// temporary outage never logs out a valid session.
+  void Function()? onSessionInvalidated;
 
   EmployeeApiClient({
     String? baseUrl,
@@ -24,8 +30,7 @@ class EmployeeApiClient {
   static const String _envApiUrl = String.fromEnvironment('API_URL');
 
   static String get defaultBaseUrl {
-    final configured =
-        _envApiBaseUrl.isNotEmpty ? _envApiBaseUrl : _envApiUrl;
+    final configured = _envApiBaseUrl.isNotEmpty ? _envApiBaseUrl : _envApiUrl;
     return resolveBaseUrl(
       configuredUrl: configured,
       isReleaseMode: kReleaseMode,
@@ -124,54 +129,81 @@ class EmployeeApiClient {
 
   // ─── Silent Refresh Interceptor ────────────────────────────────────
 
-  Future<String?> _refreshToken() async {
+  Future<void> _invalidateSession() async {
+    await clearSession();
+    onSessionInvalidated?.call();
+  }
+
+  Future<_RefreshResult> _refreshAccessToken() async {
     if (_refreshCompleter != null) {
       return _refreshCompleter!.future;
     }
 
-    _refreshCompleter = Completer<String?>();
+    final completer = Completer<_RefreshResult>();
+    _refreshCompleter = completer;
 
+    _RefreshResult result;
     try {
-      final currentRefresh = await getRefreshToken();
-      if (currentRefresh == null || currentRefresh.isEmpty) {
-        _refreshCompleter!.complete(null);
-        return null;
-      }
+      result = await _performRefresh();
+    } catch (e) {
+      debugPrint('[EmployeeApiClient] Token refresh failed: $e');
+      result = const _RefreshResult(_RefreshStatus.unavailable);
+    }
+    // Complete before clearing so concurrent 401s always share this result.
+    completer.complete(result);
+    _refreshCompleter = null;
+    return result;
+  }
 
+  Future<_RefreshResult> _performRefresh() async {
+    final currentRefresh = await getRefreshToken();
+    if (currentRefresh == null || currentRefresh.isEmpty) {
+      // An authenticated request 401'd but there is no refresh token — the
+      // stored session cannot be renewed, so it is definitively dead.
+      await _invalidateSession();
+      return const _RefreshResult(_RefreshStatus.rejected);
+    }
+
+    final http.Response res;
+    try {
       final uri = Uri.parse('$baseUrl/auth/refresh');
-      final res = await _httpClient.post(
+      res = await _httpClient.post(
         uri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'refreshToken': currentRefresh}),
       );
-
-      if (res.statusCode >= 200 && res.statusCode < 300) {
-        final body = jsonDecode(res.body);
-        final payload = body['data'] ?? body;
-        final newAccess = payload['accessToken'] as String?;
-        final newRefresh = payload['refreshToken'] as String?;
-
-        if (newAccess != null) {
-          await saveTokens(
-            accessToken: newAccess,
-            refreshToken: newRefresh ?? currentRefresh,
-          );
-          _refreshCompleter!.complete(newAccess);
-          return newAccess;
-        }
-      }
-
-      // Refresh rejected or expired
-      await clearSession();
-      _refreshCompleter!.complete(null);
-      return null;
     } catch (e) {
-      debugPrint('[EmployeeApiClient] Token refresh failed: $e');
-      _refreshCompleter!.complete(null);
-      return null;
-    } finally {
-      _refreshCompleter = null;
+      debugPrint('[EmployeeApiClient] Token refresh request failed: $e');
+      return const _RefreshResult(_RefreshStatus.unavailable);
     }
+
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final body = jsonDecode(res.body);
+      final payload = body['data'] ?? body;
+      final newAccess = payload['accessToken'] as String?;
+      final newRefresh = payload['refreshToken'] as String?;
+
+      if (newAccess != null) {
+        await saveTokens(
+          accessToken: newAccess,
+          refreshToken: newRefresh ?? currentRefresh,
+        );
+        return _RefreshResult(_RefreshStatus.success, newAccess);
+      }
+      // Malformed success payload — do not destroy the session over it.
+      return const _RefreshResult(_RefreshStatus.unavailable);
+    }
+
+    if (res.statusCode == 400 ||
+        res.statusCode == 401 ||
+        res.statusCode == 403) {
+      // Refresh token rejected or expired — the session is definitively dead.
+      await _invalidateSession();
+      return const _RefreshResult(_RefreshStatus.rejected);
+    }
+
+    // 5xx and other server-side failures are transient — keep the session.
+    return const _RefreshResult(_RefreshStatus.unavailable);
   }
 
   // ─── Core Request Engine with Auto 401 Replay ───────────────────────
@@ -199,6 +231,28 @@ class EmployeeApiClient {
       final headers = _buildHeaders(token);
       final encodedBody = body != null ? jsonEncode(body) : null;
       return _httpClient.post(uri, headers: headers, body: encodedBody);
+    });
+  }
+
+  /// Sends a multipart/form-data POST (e.g. ticket creation with file
+  /// attachments). [fields] become text form fields; [files] are uploaded as
+  /// multipart file parts. Reuses the same auth + silent-refresh flow as [post].
+  Future<Map<String, dynamic>> postMultipart(
+    String endpoint, {
+    Map<String, String> fields = const {},
+    List<http.MultipartFile> files = const [],
+  }) async {
+    return _sendWithAuth((token) async {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$baseUrl$endpoint'),
+      );
+      final headers = _buildHeaders(token)..remove('Content-Type');
+      request.headers.addAll(headers);
+      request.fields.addAll(fields);
+      request.files.addAll(files);
+      final streamed = await _httpClient.send(request);
+      return http.Response.fromStream(streamed);
     });
   }
 
@@ -248,10 +302,21 @@ class EmployeeApiClient {
     if (res.statusCode == 401 && token != null) {
       debugPrint(
           '[EmployeeApiClient] 401 received. Attempting silent token rotation...');
-      final newToken = await _refreshToken();
-      if (newToken != null) {
-        res = await sendFn(newToken);
+      final refresh = await _refreshAccessToken();
+      if (refresh.status == _RefreshStatus.success) {
+        res = await sendFn(refresh.token!);
+        if (res.statusCode == 401) {
+          // A freshly refreshed token still receives 401 — the session is
+          // definitively invalid, so invalidate it and notify listeners.
+          await _invalidateSession();
+        }
+      } else if (refresh.status == _RefreshStatus.unavailable) {
+        // Transient refresh failure — keep the stored session and surface a
+        // connectivity error instead of the misleading original 401.
+        throw const SessionRefreshUnavailableException();
       }
+      // Rejected: the session was already cleared and listeners notified;
+      // the original 401 propagates as an ApiException below.
     }
 
     final parsed = _parseResponse(res);
@@ -283,6 +348,15 @@ class EmployeeApiClient {
   }
 }
 
+enum _RefreshStatus { success, rejected, unavailable }
+
+class _RefreshResult {
+  final _RefreshStatus status;
+  final String? token;
+
+  const _RefreshResult(this.status, [this.token]);
+}
+
 class ApiException implements Exception {
   final int statusCode;
   final String message;
@@ -296,4 +370,17 @@ class ApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Thrown when a request 401'd but the token refresh itself failed
+/// transiently (network error, timeout, or 5xx). The persisted session is
+/// intentionally left intact so the user is not logged out for a temporary
+/// connectivity problem.
+class SessionRefreshUnavailableException extends ApiException {
+  const SessionRefreshUnavailableException()
+      : super(
+          statusCode: 0,
+          message:
+              'Unable to refresh your session. Please check your connection and try again.',
+        );
 }

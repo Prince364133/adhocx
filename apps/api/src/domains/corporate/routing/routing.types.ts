@@ -60,6 +60,10 @@ export interface RouteOptimizationSummary {
   vehicleCategoryCounts: Record<string, number>;
   passengersAssigned: number;
   unassignedRequests: number;
+  /** Requests skipped because the employee is blocked by the monthly no-show limit. */
+  blockedRequests?: number;
+  /** Employee IDs behind `blockedRequests` (for ops visibility). */
+  blockedEmployeeIds?: string[];
   averagePassengersPerRoute: number;
   estimatedTotalDistanceMeters: number;
   /** Where travel times came from: GOOGLE | CACHE | HAVERSINE | MIXED */

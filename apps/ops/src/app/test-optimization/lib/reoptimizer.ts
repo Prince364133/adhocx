@@ -13,8 +13,6 @@ import {
   optimizeClusterPickupSequence,
   calculateDistanceCharge,
   haversineDistanceKm,
-  isCoLocatedPickup,
-  estimateRoadDistanceKm,
   schedulePickupTimes,
 } from './fleetOptimizer.ts';
 
@@ -44,7 +42,7 @@ export function reoptimizeFleetDisruption(
   const officeBufferMinutes = options.officeBufferMinutes || 10;
 
   const unaffectedClusters: OptimizedCabCluster[] = [];
-  let affectedClusters: OptimizedCabCluster[] = [];
+  const affectedClusters: OptimizedCabCluster[] = [];
   const strandedEmployees: TestEmployee[] = [];
   const reassignedEmployees: ReoptimizationResult['reassignedEmployees'] = [];
 
@@ -391,7 +389,7 @@ export function generateExplainableAllocations(
   safetyPolicy?: SafetyPolicyConfig,
 ): ExplainableCabAllocation[] {
   return clusters.map((cluster) => {
-    let selectionReason = '';
+    let selectionReason: string;
     if (cluster.vehicleCategory === 'SUV' && cluster.passengerCount >= 5) {
       selectionReason = `Allocated 6-seater SUV because 5-6 collinear employees were consolidated into 1 vehicle, saving ~34% operational cost compared to deploying 2 separate Sedans.`;
     } else if (cluster.vehicleCategory === 'SEDAN') {

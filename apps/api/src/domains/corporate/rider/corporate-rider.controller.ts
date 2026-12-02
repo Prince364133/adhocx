@@ -2,8 +2,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  Optional,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -16,6 +19,9 @@ import { RolesGuard } from '../../../common/guards/roles.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { UserRole } from '@adhocx/contracts';
 import { CorporateRiderService } from './corporate-rider.service';
+import { CorporateAddressRequestService, SubmitAddressRequestDto } from '../address-requests/corporate-address-request.service';
+import { CorporateEmergencyContactService } from '../emergency-contacts/corporate-emergency-contact.service';
+import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 import {
   CorporateManagerRequestsService,
   ManualTripRequestInput,
@@ -33,7 +39,10 @@ import {
 export class CorporateRiderController {
   constructor(
     private readonly riderService: CorporateRiderService,
-    private readonly managerRequests: CorporateManagerRequestsService,
+    @Optional() private readonly managerRequests?: CorporateManagerRequestsService,
+    @Optional() private readonly addressRequestService?: CorporateAddressRequestService,
+    @Optional() private readonly emergencyContactService?: CorporateEmergencyContactService,
+    @Optional() private readonly noShowService?: CorporateNoShowService,
   ) {}
 
   @Get()
@@ -63,18 +72,26 @@ export class CorporateRiderController {
     return this.riderService.updateRiderProfile(userId, body);
   }
 
+  @Get('locations')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Get all registered pickup/drop locations for the authenticated employee' })
+  async getLocations(@Req() req: any) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.riderService.getRiderLocations(userId);
+  }
+
   @Get('requests')
   @Roles(UserRole.EMPLOYEE)
   @ApiOperation({ summary: 'Get the employee no-show status and manager request history' })
   async getManagerRequestSummary(@Req() req: any) {
-    return this.managerRequests.getEmployeeRequestSummary(req.user?.id || req.user?.sub);
+    return this.managerRequests!.getEmployeeRequestSummary(req.user?.id || req.user?.sub);
   }
 
   @Post('requests/id-unblock')
   @Roles(UserRole.EMPLOYEE)
   @ApiOperation({ summary: 'Request employee ID unblock after three consecutive no-shows' })
   async requestIdUnblock(@Req() req: any) {
-    return this.managerRequests.submitIdUnblockRequest(req.user?.id || req.user?.sub);
+    return this.managerRequests!.submitIdUnblockRequest(req.user?.id || req.user?.sub);
   }
 
   @Post('requests/address-change')
@@ -84,7 +101,7 @@ export class CorporateRiderController {
     @Req() req: any,
     @Body() body: { requestedAddress: string; reason?: string },
   ) {
-    return this.managerRequests.submitAddressChangeRequest(
+    return this.managerRequests!.submitAddressChangeRequest(
       req.user?.id || req.user?.sub,
       body?.requestedAddress,
       body?.reason,
@@ -95,7 +112,7 @@ export class CorporateRiderController {
   @Roles(UserRole.EMPLOYEE)
   @ApiOperation({ summary: 'Submit a manual trip request for manager review' })
   async requestManualTrip(@Req() req: any, @Body() body: ManualTripRequestInput) {
-    return this.managerRequests.submitManualTripRequest(req.user?.id || req.user?.sub, body);
+    return this.managerRequests!.submitManualTripRequest(req.user?.id || req.user?.sub, body);
   }
 
   @Get('schedule')
@@ -112,13 +129,22 @@ export class CorporateRiderController {
 
   @Get('no-shows')
   @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
-  @ApiOperation({ summary: 'Get the authenticated commuter’s persisted no-show count, history, and reactivation status' })
+  @ApiOperation({ summary: 'Get the authenticated commuter’s monthly no-show count, history, block status, and reactivation status' })
   async getNoShows(
     @Req() req: any,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
     const userId = req.user?.id || req.user?.sub;
+    if (this.noShowService && limit === undefined && offset === undefined) {
+      const monthly = await this.noShowService.listMyNoShows(userId);
+      return {
+        ...monthly,
+        count: monthly.monthlyCount,
+        accessBlockedByNoShows: monthly.blocked,
+        reactivationRequest: monthly.reactivation,
+      };
+    }
     return this.riderService.getRiderNoShows(
       userId,
       limit ? Number.parseInt(limit, 10) : 100,
@@ -227,11 +253,100 @@ export class CorporateRiderController {
     return this.riderService.getRiderSupportTickets(userId);
   }
 
+  @Post('address-requests')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Submit an address-change request for manager approval (does not update the registered address)' })
+  async submitAddressRequest(@Req() req: any, @Body() dto: SubmitAddressRequestDto) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.addressRequestService!.submitAddressRequest(userId, dto);
+  }
+
+  @Get('address-requests')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'List the authenticated employee\'s address-change request history' })
+  async getAddressRequests(@Req() req: any) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.addressRequestService!.listMyAddressRequests(userId);
+  }
+
   @Get('notifications')
   @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
   @ApiOperation({ summary: 'List commuter notification events' })
   async getNotifications(@Req() req: any) {
     const userId = req.user?.id || req.user?.sub;
     return this.riderService.getRiderNotifications(userId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Employee emergency contacts (personal) + organization safety contacts (read)
+  // ---------------------------------------------------------------------------
+
+  @Get('emergency-contacts')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'List the authenticated employee\'s personal emergency contacts' })
+  async getEmergencyContacts(@Req() req: any) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.emergencyContactService!.listMyContacts(userId);
+  }
+
+  @Post('emergency-contacts')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Add a personal emergency contact' })
+  async createEmergencyContact(
+    @Req() req: any,
+    @Body() body: { name?: string; phone?: string },
+  ) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.emergencyContactService!.createContact(userId, body ?? {});
+  }
+
+  @Patch('emergency-contacts/:contactId')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Update one of the authenticated employee\'s emergency contacts' })
+  async updateEmergencyContact(
+    @Req() req: any,
+    @Param('contactId', ParseUUIDPipe) contactId: string,
+    @Body() body: { name?: string; phone?: string },
+  ) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.emergencyContactService!.updateContact(userId, contactId, body ?? {});
+  }
+
+  @Delete('emergency-contacts/:contactId')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Delete one of the authenticated employee\'s emergency contacts' })
+  async deleteEmergencyContact(
+    @Req() req: any,
+    @Param('contactId', ParseUUIDPipe) contactId: string,
+  ) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.emergencyContactService!.deleteContact(userId, contactId);
+  }
+
+  @Get('safety-contacts')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'List active organization safety contacts for the caller\'s tenant' })
+  async getSafetyContacts(@Req() req: any) {
+    const userId = req.user?.id || req.user?.sub;
+    return this.emergencyContactService!.listMySafetyContacts(userId);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Monthly no-show reactivation submission (alias used by Employee App policy UI)
+  // ---------------------------------------------------------------------------
+
+  @Post('no-show-reactivation')
+  @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Submit a reactivation request while blocked by the monthly no-show limit' })
+  async submitNoShowReactivation(
+    @Req() req: any,
+    @Body() body: { reason?: string; explanation?: string },
+  ) {
+    const userId = req.user?.id || req.user?.sub;
+    const text = body?.reason ?? body?.explanation ?? '';
+    if (this.noShowService) {
+      return this.noShowService.submitReactivation(userId, text);
+    }
+    return this.riderService.submitNoShowReactivationRequest(userId, text);
   }
 }

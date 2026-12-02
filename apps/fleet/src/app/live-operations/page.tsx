@@ -46,8 +46,6 @@ export default function FleetLiveOperationsPage() {
     );
   });
 
-  const locatedRides = rides.filter((r) => r.lastLocation && !r.lastLocation.isStale);
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
       {/* Compact Operational Toolbar */}

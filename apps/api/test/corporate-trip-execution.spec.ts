@@ -497,6 +497,102 @@ describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 9h Reschedule', 
       expect(result.status).toBe('CANCELLED');
     });
 
+    it('should persist the employee reschedule reason on the transport request (legacy path)', async () => {
+      const future = istShiftIn(24);
+
+      mockDb.corporateTransportRequest.findUnique.mockResolvedValue({
+        id: 'req-reason-1',
+        employeeId: 'emp-cust-1',
+        ...future,
+        status: 'APPROVED',
+      });
+      mockDb.corporateTransportRequest.update.mockResolvedValue({
+        id: 'req-reason-1',
+        status: 'RESCHEDULED',
+        modificationReason: 'Doctor appointment',
+      });
+
+      const newShiftTime = future.shiftTime === '10:30' ? '10:31' : '10:30';
+      const result = await executionService.handleRescheduleOrCancel('req-reason-1', {
+        employeeId: 'emp-cust-1',
+        action: 'RESCHEDULE',
+        newShiftTime,
+        reason: '  Doctor appointment  ',
+      });
+
+      expect(result.status).toBe('RESCHEDULED');
+      expect(mockDb.corporateTransportRequest.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'req-reason-1' },
+          data: expect.objectContaining({
+            status: 'RESCHEDULED',
+            modificationReason: 'Doctor appointment',
+          }),
+        }),
+      );
+    });
+
+    it('should clear modificationReason on cancel when the reason is absent or blank', async () => {
+      const future = istShiftIn(24);
+
+      mockDb.corporateTransportRequest.findUnique.mockResolvedValue({
+        id: 'req-reason-2',
+        employeeId: 'emp-cust-1',
+        ...future,
+        status: 'APPROVED',
+      });
+      mockDb.corporateTransportRequest.update.mockResolvedValue({
+        id: 'req-reason-2',
+        status: 'CANCELLED',
+      });
+
+      await executionService.handleRescheduleOrCancel('req-reason-2', {
+        employeeId: 'emp-cust-1',
+        action: 'CANCEL',
+        reason: '   ',
+      });
+
+      expect(mockDb.corporateTransportRequest.update).toHaveBeenCalledWith({
+        where: { id: 'req-reason-2' },
+        data: { status: 'CANCELLED', modificationReason: null },
+      });
+    });
+
+    it('should clear a stale reason when a later modification supplies none (legacy path)', async () => {
+      const future = istShiftIn(24);
+
+      mockDb.corporateTransportRequest.findUnique.mockResolvedValue({
+        id: 'req-reason-3',
+        employeeId: 'emp-cust-1',
+        ...future,
+        status: 'APPROVED',
+      });
+      mockDb.corporateTransportRequest.update.mockResolvedValue({
+        id: 'req-reason-3',
+        status: 'RESCHEDULED',
+      });
+
+      const firstShift = future.shiftTime === '10:30' ? '10:31' : '10:30';
+      const secondShift = firstShift === '10:30' ? '10:31' : '10:30';
+
+      await executionService.handleRescheduleOrCancel('req-reason-3', {
+        employeeId: 'emp-cust-1',
+        action: 'RESCHEDULE',
+        newShiftTime: firstShift,
+        reason: 'First reason',
+      });
+      await executionService.handleRescheduleOrCancel('req-reason-3', {
+        employeeId: 'emp-cust-1',
+        action: 'RESCHEDULE',
+        newShiftTime: secondShift,
+      });
+
+      const calls = mockDb.corporateTransportRequest.update.mock.calls;
+      const lastData = calls[calls.length - 1][0].data;
+      expect(lastData.status).toBe('RESCHEDULED');
+      expect(lastData.modificationReason).toBeNull();
+    });
+
     it('should reject reschedule or cancellation when submitted < 9 hours before scheduled shift', async () => {
       // Scheduled only 4 hours from now
       const nearFutureDate = new Date(Date.now() + 4 * 60 * 60 * 1000);

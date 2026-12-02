@@ -13,6 +13,12 @@ class EmployeeAuthProvider extends ChangeNotifier {
   bool _canUseOtpFallback = false;
   Future<void>? _sessionCheckFuture;
 
+  /// Invoked whenever the session ends — manual sign-out, account deletion,
+  /// or a definitively rejected token refresh. Wired in `main.dart` to clear
+  /// employee-specific cached data. Device preferences (theme, language) are
+  /// intentionally not touched.
+  void Function()? onSessionCleared;
+
   EmployeeAuthProvider({required EmployeeAuthRepository repository})
       : _repository = repository {
     _sessionCheckFuture = checkExistingSession();
@@ -278,41 +284,71 @@ class EmployeeAuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> resetPassword({
-    required String identifier,
+  /// Submits the verified recovery OTP together with the new password.
+  /// Does not authenticate the employee; they must log in afterwards.
+  Future<bool> resetPassword({
+    String? identifier,
     required String otp,
     required String newPassword,
   }) async {
-    if (_repository is! EmployeePasswordResetRepository) {
-      throw UnsupportedError('Password reset is unavailable.');
-    }
+    final target = identifier ?? _state.phoneNumber ?? '';
+    _state = _state.copyWith(
+      status: AuthStatus.authenticating,
+      errorMessage: null,
+      clearErrorMessage: true,
+    );
+    notifyListeners();
+
     try {
-      await (_repository as EmployeePasswordResetRepository).resetPassword(
-        identifier: identifier,
+      await _repository.resetPassword(
+        identifier: target,
         otp: otp,
         newPassword: newPassword,
       );
       _countdownTimer?.cancel();
-      _state = AuthState(phoneNumber: identifier);
+      _state = AuthState(phoneNumber: target);
       notifyListeners();
+      return true;
     } catch (error) {
       _state = _state.copyWith(
         status: AuthStatus.error,
         errorMessage: error.toString().replaceFirst('Exception: ', ''),
       );
       notifyListeners();
-      rethrow;
+      return false;
     }
   }
 
+  /// Changes the password of the authenticated employee. Requires the
+  /// current password; throws if the repository rejects the change.
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
-  }) {
-    return _repository.changePassword(
-      currentPassword: currentPassword,
-      newPassword: newPassword,
+  }) async {
+    _state = _state.copyWith(
+      status: AuthStatus.authenticating,
+      errorMessage: null,
+      clearErrorMessage: true,
     );
+    notifyListeners();
+
+    try {
+      await _repository.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      _state = _state.copyWith(
+        status: _state.user != null ? AuthStatus.authenticated : _state.status,
+      );
+      notifyListeners();
+    } catch (e) {
+      _state = _state.copyWith(
+        status: _state.user != null ? AuthStatus.authenticated : AuthStatus.error,
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+      );
+      notifyListeners();
+      rethrow;
+    }
   }
 
   Future<AuthStatus> authenticateWithSso(String email) async {
@@ -353,6 +389,74 @@ class EmployeeAuthProvider extends ChangeNotifier {
     }
   }
 
+  /// Requests a password-recovery OTP for the given mobile number. The
+  /// backend responds generically whether or not the number is registered.
+  Future<bool> requestPasswordReset(String mobileNumber) async {
+    _state = _state.copyWith(
+      status: AuthStatus.authenticating,
+      phoneNumber: mobileNumber,
+      errorMessage: null,
+    );
+    notifyListeners();
+
+    try {
+      await _repository.requestPasswordResetOtp(mobileNumber);
+      _startResendCountdown();
+      _state = _state.copyWith(status: AuthStatus.otpSent);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _state = _state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+      );
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Verifies a recovery OTP without authenticating the employee. On success
+  /// the code becomes a single-use reset credential for [resetPassword].
+  Future<bool> verifyRecoveryOtp(String otp) async {
+    final phone = _state.phoneNumber ?? '';
+    _state = _state.copyWith(
+      status: AuthStatus.authenticating,
+      errorMessage: null,
+    );
+    notifyListeners();
+
+    try {
+      await _repository.verifyPasswordResetOtp(
+        mobileNumber: phone,
+        otp: otp,
+      );
+      _state = _state.copyWith(status: AuthStatus.otpSent);
+      notifyListeners();
+      return true;
+    } on InvalidOtpException catch (e) {
+      _state = _state.copyWith(
+        status: AuthStatus.invalidOtp,
+        errorMessage: e.message,
+      );
+      notifyListeners();
+      return false;
+    } on ExpiredOtpException catch (e) {
+      _state = _state.copyWith(
+        status: AuthStatus.invalidOtp,
+        errorMessage: e.message,
+      );
+      notifyListeners();
+      return false;
+    } catch (e) {
+      _state = _state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+      );
+      notifyListeners();
+      return false;
+    }
+  }
+
   void resendOtp() {
     if (_state.resendCountdown > 0) return;
     if (_state.phoneNumber != null) {
@@ -373,11 +477,29 @@ class EmployeeAuthProvider extends ChangeNotifier {
     });
   }
 
+  /// Called by `EmployeeApiClient` when the persisted session is definitively
+  /// rejected (refresh refused, or a fresh token still 401s). Idempotent so
+  /// simultaneous 401 responses do not trigger duplicate teardown.
+  void handleSessionExpired() {
+    final alreadyCleared = _state.user == null &&
+        _state.phoneNumber == null &&
+        _state.email == null &&
+        _state.status == AuthStatus.initial;
+    if (alreadyCleared) return;
+
+    _countdownTimer?.cancel();
+    _state = const AuthState();
+    _sessionChecked = true;
+    onSessionCleared?.call();
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     _countdownTimer?.cancel();
     _canUseOtpFallback = false;
     await _repository.signOut();
     _state = const AuthState();
+    onSessionCleared?.call();
     _notifyAuthRouteChange();
     notifyListeners();
   }
@@ -386,6 +508,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
     _countdownTimer?.cancel();
     await _repository.deleteAccount();
     _state = const AuthState();
+    onSessionCleared?.call();
     _notifyAuthRouteChange();
     notifyListeners();
   }

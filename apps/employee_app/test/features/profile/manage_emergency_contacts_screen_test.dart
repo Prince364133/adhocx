@@ -1,17 +1,91 @@
+import 'dart:convert';
+
 import 'package:adhocx_employee/features/profile_settings/profile/manage_emergency_contacts_screen.dart';
+import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
+import 'package:adhocx_employee/services/employee_api_client.dart';
 import 'package:adhocx_employee/shared/components/buttons/employee_primary_button.dart';
+import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+Map<String, String> _jsonHeaders() => {'content-type': 'application/json'};
+
+http.Response _ok(Object data, [int status = 200]) => http.Response(
+      jsonEncode({'data': data}),
+      status,
+      headers: _jsonHeaders(),
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late GoRouter router;
+  late EmployeeDataProvider dataProvider;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+
+    // In-memory backend stand-in for the emergency-contacts endpoints.
+    final stored = <Map<String, dynamic>>[];
+    var nextId = 1;
+
+    final mockHttp = MockClient((req) async {
+      final path = req.url.path;
+      if (path.endsWith('/corporate/me/emergency-contacts')) {
+        if (req.method == 'POST') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final created = <String, dynamic>{
+            'id': 'contact-${nextId++}',
+            'tenantId': 'tenant-1',
+            'employeeId': 'emp-1',
+            'name': body['name'],
+            'phone': body['phone'],
+            'createdAt': '2026-11-30T10:00:00.000Z',
+            'updatedAt': '2026-11-30T10:00:00.000Z',
+          };
+          stored.add(created);
+          return _ok(created, 201);
+        }
+        return _ok(List<Map<String, dynamic>>.from(stored));
+      }
+      final contactMatch =
+          RegExp(r'/corporate/me/emergency-contacts/([^/]+)$').firstMatch(path);
+      if (contactMatch != null) {
+        final id = contactMatch.group(1);
+        final index = stored.indexWhere((c) => c['id'] == id);
+        if (index == -1) return _ok({'message': 'Not found'}, 404);
+        if (req.method == 'PATCH') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          stored[index] = {
+            ...stored[index],
+            if (body['name'] != null) 'name': body['name'],
+            if (body['phone'] != null) 'phone': body['phone'],
+          };
+          return _ok(stored[index]);
+        }
+        if (req.method == 'DELETE') {
+          stored.removeAt(index);
+          return _ok({'id': id, 'deleted': true});
+        }
+      }
+      return _ok(<String, dynamic>{});
+    });
+
+    final client = EmployeeApiClient(
+      baseUrl: 'https://api.test.adhocx.local/api/v1',
+      httpClient: mockHttp,
+    );
+    dataProvider = EmployeeDataProvider(
+      repository: HttpEmployeeRiderRepository(client: client),
+      preferences: preferences,
+    );
+
     router = GoRouter(
       initialLocation: '/profile/manage-contacts',
       routes: [
@@ -31,10 +105,21 @@ void main() {
     );
   });
 
-  tearDown(() => router.dispose());
+  tearDown(() {
+    router.dispose();
+    dataProvider.dispose();
+  });
 
-  testWidgets('adds, edits, and deletes an emergency contact', (tester) async {
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  Widget buildApp() {
+    return ChangeNotifierProvider<EmployeeDataProvider>.value(
+      value: dataProvider,
+      child: MaterialApp.router(routerConfig: router),
+    );
+  }
+
+  testWidgets('adds, edits, and deletes an emergency contact via the backend',
+      (tester) async {
+    await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
     expect(find.text('No emergency contacts yet'), findsOneWidget);
@@ -51,6 +136,7 @@ void main() {
 
     expect(find.text('Casey Example'), findsOneWidget);
     expect(find.text('+1 555 123 4567'), findsOneWidget);
+    expect(dataProvider.emergencyContacts, hasLength(1));
 
     await tester.ensureVisible(find.text('Casey Example'));
     await tester.pumpAndSettle();
@@ -71,5 +157,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No emergency contacts yet'), findsOneWidget);
+    expect(dataProvider.emergencyContacts, isEmpty);
   });
 }

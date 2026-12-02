@@ -540,8 +540,14 @@ describe('wire/safety-support: SOS lifecycle, escalation scheduler, support tick
           expect.arrayContaining([UserRole.ADMIN, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER]),
         );
       }
-      // Platform roles only: the ops Support Desk also moves tickets through the workflow.
-      expect(meta(CorporateSupportTicketController, 'updateStatus', ROLES_KEY)).toEqual([UserRole.ADMIN, UserRole.OPS]);
+      // Platform + tenant corporate roles move tickets through the workflow;
+      // tenant scoping is enforced by CorporateAccessGuard.
+      expect(meta(CorporateSupportTicketController, 'updateStatus', ROLES_KEY)).toEqual([
+        UserRole.ADMIN,
+        UserRole.OPS,
+        UserRole.CORPORATE_ADMIN,
+        UserRole.CORPORATE_MANAGER,
+      ]);
       expect(meta(CorporateSupportTicketController, 'getTicket', ROLES_KEY)).toContain(UserRole.EMPLOYEE);
       expect(meta(CorporateSupportTicketController, 'getTicket', CORPORATE_RESOURCE_KEY)).toEqual(
         expect.objectContaining({ kind: 'ticket', param: 'id' }),
@@ -555,9 +561,11 @@ describe('wire/safety-support: SOS lifecycle, escalation scheduler, support tick
 
       expect(listAs('CORP_ADMIN')).toBe(true);
       expect(listAs('CORP_MANAGER')).toBe(true);
+      // Legacy aliases map to CORPORATE_ADMIN/MANAGER, which are allowed on
+      // updateStatus; unrelated roles remain forbidden.
       expect(() =>
         rolesGuard.canActivate(
-          ctx(CorporateSupportTicketController, 'updateStatus', req({ id: 'legacy', role: 'CORP_ADMIN' })),
+          ctx(CorporateSupportTicketController, 'updateStatus', req({ id: 'legacy', role: 'DRIVER' })),
         ),
       ).toThrow(ForbiddenException);
     });

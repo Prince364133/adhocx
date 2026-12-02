@@ -58,6 +58,25 @@ EmployeeDataProvider _seededSosProvider({
         headers: {'content-type': 'application/json'},
       );
     }
+    if (path.endsWith('/corporate/me/safety-contacts')) {
+      return http.Response(
+        jsonEncode({
+          'data': [
+            {
+              'id': 'safe-1',
+              'tenantId': 'tenant-1',
+              'name': 'Acme Safety Desk',
+              'phone': '1800-419-7000',
+              'category': 'COMPANY',
+              'sortOrder': 0,
+              'isActive': true,
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
     if (path.endsWith('/corporate/safety/sos')) {
       if (req.body.isNotEmpty) {
         onSosBody?.call(jsonDecode(req.body) as Map<String, dynamic>);
@@ -200,7 +219,7 @@ void main() {
     expect(_sosPushes, 0);
     expect(find.text('SOS SENT'), findsNothing);
     expect(find.text('SOS Alert Not Sent'), findsOneWidget);
-    expect(find.text('Call Safety Helpline'), findsOneWidget);
+    expect(find.textContaining('Call Safety Helpline'), findsOneWidget);
   });
 
   testWidgets('incident submit is disabled until a description is entered',

@@ -221,6 +221,175 @@ void main() {
     expect(find.text('6:30 PM'), findsOneWidget);
   });
 
+  testWidgets('unavailable reschedule shows an error and never creates a ticket',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final ticketPosts = <http.Request>[];
+    final mockHttp = MockClient((req) async {
+      final path = req.url.path;
+      if (req.method == 'POST' && path.endsWith('/corporate/me/tickets')) {
+        ticketPosts.add(req);
+      }
+      if (path.endsWith('/corporate/me')) {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'employeeId': 'emp-1',
+              'fullName': 'Ananya Sharma',
+              'defaultPickupLocation': {'addressText': 'Madhapur Main Rd'},
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/corporate/me/schedule')) {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'schedule': [
+                {
+                  'requestId': 'req-1',
+                  'stopId': 'stop-1',
+                  'date': '2026-11-18',
+                  'direction': 'LOGOUT',
+                  'shiftTime': '6:30 PM',
+                  'canReschedule': false,
+                  'canCancel': false,
+                },
+              ],
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response(
+        jsonEncode({'data': {}}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final provider = EmployeeDataProvider(
+      repository: HttpEmployeeRiderRepository(
+        client: EmployeeApiClient(httpClient: mockHttp),
+      ),
+    );
+
+    await _pump(
+      tester,
+      const RequestChangeOptionsScreen(),
+      dataProvider: provider,
+    );
+    await tester.tap(find.text('Change Drop Time'));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Submit Request'));
+    await tester.tap(find.text('Submit Request'));
+    await tester.pumpAndSettle();
+
+    expect(ticketPosts, isEmpty);
+    expect(find.text('Change Request\nSubmitted'), findsNothing);
+    expect(
+      find.textContaining('cannot be rescheduled right now'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ticket-creating change request refreshes the provider ticket list',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final ticketPosts = <http.Request>[];
+    final ticketGets = <http.Request>[];
+    final mockHttp = MockClient((req) async {
+      final path = req.url.path;
+      if (path.endsWith('/corporate/me/tickets')) {
+        if (req.method == 'POST') {
+          ticketPosts.add(req);
+          return http.Response(
+            jsonEncode({'data': {'id': 'ticket-1'}}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        ticketGets.add(req);
+        return http.Response(
+          jsonEncode({'data': <dynamic>[]}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/corporate/me')) {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'employeeId': 'emp-1',
+              'fullName': 'Ananya Sharma',
+              'defaultPickupLocation': {'addressText': 'Madhapur Main Rd'},
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/corporate/me/schedule')) {
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'schedule': [
+                {
+                  'requestId': 'req-1',
+                  'stopId': 'stop-1',
+                  'date': '2026-11-18',
+                  'direction': 'LOGOUT',
+                  'shiftTime': '6:30 PM',
+                  'canReschedule': false,
+                  'canCancel': false,
+                },
+              ],
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response(
+        jsonEncode({'data': {}}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final provider = EmployeeDataProvider(
+      repository: HttpEmployeeRiderRepository(
+        client: EmployeeApiClient(httpClient: mockHttp),
+      ),
+    );
+
+    await _pump(
+      tester,
+      const RequestChangeOptionsScreen(),
+      dataProvider: provider,
+    );
+    await tester.tap(find.text('Change Drop Location'));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byType(TextField).first);
+    await tester.enterText(find.byType(TextField).first, 'HITEC City');
+    await tester.ensureVisible(find.text('Submit Request'));
+    await tester.tap(find.text('Submit Request'));
+    await tester.pumpAndSettle();
+
+    expect(ticketPosts, hasLength(1));
+    // loadTickets(force: true) must run after ticket creation so My Requests
+    // does not serve the stale cached list.
+    expect(ticketGets, isNotEmpty);
+    expect(find.text('Change Request\nSubmitted'), findsOneWidget);
+  });
+
   testWidgets('request change screen uses compact page gutters',
       (tester) async {
     await _pump(tester, const RequestChangeOptionsScreen());

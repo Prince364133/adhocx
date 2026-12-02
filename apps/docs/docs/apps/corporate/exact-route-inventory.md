@@ -1,11 +1,12 @@
 ---
 title: Corporate exact route inventory
-description: Source-derived inventory of all 65 Corporate page files, their runtime route behavior, and primary API areas.
+description: Source-derived inventory of all 76 Corporate page files, their runtime route behavior, and primary API areas.
+last_reviewed: "2026-12-01"
 ---
 
 # Corporate exact route inventory
 
-**Coverage:** The 65 rows below correspond to the 65 `page.tsx` files found
+**Coverage:** The 76 rows below correspond to the 76 `page.tsx` files found
 under `apps/corporate/src/app/`. A page file does not guarantee a reachable
 URL: the parent layouts for `/live`, `/bookings`, `/rosters`, and `/safety`
 currently redirect to `/dashboard`, blocking every child page in those
@@ -40,6 +41,15 @@ signatures are in the [frontend API reference](./api-reference.md).
 | `/live/trips/:id` | **Blocked by live layout.** Re-exports live trip board and selected-route implementation. | Route list and tracking helpers | `apps/corporate/src/app/live/trips/[id]/page.tsx` |
 | `/live/trips` | **Blocked by live layout.** Source in-transit trip board, map, and tracking. | `routesApi`, tracking helpers | `apps/corporate/src/app/live/trips/page.tsx` |
 | `/login` | Password/OTP sign-in for existing corporate accounts. | `authApi` | `apps/corporate/src/app/login/page.tsx` |
+| `/manager` | Redirects to `/manager/overview`. | None | `apps/corporate/src/app/manager/page.tsx` |
+| `/manager/cancellations-no-show` | Manager view of cancelled requests and no-shows (renders shared cancellation requests view). | `tripsApi.requests` | `apps/corporate/src/app/manager/cancellations-no-show/page.tsx` |
+| `/manager/employee-support` | Manager employee support queue and ticket replies. | `supportApi` | `apps/corporate/src/app/manager/employee-support/page.tsx` |
+| `/manager/employees` | Manager-scoped employee directory (`managerAccess`). | `employeeApi` | `apps/corporate/src/app/manager/employees/page.tsx` |
+| `/manager/overview` | Manager operational overview (renders shared company overview). | `analyticsApi`, `tenantApi` | `apps/corporate/src/app/manager/overview/page.tsx` |
+| `/manager/routes` | Manager route directory (renders shared corporate routes view). | `routesApi` | `apps/corporate/src/app/manager/routes/page.tsx` |
+| `/manager/schedule-management` | Manager shift scheduling workspace. | `schedulingApi` | `apps/corporate/src/app/manager/schedule-management/page.tsx` |
+| `/manager/updates-approvals` | Manager review queue for employee ID unblock, address change, and manual trip requests. | `managerRequestsApi.list/review` | `apps/corporate/src/app/manager/updates-approvals/page.tsx` |
+| `/no-show-reactivation` | Corporate Admin / Manager review queue for employee no-show reactivation requests. | `noShowReactivationApi.list/review` | `apps/corporate/src/app/no-show-reactivation/page.tsx` |
 | `/notifications` | Paginated notifications; local filters, read/unread, mark-read, delete, clear, and safe navigation. | `notificationsApi` | `apps/corporate/src/app/notifications/page.tsx` |
 | `/offices/:id` | Re-exports office details; shared page supports the dynamic path ID or `?id=` and loads the office geofence. | Tenant office/geofence reads | `apps/corporate/src/app/offices/[id]/page.tsx` |
 | `/offices/cost-centers` | Read-only tenant cost-center directory. | `tenantApi.costCenters` | `apps/corporate/src/app/offices/cost-centers/page.tsx` |
@@ -52,6 +62,7 @@ signatures are in the [frontend API reference](./api-reference.md).
 | `/reports` | General tenant transport reports and CSV export. | `analyticsApi`, `tripsApi` | `apps/corporate/src/app/reports/page.tsx` |
 | `/reports/performance` | Re-exports the general reports page; no separate performance implementation. | Same as `/reports` | `apps/corporate/src/app/reports/performance/page.tsx` |
 | `/reports/usage` | Employee and attendance usage report/export. | `employeeApi`, attendance analytics | `apps/corporate/src/app/reports/usage/page.tsx` |
+| `/route-optimization` | Redirects to `/settings/routing` route planning settings. | None | `apps/corporate/src/app/route-optimization/page.tsx` |
 | `/rosters/approve` | **Blocked by rosters layout.** Source review page publishes selected rosters; it does not call `rosterApi.approve`. | `rosterApi.get`, `publish` | `apps/corporate/src/app/rosters/approve/page.tsx` |
 | `/rosters/calendar` | **Blocked by rosters layout.** Source saved-roster list with local office/search filters. | `rosterApi.list` | `apps/corporate/src/app/rosters/calendar/page.tsx` |
 | `/rosters/import` | **Blocked by rosters layout.** Source template, file validation, and draft upload form. | `rosterApi.downloadTemplate`, `validate`, `upload` | `apps/corporate/src/app/rosters/import/page.tsx` |
@@ -74,6 +85,7 @@ signatures are in the [frontend API reference](./api-reference.md).
 | `/settings/health` | Integration status/health view; reads tenant integration data. | `tenantApi.integrations` | `apps/corporate/src/app/settings/health/page.tsx` |
 | `/settings/hrms` | Re-exports the settings page; no distinct HRMS API flow. | `tenantApi.integrations` | `apps/corporate/src/app/settings/hrms/page.tsx` |
 | `/settings/mapping` | Mapping/integration configuration presentation; no write operation in this page. | `tenantApi.integrations` | `apps/corporate/src/app/settings/mapping/page.tsx` |
+| `/settings/routing` | Tenant route policy, safety thresholds, vehicle preference, and optimization automation settings. | `tenantApi` | `apps/corporate/src/app/settings/routing/page.tsx` |
 | `/settings` | Integration settings/status page. | `tenantApi.integrations` | `apps/corporate/src/app/settings/page.tsx` |
 | `/support` | Ticket list, summary, create, reply/reopen; list refreshes periodically. | `supportApi`, employee list for non-employees | `apps/corporate/src/app/support/page.tsx` |
 | `/support/sla` | Redirects to `/support`; no separate SLA implementation. | None | `apps/corporate/src/app/support/sla/page.tsx` |

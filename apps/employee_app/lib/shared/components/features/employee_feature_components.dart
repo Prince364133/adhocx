@@ -234,36 +234,47 @@ class NoShowProgress extends StatelessWidget {
 class NoShowStatusCard extends StatelessWidget {
   final int count;
 
-  const NoShowStatusCard({super.key, required this.count});
+  /// Backend-authoritative block state. When null it falls back to the
+  /// legacy `count >= 3` heuristic.
+  final bool? blocked;
+
+  const NoShowStatusCard({super.key, required this.count, this.blocked});
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final c = count.clamp(0, 3);
-    final data = switch (c) {
-      0 => (
+    final isBlocked = blocked ?? (count >= 3);
+    final data = switch ((c, isBlocked)) {
+      (0, _) => (
           'Excellent!',
           'No recorded No-Shows. Keep maintaining your schedule.',
           'Transportation Active',
           AppColors.success,
         ),
-      1 => (
+      (_, true) => (
+          'Transportation Access Blocked',
+          'Your future transportation services are restricted. Please submit a reactivation request for manager approval.',
+          'Transportation Blocked',
+          AppColors.error,
+        ),
+      (1, _) => (
           'First Warning',
           'You have one recorded No-Show. Please ensure you are available for your scheduled trip.',
           'Transportation Active',
           AppColors.starAmber,
         ),
-      2 => (
+      (2, _) => (
           'Important Warning',
           'You have two recorded No-Shows. One more No-Show will restrict your future transportation access.',
           'Transportation Active',
           AppColors.brandOrange,
         ),
       _ => (
-          'Transportation Access Blocked',
-          'Your future transportation services are restricted. Please submit a reactivation request for manager approval.',
-          'Transportation Blocked',
-          AppColors.error,
+          'Transportation Active',
+          'Your transportation access is active.',
+          'Transportation Active',
+          AppColors.success,
         ),
     };
 
@@ -279,7 +290,7 @@ class NoShowStatusCard extends StatelessWidget {
               borderRadius: AppRadius.borderLg,
             ),
             child: Icon(
-              c >= 3 ? Icons.block_rounded : Icons.warning_amber_rounded,
+              isBlocked ? Icons.block_rounded : Icons.warning_amber_rounded,
               color: data.$4,
             ),
           ),
@@ -393,6 +404,9 @@ class AddressRequestHistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final status = request['status']?.toString() ?? 'Pending';
+    final decisionDate = request['decisionDate']?.toString() ?? '';
+    final remarks = request['remarks']?.toString() ?? '';
+    final isRejected = status.toUpperCase() == 'REJECTED';
     return FeatureSectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -411,6 +425,13 @@ class AddressRequestHistoryCard extends StatelessWidget {
               RequestStatusBadge(status: status),
             ],
           ),
+          if (decisionDate.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Decision: $decisionDate',
+              style: AppTypography.caption(color: p.textMuted),
+            ),
+          ],
           if (request['previousAddress']?.toString().isNotEmpty == true) ...[
             const SizedBox(height: AppSpacing.md),
             Text('Previous address',
@@ -434,7 +455,16 @@ class AddressRequestHistoryCard extends StatelessWidget {
               style: AppTypography.caption(color: p.textSecondary),
             ),
           ],
-          if (request['remarks']?.toString().isNotEmpty == true) ...[
+          if (remarks.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              isRejected ? 'Rejection reason: $remarks' : 'Manager notes: $remarks',
+              style: AppTypography.caption(
+                color: p.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ] else if (request['remarks']?.toString().isNotEmpty == true) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
               'Manager notes: ${request['remarks']}',

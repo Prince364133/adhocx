@@ -1,4 +1,4 @@
-import type { TestEmployee, RouteOption, CandidateType } from '../types.ts';
+import type { TestEmployee, RouteOption } from '../types.ts';
 import {
   optimizeClusterPickupSequence,
   findParetoAlternativeSequence,
@@ -223,7 +223,7 @@ export async function generateVehicleRouteCandidates(
     false,
   );
 
-  let titleB: string = 'Alternative Route';
+  let titleB: string;
   let tagB: string;
   let descB: string;
 

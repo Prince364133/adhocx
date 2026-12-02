@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   RawCsvRow,
   TestEmployee,
-  OptimizedCabCluster,
   OptimizationResult,
   VehicleCategorySelection,
   OptimizationProfile,
@@ -26,12 +25,9 @@ import {
 import {
   reoptimizeFleetDisruption,
   simulateWhatIfScenarios,
-  generateExplainableAllocations,
 } from '../../test-optimization/lib/reoptimizer';
 import {
-  createOrGetOptimizationJob,
   getOptimizationJob,
-  updateOptimizationJob,
 } from '../../test-optimization/lib/jobQueue';
 
 export async function GET(req: NextRequest) {

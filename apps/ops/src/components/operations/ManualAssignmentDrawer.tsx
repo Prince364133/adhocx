@@ -8,14 +8,12 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
-  X,
   UserCheck,
 } from 'lucide-react';
 import { opsApi } from '../../lib/api/opsClient';
 import {
   CorporateRouteItem,
   CorporateTenantOption,
-  EligibleDriverItem,
   EligibleDriversResponse,
 } from '../../lib/api/opsTypes';
 import { Drawer } from '../common/Drawer';
@@ -138,12 +136,12 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
 
   // Routes for Option A
   const [availableRoutes, setAvailableRoutes] = useState<CorporateRouteItem[]>([]);
-  const [routesLoading, setRoutesLoading] = useState(false);
+  const [, setRoutesLoading] = useState(false);
   const [selectedRouteId, setSelectedRouteId] = useState<string>(initialRoute?.id || '');
 
   // Option B Routes
   const [existingRoutes, setExistingRoutes] = useState<CorporateRouteItem[]>([]);
-  const [existingRoutesLoading, setExistingRoutesLoading] = useState(false);
+  const [, setExistingRoutesLoading] = useState(false);
   const [existingSearch, setExistingSearch] = useState('');
   const [selectedExistingRouteId, setSelectedExistingRouteId] = useState<string>(initialRoute?.id || '');
 
@@ -416,8 +414,6 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
     }
     return `All ${total} candidates are currently offline or unavailable for this shift.`;
   }, [driverMetrics, ineligibleDrivers, activeRoute]);
-
-  const isReassigning = Boolean(activeRoute?.driverId && activeRoute.driverId !== selectedDriverId);
 
   // Submit Assignment
   const handleAssignSubmit = async (e?: React.FormEvent) => {

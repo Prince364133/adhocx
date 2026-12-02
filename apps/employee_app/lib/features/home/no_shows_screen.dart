@@ -31,11 +31,22 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
   Future<void> _refreshNoShows({bool force = false}) async {
     final data = context.read<EmployeeDataProvider>();
     await data.loadNoShows(force: force);
-    if (!mounted || data.noShowCount == null) return;
-    context.read<EmployeeFeatureProvider>().syncNoShowSnapshotFromServer(
-          count: data.noShowCount!,
-          history: data.noShowHistory,
-        );
+    if (!mounted) return;
+    final features = context.read<EmployeeFeatureProvider>();
+    if (data.noShowCount != null) {
+      final raw = data.noShows;
+      final reactivation = data.noShowReactivationRequest ??
+          (raw?['reactivation'] is Map
+              ? Map<String, dynamic>.from(raw!['reactivation'] as Map)
+              : null);
+      features.syncNoShowSnapshotFromServer(
+        count: data.noShowCount!,
+        history: data.noShowHistory,
+        blocked: raw?['blocked'] as bool?,
+        limit: (raw?['limit'] as num?)?.toInt(),
+        reactivation: reactivation,
+      );
+    }
   }
 
   @override
@@ -44,8 +55,14 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
     super.dispose();
   }
 
+  String _shortDate(Object? value) {
+    final raw = value?.toString() ?? '';
+    return raw.length >= 10 ? raw.substring(0, 10) : raw;
+  }
+
   Future<void> _openReactivationSheet(
     EmployeeDataProvider riderData,
+    EmployeeFeatureProvider features,
   ) async {
     _reasonController.clear();
     _validationError = null;
@@ -79,7 +96,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'You have reached three No-Shows, and your future transportation access is currently restricted. Explain your situation below to request manager approval.',
+                            'You have reached the No-Show threshold, and your future transportation access is currently restricted. Explain your situation below to request manager approval.',
                             style: AppTypography.small(
                               color: EmployeePalette.of(sheetContext)
                                   .textSecondary,
@@ -127,6 +144,15 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                                 await riderData.submitNoShowReactivationRequest(
                                   _reasonController.text,
                                 );
+                                if (mounted && riderData.noShowCount != null) {
+                                  features.syncNoShowSnapshotFromServer(
+                                    count: riderData.noShowCount!,
+                                    history: riderData.noShowHistory,
+                                    blocked: true,
+                                    reactivation:
+                                        riderData.noShowReactivationRequest,
+                                  );
+                                }
                                 if (sheetContext.mounted) {
                                   Navigator.of(sheetContext).pop(true);
                                 }
@@ -182,47 +208,80 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final riderData = context.watch<EmployeeDataProvider>();
+    final features = context.watch<EmployeeFeatureProvider>();
 
-    if (riderData.loadingNoShows) {
+    if (riderData.loadingNoShows &&
+        riderData.noShowCount == null &&
+        features.noShowMonthKey == null) {
       return const EmployeeLoadingScaffold(
         appBar: EmployeeAppBar(title: 'My No-Shows'),
         skeletonLayout: SkeletonLayout.analytics,
       );
     }
 
-    if (riderData.noShowCount == null) {
+    if (riderData.noShowCount == null && features.noShowMonthKey == null) {
       return Scaffold(
         backgroundColor: p.background,
         appBar: const EmployeeAppBar(title: 'My No-Shows'),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  riderData.noShowsError ??
-                      'No-Show data is not available right now.',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.body(color: p.textSecondary),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                EmployeePrimaryButton(
-                  label: 'Retry',
-                  onPressed: () => _refreshNoShows(force: true),
-                ),
-              ],
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.cloud_off_rounded, size: 42, color: p.textMuted),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    riderData.noShowsError ??
+                        'Could not load your no-show status.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.h4(
+                      color: p.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Check your connection and try again.',
+                    textAlign: TextAlign.center,
+                    style: AppTypography.small(color: p.textSecondary),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  EmployeePrimaryButton(
+                    label: 'Retry',
+                    onPressed: () => _refreshNoShows(force: true),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       );
     }
 
-    final request = riderData.noShowReactivationRequest;
-    final status = request?['status']?.toString();
-    final count = riderData.noShowCount!;
-    final noShowHistory = riderData.noShowHistory;
-    final showRequestButton = count == 3 && status != 'PENDING';
+    final raw = riderData.noShows;
+    final request = riderData.noShowReactivationRequest ??
+        (raw?['reactivation'] is Map
+            ? Map<String, dynamic>.from(raw!['reactivation'] as Map)
+            : null);
+    final status =
+        request?['status']?.toString().toUpperCase() ?? features.reactivationStatus;
+    final count = riderData.noShowCount ?? features.noShowCount;
+    final limit = (raw?['limit'] as num?)?.toInt() ?? features.noShowLimit;
+    final blocked = (raw?['blocked'] as bool?) ??
+        (features.noShowMonthKey != null
+            ? features.noShowBlocked
+            : (count >= limit && status != 'APPROVED'));
+    final noShowHistory = riderData.noShowHistory.isNotEmpty
+        ? riderData.noShowHistory
+        : features.noShowHistory;
+    final decisionDate = _shortDate(request?['reviewedAt'] ?? request?['decidedAt']);
+    final remarks =
+        (request?['managerNotes'] ?? request?['decisionRemarks'])?.toString() ??
+            features.reactivationRemarks;
+    final showRequestButton =
+        (blocked || count >= limit) && status != 'PENDING' && status != 'APPROVED';
 
     return Scaffold(
       backgroundColor: p.background,
@@ -230,7 +289,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: showRequestButton
           ? FloatingActionButton.extended(
-              onPressed: () => _openReactivationSheet(riderData),
+              onPressed: () => _openReactivationSheet(riderData, features),
               backgroundColor: AppColors.brightPurple,
               foregroundColor: Colors.white,
               elevation: 6,
@@ -287,21 +346,22 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                         width: 58,
                         height: 58,
                         decoration: BoxDecoration(
-                          color: count == 0
-                              ? AppColors.success.withAlpha(32)
-                              : count == 1
-                                  ? AppColors.starAmber.withAlpha(38)
-                                  : count == 2
-                                      ? AppColors.brandOrange.withAlpha(38)
-                                      : AppColors.error.withAlpha(38),
+                          color: blocked
+                              ? AppColors.error.withAlpha(38)
+                              : count == 0
+                                  ? AppColors.success.withAlpha(32)
+                                  : count == 1
+                                      ? AppColors.starAmber.withAlpha(38)
+                                      : AppColors.brandOrange.withAlpha(38),
                           shape: BoxShape.circle,
                         ),
                         child: Center(
                           child: Text(
-                            '$count / 3',
+                            '$count / $limit',
                             style: AppTypography.h3(
-                              color:
-                                  count >= 3 ? AppColors.error : p.textPrimary,
+                              color: blocked
+                                  ? AppColors.error
+                                  : p.textPrimary,
                             ),
                           ),
                         ),
@@ -319,7 +379,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '$count of 3',
+                              '$count of $limit',
                               style: AppTypography.h2(
                                 color: p.textPrimary,
                               ),
@@ -333,7 +393,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 NoShowProgress(count: count),
                 const SizedBox(height: AppSpacing.lg),
-                NoShowStatusCard(count: count),
+                NoShowStatusCard(count: count, blocked: blocked),
                 if (status == 'APPROVED') ...[
                   const SizedBox(height: AppSpacing.md),
                   FeatureSectionCard(
@@ -370,27 +430,35 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 FeatureSectionCard(
                   child: Text(
-                    'A No-Show is recorded only after the applicable five-minute waiting period at the scheduled pickup or logout location. Morning Pickup and Evening Logout both contribute to the same count. Opening this page or its icon never creates a No-Show.',
+                    'A No-Show is recorded only after the applicable five-minute waiting period at the scheduled pickup or logout location. Morning Pickup and Evening Logout both contribute to the same count. Opening this page or its icon never creates a No-Show. The count resets automatically at the start of each calendar month; your history is always retained.',
                     style: AppTypography.small(color: p.textSecondary),
                   ),
                 ),
-                if (count >= 3) ...[
+                if (blocked || status != null) ...[
                   const SizedBox(height: AppSpacing.xxl),
                   FeatureSectionCard(
-                    borderColor: AppColors.error.withAlpha(130),
+                    borderColor: blocked
+                        ? AppColors.error.withAlpha(130)
+                        : AppColors.success.withAlpha(120),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(
-                              Icons.block_rounded,
-                              color: AppColors.error,
+                            Icon(
+                              blocked
+                                  ? Icons.block_rounded
+                                  : Icons.check_circle_rounded,
+                              color: blocked
+                                  ? AppColors.error
+                                  : AppColors.success,
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Text(
-                                'Transportation Access Blocked',
+                                blocked
+                                    ? 'Transportation Access Blocked'
+                                    : 'Reactivation Request',
                                 style: AppTypography.h4(
                                   color: p.textPrimary,
                                   fontWeight: FontWeight.w700,
@@ -401,33 +469,27 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         Text(
-                          'Current count: $count. Future transportation trips are restricted. You can still use the rest of the app.',
+                          blocked
+                              ? 'Current count: $count of $limit this month. Future transportation trips are restricted until your manager approves a reactivation request. You can still use the rest of the app.'
+                              : 'Your manager approved the reactivation request. Transportation access is restored — your monthly count remains $count of $limit.',
                           style: AppTypography.small(
                             color: p.textSecondary,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.md),
-                        if (status == 'PENDING')
+                        if (status == 'PENDING') ...[
                           const RequestStatusBadge(
                             status: 'PENDING',
                             label: 'Pending Manager Approval',
-                          )
-                        else if (status == 'REJECTED') ...[
-                          const RequestStatusBadge(status: 'REJECTED'),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            'Your request was rejected. Transportation remains blocked. You may submit another request.',
-                            style: AppTypography.small(
-                              color: p.textSecondary,
-                            ),
                           ),
-                        ],
-                        if (status == 'PENDING') ...[
                           const SizedBox(height: AppSpacing.md),
                           Text(
                             _formatRequestTime(
                               DateTime.tryParse(
-                                request?['submittedAt']?.toString() ?? '',
+                                (request?['submittedAt'] ??
+                                            request?['createdAt'])
+                                        ?.toString() ??
+                                    '',
                               ),
                             ),
                             style: AppTypography.caption(
@@ -435,14 +497,63 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.sm),
-                          if (request?['explanation']?.toString().isNotEmpty ==
-                              true)
+                          if (((request?['explanation'] ??
+                                          request?['reason'])
+                                      ?.toString()
+                                      .isNotEmpty) ==
+                                  true)
                             Text(
-                              'Explanation: ${request!['explanation']}',
+                              'Explanation: ${request?['explanation'] ?? request?['reason']}',
                               style: AppTypography.small(
                                 color: p.textSecondary,
                               ),
                             ),
+                        ] else if (status == 'REJECTED' ||
+                            status == 'EXPIRED') ...[
+                          RequestStatusBadge(status: status!),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            status == 'EXPIRED'
+                                ? 'Your previous reactivation request expired at the end of the month. Submit a new request if transportation remains blocked.'
+                                : 'Your request was rejected. Transportation remains blocked. You may submit another request.',
+                            style: AppTypography.small(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ] else if (status != null) ...[
+                          RequestStatusBadge(status: status),
+                        ],
+                        if (decisionDate.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Decision date: $decisionDate',
+                            style: AppTypography.caption(
+                              color: p.textMuted,
+                            ),
+                          ),
+                        ],
+                        if ((remarks ?? '').isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Manager remarks: $remarks',
+                            style: AppTypography.caption(
+                              color: p.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                        if (blocked &&
+                            status != 'PENDING' &&
+                            status != 'APPROVED') ...[
+                          const SizedBox(height: AppSpacing.md),
+                          EmployeePrimaryButton(
+                            label: status == 'REJECTED' || status == 'EXPIRED'
+                                ? 'Submit Another Request'
+                                : 'Request Reactivation',
+                            icon: Icons.restart_alt_rounded,
+                            onPressed: () =>
+                                _openReactivationSheet(riderData, features),
+                          ),
                         ],
                       ],
                     ),

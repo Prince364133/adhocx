@@ -47,6 +47,18 @@ import {
   InviteCorporateUserInput,
   UpdateCorporateUserInput,
 } from './corporate-tenant-users.service';
+import {
+  CorporateAddressRequestService,
+  RejectAddressRequestDto,
+} from '../address-requests/corporate-address-request.service';
+import {
+  CorporateEmergencyContactService,
+  SafetyContactDto,
+} from '../emergency-contacts/corporate-emergency-contact.service';
+import {
+  CorporateNoShowService,
+  NoShowReactivationDecisionDto,
+} from '../no-shows/corporate-no-show.service';
 
 const CORPORATE_PORTAL_ROLES = [UserRole.ADMIN, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER] as const;
 
@@ -68,6 +80,9 @@ export class CorporateTenantController {
     private readonly usersService: CorporateTenantUsersService,
     private readonly transportZoneService: CorporateTransportZoneService,
     private readonly storage: StorageService,
+    private readonly addressRequestService: CorporateAddressRequestService,
+    private readonly emergencyContactService: CorporateEmergencyContactService,
+    private readonly noShowService: CorporateNoShowService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -615,6 +630,231 @@ export class CorporateTenantController {
       req.user?.id,
       scopeOf(req),
       managerOf(req),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // ADDRESS CHANGE REQUESTS (employee-submitted, manager-approved)
+  // ---------------------------------------------------------------------------
+
+  @Get(':id/address-requests')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:read')
+  @ApiOperation({
+    summary: 'List employee address-change requests in this tenant (filter by status, employeeId, officeId)',
+  })
+  @ApiResponse({ status: 200, description: 'Paginated address-change requests' })
+  public async listAddressRequests(
+    @Param('id') tenantId: string,
+    @Query('status') status?: string,
+    @Query('employeeId') employeeId?: string,
+    @Query('officeId') officeId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Req() req?: any,
+  ) {
+    return this.addressRequestService.listTenantAddressRequests(tenantId, {
+      status,
+      employeeId,
+      officeId,
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      officeScope: scopeOf(req),
+    });
+  }
+
+  @Patch(':id/address-requests/:requestId/approve')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:write')
+  @ApiOperation({
+    summary: 'Approve a pending address-change request and update the employee\'s registered address atomically',
+  })
+  @ApiResponse({ status: 200, description: 'Request approved; registered address updated' })
+  public async approveAddressRequest(
+    @Param('id') tenantId: string,
+    @Param('requestId') requestId: string,
+    @Req() req: any,
+  ) {
+    return this.addressRequestService.approveAddressRequest(
+      tenantId,
+      requestId,
+      req.user?.id || req.user?.sub,
+      scopeOf(req),
+    );
+  }
+
+  @Patch(':id/address-requests/:requestId/reject')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:write')
+  @ApiOperation({
+    summary: 'Reject a pending address-change request; the registered address is left unchanged',
+  })
+  @ApiResponse({ status: 200, description: 'Request rejected' })
+  public async rejectAddressRequest(
+    @Param('id') tenantId: string,
+    @Param('requestId') requestId: string,
+    @Body() body: RejectAddressRequestDto | undefined,
+    @Req() req: any,
+  ) {
+    return this.addressRequestService.rejectAddressRequest(
+      tenantId,
+      requestId,
+      req.user?.id || req.user?.sub,
+      body,
+      scopeOf(req),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // ORGANIZATION SAFETY CONTACTS (tenant-level helplines)
+  // ---------------------------------------------------------------------------
+
+  @Get(':id/safety-contacts')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:read')
+  @ApiOperation({ summary: 'List organization safety contacts for this tenant' })
+  @ApiResponse({ status: 200, description: 'Safety contacts ordered by sortOrder' })
+  public async listSafetyContacts(
+    @Param('id') tenantId: string,
+    @Query('includeInactive') includeInactive?: string,
+  ) {
+    return this.emergencyContactService.listTenantSafetyContacts(
+      tenantId,
+      includeInactive === 'true',
+    );
+  }
+
+  @Post(':id/safety-contacts')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:write')
+  @ApiOperation({ summary: 'Create an organization safety contact' })
+  @ApiResponse({ status: 201, description: 'Safety contact created' })
+  public async createSafetyContact(
+    @Param('id') tenantId: string,
+    @Body() body: SafetyContactDto,
+    @Req() req: any,
+  ) {
+    return this.emergencyContactService.createSafetyContact(
+      tenantId,
+      body ?? {},
+      req.user?.id || req.user?.sub,
+    );
+  }
+
+  @Patch(':id/safety-contacts/:contactId')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:write')
+  @ApiOperation({ summary: 'Update an organization safety contact' })
+  @ApiResponse({ status: 200, description: 'Safety contact updated' })
+  public async updateSafetyContact(
+    @Param('id') tenantId: string,
+    @Param('contactId') contactId: string,
+    @Body() body: SafetyContactDto,
+    @Req() req: any,
+  ) {
+    return this.emergencyContactService.updateSafetyContact(
+      tenantId,
+      contactId,
+      body ?? {},
+      req.user?.id || req.user?.sub,
+    );
+  }
+
+  @Delete(':id/safety-contacts/:contactId')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:write')
+  @ApiOperation({ summary: 'Delete an organization safety contact' })
+  @ApiResponse({ status: 200, description: 'Safety contact deleted' })
+  public async deleteSafetyContact(
+    @Param('id') tenantId: string,
+    @Param('contactId') contactId: string,
+    @Req() req: any,
+  ) {
+    return this.emergencyContactService.deleteSafetyContact(
+      tenantId,
+      contactId,
+      req.user?.id || req.user?.sub,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // NO-SHOW REACTIVATION REQUESTS (monthly no-show limit)
+  // ---------------------------------------------------------------------------
+
+  @Get(':id/no-show-reactivations')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:read')
+  @ApiOperation({
+    summary: 'List employee no-show reactivation requests (filter by status, employeeId, monthKey, officeId)',
+  })
+  public async listNoShowReactivations(
+    @Param('id') tenantId: string,
+    @Query('status') status?: string,
+    @Query('employeeId') employeeId?: string,
+    @Query('monthKey') monthKey?: string,
+    @Query('officeId') officeId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Req() req?: any,
+  ) {
+    return this.noShowService.listTenantRequests(tenantId, {
+      status,
+      employeeId,
+      monthKey,
+      officeId,
+      page: page ? parseInt(page, 10) : undefined,
+      limit: limit ? parseInt(limit, 10) : undefined,
+      officeScope: scopeOf(req),
+    });
+  }
+
+  @Patch(':id/no-show-reactivations/:requestId/approve')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:write')
+  @ApiOperation({
+    summary: 'Approve a pending no-show reactivation request; snapshots the monthly count so the employee re-blocks after 3 additional no-shows',
+  })
+  public async approveNoShowReactivation(
+    @Param('id') tenantId: string,
+    @Param('requestId') requestId: string,
+    @Body() body: NoShowReactivationDecisionDto | undefined,
+    @Req() req: any,
+  ) {
+    return this.noShowService.approveRequest(
+      tenantId,
+      requestId,
+      req.user?.id || req.user?.sub,
+      body,
+      scopeOf(req),
+    );
+  }
+
+  @Patch(':id/no-show-reactivations/:requestId/reject')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('employees:write')
+  @ApiOperation({ summary: 'Reject a pending no-show reactivation request' })
+  public async rejectNoShowReactivation(
+    @Param('id') tenantId: string,
+    @Param('requestId') requestId: string,
+    @Body() body: NoShowReactivationDecisionDto | undefined,
+    @Req() req: any,
+  ) {
+    return this.noShowService.rejectRequest(
+      tenantId,
+      requestId,
+      req.user?.id || req.user?.sub,
+      body,
+      scopeOf(req),
     );
   }
 }

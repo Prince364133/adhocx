@@ -5,7 +5,6 @@ import {
   RawCsvRow,
   OptimizationResult,
   VehicleCategorySelection,
-  FLEET_VEHICLE_CATEGORIES,
   OptimizationProfile,
   CsvValidationReport,
   OptimizedCabCluster,
@@ -13,10 +12,7 @@ import {
 import {
   parseCsvText,
   validateEmployeeCsv,
-  estimateRoadDistanceKm,
   calculateDistanceCharge,
-  haversineDistanceKm,
-  isCoLocatedPickup,
 } from './lib/geoUtils';
 import { SAMPLE_EMPLOYEE_CSV_TEXT } from './sampleData';
 import { TestRouteMap } from './components/TestRouteMap';
@@ -29,21 +25,9 @@ import {
   Download,
   Play,
   Search,
-  ExternalLink,
-  ShieldCheck,
-  Zap,
-  Clock,
-  Navigation,
-  ChevronDown,
-  ChevronUp,
-  MapPin,
   AlertTriangle,
   CheckCircle,
-  TrendingDown,
   Route as RouteIcon,
-  Layers,
-  Map as MapIcon,
-  FileText,
 } from 'lucide-react';
 
 const ROUTE_COLORS = [
