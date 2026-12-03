@@ -1,57 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 
-/// Vector illustrations for Batch 02 (Home & Trip Overview)
+/// Illustrations for home and trip overview states.
 
-/// 1. Empty State: Calendar with green checkmark (Screen 3)
+/// Empty-state illustration shown when the employee has no upcoming trips.
 class EmptyScheduleIllustration extends StatelessWidget {
   const EmptyScheduleIllustration({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 130,
-      height: 120,
-      decoration: BoxDecoration(
-        color: AppColors.slate100,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderLight, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          const Icon(
-            Icons.calendar_month_rounded,
-            size: 64,
-            color: AppColors.primarySubtle,
-          ),
-          Positioned(
-            bottom: -8,
-            right: -8,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.success,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2.5),
-              ),
-              child: const Icon(
-                Icons.check,
-                size: 20,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return Image.asset(
+      'assets/images/empty_schedule_illustration.png',
+      width: 300,
+      height: 200,
+      fit: BoxFit.contain,
+      semanticLabel: 'Calendar and commuter illustration',
     );
   }
 }

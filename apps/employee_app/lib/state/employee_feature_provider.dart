@@ -57,6 +57,7 @@ class EmployeeAddress {
       city,
       state,
       pinCode,
+      additionalDetails,
     ].where((value) => value.trim().isNotEmpty).join(', ');
   }
 

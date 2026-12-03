@@ -71,7 +71,7 @@ export interface StopEta {
  *
  * Single place mapping each ETS ride lifecycle event to:
  *  - websocket event on `employee:{employeeId}`
- *  - FCM push to the employee's linked user account (only when an active device token exists)
+ *  - persisted in-app notification for the linked user, with FCM push when a device is registered
  *  - corporate dashboard attendance events on `corporate:{tenantId}` (BOARDED → PRESENT/LATE, NO_SHOW)
  *
  * Guarantees: never throws (all failures are caught and logged) and each
@@ -447,14 +447,13 @@ export class CorporateRiderNotifier {
       const userId = await this.resolveUserId(employee);
       if (!userId) return 'NO_DEVICE';
 
-      const tokenCount = await this.db.deviceToken.count({ where: { userId, isActive: true } });
-      if (!tokenCount) return 'NO_DEVICE';
-
-      await this.notifications.sendPushToUser(userId, {
+      const result = await this.notifications.sendPushToUser(userId, {
         title: message.title,
         body: message.body,
         type: NotificationType.TRIP_STATUS,
         data: {
+          category: 'TRIP',
+          event: `CORPORATE_RIDE_${event}`,
           action: `CORPORATE_RIDE_${event}`,
           routeId: ctx.routeId,
           stopId: ctx.stopId ?? '',
@@ -462,6 +461,8 @@ export class CorporateRiderNotifier {
         },
         idempotencyKey: this.dedupeKey(event, ctx),
       });
+      if (result?.totalTokens === 0) return 'NO_DEVICE';
+      if (result?.successCount === 0 && result?.failureCount > 0) return 'FAILED';
       return 'SENT';
     } catch (err: any) {
       this.logger.warn(

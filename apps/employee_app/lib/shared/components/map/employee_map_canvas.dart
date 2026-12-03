@@ -46,6 +46,7 @@ class EmployeeMapCanvas extends StatefulWidget {
   final List<EmployeeMapMarkerSpec> markers;
   final String? selectedMarkerId;
   final ValueChanged<String>? onMarkerTap;
+  final ValueChanged<LatLng>? onTap;
 
   /// Enables pan/zoom/rotate gestures. Card-sized maps usually pass false so
   /// the surrounding scroll view keeps working.
@@ -63,6 +64,7 @@ class EmployeeMapCanvas extends StatefulWidget {
     required this.markers,
     this.selectedMarkerId,
     this.onMarkerTap,
+    this.onTap,
     this.interactive = true,
     this.etaLabel,
     this.borderRadius = 18,
@@ -251,6 +253,7 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
           if (mounted) _framePoints(animate: false);
         });
       },
+      onTap: widget.onTap,
       scrollGesturesEnabled: interactive,
       zoomGesturesEnabled: interactive,
       rotateGesturesEnabled: interactive,

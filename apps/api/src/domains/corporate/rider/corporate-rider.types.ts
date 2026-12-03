@@ -98,6 +98,8 @@ export interface RiderTripSummary {
   boardingOtp: string;
   pickupAddress: string;
   destinationAddress: string;
+  pickupPoint?: { latitude: number; longitude: number } | null;
+  dropoffPoint?: { latitude: number; longitude: number } | null;
   driver?: {
     id: string;
     fullName: string;

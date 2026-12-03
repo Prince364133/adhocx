@@ -69,6 +69,14 @@ export class CorporateManagerRequestsService {
   }
 
   async submitAddressChangeRequest(userId: string, requestedAddress: string, reason?: string) {
+    if (reason != null && typeof reason !== 'string') {
+      throw new BadRequestException('The address change reason must be text');
+    }
+    const trimmedReason = reason?.trim() || null;
+    if (trimmedReason && Array.from(trimmedReason).length > 100) {
+      throw new BadRequestException('The address change reason must be 100 characters or fewer');
+    }
+
     const employee = await this.getEmployeeForRequest(userId);
     const address = requestedAddress?.trim();
     if (!address) throw new BadRequestException('A new address is required');
@@ -85,7 +93,7 @@ export class CorporateManagerRequestsService {
         employeeId: employee.id,
         type: 'ADDRESS_CHANGE',
         requestedAddress: address,
-        reason: reason?.trim() || null,
+        reason: trimmedReason,
         submittedById: userId,
       },
     });

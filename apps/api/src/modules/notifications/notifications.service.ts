@@ -1120,6 +1120,9 @@ export class NotificationsService implements OnModuleInit {
           if (type === NotificationType.TRIP_STATUS && !pref.tripAlerts) {
             allowPush = false;
           }
+          if (data.category === 'SUPPORT' && !pref.supportComplaints) {
+            allowPush = false;
+          }
         }
       } catch {}
 

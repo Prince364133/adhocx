@@ -118,18 +118,37 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
     setState(() => _submitting = true);
     final data = maybeEmployeeData(context);
     try {
-      if (data != null) {
-        await data.repository.createTicket(
-          category: widget.ticketCategory,
-          subject: widget.ticketSubject ?? widget.title,
-          description: desc,
-          priority: widget.ticketPriority,
-          attachments: _attachments
-              .map((a) => a.toMultipartFile())
-              .toList(growable: false),
-        );
-        await data.loadTickets(force: true);
+      if (data == null) {
+        throw StateError('Unable to verify your existing support tickets.');
       }
+      await data.loadTickets(force: true);
+      if (data.ticketsError != null) {
+        throw StateError(
+            'Could not check your existing tickets. Please retry.');
+      }
+      if (data.hasActiveSupportTicket) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'You already have an open ticket. Close it before raising another.',
+              ),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
+        return;
+      }
+      await data.repository.createTicket(
+        category: widget.ticketCategory,
+        subject: widget.ticketSubject ?? widget.title,
+        description: desc,
+        priority: widget.ticketPriority,
+        attachments: _attachments
+            .map((a) => a.toMultipartFile())
+            .toList(growable: false),
+      );
+      await data.loadTickets(force: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -338,5 +357,3 @@ class FormValueBox extends StatelessWidget {
     );
   }
 }
-
-

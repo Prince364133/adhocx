@@ -12,6 +12,17 @@ export interface GeocodedAddressResult {
   isRealGeocode: boolean;
 }
 
+export interface ReverseGeocodedAddressResult {
+  formattedAddress: string;
+  houseNumber: string;
+  building: string;
+  locality: string;
+  landmark: string;
+  city: string;
+  state: string;
+  pinCode: string;
+}
+
 @Injectable()
 export class GoogleGeocodingAdapter {
   private readonly logger = new Logger(GoogleGeocodingAdapter.name);
@@ -93,6 +104,104 @@ export class GoogleGeocodingAdapter {
     // 4. Deterministic fallback for test / offline / missing key environments. Never cached, so a
     //    real geocode replaces it as soon as Google is reachable again.
     return this.generateFallbackCoordinates(raw);
+  }
+
+  async reverseGeocode(
+    latitude: number,
+    longitude: number,
+  ): Promise<ReverseGeocodedAddressResult> {
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      throw new Error('A valid latitude and longitude are required');
+    }
+    if (!this.apiKey) {
+      throw new Error('GOOGLE_MAPS_API_KEY is not configured; cannot reverse geocode');
+    }
+
+    return this.fetchGoogleReverseGeocode(latitude, longitude);
+  }
+
+  private fetchGoogleReverseGeocode(
+    latitude: number,
+    longitude: number,
+  ): Promise<ReverseGeocodedAddressResult> {
+    return new Promise((resolve, reject) => {
+      const location = `${latitude},${longitude}`;
+      const query = new URLSearchParams({
+        latlng: location,
+        key: this.apiKey,
+      }).toString();
+      const req = https.get(
+        {
+          hostname: 'maps.googleapis.com',
+          path: `/maps/api/geocode/json?${query}`,
+          timeout: 10000,
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (chunk) => (data += chunk));
+          res.on('end', () => {
+            try {
+              if (res.statusCode !== 200) {
+                return reject(new Error(`HTTP ${res.statusCode}: ${data}`));
+              }
+              const payload = JSON.parse(data);
+              if (payload.status !== 'OK' || !payload.results?.length) {
+                return reject(
+                  new Error(
+                    `Reverse geocode status: ${payload.status} (${payload.error_message || 'No results'})`,
+                  ),
+                );
+              }
+
+              const result = payload.results[0];
+              const components: Array<{
+                long_name: string;
+                types: string[];
+              }> = result.address_components ?? [];
+              const component = (...types: string[]) =>
+                components.find((item) =>
+                  types.some((type) => item.types?.includes(type)),
+                )?.long_name ?? '';
+
+              resolve({
+                formattedAddress: result.formatted_address ?? '',
+                houseNumber: component('street_number'),
+                building: component('premise', 'route'),
+                locality: component(
+                  'neighborhood',
+                  'sublocality_level_1',
+                  'sublocality',
+                  'sublocality_level_2',
+                ),
+                landmark: component('point_of_interest', 'establishment'),
+                city: component(
+                  'locality',
+                  'postal_town',
+                  'administrative_area_level_3',
+                ),
+                state: component('administrative_area_level_1'),
+                pinCode: component('postal_code'),
+              });
+            } catch (error) {
+              reject(error);
+            }
+          });
+        },
+      );
+
+      req.on('timeout', () => {
+        req.destroy();
+        reject(new Error('Google reverse geocoding request timed out'));
+      });
+      req.on('error', reject);
+    });
   }
 
   /**

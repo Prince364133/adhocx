@@ -150,12 +150,15 @@ describe('Corporate ETS Rider Notifications', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    notifications.sendPushToUser.mockImplementation(async () => ({
-      success: true,
-      totalTokens: 1,
-      successCount: 1,
-      failureCount: 0,
-    }));
+    notifications.sendPushToUser.mockImplementation(async (userId: string) => {
+      const totalTokens = deviceTokens.filter((token) => token.userId === userId && token.isActive).length;
+      return {
+        success: true,
+        totalTokens,
+        successCount: totalTokens,
+        failureCount: 0,
+      };
+    });
     emitted = [];
     redisKeys = new Map();
     redisAvailable = true;
@@ -290,14 +293,18 @@ describe('Corporate ETS Rider Notifications', () => {
       });
     });
 
-    it('pushes EN_ROUTE via FCM only to employees with an active device token', async () => {
+    it('submits EN_ROUTE notifications for every linked employee account, including web-only accounts', async () => {
       await service.startRoute(ROUTE_ID, DRIVER_START);
 
       const enRoutePushes = notifications.sendPushToUser.mock.calls.filter(
         (c: any[]) => c[1].data.action === 'CORPORATE_RIDE_EN_ROUTE',
       );
-      expect(enRoutePushes.map((c: any[]) => c[0]).sort()).toEqual(['user-1', 'user-2']);
+      expect(enRoutePushes.map((c: any[]) => c[0]).sort()).toEqual(['user-1', 'user-2', 'user-3']);
       expect(enRoutePushes[0][1]).toMatchObject({ type: 'TRIP_STATUS' });
+      expect(enRoutePushes[0][1].data).toMatchObject({
+        category: 'TRIP',
+        event: 'CORPORATE_RIDE_EN_ROUTE',
+      });
     });
 
     it("fires \"you're next\" (CAB_APPROACHING) for pickup 1 only at start", async () => {
@@ -498,10 +505,20 @@ describe('Corporate ETS Rider Notifications', () => {
       expect(eventsFor('emp-1', 'CAB_ARRIVED_AT_STOP')).toHaveLength(1);
     });
 
-    it('employee with an account but no active device token gets websocket only', async () => {
+    it('employee with an account but no active device token still gets an in-app notification', async () => {
       const out = await notifier.notifyArrived({ routeId: ROUTE_ID, tenantId: TENANT_ID, employeeId: 'emp-3' });
       expect(out).toMatchObject({ websocket: true, push: 'NO_DEVICE' });
-      expect(notifications.sendPushToUser).not.toHaveBeenCalled();
+      expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+        'user-3',
+        expect.objectContaining({
+          title: 'Cab has arrived',
+          type: 'TRIP_STATUS',
+          data: expect.objectContaining({
+            category: 'TRIP',
+            event: 'CORPORATE_RIDE_ARRIVED',
+          }),
+        }),
+      );
     });
 
     it('employee with no linked app account gets websocket only', async () => {

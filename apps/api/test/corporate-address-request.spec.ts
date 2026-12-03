@@ -80,7 +80,10 @@ describe('CorporateAddressRequestService (Task 2 address-change workflow)', () =
       $transaction: jest.fn((cb: any) => cb(db)),
     };
     audit = { log: jest.fn().mockResolvedValue(undefined) };
-    geocoder = { geocode: jest.fn() };
+    geocoder = {
+      geocode: jest.fn(),
+      reverseGeocode: jest.fn(),
+    };
     service = new CorporateAddressRequestService(
       db,
       audit,
@@ -90,6 +93,63 @@ describe('CorporateAddressRequestService (Task 2 address-change workflow)', () =
   });
 
   describe('employee submission', () => {
+    it('reverse geocodes valid map coordinates and rejects out-of-range coordinates', async () => {
+      const result = {
+        formattedAddress: '1 Main Street, Hyderabad',
+        houseNumber: '1',
+        building: 'Main Street',
+        locality: 'Madhapur',
+        landmark: '',
+        city: 'Hyderabad',
+        state: 'Telangana',
+        pinCode: '500081',
+      };
+      geocoder.reverseGeocode.mockResolvedValue(result);
+
+      await expect(service.reverseGeocodeAddress(17.44, 78.38)).resolves.toEqual(result);
+      expect(geocoder.reverseGeocode).toHaveBeenCalledWith(17.44, 78.38);
+      await expect(
+        service.reverseGeocodeAddress(91, 78.38),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.reverseGeocodeAddress(null, 78.38),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(geocoder.reverseGeocode).toHaveBeenCalledTimes(1);
+    });
+
+    it('geocodes edited addresses and never returns synthetic map coordinates', async () => {
+      geocoder.geocode.mockResolvedValue({
+        lat: 17.44,
+        lng: 78.38,
+        matchedAddress: 'Madhapur, Hyderabad',
+        partialMatch: false,
+        isRealGeocode: true,
+      });
+
+      await expect(
+        service.geocodeAddress('Madhapur, Hyderabad'),
+      ).resolves.toEqual({
+        latitude: 17.44,
+        longitude: 78.38,
+        formattedAddress: 'Madhapur, Hyderabad',
+      });
+      expect(geocoder.geocode).toHaveBeenCalledWith('Madhapur, Hyderabad');
+
+      geocoder.geocode.mockResolvedValueOnce({
+        lat: 17.44,
+        lng: 78.38,
+        matchedAddress: 'Offline fallback',
+        partialMatch: false,
+        isRealGeocode: false,
+      });
+      await expect(
+        service.geocodeAddress('Some address'),
+      ).rejects.toThrow('Google address lookup is unavailable');
+      await expect(service.geocodeAddress('  ')).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
     it('stores a PENDING request and never touches CorporateEmployeeLocation', async () => {
       db.corporateEmployee.findFirst.mockResolvedValue(employee);
       db.corporateAddressRequest.create.mockImplementation(async ({ data }: any) => ({

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:adhocx_employee/features/boarding/completion/driver_safety_rating_sheet.dart';
 import 'package:adhocx_employee/features/trips/summary/driver_rating_trip.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
-import 'package:adhocx_employee/shared/illustrations/tracking_illustrations.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -21,6 +21,16 @@ class TripHistoryDetailsScreen extends StatefulWidget {
 
 class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
   bool _submitted = false;
+
+  void _openTripMap() {
+    final trip = widget.trip;
+    if (trip == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => _TripDetailsFullMapScreen(trip: trip),
+      ),
+    );
+  }
 
   Future<void> _rateDriver() async {
     final trip = widget.trip;
@@ -50,7 +60,8 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
           child: EmployeeEmptyState(
             icon: Icons.directions_car_outlined,
             title: 'No Trip Selected',
-            description: 'Select a trip from your Trip History to view details.',
+            description:
+                'Select a trip from your Trip History to view details.',
           ),
         ),
       );
@@ -64,6 +75,7 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
         : 'Destination unavailable';
     final hasVehicle =
         trip.vehicleModel.isNotEmpty || trip.vehiclePlate.isNotEmpty;
+    final mapMarkers = _tripMapMarkers(trip);
 
     Widget routePoint(IconData icon, Color color, String label, String location,
             String time) =>
@@ -109,7 +121,12 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const VectorLiveMapCanvas(height: 180),
+              EmployeeMapCanvas(
+                height: 180,
+                markers: mapMarkers,
+                interactive: true,
+                onTap: (_) => _openTripMap(),
+              ),
               const SizedBox(height: AppSpacing.lg),
               AppCard(
                 child: Column(
@@ -221,4 +238,56 @@ class _TripHistoryDetailsScreenState extends State<TripHistoryDetailsScreen> {
       ),
     );
   }
+}
+
+class _TripDetailsFullMapScreen extends StatelessWidget {
+  final DriverRatingTrip trip;
+
+  const _TripDetailsFullMapScreen({required this.trip});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return Scaffold(
+      backgroundColor: p.background,
+      appBar: const EmployeeAppBar(title: 'Trip Map'),
+      body: LayoutBuilder(
+        builder: (context, constraints) => EmployeeMapCanvas(
+          height: constraints.maxHeight,
+          markers: _tripMapMarkers(trip),
+          interactive: true,
+          borderRadius: 0,
+        ),
+      ),
+    );
+  }
+}
+
+List<EmployeeMapMarkerSpec> _tripMapMarkers(DriverRatingTrip trip) {
+  final markers = <EmployeeMapMarkerSpec>[];
+  if (trip.pickupLatitude != null && trip.pickupLongitude != null) {
+    markers.add(
+      EmployeeMapMarkerSpec(
+        id: 'trip-pickup',
+        latitude: trip.pickupLatitude!,
+        longitude: trip.pickupLongitude!,
+        title: 'Pickup',
+        snippet: trip.pickupAddress,
+        kind: EmployeeMapMarkerKind.pickup,
+      ),
+    );
+  }
+  if (trip.dropoffLatitude != null && trip.dropoffLongitude != null) {
+    markers.add(
+      EmployeeMapMarkerSpec(
+        id: 'trip-dropoff',
+        latitude: trip.dropoffLatitude!,
+        longitude: trip.dropoffLongitude!,
+        title: 'Drop',
+        snippet: trip.destinationAddress,
+        kind: EmployeeMapMarkerKind.drop,
+      ),
+    );
+  }
+  return markers;
 }

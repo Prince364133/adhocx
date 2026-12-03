@@ -41,6 +41,29 @@ class HttpEmployeeRiderRepository {
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
+  /// Looks up editable address fields for a point selected on the map.
+  Future<Map<String, dynamic>> reverseGeocodeAddress({
+    required double latitude,
+    required double longitude,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/requests/address-reverse-geocode',
+      body: {'latitude': latitude, 'longitude': longitude},
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
+  /// Finds map coordinates for a partially or fully entered address.
+  Future<Map<String, dynamic>> geocodeAddress({
+    required String address,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/requests/address-geocode',
+      body: {'address': address},
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
   /// Submits a manual trip request for manager review.
   Future<Map<String, dynamic>> requestManualTrip({
     required String pickupAddress,
@@ -105,8 +128,7 @@ class HttpEmployeeRiderRepository {
           'landmark': landmark.trim(),
         if (latitude != null) 'latitude': latitude,
         if (longitude != null) 'longitude': longitude,
-        if (reason != null && reason.trim().isNotEmpty)
-          'reason': reason.trim(),
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       },
     );
     return (res['data'] ?? res) as Map<String, dynamic>;
