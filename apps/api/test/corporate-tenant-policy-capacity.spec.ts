@@ -24,7 +24,7 @@ describe('Corporate tenant vehicle capacity policy', () => {
     ).toThrow(BadRequestException);
   });
 
-  it('rejects a stored capacity exceeding its active database category', async () => {
+  it('clamps a stored capacity exceeding its active database category', async () => {
     const policy = {
       ...DEFAULT_TENANT_POLICY,
       version: 1,
@@ -40,8 +40,8 @@ describe('Corporate tenant vehicle capacity policy', () => {
     };
     const service = new CorporateTenantPolicyService(database as any, {} as any);
 
-    await expect(service.getEffectivePolicy('tenant-1', new Date('2026-11-12T00:00:00.000Z')))
-      .rejects.toThrow(/capacity exceeds the active category capacity of 8/);
+    const effective = await service.getEffectivePolicy('tenant-1', new Date('2026-11-12T00:00:00.000Z'));
+    expect(effective.defaultCapacity).toBe(8);
   });
 
   it('rejects a stored category that is no longer active', async () => {

@@ -52,11 +52,17 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
         findMany: jest.fn(),
         create: jest.fn(),
       },
+      corporateSupportTicketComment: {
+        findMany: jest.fn(),
+      },
       corporateEmployee: {
         findUnique: jest.fn(),
       },
+      corporateRoute: { findMany: jest.fn() },
+      corporateRouteStop: { findMany: jest.fn() },
       user: {
         findUnique: jest.fn(),
+        findMany: jest.fn(),
       },
       auditLog: {
         findMany: jest.fn(),
@@ -147,6 +153,93 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
 
       await expect(service.listMessages('ticket-1', rogueEmployeeActor)).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('ticket unread state', () => {
+    const unreadTicket = {
+      ...mockTicket,
+      corporateMessagesReadAt: null,
+      adminMessagesReadAt: null,
+      assignedToUserId: null,
+      raisedByUserId: null,
+      resolvedByUserId: null,
+      routeId: null,
+      stopId: null,
+    };
+
+    beforeEach(() => {
+      db.corporateSupportTicket.findMany.mockResolvedValue([unreadTicket]);
+      db.user.findMany.mockResolvedValue([]);
+      db.corporateRoute.findMany.mockResolvedValue([]);
+      db.corporateRouteStop.findMany.mockResolvedValue([]);
+      db.corporateSupportTicketComment.findMany.mockResolvedValue([]);
+    });
+
+    it('should flag unread when a legacy comment reply is newer than the audience cursor', async () => {
+      db.corporateTicketMessage.findMany.mockResolvedValue([]);
+      db.corporateSupportTicketComment.findMany.mockResolvedValue([
+        { ticketId: 'ticket-1', visibility: 'PUBLIC', createdAt: new Date('2026-11-13T00:00:00Z') },
+      ]);
+
+      const corporateResult = await service.listTickets({}, corpAdminActor);
+      const adminResult = await service.listTickets({}, adminActor);
+
+      expect(corporateResult[0].unreadForCorporate).toBe(true);
+      expect(corporateResult[0].unreadForAdmin).toBe(true);
+      expect(adminResult[0].unreadForAdmin).toBe(true);
+    });
+
+    it('should not flag internal comments as unread for the corporate audience', async () => {
+      db.corporateTicketMessage.findMany.mockResolvedValue([]);
+      db.corporateSupportTicketComment.findMany.mockResolvedValue([
+        { ticketId: 'ticket-1', visibility: 'INTERNAL', createdAt: new Date('2026-11-13T00:00:00Z') },
+      ]);
+
+      const corporateResult = await service.listTickets({}, corpAdminActor);
+      const adminResult = await service.listTickets({}, adminActor);
+
+      expect(corporateResult[0].unreadForCorporate).toBe(false);
+      expect(adminResult[0].unreadForAdmin).toBe(true);
+    });
+
+    it('should clear the flag once the audience cursor passes the reply', async () => {
+      db.corporateTicketMessage.findMany.mockResolvedValue([]);
+      db.corporateSupportTicketComment.findMany.mockResolvedValue([
+        { ticketId: 'ticket-1', visibility: 'PUBLIC', createdAt: new Date('2026-11-13T00:00:00Z') },
+      ]);
+      db.corporateSupportTicket.findMany.mockResolvedValue([{
+        ...unreadTicket,
+        corporateMessagesReadAt: new Date('2026-11-14T00:00:00Z'),
+        adminMessagesReadAt: new Date('2026-11-14T00:00:00Z'),
+      }]);
+
+      const result = await service.listTickets({}, corpAdminActor);
+      expect(result[0].unreadForCorporate).toBe(false);
+      expect(result[0].unreadForAdmin).toBe(false);
+    });
+  });
+
+  describe('markMessagesRead', () => {
+    it('should persist a separate read cursor for each ticket audience', async () => {
+      db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
+      db.corporateSupportTicket.update.mockResolvedValue(mockTicket);
+
+      await service.markMessagesRead('ticket-1', employeeActor);
+      expect(db.corporateSupportTicket.update).toHaveBeenLastCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ corporateMessagesReadAt: expect.any(Date) }),
+      }));
+
+      await service.markMessagesRead('ticket-1', adminActor);
+      expect(db.corporateSupportTicket.update).toHaveBeenLastCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ adminMessagesReadAt: expect.any(Date) }),
+      }));
+    });
+
+    it('should reject marking messages read for another employee ticket', async () => {
+      db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
+      await expect(service.markMessagesRead('ticket-1', rogueEmployeeActor)).rejects.toThrow(ForbiddenException);
+      expect(db.corporateSupportTicket.update).not.toHaveBeenCalled();
     });
   });
 

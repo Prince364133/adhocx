@@ -448,6 +448,11 @@ class HttpEmployeeRiderRepository {
     return [];
   }
 
+  /// Marks the ticket's visible messages as read for the employee audience
+  Future<void> markTicketMessagesRead(String ticketId) async {
+    await _client.post('/corporate/support/tickets/$ticketId/messages/read');
+  }
+
   /// Posts a message on a support ticket conversation
   Future<Map<String, dynamic>> sendTicketMessage(
     String ticketId,

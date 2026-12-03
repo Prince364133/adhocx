@@ -106,8 +106,16 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
       _ticketId = ticketId;
       _isLoading = false;
     });
+    _markMessagesRead(ticketId);
     _startPolling();
     _scrollToEnd();
+  }
+
+  void _markMessagesRead(String? ticketId) {
+    if (ticketId == null || ticketId.isEmpty) return;
+    final data = maybeEmployeeData(context);
+    if (data == null) return;
+    unawaited(data.repository.markTicketMessagesRead(ticketId).catchError((_) {}));
   }
 
   Future<void> _refreshMessages({bool silent = false}) async {
@@ -131,6 +139,7 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
               .whereType<Map>()
               .map((m) => _normalizeMessage(Map<String, dynamic>.from(m))));
       });
+      _markMessagesRead(ticketId);
     } catch (_) {
       // Preserve existing messages if refresh fails.
     } finally {

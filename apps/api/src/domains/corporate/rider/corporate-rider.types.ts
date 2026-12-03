@@ -256,7 +256,7 @@ export interface SupportTicketResponse {
   id: string;
   ticketNumber: string;
   tenantId?: string;
-  employeeId?: string;
+  employeeId?: string | null;
   routeId?: string | null;
   stopId?: string | null;
   category: CorporateTicketCategory;
@@ -267,10 +267,56 @@ export interface SupportTicketResponse {
   adminNotes?: string | null;
   resolutionNotes?: string | null;
   assignedToUserId?: string | null;
+  raisedByUserId?: string | null;
+  corporateMessagesReadAt?: Date | null;
+  adminMessagesReadAt?: Date | null;
+  unreadForCorporate?: boolean;
+  unreadForAdmin?: boolean;
   slaMinutes: number;
   resolvedAt?: Date | null;
   assignedTeam?: string | null;
   resolvedByUserId?: string | null;
+  tenant?: { id: string; name: string; code?: string } | null;
+  employee?: {
+    id: string;
+    fullName: string;
+    employeeCode?: string;
+    phoneNumber?: string;
+    phone?: string;
+    email?: string;
+  } | null;
+  assignedToUser?: { id: string; fullName?: string | null; email?: string | null; role?: string } | null;
+  raisedByUser?: { id: string; fullName?: string | null; email?: string | null; role?: string } | null;
+  resolvedByUser?: { id: string; fullName?: string | null; email?: string | null; role?: string } | null;
+  driver?: {
+    id: string;
+    name: string;
+    phone?: string | null;
+    email?: string | null;
+    vehiclePlate?: string | null;
+  } | null;
+  route?: Record<string, unknown> | null;
+  stop?: {
+    id: string;
+    routeId: string;
+    stopSequence: number;
+    stopType: string;
+    employeeId?: string | null;
+    addressText?: string | null;
+    employeeName?: string | null;
+    employeePhone?: string | null;
+    plannedEta?: Date | string | null;
+    actualArrivalTime?: Date | string | null;
+    actualDepartureTime?: Date | string | null;
+    status: string;
+    employee?: {
+      id: string;
+      fullName: string;
+      employeeCode?: string;
+      phoneNumber?: string;
+      email?: string;
+    } | null;
+  } | null;
   comments?: Array<{
     id: string;
     userId: string;

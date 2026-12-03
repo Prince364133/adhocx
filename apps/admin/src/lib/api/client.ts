@@ -1958,6 +1958,12 @@ export const adminApi = {
       `/corporate/support/tickets/${id}/messages`,
     ),
 
+  markCorporateTicketMessagesRead: (id: string) =>
+    apiClient<{ success: boolean }>(
+      `/corporate/support/tickets/${id}/messages/read`,
+      { method: "POST" },
+    ),
+
   sendCorporateTicketMessage: (
     id: string,
     data: { message: string; isInternal?: boolean },

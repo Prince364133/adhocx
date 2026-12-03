@@ -11,15 +11,19 @@ import {
   Clock3,
   Eye,
   FileImage,
+  Flag,
   Headphones,
   MessageCircle,
   Paperclip,
+  RefreshCw,
   Search,
   Send,
+  Ticket,
   UserRound,
   UserCheck,
   X,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { ContentLoadingSkeleton, LazyMount, SkeletonBone } from '@adhocx/ui/page-loading';
 import type { DonutSegment } from '../../components/charts/DonutChart';
 import { LazyDonutChart } from '../../components/charts/LazyCharts';
@@ -53,6 +57,7 @@ interface NormalizedComplaint {
   resolutionNotes: string | null;
   resolvedAt: Date | null;
   attachments: NonNullable<SupportTicket['attachments']>;
+  unreadForCorporate?: boolean;
   raw: SupportTicket;
 }
 
@@ -104,6 +109,7 @@ function normalizeTicket(ticket: SupportTicket): NormalizedComplaint {
     resolutionNotes: ticket.resolutionNotes || null,
     resolvedAt: resolvedAt && !Number.isNaN(resolvedAt.getTime()) ? resolvedAt : null,
     attachments: ticket.attachments || [],
+    unreadForCorporate: ticket.unreadForCorporate === true,
     raw: ticket,
   };
 }
@@ -208,6 +214,45 @@ function StatusBadge({ status }: { status: ComplaintStatusGroup }) {
   return <span className={`${styles.statusBadge} ${className}`}>{status}</span>;
 }
 
+function ticketStatusColor(status: string) {
+  if (status === 'RESOLVED' || status === 'CLOSED') return { bg: '#edf8f1', color: '#237548' };
+  if (status === 'IN_PROGRESS' || status === 'ASSIGNED' || status === 'REOPENED') return { bg: '#f1efff', color: 'var(--brand-primary)' };
+  if (status === 'WAITING_FOR_CORPORATE') return { bg: '#fff7e9', color: '#9b6500' };
+  return { bg: '#eef2f7', color: '#4d5b70' };
+}
+
+function labelize(value: string) {
+  return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function timelineEntryMeta(entry: { kind: 'message' | 'activity'; action?: string }): { icon: LucideIcon; fg: string; bg: string } {
+  if (entry.kind === 'message') {
+    return { icon: MessageCircle, fg: 'var(--brand-primary)', bg: '#f1efff' };
+  }
+  switch (entry.action) {
+    case 'CREATED':
+    case 'CORPORATE_SUPPORT_TICKET_CREATED':
+      return { icon: Ticket, fg: '#7c5cd6', bg: '#f1efff' };
+    case 'STATUS_CHANGED':
+    case 'REOPENED':
+    case 'CORPORATE_SUPPORT_TICKET_STATUS_CHANGED':
+    case 'CORPORATE_SUPPORT_TICKET_REOPENED':
+      return { icon: RefreshCw, fg: '#4f46e5', bg: '#eef0ff' };
+    case 'ASSIGNED':
+    case 'CORPORATE_SUPPORT_TICKET_ASSIGNED':
+      return { icon: UserCheck, fg: '#0e7490', bg: '#e8f6fb' };
+    case 'PRIORITY_CHANGED':
+    case 'CORPORATE_SUPPORT_TICKET_PRIORITY_CHANGED':
+      return { icon: Flag, fg: '#b45309', bg: '#fff4e0' };
+    case 'REPLY':
+    case 'INTERNAL_NOTE':
+    case 'CORPORATE_SUPPORT_TICKET_MESSAGE_ADDED':
+      return { icon: MessageCircle, fg: 'var(--brand-primary)', bg: '#f1efff' };
+    default:
+      return { icon: Activity, fg: '#6b7280', bg: '#eef0f4' };
+  }
+}
+
 function employeeInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'EM';
@@ -243,12 +288,10 @@ export default function EmployeeSupportPage() {
   const [replyIsInternal, setReplyIsInternal] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [updatingPriority, setUpdatingPriority] = useState(false);
   const [updatingAssignment, setUpdatingAssignment] = useState(false);
   const [reopenReason, setReopenReason] = useState('');
   const [reopening, setReopening] = useState(false);
   const [drawerFeedback, setDrawerFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
-  const isPlatformAdmin = claims?.role?.toUpperCase() === 'ADMIN';
   const canSelfAssign = ['ADMIN', 'OPS'].includes(claims?.role?.toUpperCase() || '');
   const currentUserId = claims?.id;
 
@@ -262,7 +305,7 @@ export default function EmployeeSupportPage() {
 
     setLoadError(null);
     try {
-      const ticketsRes = await supportApi.list(tenantId, { limit: SERVER_BATCH_SIZE, offset: 0 });
+      const ticketsRes = await supportApi.list(tenantId, { employeeTickets: 'only', limit: SERVER_BATCH_SIZE, offset: 0 });
       const rawList = Array.isArray(ticketsRes) ? ticketsRes : [];
       const normalized = rawList.map(normalizeTicket);
       setComplaints(normalized);
@@ -284,6 +327,7 @@ export default function EmployeeSupportPage() {
     setLoadMoreError(null);
     try {
       const ticketsRes = await supportApi.list(tenantId, {
+        employeeTickets: 'only',
         limit: SERVER_BATCH_SIZE,
         offset: complaints.length,
       });
@@ -316,6 +360,13 @@ export default function EmployeeSupportPage() {
     void loadComplaints();
   }, [loadComplaints]);
 
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadComplaints();
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [loadComplaints]);
+
   const openComplaintDrawer = useCallback(async (complaint: NormalizedComplaint) => {
     setSelectedComplaint(complaint);
     setDrawerFeedback(null);
@@ -345,6 +396,9 @@ export default function EmployeeSupportPage() {
     }
     if (messagesResult.status === 'fulfilled') {
       setMessages(Array.isArray(messagesResult.value) ? messagesResult.value : []);
+      void supportApi.markMessagesRead(complaint.id)
+        .then(() => setComplaints((current) => current?.map((item) => item.id === complaint.id ? { ...item, unreadForCorporate: false } : item) ?? null))
+        .catch(() => {});
     } else {
       errors.push(messagesResult.reason instanceof Error ? messagesResult.reason.message : 'Conversation could not be loaded.');
     }
@@ -447,28 +501,6 @@ export default function EmployeeSupportPage() {
     }
   };
 
-  const handlePriorityChange = async (priority: string) => {
-    if (!selectedComplaint) return;
-    setUpdatingPriority(true);
-    setDrawerFeedback(null);
-    try {
-      const updatedTicket = await supportApi.changePriority(selectedComplaint.id, priority);
-      const fresh = normalizeTicket(updatedTicket);
-      setSelectedComplaint(fresh);
-      setComplaints((prev) =>
-        prev ? prev.map((item) => (item.id === fresh.id ? fresh : item)) : prev,
-      );
-      setDrawerFeedback({ kind: 'success', message: `Priority changed to ${priority}.` });
-      void refreshActivity(selectedComplaint.id);
-    } catch (error) {
-      setDrawerFeedback({
-        kind: 'error',
-        message: error instanceof Error ? error.message : 'Unable to update ticket priority.',
-      });
-    } finally {
-      setUpdatingPriority(false);
-    }
-  };
 
   const handleAssignToMe = async () => {
     if (!selectedComplaint || !currentUserId) return;
@@ -637,6 +669,28 @@ export default function EmployeeSupportPage() {
   function setCardStatus(status: ComplaintStatusGroup | '') {
     setStatusFilter((current) => (current === status ? '' : status));
   }
+
+  const conversationTimeline = [
+    ...messages.map((msg) => ({
+      key: `msg-${msg.id}`,
+      kind: 'message' as const,
+      at: msg.createdAt,
+      title: msg.senderName || msg.senderRole || 'Support',
+      body: msg.message,
+      sub: msg.isInternal ? 'Internal note' : msg.senderRole,
+    })),
+    ...activities
+      .filter((activity) => activity.action !== 'CORPORATE_SUPPORT_TICKET_MESSAGE_ADDED')
+      .map((activity) => ({
+        key: `act-${activity.id}`,
+        kind: 'activity' as const,
+        action: activity.action,
+        at: activity.timestamp,
+        title: activity.actorName || activity.actorRole || 'System',
+        body: activity.action.replace('CORPORATE_SUPPORT_TICKET_', '').replace(/_/g, ' ').toLowerCase(),
+        sub: activity.actorRole,
+      })),
+  ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 
   return (
     <main className={styles.page}>
@@ -836,6 +890,7 @@ export default function EmployeeSupportPage() {
                       aria-label={`View details for ticket ${complaint.ticketNumber}`}
                     >
                       <Eye size={15} /> View Details
+                      {complaint.unreadForCorporate && <span role="status" aria-label="Unread ticket updates" style={{ position: 'absolute', top: -3, right: -3, width: 8, height: 8, border: '2px solid var(--bg-surface)', borderRadius: '50%', background: 'var(--color-danger, #dc2626)' }} />}
                     </button>
                   </td>
                 </tr>
@@ -925,9 +980,22 @@ export default function EmployeeSupportPage() {
           <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="complaint-detail-title">
             <header className={styles.drawerHeader}>
               <div>
-                <span className={styles.drawerEyebrow}>EMPLOYEE SUPPORT TICKET</span>
-                <h2 id="complaint-detail-title">#{selectedComplaint.ticketNumber}</h2>
-                <StatusBadge status={selectedComplaint.statusGroup} />
+                <span className={styles.drawerEyebrow}>#{selectedComplaint.ticketNumber}</span>
+                <h2 id="complaint-detail-title">{selectedComplaint.subject}</h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                  {(() => {
+                    const colors = ticketStatusColor(selectedComplaint.statusRaw);
+                    return (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', background: colors.bg, color: colors.color, borderRadius: 5, padding: '4px 8px', fontSize: 11, fontWeight: 700 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: 99, background: 'currentColor' }} />
+                        {labelize(selectedComplaint.statusRaw)}
+                      </span>
+                    );
+                  })()}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 5, background: '#f1efff', color: selectedComplaint.priority === 'CRITICAL' || selectedComplaint.priority === 'HIGH' ? '#a13f38' : 'var(--brand-primary)', fontSize: 11, fontWeight: 700 }}>
+                    <Flag size={11} /> {labelize(selectedComplaint.priority)} priority
+                  </span>
+                </div>
               </div>
               <button type="button" className={styles.closeButton} aria-label="Close details" onClick={() => setSelectedComplaint(null)}><X size={19} /></button>
             </header>
@@ -944,52 +1012,27 @@ export default function EmployeeSupportPage() {
 
               <section className={styles.detailSection}>
                 <h3>Ticket details</h3>
-                <div className={styles.detailGrid}>
-                  <div className={styles.detailField}><span>Employee</span><strong><UserRound size={14} /> {selectedComplaint.employeeName}</strong></div>
-                  <div className={styles.detailField}><span>Employee ID</span><strong>{selectedComplaint.employeeCode}</strong></div>
-                  {selectedComplaint.employeePhone && (
-                    <div className={styles.detailField}><span>Phone</span><strong>{selectedComplaint.employeePhone}</strong></div>
-                  )}
-                  <div className={styles.detailField}><span>Category</span><strong>{selectedComplaint.categoryLabel}</strong></div>
-                  <div className={styles.detailField}>
-                    <span>Priority</span>
-                    {isPlatformAdmin ? (
-                      <label className={styles.selectWrap}>
-                        <span className={styles.srOnly}>Change ticket priority</span>
-                        <select
-                          value={selectedComplaint.priority}
-                          disabled={updatingPriority}
-                          onChange={(event) => void handlePriorityChange(event.target.value)}
-                        >
-                          {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((priority) => (
-                            <option key={priority} value={priority}>{priority}</option>
-                          ))}
-                        </select>
-                        <ChevronDown size={15} aria-hidden="true" />
-                      </label>
-                    ) : <strong>{selectedComplaint.priority}</strong>}
+                <div className={styles.infoCardGrid}>
+                  <div className={styles.infoCard}>
+                    <h4 className={styles.infoCardTitle}><UserRound size={13} /> Employee</h4>
+                    <div className={styles.detailField}><span>Employee</span><strong>{selectedComplaint.employeeName}</strong></div>
+                    <div className={styles.detailField}><span>Employee ID</span><strong>{selectedComplaint.employeeCode}</strong></div>
+                    {selectedComplaint.employeePhone && (
+                      <div className={styles.detailField}><span>Phone</span><strong>{selectedComplaint.employeePhone}</strong></div>
+                    )}
                   </div>
-                  <div className={styles.detailField}><span>Raised on</span><strong>{formatDate(selectedComplaint.raisedAt, { dateStyle: 'medium', timeStyle: 'short' })}</strong></div>
-                  {selectedComplaint.raw.slaMinutes > 0 && (
-                    <div className={styles.detailField}><span>Response SLA</span><strong>{selectedComplaint.raw.slaMinutes} minutes</strong></div>
-                  )}
-                  {selectedComplaint.raw.assignedTeam && (
-                    <div className={styles.detailField}><span>Assigned team</span><strong>{selectedComplaint.raw.assignedTeam}</strong></div>
-                  )}
-                  {selectedComplaint.raw.assignedToUser && (
-                    <div className={styles.detailField}>
-                      <span>Assigned to</span>
-                      <strong>{selectedComplaint.raw.assignedToUser.fullName}</strong>
-                    </div>
-                  )}
+                  <div className={styles.infoCard}>
+                    <h4 className={styles.infoCardTitle}><Ticket size={13} /> Ticket</h4>
+                    <div className={styles.detailField}><span>Category</span><strong>{selectedComplaint.categoryLabel}</strong></div>
+                    <div className={styles.detailField}><span>Raised on</span><strong>{formatDate(selectedComplaint.raisedAt, { dateStyle: 'medium', timeStyle: 'short' })}</strong></div>
+                    {selectedComplaint.raw.slaMinutes > 0 && (
+                      <div className={styles.detailField}><span>Response SLA</span><strong>{selectedComplaint.raw.slaMinutes} minutes</strong></div>
+                    )}
+                  </div>
                 </div>
                 <div className={styles.detailField} style={{ marginBottom: 10 }}>
-                  <span>Subject</span>
-                  <strong>{selectedComplaint.subject}</strong>
-                </div>
-                <div className={styles.detailField}>
                   <span>Description</span>
-                  <p>{selectedComplaint.description || 'No description provided.'}</p>
+                  <strong style={{ whiteSpace: 'pre-wrap', fontWeight: 600 }}>{selectedComplaint.description || 'No description provided.'}</strong>
                 </div>
 
                 {selectedComplaint.statusRaw !== 'CLOSED' && (
@@ -1091,26 +1134,37 @@ export default function EmployeeSupportPage() {
               )}
 
               <section className={styles.detailSection}>
-                <h3>Conversation &amp; updates</h3>
+                <h3>Ticket activity and conversations</h3>
+                {activityError && <p className={styles.inlineError} role="alert">{activityError}</p>}
                 {drawerLoading ? (
                   <ContentLoadingSkeleton kind="list" count={3} label="Loading conversation history…" />
-                ) : messages.length === 0 ? (
+                ) : conversationTimeline.length === 0 ? (
                   <p className={styles.noAttachments}>No replies yet. Send a message below to update this ticket.</p>
                 ) : (
-                  <ol className={styles.timeline}>
-                    {messages.map((msg) => (
-                      <li key={msg.id}>
-                        <span className={styles.timelineDot} />
-                        <div>
-                          <div className={styles.timelineHeading}>
-                            <strong>{msg.senderName || msg.senderRole}</strong>
-                            <time>{formatDate(new Date(msg.createdAt), { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                  <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                    {conversationTimeline.map((entry, index) => {
+                      const meta = timelineEntryMeta(entry);
+                      const TimelineIcon = meta.icon;
+                      const isLast = index === conversationTimeline.length - 1;
+                      return (
+                        <li key={entry.key} style={{ display: 'flex', gap: 10 }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 26, flexShrink: 0 }}>
+                            <span style={{ width: 26, height: 26, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: meta.bg, color: meta.fg, flexShrink: 0 }}>
+                              <TimelineIcon size={13} />
+                            </span>
+                            {!isLast && <span style={{ width: 2, flex: 1, minHeight: 14, background: '#ece7fb', margin: '3px 0' }} />}
                           </div>
-                          <p>{msg.message}</p>
-                          <small>{msg.isInternal ? 'Internal note' : msg.senderRole}</small>
-                        </div>
-                      </li>
-                    ))}
+                          <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 14 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                              <strong style={{ fontSize: 12, fontWeight: 700, color: entry.kind === 'message' ? 'var(--brand-primary)' : 'var(--text-primary)' }}>{entry.title}</strong>
+                              <time style={{ fontSize: 10, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDate(new Date(entry.at), { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                            </div>
+                            <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, whiteSpace: 'pre-wrap', margin: '2px 0 0' }}>{entry.body}</p>
+                            {entry.sub && <small style={{ fontSize: 10, color: 'var(--text-muted)' }}>{entry.sub}</small>}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ol>
                 )}
 
@@ -1178,33 +1232,6 @@ export default function EmployeeSupportPage() {
                     </button>
                   </div>
                 </form>
-              </section>
-
-              <section className={styles.detailSection}>
-                <h3>Ticket activity</h3>
-                {drawerLoading ? (
-                  <ContentLoadingSkeleton kind="list" count={2} label="Loading ticket activity…" />
-                ) : activityError ? (
-                  <p className={styles.inlineError} role="alert">{activityError}</p>
-                ) : activities.length === 0 ? (
-                  <p className={styles.noAttachments}>No audit events have been recorded.</p>
-                ) : (
-                  <ol className={styles.timeline}>
-                    {activities.map((activity) => (
-                      <li key={activity.id}>
-                        <span className={styles.timelineDot} />
-                        <div>
-                          <div className={styles.timelineHeading}>
-                            <strong>{activity.actorName || activity.actorRole || 'System'}</strong>
-                            <time>{formatDate(new Date(activity.timestamp), { dateStyle: 'medium', timeStyle: 'short' })}</time>
-                          </div>
-                          <p>{activity.action.replace(/_/g, ' ').toLowerCase()}</p>
-                          {activity.actorRole && <small>{activity.actorRole}</small>}
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                )}
               </section>
 
               <section className={styles.detailSection}>

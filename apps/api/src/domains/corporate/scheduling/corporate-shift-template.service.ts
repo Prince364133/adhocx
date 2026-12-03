@@ -14,6 +14,8 @@ export interface CreateShiftTemplateInput {
   weekdays?: number[];
   /** Derived from the times when omitted; must agree with them when given. */
   isOvernight?: boolean;
+  /** Defaults to active when omitted. */
+  isActive?: boolean;
   employeeIds?: string[];
 }
 
@@ -83,6 +85,7 @@ export class CorporateShiftTemplateService {
     }
     const employeeIds = [...new Set(input.employeeIds ?? [])];
     await this.validateEmployees(tenantId, employeeIds, actorUserId, actorRole);
+    await this.assertNoShiftAssignmentConflicts(tenantId, employeeIds);
     if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
       throw new ForbiddenException('Manager identity is required to create a shift template');
     }
@@ -98,6 +101,7 @@ export class CorporateShiftTemplateService {
           weekdays,
           employeeIds,
           isOvernight: overnight,
+          isActive: input.isActive ?? true,
         },
       });
       await this.audit.log({
@@ -168,10 +172,13 @@ export class CorporateShiftTemplateService {
       throw new BadRequestException('isOvernight contradicts the configured login/logout times');
     }
 
+    const currentEmployeeIds = new Set(current.employeeIds ?? []);
     const employeeIds = input.employeeIds
       ? [...new Set(input.employeeIds)]
-      : [...current.employeeIds];
+      : [...currentEmployeeIds];
     await this.validateEmployees(tenantId, employeeIds, actorUserId, actorRole);
+    const newlyAssignedEmployeeIds = employeeIds.filter((id) => !currentEmployeeIds.has(id));
+    await this.assertNoShiftAssignmentConflicts(tenantId, newlyAssignedEmployeeIds, shiftId);
 
     try {
       const template = await this.db.corporateShiftTemplate.update({
@@ -337,7 +344,7 @@ export class CorporateShiftTemplateService {
       byEmail.set(key, [...(byEmail.get(key) ?? []), employee]);
     }
 
-    const validEmployeeIds: string[] = [];
+    const matchedRows: Array<{ row: (typeof rowsToMatch)[number]; employeeId: string }> = [];
     for (const row of rowsToMatch) {
       const employee = byEmployeeId.get(row.employeeId.toUpperCase());
       const emailMatches = byEmail.get(row.email) ?? [];
@@ -350,14 +357,32 @@ export class CorporateShiftTemplateService {
         invalidRows.push({ row: row.row, employeeId: row.employeeId, email: row.email, errors });
         continue;
       }
-      validEmployeeIds.push(employee.id);
+      matchedRows.push({ row, employeeId: employee.id });
+    }
+
+    const templateEmployeeIds = template.employeeIds ?? [];
+    const alreadyAssigned = new Set(templateEmployeeIds);
+    const newCandidateIds = [...new Set(matchedRows.map((item) => item.employeeId).filter((id) => !alreadyAssigned.has(id)))];
+    const conflictingEmployeeIds = await this.findEmployeesAssignedToOtherShifts(tenantId, newCandidateIds, template.id);
+
+    const validEmployeeIds: string[] = [];
+    for (const item of matchedRows) {
+      if (!alreadyAssigned.has(item.employeeId) && conflictingEmployeeIds.has(item.employeeId)) {
+        invalidRows.push({
+          row: item.row.row,
+          employeeId: item.row.employeeId,
+          email: item.row.email,
+          errors: ['Employee is already assigned to another shift'],
+        });
+        continue;
+      }
+      validEmployeeIds.push(item.employeeId);
     }
 
     const uniqueValidIds = [...new Set(validEmployeeIds)];
-    const alreadyAssigned = new Set(template.employeeIds);
     const addedEmployeeIds = uniqueValidIds.filter((id) => !alreadyAssigned.has(id));
     if (addedEmployeeIds.length > 0) {
-      const employeeIds = [...template.employeeIds, ...addedEmployeeIds];
+      const employeeIds = [...templateEmployeeIds, ...addedEmployeeIds];
       await this.db.corporateShiftTemplate.update({
         where: { id: template.id },
         data: { employeeIds },
@@ -442,6 +467,41 @@ export class CorporateShiftTemplateService {
       select: { id: true },
     });
     if (!office) throw new NotFoundException(`Office ${officeId} not found for tenant ${tenantId}`);
+  }
+
+  private async findEmployeesAssignedToOtherShifts(
+    tenantId: string,
+    employeeIds: string[],
+    excludeShiftId?: string,
+  ): Promise<Set<string>> {
+    const uniqueIds = [...new Set(employeeIds)];
+    if (uniqueIds.length === 0) return new Set();
+    const conflicts = await this.db.corporateShiftTemplate.findMany({
+      where: {
+        tenantId,
+        ...(excludeShiftId ? { id: { not: excludeShiftId } } : {}),
+        employeeIds: { hasSome: uniqueIds },
+      },
+      select: { employeeIds: true },
+    });
+    const assigned = new Set<string>();
+    for (const template of conflicts ?? []) {
+      for (const employeeId of template.employeeIds ?? []) {
+        if (uniqueIds.includes(employeeId)) assigned.add(employeeId);
+      }
+    }
+    return assigned;
+  }
+
+  private async assertNoShiftAssignmentConflicts(
+    tenantId: string,
+    employeeIds: string[],
+    excludeShiftId?: string,
+  ): Promise<void> {
+    const conflicts = await this.findEmployeesAssignedToOtherShifts(tenantId, employeeIds, excludeShiftId);
+    if (conflicts.size > 0) {
+      throw new ConflictException('One or more employees are already assigned to another shift');
+    }
   }
 
   private async validateEmployees(

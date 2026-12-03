@@ -16,7 +16,7 @@ interface TableDef {
   defaults?: () => Row;
 }
 
-const OPS = new Set(['in', 'not', 'gt', 'gte', 'lt', 'lte', 'equals', 'mode', 'contains']);
+const OPS = new Set(['in', 'not', 'gt', 'gte', 'lt', 'lte', 'equals', 'mode', 'contains', 'has', 'hasSome', 'hasEvery', 'isEmpty']);
 
 const norm = (v: any) => (v instanceof Date ? v.getTime() : v && typeof v === 'object' && 'toNumber' in v ? v.toNumber() : v);
 
@@ -79,6 +79,13 @@ export class FakeTable {
         if ('lt' in c && !(cmp(value, c.lt) < 0)) return false;
         if ('lte' in c && !(cmp(value, c.lte) <= 0)) return false;
         if ('contains' in c && !String(value ?? '').toLowerCase().includes(String(c.contains).toLowerCase())) return false;
+        if ('has' in c && !(Array.isArray(value) && value.includes(c.has))) return false;
+        if ('hasSome' in c && !(Array.isArray(value) && c.hasSome.some((item: any) => value.includes(item)))) return false;
+        if ('hasEvery' in c && !(Array.isArray(value) && c.hasEvery.every((item: any) => value.includes(item)))) return false;
+        if ('isEmpty' in c) {
+          const empty = Array.isArray(value) ? value.length === 0 : value === null || value === undefined;
+          if (empty !== Boolean(c.isEmpty)) return false;
+        }
         continue;
       }
       if (cond === null) {

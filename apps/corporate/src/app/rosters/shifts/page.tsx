@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarClock, Check, Clock3, Plus, Search, Users, X } from 'lucide-react';
+import { CalendarClock, Check, CheckCircle2, Clock3, Layers, Plus, Search, Users, X } from 'lucide-react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { employeeApi, schedulingApi } from '../../../lib/api/corporate';
 import type { Employee, ShiftAssignmentImportResult, ShiftTemplate } from '../../../lib/api/types';
@@ -21,6 +21,24 @@ const weekdays = [
 ];
 
 type ShiftField = 'name' | 'loginTime' | 'logoutTime' | 'weekdays';
+type ShiftStatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
+
+const shiftFormKey = (value: {
+  name: string;
+  loginTime: string;
+  logoutTime: string;
+  isActive: boolean;
+  weekdays: number[];
+  employeeIds: string[];
+}) =>
+  JSON.stringify({
+    name: value.name.trim(),
+    loginTime: value.loginTime,
+    logoutTime: value.logoutTime,
+    isActive: value.isActive,
+    weekdays: [...value.weekdays].sort((a, b) => a - b),
+    employeeIds: [...value.employeeIds].sort(),
+  });
 
 export default function ShiftManagementPage() {
   const { tenantId, corporateRole } = useSession();
@@ -38,11 +56,14 @@ export default function ShiftManagementPage() {
   const [isImporting, setIsImporting] = useState(false);
   const [importResult, setImportResult] = useState<ShiftAssignmentImportResult | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<ShiftStatusFilter>('ALL');
+  const [baselineFormKey, setBaselineFormKey] = useState<string | null>(null);
   const importFileRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: '',
     loginTime: '',
     logoutTime: '',
+    isActive: true,
     weekdays: [] as number[],
     employeeIds: [] as string[],
   });
@@ -117,6 +138,7 @@ export default function ShiftManagementPage() {
         loginTime: form.loginTime,
         logoutTime: form.logoutTime,
         weekdays: form.weekdays,
+        isActive: form.isActive,
         employeeIds: form.employeeIds,
       };
       if (editingId) {
@@ -126,11 +148,12 @@ export default function ShiftManagementPage() {
       }
       setShowCreateForm(false);
       setEditingId(null);
-      setForm({ name: '', loginTime: '', logoutTime: '', weekdays: [], employeeIds: [] });
+      setBaselineFormKey(null);
+      setForm({ name: '', loginTime: '', logoutTime: '', isActive: true, weekdays: [], employeeIds: [] });
       await loadShifts();
     } catch (err) {
       console.error('Failed to create shift template:', err);
-      setFormError('Unable to create the shift template. Check the details and try again.');
+      setFormError(err instanceof Error ? err.message : 'Unable to create the shift template. Check the details and try again.');
     } finally {
       setIsSaving(false);
     }
@@ -205,39 +228,145 @@ export default function ShiftManagementPage() {
       || employee.employeeCode.toLowerCase().includes(searchTerm);
     return matchesSearch;
   });
+  const assignedToOtherShifts = new Set(
+    shifts
+      .filter((shift) => shift.id !== editingId)
+      .flatMap((shift) => shift.employeeIds ?? []),
+  );
+  const currentFormKey = shiftFormKey(form);
+  const isEditUnchanged = Boolean(editingId) && baselineFormKey !== null && currentFormKey === baselineFormKey;
 
-  const { visibleItems: visibleShifts, hasMore, sentinelRef } = useLazySlice(shifts, shifts.length, 20);
+  const filteredShifts = shifts
+    .filter((shift) => {
+      if (statusFilter === 'ALL') return true;
+      return statusFilter === 'ACTIVE' ? shift.isActive : !shift.isActive;
+    })
+    .sort((a, b) => Number(Boolean(b.isActive)) - Number(Boolean(a.isActive)));
+  const { visibleItems: visibleShifts, hasMore, sentinelRef } = useLazySlice(filteredShifts, `${statusFilter}:${filteredShifts.length}`, 20);
+
+  const totalTemplates = shifts.length;
+  const activeTemplates = shifts.filter((shift) => shift.isActive).length;
+  const assignedEmployees = new Set(shifts.flatMap((shift) => shift.employeeIds ?? [])).size;
+
+  const summaryCards = [
+    {
+      label: 'Total Shift Templates',
+      value: totalTemplates,
+      icon: <Layers size={17} />,
+      accent: 'var(--brand-primary)',
+      tint: 'var(--brand-primary-subtle, rgba(87, 40, 178, .08))',
+    },
+    {
+      label: 'Active Templates',
+      value: activeTemplates,
+      icon: <CheckCircle2 size={17} />,
+      accent: '#16A34A',
+      tint: '#ECFDF5',
+    },
+    {
+      label: 'Assigned Employees',
+      value: assignedEmployees,
+      icon: <Users size={17} />,
+      accent: '#7C3AED',
+      tint: 'rgba(124, 58, 237, .09)',
+    },
+  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
             Schedule Management
           </h1>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
             Saved tenant shift templates and working days
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          {canCreateShifts && (
-            <button type="button" onClick={() => {
+        {canCreateShifts && (
+          <button
+            type="button"
+            onClick={() => {
               setEditingId(null);
-              setForm({ name: '', loginTime: '', logoutTime: '', weekdays: [], employeeIds: [] });
+              setBaselineFormKey(null);
+              setForm({ name: '', loginTime: '', logoutTime: '', isActive: true, weekdays: [], employeeIds: [] });
               setFormError(null);
               setFieldErrors({});
               setEmployeeSearch('');
               setImportResult(null);
               setImportError(null);
               setShowCreateForm((shown) => !shown);
-            }} disabled={!tenantId} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', border: 0, borderRadius: 6, background: '#5728B2', color: '#fff' }}>
-              <Plus size={16} /> Create shift
-            </button>
-          )}
-        </div>
+            }}
+            disabled={!tenantId}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '10px 18px',
+              border: '1px solid var(--brand-primary, #5728B2)',
+              borderRadius: 10,
+              background: 'linear-gradient(135deg, var(--brand-primary, #5728B2) 0%, #7C3AED 100%)',
+              color: '#fff',
+              fontSize: 13,
+              fontWeight: 650,
+              letterSpacing: '0.01em',
+              cursor: tenantId ? 'pointer' : 'not-allowed',
+              opacity: tenantId ? 1 : 0.6,
+              boxShadow: '0 4px 14px rgba(87, 40, 178, .28)',
+              transition: 'transform .15s ease, box-shadow .15s ease, filter .15s ease',
+            }}
+            onMouseEnter={(event) => { event.currentTarget.style.transform = 'translateY(-1px)'; event.currentTarget.style.boxShadow = '0 6px 18px rgba(87, 40, 178, .34)'; }}
+            onMouseLeave={(event) => { event.currentTarget.style.transform = 'none'; event.currentTarget.style.boxShadow = '0 4px 14px rgba(87, 40, 178, .28)'; }}
+          >
+            <Plus size={16} strokeWidth={2.5} /> Create shift
+          </button>
+        )}
       </div>
 
       {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+        {summaryCards.map((card) => (
+          <div
+            key={card.label}
+            className="surface-card"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              padding: '16px 18px',
+              border: '1px solid var(--border-subtle, #E2E8F0)',
+              borderRadius: 12,
+              transition: 'transform .15s ease, box-shadow .15s ease',
+            }}
+            onMouseEnter={(event) => { event.currentTarget.style.transform = 'translateY(-2px)'; event.currentTarget.style.boxShadow = '0 8px 20px rgba(15, 23, 42, .07)'; }}
+            onMouseLeave={(event) => { event.currentTarget.style.transform = 'none'; event.currentTarget.style.boxShadow = 'none'; }}
+          >
+            <span
+              style={{
+                display: 'grid',
+                width: 40,
+                height: 40,
+                flex: '0 0 40px',
+                placeItems: 'center',
+                borderRadius: 11,
+                color: card.accent,
+                background: card.tint,
+              }}
+            >
+              {card.icon}
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+                {card.value}
+              </div>
+              <div style={{ marginTop: 3, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                {card.label}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
 
       {showCreateForm && (
         <div className={styles.drawerOverlay}>
@@ -287,6 +416,16 @@ export default function ShiftManagementPage() {
                         className={fieldErrors.name ? styles.inputError : ''}
                       />
                       {fieldErrors.name && <span id="shift-name-error" className={styles.fieldError}>{fieldErrors.name}</span>}
+                    </label>
+                    <label className={styles.field}>
+                      <span>Status</span>
+                      <select
+                        value={form.isActive ? 'ACTIVE' : 'INACTIVE'}
+                        onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.value === 'ACTIVE' }))}
+                      >
+                        <option value="ACTIVE">Active</option>
+                        <option value="INACTIVE">Inactive</option>
+                      </select>
                     </label>
                   </div>
                 </section>
@@ -452,16 +591,21 @@ export default function ShiftManagementPage() {
                     {availableEmployees.length === 0 ? (
                       <div className={styles.listEmpty}>No employees match this search.</div>
                     ) : (
-                      availableEmployees.map((employee) => (
-                        <label className={styles.employeeOption} key={employee.id}>
-                          <input type="checkbox" checked={form.employeeIds.includes(employee.id)} onChange={() => toggleEmployee(employee.id)} />
-                          <span className={styles.employeeAvatar}>{employee.fullName.trim().charAt(0).toUpperCase()}</span>
-                          <span className={styles.employeeInfo}>
-                            <span>{employee.fullName}</span>
-                            <small>{employee.employeeCode}</small>
-                          </span>
-                        </label>
-                      ))
+                      availableEmployees.map((employee) => {
+                        const isSelected = form.employeeIds.includes(employee.id);
+                        const isAssignedElsewhere = assignedToOtherShifts.has(employee.id);
+                        const isDisabled = isAssignedElsewhere && !isSelected;
+                        return (
+                          <label className={styles.employeeOption} key={employee.id} style={isDisabled ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}>
+                            <input type="checkbox" checked={isSelected} disabled={isDisabled} onChange={() => toggleEmployee(employee.id)} />
+                            <span className={styles.employeeAvatar}>{employee.fullName.trim().charAt(0).toUpperCase()}</span>
+                            <span className={styles.employeeInfo}>
+                              <span>{employee.fullName}</span>
+                              <small>{employee.employeeCode}{isAssignedElsewhere ? ' · Assigned to another shift' : ''}</small>
+                            </span>
+                          </label>
+                        );
+                      })
                     )}
                   </div>
                 </section>
@@ -470,7 +614,7 @@ export default function ShiftManagementPage() {
               </div>
               <footer className={styles.drawerFooter}>
                 <button type="button" className={styles.cancelButton} onClick={() => { setShowCreateForm(false); setEditingId(null); }} disabled={isSaving}>Cancel</button>
-                <button type="submit" className={styles.saveButton} disabled={isSaving}>
+                <button type="submit" className={styles.saveButton} disabled={isSaving || isEditUnchanged} title={isEditUnchanged ? 'Make a change to update this shift' : undefined}>
                   {isSaving ? 'Saving…' : editingId ? 'Update shift' : 'Save shift'}
                 </button>
               </footer>
@@ -479,32 +623,143 @@ export default function ShiftManagementPage() {
         </div>
       )}
 
-      <section className="surface-card" style={{ padding: 20 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', marginTop: 0 }}>
-          Shift templates ({shifts.length})
-        </h2>
+      <section className="surface-card" style={{ padding: '22px 24px', borderRadius: 14, border: '1px solid var(--border-subtle, #E2E8F0)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, flexWrap: 'wrap', gap: 8 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.01em', margin: 0 }}>
+            Shift templates
+          </h2>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', background: 'var(--bg-surface-muted, #F8FAFC)', border: '1px solid var(--border-subtle, #E2E8F0)', borderRadius: 999, padding: '4px 12px' }}>
+            {filteredShifts.length} of {shifts.length}
+          </span>
+        </div>
+        <div role="group" aria-label="Filter shifts by status" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+          {([['ALL', 'All'], ['ACTIVE', 'Active'], ['INACTIVE', 'Inactive']] as const).map(([value, label]) => {
+            const selected = statusFilter === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setStatusFilter(value)}
+                style={{
+                  padding: '7px 13px',
+                  borderRadius: 999,
+                  border: `1px solid ${selected ? 'var(--brand-primary, #5728B2)' : 'var(--border-subtle, #E2E8F0)'}`,
+                  background: selected ? 'var(--brand-primary-subtle, rgba(87, 40, 178, .08))' : 'var(--bg-surface, #fff)',
+                  color: selected ? 'var(--brand-primary, #5728B2)' : 'var(--text-secondary, #475569)',
+                  fontSize: 12,
+                  fontWeight: 650,
+                  cursor: 'pointer',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
         {isLoading ? (
           <ContentLoadingSkeleton kind="table" count={5} label="Loading tenant shift templates…" />
-        ) : shifts.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-secondary)' }}>
-            <CalendarClock size={32} style={{ marginBottom: 8 }} />
-            <p>No shift templates are configured for this tenant.</p>
+        ) : filteredShifts.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: 48, color: 'var(--text-secondary)' }}>
+            <CalendarClock size={36} style={{ marginBottom: 10, color: 'var(--brand-primary)', opacity: 0.5 }} />
+            <p style={{ margin: 0, fontSize: 14 }}>{shifts.length === 0 ? 'No shift templates are configured for this tenant.' : `No ${statusFilter.toLowerCase()} shift templates found.`}</p>
           </div>
         ) : (
           <>
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead><tr><th>Template</th><th>Login</th><th>Logout</th><th>Working days</th><th>Employees</th><th>Status</th><th>Action</th></tr></thead>
+            <div className="table-scroll" style={{ border: '1px solid var(--border-subtle, #EEF1F5)', borderRadius: 12, overflow: 'hidden' }}>
+              <table className="data-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
+                <thead>
+                  <tr style={{ background: 'var(--bg-surface-muted, #F8FAFC)' }}>
+                    {['Template', 'Login', 'Logout', 'Working days', 'Employees', 'Status', 'Action'].map((heading) => (
+                      <th
+                        key={heading}
+                        style={{
+                          padding: '12px 16px',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                          color: 'var(--text-secondary)',
+                          textAlign: heading === 'Action' ? 'right' : 'left',
+                          borderBottom: '1px solid var(--border-subtle, #E2E8F0)',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
                 <tbody>
                   {visibleShifts.map((shift) => (
-                    <tr key={shift.id}>
-                      <td>{shift.name}</td>
-                      <td>{shift.loginTime}</td>
-                      <td>{shift.logoutTime}</td>
-                      <td>{shift.weekdays?.map((day) => weekdays.find((item) => item.day === day)?.label ?? day).join(', ') || '—'}</td>
-                      <td>{shift.employeeIds?.length ?? 0}</td>
-                      <td>{shift.isActive ? 'Active' : 'Inactive'}</td>
-                      <td>
+                    <tr key={shift.id} style={{ borderBottom: '1px solid var(--border-subtle, #F1F4F8)' }}>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--text-primary)' }}>{shift.name}</span>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                          <Clock3 size={13} style={{ color: 'var(--text-muted)' }} />
+                          {shift.loginTime}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                          <Clock3 size={13} style={{ color: 'var(--text-muted)' }} />
+                          {shift.logoutTime}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                          {(shift.weekdays ?? []).length === 0 ? (
+                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>—</span>
+                          ) : (
+                            (shift.weekdays ?? []).map((day) => (
+                              <span
+                                key={day}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  padding: '3px 9px',
+                                  borderRadius: 999,
+                                  fontSize: 11,
+                                  fontWeight: 650,
+                                  color: 'var(--brand-primary, #5728B2)',
+                                  background: 'var(--brand-primary-subtle, rgba(87, 40, 178, .08))',
+                                  border: '1px solid rgba(87, 40, 178, .14)',
+                                }}
+                              >
+                                {weekdays.find((item) => item.day === day)?.label ?? day}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                          <Users size={13} style={{ color: 'var(--text-muted)' }} />
+                          {shift.employeeIds?.length ?? 0}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '4px 11px',
+                            borderRadius: 999,
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            color: shift.isActive ? '#15803D' : '#64748B',
+                            background: shift.isActive ? '#ECFDF5' : '#F1F5F9',
+                            border: `1px solid ${shift.isActive ? '#BBF7D0' : '#E2E8F0'}`,
+                          }}
+                        >
+                          <span style={{ width: 6, height: 6, borderRadius: '50%', background: shift.isActive ? '#16A34A' : '#94A3B8' }} />
+                          {shift.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                         {canCreateShifts && (
                           <button
                             type="button"
@@ -515,15 +770,34 @@ export default function ShiftManagementPage() {
                               setEmployeeSearch('');
                               setImportResult(null);
                               setImportError(null);
-                              setForm({
+                              const nextForm = {
                                 name: shift.name,
                                 loginTime: shift.loginTime,
                                 logoutTime: shift.logoutTime,
+                                isActive: shift.isActive ?? true,
                                 weekdays: shift.weekdays ?? [],
                                 employeeIds: shift.employeeIds ?? [],
-                              });
+                              };
+                              setForm(nextForm);
+                              setBaselineFormKey(shiftFormKey(nextForm));
                               setShowCreateForm(true);
                             }}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              padding: '7px 14px',
+                              border: '1px solid rgba(87, 40, 178, .25)',
+                              borderRadius: 8,
+                              background: 'var(--brand-primary-subtle, rgba(87, 40, 178, .06))',
+                              color: 'var(--brand-primary, #5728B2)',
+                              fontSize: 12,
+                              fontWeight: 650,
+                              cursor: 'pointer',
+                              transition: 'background .15s ease, border-color .15s ease',
+                            }}
+                            onMouseEnter={(event) => { event.currentTarget.style.background = 'rgba(87, 40, 178, .12)'; event.currentTarget.style.borderColor = 'rgba(87, 40, 178, .4)'; }}
+                            onMouseLeave={(event) => { event.currentTarget.style.background = 'var(--brand-primary-subtle, rgba(87, 40, 178, .06))'; event.currentTarget.style.borderColor = 'rgba(87, 40, 178, .25)'; }}
                           >
                             Edit
                           </button>

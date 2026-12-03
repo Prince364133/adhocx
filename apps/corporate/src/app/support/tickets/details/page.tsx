@@ -5,21 +5,62 @@ import Link from 'next/link';
 import { useSearchParams, useParams } from 'next/navigation';
 import { ContentLoadingSkeleton, PageLoadingSkeleton } from '@adhocx/ui/page-loading';
 import {
-  MessageSquare,
   ArrowLeft,
-  Clock,
-  User,
-  ShieldCheck,
   Send,
   CheckCircle2,
   RotateCcw,
-  AlertCircle,
-  Building,
   RefreshCw,
 } from 'lucide-react';
 import { supportApi } from '../../../../lib/api/corporate';
 import type { SupportTicket, CorporateTicketMessage } from '../../../../lib/api/types';
 import { useSession } from '../../../../lib/auth/SessionContext';
+
+function pretty(value: string) {
+  return value.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return '—';
+  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function userLabel(user?: { fullName?: string | null; email?: string | null; role?: string } | null) {
+  if (!user) return '—';
+  return [user.fullName, user.email, user.role ? pretty(user.role) : null].filter(Boolean).join(' · ') || '—';
+}
+
+function routeLabel(ticket: SupportTicket) {
+  if (!ticket.routeId) return '—';
+  const route = ticket.route;
+  const vehicle = route?.vehicle?.registrationNumber
+    ? [
+        route.vehicle.registrationNumber,
+        [route.vehicle.make, route.vehicle.model].filter(Boolean).join(' '),
+      ].filter(Boolean).join(' · ')
+    : null;
+  const driver = ticket.driver?.name || route?.driver?.name || route?.driver?.fullName || null;
+  const schedule = route
+    ? [
+        route.shiftDate ? route.shiftDate.slice(0, 10) : null,
+        route.shiftTime,
+        route.direction ? pretty(route.direction) : null,
+        route.status ? pretty(route.status) : null,
+        route.office?.name,
+      ].filter(Boolean).join(' · ')
+    : null;
+  return [schedule, vehicle, driver].filter(Boolean).join(' — ') || ticket.routeId;
+}
+
+function stopLabel(ticket: SupportTicket) {
+  if (!ticket.stopId && !ticket.stop) return '—';
+  const stop = ticket.stop;
+  return [
+    stop ? `Stop ${stop.stopSequence}` : null,
+    stop?.stopType ? pretty(stop.stopType) : null,
+    stop?.addressText || stop?.employeeName || stop?.employee?.fullName,
+    stop?.status ? pretty(stop.status) : null,
+  ].filter(Boolean).join(' · ') || ticket.stopId || '—';
+}
 
 function TicketDetailsThreadContent() {
   const { tenantId, status: sessionStatus } = useSession();
@@ -410,6 +451,31 @@ function TicketDetailsThreadContent() {
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>
               {ticket.description}
             </p>
+            {!!ticket.attachments?.length && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+                {ticket.attachments.map((attachment) => (
+                  <a
+                    key={attachment.id}
+                    href={attachment.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ display: 'block' }}
+                  >
+                    <img
+                      src={attachment.url}
+                      alt={attachment.fileName}
+                      style={{
+                        width: 100,
+                        height: 80,
+                        objectFit: 'cover',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: 7,
+                      }}
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Resolution Banner if present */}
@@ -435,7 +501,12 @@ function TicketDetailsThreadContent() {
                 </div>
                 {ticket.resolvedAt && (
                   <div style={{ fontSize: 11, color: 'var(--color-success)', marginTop: 4 }}>
-                    Resolved at: {new Date(ticket.resolvedAt).toLocaleString()}
+                    Resolved at: {formatDate(ticket.resolvedAt)}
+                  </div>
+                )}
+                {ticket.resolvedByUser && (
+                  <div style={{ fontSize: 11, color: 'var(--color-success)', marginTop: 4 }}>
+                    Resolved by: {userLabel(ticket.resolvedByUser)}
                   </div>
                 )}
               </div>
@@ -578,10 +649,20 @@ function TicketDetailsThreadContent() {
             </div>
 
             <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Company</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{ticket.tenant?.name ?? '—'}</div>
+            </div>
+
+            <div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Created Date</div>
               <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                {new Date(ticket.createdAt).toLocaleString()}
+                {formatDate(ticket.createdAt)}
               </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Last Updated</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{formatDate(ticket.updatedAt)}</div>
             </div>
 
             <div>
@@ -615,6 +696,34 @@ function TicketDetailsThreadContent() {
               </div>
             </div>
 
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Assigned Team</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                {ticket.assignedTeam ? pretty(ticket.assignedTeam) : 'Not assigned'}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Assigned Person</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                {ticket.assignedToUser
+                  ? userLabel(ticket.assignedToUser)
+                  : ticket.assignedToUserId
+                    ? 'Assigned'
+                    : 'Not assigned'}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Raised By</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{userLabel(ticket.raisedByUser)}</div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Resolved By</div>
+              <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{userLabel(ticket.resolvedByUser)}</div>
+            </div>
+
             {ticket.slaMinutes && (
               <div>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Target SLA</div>
@@ -643,14 +752,15 @@ function TicketDetailsThreadContent() {
               </div>
             )}
 
-            {ticket.routeId && (
-              <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 10 }}>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Linked Route</div>
-                <div style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--brand-primary)' }}>
-                  {ticket.routeId}
-                </div>
-              </div>
-            )}
+            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 10 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Linked Route</div>
+              <div style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.5 }}>{routeLabel(ticket)}</div>
+            </div>
+
+            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: 10 }}>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Linked Stop</div>
+              <div style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: 1.5 }}>{stopLabel(ticket)}</div>
+            </div>
           </div>
         </div>
       </div>

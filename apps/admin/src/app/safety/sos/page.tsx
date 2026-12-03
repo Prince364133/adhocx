@@ -16,7 +16,7 @@ import {
   User,
   Eye,
 } from "lucide-react";
-import { adminApi, getApiBaseUrl } from "../../../lib/api/client";
+import { adminApi, apiClient, getApiBaseUrl } from "../../../lib/api/client";
 import { CorporateSosAlert } from "../../../lib/api/types";
 import {
   PageHeader,
@@ -124,42 +124,74 @@ export default function AdminSosCommandCenterPage() {
   useEffect(() => {
     void loadAlerts(true);
 
-    // 1. Establish SSE Connection
-    const baseUrl = getApiBaseUrl();
-    const sseUrl = `${baseUrl}/notifications/events?channel=admin:command-center:sos`;
+    // 1. Establish SSE Connection (single-use ticket per connect; EventSource cannot send headers)
+    const channel = "admin:command-center:sos";
+    let cancelled = false;
+    let es: EventSource | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const MAX_ATTEMPTS = 6;
 
-    try {
-      const es = new EventSource(sseUrl);
-      eventSourceRef.current = es;
-
-      es.onopen = () => {
-        setSseConnected(true);
-      };
-
-      es.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload && payload.event !== "heartbeat") {
-            setLastSyncedAt(new Date());
-            void loadAlerts(true);
-            if (payload.event === "CORPORATE_SOS_ALERT") {
-              setNewAlertFlash(
-                `🚨 NEW P0 SOS Alert received for route ${payload.payload?.routeId || "corporate trip"}!`
-              );
-              setTimeout(() => setNewAlertFlash(null), 8000);
-            }
-          }
-        } catch {
-          // Heartbeat or parse error
-        }
-      };
-
-      es.onerror = () => {
+    const scheduleRetry = () => {
+      if (cancelled || attempts >= MAX_ATTEMPTS) {
         setSseConnected(false);
-      };
-    } catch {
-      setSseConnected(false);
-    }
+        return;
+      }
+      const delay = Math.min(1000 * 2 ** attempts, 15000);
+      attempts += 1;
+      retryTimer = setTimeout(() => void connect(), delay);
+    };
+
+    const connect = async () => {
+      if (cancelled) return;
+      try {
+        const { ticket } = await apiClient<{ ticket: string; expiresAt: string }>(
+          "/corporate/trips/live-stream-tickets",
+          { method: "POST", body: {} },
+        );
+        if (cancelled) return;
+        const url = `${getApiBaseUrl()}/notifications/events?channel=${encodeURIComponent(channel)}&ticket=${encodeURIComponent(ticket)}`;
+        const instance = new EventSource(url);
+        es = instance;
+        eventSourceRef.current = instance;
+
+        instance.onopen = () => {
+          attempts = 0;
+          setSseConnected(true);
+        };
+
+        instance.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload && payload.event !== "heartbeat") {
+              setLastSyncedAt(new Date());
+              void loadAlerts(true);
+              if (payload.event === "CORPORATE_SOS_ALERT") {
+                setNewAlertFlash(
+                  `🚨 NEW P0 SOS Alert received for route ${payload.payload?.routeId || "corporate trip"}!`
+                );
+                setTimeout(() => setNewAlertFlash(null), 8000);
+              }
+            }
+          } catch {
+            // Heartbeat or parse error
+          }
+        };
+
+        instance.onerror = () => {
+          // The ticket is single-use: never let EventSource auto-reconnect with it.
+          instance.close();
+          if (eventSourceRef.current === instance) eventSourceRef.current = null;
+          if (es === instance) es = null;
+          setSseConnected(false);
+          scheduleRetry();
+        };
+      } catch {
+        scheduleRetry();
+      }
+    };
+
+    void connect();
 
     // 2. Resilient Polling Fallback (every 5 seconds, paused when tab hidden)
     const interval = setInterval(() => {
@@ -177,9 +209,13 @@ export default function AdminSosCommandCenterPage() {
     }
 
     return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
       clearInterval(interval);
+      if (es) es.close();
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
+        eventSourceRef.current = null;
       }
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", handleVisibility);

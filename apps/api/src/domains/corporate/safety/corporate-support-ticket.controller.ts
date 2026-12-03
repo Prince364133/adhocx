@@ -169,6 +169,7 @@ export class CorporateSupportTicketController {
     @Query('priority') priority?: CorporateTicketPriority,
     @Query('category') category?: CorporateTicketCategory,
     @Query('employeeId') employeeId?: string,
+    @Query('employeeTickets') employeeTickets?: string,
     @Query('search') search?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
@@ -185,6 +186,7 @@ export class CorporateSupportTicketController {
     return this.tickets.listTickets({
       tenantId: scopedTenantId,
       employeeId: scopedEmployeeId,
+      employeeTickets: employeeTickets === 'only' || employeeTickets === 'exclude' ? employeeTickets : undefined,
       status,
       priority,
       category,
@@ -327,6 +329,15 @@ export class CorporateSupportTicketController {
   @ApiOperation({ summary: 'List conversation messages for a support ticket' })
   public async listMessages(@Param('id') id: string, @Req() req: any) {
     return this.tickets.listMessages(id, resolveActor(req));
+  }
+
+  @Post(':id/messages/read')
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE, UserRole.DRIVER)
+  @CorporateResource('ticket', 'id')
+  @ApiOperation({ summary: 'Mark visible ticket messages as read for the current audience' })
+  public async markMessagesRead(@Param('id') id: string, @Req() req: any) {
+    await this.tickets.markMessagesRead(id, resolveActor(req));
+    return { success: true };
   }
 
   @Post(':id/messages')

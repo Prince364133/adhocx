@@ -232,6 +232,14 @@ export interface Employee {
   _count?: { transportRequests: number };
 }
 
+export interface DeleteEmployeeResult {
+  id?: string;
+  deleted: boolean;
+  deactivated: boolean;
+  message?: string;
+  reason?: string;
+}
+
 export interface NoShowReactivationRequest {
   id: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -727,8 +735,9 @@ export interface SupportTicket {
   id: string;
   ticketNumber: string;
   tenantId: string;
-  employeeId: string;
+  employeeId: string | null;
   routeId: string | null;
+  stopId?: string | null;
   category: string;
   priority: string;
   status: string;
@@ -737,6 +746,11 @@ export interface SupportTicket {
   assignedTeam?: string | null;
   assignedToUserId?: string | null;
   raisedByUserId?: string | null;
+  resolvedByUserId?: string | null;
+  corporateMessagesReadAt?: string | null;
+  adminMessagesReadAt?: string | null;
+  unreadForCorporate?: boolean;
+  unreadForAdmin?: boolean;
   adminNotes?: string | null;
   employee?: {
     id: string;
@@ -763,6 +777,12 @@ export interface SupportTicket {
     email?: string;
     role?: string;
   } | null;
+  resolvedByUser?: {
+    id: string;
+    fullName: string;
+    email?: string;
+    role?: string;
+  } | null;
   driver?: {
     id: string;
     name: string;
@@ -772,11 +792,51 @@ export interface SupportTicket {
   } | null;
   route?: {
     id: string;
+    shiftDate?: string;
+    shiftTime?: string;
+    direction?: string;
+    status?: string;
+    vehicleCategory?: string;
+    office?: {
+      id: string;
+      name: string;
+      code?: string;
+      addressText?: string;
+    } | null;
     vehicle?: {
       id: string;
       registrationNumber?: string | null;
       make?: string | null;
       model?: string | null;
+    } | null;
+    driver?: {
+      id: string;
+      name?: string;
+      fullName?: string;
+      phone?: string | null;
+      email?: string | null;
+      vehiclePlate?: string | null;
+    } | null;
+  } | null;
+  stop?: {
+    id: string;
+    routeId: string;
+    stopSequence: number;
+    stopType: string;
+    employeeId?: string | null;
+    addressText?: string | null;
+    employeeName?: string | null;
+    employeePhone?: string | null;
+    plannedEta?: string | null;
+    actualArrivalTime?: string | null;
+    actualDepartureTime?: string | null;
+    status: string;
+    employee?: {
+      id: string;
+      fullName: string;
+      employeeCode?: string;
+      phoneNumber?: string;
+      email?: string;
     } | null;
   } | null;
   comments?: Array<{
@@ -788,8 +848,12 @@ export interface SupportTicket {
   }>;
   activities?: Array<{
     id: string;
+    action?: string;
     description: string;
     visibility: 'PUBLIC' | 'INTERNAL';
+    performedBy?: string;
+    previousValue?: string | null;
+    newValue?: string | null;
     createdAt: string;
   }>;
   attachments?: Array<{

@@ -149,7 +149,22 @@ class _MyRequestsTicketsScreenState extends State<MyRequestsTicketsScreen> {
                               AppRoutes.requestDetailsTracking,
                               extra: item,
                             ),
-                            trailing: EmployeeStatusBadge.fromString(status),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item['unreadForCorporate'] == true)
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    margin: const EdgeInsets.only(right: 6),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFDC2626),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                EmployeeStatusBadge.fromString(status),
+                              ],
+                            ),
                           );
                         },
                       ),

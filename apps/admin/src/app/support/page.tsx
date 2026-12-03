@@ -10,6 +10,7 @@ import {
   Building2,
   User,
   Car,
+  Eye,
   MessageSquare,
   Send,
   RefreshCw,
@@ -163,6 +164,9 @@ function SupportPageContent() {
         .listCorporateTicketMessages(ticketId)
         .catch(() => [] as CorporateTicketMessage[]);
       setCorpMessages(Array.isArray(msgs) ? msgs : []);
+      void adminApi.markCorporateTicketMessagesRead(ticketId)
+        .then(() => setCorpTickets((current) => current.map((ticket) => ticket.id === ticketId ? { ...ticket, unreadForAdmin: false } : ticket)))
+        .catch(() => {});
     } finally {
       setCorpMessagesLoading(false);
     }
@@ -653,6 +657,26 @@ function SupportPageContent() {
                     variant="primary"
                     size="sm"
                     onClick={() => handleSelectCorpTicket(t)}
+                    leftIcon={
+                      <span style={{ position: "relative", display: "inline-flex" }}>
+                        <Eye size={13} />
+                        {t.unreadForAdmin && (
+                          <span
+                            role="status"
+                            aria-label="Unread ticket updates"
+                            style={{
+                              position: "absolute",
+                              top: -4,
+                              right: -7,
+                              width: 7,
+                              height: 7,
+                              borderRadius: "50%",
+                              background: "#dc2626",
+                            }}
+                          />
+                        )}
+                      </span>
+                    }
                   >
                     Manage & Chat
                   </Button>

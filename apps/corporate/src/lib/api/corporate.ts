@@ -22,6 +22,7 @@ import type {
   CreditNote,
   Dashboard,
   Department,
+  DeleteEmployeeResult,
   Direction,
   Employee,
   EmployeeLocation,
@@ -276,13 +277,6 @@ export type EmployeeUpdate = Partial<
   }
 >;
 
-export interface DeleteEmployeeResult {
-  id: string;
-  deleted: boolean;
-  deactivated: boolean;
-  message: string;
-}
-
 export const employeeApi = {
   list: (
     tenantId: string,
@@ -404,6 +398,7 @@ export const schedulingApi = {
       loginTime: string;
       logoutTime: string;
       weekdays: number[];
+      isActive?: boolean;
       employeeIds?: string[];
     },
   ) =>
@@ -585,6 +580,7 @@ export const supportApi = {
       search?: string;
       from?: string;
       to?: string;
+      employeeTickets?: string;
       limit?: number;
       offset?: number;
     } = {},
@@ -637,6 +633,8 @@ export const supportApi = {
   },
   listMessages: (ticketId: string) =>
     apiRequest<CorporateTicketMessage[]>(`/corporate/support/tickets/${ticketId}/messages`),
+  markMessagesRead: (ticketId: string) =>
+    apiRequest<{ success: boolean }>(`/corporate/support/tickets/${ticketId}/messages/read`, { method: 'POST' }),
   sendMessage: (ticketId: string, body: { message: string; isInternal?: boolean }) =>
     apiRequest<CorporateTicketMessage>(`/corporate/support/tickets/${ticketId}/messages`, {
       method: 'POST',
