@@ -15,6 +15,7 @@ import {
   CorporateTicketCommentVisibility,
   CorporateTicketPriority,
   CorporateTicketStatus,
+  NotificationType,
   UserRole,
 } from '@adhocx/contracts';
 import { DatabaseService } from '../../../database/database.service';
@@ -184,6 +185,17 @@ export class CorporateSupportTicketService {
       category: dto.category,
       subject: ticket.subject,
     });
+
+    await this.notifyTicketCounterparty(
+      { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: employee.tenantId, employeeId: employee.id },
+      actor ?? { role: UserRole.EMPLOYEE },
+      {
+        title: `New support ticket ${ticket.ticketNumber}`,
+        body: ticket.subject,
+        data: { category: dto.category, priority },
+        idempotencyKey: `ticket-created:${ticket.id}`,
+      },
+    );
 
     if (actor) {
       await this.audit.log({
@@ -778,6 +790,16 @@ export class CorporateSupportTicketService {
       fromStatus: from,
       toStatus,
     });
+    await this.notifyTicketCounterparty(
+      { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: ticket.tenantId, employeeId: ticket.employeeId },
+      actor,
+      {
+        title: `Ticket ${ticket.ticketNumber} updated`,
+        body: `Status changed from ${from} to ${toStatus}${resolution ? ` — ${resolution.slice(0, 140)}` : ''}`,
+        data: { fromStatus: from, toStatus },
+        idempotencyKey: `ticket-status:${id}:${toStatus}:${now.getTime()}`,
+      },
+    );
     await this.audit.log({
       action: 'CORPORATE_SUPPORT_TICKET_STATUS_CHANGED',
       userId: actor.userId,
@@ -799,6 +821,45 @@ export class CorporateSupportTicketService {
     notes?: string,
   ): Promise<SupportTicketResponse> {
     return this.updateTicketStatus(id, toStatus, actor, notes);
+  }
+
+  /**
+   * Sends an in-app/push notification to the counterparty of a ticket event:
+   * employee actors notify their assigned manager; staff/manager actors notify
+   * the ticket's employee. Delivery respects the recipient's notification
+   * preferences (SUPPORT type honours `supportComplaints`). Never throws.
+   */
+  private async notifyTicketCounterparty(
+    ticket: { id: string; ticketNumber: string; tenantId: string; employeeId: string },
+    actor: SupportTicketActor,
+    opts: { title: string; body: string; data?: Record<string, any>; idempotencyKey?: string },
+  ): Promise<void> {
+    try {
+      const employee = await this.db.corporateEmployee.findUnique({
+        where: { id: ticket.employeeId },
+        select: { userId: true, managerUserId: true },
+      });
+      if (!employee) return;
+      const targetUserId = actor.role === UserRole.EMPLOYEE ? employee.managerUserId : employee.userId;
+      if (!targetUserId) {
+        this.logger.debug(`No ticket notification target for ${ticket.ticketNumber} (actor ${actor.role})`);
+        return;
+      }
+      await this.notifications.sendPushToUser(targetUserId, {
+        title: opts.title,
+        body: opts.body,
+        type: NotificationType.SUPPORT,
+        data: {
+          ticketId: ticket.id,
+          ticketNumber: ticket.ticketNumber,
+          tenantId: ticket.tenantId,
+          ...(opts.data ?? {}),
+        },
+        idempotencyKey: opts.idempotencyKey,
+      });
+    } catch (err: any) {
+      this.logger.warn(`Ticket notification failed for ${ticket.ticketNumber}: ${err?.message ?? err}`);
+    }
   }
 
   /**
@@ -980,6 +1041,16 @@ export class CorporateSupportTicketService {
         senderRole: actor.role,
         senderName,
       });
+      await this.notifyTicketCounterparty(
+        { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: ticket.tenantId, employeeId: ticket.employeeId },
+        actor,
+        {
+          title: `New reply on ticket ${ticket.ticketNumber}`,
+          body: `${senderName ?? 'Support'}: ${dto.message.trim().slice(0, 140)}`,
+          data: { messageId: created.id, senderRole: actor.role, senderName },
+          idempotencyKey: `ticket-reply:${created.id}`,
+        },
+      );
     }
 
     return {

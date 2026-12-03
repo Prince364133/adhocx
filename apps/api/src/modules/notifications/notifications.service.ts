@@ -1120,6 +1120,18 @@ export class NotificationsService implements OnModuleInit {
           if (type === NotificationType.TRIP_STATUS && !pref.tripAlerts) {
             allowPush = false;
           }
+          // Support ticket updates honour the employee's per-category toggle:
+          // when disabled the notification is suppressed on every channel
+          // (no in-app row, no SSE toast, no push).
+          if (type === NotificationType.SUPPORT && pref.supportComplaints === false) {
+            this.logger.debug(`User ${userId} disabled support notifications; suppressing ${type}.`);
+            return {
+              success: true,
+              totalTokens: 0,
+              successCount: 0,
+              failureCount: 0,
+            };
+          }
         }
       } catch {}
 

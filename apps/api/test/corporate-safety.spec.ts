@@ -123,6 +123,132 @@ describe('CorporateSafetyService - P0 SOS, Deviation & Command Centre', () => {
     });
   });
 
+  describe('SOS Emergency-Contact SMS Fan-out', () => {
+    let msg91Service: any;
+    let smsService: CorporateSafetyService;
+
+    const seedRouteAndAlert = () => {
+      mockDb.corporateRoute.findUnique.mockResolvedValue({
+        id: 'route-sos-1',
+        tenantId: 'tenant-101',
+        tenant: { name: 'Acme Corp' },
+        driver: { fullName: 'Rajesh Driver', phone: '+919999988888' },
+      });
+      mockDb.corporateSosAlert.create.mockResolvedValue({
+        id: 'alert-sms-1',
+        routeId: 'route-sos-1',
+        tenantId: 'tenant-101',
+        triggeredById: 'emp-danger-1',
+        triggeredByRole: 'EMPLOYEE',
+        latitude: 17.45,
+        longitude: 78.38,
+        status: 'NEW',
+        createdAt: new Date('2026-12-03T10:00:00Z'),
+      });
+      mockDb.corporateEmployee = {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'emp-1',
+          tenantId: 'tenant-101',
+          fullName: 'Ananya Roy',
+          phoneNumber: '+919812345678',
+        }),
+      };
+      mockDb.corporateEmployeeEmergencyContact = {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'c1', name: 'Mother', phone: '+91 98765 43210' },
+          { id: 'c2', name: 'Friend', phone: '+919800011122' },
+        ]),
+      };
+      mockDb.corporateSosSmsDelivery = {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockImplementation(({ data }: any) =>
+          Promise.resolve({ id: `del-${data.recipientPhone}`, ...data }),
+        ),
+        update: jest.fn().mockImplementation(({ data }: any) =>
+          Promise.resolve({ status: data.status, ...data }),
+        ),
+      };
+    };
+
+    beforeEach(() => {
+      msg91Service = {
+        normalizePhone: jest.fn((p: string) =>
+          p.replace(/[^\d]/g, '').replace(/^0/, '91'),
+        ),
+        sendSosAlertSms: jest.fn().mockResolvedValue({
+          success: true,
+          messageId: 'msg91_123',
+          simulated: false,
+        }),
+      };
+      smsService = new CorporateSafetyService(
+        mockDb as unknown as DatabaseService,
+        mockNotifications as unknown as NotificationsService,
+        mockAudit as unknown as AuditService,
+        undefined,
+        msg91Service,
+      );
+    });
+
+    it('sends an SOS SMS to every saved emergency contact and records deliveries', async () => {
+      seedRouteAndAlert();
+
+      const result: any = await smsService.triggerSosAlert('emp-danger-1', 'EMPLOYEE', {
+        routeId: 'route-sos-1',
+        latitude: 17.45,
+        longitude: 78.38,
+      });
+
+      expect(result.id).toBe('alert-sms-1');
+      expect(msg91Service.sendSosAlertSms).toHaveBeenCalledTimes(2);
+      expect(msg91Service.sendSosAlertSms).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          employeeName: 'Ananya Roy',
+          alertId: 'alert-sms-1',
+        }),
+      );
+      expect(result.emergencySms).toEqual(
+        expect.objectContaining({ attempted: 2, sent: 2, failed: 0 }),
+      );
+      expect(mockDb.corporateSosSmsDelivery.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('records FAILED delivery and still returns the SOS alert when one SMS fails', async () => {
+      seedRouteAndAlert();
+      msg91Service.sendSosAlertSms
+        .mockResolvedValueOnce({ success: false, messageId: 'err', error: 'boom', simulated: false })
+        .mockResolvedValueOnce({ success: true, messageId: 'ok', simulated: false });
+
+      const result: any = await smsService.triggerSosAlert('emp-danger-1', 'EMPLOYEE', {
+        routeId: 'route-sos-1',
+        latitude: 17.45,
+        longitude: 78.38,
+      });
+
+      expect(result.id).toBe('alert-sms-1');
+      expect(result.emergencySms).toEqual(
+        expect.objectContaining({ attempted: 2, sent: 1, failed: 1 }),
+      );
+    });
+
+    it('skips contacts already notified for the same alert (duplicate prevention)', async () => {
+      seedRouteAndAlert();
+      mockDb.corporateSosSmsDelivery.findMany.mockResolvedValue([
+        { recipientPhone: '919876543210' },
+      ]);
+
+      const result: any = await smsService.triggerSosAlert('emp-danger-1', 'EMPLOYEE', {
+        routeId: 'route-sos-1',
+        latitude: 17.45,
+        longitude: 78.38,
+      });
+
+      expect(msg91Service.sendSosAlertSms).toHaveBeenCalledTimes(1);
+      expect(result.emergencySms.skippedDuplicates).toBe(1);
+    });
+  });
+
   describe('SOS Alert Resolution', () => {
     it('should resolve active alert with resolution notes and broadcast resolution', async () => {
       mockDb.corporateSosAlert.findUnique.mockResolvedValue({

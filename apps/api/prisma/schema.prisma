@@ -692,6 +692,7 @@ enum NotificationType {
   WALLET_UPDATE
   MARKETING_PROMO
   BROADCAST
+  SUPPORT
 }
 
 model DeviceToken {
@@ -1286,6 +1287,7 @@ model CorporateTenant {
   employeeEmergencyContacts CorporateEmployeeEmergencyContact[]
   safetyContacts    CorporateSafetyContact[]
   noShowReactivations CorporateNoShowReactivationRequest[]
+  sosSmsDeliveries  CorporateSosSmsDelivery[]
 
   @@map("corporate_tenants")
 }
@@ -1471,10 +1473,46 @@ model CorporateEmployeeEmergencyContact {
 
   tenant   CorporateTenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   employee CorporateEmployee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  sosSmsDeliveries CorporateSosSmsDelivery[]
 
   @@index([employeeId])
   @@index([tenantId])
   @@map("corporate_employee_emergency_contacts")
+}
+
+/// Delivery status of each SOS alert SMS sent to an employee's emergency contacts.
+/// One row per (sosAlertId, recipientPhone) — the unique key prevents duplicate
+/// alerts being sent to the same contact for the same SOS event.
+enum CorporateSosSmsStatus {
+  PENDING
+  SENT
+  FAILED
+  SIMULATED
+}
+
+model CorporateSosSmsDelivery {
+  id                String                @id @default(uuid()) @db.Uuid
+  sosAlertId        String                @map("sos_alert_id") @db.Uuid
+  tenantId          String?               @map("tenant_id") @db.Uuid
+  contactId         String?               @map("contact_id") @db.Uuid
+  recipientName     String                @map("recipient_name") @db.VarChar(128)
+  recipientPhone    String                @map("recipient_phone") @db.VarChar(32)
+  status            CorporateSosSmsStatus @default(PENDING)
+  providerMessageId String?               @map("provider_message_id") @db.VarChar(128)
+  error             String?
+  attemptCount      Int                   @default(0) @map("attempt_count")
+  sentAt            DateTime?             @map("sent_at")
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @default(now()) @updatedAt @map("updated_at")
+
+  sosAlert CorporateSosAlert                  @relation(fields: [sosAlertId], references: [id], onDelete: Cascade)
+  tenant   CorporateTenant?                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contact  CorporateEmployeeEmergencyContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@unique([sosAlertId, recipientPhone])
+  @@index([sosAlertId])
+  @@index([tenantId])
+  @@map("corporate_sos_sms_deliveries")
 }
 
 /// Organization-level safety/helpline numbers configured per tenant.
@@ -1784,6 +1822,7 @@ model CorporateSosAlert {
 
   route  CorporateRoute   @relation(fields: [routeId], references: [id], onDelete: Cascade)
   tenant CorporateTenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  smsDeliveries CorporateSosSmsDelivery[]
 
   @@index([routeId])
   @@index([tenantId])

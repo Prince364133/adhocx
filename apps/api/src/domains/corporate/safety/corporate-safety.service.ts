@@ -9,6 +9,7 @@ import {
 import { DatabaseService } from '../../../database/database.service';
 import { RedisService } from '../../../redis/redis.service';
 import { NotificationsService } from '../../../modules/notifications/notifications.service';
+import { Msg91Service } from '../../../modules/notifications/msg91.service';
 import { AuditService } from '../../../modules/audit/audit.service';
 import {
   TriggerSosAlertDto,
@@ -37,6 +38,7 @@ export class CorporateSafetyService {
     private readonly notifications: NotificationsService,
     private readonly audit: AuditService,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly msg91?: Msg91Service,
   ) {}
 
   /**
@@ -120,7 +122,227 @@ export class CorporateSafetyService {
       },
     });
 
-    return alert;
+    // 4. Notify the triggering employee's saved emergency contacts via SMS.
+    //    Fully isolated: SMS failures never affect the SOS event itself.
+    const emergencySms = await this.notifyEmployeeEmergencyContacts(
+      alert,
+      triggeredById,
+    );
+
+    return { ...alert, emergencySms };
+  }
+
+  /**
+   * Sends an SOS-specific SMS (via the existing MSG91 integration) to every
+   * emergency contact saved by the employee who triggered the alert.
+   *
+   * Reliability guarantees:
+   *  - Each recipient is attempted independently; one failure never aborts
+   *    the others and never propagates to the SOS trigger.
+   *  - Every attempt is persisted to corporate_sos_sms_deliveries with its
+   *    provider message id / error for delivery-status tracking.
+   *  - The (sosAlertId, recipientPhone) unique key plus a pre-check on
+   *    existing rows prevents duplicate alerts on retries.
+   */
+  private async notifyEmployeeEmergencyContacts(
+    alert: any,
+    triggeredById: string,
+  ): Promise<{
+    attempted: number;
+    sent: number;
+    failed: number;
+    simulated: number;
+    skippedDuplicates: number;
+    deliveries: any[];
+  }> {
+    const summary = {
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+      simulated: 0,
+      skippedDuplicates: 0,
+      deliveries: [] as any[],
+    };
+
+    const msg91 = this.msg91;
+    if (!msg91) {
+      this.logger.warn('[SOS SMS] Msg91Service unavailable; skipping emergency-contact SMS.');
+      return summary;
+    }
+
+    try {
+      // Resolve the CorporateEmployee behind the authenticated user.
+      const employee = await this.db.corporateEmployee.findFirst({
+        where: { userId: triggeredById, isActive: true },
+        select: { id: true, tenantId: true, fullName: true, phoneNumber: true },
+      });
+      if (!employee) {
+        this.logger.warn(
+          `[SOS SMS] No active corporate employee found for user ${triggeredById}; skipping emergency-contact SMS.`,
+        );
+        return summary;
+      }
+
+      const contacts = await this.db.corporateEmployeeEmergencyContact.findMany({
+        where: { employeeId: employee.id, tenantId: employee.tenantId },
+        orderBy: { createdAt: 'asc' },
+        take: 25,
+      });
+      if (contacts.length === 0) {
+        this.logger.warn(
+          `[SOS SMS] Employee ${employee.id} has no saved emergency contacts; nothing to notify.`,
+        );
+        return summary;
+      }
+
+      // Dedupe: never send the same alert SMS twice to the same phone number.
+      const existing = await this.db.corporateSosSmsDelivery.findMany({
+        where: { sosAlertId: alert.id },
+        select: { recipientPhone: true },
+      });
+      const alreadyNotified = new Set(
+        existing.map((d: any) => msg91.normalizePhone(d.recipientPhone)),
+      );
+
+      const locationUrl = `https://www.google.com/maps?q=${Number(alert.latitude)},${Number(alert.longitude)}`;
+      const timeLabel = alert.createdAt
+        ? new Date(alert.createdAt).toISOString()
+        : new Date().toISOString();
+
+      for (const contact of contacts) {
+        const normalizedPhone = msg91.normalizePhone(contact.phone);
+        if (!normalizedPhone || alreadyNotified.has(normalizedPhone)) {
+          summary.skippedDuplicates += 1;
+          continue;
+        }
+        alreadyNotified.add(normalizedPhone);
+        summary.attempted += 1;
+
+        // Persist a PENDING row first so every attempt is tracked even if
+        // the process dies mid-send.
+        let delivery: any;
+        try {
+          delivery = await this.db.corporateSosSmsDelivery.create({
+            data: {
+              sosAlertId: alert.id,
+              tenantId: alert.tenantId ?? employee.tenantId,
+              contactId: contact.id,
+              recipientName: contact.name,
+              recipientPhone: normalizedPhone,
+              status: 'PENDING',
+              attemptCount: 1,
+            },
+          });
+        } catch (err: any) {
+          // Unique-constraint race: another worker already queued this phone.
+          if (err?.code === 'P2002') {
+            summary.skippedDuplicates += 1;
+            summary.attempted -= 1;
+            continue;
+          }
+          throw err;
+        }
+
+        try {
+          const result = await msg91.sendSosAlertSms(normalizedPhone, {
+            name: contact.name,
+            employeeName: employee.fullName,
+            employeePhone: employee.phoneNumber,
+            location: locationUrl,
+            time: timeLabel,
+            alertId: alert.id,
+          });
+
+          const status = result.simulated
+            ? 'SIMULATED'
+            : result.success
+              ? 'SENT'
+              : 'FAILED';
+
+          delivery = await this.db.corporateSosSmsDelivery.update({
+            where: { id: delivery.id },
+            data: {
+              status,
+              providerMessageId: result.messageId ?? null,
+              error: result.success ? null : (result.error ?? 'MSG91 dispatch failed'),
+              sentAt: result.success ? new Date() : null,
+            },
+          });
+
+          if (result.simulated) summary.simulated += 1;
+          else if (result.success) summary.sent += 1;
+          else summary.failed += 1;
+        } catch (err: any) {
+          // Individual SMS failure must never lose the SOS event.
+          this.logger.error(
+            `[SOS SMS] Failed to notify contact ${contact.id} for alert ${alert.id}: ${err?.message ?? err}`,
+          );
+          try {
+            delivery = await this.db.corporateSosSmsDelivery.update({
+              where: { id: delivery.id },
+              data: {
+                status: 'FAILED',
+                error: String(err?.message ?? err).slice(0, 500),
+              },
+            });
+          } catch (_) {}
+          summary.failed += 1;
+        }
+
+        summary.deliveries.push({
+          contactId: contact.id,
+          recipientName: contact.name,
+          recipientPhone: normalizedPhone,
+          status: delivery?.status,
+          providerMessageId: delivery?.providerMessageId ?? null,
+        });
+      }
+
+      this.logger.log(
+        `[SOS SMS] Alert ${alert.id}: attempted=${summary.attempted} sent=${summary.sent} ` +
+          `failed=${summary.failed} simulated=${summary.simulated} skipped=${summary.skippedDuplicates}`,
+      );
+
+      await this.audit.log({
+        action: 'CORPORATE_SOS_EMERGENCY_SMS_DISPATCHED',
+        userId: triggeredById,
+        actorRole: 'SYSTEM',
+        entityId: alert.id,
+        entityType: 'CORPORATE_SOS_ALERT',
+        metadata: {
+          employeeId: employee.id,
+          attempted: summary.attempted,
+          sent: summary.sent,
+          failed: summary.failed,
+          simulated: summary.simulated,
+        },
+      });
+    } catch (err: any) {
+      // SOS alert itself is already persisted and broadcast; SMS fan-out is
+      // best-effort and must never propagate.
+      this.logger.error(
+        `[SOS SMS] Emergency-contact fan-out failed for alert ${alert.id}: ${err?.message ?? err}`,
+      );
+    }
+
+    return summary;
+  }
+
+  /**
+   * Lists SMS delivery rows for an SOS alert (Command Centre / support view).
+   */
+  public async listSosSmsDeliveries(alertId: string) {
+    const alert = await this.db.corporateSosAlert.findUnique({
+      where: { id: alertId },
+      select: { id: true },
+    });
+    if (!alert) {
+      throw new NotFoundException(`SOS Alert ${alertId} not found`);
+    }
+    return this.db.corporateSosSmsDelivery.findMany({
+      where: { sosAlertId: alertId },
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   /**

@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/services/device_contacts.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
+import 'device_contact_picker.dart';
 
 class EmployeeEmergencyContact {
   final String id;
@@ -128,6 +130,57 @@ class _ManageEmergencyContactsScreenState
       await _loadContacts();
     } catch (error) {
       _showError('Unable to save contact: $error');
+    } finally {
+      if (mounted) setState(() => _mutating = false);
+    }
+  }
+
+  Future<void> _importFromContacts() async {
+    final data = _data();
+    if (data == null || _mutating) return;
+
+    if (!kDeviceContactsSupported) {
+      _showError('Contact picking is only available on the mobile app.');
+      return;
+    }
+
+    final alreadyAdded = _contacts
+        .map((c) => c.phone.replaceAll(RegExp(r'\D'), ''))
+        .where((d) => d.isNotEmpty)
+        .toSet();
+
+    final picks = await showDeviceContactPicker(
+      context,
+      alreadyAddedDigits: alreadyAdded,
+    );
+    if (picks == null || picks.isEmpty || !mounted) return;
+
+    setState(() => _mutating = true);
+    var saved = 0;
+    var failed = 0;
+    try {
+      for (final pick in picks) {
+        try {
+          await data.createEmergencyContact(
+            name: pick.name,
+            phone: pick.phone,
+          );
+          saved++;
+        } catch (_) {
+          failed++;
+        }
+      }
+      await _loadContacts();
+      if (!mounted) return;
+      if (failed == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$saved contact${saved == 1 ? '' : 's'} added')),
+        );
+      } else {
+        _showError(
+          'Saved $saved contact${saved == 1 ? '' : 's'}; $failed could not be saved.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _mutating = false);
     }
@@ -298,6 +351,14 @@ class _ManageEmergencyContactsScreenState
                         style: AppTypography.small(color: p.textSecondary),
                       ),
                       const SizedBox(height: AppSpacing.lg),
+                      if (kDeviceContactsSupported) ...[
+                        EmployeeSecondaryButton(
+                          label: _mutating ? 'Saving…' : 'Select from Contacts',
+                          icon: Icons.contacts_outlined,
+                          onPressed: _mutating ? null : _importFromContacts,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
                       EmployeePrimaryButton(
                         label: _mutating ? 'Saving…' : 'Add Contact',
                         icon: Icons.add_rounded,
@@ -391,6 +452,17 @@ class _EmergencyContactFormScreenState
     );
   }
 
+  Future<void> _pickFromContacts() async {
+    if (!kDeviceContactsSupported) return;
+    final picks = await showDeviceContactPicker(context, multiSelect: false);
+    if (picks == null || picks.isEmpty || !mounted) return;
+    final pick = picks.first;
+    setState(() {
+      if (pick.name.isNotEmpty) _nameController.text = pick.name;
+      _phoneController.text = pick.phone;
+    });
+  }
+
   Widget _field({
     required EmployeePalette palette,
     required String label,
@@ -452,6 +524,14 @@ class _EmergencyContactFormScreenState
               vertical: AppSpacing.xl,
             ),
             children: [
+              if (kDeviceContactsSupported) ...[
+                EmployeeSecondaryButton(
+                  label: 'Choose from Contacts',
+                  icon: Icons.contacts_outlined,
+                  onPressed: _pickFromContacts,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
               _field(
                 palette: p,
                 label: 'Name',

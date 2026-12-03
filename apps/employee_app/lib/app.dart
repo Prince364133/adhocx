@@ -7,6 +7,7 @@ import 'shared/components/feedback/employee_no_page_transitions.dart';
 import 'state/employee_auth_provider.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_provider.dart';
+import 'widgets/notification_realtime_listener.dart';
 
 class EmployeeApp extends StatefulWidget {
   const EmployeeApp({super.key});
@@ -28,6 +29,8 @@ class EmployeeApp extends StatefulWidget {
 
 class _EmployeeAppState extends State<EmployeeApp> {
   late final GoRouter _router;
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
@@ -43,19 +46,23 @@ class _EmployeeAppState extends State<EmployeeApp> {
 
     return Sizer(
       builder: (context, orientation, deviceType) {
-        return MaterialApp.router(
-          title: 'AdhocX Employee',
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme.copyWith(
-            pageTransitionsTheme: EmployeeApp._transitions,
+        return NotificationRealtimeListener(
+          scaffoldMessengerKey: _messengerKey,
+          child: MaterialApp.router(
+            scaffoldMessengerKey: _messengerKey,
+            title: 'AdhocX Employee',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme.copyWith(
+              pageTransitionsTheme: EmployeeApp._transitions,
+            ),
+            darkTheme: AppTheme.darkTheme.copyWith(
+              pageTransitionsTheme: EmployeeApp._transitions,
+            ),
+            themeMode: ThemeProvider.darkModeReady
+                ? themeProvider.themeMode
+                : ThemeMode.light,
+            routerConfig: _router,
           ),
-          darkTheme: AppTheme.darkTheme.copyWith(
-            pageTransitionsTheme: EmployeeApp._transitions,
-          ),
-          themeMode: ThemeProvider.darkModeReady
-              ? themeProvider.themeMode
-              : ThemeMode.light,
-          routerConfig: _router,
         );
       },
     );
