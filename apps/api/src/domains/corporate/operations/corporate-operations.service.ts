@@ -739,6 +739,8 @@ export class CorporateOperationsService {
     if (isReassignment && previousDriverId) {
       await this.notifyPreviousDriver(route, previousDriverId);
       if (this.riderNotifier) await this.riderNotifier.notifyCabReplaced(routeId, assignmentId);
+    } else if (this.riderNotifier) {
+      await this.riderNotifier.notifyRouteAssigned(routeId);
     }
 
     this.notifications.emitEvent(`driver:${driverId}`, 'CORPORATE_ROUTE_CONFIRMED', {

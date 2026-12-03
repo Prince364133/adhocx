@@ -209,6 +209,32 @@ describe("NotificationsService", () => {
     expect(mockDb.notification.create).toHaveBeenCalled();
   });
 
+  it("keeps support notifications in-app but honors support push opt-out", async () => {
+    mockDb.notificationPreference.findUnique.mockResolvedValueOnce({
+      pushEnabled: true,
+      supportComplaints: false,
+    });
+    mockDb.deviceToken.findMany.mockClear();
+
+    const result = await service.sendPushToUser("usr-1", {
+      title: "Support ticket resolved",
+      body: "Your support ticket was resolved.",
+      type: NotificationType.SYSTEM,
+      data: { category: "SUPPORT" },
+    });
+
+    expect(result.totalTokens).toBe(0);
+    expect(mockDb.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          type: NotificationType.SYSTEM,
+          data: expect.objectContaining({ category: "SUPPORT" }),
+        }),
+      }),
+    );
+    expect(mockDb.deviceToken.findMany).not.toHaveBeenCalled();
+  });
+
   it('should estimate audience reach based on filters and device platforms', async () => {
     const estimate = await service.estimateAudience({
       role: UserRole.DRIVER,

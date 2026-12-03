@@ -55,12 +55,9 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
       if (data != null) data.loadProfile(force: force),
       if (data != null) data.loadAddressRequests(force: force),
       if (repo != null && features != null)
-        repo
-            .getManagerRequestSummary()
-            .then<void>((summary) {
-              if (mounted) features?.updateManagerRequestSummary(summary);
-            })
-            .catchError((_) {}),
+        repo.getManagerRequestSummary().then<void>((summary) {
+          if (mounted) features?.updateManagerRequestSummary(summary);
+        }).catchError((_) {}),
     ]);
     if (mounted) setState(() => _initialized = true);
   }
@@ -245,7 +242,7 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
                             (
                               Icons.headset_mic_outlined,
                               'Support',
-                              AppRoutes.safetyReportIncident
+                              AppRoutes.myRequestsTickets
                             ),
                           ]) ...[
                             EmployeeNavTile(

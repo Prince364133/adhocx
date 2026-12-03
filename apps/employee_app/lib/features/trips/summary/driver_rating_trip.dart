@@ -8,6 +8,10 @@ class DriverRatingTrip {
   final String direction;
   final String pickupAddress;
   final String destinationAddress;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final double? dropoffLatitude;
+  final double? dropoffLongitude;
   final String driverId;
   final String driverName;
   final double? driverRating;
@@ -27,6 +31,10 @@ class DriverRatingTrip {
     required this.direction,
     required this.pickupAddress,
     required this.destinationAddress,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.dropoffLatitude,
+    this.dropoffLongitude,
     required this.driverId,
     required this.driverName,
     required this.driverRating,
@@ -54,6 +62,12 @@ class DriverRatingTrip {
 
     final ratingValue = driver['rating'];
     final feedbackRatingValue = map['feedbackRating'];
+    final pickupPoint = map['pickupPoint'] is Map
+        ? Map<String, dynamic>.from(map['pickupPoint'] as Map)
+        : <String, dynamic>{};
+    final dropoffPoint = map['dropoffPoint'] is Map
+        ? Map<String, dynamic>.from(map['dropoffPoint'] as Map)
+        : <String, dynamic>{};
 
     return DriverRatingTrip(
       stopId: stopId,
@@ -65,6 +79,10 @@ class DriverRatingTrip {
       direction: map['direction']?.toString() ?? '',
       pickupAddress: map['pickupAddress']?.toString() ?? '',
       destinationAddress: map['destinationAddress']?.toString() ?? '',
+      pickupLatitude: _coordinate(pickupPoint['latitude']),
+      pickupLongitude: _coordinate(pickupPoint['longitude']),
+      dropoffLatitude: _coordinate(dropoffPoint['latitude']),
+      dropoffLongitude: _coordinate(dropoffPoint['longitude']),
       driverId: driver['id']?.toString() ?? map['driverId']?.toString() ?? '',
       driverName: driver['fullName']?.toString() ?? '',
       driverRating: ratingValue is num ? ratingValue.toDouble() : null,
@@ -75,6 +93,12 @@ class DriverRatingTrip {
       feedbackRating:
           feedbackRatingValue is num ? feedbackRatingValue.toInt() : null,
     );
+  }
+
+  static double? _coordinate(dynamic value) {
+    if (value is! num) return null;
+    final coordinate = value.toDouble();
+    return coordinate.isFinite ? coordinate : null;
   }
 
   bool get isCompleted => routeStatus.toUpperCase() == 'COMPLETED';
@@ -143,6 +167,18 @@ class DriverRatingTrip {
         'direction': direction,
         'pickupAddress': pickupAddress,
         'destinationAddress': destinationAddress,
+        'pickupPoint': pickupLatitude == null || pickupLongitude == null
+            ? null
+            : {
+                'latitude': pickupLatitude,
+                'longitude': pickupLongitude,
+              },
+        'dropoffPoint': dropoffLatitude == null || dropoffLongitude == null
+            ? null
+            : {
+                'latitude': dropoffLatitude,
+                'longitude': dropoffLongitude,
+              },
         'driverId': driverId,
         'driver': {
           'id': driverId,

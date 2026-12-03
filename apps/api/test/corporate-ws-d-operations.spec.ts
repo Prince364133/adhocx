@@ -332,6 +332,41 @@ describe('WS-D operations board', () => {
 });
 
 describe('WS-D manual reassign', () => {
+  it('notifies employees when Ops manually assigns a driver to a planned route', async () => {
+    const { db, ops, dispatch, notifications, rider } = build();
+    const id = addRoute(db, { id: 'manual-assignment' });
+    for (let i = 1; i <= 3; i++) {
+      db.insert('corporateRouteStop', {
+        id: `${id}-s${i}`,
+        routeId: id,
+        stopSequence: i,
+        stopType: 'PICKUP',
+        employeeId: `e${i}`,
+        latitude: 17.4 + i / 100,
+        longitude: 78.4,
+        plannedEta: min(90 + i * 7),
+        boardingOtp: `12${i}4`,
+        status: 'PENDING',
+      });
+    }
+
+    db.tables.corporateRouteAssignmentEvent = new Map();
+    (db as any).corporateRouteAssignmentEvent = (db as any).delegate('corporateRouteAssignmentEvent');
+    const driver = db.tables.driver.get('drv-new')!;
+    driver.vehicles = [db.tables.vehicle.get('veh-new')];
+    jest.spyOn(dispatch, 'assertDriverCanTakeRoute').mockResolvedValue({
+      driver,
+      matchedVehicleId: 'veh-new',
+    } as any);
+    jest.spyOn(dispatch, 'priceOffer').mockResolvedValue({ farePaise: 66000 } as any);
+    const notifyAssigned = jest.spyOn(rider, 'notifyRouteAssigned');
+
+    await ops.assignDriverToRoute(id, { driverId: 'drv-new' });
+
+    expect(notifyAssigned).toHaveBeenCalledWith(id);
+    expect(notifications.events.filter((event) => event.event === 'CAB_ASSIGNED')).toHaveLength(3);
+  });
+
   it('unassigns the driver, withdraws the earning, audits the reason, notifies everyone and re-dispatches automatically', async () => {
     const { db, ops, notifications, audit, client } = build();
     const id = addAssignedRoute(db);

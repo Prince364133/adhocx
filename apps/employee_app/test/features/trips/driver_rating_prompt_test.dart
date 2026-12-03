@@ -73,6 +73,24 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('parses actual pickup and destination coordinates from trip history',
+      () {
+    final trip = DriverRatingTrip.tryParse({
+      ..._trip(),
+      'pickupPoint': {'latitude': 17.4486, 'longitude': 78.3908},
+      'dropoffPoint': {'latitude': 17.4435, 'longitude': 78.3772},
+    })!;
+
+    expect(trip.pickupLatitude, 17.4486);
+    expect(trip.pickupLongitude, 78.3908);
+    expect(trip.dropoffLatitude, 17.4435);
+    expect(trip.dropoffLongitude, 78.3772);
+    expect(trip.toJson()['pickupPoint'], {
+      'latitude': 17.4486,
+      'longitude': 78.3908,
+    });
+  });
+
   testWidgets('auto-prompts only on backend completion and persists dismissal',
       (tester) async {
     var historyReads = 0;

@@ -127,6 +127,7 @@ class EmployeeDataProvider extends ChangeNotifier {
   }
 
   List<Map<String, dynamic>> get tickets => _tickets;
+  bool get hasActiveSupportTicket => _tickets.any(isActiveSupportTicket);
   List<Map<String, dynamic>> get notifications => _notifications;
   List<Map<String, dynamic>> get addressRequests => _addressRequests;
   List<Map<String, dynamic>> get emergencyContacts => _emergencyContacts;
@@ -167,6 +168,11 @@ class EmployeeDataProvider extends ChangeNotifier {
   String? get noShowStatusError => _noShowStatusError;
 
   bool get hasActiveTrip => _nextTrip?['hasActiveTrip'] == true;
+
+  static bool isActiveSupportTicket(Map<String, dynamic> ticket) {
+    final status = (ticket['status'] ?? 'OPEN').toString().trim().toUpperCase();
+    return status != 'RESOLVED' && status != 'CLOSED';
+  }
 
   String? get activeStopId =>
       _nextTrip?['stopId']?.toString() ??
@@ -625,8 +631,8 @@ class EmployeeDataProvider extends ChangeNotifier {
         _noShows = {
           ...response,
           'count': rawCount.toInt(),
-          'monthlyCount': (response['monthlyCount'] as num?)?.toInt() ??
-              rawCount.toInt(),
+          'monthlyCount':
+              (response['monthlyCount'] as num?)?.toInt() ?? rawCount.toInt(),
           'history': rawHistory
               .whereType<Map>()
               .map((item) => Map<String, dynamic>.from(item))
@@ -817,9 +823,11 @@ class EmployeeDataProvider extends ChangeNotifier {
 
   void _persistSafetyContactsCache() {
     try {
-      _preferences?.setString(safetyContactsCacheKey, jsonEncode(_safetyContacts));
+      _preferences?.setString(
+          safetyContactsCacheKey, jsonEncode(_safetyContacts));
     } catch (e) {
-      debugPrint('[EmployeeDataProvider] persistSafetyContactsCache failed: $e');
+      debugPrint(
+          '[EmployeeDataProvider] persistSafetyContactsCache failed: $e');
     }
   }
 
@@ -841,7 +849,9 @@ class EmployeeDataProvider extends ChangeNotifier {
     if (_inFlight.containsKey(key)) {
       return _inFlight[key]! as Future<List<Map<String, dynamic>>>;
     }
-    if (!force && _emergencyContacts.isNotEmpty && _isFresh(key, _emergencyContactsTtl)) {
+    if (!force &&
+        _emergencyContacts.isNotEmpty &&
+        _isFresh(key, _emergencyContactsTtl)) {
       return Future.value(_emergencyContacts);
     }
     return _dedupe<List<Map<String, dynamic>>>(key, () async {
@@ -882,7 +892,9 @@ class EmployeeDataProvider extends ChangeNotifier {
     if (_inFlight.containsKey(key)) {
       return _inFlight[key]! as Future<List<Map<String, dynamic>>>;
     }
-    if (!force && _safetyContacts.isNotEmpty && _isFresh(key, _safetyContactsTtl)) {
+    if (!force &&
+        _safetyContacts.isNotEmpty &&
+        _isFresh(key, _safetyContactsTtl)) {
       return Future.value(_safetyContacts);
     }
     return _dedupe<List<Map<String, dynamic>>>(key, () async {
@@ -958,9 +970,7 @@ class EmployeeDataProvider extends ChangeNotifier {
     if (_inFlight.containsKey(key)) {
       return _inFlight[key]! as Future<Map<String, dynamic>?>;
     }
-    if (!force &&
-        _noShowStatus != null &&
-        _isFresh(key, _noShowStatusTtl)) {
+    if (!force && _noShowStatus != null && _isFresh(key, _noShowStatusTtl)) {
       return Future.value(_noShowStatus);
     }
     return _dedupe<Map<String, dynamic>?>(key, () async {

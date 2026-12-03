@@ -108,6 +108,25 @@ export class CorporateRiderController {
     );
   }
 
+  @Post('requests/address-reverse-geocode')
+  @Roles(UserRole.EMPLOYEE)
+  @ApiOperation({ summary: 'Look up address details for a selected map coordinate' })
+  async reverseGeocodeAddress(
+    @Body() body: { latitude: number; longitude: number },
+  ) {
+    return this.addressRequestService!.reverseGeocodeAddress(
+      body?.latitude,
+      body?.longitude,
+    );
+  }
+
+  @Post('requests/address-geocode')
+  @Roles(UserRole.EMPLOYEE)
+  @ApiOperation({ summary: 'Find map coordinates for an address being edited' })
+  async geocodeAddress(@Body() body: { address: string }) {
+    return this.addressRequestService!.geocodeAddress(body?.address);
+  }
+
   @Post('requests/manual-trip')
   @Roles(UserRole.EMPLOYEE)
   @ApiOperation({ summary: 'Submit a manual trip request for manager review' })

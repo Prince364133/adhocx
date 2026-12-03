@@ -18,22 +18,82 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // 1x1 transparent PNG.
 final _pngBytes = Uint8List.fromList(const [
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-  0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 TicketAttachment _attachment({String name = 'photo.png', int size = 100}) {
   return TicketAttachment(
     name: name,
     mimeType: 'image/png',
-    bytes: Uint8List(size)..setAll(0, _pngBytes.take(size < _pngBytes.length ? size : _pngBytes.length)),
+    bytes: Uint8List(size)
+      ..setAll(
+          0, _pngBytes.take(size < _pngBytes.length ? size : _pngBytes.length)),
   );
 }
 
@@ -41,34 +101,45 @@ void main() {
   group('attachment validation', () {
     test('accepts JPG, PNG and WEBP within the size limit', () {
       expect(
-        isAllowedTicketAttachment(name: 'a.jpg', mimeType: 'image/jpeg', sizeBytes: 100),
+        isAllowedTicketAttachment(
+            name: 'a.jpg', mimeType: 'image/jpeg', sizeBytes: 100),
         isTrue,
       );
       expect(
-        isAllowedTicketAttachment(name: 'b.png', mimeType: null, sizeBytes: 100),
+        isAllowedTicketAttachment(
+            name: 'b.png', mimeType: null, sizeBytes: 100),
         isTrue,
       );
       expect(
-        isAllowedTicketAttachment(name: 'c.webp', mimeType: 'image/webp', sizeBytes: kMaxTicketAttachmentBytes),
+        isAllowedTicketAttachment(
+            name: 'c.webp',
+            mimeType: 'image/webp',
+            sizeBytes: kMaxTicketAttachmentBytes),
         isTrue,
       );
     });
 
     test('rejects unsupported types, oversize and empty files', () {
       expect(
-        isAllowedTicketAttachment(name: 'doc.pdf', mimeType: 'application/pdf', sizeBytes: 100),
+        isAllowedTicketAttachment(
+            name: 'doc.pdf', mimeType: 'application/pdf', sizeBytes: 100),
         isFalse,
       );
       expect(
-        isAllowedTicketAttachment(name: 'anim.gif', mimeType: 'image/gif', sizeBytes: 100),
+        isAllowedTicketAttachment(
+            name: 'anim.gif', mimeType: 'image/gif', sizeBytes: 100),
         isFalse,
       );
       expect(
-        isAllowedTicketAttachment(name: 'big.png', mimeType: 'image/png', sizeBytes: kMaxTicketAttachmentBytes + 1),
+        isAllowedTicketAttachment(
+            name: 'big.png',
+            mimeType: 'image/png',
+            sizeBytes: kMaxTicketAttachmentBytes + 1),
         isFalse,
       );
       expect(
-        isAllowedTicketAttachment(name: 'empty.png', mimeType: 'image/png', sizeBytes: 0),
+        isAllowedTicketAttachment(
+            name: 'empty.png', mimeType: 'image/png', sizeBytes: 0),
         isFalse,
       );
     });
@@ -80,11 +151,16 @@ void main() {
       http.BaseRequest? captured;
       final mock = MockClient((req) async {
         captured = req;
-        return http.Response(jsonEncode({'data': {'id': 't-1'}}), 201,
+        return http.Response(
+            jsonEncode({
+              'data': {'id': 't-1'}
+            }),
+            201,
             headers: {'content-type': 'application/json'});
       });
       final repo = HttpEmployeeRiderRepository(
-        client: EmployeeApiClient(httpClient: mock, baseUrl: 'http://test/api/v1'),
+        client:
+            EmployeeApiClient(httpClient: mock, baseUrl: 'http://test/api/v1'),
       );
       await repo.createTicket(
         category: 'OTHER',
@@ -95,16 +171,22 @@ void main() {
       expect(captured!.headers['Content-Type'], 'application/json');
     });
 
-    test('with attachments posts multipart to /corporate/support/tickets', () async {
+    test('with attachments posts multipart to /corporate/support/tickets',
+        () async {
       SharedPreferences.setMockInitialValues({});
       http.Request? captured;
       final mock = MockClient((req) async {
         captured = req;
-        return http.Response(jsonEncode({'data': {'id': 't-2'}}), 201,
+        return http.Response(
+            jsonEncode({
+              'data': {'id': 't-2'}
+            }),
+            201,
             headers: {'content-type': 'application/json'});
       });
       final repo = HttpEmployeeRiderRepository(
-        client: EmployeeApiClient(httpClient: mock, baseUrl: 'http://test/api/v1'),
+        client:
+            EmployeeApiClient(httpClient: mock, baseUrl: 'http://test/api/v1'),
       );
       await repo.createTicket(
         category: 'SAFETY_CONCERN',
@@ -137,22 +219,44 @@ void main() {
       WidgetTester tester, {
       Future<AttachmentPickResult> Function()? picker,
       MockClient Function(List<http.BaseRequest>)? clientFactory,
+      bool existingOpenTicket = false,
     }) async {
       SharedPreferences.setMockInitialValues({});
       final requests = <http.BaseRequest>[];
       final mock = MockClient((req) async {
         requests.add(req);
         final path = req.url.path;
-        if (req.method == 'POST' && path.endsWith('/corporate/support/tickets')) {
+        if (req.method == 'GET' && path.endsWith('/corporate/me/tickets')) {
           return http.Response(
-            jsonEncode({'data': {'id': 'ticket-att-1', 'status': 'OPEN'}}),
+            jsonEncode({
+              'data': existingOpenTicket
+                  ? [
+                      {
+                        'id': 'ticket-open',
+                        'status': 'IN_PROGRESS',
+                      },
+                    ]
+                  : [],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (req.method == 'POST' &&
+            path.endsWith('/corporate/support/tickets')) {
+          return http.Response(
+            jsonEncode({
+              'data': {'id': 'ticket-att-1', 'status': 'OPEN'}
+            }),
             201,
             headers: {'content-type': 'application/json'},
           );
         }
         if (req.method == 'POST' && path.endsWith('/corporate/me/tickets')) {
           return http.Response(
-            jsonEncode({'data': {'id': 'ticket-plain-1', 'status': 'OPEN'}}),
+            jsonEncode({
+              'data': {'id': 'ticket-plain-1', 'status': 'OPEN'}
+            }),
             201,
             headers: {'content-type': 'application/json'},
           );
@@ -222,14 +326,17 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(calls, 1);
-      expect(find.text('1/5 · JPG, PNG or WEBP · up to 5 MB each'), findsOneWidget);
+      expect(find.text('1/5 · JPG, PNG or WEBP · up to 5 MB each'),
+          findsOneWidget);
     });
 
-    testWidgets('picker errors surface without losing the form', (tester) async {
+    testWidgets('picker errors surface without losing the form',
+        (tester) async {
       await pumpForm(
         tester,
         picker: () async => const AttachmentPickResult(
-          error: '1 file was skipped (only JPG, PNG or WEBP images up to 5 MB).',
+          error:
+              '1 file was skipped (only JPG, PNG or WEBP images up to 5 MB).',
         ),
       );
       await tester.tap(find.byTooltip('Add photos'));
@@ -249,10 +356,12 @@ void main() {
       await tester.tap(find.byTooltip('Add photos'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('2/5 · JPG, PNG or WEBP · up to 5 MB each'), findsOneWidget);
+      expect(find.text('2/5 · JPG, PNG or WEBP · up to 5 MB each'),
+          findsOneWidget);
       await tester.tap(find.byIcon(Icons.close_rounded).first);
       await tester.pump();
-      expect(find.text('1/5 · JPG, PNG or WEBP · up to 5 MB each'), findsOneWidget);
+      expect(find.text('1/5 · JPG, PNG or WEBP · up to 5 MB each'),
+          findsOneWidget);
     });
 
     testWidgets('submit with attachments sends multipart ticket creation',
@@ -292,6 +401,26 @@ void main() {
       expect(post.url.path, endsWith('/corporate/me/tickets'));
       expect(post.headers['Content-Type'], 'application/json');
       expect(find.text('LANDED tickets'), findsOneWidget);
+    });
+
+    testWidgets('an open ticket prevents another form submission',
+        (tester) async {
+      final captured = await pumpForm(tester, existingOpenTicket: true);
+      await enterDescription(tester);
+      await tester.tap(find.text('Submit Report'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(
+        captured.requests.where((request) => request.method == 'POST'),
+        isEmpty,
+      );
+      expect(
+        find.text(
+            'You already have an open ticket. Close it before raising another.'),
+        findsOneWidget,
+      );
     });
   });
 }

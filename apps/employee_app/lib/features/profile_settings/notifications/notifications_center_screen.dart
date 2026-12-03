@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -22,14 +24,27 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
   static const _filters = ['All', 'Trips', 'Updates', 'Support'];
   int _selectedFilter = 0;
   bool _initialized = false;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load(force: true);
+      _refreshTimer = Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => _load(force: true, markRead: false),
+      );
+    });
   }
 
-  Future<void> _load({bool force = false}) async {
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool force = false, bool markRead = true}) async {
     EmployeeDataProvider? data;
     try {
       data = context.read<EmployeeDataProvider>();
@@ -38,7 +53,7 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
     }
     if (data != null) {
       await data.loadNotifications(force: force);
-      data.markAllNotificationsRead();
+      if (markRead) data.markAllNotificationsRead();
     }
     if (mounted) setState(() => _initialized = true);
   }
@@ -46,13 +61,18 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
   bool _matches(Map<String, dynamic> n) {
     if (_selectedFilter == 0) return true;
     final type = (n['type'] ?? '').toString().toUpperCase();
+    final metadata = n['metadata'];
+    final category =
+        metadata is Map ? metadata['category']?.toString().toUpperCase() : null;
+    final isSupportNotification = category == 'SUPPORT';
     switch (_selectedFilter) {
       case 1:
         return type.contains('TRIP') ||
             type.contains('ROUTE') ||
             type.contains('CAB') ||
             type.contains('DRIVER') ||
-            type.contains('BOARD');
+            type.contains('BOARD') ||
+            category == 'TRIP';
       case 2:
         return type.contains('UPDATE') ||
             type.contains('SCHEDULE') ||
@@ -62,21 +82,27 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
         return type.contains('SUPPORT') ||
             type.contains('TICKET') ||
             type.contains('SOS') ||
-            type.contains('SAFE');
+            type.contains('SAFE') ||
+            isSupportNotification;
       default:
         return true;
     }
   }
 
-  static (IconData, Color) _style(String type) {
+  static (IconData, Color) _style(
+    String type, {
+    bool isSupport = false,
+    bool isTrip = false,
+  }) {
     final upper = type.toUpperCase();
-    if (upper.contains('TRIP') ||
+    if (isTrip ||
+        upper.contains('TRIP') ||
         upper.contains('CAB') ||
         upper.contains('ROUTE') ||
         upper.contains('DRIVER')) {
       return (Icons.directions_car_filled_rounded, AppColors.primary);
     }
-    if (upper.contains('SUPPORT') || upper.contains('TICKET')) {
+    if (isSupport || upper.contains('SUPPORT') || upper.contains('TICKET')) {
       return (Icons.headset_mic_rounded, AppColors.success);
     }
     if (upper.contains('SOS') || upper.contains('SAFE')) {
@@ -147,8 +173,18 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
                             const SizedBox(height: AppSpacing.md),
                         itemBuilder: (context, index) {
                           final n = items[index];
-                          final (icon, color) =
-                              _style((n['type'] ?? '').toString());
+                          final metadata = n['metadata'];
+                          final isSupport = metadata is Map &&
+                              metadata['category']?.toString().toUpperCase() ==
+                                  'SUPPORT';
+                          final isTrip = metadata is Map &&
+                              metadata['category']?.toString().toUpperCase() ==
+                                  'TRIP';
+                          final (icon, color) = _style(
+                            (n['type'] ?? '').toString(),
+                            isSupport: isSupport,
+                            isTrip: isTrip,
+                          );
                           final ts = EmployeeDataProvider.formatDisplayTime(
                             n['timestamp']?.toString() ??
                                 n['createdAt']?.toString(),
