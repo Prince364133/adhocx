@@ -9,10 +9,10 @@ title: Corporate
 The Corporate Portal lets tenant transport staff manage employees, rosters,
 routes, bookings, live commutes, safety and billing in tenant scope.
 
-The source contains page implementations for these areas, but live,
-bookings, rosters, and safety routes are currently redirected to the dashboard
-by their nested layouts. See the exact route inventory for the real runtime
-behavior; do not assume every page file is currently reachable.
+The source contains page implementations for these areas. Live, bookings, and
+safety routes are currently redirected to the dashboard by their nested
+layouts; roster workflows are reachable. See the exact route inventory for
+runtime behavior.
 
 ## Technical Perspective
 

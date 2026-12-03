@@ -52,7 +52,7 @@ permission mirror alone.
 | Billing and reports | Billing and report pages/APIs. | Reachable, subject to permissions and tenant records. |
 | Support and employee support | Ticket list, create, reply/reopen and employee-support pages. | Reachable; backend ticket scope/status rules apply. |
 | Booking queue, overview, approval/detail | Pages and trip request endpoints exist. | **Blocked:** `src/app/bookings/layout.tsx` redirects all `/bookings/**` URLs to `/dashboard`. |
-| Roster shifts, import, review, calendar | Pages and roster/scheduling endpoints exist. | **Blocked:** `src/app/rosters/layout.tsx` redirects all `/rosters/**` URLs to `/dashboard`. The review page also calls `publish` rather than the separate `approve` helper. |
+| Roster shifts, import, review, calendar | Pages and roster/scheduling endpoints exist. | Reachable. Draft rosters are approved before publishing; published demand is routed by the autonomous planner in its configured planning window. |
 | Live routes, trips, exceptions, employees | Pages and route/tracking/analytics APIs exist. | **Blocked:** `src/app/live/layout.tsx` redirects all `/live/**` URLs to `/dashboard`. |
 | Safety alerts, incident details/resolution, reports | Pages and safety APIs exist. | **Blocked:** `src/app/safety/layout.tsx` redirects all `/safety/**` URLs to `/dashboard`. Dynamic safety aliases also fail to pass their path ID to the query-based target. |
 

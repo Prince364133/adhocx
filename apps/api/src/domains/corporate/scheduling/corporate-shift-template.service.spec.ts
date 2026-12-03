@@ -12,6 +12,7 @@ function csvBuffer(rows: unknown[][]): Buffer {
 describe('CorporateShiftTemplateService manager workflows', () => {
   let db: any;
   let audit: any;
+  let demand: any;
   let service: CorporateShiftTemplateService;
 
   beforeEach(() => {
@@ -20,7 +21,9 @@ describe('CorporateShiftTemplateService manager workflows', () => {
         create: jest.fn(),
         findFirst: jest.fn(),
         findMany: jest.fn(),
+        findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       corporateEmployee: {
         count: jest.fn(),
@@ -30,7 +33,17 @@ describe('CorporateShiftTemplateService manager workflows', () => {
       corporateHoliday: { create: jest.fn(), findMany: jest.fn() },
     };
     audit = { log: jest.fn().mockResolvedValue(undefined) };
-    service = new CorporateShiftTemplateService(db, audit);
+    demand = {
+      syncTemplateById: jest.fn().mockResolvedValue({
+        templateId: 'shift-1',
+        alreadyCurrent: false,
+        requestsInserted: 2,
+        eligibleEmployees: 1,
+        assignedEmployees: 1,
+        horizonThrough: '2026-11-12',
+      }),
+    };
+    service = new CorporateShiftTemplateService(db, audit, undefined, demand);
   });
 
   it('scopes manager shift-template lists to templates they own', async () => {
@@ -99,11 +112,11 @@ describe('CorporateShiftTemplateService manager workflows', () => {
     db.corporateShiftTemplate.findFirst.mockResolvedValue({
       id: 'shift-1',
       employeeIds: ['employee-existing'],
+      isActive: true,
     });
     db.corporateEmployee.findMany.mockResolvedValue([
       { id: 'employee-new', employeeCode: 'EMP-2', email: 'new@example.com' },
     ]);
-    db.corporateShiftTemplate.update.mockResolvedValue({});
 
     const result = await service.importShiftEmployees(
       'tenant-1',
@@ -124,9 +137,17 @@ describe('CorporateShiftTemplateService manager workflows', () => {
     expect(result.addedEmployeeIds).toEqual(['employee-new']);
     expect(result.invalidRows).toHaveLength(1);
     expect(result.invalidRows[0].row).toBe(3);
-    expect(db.corporateShiftTemplate.update).toHaveBeenCalledWith({
-      where: { id: 'shift-1' },
-      data: { employeeIds: ['employee-existing', 'employee-new'] },
+    expect(db.corporateShiftTemplate.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'shift-1',
+        tenantId: 'tenant-1',
+        updatedAt: undefined,
+        managerUserId: 'manager-1',
+      },
+      data: {
+        employeeIds: ['employee-existing', 'employee-new'],
+        demandGeneratedThrough: null,
+      },
     });
     expect(db.corporateEmployee.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -136,6 +157,7 @@ describe('CorporateShiftTemplateService manager workflows', () => {
         }),
       }),
     );
+    expect(demand.syncTemplateById).toHaveBeenCalledWith('shift-1', expect.any(Date), 3);
   });
 
   it('reports all repeated IDs and emails without importing ambiguous rows', async () => {

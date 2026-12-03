@@ -41,6 +41,10 @@ const RELATIONS: Record<string, Record<string, RelationSpec>> = {
     route: { table: 'corporateRoute', kind: 'one', localKey: 'routeId', foreignKey: 'id' },
     driver: { table: 'driver', kind: 'one', localKey: 'driverId', foreignKey: 'id' },
   },
+  corporateDriverOffer: {
+    route: { table: 'corporateRoute', kind: 'one', localKey: 'routeId', foreignKey: 'id' },
+    driver: { table: 'driver', kind: 'one', localKey: 'driverId', foreignKey: 'id' },
+  },
   // wire/billing-payouts
   corporateTenant: {
     offices: { table: 'corporateOffice', kind: 'many', localKey: 'id', foreignKey: 'tenantId' },
@@ -79,6 +83,7 @@ const UNIQUES: Record<string, string[][]> = {
   corporateDriverRateCard: [['vehicleCategory', 'version']],
   corporateCreditNote: [['disputeId'], ['creditNoteNumber']],
   corporateInvoice: [['invoiceNumber']],
+  corporateDriverOffer: [['routeId', 'driverId', 'attempt']],
 };
 
 const TABLES = [
@@ -90,6 +95,8 @@ const TABLES = [
   'corporateRouteStop',
   'corporateSosAlert',
   'corporateDriverEarning',
+  'corporateDriverOffer',
+  'corporateRouteAssignmentEvent',
   'driver',
   'vehicle',
   'auditLog',
@@ -128,6 +135,7 @@ export class FakeDb {
     }
     // Raw SQL (advisory locks) is a no-op in memory: the fake already serialises check-and-set.
     (this as any).$executeRaw = jest.fn(async () => 1);
+    (this as any).$queryRaw = jest.fn(async () => []);
     (this as any).$transaction = async (arg: any) => {
       await tickYield();
       if (typeof arg === 'function') return arg(this);
@@ -350,6 +358,17 @@ export class FakeDb {
         log('count');
         await tickYield();
         return find({ where: args.where }).length;
+      }),
+      upsert: jest.fn(async (args: any) => {
+        log('upsert');
+        await tickYield();
+        const where = flattenUnique(args.where);
+        const existing = rows().find((row) => self.matches(table, row, where));
+        if (existing) {
+          applyData(existing, args.update);
+          return self.project(table, existing, args);
+        }
+        return self.insertChecked(table, args.create);
       }),
       groupBy: jest.fn(async (args: any) => {
         log('groupBy');

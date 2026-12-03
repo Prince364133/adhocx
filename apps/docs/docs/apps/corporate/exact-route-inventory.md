@@ -63,11 +63,11 @@ signatures are in the [frontend API reference](./api-reference.md).
 | `/reports/performance` | Re-exports the general reports page; no separate performance implementation. | Same as `/reports` | `apps/corporate/src/app/reports/performance/page.tsx` |
 | `/reports/usage` | Employee and attendance usage report/export. | `employeeApi`, attendance analytics | `apps/corporate/src/app/reports/usage/page.tsx` |
 | `/route-optimization` | Redirects to `/settings/routing` route planning settings. | None | `apps/corporate/src/app/route-optimization/page.tsx` |
-| `/rosters/approve` | **Blocked by rosters layout.** Source review page publishes selected rosters; it does not call `rosterApi.approve`. | `rosterApi.get`, `publish` | `apps/corporate/src/app/rosters/approve/page.tsx` |
-| `/rosters/calendar` | **Blocked by rosters layout.** Source saved-roster list with local office/search filters. | `rosterApi.list` | `apps/corporate/src/app/rosters/calendar/page.tsx` |
-| `/rosters/import` | **Blocked by rosters layout.** Source template, file validation, and draft upload form. | `rosterApi.downloadTemplate`, `validate`, `upload` | `apps/corporate/src/app/rosters/import/page.tsx` |
-| `/rosters` | **Blocked by rosters layout.** Child page would redirect to `/rosters/shifts` if layout redirect were removed. | None | `apps/corporate/src/app/rosters/page.tsx` |
-| `/rosters/shifts` | **Blocked by rosters layout.** Source lists and creates shift templates. | `schedulingApi.shiftTemplates`, `createShiftTemplate` | `apps/corporate/src/app/rosters/shifts/page.tsx` |
+| `/rosters/approve` | Reviews rosters; approves DRAFT entries before publishing. | `rosterApi.get`, `approve`, `publish` | `apps/corporate/src/app/rosters/approve/page.tsx` |
+| `/rosters/calendar` | Saved-roster list with local office/search filters. | `rosterApi.list` | `apps/corporate/src/app/rosters/calendar/page.tsx` |
+| `/rosters/import` | Roster template, file validation, and draft upload. | `rosterApi.downloadTemplate`, `validate`, `upload` | `apps/corporate/src/app/rosters/import/page.tsx` |
+| `/rosters` | Redirects to `/rosters/shifts`. | None | `apps/corporate/src/app/rosters/page.tsx` |
+| `/rosters/shifts` | Lists and creates shift templates. | `schedulingApi.shiftTemplates`, `createShiftTemplate` | `apps/corporate/src/app/rosters/shifts/page.tsx` |
 | `/routes/:id` | Route dossier from dynamic ID, with directions, stops, and route map. | `routesApi.get`, `directions` | `apps/corporate/src/app/routes/[id]/page.tsx` |
 | `/routes/active` | In-transit route list and refresh. | `routesApi.list` with active status | `apps/corporate/src/app/routes/active/page.tsx` |
 | `/routes/allocation` | Read-only route/vehicle/driver assignment counts and local filters; no assignment mutation. | `routesApi.list` | `apps/corporate/src/app/routes/allocation/page.tsx` |
@@ -102,7 +102,7 @@ nested layouts currently override their child pages and redirect:
 |---|---|
 | `src/app/live/layout.tsx` | Redirects every `/live/**` page to `/dashboard`. |
 | `src/app/bookings/layout.tsx` | Redirects every `/bookings/**` page to `/dashboard`. |
-| `src/app/rosters/layout.tsx` | Redirects every `/rosters/**` page to `/dashboard`. |
+| `src/app/rosters/layout.tsx` | Renders roster child pages. |
 | `src/app/safety/layout.tsx` | Redirects every `/safety/**` page to `/dashboard`. |
 
 Other nested layouts wrap children or add section navigation. See the

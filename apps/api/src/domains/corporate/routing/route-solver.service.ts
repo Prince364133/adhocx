@@ -98,7 +98,7 @@ export class RouteSolverService {
       }));
     if (activeCategories.length === 0) {
       activeCategories = [
-        { vehicleType: 'SEDAN', capacity: 4 },
+        { vehicleType: 'SEDAN', capacity: 3 },
         { vehicleType: 'SUV', capacity: 6 },
       ];
     }
@@ -108,7 +108,7 @@ export class RouteSolverService {
         ? activeCategories
         : activeCategories.filter((category) => category.vehicleType === requestedCategory);
     if (selectedCategories.length === 0) {
-      selectedCategories = activeCategories;
+      throw new BadRequestException(`Vehicle category '${vehicleCategory}' is not active`);
     }
     const categoryCapacity = Math.max(...selectedCategories.map((category) => category.capacity));
     if (options.maxCapacity != null && (!Number.isInteger(options.maxCapacity) || options.maxCapacity < 1)) {
@@ -137,6 +137,7 @@ export class RouteSolverService {
         shiftTime,
         direction,
         status: 'APPROVED',
+        routeStop: { is: null },
       },
       include: {
         employee: true,

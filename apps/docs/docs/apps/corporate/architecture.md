@@ -31,7 +31,7 @@ backend remains the owner of authorization, business rules, and persistence.
 
 | Technology | Purpose in AdhocX Corporate | Where used | Responsibility and dependencies |
 |---|---|---|---|
-| Next.js 14 App Router | Provides the portal's page tree, dynamic routes, layouts, redirects, and navigation. | `src/app/**`, `next/navigation` | Resolves route files and shared layouts. Nested layouts can redirect before a page runs; this is currently relevant for live, bookings, rosters, and safety. |
+| Next.js 14 App Router | Provides the portal's page tree, dynamic routes, layouts, redirects, and navigation. | `src/app/**`, `next/navigation` | Resolves route files and shared layouts. Nested layouts can redirect before a page runs; this is currently relevant for live, bookings, and safety. |
 | React 18 | Builds interactive client-side pages and reusable UI. | Page components, `SessionContext`, shell, charts, maps, forms | Local component state and effects manage page data, filters, forms, polling, loading, and errors. There is no Redux store in this app. |
 | TypeScript 5 | Checks page, API, session, and shared UI contracts during development/build. | `.ts` and `.tsx` sources | Request/response types are declared in `src/lib/api/types.ts`; compile-time types do not replace runtime backend validation. |
 | `@adhocx/contracts` workspace package | Shares DTO types for tenant profile, office, and transport-zone mutations. | `src/lib/api/corporate.ts` | Keeps selected frontend payload shapes aligned with API contracts; backend DTOs remain authoritative. |
@@ -91,7 +91,7 @@ all their children rather than rendering those pages:
 |---|---|
 | `src/app/live/layout.tsx` | Redirects all `/live/**` routes to `/dashboard`. |
 | `src/app/bookings/layout.tsx` | Redirects all `/bookings/**` routes to `/dashboard`. |
-| `src/app/rosters/layout.tsx` | Redirects all `/rosters/**` routes to `/dashboard`. |
+| `src/app/rosters/layout.tsx` | Renders roster child pages; `/rosters` itself redirects to `/rosters/shifts`. |
 | `src/app/safety/layout.tsx` | Redirects all `/safety/**` routes to `/dashboard`. |
 
 The full route status is in the [exact route inventory](./exact-route-inventory.md).

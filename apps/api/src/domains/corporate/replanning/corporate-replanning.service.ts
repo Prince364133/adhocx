@@ -552,7 +552,7 @@ export class CorporateReplanningService {
       }));
     if (available.length === 0) {
       available = [
-        { vehicleType: 'SEDAN', maxSeats: 4 },
+        { vehicleType: 'SEDAN', maxSeats: 3 },
         { vehicleType: 'SUV', maxSeats: 6 },
       ];
     }

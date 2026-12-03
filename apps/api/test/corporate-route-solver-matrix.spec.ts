@@ -557,7 +557,7 @@ describe('RouteSolverService with an injected travel-time matrix', () => {
     const db: any = {
       vehiclePricingTier: {
         findMany: jest.fn().mockResolvedValue([
-          { vehicleType: 'SEDAN', seatingCapacity: '4 seats', isActive: true },
+          { vehicleType: 'SEDAN', seatingCapacity: '3 seats', isActive: true },
           { vehicleType: 'SUV', seatingCapacity: '6 seats', isActive: true },
         ]),
       },
