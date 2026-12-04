@@ -702,16 +702,22 @@ export class CorporateOperationsService {
         },
       });
 
+      const assignedDriver = await tx.driver.findUnique({
+        where: { id: driverId },
+        select: { fleetId: true },
+      });
+
       // Insert new driver earning
       await tx.corporateDriverEarning.create({
         data: {
           driverId,
+          fleetId: assignedDriver?.fleetId ?? null,
           routeId,
           routeFarePaise: BigInt(referenceFarePaise || 0),
           approachBonusPaise: BigInt(0),
           tollReimbursementPaise: BigInt(0),
           totalEarnedPaise: BigInt(referenceFarePaise || 0),
-          payoutStatus: 'UNPAID',
+          payoutStatus: assignedDriver?.fleetId ? 'FLEET_MANAGED' : 'UNPAID',
         },
       });
 

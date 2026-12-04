@@ -133,6 +133,13 @@ export class DisputesService {
     if (query?.tripId) {
       where.tripId = query.tripId;
     }
+    if (query?.context === 'fleet') {
+      where.OR = [
+        { reporter: { driver: { is: { fleetId: { not: null } } } } },
+        { accused: { driver: { is: { fleetId: { not: null } } } } },
+        { trip: { driver: { is: { fleetId: { not: null } } } } },
+      ];
+    }
 
     const [items, total] = await Promise.all([
       this.db.dispute.findMany({

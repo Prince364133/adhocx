@@ -14,6 +14,7 @@ import { RedisService } from '../../../redis/redis.service';
 import { NotificationsService } from '../../../modules/notifications/notifications.service';
 import { AuditService } from '../../../modules/audit/audit.service';
 import { LocationsService } from '../../../modules/locations/locations.service';
+import { isFleetDriverRecord } from '../../../common/utils/fleet-isolation.util';
 import { CorporateRiderNotifier } from '../execution/corporate-rider-notifier.service';
 import {
   CorporateRouteOfferData,
@@ -1082,12 +1083,18 @@ export class CorporateDispatchService {
       await this.setDispatchStatusIfOpen(routeId, 'OFFERED');
 
       // Send Realtime WebSocket Event + FCM Push to Driver
+      const isFleetDriver = isFleetDriverRecord(selectedDriver as any);
+      const driverVisibleOffer = isFleetDriver
+        ? { ...offerData, farePaise: undefined, isFleetDriver: true }
+        : offerData;
       try {
-        this.notifications.emitEvent(`driver:${selectedDriver.id}`, 'CORPORATE_ROUTE_OFFER', offerData);
+        this.notifications.emitEvent(`driver:${selectedDriver.id}`, 'CORPORATE_ROUTE_OFFER', driverVisibleOffer);
         if (selectedDriver.userId) {
           await this.notifications.sendPushToUser(selectedDriver.userId, {
             title: '🚖 New Corporate Route Assigned!',
-            body: `Corporate Commute (${route.direction}): ${route.assignedPassengerCount} passengers, ₹${(farePaise / 100).toFixed(0)} payout. Tap to accept within 60s!`,
+            body: isFleetDriver
+              ? `Corporate Commute (${route.direction}): ${route.assignedPassengerCount} passengers. Tap to accept within 60s!`
+              : `Corporate Commute (${route.direction}): ${route.assignedPassengerCount} passengers, ₹${(farePaise / 100).toFixed(0)} payout. Tap to accept within 60s!`,
             data: {
               routeId: route.id,
               action: 'CORPORATE_ROUTE_OFFER',
@@ -1509,6 +1516,7 @@ export class CorporateDispatchService {
           await tx.corporateDriverEarning.create({
             data: {
               driverId,
+              fleetId: (driver as any).fleetId ?? null,
               routeId,
               routeFarePaise: BigInt(offer.farePaise),
               approachBonusPaise: BigInt(0),
@@ -1819,6 +1827,11 @@ export class CorporateDispatchService {
    * WS-A Reconnect: Returns active 60s offer for driver app reconnect.
    */
   async getDriverActiveOffer(driverId: string): Promise<DriverActiveOfferResponse> {
+    const drv = await this.db.driver.findUnique({
+      where: { id: driverId },
+      select: { id: true, fleetId: true },
+    });
+    const isFleet = isFleetDriverRecord(drv);
     const client = this.redis.getClient();
     let routeId: string | null = null;
     if (client) {
@@ -1834,6 +1847,7 @@ export class CorporateDispatchService {
           hasActiveOffer: true,
           offer: {
             ...parsed,
+            ...(isFleet ? { farePaise: undefined, isFleetDriver: true } : {}),
             id: routeId,
             remainingSeconds: Math.max(0, ttl),
           },
@@ -1875,7 +1889,7 @@ export class CorporateDispatchService {
             passengerCount: dbOffer.route.assignedPassengerCount,
             totalDistanceMeters: dbOffer.route.estDistanceMeters,
             targetPickup1Time: dbOffer.route.targetPickup1Time,
-            farePaise: Number(dbOffer.payoutPaise),
+            ...(isFleet ? { isFleetDriver: true } : { farePaise: Number(dbOffer.payoutPaise) }),
             offerExpiresAt: dbOffer.expiresAt,
             remainingSeconds,
             stopsCount: stops.length,

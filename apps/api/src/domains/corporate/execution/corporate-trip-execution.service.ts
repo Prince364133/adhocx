@@ -719,6 +719,9 @@ export class CorporateTripExecutionService {
     await this.invalidateRoutePlan(routeId);
 
     const completedAt = new Date();
+    if (route.driverId && (this.db as any).fleetIncentive?.findMany) {
+      this.updateFleetIncentiveProgressForRoute(route.driverId, (route as any).createdAt || completedAt, completedAt).catch(() => null);
+    }
     await this.tripEvents?.record({ tenantId: route.tenantId, routeId, type: 'ROUTE_COMPLETED', actorId: route.driverId, actorRole: 'DRIVER', payload: { onBoard: route.stops.filter((s) => s.status === 'BOARDED').length }, at: completedAt });
     this.notifications.emitEvent(`corporate:${route.tenantId}`, 'ROUTE_COMPLETED', {
       routeId,
@@ -1419,5 +1422,76 @@ export class CorporateTripExecutionService {
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
     return R * c;
+  }
+
+  private async updateFleetIncentiveProgressForRoute(
+    driverId: string,
+    startedAt: Date,
+    completedAt: Date,
+  ): Promise<void> {
+    const driver = await this.db.driver.findUnique({
+      where: { id: driverId },
+      select: { id: true, fleetId: true, fullName: true },
+    });
+    if (!driver?.fleetId) return;
+
+    const incentives = await (this.db as any).fleetIncentive.findMany({
+      where: {
+        fleetId: driver.fleetId,
+        status: 'ACTIVE',
+        startsAt: { lte: completedAt },
+        endsAt: { gte: completedAt },
+      },
+    });
+    if (!incentives?.length) return;
+
+    const durationMins = Math.max(
+      1,
+      Math.round((completedAt.getTime() - startedAt.getTime()) / 60000),
+    );
+
+    for (const inc of incentives) {
+      if (inc.eligibilityScope === 'SELECTED') {
+        const eligibleIds = Array.isArray(inc.eligibleDriverIds)
+          ? (inc.eligibleDriverIds as string[])
+          : [];
+        if (!eligibleIds.includes(driverId)) continue;
+      }
+
+      const existing = await (this.db as any).fleetIncentiveProgress.findUnique({
+        where: { incentiveId_driverId: { incentiveId: inc.id, driverId } },
+      });
+
+      const nextCount = (existing?.completedCount ?? 0) + 1;
+      const nextMinutes = (existing?.activeMinutes ?? 0) + durationMins;
+      const wasQualified = Boolean(existing?.qualified);
+      const isNowQualified =
+        inc.type === 'TARGET_BASED'
+          ? Boolean(inc.targetTrips && nextCount >= inc.targetTrips)
+          : Boolean(inc.requiredDurationMinutes && nextMinutes >= inc.requiredDurationMinutes);
+
+      await (this.db as any).fleetIncentiveProgress.upsert({
+        where: { incentiveId_driverId: { incentiveId: inc.id, driverId } },
+        create: {
+          incentiveId: inc.id,
+          fleetId: driver.fleetId,
+          driverId,
+          completedCount: nextCount,
+          activeMinutes: nextMinutes,
+          qualified: isNowQualified,
+          qualifiedAt: isNowQualified ? completedAt : null,
+        },
+        update: {
+          completedCount: nextCount,
+          activeMinutes: nextMinutes,
+          qualified: wasQualified || isNowQualified,
+          qualifiedAt: wasQualified
+            ? existing?.qualifiedAt
+            : isNowQualified
+              ? completedAt
+              : null,
+        },
+      });
+    }
   }
 }

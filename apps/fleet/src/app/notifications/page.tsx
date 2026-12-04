@@ -3,12 +3,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { FleetNotificationDto } from '@adhocx/contracts';
-import { Bell, CheckCheck, ExternalLink } from 'lucide-react';
+import { Bell, CheckCheck, ExternalLink, Megaphone } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
+import { getStoredFleetUser } from '../../lib/auth/session';
 import { TablePageSkeleton } from '../../components/common/Skeletons';
 import { EmptyState, ErrorState } from '../../components/common/StatePrimitives';
 
 export default function FleetNotificationsPage() {
+  const user = getStoredFleetUser();
+  const isOwner = user?.role === 'FLEET_OWNER';
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<FleetNotificationDto[]>([]);
@@ -17,6 +20,10 @@ export default function FleetNotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [markingAll, setMarkingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showAnnounce, setShowAnnounce] = useState(false);
+  const [announceTitle, setAnnounceTitle] = useState('');
+  const [announceBody, setAnnounceBody] = useState('');
+  const [announcing, setAnnouncing] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     setLoading(true);
@@ -131,28 +138,94 @@ export default function FleetNotificationsPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={markingAll || unreadCount === 0}
-          onClick={() => void handleMarkAllRead()}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            padding: '0.45rem 0.85rem',
-            borderRadius: '8px',
-            border: '1px solid var(--border-subtle)',
-            background: 'var(--bg-surface)',
-            fontWeight: 600,
-            fontSize: '0.825rem',
-            cursor: unreadCount === 0 ? 'not-allowed' : 'pointer',
-            opacity: unreadCount === 0 ? 0.5 : 1,
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setShowAnnounce((v) => !v)}
+              className="fleet-btn fleet-btn-sm fleet-btn-primary"
+            >
+              <Megaphone size={15} />
+              <span>{showAnnounce ? 'Close Announcement' : 'Broadcast Announcement'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={markingAll || unreadCount === 0}
+            onClick={() => void handleMarkAllRead()}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.45rem 0.85rem',
+              borderRadius: '8px',
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--bg-surface)',
+              fontWeight: 600,
+              fontSize: '0.825rem',
+              cursor: unreadCount === 0 ? 'not-allowed' : 'pointer',
+              opacity: unreadCount === 0 ? 0.5 : 1,
+            }}
+          >
+            <CheckCheck size={16} />
+            <span>{markingAll ? 'Updating...' : 'Mark all read'}</span>
+          </button>
+        </div>
+      </div>
+
+      {showAnnounce && isOwner && (
+        <form
+          className="fleet-card"
+          style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!announceTitle.trim() || !announceBody.trim()) return;
+            setAnnouncing(true);
+            setError(null);
+            try {
+              await fleetApi.createAnnouncement({
+                title: announceTitle.trim(),
+                message: announceBody.trim(),
+              });
+              setAnnounceTitle('');
+              setAnnounceBody('');
+              setShowAnnounce(false);
+              emitBadgeRefresh();
+              await loadNotifications();
+            } catch (err: unknown) {
+              setError(err instanceof Error ? err.message : 'Unable to send announcement.');
+            } finally {
+              setAnnouncing(false);
+            }
           }}
         >
-          <CheckCheck size={16} />
-          <span>{markingAll ? 'Updating...' : 'Mark all read'}</span>
-        </button>
-      </div>
+          <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>Broadcast Fleet Announcement</div>
+          <input
+            type="text"
+            required
+            placeholder="Announcement title *"
+            value={announceTitle}
+            onChange={(e) => setAnnounceTitle(e.target.value)}
+            className="fleet-input"
+          />
+          <textarea
+            rows={2}
+            required
+            placeholder="Message for fleet portal users..."
+            value={announceBody}
+            onChange={(e) => setAnnounceBody(e.target.value)}
+            className="fleet-textarea"
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+            <button type="button" onClick={() => setShowAnnounce(false)} className="fleet-btn fleet-btn-sm fleet-btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" disabled={announcing} className="fleet-btn fleet-btn-sm fleet-btn-primary">
+              {announcing ? 'Sending...' : 'Send Announcement'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {error && <ErrorState message={error} onRetry={loadNotifications} />}
 

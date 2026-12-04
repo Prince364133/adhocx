@@ -49,6 +49,10 @@ export class DisputeQueryDto {
   tripId?: string;
 
   @IsOptional()
+  @IsString()
+  context?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)

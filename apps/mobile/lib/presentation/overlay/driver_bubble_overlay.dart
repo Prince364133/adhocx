@@ -158,6 +158,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
     try {
       final prefs = await SharedPreferences.getInstance();
       final storedTheme = prefs.getString('app_theme_mode');
+      final isFleet = prefs.getBool('is_fleet_driver') ?? false;
       final storedUser = prefs.getString('auth_user') ?? prefs.getString('user_profile');
       String? parsedName;
       if (storedUser != null) {
@@ -170,6 +171,9 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
         setState(() {
           _appThemeMode = (storedTheme != null && storedTheme.isNotEmpty) ? storedTheme.toLowerCase() : 'light';
           if (parsedName != null && parsedName.isNotEmpty) _driverName = parsedName;
+          if (isFleet && _currentOfferData != null) {
+            _currentOfferData = {..._currentOfferData!, 'isFleetDriver': true};
+          }
         });
       }
     } catch (_) {}
@@ -214,10 +218,18 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
           setState(() => _appThemeMode = tMode);
         }
       }
+      if (msg['isFleetDriver'] == true && _currentOfferData != null) {
+        setState(() {
+          _currentOfferData = {..._currentOfferData!, 'isFleetDriver': true};
+        });
+      }
 
       if (type == 'OFFER_RECEIVED' ||
           type == 'TRIP_OFFER' ||
           (msg.containsKey('offerId') && !msg.containsKey('action'))) {
+        if (msg['isFleetDriver'] == true) {
+          _currentOfferData = {...msg, 'isFleetDriver': true};
+        }
         _triggerIncomingOffer(msg);
       } else if (type == 'DISMISS_OFFER' ||
           type == 'OFFER_CANCELLED' ||

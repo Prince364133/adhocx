@@ -17,10 +17,13 @@ import {
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
 import { DashboardSkeleton } from '../../components/common/Skeletons';
-import { ErrorState, SideDrawer, StatusBadge } from '../../components/common/StatePrimitives';
+import { ConfirmDialog, ErrorState, SideDrawer, StatusBadge } from '../../components/common/StatePrimitives';
 
 export default function FleetAccountPage() {
   const [user, setUser] = useState<FleetAuthUserDto | null>(() => getStoredFleetUser());
+  const [codeInfo, setCodeInfo] = useState<{ code: string; codeStatus: string; status: string } | null>(null);
+  const [codeActionConfirm, setCodeActionConfirm] = useState<'REGENERATE' | 'DISABLE' | 'ENABLE' | null>(null);
+  const [codeActionBusy, setCodeActionBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -47,8 +50,18 @@ export default function FleetAccountPage() {
     setLoading(true);
     setError(null);
     try {
-      const me = await fleetApi.getMe();
+      const [me, codeRes] = await Promise.all([
+        fleetApi.getMe(),
+        fleetApi.getFleetCode().catch(() => null),
+      ]);
       setUser(me);
+      if (codeRes) {
+        setCodeInfo({
+          code: codeRes.code,
+          codeStatus: codeRes.codeStatus,
+          status: (me as { fleetStatus?: string }).fleetStatus || 'ACTIVE',
+        });
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to load account details.');
     } finally {
@@ -60,10 +73,43 @@ export default function FleetAccountPage() {
     void loadAccount();
   }, [loadAccount]);
 
-  const handleCopyCode = async () => {
-    if (!user?.fleetCode) return;
+  const handleConfirmCodeAction = async () => {
+    if (!codeActionConfirm) return;
+    setCodeActionBusy(true);
     try {
-      await navigator.clipboard.writeText(user.fleetCode);
+      if (codeActionConfirm === 'REGENERATE') {
+        const updated = await fleetApi.regenerateFleetCode();
+        setCodeInfo((prev) => ({
+          code: updated.code,
+          codeStatus: updated.codeStatus,
+          status: prev?.status || 'ACTIVE',
+        }));
+        setUser((prev) => (prev ? { ...prev, fleetCode: updated.code } : prev));
+        showToast('Fleet Code regenerated');
+      } else {
+        const nextStatus = codeActionConfirm === 'DISABLE' ? 'DISABLED' : 'ACTIVE';
+        const updated = await fleetApi.updateFleetCodeStatus({ status: nextStatus as any });
+        setCodeInfo((prev) => ({
+          code: updated.code,
+          codeStatus: updated.codeStatus,
+          status: prev?.status || 'ACTIVE',
+        }));
+        showToast(`Fleet Code ${nextStatus === 'ACTIVE' ? 'enabled' : 'disabled'}`);
+      }
+      setCodeActionConfirm(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to update Fleet Code.');
+      setCodeActionConfirm(null);
+    } finally {
+      setCodeActionBusy(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    const codeToCopy = codeInfo?.code || user?.fleetCode;
+    if (!codeToCopy) return;
+    try {
+      await navigator.clipboard.writeText(codeToCopy);
     } catch {
       // Clipboard fallback ignored
     }
@@ -158,7 +204,7 @@ export default function FleetAccountPage() {
               <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                 {user?.fullName || 'Fleet Administrator'}
               </h2>
-              <StatusBadge status="ACTIVE" />
+              <StatusBadge status={codeInfo?.status || (user as { fleetStatus?: string } | null)?.fleetStatus || 'ACTIVE'} />
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
               {user?.role ? user.role.replace(/_/g, ' ') : 'FLEET OWNER'} · {user?.fleetName || 'Fleet Account'}
@@ -210,7 +256,9 @@ export default function FleetAccountPage() {
               <MapPin size={16} color="var(--brand-primary)" style={{ marginTop: '2px', flexShrink: 0 }} />
               <div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Business Address</div>
-                <div style={{ color: 'var(--text-secondary)' }}>Managed by AdhocX Admin</div>
+                <div style={{ color: 'var(--text-secondary)' }}>
+                  {(user as { fleetAddress?: string } | null)?.fleetAddress || 'Managed by AdhocX Admin'}
+                </div>
               </div>
             </div>
           </div>
@@ -232,12 +280,12 @@ export default function FleetAccountPage() {
               <KeyRound size={16} color="var(--brand-primary)" style={{ marginTop: '2px', flexShrink: 0 }} />
               <div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Fleet Code</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.1rem', flexWrap: 'wrap' }}>
                   <strong style={{ color: 'var(--brand-primary)', letterSpacing: '0.03em' }}>
-                    {user?.fleetCode || '—'}
+                    {codeInfo?.code || user?.fleetCode || '—'}
                   </strong>
-                  <StatusBadge status="ACTIVE" />
-                  {user?.fleetCode && (
+                  <StatusBadge status={codeInfo?.codeStatus || 'ACTIVE'} />
+                  {(codeInfo?.code || user?.fleetCode) && (
                     <button
                       type="button"
                       onClick={() => void handleCopyCode()}
@@ -248,6 +296,30 @@ export default function FleetAccountPage() {
                       <Copy size={12} />
                       <span>Copy</span>
                     </button>
+                  )}
+                  {user?.role === 'FLEET_OWNER' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setCodeActionConfirm('REGENERATE')}
+                        className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                        style={{ height: '24px', padding: '0 0.45rem', fontSize: '0.72rem' }}
+                      >
+                        Regenerate
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCodeActionConfirm(
+                            (codeInfo?.codeStatus || 'ACTIVE') === 'ACTIVE' ? 'DISABLE' : 'ENABLE',
+                          )
+                        }
+                        className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                        style={{ height: '24px', padding: '0 0.45rem', fontSize: '0.72rem' }}
+                      >
+                        {(codeInfo?.codeStatus || 'ACTIVE') === 'ACTIVE' ? 'Disable' : 'Enable'}
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -385,6 +457,35 @@ export default function FleetAccountPage() {
           </div>
         </form>
       </SideDrawer>
+
+      <ConfirmDialog
+        isOpen={Boolean(codeActionConfirm)}
+        title={
+          codeActionConfirm === 'REGENERATE'
+            ? 'Regenerate Fleet Code?'
+            : codeActionConfirm === 'DISABLE'
+              ? 'Disable Fleet Code?'
+              : 'Enable Fleet Code?'
+        }
+        description={
+          codeActionConfirm === 'REGENERATE'
+            ? 'A new Fleet Code will be issued immediately. The old code will stop working for new drivers, while existing fleet drivers remain associated with your fleet.'
+            : codeActionConfirm === 'DISABLE'
+              ? 'Disabling the Fleet Code prevents new drivers from joining with this code. Existing drivers already in your fleet remain connected and unaffected.'
+              : 'Enabling the Fleet Code allows new drivers to join your fleet using this code.'
+        }
+        confirmLabel={
+          codeActionConfirm === 'REGENERATE'
+            ? 'Regenerate Code'
+            : codeActionConfirm === 'DISABLE'
+              ? 'Disable Code'
+              : 'Enable Code'
+        }
+        danger={codeActionConfirm !== 'ENABLE'}
+        isLoading={codeActionBusy}
+        onClose={() => setCodeActionConfirm(null)}
+        onConfirm={() => void handleConfirmCodeAction()}
+      />
 
       {toastMessage && (
         <div role="status" aria-live="polite" className="fleet-toast">

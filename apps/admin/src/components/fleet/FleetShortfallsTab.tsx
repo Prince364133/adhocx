@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Calendar, IndianRupee, Plus } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import type { AdminFleetShortfallItem } from "../../lib/api/types";
-import { Button, StatusBadge } from "../common";
+import { Button, ConfirmDialog, StatusBadge } from "../common";
 
 interface Props {
   fleetId: string;
@@ -24,6 +24,12 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
   const [compensationAmount, setCompensationAmount] = useState("");
   const [status, setStatus] = useState<"RECORDED" | "APPROVED" | "SETTLED" | "WAIVED">("RECORDED");
   const [notes, setNotes] = useState("");
+  const [autoFilling, setAutoFilling] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{
+    shortfallId: string;
+    nextStatus: "APPROVED" | "SETTLED" | "WAIVED";
+  } | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
 
   const loadShortfalls = useCallback(async () => {
     setLoading(true);
@@ -151,15 +157,44 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
             </label>
             <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
               Actual Trips *
-              <input
-                type="number"
-                min={0}
-                required
-                value={actualTripsOffered}
-                onChange={(e) => setActualTripsOffered(e.target.value)}
-                className="form-input"
-                style={{ marginTop: "4px", width: "100%" }}
-              />
+              <div style={{ display: "flex", gap: "6px", marginTop: "4px" }}>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={actualTripsOffered}
+                  onChange={(e) => setActualTripsOffered(e.target.value)}
+                  className="form-input"
+                  style={{ width: "100%" }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  isLoading={autoFilling}
+                  onClick={async () => {
+                    if (!periodStart || !periodEnd) {
+                      onNotify("error", "Select Period Start and Period End first.");
+                      return;
+                    }
+                    setAutoFilling(true);
+                    try {
+                      const res = await adminApi.getFleetShortfallOfferedCount(fleetId, periodStart, periodEnd);
+                      setActualTripsOffered(String(res.actualTripsOffered));
+                      onNotify(
+                        "success",
+                        `Auto-filled ${res.actualTripsOffered} offered (${res.onDemandOffered} on-demand, ${res.corporateEtsOffered} corporate).`,
+                      );
+                    } catch (err: unknown) {
+                      onNotify("error", err instanceof Error ? err.message : "Failed to compute offered trips.");
+                    } finally {
+                      setAutoFilling(false);
+                    }
+                  }}
+                >
+                  Auto-fill
+                </Button>
+              </div>
             </label>
             <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
               Shortfall (Auto)
@@ -273,11 +308,67 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
                     ₹{Number(r.compensationAmount).toLocaleString("en-IN")}
                   </div>
                 )}
+                {(r.status === "RECORDED" || r.status === "APPROVED") && (
+                  <div style={{ display: "flex", gap: "6px", justifyContent: "flex-end", marginTop: "6px" }}>
+                    {r.status === "RECORDED" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPendingAction({ shortfallId: r.id, nextStatus: "APPROVED" })}
+                      >
+                        Approve
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setPendingAction({ shortfallId: r.id, nextStatus: "SETTLED" })}
+                    >
+                      Mark Settled
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setPendingAction({ shortfallId: r.id, nextStatus: "WAIVED" })}
+                    >
+                      Waive
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingAction)}
+        onClose={() => setPendingAction(null)}
+        title={`Confirm Shortfall ${pendingAction?.nextStatus ?? ""}`}
+        description={`Are you sure you want to mark this shortfall claim as ${pendingAction?.nextStatus ?? ""}?`}
+        confirmLabel={pendingAction?.nextStatus === "WAIVED" ? "Waive Claim" : "Confirm"}
+        variant={pendingAction?.nextStatus === "WAIVED" ? "danger" : "info"}
+        isLoading={actionLoading}
+        onConfirm={async () => {
+          if (!pendingAction) return;
+          setActionLoading(true);
+          try {
+            await adminApi.updateFleetShortfall(pendingAction.shortfallId, {
+              status: pendingAction.nextStatus,
+            });
+            onNotify("success", `Shortfall claim marked ${pendingAction.nextStatus}.`);
+            setPendingAction(null);
+            await loadShortfalls();
+          } catch (err: unknown) {
+            onNotify("error", err instanceof Error ? err.message : "Failed to update shortfall.");
+          } finally {
+            setActionLoading(false);
+          }
+        }}
+      />
     </div>
   );
 };

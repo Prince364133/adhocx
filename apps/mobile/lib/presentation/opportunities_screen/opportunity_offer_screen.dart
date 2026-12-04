@@ -4,6 +4,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/networking/api_client.dart';
 import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -305,6 +306,9 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
   }
 
   String _formatEarnings() {
+    if (AuthService.instance.currentUser?.isFleetDriver == true) {
+      return 'Fleet Duty';
+    }
     final payout = DriverService.resolveDriverPayout(_activeOffer);
     if (payout > 0) return DriverService.resolveDriverPayoutFormatted(_activeOffer);
     if (_extractOfferId(_activeOffer) != null) {

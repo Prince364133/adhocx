@@ -2190,7 +2190,10 @@ export class AuthService implements OnModuleInit {
 
     const user = await this.db.user.findUnique({
       where: { id: userId },
-      include: { vendor: true, driver: true },
+      include: {
+        vendor: true,
+        driver: { include: { fleet: { select: { id: true, name: true, code: true } } } },
+      },
     });
 
     if (!user) {
@@ -2369,7 +2372,10 @@ export class AuthService implements OnModuleInit {
   async getCurrentUser(userId: string): Promise<UserMeResponseDto> {
     const user = await this.db.user.findUnique({
       where: { id: userId },
-      include: { vendor: true, driver: true },
+      include: {
+        vendor: true,
+        driver: { include: { fleet: { select: { id: true, name: true, code: true } } } },
+      },
     });
 
     if (!user) {
@@ -2522,7 +2528,12 @@ export class AuthService implements OnModuleInit {
             availabilityStatus: user.driver.availabilityStatus,
             vehicleType: user.driver.vehicleType || undefined,
             ...((user.driver as any).fleetId
-              ? { isFleetDriver: true, fleetId: (user.driver as any).fleetId }
+              ? {
+                  isFleetDriver: true,
+                  fleetId: (user.driver as any).fleetId,
+                  fleetName: (user.driver as any).fleet?.name || undefined,
+                  fleetCode: (user.driver as any).fleet?.code || undefined,
+                }
               : { walletBalance: Number(user.driver.walletBalance || 0) }),
             rejectionReason: (user.driver as any).rejectionReason || undefined,
             profilePhotoUrl: driverKyc.profilePhotoUrl || undefined,

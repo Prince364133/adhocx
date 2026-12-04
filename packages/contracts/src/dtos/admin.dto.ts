@@ -14,6 +14,10 @@ export class AdminDriverQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @IsOptional()
+  @IsString()
+  fleetId?: string;
 }
 
 export class AdminVendorQueryDto extends PaginationQueryDto {

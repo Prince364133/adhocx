@@ -52,6 +52,10 @@ export class DriverLocationPingDto {
 export class KycSubmissionDto {
   @IsOptional()
   @IsString()
+  fleetCode?: string;
+
+  @IsOptional()
+  @IsString()
   referralCode?: string;
 
   @IsOptional()
@@ -227,6 +231,8 @@ export class DriverProfileDto {
   walletBalance?: number;
   isFleetDriver?: boolean;
   fleetId?: string;
+  fleetName?: string;
+  fleetCode?: string;
   trustScore?: number;
   averageRating?: number;
   ratingCount?: number;

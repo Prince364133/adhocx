@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/app_primary_button.dart';
 import '../../../shared/widgets/app_secondary_button.dart';
+import '../../../services/auth_service.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
@@ -283,25 +284,27 @@ class _CorporateOfferSheetState extends State<CorporateOfferSheet> {
                 value: '${o.stopsCount ?? '--'} stops • ${o.passengerCount ?? '--'} passengers',
               ),
               _InfoRow(icon: Icons.straighten_rounded, label: 'Distance', value: formatDistanceMeters(o.totalDistanceMeters)),
-              const SizedBox(height: AppSpacing.md),
-              Container(
-                padding: AppSpacing.paddingMd,
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.12),
-                  borderRadius: AppRadius.borderMd,
+              if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: AppSpacing.paddingMd,
+                  decoration: BoxDecoration(
+                    color: AppColors.success.withValues(alpha: 0.12),
+                    borderRadius: AppRadius.borderMd,
+                  ),
+                  child: Column(
+                    children: [
+                      Text('GUARANTEED PAYOUT', style: AppTypography.micro(color: AppColors.success, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        o.farePaise != null ? formatPaise(o.farePaise!) : '--',
+                        key: const Key('corporate-offer-payout'),
+                        style: AppTypography.h2(color: AppColors.success, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Column(
-                  children: [
-                    Text('GUARANTEED PAYOUT', style: AppTypography.micro(color: AppColors.success, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      o.farePaise != null ? formatPaise(o.farePaise!) : '--',
-                      key: const Key('corporate-offer-payout'),
-                      style: AppTypography.h2(color: AppColors.success, fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-              ),
+              ],
               if (_message != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 Container(

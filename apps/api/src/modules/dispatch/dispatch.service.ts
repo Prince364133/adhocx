@@ -15,6 +15,7 @@ import { DatabaseService } from '../../database/database.service';
 import { LocationsService } from '../locations/locations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { isFleetDriverRecord } from '../../common/utils/fleet-isolation.util';
 import { RedisService } from '../../redis/redis.service';
 import { GoogleMapsService } from '../locations/google-maps.service';
 import { DispatchSchedulerService } from './dispatch-scheduler.service';
@@ -755,13 +756,22 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           },
         });
 
+        const driverRecord = candidate.driver?.fleetId !== undefined
+          ? candidate.driver
+          : await this.db.driver.findUnique({ where: { id: driverId }, select: { fleetId: true, userId: true } });
+        const isFleetCandidate = isFleetDriverRecord(driverRecord);
+
         this.notifications.emitEvent(`driver:${driverId}`, 'OFFER_RECEIVED', {
           offerId: offer.id,
           id: offer.id,
           requirementId,
           vehicleType: requirement.vehicleType,
-          offeredRate: driverOfferedRate,
-          offeredEarnings: `₹${driverOfferedRate.toFixed(2)} Net Guaranteed`,
+          ...(isFleetCandidate
+            ? { isFleetDriver: true }
+            : {
+                offeredRate: driverOfferedRate,
+                offeredEarnings: `₹${driverOfferedRate.toFixed(2)} Net Guaranteed`,
+              }),
           h3PickupCell,
           pickupAddress: requirement.pickupAddress,
           dropAddress: requirement.dropAddress,
@@ -793,17 +803,19 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           pickupDistanceKm: candidate.roadDistanceKm ?? undefined,
         });
 
-        const targetUserId = candidate.driver?.userId || driverId;
+        const targetUserId = candidate.driver?.userId || driverRecord?.userId || driverId;
         await this.notifications.sendPushToUser(targetUserId, {
           title: '🚖 New Trip Offer Available!',
-          body: `Guaranteed net payout of ₹${driverOfferedRate.toFixed(2)} for ${requirement.vehicleType} pickup at ${requirement.pickupAddress} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`,
+          body: isFleetCandidate
+            ? `New fleet dispatch for ${requirement.vehicleType} pickup at ${requirement.pickupAddress} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`
+            : `Guaranteed net payout of ₹${driverOfferedRate.toFixed(2)} for ${requirement.vehicleType} pickup at ${requirement.pickupAddress} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`,
           type: NotificationType.TRIP_OFFER,
           data: {
             offerId: offer.id,
             id: offer.id,
             requirementId,
             vehicleType: String(requirement.vehicleType),
-            rate: String(driverOfferedRate),
+            ...(isFleetCandidate ? {} : { rate: String(driverOfferedRate) }),
             h3Cell: h3PickupCell,
             pickupAddress: requirement.pickupAddress,
             dropAddress: requirement.dropAddress,

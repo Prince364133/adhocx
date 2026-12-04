@@ -11,6 +11,10 @@ export class FleetEarningsQueryDto {
   @IsOptional()
   @IsString()
   to?: string;
+
+  @IsOptional()
+  @IsString()
+  source?: 'ON_DEMAND' | 'CORPORATE_ETS';
 }
 
 export class FleetEarningsResponseDto {
@@ -18,6 +22,10 @@ export class FleetEarningsResponseDto {
   deductions?: number;
   netAmount!: number;
   pendingAmount?: number;
+  sourceBreakdown?: {
+    onDemand: number;
+    corporateEts: number;
+  };
   monthlySummary!: Array<{
     month: string;
     grossEarnings: number;
@@ -28,6 +36,8 @@ export class FleetEarningsResponseDto {
     driverName: string;
     trips: number;
     earnings: number;
+    onDemandEarnings?: number;
+    corporateEtsEarnings?: number;
   }>;
 }
 

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { DatabaseService } from '../../database/database.service';
+import { assertNotFleetDriverFinanceRestricted, isFleetDriverRecord } from '../../common/utils/fleet-isolation.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -61,7 +62,7 @@ export class SubscriptionsService {
       subscriptionExpiry: null,
       daysRemaining: 999,
       autoDebit: false,
-      walletBalance: Number(driver.walletBalance),
+      walletBalance: isFleetDriverRecord(driver) ? 0 : Number(driver.walletBalance),
     };
   }
 
@@ -70,7 +71,7 @@ export class SubscriptionsService {
    */
   async tryAutoDebitRenewal(driverId: string, monthlyFee: number): Promise<boolean> {
     const driver = await this.db.driver.findUnique({ where: { id: driverId } });
-    if (!driver || !driver.autoDebit) return false;
+    if (!driver || !driver.autoDebit || isFleetDriverRecord(driver)) return false;
 
     if (Number(driver.walletBalance) < monthlyFee) {
       this.logger.log(
@@ -155,7 +156,7 @@ export class SubscriptionsService {
     if (!driver) {
       throw new NotFoundException('Driver profile not found');
     }
-
+    assertNotFleetDriverFinanceRestricted(driver);
     const policy = await this.pricing.getPolicyConfig();
     const originalAmount = policy.driverMonthlyFee;
     let discountAmount = 0;
@@ -440,7 +441,7 @@ export class SubscriptionsService {
     if (!driver) {
       throw new NotFoundException('Driver profile not found');
     }
-
+    assertNotFleetDriverFinanceRestricted(driver);
     const policy = await this.pricing.getPolicyConfig();
     const originalAmount = policy.driverMonthlyFee;
     let discountAmount = 0;

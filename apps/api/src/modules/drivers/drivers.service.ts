@@ -38,24 +38,8 @@ export class DriversService {
     @Optional() private readonly referrals?: ReferralsService,
   ) {}
 
-  async validateAndAssociateFleetCode(userId: string, dto: ValidateFleetCodeDto) {
-    const driver = await this.db.driver.findUnique({
-      where: { userId },
-      select: { id: true, fullName: true, phone: true, fleetId: true },
-    });
-    if (!driver) {
-      throw new NotFoundException('Driver profile not found');
-    }
-
-    if (driver.fleetId) {
-      throw new ConflictException({
-        errorCode: 'ALREADY_IN_FLEET',
-        message:
-          'You are already associated with an active fleet. Remove or leave your current fleet before joining another.',
-      });
-    }
-
-    const normalizedCode = dto.fleetCode.trim().toUpperCase();
+  private async resolveValidFleetByCode(rawCode: string) {
+    const normalizedCode = rawCode.trim().toUpperCase();
     const fleet = await this.db.fleet.findUnique({
       where: { code: normalizedCode },
     });
@@ -80,6 +64,38 @@ export class DriversService {
         message: 'This Fleet Code has been disabled for new driver associations.',
       });
     }
+
+    return { fleet, normalizedCode };
+  }
+
+  async checkFleetCode(dto: ValidateFleetCodeDto) {
+    const { fleet } = await this.resolveValidFleetByCode(dto.fleetCode);
+    return {
+      valid: true,
+      fleetId: fleet.id,
+      fleetName: fleet.name,
+      fleetCode: fleet.code,
+    };
+  }
+
+  async validateAndAssociateFleetCode(userId: string, dto: ValidateFleetCodeDto) {
+    const driver = await this.db.driver.findUnique({
+      where: { userId },
+      select: { id: true, fullName: true, phone: true, fleetId: true, totalTrips: true },
+    });
+    if (!driver) {
+      throw new NotFoundException('Driver profile not found');
+    }
+
+    if (driver.fleetId) {
+      throw new ConflictException({
+        errorCode: 'ALREADY_IN_FLEET',
+        message:
+          'You are already associated with an active fleet. Remove or leave your current fleet before joining another.',
+      });
+    }
+
+    const { fleet, normalizedCode } = await this.resolveValidFleetByCode(dto.fleetCode);
 
     const now = new Date();
     if (typeof this.db.driver?.updateMany === 'function') {
@@ -190,6 +206,7 @@ export class DriversService {
       })
       .map((inc) => {
         const prog = inc.progresses?.[0];
+        const showReward = Boolean((inc as any).showMonetaryRewardToDrivers);
         return {
           id: inc.id,
           name: inc.name,
@@ -198,7 +215,7 @@ export class DriversService {
           requiredDurationMinutes: inc.requiredDurationMinutes ?? undefined,
           timeWindowStart: inc.timeWindowStart ?? undefined,
           timeWindowEnd: inc.timeWindowEnd ?? undefined,
-          rewardAmount: Number(inc.rewardAmount),
+          ...(showReward ? { rewardAmount: Number(inc.rewardAmount), showMonetaryReward: true } : { showMonetaryReward: false }),
           startsAt: inc.startsAt.toISOString(),
           endsAt: inc.endsAt.toISOString(),
           status: inc.status,
@@ -307,9 +324,9 @@ export class DriversService {
 
   async getProfile(userId: string): Promise<DriverProfileDto> {
     try {
-      let driver = await this.db.driver.findUnique({
+      let driver: any = await this.db.driver.findUnique({
         where: { userId },
-        include: { user: true },
+        include: { user: true, fleet: { select: { id: true, name: true, code: true } } },
       });
 
       if (!driver) {
@@ -377,7 +394,12 @@ export class DriversService {
         vehicleModel: driver.vehicleModel || undefined,
         vehiclePlate: driver.vehiclePlate || undefined,
         ...(driver.fleetId
-          ? { isFleetDriver: true, fleetId: driver.fleetId }
+          ? {
+              isFleetDriver: true,
+              fleetId: driver.fleetId,
+              fleetName: driver.fleet?.name || undefined,
+              fleetCode: driver.fleet?.code || undefined,
+            }
           : { walletBalance: Number(driver.walletBalance) }),
         trustScore: driver.trustScore !== undefined ? Number(driver.trustScore) : 100.0,
         averageRating: driver.averageRating !== undefined ? Number(driver.averageRating) : 5.0,
@@ -818,7 +840,21 @@ export class DriversService {
       }
     }
 
+    const fleetCodeInput = dto.fleetCode?.trim();
+    const resolvedFleet = fleetCodeInput
+      ? await this.resolveValidFleetByCode(fleetCodeInput)
+      : null;
+
     if (existingDriver) {
+      if (resolvedFleet) {
+        if (existingDriver.fleetId && existingDriver.fleetId !== resolvedFleet.fleet.id) {
+          throw new ConflictException({
+            errorCode: 'ALREADY_IN_FLEET',
+            message:
+              'You are already associated with an active fleet. Remove or leave your current fleet before joining another.',
+          });
+        }
+      }
       const existingKyc = (existingDriver.kycDocuments as Record<string, any>) || {};
       const updatedKyc = {
         ...existingKyc,
@@ -846,6 +882,9 @@ export class DriversService {
         data: {
           verificationStatus: VerificationStatus.UNDER_REVIEW,
           rejectionReason: null, // Clear previous rejection reason on re-application
+          ...(resolvedFleet && !existingDriver.fleetId
+            ? { fleetId: resolvedFleet.fleet.id, fleetAssignedAt: new Date() }
+            : {}),
           ...(plate ? { vehiclePlate: plate } : {}),
           vehicleType,
           vehicleModel,
@@ -911,7 +950,32 @@ export class DriversService {
         },
       });
 
-      if (dto.referralCode && this.referrals) {
+      if (resolvedFleet && !existingDriver.fleetId && this.db.fleetDriverHistory) {
+        await this.db.fleetDriverHistory.create({
+          data: {
+            fleetId: resolvedFleet.fleet.id,
+            driverId: existingDriver.id,
+            action: 'ASSIGNED',
+            toFleetId: resolvedFleet.fleet.id,
+            notes: `Associated during KYC via Fleet Code ${resolvedFleet.normalizedCode}`,
+          },
+        }).catch(() => null);
+        if (this.db.fleetNotification) {
+          await this.db.fleetNotification.create({
+            data: {
+              fleetId: resolvedFleet.fleet.id,
+              eventType: 'DRIVER_JOINED' as any,
+              title: 'New Driver Joined Fleet',
+              message: `${cleanName || existingDriver.fullName || effectivePhoneToSave || 'Driver'} associated with your fleet via Fleet Code ${resolvedFleet.normalizedCode}.`,
+              entityType: 'DRIVER',
+              entityId: existingDriver.id,
+              actionUrl: '/drivers',
+            },
+          }).catch(() => null);
+        }
+      }
+
+      if (dto.referralCode && this.referrals && !resolvedFleet && !existingDriver.fleetId) {
         try {
           await this.referrals.linkReferralOnSignup(existingDriver.id, dto.referralCode);
         } catch (refErr: any) {
@@ -951,6 +1015,9 @@ export class DriversService {
           phone: effectivePhoneToSave || user.phone,
           verificationStatus: VerificationStatus.UNDER_REVIEW,
           availabilityStatus: DriverAvailability.OFFLINE,
+          ...(resolvedFleet
+            ? { fleetId: resolvedFleet.fleet.id, fleetAssignedAt: new Date() }
+            : {}),
           vehiclePlate: plate,
           vehicleType,
           vehicleModel,
@@ -998,7 +1065,32 @@ export class DriversService {
         },
       });
 
-      if (dto.referralCode && this.referrals) {
+      if (resolvedFleet && this.db.fleetDriverHistory) {
+        await this.db.fleetDriverHistory.create({
+          data: {
+            fleetId: resolvedFleet.fleet.id,
+            driverId: newDriver.id,
+            action: 'ASSIGNED',
+            toFleetId: resolvedFleet.fleet.id,
+            notes: `Registered via Fleet Code ${resolvedFleet.normalizedCode}`,
+          },
+        }).catch(() => null);
+        if (this.db.fleetNotification) {
+          await this.db.fleetNotification.create({
+            data: {
+              fleetId: resolvedFleet.fleet.id,
+              eventType: 'DRIVER_JOINED' as any,
+              title: 'New Driver Joined Fleet',
+              message: `${cleanName || user.fullName || effectivePhoneToSave || 'New driver'} joined your fleet during registration with Fleet Code ${resolvedFleet.normalizedCode}.`,
+              entityType: 'DRIVER',
+              entityId: newDriver.id,
+              actionUrl: '/drivers',
+            },
+          }).catch(() => null);
+        }
+      }
+
+      if (dto.referralCode && this.referrals && !resolvedFleet) {
         try {
           await this.referrals.linkReferralOnSignup(newDriver.id, dto.referralCode);
         } catch (refErr: any) {

@@ -41,6 +41,7 @@ const FLEET_NAV_ITEMS: FleetNavItem[] = [
 export interface SidebarProps {
   fleetName?: string;
   userRole?: string;
+  permissions?: string[];
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
   onRequestLogout: () => void;
@@ -48,6 +49,7 @@ export interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({
   userRole,
+  permissions,
   mobileOpen = false,
   onCloseMobile,
   onRequestLogout,
@@ -128,7 +130,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <nav className="fleet-sidebar-nav">
-            {FLEET_NAV_ITEMS.map((item) => {
+            {FLEET_NAV_ITEMS.filter((item) => {
+              if (item.href === '/earnings' && userRole === 'FLEET_MANAGER') {
+                return Boolean(permissions?.includes('VIEW_EARNINGS'));
+              }
+              return true;
+            }).map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (

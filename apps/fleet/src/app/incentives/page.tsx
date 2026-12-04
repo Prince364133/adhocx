@@ -40,17 +40,23 @@ export default function FleetIncentivesPage() {
   const [fleetDrivers, setFleetDrivers] = useState<FleetDriverSummaryDto[]>([]);
   const [targetTrips, setTargetTrips] = useState('20');
   const [durationMins, setDurationMins] = useState('480');
+  const [timeWindowStart, setTimeWindowStart] = useState('08:00');
+  const [timeWindowEnd, setTimeWindowEnd] = useState('11:00');
   const [rewardAmount, setRewardAmount] = useState('1500');
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [typeFilter, setTypeFilter] = useState<string>('ALL');
+
   const [editingItem, setEditingItem] = useState<FleetIncentiveDto | null>(null);
   const [editName, setEditName] = useState('');
   const [editRewardAmount, setEditRewardAmount] = useState('');
   const [editStartsAt, setEditStartsAt] = useState('');
   const [editEndsAt, setEditEndsAt] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
 
   const [statusTarget, setStatusTarget] = useState<{ item: FleetIncentiveDto; next: FleetIncentiveStatus } | null>(null);
   const [progressItem, setProgressItem] = useState<FleetIncentiveDto | null>(null);
@@ -122,6 +128,8 @@ export default function FleetIncentivesPage() {
             : undefined,
         targetTrips: type === ('TARGET_BASED' as FleetIncentiveType) ? Number(targetTrips) : undefined,
         requiredDurationMinutes: type === ('TIME_BASED' as FleetIncentiveType) ? Number(durationMins) : undefined,
+        timeWindowStart: type === ('TIME_BASED' as FleetIncentiveType) ? timeWindowStart || undefined : undefined,
+        timeWindowEnd: type === ('TIME_BASED' as FleetIncentiveType) ? timeWindowEnd || undefined : undefined,
         rewardAmount: Number(rewardAmount),
         startsAt: new Date(startsAt).toISOString(),
         endsAt: new Date(endsAt).toISOString(),
@@ -141,16 +149,21 @@ export default function FleetIncentivesPage() {
   const openEditModal = (inc: FleetIncentiveDto) => {
     setEditingItem(inc);
     setEditName(inc.name);
-    setEditRewardAmount(String(inc.rewardAmount));
+    setEditRewardAmount(String(inc.rewardAmount ?? 0));
     setEditStartsAt(new Date(inc.startsAt).toISOString().slice(0, 16));
     setEditEndsAt(new Date(inc.endsAt).toISOString().slice(0, 16));
+    setEditError(null);
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem) return;
+    setEditError(null);
+    if (!editStartsAt || !editEndsAt || new Date(editEndsAt) <= new Date(editStartsAt)) {
+      setEditError('End date/time must be strictly after Start date/time.');
+      return;
+    }
     setSubmitting(true);
-    setError(null);
     try {
       await fleetApi.updateIncentive(editingItem.id, {
         name: editName.trim(),
@@ -161,7 +174,7 @@ export default function FleetIncentivesPage() {
       setEditingItem(null);
       await loadIncentives();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update incentive.');
+      setEditError(err instanceof Error ? err.message : 'Failed to update incentive.');
     } finally {
       setSubmitting(false);
     }
@@ -209,19 +222,42 @@ export default function FleetIncentivesPage() {
             Configure trip-based or time-based bonuses and monitor driver qualification progress.
           </div>
         </div>
-        {isOwner && (
-          <button
-            type="button"
-            onClick={() => {
-              setFormError(null);
-              setShowCreate(true);
-            }}
-            className="fleet-btn fleet-btn-sm fleet-btn-primary"
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="fleet-select"
+            style={{ maxWidth: '140px', padding: '0.3rem 0.5rem', fontSize: '0.78rem' }}
           >
-            <Plus size={14} />
-            <span>Create Incentive</span>
-          </button>
-        )}
+            <option value="ALL">All Statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="PAUSED">Paused</option>
+            <option value="EXPIRED">Expired</option>
+          </select>
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="fleet-select"
+            style={{ maxWidth: '150px', padding: '0.3rem 0.5rem', fontSize: '0.78rem' }}
+          >
+            <option value="ALL">All Types</option>
+            <option value="TARGET_BASED">Target-Based</option>
+            <option value="TIME_BASED">Time-Based</option>
+          </select>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setShowCreate(true);
+              }}
+              className="fleet-btn fleet-btn-sm fleet-btn-primary"
+            >
+              <Plus size={14} />
+              <span>Create Incentive</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Structured Create Incentive Side Drawer */}
@@ -331,6 +367,31 @@ export default function FleetIncentivesPage() {
             <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Schedule Window
             </div>
+            {type === ('TIME_BASED' as FleetIncentiveType) && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                <div>
+                  <label className="fleet-label" htmlFor="inc-win-start">Daily Window Start</label>
+                  <input
+                    id="inc-win-start"
+                    type="time"
+                    value={timeWindowStart}
+                    onChange={(e) => setTimeWindowStart(e.target.value)}
+                    className="fleet-input"
+                  />
+                </div>
+                <div>
+                  <label className="fleet-label" htmlFor="inc-win-end">Daily Window End</label>
+                  <input
+                    id="inc-win-end"
+                    type="time"
+                    value={timeWindowEnd}
+                    onChange={(e) => setTimeWindowEnd(e.target.value)}
+                    className="fleet-input"
+                  />
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
               <div>
                 <label className="fleet-label" htmlFor="inc-start">Start Date *</label>
@@ -417,7 +478,7 @@ export default function FleetIncentivesPage() {
       {/* Incentives List */}
       {loading ? (
         <TablePageSkeleton />
-      ) : incentives.length === 0 ? (
+      ) : incentives.filter((inc) => (statusFilter === 'ALL' || inc.status === statusFilter) && (typeFilter === 'ALL' || inc.type === typeFilter)).length === 0 ? (
         <EmptyState
           icon={<Target size={18} />}
           title="No Incentives Configured"
@@ -445,7 +506,13 @@ export default function FleetIncentivesPage() {
                 </tr>
               </thead>
               <tbody>
-                {incentives.map((inc) => (
+                {incentives
+                  .filter(
+                    (inc) =>
+                      (statusFilter === 'ALL' || inc.status === statusFilter) &&
+                      (typeFilter === 'ALL' || inc.type === typeFilter),
+                  )
+                  .map((inc) => (
                   <tr key={inc.id}>
                     <td>
                       <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{inc.name}</div>
@@ -465,7 +532,7 @@ export default function FleetIncentivesPage() {
                           : `${inc.requiredDurationMinutes ?? 0} active mins`}
                       </div>
                     </td>
-                    <td style={{ fontWeight: 700 }}>₹{Math.round(inc.rewardAmount).toLocaleString('en-IN')}</td>
+                    <td style={{ fontWeight: 700 }}>₹{Math.round(inc.rewardAmount ?? 0).toLocaleString('en-IN')}</td>
                     <td style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
                       {new Date(inc.startsAt).toLocaleDateString()} → {new Date(inc.endsAt).toLocaleDateString()}
                     </td>
@@ -614,6 +681,20 @@ export default function FleetIncentivesPage() {
                 className="fleet-input"
               />
             </div>
+            {editError && (
+              <div
+                style={{
+                  padding: '0.55rem 0.75rem',
+                  borderRadius: '6px',
+                  border: '1px solid rgba(239, 68, 68, 0.35)',
+                  background: 'rgba(239, 68, 68, 0.08)',
+                  color: '#f87171',
+                  fontSize: '0.78rem',
+                }}
+              >
+                {editError}
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.35rem' }}>
               <button type="button" onClick={() => setEditingItem(null)} className="fleet-btn fleet-btn-secondary">
                 Cancel

@@ -960,18 +960,19 @@ export class TripsService {
         data: { status: AssignmentStatus.COMPLETED },
       });
 
-      // 3. Release driver availability to AVAILABLE, increment totalTrips and trustScore, and credit wallet
+      // 3. Release driver availability to AVAILABLE, increment totalTrips and trustScore, and credit wallet only for independent drivers
+      const isFleetDriver = Boolean(trip.driver?.fleetId);
       const updatedDriver = await tx.driver.update({
         where: { id: trip.driverId },
         data: {
           availabilityStatus: DriverAvailability.AVAILABLE,
-          walletBalance: { increment: totalDriverEarnings },
+          ...(isFleetDriver ? {} : { walletBalance: { increment: totalDriverEarnings } }),
           totalTrips: { increment: 1 },
           // Atomic increment (an absolute write from the pre-transaction read would erase
           // concurrent acceptance-rate penalties/rewards); clamped below.
           trustScore: { increment: 0.5 },
           currentLat: dto?.currentLocation?.latitude ? dto.currentLocation.latitude : undefined,
-          currentLng: dto?.currentLocation?.longitude ? dto.currentLocation.longitude : undefined,
+          currentLng: dto?.currentLocation.longitude ? dto.currentLocation.longitude : undefined,
           lastLocationAt: now,
         },
       });
@@ -980,17 +981,19 @@ export class TripsService {
         data: { trustScore: 100 },
       });
 
-      // 4. Record immutable ledger entry for driver earnings
+      // 4. Record immutable ledger entry (FLEET for fleet drivers, DRIVER for independent drivers)
       await tx.ledgerEntry.create({
         data: {
-          accountType: 'DRIVER',
-          accountId: trip.driverId,
+          accountType: isFleetDriver ? 'FLEET' : 'DRIVER',
+          accountId: isFleetDriver ? trip.driver!.fleetId! : trip.driverId,
           entryType: 'CREDIT',
           amount: totalDriverEarnings,
-          balanceAfter: updatedDriver.walletBalance,
+          balanceAfter: isFleetDriver ? totalDriverEarnings : updatedDriver.walletBalance,
           referenceType: 'TRIP_EARNINGS',
           referenceId: trip.id,
-          description: `Driver payout for trip ${trip.id.slice(-6)} (Fare: ₹${fareAmount}${tollCharges ? `, Toll: ₹${tollCharges}` : ''}${parkingCharges ? `, Parking: ₹${parkingCharges}` : ''})`,
+          description: isFleetDriver
+            ? `Fleet trip attribution for trip ${trip.id.slice(-6)} (Driver ${trip.driverId})`
+            : `Driver payout for trip ${trip.id.slice(-6)} (Fare: ₹${fareAmount}${tollCharges ? `, Toll: ₹${tollCharges}` : ''}${parkingCharges ? `, Parking: ₹${parkingCharges}` : ''})`,
         },
       });
 
@@ -1170,7 +1173,7 @@ export class TripsService {
     });
 
     // ── Referral Engine Gamification Hooks ─────────────────────────────────
-    if (this.referralsService && updatedDriver) {
+    if (this.referralsService && updatedDriver && !isFleetDriver) {
       // 1. Dual-Sided Enhancement: Check if referee reached 10 completed trips for ₹250 welcome bonus
       if (updatedDriver.totalTrips >= 10) {
         this.referralsService.checkAndCreditRefereeWelcomeBonus(trip.driverId).then((credited) => {

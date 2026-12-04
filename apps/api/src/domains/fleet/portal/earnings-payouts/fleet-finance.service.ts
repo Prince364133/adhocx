@@ -57,23 +57,86 @@ export class FleetFinanceService {
       : [];
 
     const monthlyMap = new Map<string, { grossEarnings: number; trips: number }>();
-    const driverTotals = new Map<string, { trips: number; earnings: number }>();
+    const driverTotals = new Map<
+      string,
+      { trips: number; earnings: number; onDemandEarnings: number; corporateEtsEarnings: number }
+    >();
     let totalEarnings = 0;
+    let onDemandTotal = 0;
+    let corporateEtsTotal = 0;
 
-    for (const t of trips) {
-      const amt = Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
-      totalEarnings += amt;
+    if (query.source !== 'CORPORATE_ETS') {
+      for (const t of trips) {
+        const amt = Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
+        totalEarnings += amt;
+        onDemandTotal += amt;
 
-      const month = t.createdAt.toISOString().slice(0, 7);
-      const mEntry = monthlyMap.get(month) || { grossEarnings: 0, trips: 0 };
-      mEntry.grossEarnings += amt;
-      mEntry.trips++;
-      monthlyMap.set(month, mEntry);
+        const month = t.createdAt.toISOString().slice(0, 7);
+        const mEntry = monthlyMap.get(month) || { grossEarnings: 0, trips: 0 };
+        mEntry.grossEarnings += amt;
+        mEntry.trips++;
+        monthlyMap.set(month, mEntry);
 
-      const dEntry = driverTotals.get(t.driverId) || { trips: 0, earnings: 0 };
-      dEntry.trips++;
-      dEntry.earnings += amt;
-      driverTotals.set(t.driverId, dEntry);
+        const dEntry = driverTotals.get(t.driverId) || {
+          trips: 0,
+          earnings: 0,
+          onDemandEarnings: 0,
+          corporateEtsEarnings: 0,
+        };
+        dEntry.trips++;
+        dEntry.earnings += amt;
+        dEntry.onDemandEarnings += amt;
+        driverTotals.set(t.driverId, dEntry);
+      }
+    }
+
+    if (
+      query.source !== 'ON_DEMAND' &&
+      driverIds.length > 0 &&
+      (this.db as any).corporateDriverEarning?.findMany
+    ) {
+      const corpEarnings: any[] = await (this.db as any).corporateDriverEarning.findMany({
+        where: {
+          driverId: { in: driverIds },
+          payoutStatus: { not: 'VOIDED' },
+          route: { status: 'COMPLETED' },
+          ...(query.from || query.to
+            ? {
+                createdAt: {
+                  ...(query.from ? { gte: new Date(query.from) } : {}),
+                  ...(query.to ? { lte: new Date(`${query.to}T23:59:59.999Z`) } : {}),
+                },
+              }
+            : {}),
+        },
+        select: {
+          driverId: true,
+          totalEarnedPaise: true,
+          createdAt: true,
+        },
+      });
+      for (const e of corpEarnings) {
+        const amt = Number(e.totalEarnedPaise || 0) / 100;
+        totalEarnings += amt;
+        corporateEtsTotal += amt;
+
+        const month = new Date(e.createdAt).toISOString().slice(0, 7);
+        const mEntry = monthlyMap.get(month) || { grossEarnings: 0, trips: 0 };
+        mEntry.grossEarnings += amt;
+        mEntry.trips++;
+        monthlyMap.set(month, mEntry);
+
+        const dEntry = driverTotals.get(e.driverId) || {
+          trips: 0,
+          earnings: 0,
+          onDemandEarnings: 0,
+          corporateEtsEarnings: 0,
+        };
+        dEntry.trips++;
+        dEntry.earnings += amt;
+        dEntry.corporateEtsEarnings += amt;
+        driverTotals.set(e.driverId, dEntry);
+      }
     }
 
     const payoutRequests = await this.db.fleetPayoutRequest.findMany({
@@ -89,6 +152,10 @@ export class FleetFinanceService {
       totalEarnings,
       netAmount: totalEarnings,
       pendingAmount,
+      sourceBreakdown: {
+        onDemand: onDemandTotal,
+        corporateEts: corporateEtsTotal,
+      },
       monthlySummary: Array.from(monthlyMap.entries())
         .sort(([a], [b]) => b.localeCompare(a))
         .map(([month, v]) => ({ month, ...v })),
@@ -98,6 +165,8 @@ export class FleetFinanceService {
           driverName: driverNameMap.get(driverId) || 'Fleet Driver',
           trips: v.trips,
           earnings: v.earnings,
+          onDemandEarnings: v.onDemandEarnings,
+          corporateEtsEarnings: v.corporateEtsEarnings,
         }))
         .sort((a, b) => b.earnings - a.earnings),
     };
@@ -105,12 +174,21 @@ export class FleetFinanceService {
 
   async exportEarningsCsv(fleetId: string, query: FleetEarningsQueryDto): Promise<string> {
     const earnings = await this.getEarnings(fleetId, query);
-    const header = ['Driver ID', 'Driver Name', 'Completed Trips', 'Earnings (INR)'];
+    const header = [
+      'Driver ID',
+      'Driver Name',
+      'Completed Trips',
+      'On-Demand Earnings (INR)',
+      'Corporate ETS Earnings (INR)',
+      'Total Earnings (INR)',
+    ];
     const rows = earnings.driverBreakdown.map((d) =>
       [
         d.driverId,
         `"${(d.driverName || '').replace(/"/g, '""')}"`,
         String(d.trips),
+        (d.onDemandEarnings ?? d.earnings).toFixed(2),
+        (d.corporateEtsEarnings ?? 0).toFixed(2),
         d.earnings.toFixed(2),
       ].join(','),
     );
@@ -173,6 +251,9 @@ export class FleetFinanceService {
     const refCode = `FPR-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
 
     const created = await this.db.$transaction(async (tx) => {
+      if (typeof (tx as any).$executeRaw === 'function') {
+        await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ctx.fleetId}))`;
+      }
       const fleetDrivers = await tx.driver.findMany({
         where: { fleetId: ctx.fleetId },
         select: { id: true },
@@ -184,10 +265,27 @@ export class FleetFinanceService {
             select: { totalDriverEarnings: true, driverRate: true },
           })
         : [];
-      const totalEarned = completedTrips.reduce(
+      const tripEarned = completedTrips.reduce(
         (sum, t) => sum + Number(t.totalDriverEarnings ?? t.driverRate ?? 0),
         0,
       );
+
+      let corpEarned = 0;
+      if (driverIds.length > 0 && (tx as any).corporateDriverEarning?.findMany) {
+        const corpEarnings: any[] = await (tx as any).corporateDriverEarning.findMany({
+          where: {
+            driverId: { in: driverIds },
+            payoutStatus: { not: 'VOIDED' },
+            route: { status: 'COMPLETED' },
+          },
+          select: { totalEarnedPaise: true },
+        });
+        corpEarned = corpEarnings.reduce(
+          (sum, e) => sum + Number(e.totalEarnedPaise || 0) / 100,
+          0,
+        );
+      }
+      const totalEarned = tripEarned + corpEarned;
 
       const committedPayouts = await tx.fleetPayoutRequest.findMany({
         where: {

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
+import '../../services/onboarding_provider.dart';
 
 import '../../routes/app_routes.dart';
 import '../../services/driver_service.dart';
@@ -138,6 +140,11 @@ class _KycUploadScreenState extends State<KycUploadScreen> {
       final bankName = (_formData['bank_name'] as String?)?.trim();
       final bankHolder = (_formData['account_holder_name'] as String?)?.trim() ?? _formData['full_name'];
 
+      if (!mounted) return;
+      final onboarding = context.read<OnboardingProvider>();
+      final isFleet = (AuthService.instance.currentUser?.isFleetDriver ?? false) ||
+          onboarding.isJoiningFleet;
+
       // 3. Authoritative Backend Update via DriverService
       await DriverService.instance.updateProfile({
         'fullName': _formData['full_name'],
@@ -154,13 +161,21 @@ class _KycUploadScreenState extends State<KycUploadScreen> {
         'rcDocUrl': rcBookPath ?? _uploadedDocs['rc_book'],
         'insuranceDocUrl': insurancePath ?? _uploadedDocs['insurance'],
         'aadharFrontUrl': aadhaarPath ?? _uploadedDocs['aadhaar_doc'],
-        if (bankAcc != null && bankAcc.isNotEmpty) 'bankAccountNumber': bankAcc,
-        if (bankIfsc != null && bankIfsc.isNotEmpty) 'bankIfsc': bankIfsc,
-        if (bankName != null && bankName.isNotEmpty) 'bankName': bankName,
-        if (bankHolder != null && bankHolder.isNotEmpty) 'bankAccountName': bankHolder,
+        if (onboarding.isJoiningFleet && onboarding.fleetCode.isNotEmpty)
+          'fleetCode': onboarding.fleetCode,
+        if (!isFleet) ...{
+          if (bankAcc != null && bankAcc.isNotEmpty) 'bankAccountNumber': bankAcc,
+          if (bankIfsc != null && bankIfsc.isNotEmpty) 'bankIfsc': bankIfsc,
+          if (bankName != null && bankName.isNotEmpty) 'bankName': bankName,
+          if (bankHolder != null && bankHolder.isNotEmpty) 'bankAccountName': bankHolder,
+        },
       });
 
-      if (bankAcc != null && bankAcc.isNotEmpty && bankIfsc != null && bankIfsc.isNotEmpty) {
+      if (!isFleet &&
+          bankAcc != null &&
+          bankAcc.isNotEmpty &&
+          bankIfsc != null &&
+          bankIfsc.isNotEmpty) {
         await DriverService.instance.updateBankDetails(
           bankAccountName: bankHolder ?? 'Driver',
           bankAccountNumber: bankAcc,
@@ -261,10 +276,13 @@ class _KycUploadScreenState extends State<KycUploadScreen> {
                       setState(() => _formData['vehicle_type'] = type),
                   onSaved: (data) => _formData.addAll(data),
                 ),
-                const SizedBox(height: 24),
-                KycBankingSectionWidget(
-                  onSaved: (data) => _formData.addAll(data),
-                ),
+                if (!(AuthService.instance.currentUser?.isFleetDriver ?? false) &&
+                    !context.watch<OnboardingProvider>().isJoiningFleet) ...[
+                  const SizedBox(height: 24),
+                  KycBankingSectionWidget(
+                    onSaved: (data) => _formData.addAll(data),
+                  ),
+                ],
                 const SizedBox(height: 24),
                 
                 KycDocumentsSectionWidget(

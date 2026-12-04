@@ -39,7 +39,7 @@ const HeaderTitleText: React.FC<{ title?: string }> = ({ title }) => {
       return "Push Notifications & Campaign Hub";
     if (pathname.startsWith("/verifications"))
       return `${contextPrefix}Verification Center`;
-    if (pathname.startsWith("/drivers")) return "Driver Fleet Management";
+    if (pathname.startsWith("/drivers")) return "Drivers Directory";
     if (pathname.startsWith("/fleets")) return "Fleet Management";
     if (pathname.startsWith("/companies")) return "Corporate Clients";
     if (pathname.startsWith("/users") || pathname.startsWith("/vendors"))

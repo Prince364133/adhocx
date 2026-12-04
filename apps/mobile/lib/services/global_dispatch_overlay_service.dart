@@ -249,6 +249,7 @@ class GlobalDispatchOverlayService {
         await FlutterOverlayWindow.shareData(jsonEncode({
           'type': 'METADATA_UPDATE',
           'driverName': currentUser?.fullName,
+          'isFleetDriver': currentUser?.isFleetDriver == true,
           'themeMode': storedTheme,
         }));
       } catch (_) {}
@@ -370,6 +371,7 @@ class GlobalDispatchOverlayService {
               'type': 'METADATA_UPDATE',
               'driverName': driverName,
               'themeMode': storedTheme,
+              'isFleetDriver': currentUser?.isFleetDriver ?? false,
             }));
           } catch (_) {}
 
@@ -500,8 +502,9 @@ class GlobalDispatchOverlayService {
     DispatchSoundPlayer.playIncomingOfferAlert();
 
     // 2. Trigger heads-up notification with sound & vibration
+    final isFleetDriver = AuthService.instance.currentUser?.isFleetDriver == true;
     final pickup = (req?['pickupLocation'] ?? offerData['pickupLocation'] ?? 'Pickup available').toString();
-    final rate = (offerData['offeredRate'] ?? req?['ratePerVehicle'] ?? '').toString();
+    final rate = isFleetDriver ? '' : (offerData['offeredRate'] ?? req?['ratePerVehicle'] ?? '').toString();
     final bodyText = rate.isNotEmpty ? '₹$rate • Pickup: $pickup' : 'Pickup: $pickup';
     final payloadMap = {
       'type': 'TRIP_OFFER',
@@ -529,6 +532,7 @@ class GlobalDispatchOverlayService {
         if (isOverlayActive) {
           await FlutterOverlayWindow.shareData(jsonEncode({
             'type': 'OFFER_RECEIVED',
+            if (isFleetDriver) 'isFleetDriver': true,
             ...offerData,
           }));
           offerDeliveredToOverlay = true;

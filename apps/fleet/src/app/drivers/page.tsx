@@ -40,7 +40,8 @@ export default function FleetDriversPage() {
   const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null);
   const [detail, setDetail] = useState<FleetDriverDetailDto | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailTab, setDetailTab] = useState<'profile' | 'trips' | 'earnings'>('profile');
+  const [detailTab, setDetailTab] = useState<'profile' | 'trips' | 'earnings' | 'payouts'>('profile');
+  const [periodFilter, setPeriodFilter] = useState<'ALL' | 'TODAY' | 'WEEK' | 'MONTH'>('ALL');
 
   const [showReassign, setShowReassign] = useState(false);
   const [plateInput, setPlateInput] = useState('');
@@ -382,7 +383,7 @@ export default function FleetDriversPage() {
             {actionError && <ErrorState message={actionError} />}
 
             <div className="fleet-tabs">
-              {(['profile', 'trips', 'earnings'] as const).map((tab) => (
+              {(['profile', 'trips', 'earnings', 'payouts'] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
@@ -496,21 +497,89 @@ export default function FleetDriversPage() {
 
             {detailTab === 'trips' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                {(detail.trips || []).length === 0 ? (
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <select
+                    value={periodFilter}
+                    onChange={(e) => setPeriodFilter(e.target.value as 'ALL' | 'TODAY' | 'WEEK' | 'MONTH')}
+                    className="fleet-select"
+                    style={{ maxWidth: '160px', fontSize: '0.76rem', padding: '0.25rem 0.45rem' }}
+                  >
+                    <option value="ALL">All Periods</option>
+                    <option value="TODAY">Today</option>
+                    <option value="WEEK">Last 7 Days</option>
+                    <option value="MONTH">This Month</option>
+                  </select>
+                </div>
+                {(detail.trips || []).filter((trp) => {
+                  if (periodFilter === 'ALL') return true;
+                  const dt = new Date(trp.completedAt || trp.startedAt || '');
+                  if (Number.isNaN(dt.getTime())) return false;
+                  const now = new Date();
+                  if (periodFilter === 'TODAY') return dt.toDateString() === now.toDateString();
+                  if (periodFilter === 'WEEK') return now.getTime() - dt.getTime() <= 7 * 86400_000;
+                  return dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear();
+                }).length === 0 ? (
                   <EmptyState title="No Trips Yet" description="Recent trips completed by this driver will appear here." />
                 ) : (
-                  detail.trips.map((trp) => (
-                    <div key={trp.id} className="fleet-card-tight" style={{ fontSize: '0.8rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong>{trp.id}</strong>
-                        <StatusBadge status={trp.status} />
+                  detail.trips
+                    .filter((trp) => {
+                      if (periodFilter === 'ALL') return true;
+                      const dt = new Date(trp.completedAt || trp.startedAt || '');
+                      if (Number.isNaN(dt.getTime())) return false;
+                      const now = new Date();
+                      if (periodFilter === 'TODAY') return dt.toDateString() === now.toDateString();
+                      if (periodFilter === 'WEEK') return now.getTime() - dt.getTime() <= 7 * 86400_000;
+                      return dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear();
+                    })
+                    .map((trp) => (
+                      <div key={trp.id} className="fleet-card-tight" style={{ fontSize: '0.8rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <strong>{trp.id}</strong>
+                            <span
+                              style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '0.1rem 0.4rem',
+                                borderRadius: '4px',
+                                background: trp.source === 'CORPORATE_ETS' ? 'rgba(59,130,246,0.12)' : 'rgba(16,185,129,0.12)',
+                                color: trp.source === 'CORPORATE_ETS' ? '#3b82f6' : '#10b981',
+                              }}
+                            >
+                              {trp.source === 'CORPORATE_ETS' ? 'Corporate ETS' : 'On-Demand'}
+                            </span>
+                          </div>
+                          <StatusBadge status={trp.status} />
+                        </div>
+                        <div style={{ color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+                          {trp.pickupAddress} → {trp.dropAddress}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.3rem', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                          <span>{(trp.completedAt || trp.startedAt) ? new Date(trp.completedAt || trp.startedAt || '').toLocaleString() : '—'}</span>
+                          <strong style={{ color: 'var(--text-primary)' }}>{formatINR(trp.earnings ?? 0)}</strong>
+                        </div>
                       </div>
-                      <div style={{ color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
-                        {trp.pickupAddress} → {trp.dropAddress}
+                    ))
+                )}
+              </div>
+            )}
+
+            {detailTab === 'payouts' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {(!detail.payouts || detail.payouts.length === 0) ? (
+                  <EmptyState title="No Payout Records" description="Fleet payout allocations for this driver will appear here." />
+                ) : (
+                  detail.payouts.map((p) => (
+                    <div key={p.id} className="fleet-card-tight" style={{ fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <div style={{ fontWeight: 700 }}>{(p as { referenceCode?: string }).referenceCode || `Payout #${p.id.slice(0, 8)}`}</div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                          {new Date(p.createdAt).toLocaleDateString()}
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.3rem', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                        <span>{(trp.completedAt || trp.startedAt) ? new Date(trp.completedAt || trp.startedAt || '').toLocaleString() : '—'}</span>
-                        <strong style={{ color: 'var(--text-primary)' }}>{formatINR(trp.earnings ?? 0)}</strong>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontWeight: 700 }}>{formatINR(p.amount)}</div>
+                        <StatusBadge status={p.status} />
                       </div>
                     </div>
                   ))

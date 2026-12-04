@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/utils/app_toast.dart';
 import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
 import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/app_confirmation_dialog.dart';
@@ -320,9 +321,17 @@ class _CorporateActiveRouteScreenState extends State<CorporateActiveRouteScreen>
         return CorporateStateView.empty(
           emptyIcon: Icons.verified_rounded,
           emptyTitle: 'Route completed',
-          emptyDescription: 'The server confirmed the route as completed. Your earning is added to corporate earnings.',
-          emptyActionText: 'View corporate earnings',
-          onEmptyAction: () => context.pushReplacement(AppRoutes.walletScreen),
+          emptyDescription: AuthService.instance.currentUser?.isFleetDriver == true
+              ? 'The server confirmed the route as completed. This route has been logged to your fleet.'
+              : 'The server confirmed the route as completed. Your earning is added to corporate earnings.',
+          emptyActionText: AuthService.instance.currentUser?.isFleetDriver == true
+              ? 'Back to Home'
+              : 'View corporate earnings',
+          onEmptyAction: () => context.pushReplacement(
+            AuthService.instance.currentUser?.isFleetDriver == true
+                ? AppRoutes.homeScreen
+                : AppRoutes.walletScreen,
+          ),
         );
       }
       return CorporateStateView.empty(
