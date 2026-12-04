@@ -296,6 +296,9 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
           actualArrivalTime: new Date('2026-11-03T01:29:45Z'),
           actualDepartureTime: new Date('2026-11-03T01:32:00Z'),
           boardingOtp: '4821',
+          latitude: 17.4486,
+          longitude: 78.3908,
+          addressText: 'Madhapur, Hyderabad',
           transportRequestId: 'req-101',
           route: {
             id: 'route-101',
@@ -341,6 +344,14 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       expect(trips[0].vehicle?.plateNumber).toBe('TS09UB4521');
       expect(trips[0].hasFeedback).toBe(true);
       expect(trips[0].femaleSafeDropRequired).toBe(false); // LOGIN trip
+      expect(trips[0].pickupPoint).toEqual({
+        latitude: 17.4486,
+        longitude: 78.3908,
+      });
+      expect(trips[0].dropoffPoint).toEqual({
+        latitude: mockOffice.latitude,
+        longitude: mockOffice.longitude,
+      });
 
       // Night LOGOUT trip for female passenger
       expect(trips[1].femaleSafeDropRequired).toBe(true); // LOGOUT shift

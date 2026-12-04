@@ -7,10 +7,10 @@ class EmployeeUser {
   final String office;
   final String email;
   final String phone;
-  final bool isTransportEligible;
+  final bool? isTransportEligible;
   final bool mustChangePassword;
   final String? profilePhotoUrl;
-  final DateTime createdAt;
+  final DateTime? createdAt;
 
   const EmployeeUser({
     required this.id,
@@ -20,10 +20,10 @@ class EmployeeUser {
     required this.office,
     required this.email,
     required this.phone,
-    required this.isTransportEligible,
+    this.isTransportEligible,
     this.mustChangePassword = false,
     this.profilePhotoUrl,
-    required this.createdAt,
+    this.createdAt,
   });
 
   factory EmployeeUser.fromJson(Map<String, dynamic> json) {
@@ -35,12 +35,12 @@ class EmployeeUser {
       office: json['office'] as String? ?? '',
       email: json['email'] as String? ?? '',
       phone: json['phone'] as String? ?? '',
-      isTransportEligible: json['isTransportEligible'] as bool? ?? true,
+      isTransportEligible: json['isTransportEligible'] as bool?,
       mustChangePassword: json['mustChangePassword'] as bool? ?? false,
       profilePhotoUrl: json['profilePhotoUrl'] as String?,
-      createdAt: json['createdAt'] != null
-          ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: json['createdAt'] == null
+          ? null
+          : DateTime.tryParse(json['createdAt'].toString()),
     );
   }
 
@@ -53,10 +53,11 @@ class EmployeeUser {
       'office': office,
       'email': email,
       'phone': phone,
-      'isTransportEligible': isTransportEligible,
+      if (isTransportEligible != null)
+        'isTransportEligible': isTransportEligible,
       'mustChangePassword': mustChangePassword,
       'profilePhotoUrl': profilePhotoUrl,
-      'createdAt': createdAt.toIso8601String(),
+      if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
     };
   }
 

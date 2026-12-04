@@ -13,6 +13,7 @@ import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
+import 'package:adhocx_employee/theme/theme_provider.dart';
 
 /// Profile (My Details) — Profile tab backed by GET /corporate/me.
 class ProfileMyDetailsScreen extends StatefulWidget {
@@ -54,12 +55,9 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
       if (data != null) data.loadProfile(force: force),
       if (data != null) data.loadAddressRequests(force: force),
       if (repo != null && features != null)
-        repo
-            .getManagerRequestSummary()
-            .then<void>((summary) {
-              if (mounted) features?.updateManagerRequestSummary(summary);
-            })
-            .catchError((_) {}),
+        repo.getManagerRequestSummary().then<void>((summary) {
+          if (mounted) features?.updateManagerRequestSummary(summary);
+        }).catchError((_) {}),
     ]);
     if (mounted) setState(() => _initialized = true);
   }
@@ -237,16 +235,6 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
                               AppRoutes.changePassword
                             ),
                             (
-                              Icons.settings_outlined,
-                              'Settings',
-                              AppRoutes.settingsOverview
-                            ),
-                            (
-                              Icons.language_rounded,
-                              'Language',
-                              AppRoutes.settingsLanguage
-                            ),
-                            (
                               Icons.contact_phone_outlined,
                               'Manage Contacts',
                               AppRoutes.manageEmergencyContacts
@@ -254,12 +242,7 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
                             (
                               Icons.headset_mic_outlined,
                               'Support',
-                              AppRoutes.safetyReportIncident
-                            ),
-                            (
-                              Icons.lock_outline_rounded,
-                              'Change Password',
-                              AppRoutes.changePassword
+                              AppRoutes.myRequestsTickets
                             ),
                           ]) ...[
                             EmployeeNavTile(
@@ -299,6 +282,13 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeProvider = context.watch<ThemeProvider>();
+    final selectedTheme = themeProvider.themeMode == ThemeMode.system
+        ? (Theme.of(context).brightness == Brightness.dark
+            ? ThemeMode.dark
+            : ThemeMode.light)
+        : themeProvider.themeMode;
+
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -323,21 +313,49 @@ class _ProfileHeader extends StatelessWidget {
             children: [
               SizedBox(
                 height: kToolbarHeight,
-                child: Row(
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    IconButton(
-                      tooltip: 'Back',
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => context.go(AppRoutes.homeUpcomingPickup),
+                    Text(
+                      'Profile',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.h3(color: Colors.white),
                     ),
-                    Expanded(
-                      child: Text(
-                        'Profile',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.h3(color: Colors.white),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        tooltip: 'Back',
+                        icon: const Icon(Icons.arrow_back, color: Colors.white),
+                        onPressed: () =>
+                            context.go(AppRoutes.homeUpcomingPickup),
                       ),
                     ),
-                    const SizedBox(width: 48),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _appearanceButton(
+                              context,
+                              ThemeMode.light,
+                              selectedTheme,
+                              Icons.light_mode_rounded,
+                              'Light',
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            _appearanceButton(
+                              context,
+                              ThemeMode.dark,
+                              selectedTheme,
+                              Icons.dark_mode_rounded,
+                              'Dark',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -395,6 +413,28 @@ class _ProfileHeader extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _appearanceButton(
+    BuildContext context,
+    ThemeMode mode,
+    ThemeMode selectedTheme,
+    IconData icon,
+    String label,
+  ) {
+    final selected = mode == selectedTheme;
+    return IconButton(
+      tooltip: '$label appearance',
+      onPressed: () => context.read<ThemeProvider>().setThemeMode(mode),
+      style: IconButton.styleFrom(
+        backgroundColor: selected ? Colors.white : Colors.white.withAlpha(40),
+        foregroundColor: selected ? AppColors.primary : Colors.white,
+        fixedSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      icon: Icon(icon, size: 18),
     );
   }
 }

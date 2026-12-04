@@ -11,9 +11,9 @@
     "emulator": "node scripts/emulator.js",
     "dev:android": "node scripts/dev.js --android",
     "dev:ios": "flutter run -d ios",
-    "build:web": "flutter build web",
-    "build:apk": "flutter build apk --release",
-    "build:appbundle": "flutter build appbundle --release",
+    "build:web": "node scripts/configure-google-maps.js && flutter build web",
+    "build:apk": "node scripts/configure-google-maps.js && flutter build apk --release",
+    "build:appbundle": "node scripts/configure-google-maps.js && flutter build appbundle --release",
     "build:ios": "flutter build ios --release --no-codesign",
     "test": "node -e \"console.log('Employee app test ready (run flutter test with Flutter installed)');\""
   }

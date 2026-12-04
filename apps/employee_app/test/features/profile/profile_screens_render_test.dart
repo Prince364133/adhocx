@@ -171,11 +171,22 @@ void main() {
     expect(_theme.themeMode, ThemeMode.dark);
   });
 
-  testWidgets('Profile links to Settings', (tester) async {
+  testWidgets('Profile removes redundant options and toggles appearance',
+      (tester) async {
     await _pump(tester, const ProfileMyDetailsScreen());
-    await tester.ensureVisible(find.text('Settings'));
-    await tester.tap(find.text('Settings'));
+
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Language'), findsNothing);
+    expect(find.text('Change Password'), findsOneWidget);
+    expect(find.byTooltip('Light appearance'), findsOneWidget);
+    expect(find.byTooltip('Dark appearance'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Dark appearance'));
     await tester.pumpAndSettle();
-    expect(find.text('LANDED ${AppRoutes.settingsOverview}'), findsOneWidget);
+    expect(_theme.themeMode, ThemeMode.dark);
+
+    await tester.tap(find.byTooltip('Light appearance'));
+    await tester.pumpAndSettle();
+    expect(_theme.themeMode, ThemeMode.light);
   });
 }

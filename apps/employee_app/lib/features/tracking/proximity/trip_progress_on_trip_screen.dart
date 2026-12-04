@@ -17,14 +17,14 @@ class TripProgressOnTripScreen extends StatelessWidget {
       refreshInterval: const Duration(seconds: 15),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final etaMins = tracking['estimatedArrivalMinutes'];
         final distMeters = tracking['distanceToPickupMeters'];
         final officeDest = next['officeDestination'] as Map?;
-        final destName =
-            officeDest?['name']?.toString() ?? 'Destination';
+        final destName = officeDest?['name']?.toString() ?? '';
 
         final eta = etaMins != null ? '$etaMins min' : 'Updating';
         final distance = distMeters is num
@@ -56,7 +56,9 @@ class TripProgressOnTripScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'En Route to $destName',
+                          destName.isNotEmpty
+                              ? 'En Route to $destName'
+                              : 'Trip in progress',
                           style: AppTypography.h3(
                             color: p.textPrimary,
                             fontWeight: FontWeight.w800,

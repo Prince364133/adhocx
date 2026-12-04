@@ -50,12 +50,10 @@ class _HomeScreenPlaceholderState extends State<HomeScreenPlaceholder> {
     final hasActiveTrip = nextTrip?['hasActiveTrip'] == true;
     final unreadCount = dataProvider?.unreadNotificationsCount ?? 0;
 
-    final employeeId = profile?['employeeCode']?.toString() ??
-        user?.employeeId ??
-        '';
-    final name = profile?['fullName']?.toString() ??
-        user?.fullName ??
-        'Commuter';
+    final employeeId =
+        profile?['employeeCode']?.toString() ?? user?.employeeId ?? '';
+    final name =
+        profile?['fullName']?.toString() ?? user?.fullName ?? 'Commuter';
     final orgName = (profile?['tenant'] is Map
             ? (profile!['tenant'] as Map)['name']?.toString()
             : null) ??
@@ -138,13 +136,14 @@ class _HomeScreenPlaceholderState extends State<HomeScreenPlaceholder> {
                         'Not yet assigned',
                     vehicleNumber: vehicle?['registrationNumber']?.toString() ??
                         vehicle?['plateNumber']?.toString() ??
-                        'Pending assignment',
+                        '',
                     vehicleModel: vehicle?['model']?.toString() ??
                         vehicle?['vehicleType']?.toString() ??
-                        'Corporate Cab',
+                        '',
                     rating: (driver?['rating'] is num)
                         ? (driver!['rating'] as num).toDouble()
-                        : 5.0,
+                        : null,
+                    isVerified: driver?['isVerified'] == true,
                     onCall: driver != null
                         ? () => context.push(AppRoutes.contactDriverSheet)
                         : null,
@@ -331,25 +330,27 @@ class _NextTripCard extends StatelessWidget {
     final p = EmployeePalette.of(context);
     final direction = (trip['direction'] ?? '').toString().toUpperCase();
     final isDrop = direction == 'LOGOUT' || direction == 'DROP';
-    final title =
-        isDrop ? 'Office Drop (Logout)' : 'Office Pickup (Login)';
+    final title = isDrop
+        ? 'Office Drop (Logout)'
+        : direction == 'LOGIN' || direction == 'PICKUP'
+            ? 'Office Pickup (Login)'
+            : 'Trip';
     final date =
         EmployeeDataProvider.formatDisplayDate(trip['shiftDate']?.toString());
     final time = EmployeeDataProvider.formatDisplayTime(
       trip['plannedEta']?.toString() ?? trip['shiftTime']?.toString(),
     );
-    final status =
-        (trip['stopStatus'] ?? trip['routeStatus'] ?? 'PLANNED').toString();
+    final status = (trip['stopStatus'] ?? trip['routeStatus'] ?? '').toString();
     final pickupLoc = trip['pickupLocation'] is Map
         ? Map<String, dynamic>.from(trip['pickupLocation'] as Map)
         : null;
     final officeDest = trip['officeDestination'] is Map
         ? Map<String, dynamic>.from(trip['officeDestination'] as Map)
         : null;
-    final pickupAddress = pickupLoc?['addressText']?.toString() ?? 'Pickup point';
+    final pickupAddress = pickupLoc?['addressText']?.toString() ?? '';
     final officeAddress = officeDest?['name']?.toString() ??
         officeDest?['addressText']?.toString() ??
-        'Corporate Office';
+        '';
     final boardingOtp = trip['boardingOtp']?.toString() ?? '';
 
     final upperStatus = status.toUpperCase();
@@ -389,10 +390,11 @@ class _NextTripCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              EmployeeStatusBadge(
-                label: status,
-                variant: BadgeVariant.approved,
-              ),
+              if (status.isNotEmpty)
+                EmployeeStatusBadge(
+                  label: status,
+                  variant: BadgeVariant.approved,
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -442,48 +444,57 @@ class _NextTripCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Column(
-                children: [
-                  const Icon(Icons.radio_button_checked,
-                      size: 16, color: AppColors.success),
-                  Container(width: 2, height: 26, color: p.border),
-                  Icon(Icons.location_on, size: 16, color: p.accent),
-                ],
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          if (pickupAddress.isNotEmpty || officeAddress.isNotEmpty) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Column(
                   children: [
-                    Text(
-                      'Pickup: $pickupAddress',
-                      style: AppTypography.small(
-                        color: p.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'Drop: $officeAddress',
-                      style: AppTypography.small(
-                        color: p.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    const Icon(Icons.radio_button_checked,
+                        size: 16, color: AppColors.success),
+                    if (pickupAddress.isNotEmpty && officeAddress.isNotEmpty)
+                      Container(width: 2, height: 26, color: p.border),
+                    if (officeAddress.isNotEmpty)
+                      Icon(Icons.location_on, size: 16, color: p.accent),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          EmployeeStepTracker(
-            currentStep: activeStep,
-            labels: const ['Assigned', 'Approaching', 'Arrived'],
-          ),
-          const SizedBox(height: AppSpacing.lg),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (pickupAddress.isNotEmpty)
+                        Text(
+                          'Pickup: $pickupAddress',
+                          style: AppTypography.small(
+                            color: p.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      if (pickupAddress.isNotEmpty && officeAddress.isNotEmpty)
+                        const SizedBox(height: AppSpacing.lg),
+                      if (officeAddress.isNotEmpty)
+                        Text(
+                          'Drop: $officeAddress',
+                          style: AppTypography.small(
+                            color: p.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+          if (status.isNotEmpty) ...[
+            EmployeeStepTracker(
+              currentStep: activeStep,
+              labels: const ['Assigned', 'Approaching', 'Arrived'],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
           Row(
             children: [
               Expanded(

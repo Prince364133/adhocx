@@ -2,6 +2,7 @@ const { spawn, execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const configureGoogleMaps = require('./configure-google-maps');
 
 const PORT = parseInt(process.env.PORT || '7005', 10);
 const RELOAD_PORT = parseInt(process.env.RELOAD_PORT || '7015', 10);
@@ -193,6 +194,8 @@ const runOnAndroid = args.includes('--android');
 const runOnChrome = args.includes('--chrome');
 
 if (flutterCmd) {
+  configureGoogleMaps();
+
   const flutterBinDir = path.dirname(flutterCmd);
   const dartSdkBinDir = path.join(flutterBinDir, 'cache', 'dart-sdk', 'bin');
   const pathSeparator = process.platform === 'win32' ? ';' : ':';

@@ -15,7 +15,8 @@ class CabReassignedScreen extends StatelessWidget {
     return TripDataBuilder(
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final driver = (tracking['driver'] ?? next['driver']) as Map?;
@@ -24,13 +25,13 @@ class CabReassignedScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
-        final rating = driver?['rating']?.toString() ?? 'Verified';
+        final rating = driver?['rating']?.toString();
         final model = vehicle?['model']?.toString() ??
             vehicle?['vehicleType']?.toString() ??
-            'Vehicle pending';
+            '';
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString() ??
-            'Pending';
+            '';
 
         return EmployeeCenteredLayout(
           appBar: const EmployeeAppBar(),
@@ -48,7 +49,7 @@ class CabReassignedScreen extends StatelessWidget {
               TripVehicleCard(
                 model: model,
                 plate: plate,
-                details: vehicle?['category']?.toString() ?? 'Corporate Cab',
+                details: vehicle?['category']?.toString() ?? '',
               ),
             ],
           ),

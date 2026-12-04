@@ -1,14 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../../../repositories/http_employee_rider_repository.dart';
 import '../../../shared/components/components.dart';
+import '../../../shared/maps/map_env.dart';
 import '../../../state/employee_feature_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/employee_palette.dart';
+import 'address_location_picker_screen.dart';
 
 class AddressUpdateRequestScreen extends StatefulWidget {
   const AddressUpdateRequestScreen({super.key});
@@ -34,6 +41,16 @@ class _AddressUpdateRequestScreenState
   Object? _loadError;
   bool _loadingSummary = true;
   bool _requesting = false;
+  bool _locating = false;
+  bool _geocodingAddress = false;
+  Timer? _addressLookupTimer;
+  GoogleMapController? _mapController;
+  LatLng _mapCenter = const LatLng(20.5937, 78.9629);
+  LatLng? _selectedPoint;
+  String? _mapError;
+  int _geocodeRequestId = 0;
+  final Set<String> _manuallyEditedFields = {};
+  final Set<String> _autofilledFields = {};
 
   @override
   void initState() {
@@ -58,6 +75,7 @@ class _AddressUpdateRequestScreenState
     if (_initialized) return;
     _initialized = true;
     _refreshSummary();
+    _loadMapCenter();
   }
 
   @override
@@ -71,6 +89,7 @@ class _AddressUpdateRequestScreenState
     _pin.dispose();
     _details.dispose();
     _reason.dispose();
+    _addressLookupTimer?.cancel();
     super.dispose();
   }
 
@@ -111,8 +130,261 @@ class _AddressUpdateRequestScreenState
     }
   }
 
+  Future<void> _loadMapCenter() async {
+    try {
+      final profile =
+          await context.read<HttpEmployeeRiderRepository>().getProfile();
+      final pickup = profile['defaultPickupLocation'];
+      final office = profile['office'];
+      final location = pickup is Map ? pickup : office;
+      if (location is! Map) return;
+      final latitude = double.tryParse(location['latitude']?.toString() ?? '');
+      final longitude =
+          double.tryParse(location['longitude']?.toString() ?? '');
+      if (latitude == null ||
+          longitude == null ||
+          latitude < -90 ||
+          latitude > 90 ||
+          longitude < -180 ||
+          longitude > 180) {
+        return;
+      }
+      final center = LatLng(latitude, longitude);
+      if (!mounted) return;
+      setState(() => _mapCenter = center);
+      await _mapController?.animateCamera(
+        CameraUpdate.newLatLngZoom(center, 16),
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() => _mapError = 'Could not load map location: $error');
+      }
+    }
+  }
+
+  Future<void> _useCurrentLocation() async {
+    if (_locating) return;
+    setState(() {
+      _locating = true;
+      _mapError = null;
+    });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception(
+            'Turn on location services to use your current location.');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) {
+        throw Exception('Location permission was denied.');
+      }
+      if (permission == LocationPermission.deniedForever) {
+        throw Exception(
+          'Location permission is disabled. Enable it in your device settings.',
+        );
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      if (!mounted) return;
+      await _selectPoint(LatLng(position.latitude, position.longitude));
+    } catch (error) {
+      if (mounted) setState(() => _mapError = error.toString());
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  void _onMapTap(LatLng point) {
+    unawaited(_selectPoint(point));
+  }
+
+  Future<void> _openFullMap() async {
+    final selectedPoint = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => AddressLocationPickerScreen(
+          initialPosition: _mapCenter,
+          selectedPosition: _selectedPoint,
+        ),
+      ),
+    );
+    if (selectedPoint != null && mounted) {
+      await _selectPoint(selectedPoint);
+    }
+  }
+
+  Future<void> _selectPoint(LatLng point) async {
+    if (!mounted) return;
+    _addressLookupTimer?.cancel();
+    final requestId = ++_geocodeRequestId;
+    for (final field in _autofilledFields) {
+      if (!_manuallyEditedFields.contains(field)) {
+        _controllerFor(field).clear();
+      }
+    }
+    _autofilledFields.clear();
+    setState(() {
+      _selectedPoint = point;
+      _geocodingAddress = true;
+      _mapError = null;
+    });
+    unawaited(
+      _mapController?.animateCamera(CameraUpdate.newLatLngZoom(point, 16)) ??
+          Future<void>.value(),
+    );
+
+    try {
+      final address = await context
+          .read<HttpEmployeeRiderRepository>()
+          .reverseGeocodeAddress(
+            latitude: point.latitude,
+            longitude: point.longitude,
+          );
+      if (!mounted || requestId != _geocodeRequestId) return;
+      const fields = <String, String>{
+        'house': 'houseNumber',
+        'building': 'building',
+        'locality': 'locality',
+        'landmark': 'landmark',
+        'city': 'city',
+        'state': 'state',
+        'pin': 'pinCode',
+      };
+      for (final entry in fields.entries) {
+        if (_manuallyEditedFields.contains(entry.key)) continue;
+        final value = address[entry.value]?.toString().trim() ?? '';
+        if (value.isEmpty) continue;
+        _controllerFor(entry.key).text = value;
+        _autofilledFields.add(entry.key);
+      }
+    } catch (error) {
+      if (mounted && requestId == _geocodeRequestId) {
+        setState(() => _mapError = 'Could not find address details: $error');
+      }
+    } finally {
+      if (mounted && requestId == _geocodeRequestId) {
+        setState(() => _geocodingAddress = false);
+      }
+    }
+  }
+
+  void _scheduleAddressLookup() {
+    _addressLookupTimer?.cancel();
+    final requestId = ++_geocodeRequestId;
+    final query = [
+      _house.text,
+      _building.text,
+      _locality.text,
+      _landmark.text,
+      _city.text,
+      _state.text,
+      _pin.text,
+    ].map((part) => part.trim()).where((part) => part.isNotEmpty).join(', ');
+    final hasValidPin = RegExp(r'^[1-9][0-9]{5}$').hasMatch(_pin.text.trim());
+    final hasAddressPart = [
+      _building.text,
+      _locality.text,
+      _landmark.text,
+      _city.text,
+      _state.text,
+    ].any((part) => part.trim().length >= 4);
+    final hasHouseAddress = _house.text.trim().length >= 6;
+
+    if (query.length < 3 ||
+        (!hasValidPin && !hasAddressPart && !hasHouseAddress)) {
+      if (_geocodingAddress) {
+        setState(() => _geocodingAddress = false);
+      }
+      return;
+    }
+
+    setState(() => _geocodingAddress = true);
+    _addressLookupTimer = Timer(const Duration(milliseconds: 700), () {
+      unawaited(_geocodeEnteredAddress(query, requestId));
+    });
+  }
+
+  Future<void> _geocodeEnteredAddress(String query, int requestId) async {
+    if (!mounted || requestId != _geocodeRequestId) return;
+    setState(() {
+      _geocodingAddress = true;
+      _mapError = null;
+    });
+    try {
+      final result = await context
+          .read<HttpEmployeeRiderRepository>()
+          .geocodeAddress(address: query);
+      if (!mounted || requestId != _geocodeRequestId) return;
+      final latitude = double.tryParse(result['latitude']?.toString() ?? '');
+      final longitude = double.tryParse(result['longitude']?.toString() ?? '');
+      if (latitude == null ||
+          longitude == null ||
+          latitude < -90 ||
+          latitude > 90 ||
+          longitude < -180 ||
+          longitude > 180) {
+        throw const FormatException(
+            'Address lookup returned invalid coordinates');
+      }
+      final point = LatLng(latitude, longitude);
+      setState(() {
+        _mapCenter = point;
+        _selectedPoint = point;
+      });
+      await _mapController?.animateCamera(
+        CameraUpdate.newLatLngZoom(point, 16),
+      );
+    } catch (error) {
+      if (mounted && requestId == _geocodeRequestId) {
+        setState(() => _mapError = 'Could not locate entered address: $error');
+      }
+    } finally {
+      if (mounted && requestId == _geocodeRequestId) {
+        setState(() => _geocodingAddress = false);
+      }
+    }
+  }
+
+  TextEditingController _controllerFor(String field) {
+    switch (field) {
+      case 'house':
+        return _house;
+      case 'building':
+        return _building;
+      case 'locality':
+        return _locality;
+      case 'landmark':
+        return _landmark;
+      case 'city':
+        return _city;
+      case 'state':
+        return _state;
+      case 'pin':
+        return _pin;
+      default:
+        throw ArgumentError.value(field, 'field', 'Unknown address field');
+    }
+  }
+
+  void _markFieldManuallyEdited(String field) {
+    _manuallyEditedFields.add(field);
+    _autofilledFields.remove(field);
+    _scheduleAddressLookup();
+  }
+
   Future<void> _submit() async {
-    if (_submitting || _requesting || !_formKey.currentState!.validate()) return;
+    if (_submitting ||
+        _requesting ||
+        _geocodingAddress ||
+        !_formKey.currentState!.validate()) {
+      return;
+    }
     setState(() {
       _requesting = true;
       _submitting = true;
@@ -146,10 +418,13 @@ class _AddressUpdateRequestScreenState
     String label, {
     bool required = false,
     TextInputType? keyboardType,
+    String? field,
   }) =>
       TextFormField(
         controller: controller,
         keyboardType: keyboardType,
+        onChanged:
+            field == null ? null : (_) => _markFieldManuallyEdited(field),
         validator: required
             ? (value) {
                 if (value == null || value.trim().isEmpty) {
@@ -233,23 +508,140 @@ class _AddressUpdateRequestScreenState
                 FeatureSectionCard(
                   child: Column(
                     children: [
-                      _field(_house, 'House / Flat Number', required: true),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Choose your location',
+                              style: AppTypography.small(
+                                color: p.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _locating ? null : _useCurrentLocation,
+                            icon: _locating
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.my_location_rounded),
+                            label: Text(
+                              _locating ? 'Locating…' : 'Use current location',
+                            ),
+                          ),
+                        ],
+                      ),
+                      ClipRRect(
+                        borderRadius: AppRadius.borderLg,
+                        child: SizedBox(
+                          height: 220,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: isFlutterTestEnv
+                                    ? Container(
+                                        color: p.surface,
+                                        alignment: Alignment.center,
+                                        child: const Text('Map preview'),
+                                      )
+                                    : GoogleMap(
+                                        initialCameraPosition: CameraPosition(
+                                          target: _mapCenter,
+                                          zoom: 13,
+                                        ),
+                                        onMapCreated: (controller) {
+                                          _mapController = controller;
+                                        },
+                                        onTap: _onMapTap,
+                                        markers: _selectedPoint == null
+                                            ? const <Marker>{}
+                                            : {
+                                                Marker(
+                                                  markerId: const MarkerId(
+                                                    'address-selection',
+                                                  ),
+                                                  position: _selectedPoint!,
+                                                  draggable: true,
+                                                  onDragEnd: _onMapTap,
+                                                ),
+                                              },
+                                        mapToolbarEnabled: false,
+                                        myLocationButtonEnabled: false,
+                                        zoomControlsEnabled: false,
+                                      ),
+                              ),
+                              Positioned(
+                                top: AppSpacing.sm,
+                                right: AppSpacing.sm,
+                                child: Material(
+                                  color: p.surface,
+                                  shape: const CircleBorder(),
+                                  elevation: 3,
+                                  child: IconButton(
+                                    tooltip: 'Open full map',
+                                    onPressed: _openFullMap,
+                                    icon:
+                                        const Icon(Icons.open_in_full_rounded),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_mapError != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            _mapError!,
+                            style: AppTypography.small(color: AppColors.error),
+                          ),
+                        ),
+                      ],
+                      if (_geocodingAddress) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        const LinearProgressIndicator(),
+                      ],
+                      const SizedBox(height: AppSpacing.lg),
+                      _field(
+                        _house,
+                        'House / Flat Number',
+                        required: true,
+                        field: 'house',
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       _field(_building, 'Building / Street Name',
-                          required: true),
+                          required: true, field: 'building'),
                       const SizedBox(height: AppSpacing.md),
-                      _field(_locality, 'Area / Locality', required: true),
+                      _field(_locality, 'Area / Locality',
+                          required: true, field: 'locality'),
                       const SizedBox(height: AppSpacing.md),
-                      _field(_landmark, 'Landmark'),
+                      _field(_landmark, 'Landmark', field: 'landmark'),
                       const SizedBox(height: AppSpacing.md),
                       Row(
                         children: [
                           Expanded(
-                            child: _field(_city, 'City', required: true),
+                            child: _field(
+                              _city,
+                              'City',
+                              required: true,
+                              field: 'city',
+                            ),
                           ),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
-                            child: _field(_state, 'State', required: true),
+                            child: _field(
+                              _state,
+                              'State',
+                              required: true,
+                              field: 'state',
+                            ),
                           ),
                         ],
                       ),
@@ -258,6 +650,7 @@ class _AddressUpdateRequestScreenState
                         controller: _pin,
                         keyboardType: TextInputType.number,
                         maxLength: 6,
+                        onChanged: (_) => _markFieldManuallyEdited('pin'),
                         validator: (value) {
                           final pin = value?.trim() ?? '';
                           if (pin.isEmpty) return 'PIN Code is required';
@@ -285,9 +678,14 @@ class _AddressUpdateRequestScreenState
                   controller: _reason,
                   minLines: 3,
                   maxLines: 5,
+                  maxLength: 100,
+                  maxLengthEnforcement: MaxLengthEnforcement.enforced,
                   validator: (value) {
                     if (value == null || value.trim().length < 10) {
                       return 'Please explain the address change';
+                    }
+                    if (value.trim().length > 100) {
+                      return 'Use 100 characters or fewer';
                     }
                     return null;
                   },
@@ -318,7 +716,11 @@ class _AddressUpdateRequestScreenState
                       ? 'Submitting…'
                       : 'Submit Request',
                   icon: Icons.send_rounded,
-                  onPressed: hasPending || _loadingSummary || _requesting || _submitting
+                  onPressed: hasPending ||
+                          _loadingSummary ||
+                          _requesting ||
+                          _submitting ||
+                          _geocodingAddress
                       ? null
                       : _submit,
                 ),

@@ -15,13 +15,14 @@ class TripInProgressScreen extends StatelessWidget {
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final officeDest = next['officeDestination'] as Map?;
         final destination = officeDest?['name']?.toString() ??
             officeDest?['addressText']?.toString() ??
-            'Corporate Office';
+            '';
         final etaMinutes = tracking['estimatedArrivalMinutes'];
         final distMeters = tracking['distanceToPickupMeters'];
         final distanceLabel = distMeters is num
@@ -40,11 +41,13 @@ class TripInProgressScreen extends StatelessWidget {
               padding: AppSpacing.paddingXl,
               child: Column(
                 children: [
-                  TripDestinationTile(
-                    label: 'To Office',
-                    value: destination,
-                  ),
-                  Divider(color: p.border, height: AppSpacing.xxl + 4),
+                  if (destination.isNotEmpty) ...[
+                    TripDestinationTile(
+                      label: 'To Office',
+                      value: destination,
+                    ),
+                    Divider(color: p.border, height: AppSpacing.xxl + 4),
+                  ],
                   Row(
                     children: [
                       Icon(Icons.access_time_filled, color: p.accent, size: 18),

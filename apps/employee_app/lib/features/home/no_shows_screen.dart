@@ -265,23 +265,30 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
         (raw?['reactivation'] is Map
             ? Map<String, dynamic>.from(raw!['reactivation'] as Map)
             : null);
-    final status =
-        request?['status']?.toString().toUpperCase() ?? features.reactivationStatus;
+    final status = request?['status']?.toString().toUpperCase() ??
+        features.reactivationStatus;
     final count = riderData.noShowCount ?? features.noShowCount;
     final limit = (raw?['limit'] as num?)?.toInt() ?? features.noShowLimit;
-    final blocked = (raw?['blocked'] as bool?) ??
-        (features.noShowMonthKey != null
+    final featureHasBlockState =
+        features.noShowBlocked || features.noShowLimit != null;
+    final blocked = raw?['blocked'] as bool? ??
+        (featureHasBlockState
             ? features.noShowBlocked
-            : (count >= limit && status != 'APPROVED'));
+            : limit == null
+                ? null
+                : count >= limit && status != 'APPROVED');
     final noShowHistory = riderData.noShowHistory.isNotEmpty
         ? riderData.noShowHistory
         : features.noShowHistory;
-    final decisionDate = _shortDate(request?['reviewedAt'] ?? request?['decidedAt']);
+    final decisionDate =
+        _shortDate(request?['reviewedAt'] ?? request?['decidedAt']);
     final remarks =
         (request?['managerNotes'] ?? request?['decisionRemarks'])?.toString() ??
             features.reactivationRemarks;
     final showRequestButton =
-        (blocked || count >= limit) && status != 'PENDING' && status != 'APPROVED';
+        (blocked == true || (limit != null && count >= limit)) &&
+            status != 'PENDING' &&
+            status != 'APPROVED';
 
     return Scaffold(
       backgroundColor: p.background,
@@ -346,7 +353,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                         width: 58,
                         height: 58,
                         decoration: BoxDecoration(
-                          color: blocked
+                          color: blocked == true
                               ? AppColors.error.withAlpha(38)
                               : count == 0
                                   ? AppColors.success.withAlpha(32)
@@ -357,9 +364,9 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                         ),
                         child: Center(
                           child: Text(
-                            '$count / $limit',
+                            '$count / ${limit ?? '—'}',
                             style: AppTypography.h3(
-                              color: blocked
+                              color: blocked == true
                                   ? AppColors.error
                                   : p.textPrimary,
                             ),
@@ -379,7 +386,9 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '$count of $limit',
+                              limit == null
+                                  ? '$count recorded · limit not set'
+                                  : '$count of $limit',
                               style: AppTypography.h2(
                                 color: p.textPrimary,
                               ),
@@ -391,7 +400,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                NoShowProgress(count: count),
+                NoShowProgress(count: count, limit: limit),
                 const SizedBox(height: AppSpacing.lg),
                 NoShowStatusCard(count: count, blocked: blocked),
                 if (status == 'APPROVED') ...[
@@ -434,10 +443,10 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                     style: AppTypography.small(color: p.textSecondary),
                   ),
                 ),
-                if (blocked || status != null) ...[
+                if (blocked == true || status != null) ...[
                   const SizedBox(height: AppSpacing.xxl),
                   FeatureSectionCard(
-                    borderColor: blocked
+                    borderColor: blocked == true
                         ? AppColors.error.withAlpha(130)
                         : AppColors.success.withAlpha(120),
                     child: Column(
@@ -446,17 +455,17 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                         Row(
                           children: [
                             Icon(
-                              blocked
+                              blocked == true
                                   ? Icons.block_rounded
                                   : Icons.check_circle_rounded,
-                              color: blocked
+                              color: blocked == true
                                   ? AppColors.error
                                   : AppColors.success,
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Text(
-                                blocked
+                                blocked == true
                                     ? 'Transportation Access Blocked'
                                     : 'Reactivation Request',
                                 style: AppTypography.h4(
@@ -469,9 +478,9 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         Text(
-                          blocked
-                              ? 'Current count: $count of $limit this month. Future transportation trips are restricted until your manager approves a reactivation request. You can still use the rest of the app.'
-                              : 'Your manager approved the reactivation request. Transportation access is restored — your monthly count remains $count of $limit.',
+                          blocked == true
+                              ? 'Current count: $count${limit == null ? '' : ' of $limit'} this month. Future transportation trips are restricted until your manager approves a reactivation request. You can still use the rest of the app.'
+                              : 'Your manager approved the reactivation request. Transportation access is restored — your monthly count remains $count${limit == null ? '' : ' of $limit'}.',
                           style: AppTypography.small(
                             color: p.textSecondary,
                           ),
@@ -497,11 +506,10 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.sm),
-                          if (((request?['explanation'] ??
-                                          request?['reason'])
-                                      ?.toString()
-                                      .isNotEmpty) ==
-                                  true)
+                          if (((request?['explanation'] ?? request?['reason'])
+                                  ?.toString()
+                                  .isNotEmpty) ==
+                              true)
                             Text(
                               'Explanation: ${request?['explanation'] ?? request?['reason']}',
                               style: AppTypography.small(
@@ -542,7 +550,7 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
                             ),
                           ),
                         ],
-                        if (blocked &&
+                        if (blocked == true &&
                             status != 'PENDING' &&
                             status != 'APPROVED') ...[
                           const SizedBox(height: AppSpacing.md),

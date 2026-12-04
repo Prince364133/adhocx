@@ -204,7 +204,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           style: AppTypography.body(color: p.textPrimary)
               .copyWith(letterSpacing: 0.6),
           decoration: InputDecoration(
-            hintText: '98765 43210',
+            hintText: 'Enter mobile number',
             hintStyle: AppTypography.body(color: p.textMuted),
             prefixIcon: Container(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),

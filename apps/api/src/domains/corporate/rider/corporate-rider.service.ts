@@ -680,6 +680,8 @@ export class CorporateRiderService {
         boardingOtp: s.boardingOtp,
         pickupAddress: s.addressText || defaultAddress,
         destinationAddress: route.office?.name ?? 'Corporate Office',
+        pickupPoint: toPoint(s.latitude, s.longitude),
+        dropoffPoint: toPoint(route.office?.latitude, route.office?.longitude),
         driver: driver
           ? {
               id: driver.id,

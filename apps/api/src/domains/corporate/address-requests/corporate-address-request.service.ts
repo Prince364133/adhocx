@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../../modules/audit/audit.service';
@@ -62,6 +63,54 @@ export class CorporateAddressRequestService {
     private readonly h3Service: H3Service,
     @Optional() private readonly geocoder?: GoogleGeocodingAdapter,
   ) {}
+
+  async reverseGeocodeAddress(
+    latitude: unknown,
+    longitude: unknown,
+  ) {
+    if (
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      throw new BadRequestException('A valid latitude and longitude are required');
+    }
+    if (!this.geocoder) {
+      throw new ConflictException('Address lookup is not configured');
+    }
+
+    return this.geocoder.reverseGeocode(latitude, longitude);
+  }
+
+  async geocodeAddress(address: unknown) {
+    if (typeof address !== 'string' || address.trim().length < 3) {
+      throw new BadRequestException('Enter at least 3 characters of an address');
+    }
+    const query = address.trim();
+    if (query.length > MAX_ADDRESS_LENGTH) {
+      throw new BadRequestException('Address is too long');
+    }
+    if (!this.geocoder) {
+      throw new ConflictException('Address lookup is not configured');
+    }
+
+    const result = await this.geocoder.geocode(query);
+    if (!result.isRealGeocode) {
+      throw new ServiceUnavailableException(
+        'Google address lookup is unavailable; try again later',
+      );
+    }
+    return {
+      latitude: result.lat,
+      longitude: result.lng,
+      formattedAddress: result.matchedAddress,
+    };
+  }
 
   // ---------------------------------------------------------------------------
   // EMPLOYEE SELF-SERVICE (/corporate/me/address-requests)

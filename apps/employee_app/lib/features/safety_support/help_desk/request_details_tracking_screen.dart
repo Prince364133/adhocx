@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
@@ -23,7 +22,13 @@ class RequestDetailsTrackingScreen extends StatefulWidget {
 class _RequestDetailsTrackingScreenState
     extends State<RequestDetailsTrackingScreen> {
   Map<String, dynamic>? _ticket;
+  final TextEditingController _messageController = TextEditingController();
+  List<Map<String, dynamic>> _messages = const [];
   bool _loading = true;
+  bool _loadingMessages = false;
+  bool _sendingMessage = false;
+  String? _ticketError;
+  String? _messagesError;
 
   @override
   void initState() {
@@ -57,7 +62,9 @@ class _RequestDetailsTrackingScreenState
         try {
           final detailed = await data.repository.getTicketDetails(ticketId);
           initial = detailed;
-        } catch (_) {}
+        } catch (e) {
+          _ticketError = e.toString().replaceFirst('Exception: ', '');
+        }
       }
     }
 
@@ -66,7 +73,96 @@ class _RequestDetailsTrackingScreenState
         _ticket = initial;
         _loading = false;
       });
+      if (ticketId != null &&
+          ticketId.isNotEmpty &&
+          initial != null &&
+          EmployeeDataProvider.isActiveSupportTicket(initial)) {
+        await _loadMessages(ticketId);
+      }
     }
+  }
+
+  Future<void> _loadMessages(String ticketId) async {
+    final data = maybeEmployeeData(context);
+    if (data == null) return;
+    setState(() {
+      _loadingMessages = true;
+      _messagesError = null;
+    });
+    try {
+      final rawMessages = await data.repository.getTicketMessages(ticketId);
+      if (!mounted) return;
+      setState(() {
+        _messages = rawMessages
+            .whereType<Map>()
+            .map((message) => _normalizeMessage(
+                  Map<String, dynamic>.from(message),
+                ))
+            .toList();
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _messagesError = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMessages = false);
+    }
+  }
+
+  Map<String, dynamic> _normalizeMessage(Map<String, dynamic> raw) {
+    final senderRole =
+        (raw['senderRole'] ?? raw['authorRole'] ?? '').toString().toUpperCase();
+    final sender = raw['sender']?.toString().toLowerCase();
+    final isEmployee = senderRole == 'EMPLOYEE' ||
+        senderRole == 'USER' ||
+        sender == 'user' ||
+        sender == 'employee';
+    final time = EmployeeDataProvider.formatDisplayTime(
+      raw['createdAt']?.toString() ?? raw['time']?.toString(),
+    );
+    return {
+      'isEmployee': isEmployee,
+      'text': raw['message']?.toString() ??
+          raw['body']?.toString() ??
+          raw['text']?.toString() ??
+          '',
+      'time': time,
+    };
+  }
+
+  Future<void> _sendMessage() async {
+    final text = _messageController.text.trim();
+    final ticketId = _ticket?['id']?.toString();
+    final data = maybeEmployeeData(context);
+    if (text.isEmpty || ticketId == null || ticketId.isEmpty || data == null) {
+      return;
+    }
+    setState(() {
+      _sendingMessage = true;
+      _messagesError = null;
+    });
+    try {
+      await data.repository.sendTicketMessage(ticketId, text);
+      _messageController.clear();
+      await _loadMessages(ticketId);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _messagesError =
+              'Could not send your message: ${e.toString().replaceFirst('Exception: ', '')}';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _sendingMessage = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
   }
 
   @override
@@ -88,7 +184,8 @@ class _RequestDetailsTrackingScreenState
           child: EmployeeEmptyState(
             icon: Icons.confirmation_number_outlined,
             title: 'No ticket selected',
-            description: 'Submit a support ticket or select one from My Requests.',
+            description:
+                'Submit a support ticket or select one from My Requests.',
           ),
         ),
       );
@@ -117,9 +214,11 @@ class _RequestDetailsTrackingScreenState
         const <Map<String, dynamic>>[];
     final resolutionNotes = ticket['resolutionNotes']?.toString().trim() ?? '';
     final isResolved = statusRaw == 'RESOLVED' || statusRaw == 'CLOSED';
+    final showConversation = EmployeeDataProvider.isActiveSupportTicket(ticket);
     final isInProgress = statusRaw == 'IN_PROGRESS' ||
         statusRaw == 'WAITING_FOR_CORPORATE' ||
         statusRaw == 'ASSIGNED';
+    final data = maybeEmployeeData(context);
 
     Widget meta(String label, String value) => Row(
           children: [
@@ -193,6 +292,13 @@ class _RequestDetailsTrackingScreenState
                           .toString()
                           .replaceAll('_', ' '),
                     ),
+                    if (_ticketError != null) ...[
+                      Divider(color: p.border, height: AppSpacing.xxl),
+                      Text(
+                        'Ticket details could not be refreshed: $_ticketError',
+                        style: AppTypography.caption(color: AppColors.error),
+                      ),
+                    ],
                     if (description.isNotEmpty) ...[
                       Divider(color: p.border, height: AppSpacing.xxl),
                       Text(
@@ -248,8 +354,8 @@ class _RequestDetailsTrackingScreenState
                   entries: [
                     TripTimelineEntry(
                       dotColor: AppColors.success,
-                      dotChild:
-                          const Icon(Icons.check, size: 12, color: Colors.white),
+                      dotChild: const Icon(Icons.check,
+                          size: 12, color: Colors.white),
                       title: 'Request Received',
                       subtitle: createdAt.isNotEmpty ? createdAt : 'Submitted',
                     ),
@@ -288,19 +394,158 @@ class _RequestDetailsTrackingScreenState
                   ],
                 ),
               ),
-              if (ticketId.isNotEmpty) ...[
+              if (showConversation) ...[
                 const SizedBox(height: AppSpacing.xl),
-                EmployeePrimaryButton(
-                  label: 'Open Support Chat',
-                  icon: Icons.chat_bubble_outline_rounded,
-                  onPressed: () => context.push(
-                    AppRoutes.liveSupportChat,
-                    extra: ticketId,
+                TripSectionCard(
+                  title: 'Conversation',
+                  description:
+                      'Messages between you and the AdhocX support team.',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_loadingMessages)
+                        const Padding(
+                          padding: EdgeInsets.all(AppSpacing.lg),
+                          child: Center(
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      else if (_messagesError != null)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _messagesError!,
+                              style:
+                                  AppTypography.caption(color: AppColors.error),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            TextButton.icon(
+                              onPressed: ticketId.isEmpty
+                                  ? null
+                                  : () => _loadMessages(ticketId),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Try again'),
+                            ),
+                          ],
+                        )
+                      else if (_messages.isEmpty)
+                        Text(
+                          'No messages yet. Send a message to continue this ticket.',
+                          style: AppTypography.caption(color: p.textMuted),
+                        )
+                      else
+                        for (final message in _messages) ...[
+                          _TicketMessageBubble(message: message),
+                          const SizedBox(height: AppSpacing.md),
+                        ],
+                      if (ticketId.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _messageController,
+                                textInputAction: TextInputAction.send,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                onSubmitted: (_) => _sendMessage(),
+                                style: AppTypography.body(color: p.textPrimary),
+                                decoration: InputDecoration(
+                                  hintText: 'Write a reply...',
+                                  filled: true,
+                                  fillColor: p.surfaceElevated,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm + 2,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: AppRadius.borderPill,
+                                    borderSide: BorderSide.none,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            IconButton.filled(
+                              tooltip: 'Send reply',
+                              onPressed: _sendingMessage || data == null
+                                  ? null
+                                  : _sendMessage,
+                              style: IconButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: _sendingMessage
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.send_rounded, size: 18),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TicketMessageBubble extends StatelessWidget {
+  final Map<String, dynamic> message;
+
+  const _TicketMessageBubble({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    final isEmployee = message['isEmployee'] == true;
+    return Align(
+      alignment: isEmployee ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 2,
+        ),
+        decoration: BoxDecoration(
+          color: isEmployee ? AppColors.primary : p.surface,
+          border: isEmployee ? null : Border.all(color: p.border),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment:
+              isEmployee ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Text(
+              message['text']?.toString() ?? '',
+              style: AppTypography.body(
+                color: isEmployee ? Colors.white : p.textPrimary,
+              ),
+            ),
+            if ((message['time']?.toString() ?? '').isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                message['time'].toString(),
+                style: AppTypography.micro(
+                  color: isEmployee ? Colors.white70 : p.textMuted,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

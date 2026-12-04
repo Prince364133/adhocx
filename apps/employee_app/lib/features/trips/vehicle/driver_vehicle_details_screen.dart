@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
-import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -16,7 +15,8 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final driver = (tracking['driver'] ?? next['driver']) as Map?;
@@ -25,15 +25,13 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
-        final rating = driver?['rating'] != null
-            ? '${driver!['rating']} ★'
-            : 'Verified Driver';
+        final rating = driver?['rating']?.toString();
         final model = vehicle?['model']?.toString() ??
             vehicle?['vehicleType']?.toString() ??
-            'Vehicle pending assignment';
+            '';
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString() ??
-            'Not yet assigned';
+            '';
         final subtitleParts = [
           if (vehicle?['color'] != null &&
               vehicle!['color'].toString().isNotEmpty)
@@ -95,32 +93,35 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: AppSpacing.md + 2),
-                          Text(
-                            model,
-                            style: AppTypography.h4(
-                              color: p.textPrimary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.xs,
-                            ),
-                            decoration: BoxDecoration(
-                              color: p.surface,
-                              borderRadius: AppRadius.borderMd,
-                              border: Border.all(color: p.border),
-                            ),
-                            child: Text(
-                              plate,
-                              style: AppTypography.bodyMedium(
-                                color: p.accent,
+                          if (model.isNotEmpty)
+                            Text(
+                              model,
+                              style: AppTypography.h4(
+                                color: p.textPrimary,
                                 fontWeight: FontWeight.w800,
-                              ).copyWith(letterSpacing: 1.0),
+                              ),
                             ),
-                          ),
+                          if (plate.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.surface,
+                                borderRadius: AppRadius.borderMd,
+                                border: Border.all(color: p.border),
+                              ),
+                              child: Text(
+                                plate,
+                                style: AppTypography.bodyMedium(
+                                  color: p.accent,
+                                  fontWeight: FontWeight.w800,
+                                ).copyWith(letterSpacing: 1.0),
+                              ),
+                            ),
+                          ],
                           if (subtitleParts.isNotEmpty) ...[
                             const SizedBox(height: AppSpacing.sm),
                             Text(
@@ -133,49 +134,6 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                           ],
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xxl),
-                  AppCard(
-                    width: double.infinity,
-                    padding: AppSpacing.paddingXl,
-                    child: Column(
-                      children: [
-                        for (final (i, label) in const [
-                          'Driver Verified',
-                          'Vehicle Verified',
-                          'Commercial Permit',
-                        ].indexed) ...[
-                          if (i > 0)
-                            Divider(color: p.border, height: AppSpacing.xxl),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  label,
-                                  style: AppTypography.bodyMedium(
-                                    color: p.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.all(AppSpacing.xs),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.successContainer,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.check,
-                                  size: 16,
-                                  color: AppColors.successText,
-                                  semanticLabel: 'Verified',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
                     ),
                   ),
                 ],

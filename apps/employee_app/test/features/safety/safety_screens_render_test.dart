@@ -27,6 +27,7 @@ final _screens = <String, Widget Function()>{
   'Lost property': () => const LostPropertyScreen(),
   'Live chat': () => const LiveSupportChatScreen(),
   'My requests': () => const MyRequestsTicketsScreen(),
+  'Raise support ticket': () => const RaiseSupportTicketScreen(),
   'Request details': () => const RequestDetailsTrackingScreen(),
   'Request resolved': () => const RequestResolvedScreen(),
 };
@@ -184,7 +185,8 @@ void main() {
     expect(find.text('Cancel'), findsOneWidget);
   });
 
-  testWidgets('a 3-second SOS hold sends exactly one alert when active route exists',
+  testWidgets(
+      'a 3-second SOS hold sends exactly one alert when active route exists',
       (tester) async {
     _sosPushes = 0;
     Map<String, dynamic>? capturedBody;

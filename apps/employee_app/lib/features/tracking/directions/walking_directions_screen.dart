@@ -19,16 +19,16 @@ class WalkingDirectionsScreen extends StatelessWidget {
       refreshInterval: const Duration(seconds: 15),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final pickupLoc = next['pickupLocation'] as Map?;
-        final address =
-            pickupLoc?['addressText']?.toString() ?? 'Designated pickup point';
+        final address = pickupLoc?['addressText']?.toString() ?? '';
         final distMeters = tracking['distanceToPickupMeters'];
         final distanceText = distMeters is num
             ? '${distMeters.round()} m'
-            : 'Head to your pickup bay';
+            : 'Distance unavailable';
 
         return Scaffold(
           backgroundColor: p.background,
@@ -85,14 +85,15 @@ class WalkingDirectionsScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    Text(
-                                      address,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTypography.caption(
-                                        color: Colors.white.withAlpha(179),
+                                    if (address.isNotEmpty)
+                                      Text(
+                                        address,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.caption(
+                                          color: Colors.white.withAlpha(179),
+                                        ),
                                       ),
-                                    ),
                                   ],
                                 ),
                               ),

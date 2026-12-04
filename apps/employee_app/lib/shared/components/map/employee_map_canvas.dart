@@ -34,9 +34,9 @@ class EmployeeMapMarkerSpec {
 
 /// Shared Google Map surface for the Employee App.
 ///
-/// - Renders real `GoogleMap` tiles with the supplied markers on Android/Web.
-/// - Under `flutter test` (no platform-view host) or when no marker has valid
-///   coordinates, renders a neutral placeholder instead of fabricating a map.
+/// - Renders real `GoogleMap` tiles on Android/Web when valid coordinates are
+///   supplied; an unavailable state is shown when they are not.
+/// - Under `flutter test` (no platform-view host), renders a neutral placeholder.
 /// - Camera frames all markers on first layout; when [selectedMarkerId]
 ///   changes, the camera animates to that marker. Marker-id set changes
 ///   (e.g. a leg change) re-fit the bounds; position-only updates (driver
@@ -54,6 +54,9 @@ class EmployeeMapCanvas extends StatefulWidget {
   /// Optional pill badge rendered top-centre (e.g. "ETA 4 min").
   final String? etaLabel;
 
+  /// Called with the tapped coordinate for map-based location selection.
+  final ValueChanged<LatLng>? onTap;
+
   /// Corner radius of the map container. Pass 0 for full-bleed maps.
   final double borderRadius;
 
@@ -65,6 +68,7 @@ class EmployeeMapCanvas extends StatefulWidget {
     this.onMarkerTap,
     this.interactive = true,
     this.etaLabel,
+    this.onTap,
     this.borderRadius = 18,
   });
 
@@ -113,8 +117,7 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
     }
   }
 
-  Future<void> _moveCamera(CameraUpdate update,
-      {bool animate = true}) async {
+  Future<void> _moveCamera(CameraUpdate update, {bool animate = true}) async {
     final controller = _controller;
     if (controller == null) return;
     try {
@@ -128,8 +131,7 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
     }
   }
 
-  Future<void> _focusMarker(EmployeeMapMarkerSpec spec,
-      {bool animate = true}) {
+  Future<void> _focusMarker(EmployeeMapMarkerSpec spec, {bool animate = true}) {
     return _moveCamera(
       CameraUpdate.newLatLngZoom(
         LatLng(spec.latitude, spec.longitude),
@@ -207,18 +209,10 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
 
   CameraPosition _initialCamera() {
     final markers = _validMarkers;
-    if (markers.isEmpty) {
-      return const CameraPosition(
-        target: LatLng(17.385, 78.486),
-        zoom: 11,
-      );
-    }
     final lat =
-        markers.map((m) => m.latitude).reduce((a, b) => a + b) /
-            markers.length;
-    final lng =
-        markers.map((m) => m.longitude).reduce((a, b) => a + b) /
-            markers.length;
+        markers.map((m) => m.latitude).reduce((a, b) => a + b) / markers.length;
+    final lng = markers.map((m) => m.longitude).reduce((a, b) => a + b) /
+        markers.length;
     return CameraPosition(
       target: LatLng(lat, lng),
       zoom: markers.length == 1 ? 15 : 12,
@@ -236,30 +230,50 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
   }
 
   Widget _buildMap(BuildContext context) {
-    if (isFlutterTestEnv || _validMarkers.isEmpty) {
+    if (_validMarkers.isEmpty) {
+      final p = EmployeePalette.of(context);
+      return Container(
+        color: p.surfaceElevated,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.location_off_outlined, size: 36, color: p.textMuted),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Location unavailable',
+                style: AppTypography.caption(color: p.textMuted),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (isFlutterTestEnv) {
       return _placeholder(context);
     }
     final interactive = widget.interactive;
     return IgnorePointer(
       ignoring: !interactive,
       child: GoogleMap(
-      initialCameraPosition: _initialCamera(),
-      markers: _buildMarkers(),
-      onMapCreated: (controller) {
-        _controller = controller;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _framePoints(animate: false);
-        });
-      },
-      scrollGesturesEnabled: interactive,
-      zoomGesturesEnabled: interactive,
-      rotateGesturesEnabled: interactive,
-      tiltGesturesEnabled: false,
-      zoomControlsEnabled: false,
-      myLocationButtonEnabled: false,
-      mapToolbarEnabled: false,
-      compassEnabled: interactive,
-      buildingsEnabled: true,
+        initialCameraPosition: _initialCamera(),
+        markers: _buildMarkers(),
+        onMapCreated: (controller) {
+          _controller = controller;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _framePoints(animate: false);
+          });
+        },
+        onTap: widget.onTap,
+        scrollGesturesEnabled: interactive,
+        zoomGesturesEnabled: interactive,
+        rotateGesturesEnabled: interactive,
+        tiltGesturesEnabled: false,
+        zoomControlsEnabled: false,
+        myLocationButtonEnabled: false,
+        mapToolbarEnabled: false,
+        compassEnabled: interactive,
+        buildingsEnabled: true,
       ),
     );
   }

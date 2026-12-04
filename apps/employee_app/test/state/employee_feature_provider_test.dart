@@ -92,8 +92,12 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
 
 /// Builds the provider trio wired the same way as `main.dart`, with a
 /// controllable auth provider and an in-memory backend stub.
-Future<({EmployeeFeatureProvider features, EmployeeDataProvider data,
-    EmployeeAuthProvider auth})> _createAuthenticatedHarness({
+Future<
+    ({
+      EmployeeFeatureProvider features,
+      EmployeeDataProvider data,
+      EmployeeAuthProvider auth
+    })> _createAuthenticatedHarness({
   required MockClient mockHttp,
   EmployeeUser? sessionUser,
 }) async {
@@ -131,6 +135,7 @@ void main() {
 
     provider.syncNoShowSnapshotFromServer(
       count: 3,
+      limit: 3,
       history: [
         {
           'number': 3,
@@ -142,6 +147,22 @@ void main() {
     expect(provider.noShowCount, 3);
     expect(provider.transportationBlocked, isTrue);
     expect(provider.noShowHistory.single['tripType'], 'Evening Logout');
+  });
+
+  test('missing no-show limit stays unconfigured instead of defaulting',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final provider = EmployeeFeatureProvider(preferences: preferences);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    provider.syncNoShowSnapshotFromServer(count: 3, history: [], limit: 3);
+    expect(provider.noShowLimit, 3);
+
+    provider.syncNoShowSnapshotFromServer(count: 3, history: []);
+
+    expect(provider.noShowLimit, isNull);
+    expect(provider.transportationBlocked, isFalse);
   });
 
   test('manager request data is populated from the backend summary', () async {
@@ -192,17 +213,19 @@ void main() {
           'monthlyCount': monthlyCount,
           'limit': 3,
           'blocked': blocked,
-          'history': List.generate(monthlyCount, (i) => {
-                'id': 'stop-$i',
-                'date': '2026-11-2${i + 0}',
-                'time': '08:1$i',
-                'tripType': 'PICKUP',
-                'direction': 'LOGIN',
-                'routeId': 'route-$i',
-                'shiftDate': '2026-11-2${i + 0}',
-                'reason': null,
-                'status': 'NO_SHOW',
-              }),
+          'history': List.generate(
+              monthlyCount,
+              (i) => {
+                    'id': 'stop-$i',
+                    'date': '2026-11-2${i + 0}',
+                    'time': '08:1$i',
+                    'tripType': 'PICKUP',
+                    'direction': 'LOGIN',
+                    'routeId': 'route-$i',
+                    'shiftDate': '2026-11-2${i + 0}',
+                    'reason': null,
+                    'status': 'NO_SHOW',
+                  }),
           'reactivation': reactivationStatus == 'NONE'
               ? null
               : {
@@ -256,8 +279,7 @@ void main() {
     expect(provider.reactivationStatus, isNull);
 
     // Submitting a reactivation hits the backend, not local simulation.
-    await provider.submitReactivation(
-        'Travel was disrupted by floods');
+    await provider.submitReactivation('Travel was disrupted by floods');
     expect(submittedReasons, ['Travel was disrupted by floods']);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(provider.reactivationStatus, 'PENDING');
@@ -378,8 +400,8 @@ void main() {
     expect(submittedBodies, hasLength(1));
     expect(provider.addressRequests, hasLength(1));
     expect(provider.addressRequests.last['status'], 'PENDING');
-    expect(provider.addressRequests.last['proposedAddress'],
-        proposed.fullAddress);
+    expect(
+        provider.addressRequests.last['proposedAddress'], proposed.fullAddress);
     expect(provider.registeredAddress.fullAddress, original);
 
     // A second submission is blocked while one is pending.
@@ -427,8 +449,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
     expect(provider.addressRequests.last['status'], 'APPROVED');
-    expect(provider.registeredAddress.fullAddress,
-        'Miyapur, Hyderabad');
+    expect(provider.registeredAddress.fullAddress, 'Miyapur, Hyderabad');
 
     provider.dispose();
     dataProvider.dispose();
@@ -442,8 +463,18 @@ void main() {
       if (req.url.path.endsWith('/corporate/me/locations')) {
         return _ok({
           'locations': [
-            {'id': 'gateway', 'addressText': 'Gateway', 'latitude': 17.4, 'longitude': 78.4},
-            {'id': 'mall', 'addressText': 'Mall', 'latitude': 17.41, 'longitude': 78.41},
+            {
+              'id': 'gateway',
+              'addressText': 'Gateway',
+              'latitude': 17.4,
+              'longitude': 78.4
+            },
+            {
+              'id': 'mall',
+              'addressText': 'Mall',
+              'latitude': 17.41,
+              'longitude': 78.41
+            },
           ],
           'defaultPickupLocation': {
             'addressText': 'Gateway',
@@ -681,7 +712,8 @@ void main() {
     final mockHttp = MockClient((req) async {
       final path = req.url.path;
       if (path.endsWith('/corporate/me/no-shows')) {
-        recordedNoShowQueries.add(Map<String, String>.from(req.url.queryParameters));
+        recordedNoShowQueries
+            .add(Map<String, String>.from(req.url.queryParameters));
         return _ok({
           'monthKey': '2026-12',
           'monthlyCount': 1,

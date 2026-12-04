@@ -57,6 +57,7 @@ class EmployeeAddress {
       city,
       state,
       pinCode,
+      additionalDetails,
     ].where((value) => value.trim().isNotEmpty).join(', ');
   }
 
@@ -115,8 +116,6 @@ class PickupPointOption {
   final String description;
   final String landmark;
   final String distance;
-  final double x;
-  final double y;
 
   /// Real coordinates from `GET /corporate/me/locations`. Null when the
   /// backend record has no usable position — such points cannot be shown
@@ -130,8 +129,6 @@ class PickupPointOption {
     required this.description,
     required this.landmark,
     required this.distance,
-    required this.x,
-    required this.y,
     this.latitude,
     this.longitude,
   });
@@ -142,8 +139,6 @@ class PickupPointOption {
         'description': description,
         'landmark': landmark,
         'distance': distance,
-        'x': x,
-        'y': y,
         if (latitude != null) 'latitude': latitude,
         if (longitude != null) 'longitude': longitude,
       };
@@ -155,10 +150,9 @@ class PickupPointOption {
         description: json['description']?.toString() ?? '',
         landmark: json['landmark']?.toString() ?? '',
         distance: json['distance']?.toString() ?? '',
-        x: (json['x'] is num) ? (json['x'] as num).toDouble() : 0.5,
-        y: (json['y'] is num) ? (json['y'] as num).toDouble() : 0.5,
-        latitude:
-            (json['latitude'] is num) ? (json['latitude'] as num).toDouble() : null,
+        latitude: (json['latitude'] is num)
+            ? (json['latitude'] as num).toDouble()
+            : null,
         longitude: (json['longitude'] is num)
             ? (json['longitude'] as num).toDouble()
             : null,
@@ -167,7 +161,7 @@ class PickupPointOption {
 
 class EmployeeFeatureProvider extends ChangeNotifier {
   static const _pickupKey = 'employee_feature_pickup_v1';
-  static const _notificationKey = 'employee_feature_notifications_v1';
+  static const _legacyNotificationKey = 'employee_feature_notifications_v1';
 
   final SharedPreferences? _preferences;
   final EmployeeDataProvider? _dataProvider;
@@ -181,7 +175,7 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   Future<void>? _syncInFlight;
 
   int noShowCount = 0;
-  int noShowLimit = 3;
+  int? noShowLimit;
   String? noShowMonthKey;
   bool noShowBlocked = false;
   List<Map<String, dynamic>> noShowHistory = const [];
@@ -199,7 +193,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
   String? confirmedPickupPointId;
   String? selectedPickupPointId;
   List<PickupPointOption> nearbyPickupPoints = const [];
-  List<Map<String, dynamic>> featureNotifications = const [];
 
   bool get isLoading => _loading;
 
@@ -243,12 +236,11 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     confirmedPickupPointId = null;
     selectedPickupPointId = null;
     nearbyPickupPoints = const [];
-    featureNotifications = const [];
     registeredAddress = const EmployeeAddress();
     addressRequests = const [];
     _managerAddressRequests = const [];
     noShowCount = 0;
-    noShowLimit = 3;
+    noShowLimit = null;
     noShowMonthKey = null;
     noShowBlocked = false;
     noShowHistory = const [];
@@ -263,7 +255,7 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     try {
       final prefs = _preferences ?? await SharedPreferences.getInstance();
       await prefs.remove(_pickupKey);
-      await prefs.remove(_notificationKey);
+      await prefs.remove(_legacyNotificationKey);
     } catch (_) {}
     notifyListeners();
   }
@@ -351,7 +343,7 @@ class EmployeeFeatureProvider extends ChangeNotifier {
 
     noShowMonthKey = status['monthKey']?.toString();
     noShowCount = (status['monthlyCount'] as num?)?.toInt() ?? 0;
-    noShowLimit = (status['limit'] as num?)?.toInt() ?? 3;
+    noShowLimit = (status['limit'] as num?)?.toInt();
     noShowBlocked = status['blocked'] == true;
 
     final history = status['history'];
@@ -363,12 +355,27 @@ class EmployeeFeatureProvider extends ChangeNotifier {
         final item = Map<String, dynamic>.from(entry.value);
         final direction = item['direction']?.toString().toUpperCase() ?? '';
         final stopType = item['tripType']?.toString().toUpperCase() ?? '';
-        final isLogout = direction == 'LOGOUT' || stopType == 'DROPOFF';
+        final tripType = item['tripType']?.toString().trim() ?? '';
+        final isLogout = direction == 'LOGOUT' ||
+            direction == 'DROP' ||
+            stopType == 'LOGOUT' ||
+            stopType == 'DROP' ||
+            stopType == 'DROPOFF';
+        final isPickup = direction == 'LOGIN' ||
+            direction == 'PICKUP' ||
+            stopType == 'LOGIN' ||
+            stopType == 'PICKUP';
         return {
           'number': entry.key + 1,
           'date': item['date']?.toString() ?? '',
           'time': item['time']?.toString() ?? '',
-          'tripType': isLogout ? 'Evening Logout' : 'Morning Pickup',
+          'tripType': isLogout
+              ? 'Evening Logout'
+              : isPickup
+                  ? 'Morning Pickup'
+                  : tripType.isNotEmpty
+                      ? tripType
+                      : 'Trip',
           'tripReference': item['routeId']?.toString() ?? '',
           'reason': item['reason']?.toString() ?? '',
           'status': 'NO_SHOW',
@@ -424,13 +431,7 @@ class EmployeeFeatureProvider extends ChangeNotifier {
           data['selectedId']?.toString() ?? confirmedPickupPointId;
     }
 
-    final notificationJson = prefs.getString(_notificationKey);
-    if (notificationJson != null) {
-      featureNotifications = (jsonDecode(notificationJson) as List)
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-    }
+    await prefs.remove(_legacyNotificationKey);
 
     final auth = _authProvider;
     if (auth != null && !auth.isAuthenticated) {
@@ -500,10 +501,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     );
   }
 
-  Future<void> _saveNotifications(SharedPreferences prefs) async {
-    await prefs.setString(_notificationKey, jsonEncode(featureNotifications));
-  }
-
   void setLoading(bool value) {
     _loading = value;
     notifyListeners();
@@ -523,7 +520,9 @@ class EmployeeFeatureProvider extends ChangeNotifier {
           ? idRequest['status']?.toString().toUpperCase()
           : null;
       noShowBlocked = (summary['accessBlocked'] as bool?) ??
-          (noShowCount >= noShowLimit && reactivationStatus != 'APPROVED');
+          (noShowLimit != null &&
+              noShowCount >= noShowLimit! &&
+              reactivationStatus != 'APPROVED');
     }
     if (summary['addressRequests'] is List) {
       _managerAddressRequests = (summary['addressRequests'] as List)
@@ -549,7 +548,7 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     Map<String, dynamic>? reactivation,
   }) {
     noShowCount = count;
-    if (limit != null) noShowLimit = limit;
+    noShowLimit = limit;
     noShowHistory = List<Map<String, dynamic>>.unmodifiable(history);
     if (reactivation != null) {
       reactivationStatus = reactivation['status']?.toString().toUpperCase();
@@ -561,8 +560,10 @@ class EmployeeFeatureProvider extends ChangeNotifier {
       reactivationDecisionDate =
           _shortDate(reactivation['decidedAt'] ?? reactivation['reviewedAt']);
     }
-    noShowBlocked =
-        blocked ?? (count >= noShowLimit && reactivationStatus != 'APPROVED');
+    noShowBlocked = blocked ??
+        (noShowLimit != null &&
+            count >= noShowLimit! &&
+            reactivationStatus != 'APPROVED');
     notifyListeners();
   }
 
@@ -594,14 +595,17 @@ class EmployeeFeatureProvider extends ChangeNotifier {
       nearbyPickupPoints = locations.whereType<Map>().map((loc) {
         final lat = loc['latitude'] as num?;
         final lng = loc['longitude'] as num?;
-        double x = 0.5;
-        double y = 0.5;
-        String distance = 'Unknown';
+        var distance = '';
 
         if (defaultLat != null &&
             defaultLng != null &&
             lat != null &&
-            lng != null) {
+            lng != null &&
+            defaultLat.toDouble().abs() <= 90 &&
+            defaultLng.toDouble().abs() <= 180 &&
+            lat.toDouble().abs() <= 90 &&
+            lng.toDouble().abs() <= 180 &&
+            !((defaultLat == 0 && defaultLng == 0) || (lat == 0 && lng == 0))) {
           final distanceMeters = _haversine(
             defaultLat.toDouble(),
             defaultLng.toDouble(),
@@ -611,9 +615,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
           distance = distanceMeters < 1000
               ? '${distanceMeters.round()} m'
               : '${(distanceMeters / 1000).toStringAsFixed(1)} km';
-
-          x = 0.2 + ((lng.toDouble() + 77.5) / 5).clamp(0.0, 0.8);
-          y = 0.2 + ((lat.toDouble() - 12.9) / 2).clamp(0.0, 0.8);
         }
 
         return PickupPointOption(
@@ -624,8 +625,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
               : 'Alternate pickup location',
           landmark: loc['landmark']?.toString() ?? '',
           distance: distance,
-          x: x,
-          y: y,
           latitude: lat?.toDouble(),
           longitude: lng?.toDouble(),
         );
@@ -670,10 +669,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
     }
     if (!noShowBlocked || reactivationStatus == 'PENDING') return;
     await data.submitNoShowReactivation(reason: reason);
-    _addNotification(
-      'Reactivation Request Submitted',
-      'Your request is awaiting manager approval.',
-    );
   }
 
   /// Submits an address-change request to the backend. The request stays
@@ -702,11 +697,6 @@ class EmployeeFeatureProvider extends ChangeNotifier {
       landmark: landmark.isEmpty ? null : landmark,
       reason: reason.trim(),
     );
-
-    _addNotification(
-      'Address Request Submitted',
-      'Your address update request is awaiting manager approval.',
-    );
   }
 
   void selectPickupPoint(String id) {
@@ -716,15 +706,9 @@ class EmployeeFeatureProvider extends ChangeNotifier {
 
   Future<void> confirmPickupPoint() async {
     if (selectedPickupPointId == null) return;
-    final wasConfirmed = confirmedPickupPointId != null;
     confirmedPickupPointId = selectedPickupPointId;
     await _savePickup(_preferences ?? await SharedPreferences.getInstance());
-    _addNotification(
-      wasConfirmed ? 'Pickup Point Updated' : 'Pickup Point Confirmed',
-      wasConfirmed
-          ? 'Your pickup point has been updated successfully.'
-          : 'Your pickup point selection has been saved successfully.',
-    );
+    notifyListeners();
   }
 
   PickupPointOption? get confirmedPickupPoint {
@@ -741,26 +725,5 @@ class EmployeeFeatureProvider extends ChangeNotifier {
       if (point.id == selectedPickupPointId) return point;
     }
     return null;
-  }
-
-  void _addNotification(String title, String message) {
-    featureNotifications = [
-      {
-        'id': 'local-${DateTime.now().millisecondsSinceEpoch}',
-        'title': title,
-        'message': message,
-        'timestamp': DateTime.now().toIso8601String(),
-        'type': 'FEATURE_UPDATE',
-        'read': false,
-        'frontendSimulation': true,
-      },
-      ...featureNotifications,
-    ];
-    if (_preferences != null) {
-      _saveNotifications(_preferences);
-    } else {
-      SharedPreferences.getInstance().then(_saveNotifications);
-    }
-    notifyListeners();
   }
 }

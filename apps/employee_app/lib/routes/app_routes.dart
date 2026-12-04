@@ -117,6 +117,7 @@ class AppRoutes {
   static const String safetyRaiseComplaint = '/safety/raise-complaint';
   static const String safetyLostProperty = '/safety/lost-property';
   static const String safetyMyRequests = '/safety/my-requests';
+  static const String safetyRaiseSupportTicket = '/safety/raise-ticket';
   static const String safetyRequestDetails = '/safety/request-details';
   static const String safetyRequestResolved = '/safety/request-resolved';
   static const String safetyEmergencyContacts = '/safety/emergency-contacts';
@@ -154,6 +155,7 @@ class AppRoutes {
   static const String raiseComplaint = safetyRaiseComplaint;
   static const String lostProperty = safetyLostProperty;
   static const String myRequestsTickets = safetyMyRequests;
+  static const String raiseSupportTicket = safetyRaiseSupportTicket;
   static const String requestDetailsTracking = safetyRequestDetails;
   static const String requestResolved = safetyRequestResolved;
   static const String emergencyContacts = safetyEmergencyContacts;
@@ -268,8 +270,7 @@ class AppRoutes {
                     (extra['identifier'] ?? extra['phone'])?.toString() ?? '';
                 final otp = extra['otp']?.toString() ?? '';
                 if (identifier.isNotEmpty && otp.length == 6) {
-                  return SetNewPasswordScreen(
-                      identifier: identifier, otp: otp);
+                  return SetNewPasswordScreen(identifier: identifier, otp: otp);
                 }
               }
               return const ForgotPasswordScreen();
@@ -578,6 +579,9 @@ class AppRoutes {
         GoRoute(
             path: safetyMyRequests,
             builder: (context, state) => const MyRequestsTicketsScreen()),
+        GoRoute(
+            path: safetyRaiseSupportTicket,
+            builder: (context, state) => const RaiseSupportTicketScreen()),
         GoRoute(
             path: safetyRequestDetails,
             builder: (context, state) => const RequestDetailsTrackingScreen()),

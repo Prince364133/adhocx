@@ -24,8 +24,7 @@ class TripDetailsCompletedScreen extends StatelessWidget {
         final date = EmployeeDataProvider.formatDisplayDate(
           trip['shiftDate']?.toString(),
         );
-        final status =
-            (trip['status'] ?? trip['routeStatus'] ?? 'Scheduled').toString();
+        final status = (trip['status'] ?? trip['routeStatus'] ?? '').toString();
         final plannedEta = EmployeeDataProvider.formatDisplayTime(
           trip['plannedEta']?.toString() ?? trip['shiftTime']?.toString(),
         );
@@ -39,29 +38,35 @@ class TripDetailsCompletedScreen extends StatelessWidget {
             (trip['pickupLocation'] is Map
                 ? (trip['pickupLocation'] as Map)['addressText']?.toString()
                 : null) ??
-            'Pickup point';
+            '';
         final destAddr = trip['destinationAddress']?.toString() ??
             (trip['officeDestination'] is Map
                 ? (trip['officeDestination'] as Map)['name']?.toString()
                 : null) ??
-            'Destination';
+            '';
 
         final timeline = <Map<String, String>>[
-          {
-            'event': 'Pickup scheduled • $pickupAddr',
-            'time': plannedEta.isNotEmpty ? plannedEta : 'Scheduled',
-          },
+          if (pickupAddr.isNotEmpty || plannedEta.isNotEmpty)
+            {
+              'event': pickupAddr.isNotEmpty
+                  ? 'Pickup scheduled • $pickupAddr'
+                  : 'Pickup scheduled',
+              'time': plannedEta,
+            },
           if (arrival.isNotEmpty)
             {'event': 'Cab arrived at pickup point', 'time': arrival},
           if (departure.isNotEmpty)
-            {'event': 'Completed / Drop off • $destAddr', 'time': departure}
-          else
-            {'event': 'Destination • $destAddr', 'time': status},
+            {
+              'event': destAddr.isNotEmpty
+                  ? 'Completed / Drop off • $destAddr'
+                  : 'Trip completed',
+              'time': departure,
+            },
         ];
 
         return TripStageScaffold(
           title: 'Trip Details',
-          statusLabel: status,
+          statusLabel: status.isNotEmpty ? status : 'Unavailable',
           statusVariant: status.toUpperCase() == 'COMPLETED'
               ? BadgeVariant.completed
               : BadgeVariant.upcoming,
@@ -77,75 +82,84 @@ class TripDetailsCompletedScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             AppCard(
               padding: AppSpacing.paddingXl,
-              child: Column(
-                children: List.generate(timeline.length, (index) {
-                  final item = timeline[index];
-                  final isLast = index == timeline.length - 1;
+              child: timeline.isEmpty
+                  ? Text(
+                      'Trip timeline is unavailable.',
+                      style: AppTypography.small(color: p.textSecondary),
+                    )
+                  : Column(
+                      children: List.generate(timeline.length, (index) {
+                        final item = timeline[index];
+                        final isLast = index == timeline.length - 1;
 
-                  return EmployeeEntrance(
-                    delay: Duration(milliseconds: (index * 55).clamp(0, 330)),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Column(
-                            children: [
-                              Container(
-                                width: 22,
-                                height: 22,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.success,
-                                  shape: BoxShape.circle,
+                        return EmployeeEntrance(
+                          delay: Duration(
+                              milliseconds: (index * 55).clamp(0, 330)),
+                          child: IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Column(
+                                  children: [
+                                    Container(
+                                      width: 22,
+                                      height: 22,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.success,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(Icons.check,
+                                          size: 14, color: Colors.white),
+                                    ),
+                                    if (!isLast)
+                                      Expanded(
+                                        child: Container(
+                                          width: 2,
+                                          color:
+                                              AppColors.success.withAlpha(102),
+                                          margin: const EdgeInsets.symmetric(
+                                            vertical: AppSpacing.xs,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                                child: const Icon(Icons.check,
-                                    size: 14, color: Colors.white),
-                              ),
-                              if (!isLast)
+                                const SizedBox(width: AppSpacing.md + 2),
                                 Expanded(
-                                  child: Container(
-                                    width: 2,
-                                    color: AppColors.success.withAlpha(102),
-                                    margin: const EdgeInsets.symmetric(
-                                      vertical: AppSpacing.xs,
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom: isLast ? 0 : AppSpacing.xl,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item['event'] ?? '',
+                                          style: AppTypography.bodyMedium(
+                                            color: p.textPrimary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        if ((item['time'] ?? '').isNotEmpty)
+                                          Text(
+                                            item['time']!,
+                                            style: AppTypography.caption(
+                                              color: p.textSecondary,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
-                          const SizedBox(width: AppSpacing.md + 2),
-                          Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                bottom: isLast ? 0 : AppSpacing.xl,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item['event'] ?? '',
-                                    style: AppTypography.bodyMedium(
-                                      color: p.textPrimary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    item['time'] ?? '',
-                                    style: AppTypography.caption(
-                                      color: p.textSecondary,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
+                        );
+                      }),
                     ),
-                  );
-                }),
-              ),
             ),
             const SizedBox(height: AppSpacing.xxxl),
             EmployeePrimaryButton(

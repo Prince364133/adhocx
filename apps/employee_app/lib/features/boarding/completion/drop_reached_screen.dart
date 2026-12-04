@@ -26,11 +26,10 @@ class DropReachedScreen extends StatelessWidget {
             (data['officeDestination'] is Map
                 ? (data['officeDestination'] as Map)['name']?.toString()
                 : null) ??
-            'Drop Location';
+            '';
         final arrivedAt = EmployeeDataProvider.formatDisplayTime(
           data['actualDepartureTime']?.toString() ??
-              data['actualArrivalTime']?.toString() ??
-              DateTime.now().toIso8601String(),
+              data['actualArrivalTime']?.toString(),
         );
 
         return EmployeeCenteredLayout(
@@ -62,28 +61,32 @@ class DropReachedScreen extends StatelessWidget {
             width: double.infinity,
             child: Column(
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.location_on_rounded, color: p.accent, size: 22),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        location,
-                        style: AppTypography.h4(
-                          color: p.textPrimary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                if (location.isNotEmpty)
+                  Row(
+                    children: [
+                      Icon(Icons.location_on_rounded,
+                          color: p.accent, size: 22),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          location,
+                          style: AppTypography.h4(
+                            color: p.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                Divider(color: p.border, height: AppSpacing.xxl),
-                TripMetricRow(
-                  icon: Icons.access_time_rounded,
-                  label: 'Arrived at',
-                  value: arrivedAt.isNotEmpty ? arrivedAt : 'Just now',
-                ),
+                    ],
+                  ),
+                if (location.isNotEmpty && arrivedAt.isNotEmpty)
+                  Divider(color: p.border, height: AppSpacing.xxl),
+                if (arrivedAt.isNotEmpty)
+                  TripMetricRow(
+                    icon: Icons.access_time_rounded,
+                    label: 'Arrived at',
+                    value: arrivedAt,
+                  ),
               ],
             ),
           ),

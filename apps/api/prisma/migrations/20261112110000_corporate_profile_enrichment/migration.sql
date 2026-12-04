@@ -1,33 +1,33 @@
 ALTER TABLE "corporate_tenants"
-  ADD COLUMN "cin" VARCHAR(21),
-  ADD COLUMN "logo_url" TEXT,
-  ADD COLUMN "industry" TEXT,
-  ADD COLUMN "website" TEXT,
-  ADD COLUMN "registered_address" TEXT,
-  ADD COLUMN "city" TEXT,
-  ADD COLUMN "state" TEXT,
-  ADD COLUMN "pin_code" VARCHAR(12),
-  ADD COLUMN "country" TEXT,
-  ADD COLUMN "primary_contact_name" TEXT,
-  ADD COLUMN "primary_contact_email" TEXT,
-  ADD COLUMN "primary_contact_phone" VARCHAR(32),
-  ADD COLUMN "billing_address" TEXT,
-  ADD COLUMN "billing_same_as_registered" BOOLEAN NOT NULL DEFAULT TRUE;
+  ADD COLUMN IF NOT EXISTS "cin" VARCHAR(21),
+  ADD COLUMN IF NOT EXISTS "logo_url" TEXT,
+  ADD COLUMN IF NOT EXISTS "industry" TEXT,
+  ADD COLUMN IF NOT EXISTS "website" TEXT,
+  ADD COLUMN IF NOT EXISTS "registered_address" TEXT,
+  ADD COLUMN IF NOT EXISTS "city" TEXT,
+  ADD COLUMN IF NOT EXISTS "state" TEXT,
+  ADD COLUMN IF NOT EXISTS "pin_code" VARCHAR(12),
+  ADD COLUMN IF NOT EXISTS "country" TEXT,
+  ADD COLUMN IF NOT EXISTS "primary_contact_name" TEXT,
+  ADD COLUMN IF NOT EXISTS "primary_contact_email" TEXT,
+  ADD COLUMN IF NOT EXISTS "primary_contact_phone" VARCHAR(32),
+  ADD COLUMN IF NOT EXISTS "billing_address" TEXT,
+  ADD COLUMN IF NOT EXISTS "billing_same_as_registered" BOOLEAN NOT NULL DEFAULT TRUE;
 
 ALTER TABLE "corporate_offices"
-  ADD COLUMN "city" TEXT,
-  ADD COLUMN "state" TEXT,
-  ADD COLUMN "pin_code" VARCHAR(12),
-  ADD COLUMN "country" TEXT,
-  ADD COLUMN "contact_name" TEXT,
-  ADD COLUMN "contact_email" TEXT,
-  ADD COLUMN "contact_phone" VARCHAR(32),
-  ADD COLUMN "is_active" BOOLEAN NOT NULL DEFAULT TRUE;
+  ADD COLUMN IF NOT EXISTS "city" TEXT,
+  ADD COLUMN IF NOT EXISTS "state" TEXT,
+  ADD COLUMN IF NOT EXISTS "pin_code" VARCHAR(12),
+  ADD COLUMN IF NOT EXISTS "country" TEXT,
+  ADD COLUMN IF NOT EXISTS "contact_name" TEXT,
+  ADD COLUMN IF NOT EXISTS "contact_email" TEXT,
+  ADD COLUMN IF NOT EXISTS "contact_phone" VARCHAR(32),
+  ADD COLUMN IF NOT EXISTS "is_active" BOOLEAN NOT NULL DEFAULT TRUE;
 
 ALTER TABLE "corporate_departments"
-  ADD COLUMN "department_head" TEXT,
-  ADD COLUMN "office_id" UUID,
-  ADD COLUMN "description" TEXT;
+  ADD COLUMN IF NOT EXISTS "department_head" TEXT,
+  ADD COLUMN IF NOT EXISTS "office_id" UUID,
+  ADD COLUMN IF NOT EXISTS "description" TEXT;
 
 ALTER TABLE "corporate_departments"
   ADD CONSTRAINT "corporate_departments_office_id_fkey"

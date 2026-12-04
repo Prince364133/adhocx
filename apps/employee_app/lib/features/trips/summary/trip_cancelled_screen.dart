@@ -21,19 +21,20 @@ class TripCancelledScreen extends StatelessWidget {
         final history = await data.loadTripsHistory(limit: 20);
         return history.firstWhere(
           (t) =>
-              (t['status'] ?? t['routeStatus'] ?? '').toString().toUpperCase() ==
+              (t['status'] ?? t['routeStatus'] ?? '')
+                  .toString()
+                  .toUpperCase() ==
               'CANCELLED',
           orElse: () => history.isNotEmpty ? history.first : const {},
         );
       },
       builder: (context, trip) {
         final p = EmployeePalette.of(context);
-        final pickupPoint = trip['pickupAddress']?.toString() ?? 'Pickup point';
+        final pickupPoint = trip['pickupAddress']?.toString() ?? '';
         final scheduledTime = EmployeeDataProvider.formatDisplayTime(
           trip['plannedEta']?.toString() ?? trip['shiftTime']?.toString(),
         );
-        final reason = trip['noShowReason']?.toString() ??
-            'This trip has been cancelled as per your request.';
+        final reason = trip['noShowReason']?.toString() ?? '';
 
         return TripStageScaffold(
           title: "Today's Pickup",
@@ -45,21 +46,25 @@ class TripCancelledScreen extends StatelessWidget {
             const SizedBox(height: AppSpacing.xxl),
             TripHeadline(
               title: 'Trip Cancelled',
-              subtitle: reason,
+              subtitle: reason.isNotEmpty
+                  ? reason
+                  : 'Cancellation reason was not provided.',
             ),
             const SizedBox(height: AppSpacing.xxxl),
             TripInfoCard(
               items: [
-                TripInfoItem(
-                  icon: Icons.location_on_outlined,
-                  label: 'Pickup Point',
-                  value: pickupPoint,
-                ),
-                TripInfoItem(
-                  icon: Icons.access_time_rounded,
-                  label: 'Scheduled Time',
-                  value: scheduledTime.isNotEmpty ? scheduledTime : 'Cancelled',
-                ),
+                if (pickupPoint.isNotEmpty)
+                  TripInfoItem(
+                    icon: Icons.location_on_outlined,
+                    label: 'Pickup Point',
+                    value: pickupPoint,
+                  ),
+                if (scheduledTime.isNotEmpty)
+                  TripInfoItem(
+                    icon: Icons.access_time_rounded,
+                    label: 'Scheduled Time',
+                    value: scheduledTime,
+                  ),
                 const TripInfoItem(
                   icon: Icons.cancel_outlined,
                   label: 'Status',

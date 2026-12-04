@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
+import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
@@ -29,20 +30,43 @@ class AssignmentNotificationScreen extends StatelessWidget {
       builder: (context, data) {
         final p = EmployeePalette.of(context);
         final notif = data['notification'] as Map?;
-        final next = data['nextTrip'] as Map?;
+        if (notif == null) {
+          return Scaffold(
+            backgroundColor: AppColors.slate900,
+            appBar: const EmployeeAppBar(title: 'Assignment Notification'),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.notifications_off_outlined,
+                      color: Colors.white70,
+                      size: 44,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'No assignment notifications available.',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodyLarge(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         final now = DateTime.now();
         final clockTime =
             '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
         final dateLabel =
             EmployeeDataProvider.formatDisplayDate(now.toIso8601String());
-        final driver = next?['driver'] as Map?;
-        final driverName = driver?['name']?.toString() ??
-            driver?['fullName']?.toString();
-        final title = notif?['title']?.toString() ?? 'Cab Assignment Update';
-        final message = notif?['message']?.toString() ??
-            (driverName != null
-                ? 'Your upcoming commute has been assigned to $driverName.'
-                : 'Tap to view your current cab assignment details.');
+        final title = notif['title']?.toString() ?? 'Assignment notification';
+        final message = notif['message']?.toString() ?? '';
+        final notificationTime = EmployeeDataProvider.formatDisplayTime(
+          notif['createdAt']?.toString(),
+        );
 
         void open() => context.push(AppRoutes.cabAssignedOverview);
 
@@ -131,9 +155,13 @@ class AssignmentNotificationScreen extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                  Text('now',
+                                  if (notificationTime.isNotEmpty)
+                                    Text(
+                                      notificationTime,
                                       style: AppTypography.caption(
-                                          color: p.textMuted)),
+                                        color: p.textMuted,
+                                      ),
+                                    ),
                                 ],
                               ),
                               const SizedBox(height: AppSpacing.sm + 2),
@@ -145,13 +173,15 @@ class AssignmentNotificationScreen extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                message,
-                                style: AppTypography.small(
-                                  color: p.textSecondary,
+                              if (message.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  message,
+                                  style: AppTypography.small(
+                                    color: p.textSecondary,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),

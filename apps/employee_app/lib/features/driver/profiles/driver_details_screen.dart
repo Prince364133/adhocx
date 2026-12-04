@@ -17,7 +17,8 @@ class DriverDetailsScreen extends StatelessWidget {
     final clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
     if (clean.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Driver contact number not available yet.')),
+        const SnackBar(
+            content: Text('Driver contact number not available yet.')),
       );
       return;
     }
@@ -31,7 +32,8 @@ class DriverDetailsScreen extends StatelessWidget {
       load: () => loadLiveTripSnapshot(context),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final driver = (tracking['driver'] ?? next['driver']) as Map?;
@@ -42,6 +44,7 @@ class DriverDetailsScreen extends StatelessWidget {
             driver?['phone']?.toString() ??
             '';
         final rating = driver?['rating'];
+        final isVerified = driver?['isVerified'] == true;
 
         Widget detail(IconData icon, String title, String value,
             {bool verified = false}) {
@@ -97,7 +100,7 @@ class DriverDetailsScreen extends StatelessWidget {
                         backgroundColor: p.accentTint,
                         child: Icon(Icons.person, size: 54, color: p.accent),
                       ),
-                      if (driver != null)
+                      if (isVerified)
                         Container(
                           padding: const EdgeInsets.all(AppSpacing.xs),
                           decoration: const BoxDecoration(
@@ -111,8 +114,8 @@ class DriverDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(name,
-                      style: AppTypography.h2(
-                          color: p.textPrimary, fontSize: 20)),
+                      style:
+                          AppTypography.h2(color: p.textPrimary, fontSize: 20)),
                   const SizedBox(height: AppSpacing.xs),
                   if (rating != null)
                     Row(
@@ -131,13 +134,12 @@ class DriverDetailsScreen extends StatelessWidget {
                       ],
                     ),
                   const SizedBox(height: AppSpacing.sm),
-                  EmployeeStatusBadge(
-                    label: driver != null ? 'Verified Driver' : 'Pending Assignment',
-                    variant: driver != null
-                        ? BadgeVariant.approved
-                        : BadgeVariant.pending,
-                    icon: Icons.verified_user_rounded,
-                  ),
+                  if (isVerified)
+                    const EmployeeStatusBadge(
+                      label: 'Verified',
+                      variant: BadgeVariant.approved,
+                      icon: Icons.verified_user_rounded,
+                    ),
                   const SizedBox(height: AppSpacing.xxl),
                   Row(
                     children: [
@@ -170,20 +172,6 @@ class DriverDetailsScreen extends StatelessWidget {
                           Icons.phone_outlined,
                           'Contact',
                           phone.isNotEmpty ? phone : 'Available on assignment',
-                        ),
-                        Divider(color: p.border, height: AppSpacing.xxl),
-                        detail(
-                          Icons.badge_rounded,
-                          'License (Commercial)',
-                          driver != null ? 'Verified' : 'Pending',
-                          verified: driver != null,
-                        ),
-                        Divider(color: p.border, height: AppSpacing.xxl),
-                        detail(
-                          Icons.security_rounded,
-                          'Background Check',
-                          driver != null ? 'Completed' : 'Pending',
-                          verified: driver != null,
                         ),
                       ],
                     ),

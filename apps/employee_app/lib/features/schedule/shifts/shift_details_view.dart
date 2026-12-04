@@ -7,7 +7,6 @@ import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
-import '../widgets/schedule_widgets.dart';
 
 /// Shared body of the Login / Overnight shift details screens backed by live schedule data.
 class ShiftDetailsView extends StatefulWidget {
@@ -77,10 +76,11 @@ class _ShiftDetailsViewState extends State<ShiftDetailsView> {
             ? (profile!['office'] as Map)['name']?.toString()
             : null) ??
         matchedItem?['officeAddress']?.toString() ??
-        'Corporate Office';
+        '';
     final dateStr = matchedItem?['date'] != null
-        ? EmployeeDataProvider.formatDisplayDate(matchedItem!['date'].toString())
-        : formatScheduleDayLabel(DateTime.now());
+        ? EmployeeDataProvider.formatDisplayDate(
+            matchedItem!['date'].toString())
+        : '';
     final shiftTimeStr = EmployeeDataProvider.formatDisplayTime(
       matchedItem?['shiftTime']?.toString() ??
           matchedItem?['pickupTime']?.toString(),
@@ -97,7 +97,7 @@ class _ShiftDetailsViewState extends State<ShiftDetailsView> {
             ? (profile!['defaultPickupLocation'] as Map)['addressText']
                 ?.toString()
             : null) ??
-        'Assigned pickup point';
+        '';
     final dropLoc = matchedItem?['officeAddress']?.toString() ?? officeName;
 
     Widget infoRow(IconData icon, String text) => Row(
@@ -131,8 +131,11 @@ class _ShiftDetailsViewState extends State<ShiftDetailsView> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text(place,
-                      style: AppTypography.caption(color: p.textSecondary)),
+                  if (place.isNotEmpty)
+                    Text(
+                      place,
+                      style: AppTypography.caption(color: p.textSecondary),
+                    ),
                 ],
               ),
             ),
@@ -165,16 +168,20 @@ class _ShiftDetailsViewState extends State<ShiftDetailsView> {
                 padding: AppSpacing.paddingXl,
                 child: Column(
                   children: [
-                    infoRow(Icons.calendar_month_outlined, dateStr),
-                    Divider(color: p.border, height: AppSpacing.xxl + 4),
+                    if (dateStr.isNotEmpty)
+                      infoRow(Icons.calendar_month_outlined, dateStr),
+                    if (dateStr.isNotEmpty)
+                      Divider(color: p.border, height: AppSpacing.xxl + 4),
                     infoRow(
                       Icons.access_time_rounded,
                       shiftTimeStr.isNotEmpty
                           ? shiftTimeStr
                           : 'No shift assigned',
                     ),
-                    Divider(color: p.border, height: AppSpacing.xxl + 4),
-                    infoRow(Icons.apartment_rounded, officeName),
+                    if (officeName.isNotEmpty)
+                      Divider(color: p.border, height: AppSpacing.xxl + 4),
+                    if (officeName.isNotEmpty)
+                      infoRow(Icons.apartment_rounded, officeName),
                   ],
                 ),
               ),
@@ -189,21 +196,27 @@ class _ShiftDetailsViewState extends State<ShiftDetailsView> {
                 backgroundColor: p.surfaceElevated,
                 child: Column(
                   children: [
-                    leg(
-                      AppColors.success,
-                      pickupTimeStr.isNotEmpty
-                          ? 'Pickup • $pickupTimeStr'
-                          : 'Pickup',
-                      pickupLoc,
-                    ),
-                    Divider(color: p.border, height: AppSpacing.xxl + 4),
-                    leg(
-                      AppColors.warning,
-                      officeArrivalStr.isNotEmpty
-                          ? 'Drop • $officeArrivalStr'
-                          : 'Drop',
-                      dropLoc,
-                    ),
+                    if (pickupLoc.isNotEmpty || pickupTimeStr.isNotEmpty)
+                      leg(
+                        AppColors.success,
+                        pickupTimeStr.isNotEmpty
+                            ? 'Pickup • $pickupTimeStr'
+                            : 'Pickup',
+                        pickupLoc,
+                      ),
+                    if (pickupLoc.isNotEmpty ||
+                        pickupTimeStr.isNotEmpty ||
+                        dropLoc.isNotEmpty ||
+                        officeArrivalStr.isNotEmpty)
+                      Divider(color: p.border, height: AppSpacing.xxl + 4),
+                    if (dropLoc.isNotEmpty || officeArrivalStr.isNotEmpty)
+                      leg(
+                        AppColors.warning,
+                        officeArrivalStr.isNotEmpty
+                            ? 'Drop • $officeArrivalStr'
+                            : 'Drop',
+                        dropLoc,
+                      ),
                   ],
                 ),
               ),

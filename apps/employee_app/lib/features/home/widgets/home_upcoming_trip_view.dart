@@ -17,19 +17,11 @@ import 'package:adhocx_employee/state/employee_feature_provider.dart';
 /// greeting header, hero trip card, route/stops & OTP summary, assigned driver,
 /// and track / change / cancel actions backed by live backend APIs.
 class HomeUpcomingTripView extends StatefulWidget {
-  final String tripKey;
-  final bool isDrop;
   final String greeting;
-  final String fallbackTitle;
-  final String fallbackTime;
 
   const HomeUpcomingTripView({
     super.key,
-    required this.tripKey,
-    required this.isDrop,
     required this.greeting,
-    required this.fallbackTitle,
-    required this.fallbackTime,
   });
 
   @override
@@ -95,8 +87,7 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
     final authProvider = _watchAuthProvider(context);
     final features = _watchFeatureProvider(context);
 
-    final isLoading =
-        !_initialized && (dataProvider?.loadingNextTrip ?? false);
+    final isLoading = !_initialized && (dataProvider?.loadingNextTrip ?? false);
     if (isLoading) {
       return const EmployeeLoadingScaffold(
         skeletonLayout: SkeletonLayout.home,
@@ -176,8 +167,7 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
                         EmployeePrimaryButton(
                           label: 'View My No-Shows',
                           icon: Icons.event_busy_rounded,
-                          onPressed: () =>
-                              context.push(AppRoutes.myNoShows),
+                          onPressed: () => context.push(AppRoutes.myNoShows),
                         ),
                       ],
                     ),
@@ -190,8 +180,6 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
                 else
                   _ActiveTripContent(
                     trip: nextTrip!,
-                    defaultIsDrop: widget.isDrop,
-                    fallbackTitle: widget.fallbackTitle,
                   ),
                 const SizedBox(height: AppSpacing.xxl),
               ],
@@ -213,24 +201,16 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
 
 class _ActiveTripContent extends StatelessWidget {
   final Map<String, dynamic> trip;
-  final bool defaultIsDrop;
-  final String fallbackTitle;
 
-  const _ActiveTripContent({
-    required this.trip,
-    required this.defaultIsDrop,
-    required this.fallbackTitle,
-  });
+  const _ActiveTripContent({required this.trip});
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final direction = (trip['direction'] ?? '').toString().toUpperCase();
-    final isDrop = direction.isEmpty
-        ? defaultIsDrop
-        : (direction == 'LOGOUT' || direction == 'DROP');
+    final isDrop = direction == 'LOGOUT' || direction == 'DROP';
     final tripType = direction.isEmpty
-        ? fallbackTitle
+        ? 'Trip'
         : (isDrop ? 'Office Drop (Logout)' : 'Office Pickup (Login)');
     final routeNumber = trip['routeNumber']?.toString() ?? '';
     final date = EmployeeDataProvider.formatDisplayDate(
@@ -239,8 +219,8 @@ class _ActiveTripContent extends StatelessWidget {
     final etaTime = EmployeeDataProvider.formatDisplayTime(
       trip['plannedEta']?.toString() ?? trip['shiftTime']?.toString(),
     );
-    final stopStatus = (trip['stopStatus'] ?? trip['routeStatus'] ?? 'PLANNED')
-        .toString();
+    final stopStatus =
+        (trip['stopStatus'] ?? trip['routeStatus'] ?? '').toString();
     final boardingOtp = trip['boardingOtp']?.toString() ?? '';
     final pickupLoc = trip['pickupLocation'] is Map
         ? Map<String, dynamic>.from(trip['pickupLocation'] as Map)
@@ -263,7 +243,7 @@ class _ActiveTripContent extends StatelessWidget {
         'Not yet assigned';
     final vehicleNumber = vehicle?['registrationNumber']?.toString() ??
         vehicle?['plateNumber']?.toString() ??
-        'Pending assignment';
+        '';
     final vehicleModel = vehicle?['model']?.toString() ??
         vehicle?['vehicleType']?.toString() ??
         '';
@@ -279,8 +259,8 @@ class _ActiveTripContent extends StatelessWidget {
       children: [
         EmployeeHeroTripCard(
           title: routeNumber.isNotEmpty ? '$tripType • $routeNumber' : tripType,
-          date: date.isNotEmpty ? date : 'Upcoming Shift',
-          time: etaTime.isNotEmpty ? etaTime : 'Scheduled',
+          date: date,
+          time: etaTime,
           isDrop: isDrop,
           badgeText: 'Next Trip',
           driverName: driverName,
@@ -359,16 +339,18 @@ class _ActiveTripContent extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
         ],
-        _DriverStatusCard(status: stopStatus),
-        const SizedBox(height: AppSpacing.lg),
+        if (stopStatus.isNotEmpty) ...[
+          _DriverStatusCard(status: stopStatus),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         EmployeeDriverCard(
           name: driverName,
           vehicleNumber: vehicleNumber,
-          vehicleModel:
-              vehicleModel.isNotEmpty ? vehicleModel : 'Corporate Cab',
+          vehicleModel: vehicleModel,
           rating: (driver?['rating'] is num)
               ? (driver!['rating'] as num).toDouble()
-              : 5.0,
+              : null,
+          isVerified: driver?['isVerified'] == true,
           onCall: driver != null
               ? () => context.push(AppRoutes.contactDriverSheet)
               : null,
@@ -395,8 +377,7 @@ class _ActiveTripContent extends StatelessWidget {
                 child: EmployeeSecondaryButton(
                   label: 'Request Change',
                   icon: Icons.edit_calendar_rounded,
-                  onPressed: () =>
-                      context.push(AppRoutes.requestChangeOptions),
+                  onPressed: () => context.push(AppRoutes.requestChangeOptions),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),

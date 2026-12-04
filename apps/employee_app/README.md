@@ -141,6 +141,17 @@ cd apps/employee_app
 node scripts/dev.js
 ```
 
+### Google Maps
+
+All map surfaces use the shared `EmployeeMapCanvas` backed by Google Maps,
+including tracking, pickup-point selection, and trip history. For
+real Google Maps tiles in the web preview, set `GOOGLE_MAPS_BROWSER_API_KEY` in
+the repository `.env` file or the process environment, and enable the Maps
+JavaScript API for that key. For Android, set `GOOGLE_MAPS_ANDROID_API_KEY` and
+enable Maps SDK for Android. Restrict each key to its required APIs and
+application origins/identity. The dev and build scripts generate local,
+git-ignored configuration; do not commit API keys.
+
 ### URLs & Endpoints:
 - **Web App / Emulator:** [http://localhost:7005](http://localhost:7005)
 - **Health Check:** `http://localhost:7005/healthz`
@@ -171,6 +182,9 @@ The AdhocX Corporate Employee App is a dedicated native Android application (`co
 
 ### Android Build Commands:
 ```bash
+# Configure local Maps keys first when building directly with Flutter:
+node scripts/configure-google-maps.js
+
 # 1. Build Production Release APK (for Direct Sideloading / Enterprise MDM Distribution):
 pnpm build:employee:apk
 # Direct Flutter:

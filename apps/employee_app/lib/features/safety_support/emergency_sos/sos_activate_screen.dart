@@ -136,11 +136,21 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
       final drvLoc = tracking?['driverLocation'] as Map?;
       final pickupLoc = next?['pickupLocation'] as Map?;
       final lat = (drvLoc?['latitude'] as num?)?.toDouble() ??
-          (pickupLoc?['latitude'] as num?)?.toDouble() ??
-          0.0;
+          (pickupLoc?['latitude'] as num?)?.toDouble();
       final lng = (drvLoc?['longitude'] as num?)?.toDouble() ??
-          (pickupLoc?['longitude'] as num?)?.toDouble() ??
-          0.0;
+          (pickupLoc?['longitude'] as num?)?.toDouble();
+      if (lat == null ||
+          lng == null ||
+          !lat.isFinite ||
+          !lng.isFinite ||
+          lat.abs() > 90 ||
+          lng.abs() > 180 ||
+          (lat == 0 && lng == 0)) {
+        _showFailureDialog(
+          'A valid trip location is unavailable, so the automated SOS alert could not be sent. Please call the 24/7 Safety Helpline $_helplineLabel or 112 immediately.',
+        );
+        return;
+      }
 
       final alertPayload = await data.repository.triggerSos(
         routeId: routeId,
@@ -215,7 +225,8 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
                         decoration: BoxDecoration(
                           color: Colors.black.withAlpha(80),
                           borderRadius: AppRadius.borderLg,
-                          border: Border.all(color: Colors.white.withAlpha(110)),
+                          border:
+                              Border.all(color: Colors.white.withAlpha(110)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -237,10 +248,10 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
                                     backgroundColor: Colors.white,
                                     foregroundColor: AppColors.errorText,
                                   ),
-                                  onPressed: () =>
-                                      dialNumber(SosActivateScreen.emergencyNumber),
-                                  icon: const Icon(Icons.call_rounded,
-                                      size: 18),
+                                  onPressed: () => dialNumber(
+                                      SosActivateScreen.emergencyNumber),
+                                  icon:
+                                      const Icon(Icons.call_rounded, size: 18),
                                   label: const Text('Call 112'),
                                 ),
                                 if (_helplinePhone != null &&
@@ -248,15 +259,16 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
                                   OutlinedButton.icon(
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: Colors.white,
-                                      side: const BorderSide(
-                                          color: Colors.white),
+                                      side:
+                                          const BorderSide(color: Colors.white),
                                     ),
                                     onPressed: () =>
                                         dialNumber(_helplinePhone!),
-                                    icon: const Icon(Icons.phone_in_talk_rounded,
+                                    icon: const Icon(
+                                        Icons.phone_in_talk_rounded,
                                         size: 18),
-                                    label: Text(
-                                        'Call Helpline $_helplineLabel'),
+                                    label:
+                                        Text('Call Helpline $_helplineLabel'),
                                   ),
                               ],
                             ),
