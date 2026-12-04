@@ -597,6 +597,30 @@ describe('wire/safety-support: SOS lifecycle, escalation scheduler, support tick
       expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'CORPORATE_SUPPORT_TICKET_CREATED', userId: 'corp-1' }));
     });
 
+    it('creates company-wide tickets without an employee and returns them in the platform admin list', async () => {
+      const companyRequest = req(CORP_ADMIN_T1, {
+        body: {
+          category: CorporateTicketCategory.GENERAL_SUPPORT,
+          subject: 'Company-wide billing question',
+          description: "Please review this month's corporate invoice.",
+        },
+      });
+      await guard.canActivate(ctx(CorporateSupportTicketController, 'createTicket', companyRequest));
+
+      const created = await controller.createTicket(companyRequest.body, companyRequest);
+      expect(created).toEqual(expect.objectContaining({
+        tenantId: T1.id,
+        employeeId: null,
+        subject: 'Company-wide billing question',
+      }));
+
+      const adminRequest = req(ADMIN);
+      await guard.canActivate(ctx(CorporateSupportTicketController, 'listTickets', adminRequest));
+      expect(await controller.listTickets(adminRequest)).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: created.id, tenantId: T1.id, employeeId: null })]),
+      );
+    });
+
     it('tenant isolation on list and get: corporate roles see only their tenant, ADMIN sees all, employees only their own ticket', async () => {
       const t1a = await seed('emp-1', T1.id);
       const t1b = await seed('emp-2', T1.id);

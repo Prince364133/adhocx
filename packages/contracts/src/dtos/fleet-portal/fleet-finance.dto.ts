@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsString, Matches, Min, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import { FleetPayoutStatus } from '../../enums';
 import { PaginationQueryDto } from '../common.dto';
@@ -17,11 +17,77 @@ export class FleetEarningsQueryDto {
   source?: 'ON_DEMAND' | 'CORPORATE_ETS';
 }
 
+export type FleetBankVerificationStatus =
+  | 'NOT_SUBMITTED'
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'REJECTED';
+
+export class FleetBankAccountDto {
+  status!: FleetBankVerificationStatus;
+  accountNumber?: string;
+  maskedAccountNumber?: string;
+  ifsc?: string;
+  accountHolderName?: string;
+  bankName?: string;
+  branchName?: string;
+  upiId?: string;
+  rejectionReason?: string;
+  submittedAt?: string;
+  verifiedAt?: string;
+}
+
+export class SubmitFleetBankAccountDto {
+  @IsString()
+  @Matches(/^\d{9,18}$/, { message: 'Account number must be 9 to 18 digits' })
+  accountNumber!: string;
+
+  @IsString()
+  @Matches(/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/, { message: 'Invalid IFSC code format (e.g. HDFC0001234)' })
+  ifsc!: string;
+
+  @IsString()
+  @MinLength(2, { message: 'Account holder name is required' })
+  accountHolderName!: string;
+
+  @IsOptional()
+  @IsString()
+  bankName?: string;
+
+  @IsOptional()
+  @IsString()
+  branchName?: string;
+
+  @IsOptional()
+  @IsString()
+  upiId?: string;
+}
+
+export class AdminVerifyFleetBankDto {
+  @IsIn(['APPROVE', 'REJECT', 'DIGIO_VERIFY'])
+  action!: 'APPROVE' | 'REJECT' | 'DIGIO_VERIFY';
+
+  @IsOptional()
+  @IsString()
+  rejectionReason?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
 export class FleetEarningsResponseDto {
   totalEarnings!: number;
   deductions?: number;
   netAmount!: number;
   pendingAmount?: number;
+  settledAmount?: number;
+  availableBalance?: number;
+  completedTrips?: number;
+  activeDrivers?: number;
+  averageEarningPerTrip?: number;
+  shortfallCompensationTotal?: number;
+  bankAccount?: FleetBankAccountDto;
   sourceBreakdown?: {
     onDemand: number;
     corporateEts: number;
@@ -34,10 +100,29 @@ export class FleetEarningsResponseDto {
   driverBreakdown!: Array<{
     driverId: string;
     driverName: string;
+    phone?: string;
+    vehiclePlate?: string;
+    vehicleType?: string;
     trips: number;
+    cancelledTrips?: number;
+    grossFare?: number;
     earnings: number;
+    avgPerTrip?: number;
+    lastTripAt?: string;
     onDemandEarnings?: number;
     corporateEtsEarnings?: number;
+  }>;
+  recentTrips?: Array<{
+    tripId: string;
+    driverId: string;
+    driverName: string;
+    vehiclePlate?: string;
+    pickupAddress: string;
+    dropAddress: string;
+    distanceKm?: number;
+    fare: number;
+    driverEarnings: number;
+    completedAt: string;
   }>;
 }
 
@@ -73,6 +158,7 @@ export class FleetPayoutRecordDto {
   currency!: string;
   status!: FleetPayoutStatus;
   rejectionReason?: string;
+  notes?: string;
   periodStart?: string;
   periodEnd?: string;
   settledAt?: string;

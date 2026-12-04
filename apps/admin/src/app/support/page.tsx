@@ -149,9 +149,16 @@ function SupportPageContent() {
               ? (status as CorporateTicketStatus)
               : undefined,
           limit: 100,
-        })
-        .catch(() => [] as CorporateSupportTicket[]);
+        });
       setCorpTickets(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setAlert({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to load corporate support tickets.",
+      });
     } finally {
       setCorpLoading(false);
     }
@@ -536,7 +543,7 @@ function SupportPageContent() {
                 render: (t: CorporateSupportTicket) => (
                   <div>
                     <div className="font-semibold text-primary text-body-sm">
-                      {t.employee?.fullName || "Employee"}
+                      {t.employee?.fullName || "Company-wide ticket"}
                     </div>
                     <div className="text-sm text-muted mt-micro">
                       {t.employee?.phoneNumber || t.employee?.phone || "—"}

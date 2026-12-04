@@ -63,9 +63,6 @@ export const RaiseTicketModal: React.FC<RaiseTicketModalProps> = ({
         .then((res) => {
           const list = Array.isArray(res) ? res : res?.items || [];
           setEmployees(list);
-          if (list.length > 0 && !employeeId) {
-            setEmployeeId(list[0].id);
-          }
         })
         .catch(() => {
           setEmployees([]);
@@ -93,8 +90,8 @@ export const RaiseTicketModal: React.FC<RaiseTicketModalProps> = ({
     const finalEmployeeId = employeeId === 'CUSTOM' ? customEmployeeId.trim() : employeeId;
     const finalRouteId = routeId === 'CUSTOM' ? customRouteId.trim() : routeId.trim();
 
-    if (!finalEmployeeId) {
-      setError('Please select or provide an employee.');
+    if (employeeId === 'CUSTOM' && !finalEmployeeId) {
+      setError('Please provide a valid employee ID or select a company-wide ticket.');
       return;
     }
     if (!subject.trim()) {
@@ -109,7 +106,7 @@ export const RaiseTicketModal: React.FC<RaiseTicketModalProps> = ({
     setSubmitting(true);
     try {
       const created = await supportApi.create(tenantId, {
-        employeeId: finalEmployeeId,
+        employeeId: finalEmployeeId || undefined,
         category,
         priority,
         subject: subject.trim(),
@@ -138,7 +135,7 @@ export const RaiseTicketModal: React.FC<RaiseTicketModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Raise Corporate Support Ticket"
-      subtitle="Submit an employee complaint or operational incident to AdhocX Helpdesk"
+      subtitle="Submit a company-wide support request or employee incident to AdhocX Helpdesk"
       width="560px"
     >
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -161,54 +158,34 @@ export const RaiseTicketModal: React.FC<RaiseTicketModalProps> = ({
           </div>
         )}
 
-        {/* Affected Employee */}
+        {/* Optional employee association */}
         <div>
           <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 4 }}>
-            Affected Employee <span style={{ color: '#DC2626' }}>*</span>
+            Affected Employee <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional)</span>
           </label>
-          {employees.length > 0 ? (
-            <select
-              value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: 6,
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-              }}
-            >
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.fullName} ({emp.employeeCode || 'No Code'}) {emp.phoneNumber ? `• ${emp.phoneNumber}` : ''}
-                </option>
-              ))}
-              <option value="CUSTOM">-- Manual Employee UUID Entry --</option>
-            </select>
-          ) : (
-            <input
-              type="text"
-              value={customEmployeeId}
-              onChange={(e) => {
-                setCustomEmployeeId(e.target.value);
-                setEmployeeId('CUSTOM');
-              }}
-              placeholder="Enter Employee UUID..."
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                borderRadius: 6,
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-              }}
-            />
-          )}
+          <select
+            value={employeeId}
+            onChange={(e) => setEmployeeId(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '8px 12px',
+              borderRadius: 6,
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-primary)',
+              fontSize: 13,
+            }}
+          >
+            <option value="">Company-wide ticket (not tied to an employee)</option>
+            {employees.map((emp) => (
+              <option key={emp.id} value={emp.id}>
+                {emp.fullName} ({emp.employeeCode || 'No Code'}) {emp.phoneNumber ? `• ${emp.phoneNumber}` : ''}
+              </option>
+            ))}
+            <option value="CUSTOM">-- Manual Employee UUID Entry --</option>
+          </select>
 
-          {employeeId === 'CUSTOM' && employees.length > 0 && (
+          {employeeId === 'CUSTOM' && (
             <input
               type="text"
               value={customEmployeeId}
@@ -224,6 +201,7 @@ export const RaiseTicketModal: React.FC<RaiseTicketModalProps> = ({
                 color: 'var(--text-primary)',
                 fontSize: 13,
               }}
+              required
             />
           )}
         </div>

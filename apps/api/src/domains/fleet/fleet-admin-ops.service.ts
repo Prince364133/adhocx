@@ -9,12 +9,14 @@ import {
   AdminFleetSupportQueryDto,
   AdminReplyFleetSupportDto,
   AdminUpdateFleetSupportStatusDto,
+  AdminVerifyFleetBankDto,
   AuthUserDto,
   CreateFleetAdminUserDto,
   CreateFleetShortfallDto,
   UpdateFleetShortfallDto,
   AdminFleetShortfallQueryDto,
   FleetAdminRole,
+  FleetBankAccountDto,
   FleetNotificationEventType,
   FleetPayoutStatus,
   FleetSupportTicketStatus,
@@ -24,6 +26,7 @@ import {
 import { hashPassword } from '../../common/utils/password.util';
 import { DatabaseService } from '../../database/database.service';
 import { buildFleetPhoneVariants, normalizeFleetPhone } from './fleet-phone.util';
+import { FleetFinanceService } from './portal/earnings-payouts/fleet-finance.service';
 import { FleetNotificationsService } from './portal/notifications/fleet-notifications.service';
 import { FleetSupportService } from './portal/support/fleet-support.service';
 
@@ -53,6 +56,7 @@ export class FleetAdminOperationsService {
     private readonly db: DatabaseService,
     private readonly fleetNotifications: FleetNotificationsService,
     private readonly fleetSupport: FleetSupportService,
+    private readonly fleetFinance: FleetFinanceService,
   ) {}
 
   private async ensureFleetExists(fleetId: string) {
@@ -263,7 +267,18 @@ export class FleetAdminOperationsService {
 
   // ── Fleet Payout Requests (FleetPayoutRequest) ───────────────────────────────
 
-  private mapAdminPayout(r: any) {
+  private mapAdminPayout(
+    r: any,
+    bankAccount?: FleetBankAccountDto,
+    fleetFinancials?: {
+      lifetimeEarnings: number;
+      availableBalance: number;
+      settledTotal: number;
+      pendingTotal: number;
+      completedTrips: number;
+      activeDrivers: number;
+    },
+  ) {
     return {
       id: r.id,
       fleetId: r.fleetId,
@@ -295,6 +310,26 @@ export class FleetAdminOperationsService {
             email: r.requestedBy.email || undefined,
           }
         : undefined,
+      ...(bankAccount ? { bankAccount } : {}),
+      ...(fleetFinancials ? { fleetFinancials } : {}),
+    };
+  }
+
+  private async getFleetFinancialSnapshot(fleetId: string) {
+    const [bankAccount, earnings] = await Promise.all([
+      this.fleetFinance.getBankAccount(fleetId),
+      this.fleetFinance.getEarnings(fleetId, {}),
+    ]);
+    return {
+      bankAccount,
+      fleetFinancials: {
+        lifetimeEarnings: earnings.totalEarnings,
+        availableBalance: earnings.availableBalance ?? earnings.netAmount,
+        settledTotal: earnings.settledAmount ?? 0,
+        pendingTotal: earnings.pendingAmount ?? 0,
+        completedTrips: earnings.completedTrips ?? 0,
+        activeDrivers: earnings.activeDrivers ?? 0,
+      },
     };
   }
 
@@ -364,8 +399,20 @@ export class FleetAdminOperationsService {
       }
     }
 
+    const uniqueFleetIds = Array.from(new Set(rows.map((r) => r.fleetId)));
+    const snapshots = new Map<string, Awaited<ReturnType<typeof this.getFleetFinancialSnapshot>>>();
+    await Promise.all(
+      uniqueFleetIds.map(async (fid) => {
+        const snap = await this.getFleetFinancialSnapshot(fid).catch(() => null);
+        if (snap) snapshots.set(fid, snap);
+      }),
+    );
+
     return {
-      items: rows.map((r) => this.mapAdminPayout(r)),
+      items: rows.map((r) => {
+        const snap = snapshots.get(r.fleetId);
+        return this.mapAdminPayout(r, snap?.bankAccount, snap?.fleetFinancials);
+      }),
       total,
       page,
       limit,
@@ -471,7 +518,96 @@ export class FleetAdminOperationsService {
       })
       .catch(() => null);
 
-    return this.mapAdminPayout(updated);
+    const snap = await this.getFleetFinancialSnapshot(updated.fleetId).catch(() => null);
+    return this.mapAdminPayout(updated, snap?.bankAccount, snap?.fleetFinancials);
+  }
+
+  // ── Fleet Bank Account Verification (Admin) ──────────────────────────────────
+
+  async getFleetBankAccount(fleetId: string): Promise<FleetBankAccountDto> {
+    await this.ensureFleetExists(fleetId);
+    return this.fleetFinance.getBankAccount(fleetId);
+  }
+
+  async verifyFleetBankAccount(
+    fleetId: string,
+    dto: AdminVerifyFleetBankDto,
+    admin?: AuthUserDto,
+  ): Promise<FleetBankAccountDto> {
+    await this.ensureFleetExists(fleetId);
+    const latest = await this.db.digioVerification.findFirst({
+      where: {
+        tenantId: fleetId,
+        verificationType: 'FLEET_BANK_ACCOUNT',
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!latest) {
+      throw new NotFoundException({
+        errorCode: 'FLEET_BANK_NOT_FOUND',
+        message: 'This fleet has not submitted a bank account yet.',
+      });
+    }
+
+    if (dto.action === 'REJECT' && !dto.rejectionReason?.trim()) {
+      throw new BadRequestException({
+        errorCode: 'REJECTION_REASON_REQUIRED',
+        message: 'Please provide a rejection reason when rejecting a bank account.',
+      });
+    }
+
+    const isApprove = dto.action === 'APPROVE' || dto.action === 'DIGIO_VERIFY';
+    const nextStatus = isApprove ? 'VERIFIED' : 'REJECTED';
+    const prevSummary =
+      latest.summary && typeof latest.summary === 'object'
+        ? (latest.summary as Record<string, any>)
+        : {};
+
+    await this.db.digioVerification.update({
+      where: { id: latest.id },
+      data: {
+        status: nextStatus,
+        verified: isApprove,
+        complianceOk: isApprove,
+        complianceNotes: dto.notes?.trim() || latest.complianceNotes,
+        errorMessage: isApprove ? null : dto.rejectionReason?.trim() || 'Rejected by Admin',
+        verifiedAt: isApprove ? new Date() : null,
+        summary: {
+          ...prevSummary,
+          verifiedByAdminId: admin?.id || null,
+          verificationMode: dto.action,
+          ...(dto.rejectionReason?.trim()
+            ? { rejectionReason: dto.rejectionReason.trim() }
+            : {}),
+        },
+      },
+    });
+
+    await this.writeAudit(admin, 'FLEET_BANK_ACCOUNT_PROCESSED', 'Fleet', fleetId, {
+      action: dto.action,
+      status: nextStatus,
+      maskedAccountNumber: latest.identifier,
+      rejectionReason: dto.rejectionReason?.trim() || null,
+    });
+
+    await this.fleetNotifications
+      .createNotification({
+        fleetId,
+        eventType: FleetNotificationEventType.FLEET_ANNOUNCEMENT,
+        title: isApprove
+          ? 'Fleet Bank Account Verified'
+          : 'Fleet Bank Account Rejected',
+        message: isApprove
+          ? `Your bank account (${latest.identifier}) has been verified and is ready for payout settlements.`
+          : `Your bank account (${latest.identifier}) was rejected: ${dto.rejectionReason?.trim()}`,
+        entityType: 'PAYOUT',
+        entityId: latest.id,
+        actionUrl: '/earnings',
+      })
+      .catch(() => null);
+
+    return this.fleetFinance.getBankAccount(fleetId);
   }
 
   // ── Fleet Support Tickets (FleetSupportTicket & FleetSupportMessage) ─────────

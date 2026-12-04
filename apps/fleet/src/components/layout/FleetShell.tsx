@@ -2,14 +2,13 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, Check, CheckCheck, Copy, ExternalLink, MapPin, Menu, Moon, RefreshCw, Sun } from 'lucide-react';
+import { Bell, Check, CheckCheck, Copy, ExternalLink, Menu, Moon, RefreshCw, Sun } from 'lucide-react';
 import type { FleetAuthUserDto, FleetNotificationDto } from '@adhocx/contracts';
 import { fleetApi } from '../../lib/api/client';
 import { clearFleetSession, getFleetToken, getStoredFleetUser, setFleetSession } from '../../lib/auth/session';
 import { Sidebar } from './Sidebar';
 import { ConfirmDialog, ErrorState } from '../common/StatePrimitives';
 import { DashboardSkeleton } from '../common/Skeletons';
-import { LiveMapDrawer } from '../common/LiveMapDrawer';
 
 const ROUTE_TITLES: Record<string, string> = {
   '/dashboard': 'Dashboard',
@@ -39,7 +38,6 @@ export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }
   const [copiedCode, setCopiedCode] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [dashboardMapOpen, setDashboardMapOpen] = useState(false);
   const isDashboardPage = pathname === '/dashboard' || pathname.startsWith('/dashboard/');
 
   useEffect(() => {
@@ -264,14 +262,6 @@ export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0, flexWrap: 'wrap' }}>
             {isDashboardPage && (
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                <button
-                  type="button"
-                  onClick={() => setDashboardMapOpen(true)}
-                  className="fleet-btn fleet-btn-sm fleet-btn-primary"
-                >
-                  <MapPin size={13} />
-                  <span>Map View</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -532,8 +522,6 @@ export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }
           <span>{toastMessage}</span>
         </div>
       )}
-
-      <LiveMapDrawer isOpen={dashboardMapOpen} onClose={() => setDashboardMapOpen(false)} />
 
       <ConfirmDialog
         isOpen={showLogoutConfirm}

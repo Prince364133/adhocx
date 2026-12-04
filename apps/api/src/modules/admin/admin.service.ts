@@ -4238,6 +4238,23 @@ export class AdminService {
   }
 
   /**
+   * Clear non-cascading foreign key references to a Driver record before deletion.
+   */
+  private async cleanupDriverRelations(tx: any, driverId: string) {
+    await tx.corporateDriverOffer.deleteMany({ where: { driverId } });
+    await tx.corporateDriverEarning.deleteMany({ where: { driverId } });
+    await tx.corporatePayout.deleteMany({ where: { driverId } });
+    await tx.corporateRoute.updateMany({
+      where: { driverId },
+      data: { driverId: null },
+    });
+    await tx.driver.updateMany({
+      where: { referredById: driverId },
+      data: { referredById: null },
+    });
+  }
+
+  /**
    * Permanently delete any user account from the database.
    */
   async deleteUser(id: string, adminId: string) {
@@ -4257,8 +4274,13 @@ export class AdminService {
     const phone = user.phone;
     const fullName = user.fullName || 'User';
 
-    await this.db.user.delete({
-      where: { id },
+    await this.db.$transaction(async (tx) => {
+      if (user.driver) {
+        await this.cleanupDriverRelations(tx, user.driver.id);
+      }
+      await tx.user.delete({
+        where: { id },
+      });
     });
 
     await this.audit.log({
@@ -4277,5 +4299,57 @@ export class AdminService {
 
     this.logger.log(`User ${id} (${fullName}, ${phone}) permanently deleted by admin ${adminId}`);
     return { success: true, message: `User "${fullName}" permanently deleted.` };
+  }
+
+  /**
+   * Permanently delete a driver and their associated user account from the database.
+   */
+  async deleteDriver(driverId: string, adminId: string) {
+    const driver = await this.db.driver.findUnique({
+      where: { id: driverId },
+      include: { user: true },
+    });
+
+    if (!driver) {
+      throw new NotFoundException(`Driver not found with ID ${driverId}`);
+    }
+
+    if (driver.user?.role === 'ADMIN') {
+      throw new BadRequestException('Cannot delete an administrator account');
+    }
+
+    const phone = driver.phone || driver.user?.phone || '';
+    const fullName = driver.fullName || driver.user?.fullName || 'Driver';
+    const userId = driver.userId;
+
+    await this.db.$transaction(async (tx) => {
+      await this.cleanupDriverRelations(tx, driverId);
+      if (userId) {
+        await tx.user.delete({
+          where: { id: userId },
+        });
+      } else {
+        await tx.driver.delete({
+          where: { id: driverId },
+        });
+      }
+    });
+
+    await this.audit.log({
+      userId: adminId,
+      action: 'ADMIN_DRIVER_DELETED',
+      entityType: 'DRIVER',
+      entityId: driverId,
+      metadata: { userId, phone, fullName },
+    });
+
+    if (userId && this.redis) {
+      await this.redis.revokeUserSessions(userId).catch((err) =>
+        this.logger.warn(`Failed to revoke sessions for deleted driver user ${userId}: ${err.message}`),
+      );
+    }
+
+    this.logger.log(`Driver ${driverId} (${fullName}, ${phone}) permanently deleted by admin ${adminId}`);
+    return { success: true, message: `Driver "${fullName}" permanently deleted.` };
   }
 }

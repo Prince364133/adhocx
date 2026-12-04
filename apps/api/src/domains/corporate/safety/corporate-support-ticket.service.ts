@@ -139,7 +139,7 @@ export class CorporateSupportTicketService {
       if (!targetRoute || targetRoute.tenantId !== ticketTenantId) {
         throw new ForbiddenException('Selected route does not belong to this corporate tenant');
       }
-      if (actor?.role === 'EMPLOYEE' && employee && typeof this.db.corporateRouteStop?.findFirst === 'function') {
+      if (actor?.role === 'EMPLOYEE' && employee?.id && typeof this.db.corporateRouteStop?.findFirst === 'function') {
         const ownStop = await this.db.corporateRouteStop.findFirst({
           where: { routeId: dto.routeId, employeeId: employee.id },
           select: { id: true },
@@ -256,7 +256,7 @@ export class CorporateSupportTicketService {
           where: { id: employeeId },
           select: { id: true, tenantId: true, userId: true },
         })
-      : actor.userId
+      : actor.role === UserRole.EMPLOYEE && actor.userId
         ? await this.db.corporateEmployee.findUnique({
             where: { userId: actor.userId },
             select: { id: true, tenantId: true, userId: true },
@@ -279,6 +279,15 @@ export class CorporateSupportTicketService {
     const effectiveTenantId = employee?.tenantId ?? tenantId ?? actor.corporateTenantId;
     if (!effectiveTenantId) {
       throw new BadRequestException('tenantId is required for this ticket');
+    }
+    if (
+      !employee &&
+      actor.role !== UserRole.ADMIN &&
+      actor.role !== UserRole.OPS &&
+      actor.role !== UserRole.CORPORATE_ADMIN &&
+      actor.role !== UserRole.CORPORATE_MANAGER
+    ) {
+      throw new ForbiddenException('This role cannot create company-wide tickets');
     }
     return this.createTicket(employee, dto, actor, attachments, idempotencyKey, effectiveTenantId);
   }
@@ -1488,6 +1497,9 @@ export class CorporateSupportTicketService {
     }
     if (!senderUserId && ticket.employeeId) {
       senderUserId = ticket.employeeId;
+    }
+    if (!senderUserId) {
+      throw new ForbiddenException('An authenticated user is required to reply to this ticket');
     }
 
     const created = await this.db.corporateTicketMessage.create({

@@ -5,6 +5,7 @@ import type {
   CreateFleetSupportTicketDto,
   FleetAuthResponseDto,
   FleetAuthUserDto,
+  FleetBankAccountDto,
   FleetDashboardResponseDto,
   FleetDriverDetailDto,
   FleetDriverSummaryDto,
@@ -26,6 +27,7 @@ import type {
   ReassignFleetVehicleDto,
   ReplyFleetSupportTicketDto,
   RequestFleetPayoutDto,
+  SubmitFleetBankAccountDto,
   UpdateFleetCodeStatusDto,
   UpdateFleetIncentiveDto,
   UpdateFleetShiftDto,
@@ -285,6 +287,9 @@ export const fleetApi = {
   requestPayout: (dto: RequestFleetPayoutDto) =>
     fleetRequest<FleetPayoutRecordDto>('/payouts', { method: 'POST', body: dto }),
   getShortfallClaims: () => fleetRequest<FleetShortfallRecordDto[]>('/shortfall-claims'),
+  getBankAccount: () => fleetRequest<FleetBankAccountDto>('/bank-account'),
+  submitBankAccount: (dto: SubmitFleetBankAccountDto) =>
+    fleetRequest<FleetBankAccountDto>('/bank-account', { method: 'POST', body: dto }),
 
   listIncentives: (params?: { status?: string; type?: string }) => {
     const qs = new URLSearchParams();
@@ -297,6 +302,107 @@ export const fleetApi = {
     fleetRequest<FleetIncentiveDto>('/incentives', { method: 'POST', body: dto }),
   updateIncentive: (id: string, dto: UpdateFleetIncentiveDto) =>
     fleetRequest<FleetIncentiveDto>(`/incentives/${id}`, { method: 'PATCH', body: dto }),
+  getIncentiveDetail: async (id: string) => {
+    try {
+      return await fleetRequest<{
+        incentive: FleetIncentiveDto;
+        lastSyncedAt: string;
+        summary: {
+          totalAssignedDrivers: number;
+          qualifiedDrivers: number;
+          inProgressDrivers: number;
+          notStartedDrivers: number;
+          completionRatePercent: number;
+          earnedRewardLiability: number;
+          maxRewardLiability: number;
+        };
+        drivers: Array<{
+          driverId: string;
+          driverName: string;
+          phone: string;
+          vehiclePlate?: string;
+          vehicleType?: string;
+          availabilityStatus: string;
+          completedCount: number;
+          activeMinutes: number;
+          targetCount: number;
+          remainingCount: number;
+          progressPercent: number;
+          qualified: boolean;
+          qualifiedAt?: string;
+          earningsInWindow: number;
+          lastTripAt?: string;
+          updatedAt: string;
+        }>;
+      }>(`/incentives/${id}`);
+    } catch (err) {
+      if (err instanceof FleetApiError && err.status === 404) {
+        const [allIncentives, progressRows, driversRes] = await Promise.all([
+          fleetApi.listIncentives(),
+          fleetApi.getIncentiveProgress(id).catch(() => []),
+          fleetApi.listDrivers({ limit: 100 }).catch(() => ({ items: [] as FleetDriverSummaryDto[] })),
+        ]);
+        const incentive = allIncentives.find((item) => item.id === id);
+        if (!incentive) throw err;
+
+        const isSelected = incentive.eligibilityScope === 'SELECTED' && (incentive.eligibleDriverIds?.length ?? 0) > 0;
+        const assigned = isSelected
+          ? (driversRes.items || []).filter((d) => incentive.eligibleDriverIds?.includes(d.id))
+          : (driversRes.items || []);
+
+        const progressMap = new Map((progressRows || []).map((p) => [p.driverId, p]));
+        const isTimeBased = incentive.type === 'TIME_BASED';
+        const targetCount = isTimeBased
+          ? Math.max(1, incentive.requiredDurationMinutes ?? 1)
+          : Math.max(1, incentive.targetTrips ?? 1);
+
+        const drivers = assigned.map((d) => {
+          const p = progressMap.get(d.id);
+          const completedCount = p?.completedCount ?? 0;
+          const activeMinutes = p?.activeMinutes ?? 0;
+          const currentMetric = isTimeBased ? activeMinutes : completedCount;
+          const qualified = Boolean(p?.qualified) || currentMetric >= targetCount;
+          const progressPercent = Math.min(100, Math.round((currentMetric / targetCount) * 100));
+          return {
+            driverId: d.id,
+            driverName: d.fullName,
+            phone: d.phone,
+            vehiclePlate: d.vehiclePlate,
+            vehicleType: d.vehicleType,
+            availabilityStatus: d.availabilityStatus,
+            completedCount,
+            activeMinutes,
+            targetCount,
+            remainingCount: Math.max(0, targetCount - currentMetric),
+            progressPercent,
+            qualified,
+            qualifiedAt: p?.qualifiedAt,
+            earningsInWindow: 0,
+            lastTripAt: undefined,
+            updatedAt: p?.updatedAt || new Date().toISOString(),
+          };
+        });
+
+        const qualifiedDrivers = drivers.filter((d) => d.qualified).length;
+        const inProgressDrivers = drivers.filter((d) => !d.qualified && (d.completedCount > 0 || d.activeMinutes > 0)).length;
+        return {
+          incentive,
+          lastSyncedAt: new Date().toISOString(),
+          summary: {
+            totalAssignedDrivers: drivers.length,
+            qualifiedDrivers,
+            inProgressDrivers,
+            notStartedDrivers: Math.max(0, drivers.length - qualifiedDrivers - inProgressDrivers),
+            completionRatePercent: drivers.length > 0 ? Math.round((qualifiedDrivers / drivers.length) * 100) : 0,
+            earnedRewardLiability: qualifiedDrivers * (incentive.rewardAmount ?? 0),
+            maxRewardLiability: drivers.length * (incentive.rewardAmount ?? 0),
+          },
+          drivers,
+        };
+      }
+      throw err;
+    }
+  },
   getIncentiveProgress: (id: string) =>
     fleetRequest<FleetIncentiveProgressDto[]>(`/incentives/${id}/progress`),
 
@@ -343,19 +449,23 @@ export const fleetApi = {
     });
 
     if (presign.uploadMode === 'S3_PRESIGNED') {
-      const putRes = await fetch(presign.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': mimeType },
-        body: file,
-      });
-      if (!putRes.ok) {
-        throw new FleetApiError(putRes.status, 'ATTACHMENT_UPLOAD_FAILED', 'Unable to upload attachment to storage.');
+      try {
+        const putRes = await fetch(presign.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': mimeType },
+          body: file,
+        });
+        if (putRes.ok) {
+          return {
+            key: presign.key,
+            fileName: file.name,
+            mimeType,
+          };
+        }
+      } catch {
+        // Browser-to-R2 PUT can fail with a CORS/network error when bucket CORS
+        // does not allow the current origin; fall back to managed API multipart upload.
       }
-      return {
-        key: presign.key,
-        fileName: file.name,
-        mimeType,
-      };
     }
 
     const token = getFleetToken();

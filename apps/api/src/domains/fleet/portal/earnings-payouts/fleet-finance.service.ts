@@ -2,8 +2,10 @@ import {
   BadRequestException,
   Injectable,
 } from '@nestjs/common';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import {
+  FleetBankAccountDto,
+  FleetBankVerificationStatus,
   FleetEarningsQueryDto,
   FleetEarningsResponseDto,
   FleetPayoutQueryDto,
@@ -11,13 +13,160 @@ import {
   FleetPayoutStatus,
   FleetShortfallRecordDto,
   RequestFleetPayoutDto,
+  SubmitFleetBankAccountDto,
 } from '@adhocx/contracts';
 import { DatabaseService } from '../../../../database/database.service';
 import { FleetRequestContext } from '../guards/fleet.decorators';
 
+const IFSC_BANK_MAP: Record<string, string> = {
+  HDFC: 'HDFC Bank',
+  SBIN: 'State Bank of India',
+  ICIC: 'ICICI Bank',
+  UTIB: 'Axis Bank',
+  KKBK: 'Kotak Mahindra Bank',
+  PUNB: 'Punjab National Bank',
+  BARB: 'Bank of Baroda',
+  CNRB: 'Canara Bank',
+  UBIN: 'Union Bank of India',
+  BKID: 'Bank of India',
+  IBKL: 'IDBI Bank',
+  YESB: 'Yes Bank',
+  INDB: 'IndusInd Bank',
+  IDFB: 'IDFC First Bank',
+  FDRL: 'Federal Bank',
+};
+
+function inferBankNameFromIfsc(ifsc?: string | null): string | undefined {
+  if (!ifsc || ifsc.length < 4) return undefined;
+  const prefix = ifsc.slice(0, 4).toUpperCase();
+  return IFSC_BANK_MAP[prefix] || `${prefix} Bank`;
+}
+
+function maskAccountNumber(acc?: string | null): string | undefined {
+  if (!acc) return undefined;
+  const clean = acc.trim();
+  if (clean.length <= 4) return clean;
+  return `${'X'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
+}
+
 @Injectable()
 export class FleetFinanceService {
   constructor(private readonly db: DatabaseService) {}
+
+  async getBankAccount(fleetId: string): Promise<FleetBankAccountDto> {
+    const rec = await this.db.digioVerification.findFirst({
+      where: {
+        tenantId: fleetId,
+        verificationType: 'FLEET_BANK_ACCOUNT',
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!rec) {
+      return { status: 'NOT_SUBMITTED' };
+    }
+
+    const summary =
+      rec.summary && typeof rec.summary === 'object'
+        ? (rec.summary as Record<string, any>)
+        : {};
+    const rawAccount = summary.accountNumber ? String(summary.accountNumber) : undefined;
+    const status = (
+      rec.status === 'VERIFIED' || rec.verified
+        ? 'VERIFIED'
+        : rec.status === 'REJECTED'
+          ? 'REJECTED'
+          : 'PENDING'
+    ) as FleetBankVerificationStatus;
+
+    return {
+      status,
+      accountNumber: rawAccount,
+      maskedAccountNumber:
+        summary.maskedAccountNumber || maskAccountNumber(rawAccount) || rec.identifier || undefined,
+      ifsc: summary.ifsc ? String(summary.ifsc) : undefined,
+      accountHolderName:
+        summary.accountHolderName || rec.verifiedName || undefined,
+      bankName: summary.bankName || rec.complianceNotes || undefined,
+      branchName: summary.branchName || undefined,
+      upiId: summary.upiId || undefined,
+      rejectionReason: rec.errorMessage || summary.rejectionReason || undefined,
+      submittedAt: rec.createdAt.toISOString(),
+      verifiedAt: rec.verifiedAt ? rec.verifiedAt.toISOString() : undefined,
+    };
+  }
+
+  async submitBankAccount(
+    ctx: FleetRequestContext,
+    dto: SubmitFleetBankAccountDto,
+  ): Promise<FleetBankAccountDto> {
+    const accountNumber = dto.accountNumber.trim().replace(/\s+/g, '');
+    const ifsc = dto.ifsc.trim().toUpperCase();
+    const accountHolderName = dto.accountHolderName.trim();
+    const bankName = dto.bankName?.trim() || inferBankNameFromIfsc(ifsc) || 'Bank Account';
+    const branchName = dto.branchName?.trim() || undefined;
+    const upiId = dto.upiId?.trim() || undefined;
+    const masked = maskAccountNumber(accountNumber) || accountNumber;
+
+    const created = await this.db.digioVerification.create({
+      data: {
+        tenantId: ctx.fleetId,
+        userId: ctx.userId,
+        verificationType: 'FLEET_BANK_ACCOUNT',
+        category: 'PAYOUT',
+        status: 'PENDING',
+        verified: false,
+        identifier: masked,
+        uniqueRequestId: `fleet-bank-${ctx.fleetId}-${randomUUID()}`,
+        verifiedName: accountHolderName,
+        complianceOk: null,
+        complianceNotes: bankName,
+        summary: {
+          fleetId: ctx.fleetId,
+          accountNumber,
+          maskedAccountNumber: masked,
+          ifsc,
+          accountHolderName,
+          bankName,
+          branchName,
+          upiId,
+          submittedBy: ctx.userId,
+        },
+      },
+    });
+
+    if (this.db.auditLog?.create) {
+      await this.db.auditLog
+        .create({
+          data: {
+            actorId: ctx.userId,
+            actorRole: ctx.role,
+            action: 'FLEET_BANK_ACCOUNT_SUBMITTED',
+            entityName: 'Fleet',
+            entityId: ctx.fleetId,
+            payload: {
+              maskedAccountNumber: masked,
+              ifsc,
+              bankName,
+              accountHolderName,
+            },
+          },
+        })
+        .catch(() => null);
+    }
+
+    return {
+      status: 'PENDING',
+      accountNumber,
+      maskedAccountNumber: masked,
+      ifsc,
+      accountHolderName,
+      bankName,
+      branchName,
+      upiId,
+      submittedAt: created.createdAt.toISOString(),
+    };
+  }
 
   async getEarnings(
     fleetId: string,
@@ -25,10 +174,16 @@ export class FleetFinanceService {
   ): Promise<FleetEarningsResponseDto> {
     const drivers = await this.db.driver.findMany({
       where: { fleetId },
-      select: { id: true, fullName: true },
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        vehiclePlate: true,
+        vehicleType: true,
+      },
     });
     const driverIds = drivers.map((d) => d.id);
-    const driverNameMap = new Map(drivers.map((d) => [d.id, d.fullName]));
+    const driverMap = new Map(drivers.map((d) => [d.id, d]));
 
     const dateFilter =
       query.from || query.to
@@ -40,34 +195,85 @@ export class FleetFinanceService {
           }
         : {};
 
-    const trips = driverIds.length
-      ? await this.db.trip.findMany({
-          where: {
-            driverId: { in: driverIds },
-            status: 'COMPLETED',
-            ...dateFilter,
-          },
-          select: {
-            driverId: true,
-            totalDriverEarnings: true,
-            driverRate: true,
-            createdAt: true,
-          },
-        })
-      : [];
+    const [periodTrips, cancelledTrips, lifetimeTrips, payoutRequests, shortfalls, bankAccount] =
+      await Promise.all([
+        driverIds.length
+          ? this.db.trip.findMany({
+              where: {
+                driverId: { in: driverIds },
+                status: 'COMPLETED',
+                ...dateFilter,
+              },
+              orderBy: { createdAt: 'desc' },
+              select: {
+                id: true,
+                driverId: true,
+                pickupAddress: true,
+                dropAddress: true,
+                distanceKm: true,
+                fare: true,
+                totalDriverEarnings: true,
+                driverRate: true,
+                completedAt: true,
+                createdAt: true,
+              },
+            })
+          : Promise.resolve([]),
+        driverIds.length
+          ? this.db.trip.findMany({
+              where: {
+                driverId: { in: driverIds },
+                status: 'CANCELLED',
+                ...dateFilter,
+              },
+              select: { driverId: true },
+            })
+          : Promise.resolve([]),
+        driverIds.length
+          ? this.db.trip.findMany({
+              where: {
+                driverId: { in: driverIds },
+                status: 'COMPLETED',
+              },
+              select: { totalDriverEarnings: true, driverRate: true },
+            })
+          : Promise.resolve([]),
+        this.db.fleetPayoutRequest.findMany({
+          where: { fleetId },
+          select: { status: true, amount: true },
+        }),
+        this.db.fleetShortfallRecord.findMany({
+          where: { fleetId },
+          select: { compensationAmount: true },
+        }),
+        this.getBankAccount(fleetId),
+      ]);
+
+    const cancelledByDriver = new Map<string, number>();
+    for (const c of cancelledTrips) {
+      cancelledByDriver.set(c.driverId, (cancelledByDriver.get(c.driverId) || 0) + 1);
+    }
 
     const monthlyMap = new Map<string, { grossEarnings: number; trips: number }>();
     const driverTotals = new Map<
       string,
-      { trips: number; earnings: number; onDemandEarnings: number; corporateEtsEarnings: number }
+      {
+        trips: number;
+        grossFare: number;
+        earnings: number;
+        onDemandEarnings: number;
+        corporateEtsEarnings: number;
+        lastTripAt?: string;
+      }
     >();
     let totalEarnings = 0;
     let onDemandTotal = 0;
     let corporateEtsTotal = 0;
 
     if (query.source !== 'CORPORATE_ETS') {
-      for (const t of trips) {
+      for (const t of periodTrips) {
         const amt = Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
+        const fare = Number(t.fare ?? amt);
         totalEarnings += amt;
         onDemandTotal += amt;
 
@@ -77,15 +283,22 @@ export class FleetFinanceService {
         mEntry.trips++;
         monthlyMap.set(month, mEntry);
 
+        const tripIso = (t.completedAt || t.createdAt).toISOString();
         const dEntry = driverTotals.get(t.driverId) || {
           trips: 0,
+          grossFare: 0,
           earnings: 0,
           onDemandEarnings: 0,
           corporateEtsEarnings: 0,
+          lastTripAt: tripIso,
         };
         dEntry.trips++;
+        dEntry.grossFare += fare;
         dEntry.earnings += amt;
         dEntry.onDemandEarnings += amt;
+        if (!dEntry.lastTripAt || tripIso > dEntry.lastTripAt) {
+          dEntry.lastTripAt = tripIso;
+        }
         driverTotals.set(t.driverId, dEntry);
       }
     }
@@ -126,32 +339,87 @@ export class FleetFinanceService {
         mEntry.trips++;
         monthlyMap.set(month, mEntry);
 
+        const tripIso = new Date(e.createdAt).toISOString();
         const dEntry = driverTotals.get(e.driverId) || {
           trips: 0,
+          grossFare: 0,
           earnings: 0,
           onDemandEarnings: 0,
           corporateEtsEarnings: 0,
+          lastTripAt: tripIso,
         };
         dEntry.trips++;
+        dEntry.grossFare += amt;
         dEntry.earnings += amt;
         dEntry.corporateEtsEarnings += amt;
+        if (!dEntry.lastTripAt || tripIso > dEntry.lastTripAt) {
+          dEntry.lastTripAt = tripIso;
+        }
         driverTotals.set(e.driverId, dEntry);
       }
     }
 
-    const payoutRequests = await this.db.fleetPayoutRequest.findMany({
-      where: {
-        fleetId,
-        status: { in: ['REQUESTED', 'UNDER_REVIEW', 'APPROVED'] },
-      },
-      select: { amount: true },
+    const lifetimeEarned = lifetimeTrips.reduce(
+      (sum, t) => sum + Number(t.totalDriverEarnings ?? t.driverRate ?? 0),
+      0,
+    );
+
+    let pendingAmount = 0;
+    let settledAmount = 0;
+    let totalCommitted = 0;
+    for (const p of payoutRequests) {
+      const amt = Number(p.amount || 0);
+      if (p.status === 'SETTLED') {
+        settledAmount += amt;
+        totalCommitted += amt;
+      } else if (
+        p.status === 'REQUESTED' ||
+        p.status === 'UNDER_REVIEW' ||
+        p.status === 'APPROVED'
+      ) {
+        pendingAmount += amt;
+        totalCommitted += amt;
+      }
+    }
+
+    const availableBalance = Math.max(0, lifetimeEarned - totalCommitted);
+    const shortfallCompensationTotal = shortfalls.reduce(
+      (sum, s) => sum + Number(s.compensationAmount || 0),
+      0,
+    );
+    const completedTrips = periodTrips.length;
+    const activeDrivers = driverTotals.size;
+    const averageEarningPerTrip =
+      completedTrips > 0 ? totalEarnings / completedTrips : 0;
+
+    const recentTrips = periodTrips.slice(0, 50).map((t) => {
+      const drv = driverMap.get(t.driverId);
+      const driverEarnings = Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
+      return {
+        tripId: t.id,
+        driverId: t.driverId,
+        driverName: drv?.fullName || 'Fleet Driver',
+        vehiclePlate: drv?.vehiclePlate || undefined,
+        pickupAddress: t.pickupAddress || '—',
+        dropAddress: t.dropAddress || '—',
+        distanceKm: t.distanceKm != null ? Number(t.distanceKm) : undefined,
+        fare: Number(t.fare ?? driverEarnings),
+        driverEarnings,
+        completedAt: (t.completedAt || t.createdAt).toISOString(),
+      };
     });
-    const pendingAmount = payoutRequests.reduce((sum, p) => sum + Number(p.amount), 0);
 
     return {
       totalEarnings,
       netAmount: totalEarnings,
       pendingAmount,
+      settledAmount,
+      availableBalance,
+      completedTrips,
+      activeDrivers,
+      averageEarningPerTrip,
+      shortfallCompensationTotal,
+      bankAccount,
       sourceBreakdown: {
         onDemand: onDemandTotal,
         corporateEts: corporateEtsTotal,
@@ -160,15 +428,26 @@ export class FleetFinanceService {
         .sort(([a], [b]) => b.localeCompare(a))
         .map(([month, v]) => ({ month, ...v })),
       driverBreakdown: Array.from(driverTotals.entries())
-        .map(([driverId, v]) => ({
-          driverId,
-          driverName: driverNameMap.get(driverId) || 'Fleet Driver',
-          trips: v.trips,
-          earnings: v.earnings,
-          onDemandEarnings: v.onDemandEarnings,
-          corporateEtsEarnings: v.corporateEtsEarnings,
-        }))
+        .map(([driverId, v]) => {
+          const drv = driverMap.get(driverId);
+          return {
+            driverId,
+            driverName: drv?.fullName || 'Fleet Driver',
+            phone: drv?.phone || undefined,
+            vehiclePlate: drv?.vehiclePlate || undefined,
+            vehicleType: drv?.vehicleType || undefined,
+            trips: v.trips,
+            cancelledTrips: cancelledByDriver.get(driverId) || 0,
+            grossFare: v.grossFare,
+            earnings: v.earnings,
+            avgPerTrip: v.trips > 0 ? v.earnings / v.trips : 0,
+            lastTripAt: v.lastTripAt,
+            onDemandEarnings: v.onDemandEarnings,
+            corporateEtsEarnings: v.corporateEtsEarnings,
+          };
+        })
         .sort((a, b) => b.earnings - a.earnings),
+      recentTrips,
     };
   }
 
@@ -177,16 +456,24 @@ export class FleetFinanceService {
     const header = [
       'Driver ID',
       'Driver Name',
+      'Phone',
+      'Vehicle Plate',
       'Completed Trips',
+      'Cancelled Trips',
+      'Gross Fare (INR)',
       'On-Demand Earnings (INR)',
       'Corporate ETS Earnings (INR)',
-      'Total Earnings (INR)',
+      'Net Earnings (INR)',
     ];
     const rows = earnings.driverBreakdown.map((d) =>
       [
         d.driverId,
         `"${(d.driverName || '').replace(/"/g, '""')}"`,
+        d.phone || '',
+        d.vehiclePlate || '',
         String(d.trips),
+        String(d.cancelledTrips ?? 0),
+        (d.grossFare ?? d.earnings).toFixed(2),
         (d.onDemandEarnings ?? d.earnings).toFixed(2),
         (d.corporateEtsEarnings ?? 0).toFixed(2),
         d.earnings.toFixed(2),
@@ -226,6 +513,7 @@ export class FleetFinanceService {
         currency: r.currency,
         status: r.status as FleetPayoutStatus,
         rejectionReason: r.rejectionReason || undefined,
+        notes: r.notes || undefined,
         periodStart: r.periodStart?.toISOString(),
         periodEnd: r.periodEnd?.toISOString(),
         settledAt: r.settledAt?.toISOString(),
@@ -248,7 +536,14 @@ export class FleetFinanceService {
       });
     }
 
+    const bank = await this.getBankAccount(ctx.fleetId);
     const refCode = `FPR-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const bankSnapshot =
+      bank.status !== 'NOT_SUBMITTED'
+        ? `[Bank: ${bank.bankName || 'Bank'} ${bank.maskedAccountNumber || ''} | IFSC: ${bank.ifsc || ''} | Status: ${bank.status}]`
+        : '';
+    const mergedNotes = [dto.notes?.trim(), bankSnapshot].filter(Boolean).join('\n') || null;
 
     const created = await this.db.$transaction(async (tx) => {
       if (typeof (tx as any).$executeRaw === 'function') {
@@ -315,7 +610,7 @@ export class FleetFinanceService {
           amount: dto.amount,
           periodStart: dto.periodStart ? new Date(dto.periodStart) : null,
           periodEnd: dto.periodEnd ? new Date(dto.periodEnd) : null,
-          notes: dto.notes || null,
+          notes: mergedNotes,
           status: 'REQUESTED',
         },
       });
@@ -334,6 +629,7 @@ export class FleetFinanceService {
               fleetId: ctx.fleetId,
               referenceCode: created.referenceCode,
               amount: Number(created.amount),
+              bankStatus: bank.status,
             },
           },
         })
@@ -346,6 +642,7 @@ export class FleetFinanceService {
       amount: Number(created.amount),
       currency: created.currency,
       status: created.status as FleetPayoutStatus,
+      notes: created.notes || undefined,
       periodStart: created.periodStart?.toISOString(),
       periodEnd: created.periodEnd?.toISOString(),
       createdAt: created.createdAt.toISOString(),

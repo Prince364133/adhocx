@@ -717,16 +717,16 @@ export class DriversService {
   }
 
   async submitKyc(userId: string, dto: KycSubmissionDto): Promise<DriverProfileDto> {
-    const profilePhotoUrl = dto.profilePhotoUrl;
-    const dlFrontUrl = dto.dlFrontUrl || dto.documentUrls?.[0];
-    const rcFrontUrl = dto.rcFrontUrl || dto.rcDocUrl || dto.documentUrls?.[1];
-    const rcBackUrl = dto.rcBackUrl;
-    const rcDocUrl = rcFrontUrl || dto.rcDocUrl;
-    const insuranceDocUrl = dto.insuranceDocUrl || dto.documentUrls?.[2];
-    const vehiclePhotoUrl = dto.vehiclePhotoUrl;
-    const aadharFrontUrl = dto.aadharFrontUrl || dto.documentUrls?.[4];
-    const aadharBackUrl = dto.aadharBackUrl || dto.documentUrls?.[5];
-    const panDocUrl = dto.panDocUrl || dto.documentUrls?.[6];
+    const profilePhotoUrl = dto.profilePhotoUrl || undefined;
+    const dlFrontUrl = dto.dlFrontUrl || undefined;
+    const rcFrontUrl = dto.rcFrontUrl || dto.rcDocUrl || undefined;
+    const rcBackUrl = dto.rcBackUrl || undefined;
+    const rcDocUrl = rcFrontUrl || dto.rcDocUrl || undefined;
+    const insuranceDocUrl = dto.insuranceDocUrl || undefined;
+    const vehiclePhotoUrl = dto.vehiclePhotoUrl || undefined;
+    const aadharFrontUrl = dto.aadharFrontUrl || undefined;
+    const aadharBackUrl = dto.aadharBackUrl || undefined;
+    const panDocUrl = dto.panDocUrl || undefined;
 
     const docsList = [
       ...(profilePhotoUrl ? [{ id: 'doc_profile', documentType: 'PROFILE_PHOTO', title: 'Driver Profile Photo', fileUrl: profilePhotoUrl, verified: false, uploadedAt: new Date().toISOString() }] : []),
