@@ -240,4 +240,149 @@ export class Msg91Service {
     }
   }
 
+  /**
+   * Get the DLT-approved MSG91 flow template ID used for SOS emergency
+   * alerts to employee emergency contacts (MSG91_SOS_TEMPLATE_ID).
+   * Returns '' when not configured — callers should treat the send as simulated.
+   */
+  public getSosTemplateId(): string {
+    return (
+      this.configService.get<string>('MSG91_SOS_TEMPLATE_ID') ||
+      process.env.MSG91_SOS_TEMPLATE_ID ||
+      ''
+    ).trim();
+  }
+
+  /**
+   * Send an arbitrary approved MSG91 flow template to a single recipient.
+   * `variables` are injected as template variables (##var## placeholders).
+   * Falls back to a simulated success when MSG91 is not configured so SOS
+   * flows never break in dev/test environments.
+   */
+  async sendTemplateSms(
+    rawPhone: string,
+    templateId: string,
+    variables: Record<string, string> = {},
+  ): Promise<Msg91SendOtpResult> {
+    const mobile = this.normalizePhone(rawPhone);
+    const authKey = this.getAuthKey();
+    const sender = this.getSenderId();
+    const cleanTemplateId = (templateId || '').trim();
+
+    if (!this.isConfigured() || !cleanTemplateId) {
+      this.logger.warn(
+        `⚠️ [MSG91 SIMULATED] Template SMS to: ${mobile} | Template: ${cleanTemplateId || 'UNSET'} | Vars: ${JSON.stringify(variables)}`,
+      );
+      return {
+        success: true,
+        messageId: `msg91_sim_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        simulated: true,
+      };
+    }
+
+    const payload: Msg91FlowPayload = {
+      template_id: cleanTemplateId,
+      short_url: '0',
+      ...(sender ? { sender } : {}),
+      recipients: [
+        {
+          mobiles: mobile,
+          ...variables,
+        },
+      ],
+    };
+
+    try {
+      this.logger.log(
+        `📤 [MSG91 SENDING] Template SMS to: ${mobile} using template: ${cleanTemplateId}`,
+      );
+
+      const response = await fetch(this.flowUrl, {
+        method: 'POST',
+        headers: {
+          authkey: authKey,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const responseData: any = await response.json().catch(() => null);
+
+      if (response.ok && responseData?.type !== 'error') {
+        const messageId =
+          responseData?.message ||
+          `msg91_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
+        this.logger.log(
+          `✅ [MSG91 SENT] Template SMS delivered to ${mobile} | MsgID: ${messageId}`,
+        );
+
+        return {
+          success: true,
+          messageId,
+          response: responseData,
+          simulated: false,
+        };
+      }
+
+      const errorMsg =
+        responseData?.message ||
+        `MSG91 HTTP ${response.status}: ${response.statusText}`;
+
+      this.logger.error(
+        `❌ [MSG91 TEMPLATE DISPATCH FAILED] To: ${mobile} | Status: ${response.status} | Error: ${JSON.stringify(responseData || errorMsg)}`,
+      );
+
+      return {
+        success: false,
+        messageId: `msg91_err_${Date.now()}`,
+        response: responseData,
+        error: typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg),
+        simulated: false,
+      };
+    } catch (err: any) {
+      this.logger.error(
+        `❌ [MSG91 TEMPLATE EXCEPTION] Failed to connect to MSG91 API: ${err.message}`,
+      );
+      return {
+        success: false,
+        messageId: `msg91_exc_${Date.now()}`,
+        error: err.message,
+        simulated: false,
+      };
+    }
+  }
+
+  /**
+   * Convenience wrapper for SOS emergency alerts to a contact's phone.
+   * Variables expected by the approved SOS DLT template (##var## style):
+   *   name            - emergency contact's name
+   *   employee_name   - employee who triggered the SOS
+   *   employee_phone  - employee's registered phone
+   *   location        - Google Maps URL of the alert coordinates
+   *   time            - human-readable alert timestamp
+   *   alert_id        - SOS alert identifier
+   */
+  async sendSosAlertSms(
+    rawPhone: string,
+    vars: {
+      name: string;
+      employeeName: string;
+      employeePhone: string;
+      location: string;
+      time: string;
+      alertId: string;
+    },
+  ): Promise<Msg91SendOtpResult> {
+    return this.sendTemplateSms(rawPhone, this.getSosTemplateId(), {
+      name: vars.name,
+      employee_name: vars.employeeName,
+      employee_phone: vars.employeePhone,
+      location: vars.location,
+      time: vars.time,
+      alert_id: vars.alertId,
+    });
+  }
+
 }

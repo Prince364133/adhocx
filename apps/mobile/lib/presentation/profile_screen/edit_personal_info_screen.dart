@@ -2,16 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/onboarding_provider.dart';
+import '../../services/user_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/common/app_primary_button.dart';
+import '../../shared/widgets/app_profile_avatar.dart';
 import '../../core/networking/api_client.dart';
 import '../../core/utils/app_toast.dart';
 
@@ -36,6 +39,8 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
   String? _phone;
   bool _isLoadingInitial = true;
   bool _isSaving = false;
+  bool _isUploadingPhoto = false;
+  final ImagePicker _picker = ImagePicker();
 
   static const _months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -244,6 +249,115 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
     }
   }
 
+  Future<void> _pickAndUploadPhoto() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg, horizontal: AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Update Profile Photo',
+                style: AppTypography.h3(
+                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined, color: AppColors.primary),
+                title: Text(
+                  'Take a Photo',
+                  style: TextStyle(
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _capturePhoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: AppColors.primary),
+                title: Text(
+                  'Choose from Gallery',
+                  style: TextStyle(
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _capturePhoto(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _capturePhoto(ImageSource source) async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (image == null) return;
+
+      setState(() => _isUploadingPhoto = true);
+      final bytes = await image.readAsBytes();
+
+      final user = AuthService.instance.currentUser;
+      final isVendor = user?.role == 'VENDOR' || user?.role == 'USER';
+      final lower = image.name.toLowerCase();
+      final mimeType = lower.endsWith('.png')
+          ? 'image/png'
+          : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+
+      if (isVendor) {
+        await UserService.instance.uploadProfilePhoto(
+          fileBytes: bytes,
+          fileName: image.name.isNotEmpty ? image.name : 'vendor_profile_photo.jpg',
+          mimeType: mimeType,
+        );
+      } else {
+        await DriverService.instance.uploadProfilePhoto(
+          fileBytes: bytes,
+          fileName: image.name.isNotEmpty ? image.name : 'profile_photo.jpg',
+          mimeType: mimeType,
+        );
+      }
+
+      if (!mounted) return;
+      Fluttertoast.showToast(
+        msg: 'Profile photo updated successfully!',
+        backgroundColor: AppColors.accentGreenDark,
+      );
+      await AuthService.instance.fetchCurrentUser(forceRefresh: true);
+    } catch (e) {
+      debugPrint('Error uploading photo: $e');
+      Fluttertoast.showToast(
+        msg: 'Failed to upload photo: $e',
+        backgroundColor: Colors.redAccent,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingPhoto = false);
+      }
+    }
+  }
+
   Future<void> _handleSave() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
@@ -442,6 +556,68 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
                       : ListView(
                           padding: const EdgeInsets.all(AppSpacing.lg),
                           children: [
+                            // ── Profile Photo (tap to upload from gallery/camera) ──
+                            Center(
+                              child: GestureDetector(
+                                onTap: _isUploadingPhoto ? null : _pickAndUploadPhoto,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    _isUploadingPhoto
+                                        ? CircleAvatar(
+                                            radius: 40,
+                                            backgroundColor: (isDark
+                                                    ? AppColors.primaryLight
+                                                    : AppColors.primary)
+                                                .withValues(alpha: 0.2),
+                                            child: const SizedBox(
+                                              width: 26,
+                                              height: 26,
+                                              child: CircularProgressIndicator(strokeWidth: 2.5),
+                                            ),
+                                          )
+                                        : AppProfileAvatar(
+                                            radius: 40,
+                                            name: _nameController.text.trim().isNotEmpty
+                                                ? _nameController.text.trim()
+                                                : (user?.fullName ?? ''),
+                                            isDark: isDark,
+                                          ),
+                                    Positioned(
+                                      right: -2,
+                                      bottom: -2,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: isDark ? AppColors.primaryLight : AppColors.primary,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          Icons.photo_camera_outlined,
+                                          size: 14,
+                                          color: isDark ? AppColors.bgDark : Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Center(
+                              child: Text(
+                                'Tap photo to change from gallery or camera',
+                                style: AppTypography.caption(
+                                  color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xl),
+
                             _buildTextField(
                               label: 'Full Name',
                               controller: _nameController,

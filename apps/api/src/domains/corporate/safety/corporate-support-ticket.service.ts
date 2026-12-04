@@ -211,6 +211,19 @@ export class CorporateSupportTicketService {
       actor?.role,
     );
 
+    if (!actor || actor.role === UserRole.EMPLOYEE) {
+      await this.notifyTicketCounterparty(
+        { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: ticketTenantId, employeeId: employee?.id ?? null },
+        actor ?? { role: UserRole.EMPLOYEE },
+        {
+          title: `New support ticket ${ticket.ticketNumber}`,
+          body: ticket.subject,
+          data: { category: dto.category, priority },
+          idempotencyKey: `ticket-created:${ticket.id}`,
+        },
+      );
+    }
+
     if (actor) {
       await this.audit.log({
         action: 'CORPORATE_SUPPORT_TICKET_CREATED',
@@ -1061,7 +1074,7 @@ export class CorporateSupportTicketService {
   private async notifyTicketStatus(
     ticket: {
       id: string;
-      employeeId: string;
+      employeeId?: string | null;
       raisedByUserId?: string | null;
       ticketNumber: string;
     },
@@ -1085,7 +1098,7 @@ export class CorporateSupportTicketService {
   private async notifyTicketOwner(
     ticket: {
       id: string;
-      employeeId: string;
+      employeeId?: string | null;
       raisedByUserId?: string | null;
       ticketNumber: string;
     },
@@ -1095,7 +1108,7 @@ export class CorporateSupportTicketService {
   ): Promise<void> {
     try {
       let recipientUserId = ticket.raisedByUserId;
-      if (!recipientUserId) {
+      if (!recipientUserId && ticket.employeeId) {
         const employee = await this.db.corporateEmployee.findUnique({
           where: { id: ticket.employeeId },
           select: { userId: true },
@@ -1219,6 +1232,18 @@ export class CorporateSupportTicketService {
       { ticketId: id, ticketNumber: ticket.ticketNumber, kind: 'ticket_status', toStatus },
       actor.role,
     );
+    if (actor.role === UserRole.EMPLOYEE) {
+      await this.notifyTicketCounterparty(
+        { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: ticket.tenantId, employeeId: ticket.employeeId },
+        actor,
+        {
+          title: `Ticket ${ticket.ticketNumber} updated`,
+          body: `Status changed from ${from} to ${toStatus}${resolution ? ` — ${resolution.slice(0, 140)}` : ''}`,
+          data: { fromStatus: from, toStatus },
+          idempotencyKey: `ticket-status:${id}:${toStatus}:${now.getTime()}`,
+        },
+      );
+    }
     await this.audit.log({
       action: 'CORPORATE_SUPPORT_TICKET_STATUS_CHANGED',
       userId: actor.userId,
@@ -1243,6 +1268,46 @@ export class CorporateSupportTicketService {
    */
   async transitionStatus(id: string, toStatus: CorporateTicketStatus, actor: SupportTicketActor, notes?: string): Promise<SupportTicketResponse> {
     return this.updateTicketStatus(id, toStatus, actor, notes);
+  }
+
+  /**
+   * Sends an in-app/push notification to the counterparty of a ticket event:
+   * employee actors notify their assigned manager; staff/manager actors notify
+   * the ticket's employee. Delivery respects the recipient's notification
+   * preferences (SUPPORT type honours `supportComplaints`). Never throws.
+   */
+  private async notifyTicketCounterparty(
+    ticket: { id: string; ticketNumber: string; tenantId: string; employeeId?: string | null },
+    actor: SupportTicketActor,
+    opts: { title: string; body: string; data?: Record<string, any>; idempotencyKey?: string },
+  ): Promise<void> {
+    try {
+      if (!ticket.employeeId) return;
+      const employee = await this.db.corporateEmployee.findUnique({
+        where: { id: ticket.employeeId },
+        select: { userId: true, managerUserId: true },
+      });
+      if (!employee) return;
+      const targetUserId = actor.role === UserRole.EMPLOYEE ? employee.managerUserId : employee.userId;
+      if (!targetUserId) {
+        this.logger.debug(`No ticket notification target for ${ticket.ticketNumber} (actor ${actor.role})`);
+        return;
+      }
+      await this.notifications.sendPushToUser(targetUserId, {
+        title: opts.title,
+        body: opts.body,
+        type: NotificationType.SUPPORT,
+        data: {
+          ticketId: ticket.id,
+          ticketNumber: ticket.ticketNumber,
+          tenantId: ticket.tenantId,
+          ...(opts.data ?? {}),
+        },
+        idempotencyKey: opts.idempotencyKey,
+      });
+    } catch (err: any) {
+      this.logger.warn(`Ticket notification failed for ${ticket.ticketNumber}: ${err?.message ?? err}`);
+    }
   }
 
   /**
@@ -1466,6 +1531,17 @@ export class CorporateSupportTicketService {
           {
             event: 'SUPPORT_TICKET_REPLY_ADDED',
             messageId: created.id,
+          },
+        );
+      } else {
+        await this.notifyTicketCounterparty(
+          { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: ticket.tenantId, employeeId: ticket.employeeId },
+          actor,
+          {
+            title: `New reply on ticket ${ticket.ticketNumber}`,
+            body: `${senderName ?? 'Support'}: ${dto.message.trim().slice(0, 140)}`,
+            data: { messageId: created.id, senderRole: actor.role, senderName },
+            idempotencyKey: `ticket-reply:${created.id}`,
           },
         );
       }

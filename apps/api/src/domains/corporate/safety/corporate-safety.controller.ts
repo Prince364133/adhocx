@@ -91,6 +91,15 @@ export class CorporateSafetyController {
     });
   }
 
+  @Get('alerts/:id/sms-deliveries')
+  @Roles(UserRole.ADMIN, UserRole.OPS)
+  @CorporateResource('sos', 'id')
+  @ApiOperation({ summary: 'List per-recipient SMS delivery status for an SOS alert' })
+  @ApiResponse({ status: 200, description: 'SMS delivery rows for the alert' })
+  public async listSosSmsDeliveries(@Param('id') alertId: string) {
+    return this.safetyService.listSosSmsDeliveries(alertId);
+  }
+
   @Post('alerts/:id/acknowledge')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.ADMIN, UserRole.OPS)

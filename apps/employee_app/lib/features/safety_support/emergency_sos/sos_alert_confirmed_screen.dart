@@ -26,6 +26,13 @@ class SosAlertConfirmedScreen extends StatelessWidget {
     );
     final alertStatus = alert?['status']?.toString() ?? 'Status unavailable';
 
+    final smsSummary = alert?['emergencySms'] is Map
+        ? Map<String, dynamic>.from(alert!['emergencySms'] as Map)
+        : null;
+    final smsAttempted = (smsSummary?['attempted'] as num?)?.toInt() ?? 0;
+    final smsSent = (smsSummary?['sent'] as num?)?.toInt() ?? 0;
+    final smsSimulated = (smsSummary?['simulated'] as num?)?.toInt() ?? 0;
+
     Widget step(String title, String status,
         {bool done = false, bool active = false}) {
       final dot = done
@@ -184,6 +191,38 @@ class SosAlertConfirmedScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (smsAttempted > 0) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withAlpha(15),
+                          borderRadius: AppRadius.borderLg,
+                          border: Border.all(
+                            color: Colors.white.withAlpha(51),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.sms_outlined,
+                              color: AppColors.accentGreenLight,
+                              size: 20,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                smsSimulated > 0
+                                    ? 'SMS alerts queued for $smsAttempted emergency contact${smsAttempted == 1 ? '' : 's'} (simulated in this environment).'
+                                    : 'SOS SMS alerts sent to $smsSent of $smsAttempted emergency contact${smsAttempted == 1 ? '' : 's'}.',
+                                style: AppTypography.small(color: onDark),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

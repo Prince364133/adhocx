@@ -154,6 +154,7 @@ export enum NotificationType {
   WALLET_UPDATE = 'WALLET_UPDATE',
   MARKETING_PROMO = 'MARKETING_PROMO',
   BROADCAST = 'BROADCAST',
+  SUPPORT = 'SUPPORT',
 }
 
 export enum ReferralStatus {
