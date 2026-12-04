@@ -14,7 +14,7 @@ import {
   validateEmployeeCsv,
   calculateDistanceCharge,
 } from './lib/geoUtils';
-import { SAMPLE_EMPLOYEE_CSV_TEXT } from './sampleData';
+import { EMPLOYEE_CSV_TEMPLATE } from './csvTemplate';
 import { TestRouteMap } from './components/TestRouteMap';
 import { OptimizationAuditModal } from './components/OptimizationAuditModal';
 import { EmployeeClusterCard } from './components/EmployeeClusterCard';
@@ -44,14 +44,12 @@ const ROUTE_COLORS = [
 type RoutingPreference = 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
 
 export default function TestOptimizationPage() {
-  // Tabs & Mode
-  const [activeTab, setActiveTab] = useState<'ROSTER_INGEST' | 'SAMPLE_DATA'>('ROSTER_INGEST');
   const [viewMode, setViewMode] = useState<'SPLIT' | 'MAP' | 'LIST'>('SPLIT');
 
   // Input Parameters matching Planner page
-  const [companyName, setCompanyName] = useState('Google Hyderabad / Invesco India');
-  const [officeHubName, setOfficeHubName] = useState('Mindspace IT Park (Building 12D, Hitec City)');
-  const [officeAddress, setOfficeAddress] = useState('Mindspace IT Park, Hitec City, Hyderabad');
+  const [companyName, setCompanyName] = useState('');
+  const [officeHubName, setOfficeHubName] = useState('');
+  const [officeAddress, setOfficeAddress] = useState('');
   const [shiftDate, setShiftDate] = useState(() =>
     new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10),
   );
@@ -115,20 +113,12 @@ export default function TestOptimizationPage() {
     setValidationReport(report);
   }, [csvContent]);
 
-  // Load sample dataset
-  const handleLoadSample = () => {
-    setCsvContent(SAMPLE_EMPLOYEE_CSV_TEXT);
-    setSelectedFile(new File([SAMPLE_EMPLOYEE_CSV_TEXT], 'sample-employee-pickups.csv', { type: 'text/csv' }));
-    setErrorMsg(null);
-  };
-
-  // Download sample CSV
-  const handleDownloadSample = () => {
-    const blob = new Blob([SAMPLE_EMPLOYEE_CSV_TEXT], { type: 'text/csv;charset=utf-8;' });
+  const handleDownloadTemplate = () => {
+    const blob = new Blob([EMPLOYEE_CSV_TEMPLATE], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'sample-employee-pickups.csv';
+    link.download = 'employee-pickups-template.csv';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -152,15 +142,9 @@ export default function TestOptimizationPage() {
   const handleRunOptimization = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
-    let rowsToOptimize = parsedRows;
-    if (rowsToOptimize.length === 0) {
-      if (activeTab === 'SAMPLE_DATA' || !csvContent) {
-        handleLoadSample();
-        rowsToOptimize = parseCsvText(SAMPLE_EMPLOYEE_CSV_TEXT);
-      } else {
-        setErrorMsg('Please upload an employee spreadsheet or click "Load Sample Data" first.');
-        return;
-      }
+    if (parsedRows.length === 0) {
+      setErrorMsg('Upload an employee spreadsheet before running optimization.');
+      return;
     }
 
     setIsLoading(true);
@@ -171,7 +155,7 @@ export default function TestOptimizationPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          rows: rowsToOptimize,
+          rows: parsedRows,
           vehicleCategory: uploadVehicleCategory,
           profile: optimizationProfile,
           officeAddressOverride: officeAddress,
@@ -294,22 +278,10 @@ export default function TestOptimizationPage() {
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
           <Button
             type="button"
-            variant="outline"
-            size="sm"
-            leftIcon={<Play size={14} />}
-            onClick={() => {
-              handleLoadSample();
-              setActiveTab('SAMPLE_DATA');
-            }}
-          >
-            Load Sample Roster (12 Employees)
-          </Button>
-          <Button
-            type="button"
             variant="primary"
             size="sm"
             leftIcon={<Download size={14} />}
-            onClick={handleDownloadSample}
+            onClick={handleDownloadTemplate}
           >
             Download CSV Template
           </Button>
@@ -449,57 +421,17 @@ export default function TestOptimizationPage() {
             minHeight: 0,
           }}
         >
-          {/* Segmented Mode Selector */}
-          <div style={{ display: 'flex', borderBottom: '1px solid var(--border-subtle)', backgroundColor: 'var(--bg-surface-muted)' }}>
-            <button
-              type="button"
-              onClick={() => setActiveTab('ROSTER_INGEST')}
-              style={{
-                flex: 1,
-                padding: '12px 10px',
-                fontSize: '12px',
-                fontWeight: 600,
-                background: activeTab === 'ROSTER_INGEST' ? 'var(--brand-primary-subtle)' : 'transparent',
-                color: activeTab === 'ROSTER_INGEST' ? 'var(--brand-blue-500, #5728B2)' : 'var(--text-muted)',
-                border: 'none',
-                borderBottom: activeTab === 'ROSTER_INGEST' ? '2px solid var(--brand-blue-500, #5728B2)' : '2px solid transparent',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-              }}
-            >
+          <div
+            style={{
+              padding: '12px 20px',
+              borderBottom: '1px solid var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface-muted)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600 }}>
               <FileSpreadsheet size={14} />
-              <span>Roster Ingest</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('SAMPLE_DATA');
-                if (!csvContent) handleLoadSample();
-              }}
-              style={{
-                flex: 1,
-                padding: '12px 10px',
-                fontSize: '12px',
-                fontWeight: 600,
-                background: activeTab === 'SAMPLE_DATA' ? 'var(--brand-primary-subtle)' : 'transparent',
-                color: activeTab === 'SAMPLE_DATA' ? 'var(--brand-blue-500, #5728B2)' : 'var(--text-muted)',
-                border: 'none',
-                borderBottom: activeTab === 'SAMPLE_DATA' ? '2px solid var(--brand-blue-500, #5728B2)' : '2px solid transparent',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <FileSpreadsheet size={14} />
-              <span>Sample Dataset</span>
-            </button>
+              <span>Roster Upload</span>
+            </div>
           </div>
 
           {/* Form Content */}
@@ -564,7 +496,7 @@ export default function TestOptimizationPage() {
                   required
                   value={officeAddress}
                   onChange={(e) => setOfficeAddress(e.target.value)}
-                  placeholder="Mindspace IT Park, Hitec City, Hyderabad"
+                  placeholder="Enter the office location"
                   style={{
                     width: '100%',
                     padding: '8px 12px',
@@ -917,7 +849,8 @@ export default function TestOptimizationPage() {
                   />
                 </label>
                 <p style={{ margin: '6px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>
-                  Supports CSV with employee name, pickup address, arrival time, and gender columns.
+                  Employee name, pickup address, office, arrival date/time, and gender are required.
+                  Address routing requires a configured Google Maps API key.
                 </p>
               </div>
 
@@ -1015,22 +948,8 @@ export default function TestOptimizationPage() {
                 Route Optimization Testing Engine Ready
               </h2>
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: '520px', lineHeight: 1.6, margin: '0 0 20px' }}>
-                Upload an employee CSV on the left panel or click below to run simulation on the Hyderabad 12-employee tech corridor. The engine clusters commuters into capacity-constrained vehicles (Sedans &amp; SUVs), validates safety and detour rules, and evaluates multi-stop arterial corridors.
+                Upload an employee CSV on the left panel to calculate routes for your roster.
               </p>
-              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  leftIcon={<Play size={15} />}
-                  onClick={() => {
-                    handleLoadSample();
-                    handleRunOptimization();
-                  }}
-                >
-                  Load Sample Roster &amp; Optimize
-                </Button>
-              </div>
             </div>
           ) : (
             /* RESULTS VIEW: SPLIT WORKSPACE */

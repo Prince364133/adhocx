@@ -1838,10 +1838,8 @@ export class CorporateTenantService {
   }
 
   /**
-   * Address -> coordinates via the shared GoogleGeocodingAdapter, which owns the agreed policy:
-   * synthetic coordinates only outside production or with CORPORATE_GEOCODE_FALLBACK=true; in
-   * production a failed geocode is an error. (Previously this method hashed the address text into a
-   * point ~1.5 km from the office, so a cab could be sent to an invented home address.)
+   * Resolve addresses only through Google Maps so a failed lookup cannot send a cab to an invented
+   * home or office location.
    */
   private async geocodeStrict(addressText: string): Promise<{ latitude: number; longitude: number }> {
     const address = addressText?.trim();

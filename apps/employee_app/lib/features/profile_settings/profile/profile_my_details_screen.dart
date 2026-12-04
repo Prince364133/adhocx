@@ -283,6 +283,10 @@ class _ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
+    final trimmedName = name.trim();
+    final initial = trimmedName.isEmpty
+        ? ''
+        : String.fromCharCode(trimmedName.runes.first).toUpperCase();
     final selectedTheme = themeProvider.themeMode == ThemeMode.system
         ? (Theme.of(context).brightness == Brightness.dark
             ? ThemeMode.dark
@@ -360,30 +364,15 @@ class _ProfileHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Semantics(
-                button: true,
-                label: 'Edit profile photo',
-                child: GestureDetector(
-                  onTap: () => context.push(AppRoutes.editProfile),
-                  child: Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      CircleAvatar(
-                        radius: 46,
-                        backgroundColor: Colors.white.withAlpha(51),
-                        child: const Icon(Icons.person,
-                            size: 56, color: Colors.white),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.xs + 2),
-                        decoration: const BoxDecoration(
-                          color: AppColors.brandOrange,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.edit_rounded,
-                            size: 14, color: Colors.white),
-                      ),
-                    ],
+              CircleAvatar(
+                radius: 46,
+                backgroundColor: Colors.white.withAlpha(51),
+                child: Text(
+                  initial,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 46,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),

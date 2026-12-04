@@ -128,7 +128,7 @@ export const TestRouteMap: React.FC<TestRouteMapProps> = ({
       // Initialize Map
       if (!googleMapInstance.current) {
         googleMapInstance.current = new google.maps.Map(mapContainerRef.current, {
-          center: { lat: officeLat || 17.4414, lng: officeLng || 78.3809 },
+          center: { lat: officeLat, lng: officeLng },
           zoom: 12,
           mapTypeId: google.maps.MapTypeId.ROADMAP,
           disableDefaultUI: false,

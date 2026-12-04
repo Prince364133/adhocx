@@ -31,7 +31,10 @@ import {
   validatePlanRouteConstraints,
 } from './corporate-route-planner.service';
 import { CorporateRouteDirectionsService } from './corporate-route-directions.service';
-import { generateSampleCsv, generateSampleExcelBuffer } from './sample-roster-generator';
+import {
+  generateRosterCsvTemplate,
+  generateRosterExcelTemplateBuffer,
+} from './roster-template-generator';
 import { DatabaseService } from '../../../database/database.service';
 import { RouteOptimizationOptions } from './routing.types';
 import { JwtAuthGuard } from '../../../common/guards/auth.guard';
@@ -277,20 +280,20 @@ export class CorporateRoutingController {
   @Get('sample-template')
   @Roles(UserRole.ADMIN, UserRole.OPS)
   @CorporateTenantScoped()
-  @ApiOperation({ summary: 'Download sample Excel or CSV template for employee pickup routing' })
+  @ApiOperation({ summary: 'Download an empty Excel or CSV template for employee pickup routing' })
   public async downloadSampleTemplate(@Query('format') format: string, @Res() res: Response) {
     const isCsv = (format || '').toLowerCase() === 'csv';
 
     if (isCsv) {
-      const csv = generateSampleCsv();
+      const csv = generateRosterCsvTemplate();
       res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', 'attachment; filename="sample-employee-pickups.csv"');
+      res.setHeader('Content-Disposition', 'attachment; filename="employee-pickups-template.csv"');
       return res.status(HttpStatus.OK).send(csv);
     }
 
-    const buffer = await generateSampleExcelBuffer();
+    const buffer = await generateRosterExcelTemplateBuffer();
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="sample-employee-pickups.xlsx"');
+    res.setHeader('Content-Disposition', 'attachment; filename="employee-pickups-template.xlsx"');
     return res.status(HttpStatus.OK).send(buffer);
   }
 

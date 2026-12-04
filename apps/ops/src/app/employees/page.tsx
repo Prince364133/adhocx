@@ -756,7 +756,7 @@ function EmployeesDirectoryContent() {
               <input
                 type="text"
                 required
-                placeholder="EMP-1001"
+                placeholder="Enter employee code"
                 value={createForm.employeeCode}
                 onChange={(e) => setCreateForm((f) => ({ ...f, employeeCode: e.target.value }))}
                 style={inputStyle}

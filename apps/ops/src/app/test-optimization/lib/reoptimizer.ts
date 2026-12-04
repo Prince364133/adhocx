@@ -11,6 +11,7 @@ import type {
 import {
   clusterEmployeesWithSweep,
   optimizeClusterPickupSequence,
+  calculatePassengerDetours,
   calculateDistanceCharge,
   haversineDistanceKm,
   schedulePickupTimes,
@@ -31,13 +32,23 @@ export function reoptimizeFleetDisruption(
   officeLat: number,
   officeLng: number,
   options: {
+    officeAddress?: string;
     shiftTimeStr?: string;
     stopDwellMinutes?: number;
     officeBufferMinutes?: number;
     safetyPolicy?: SafetyPolicyConfig;
   } = {},
 ): ReoptimizationResult {
-  const shiftTimeStr = options.shiftTimeStr || '08:00';
+  const officeAddress =
+    options.officeAddress ||
+    currentClusters.find((cluster) => cluster.officeAddress.trim())?.officeAddress;
+  const shiftTimeStr =
+    options.shiftTimeStr ||
+    currentClusters
+      .flatMap((cluster) => cluster.passengers)
+      .find((passenger) => passenger.arrivalTime.trim())?.arrivalTime ||
+    event.newEmployee?.arrivalTime ||
+    '';
   const stopDwellMinutes = options.stopDwellMinutes || 3;
   const officeBufferMinutes = options.officeBufferMinutes || 10;
 
@@ -64,6 +75,9 @@ export function reoptimizeFleetDisruption(
     currentClusters.forEach((cluster) => {
       const remainingPassengers = cluster.passengers.filter((p) => !noShowIds.has(p.id));
       if (remainingPassengers.length !== cluster.passengers.length) {
+        if (remainingPassengers.length > 0 && !shiftTimeStr) {
+          throw new Error('Shift arrival time is required to re-optimize routes.');
+        }
         // This cab is modified by removing the no-show employee
         const seq = optimizeClusterPickupSequence(remainingPassengers, officeLat, officeLng);
         const { scheduledPassengers, departureTimeStr, arrivalTimeStr } = schedulePickupTimes(
@@ -123,6 +137,10 @@ export function reoptimizeFleetDisruption(
       explanation: 'No re-optimization required.',
       costDelta: 0,
     };
+  }
+
+  if (strandedEmployees.length > 0 && !shiftTimeStr) {
+    throw new Error('Shift arrival time is required to re-optimize routes.');
   }
 
   // --------------------------------------------------------------------------
@@ -206,6 +224,10 @@ export function reoptimizeFleetDisruption(
   // --------------------------------------------------------------------------
   const emergencyNewCabs: OptimizedCabCluster[] = [];
   if (stillStranded.length > 0) {
+    if (!officeAddress) {
+      throw new Error('Office address is required to deploy a reserve vehicle.');
+    }
+
     const newGroups = clusterEmployeesWithSweep(
       stillStranded,
       officeLat,
@@ -216,7 +238,9 @@ export function reoptimizeFleetDisruption(
 
     newGroups.forEach((group, idx) => {
       const nextCabIndex = Math.max(...currentClusters.map((c) => c.cabIndex), 0) + idx + 1;
+      const localSolveStart = Date.now();
       const seq = optimizeClusterPickupSequence(group.passengers, officeLat, officeLng);
+      const detours = calculatePassengerDetours(seq.orderedPassengers, officeLat, officeLng);
       const { scheduledPassengers, departureTimeStr, arrivalTimeStr } = schedulePickupTimes(
         seq.orderedPassengers,
         Math.round(seq.totalDistanceKm * 2.2),
@@ -232,9 +256,11 @@ export function reoptimizeFleetDisruption(
         vehicleCategory: group.vehicleCategory,
         capacity: group.capacity,
         passengerCount: scheduledPassengers.length,
-        officeAddress: 'Mindspace IT Park, Hyderabad',
+        officeAddress,
         officeLat,
         officeLng,
+        averageIdf: detours.averageIdf,
+        maxIdf: detours.maxIdf,
         departure: departureTimeStr,
         arrival: arrivalTimeStr,
         distanceKm: seq.totalDistanceKm,
@@ -259,8 +285,7 @@ export function reoptimizeFleetDisruption(
           distanceImprovementPct: 0,
           avgDetourMinutes: 0,
           vehicleUtilizationPct: Math.round((scheduledPassengers.length / group.capacity) * 100),
-          localSolveTimeMs: 1,
-          externalApiTimeMs: 0,
+          localSolveTimeMs: Date.now() - localSolveStart,
           isRealRoad: false,
           scoringProfileUsed: 'BALANCED',
           auditLogs: ['Emergency reserve cab deployed during dynamic re-optimization.'],
@@ -354,9 +379,18 @@ export function simulateWhatIfScenarios(
     let totalKm = 0;
     let sedanCount = 0;
     let suvCount = 0;
+    let totalPassengerIdf = 0;
+    let passengerIdfCount = 0;
 
     groups.forEach((g) => {
       const seq = optimizeClusterPickupSequence(g.passengers, officeLat, officeLng);
+      const passengerDetours = calculatePassengerDetours(
+        seq.orderedPassengers,
+        officeLat,
+        officeLng,
+      ).details;
+      totalPassengerIdf += passengerDetours.reduce((sum, detail) => sum + detail.idf, 0);
+      passengerIdfCount += passengerDetours.length;
       const cost = calculateDistanceCharge(seq.totalDistanceKm, g.vehicleCategory);
       totalCost += cost;
       totalKm += seq.totalDistanceKm;
@@ -374,7 +408,10 @@ export function simulateWhatIfScenarios(
       suvCount,
       totalCost: Number(totalCost.toFixed(2)),
       totalKm: Number(totalKm.toFixed(1)),
-      avgIdf: 1.18,
+      avgIdf:
+        passengerIdfCount > 0
+          ? Number((totalPassengerIdf / passengerIdfCount).toFixed(2))
+          : undefined,
       unassignedCount,
       costDifferenceVsCurrent: Number((totalCost - baseCost).toFixed(2)),
     };
@@ -401,7 +438,10 @@ export function generateExplainableAllocations(
     const utilizationPct = Math.round((cluster.passengerCount / cluster.capacity) * 100);
     const capacityUtilizationReason = `${cluster.passengerCount}/${cluster.capacity} seats utilized (${utilizationPct}% occupancy). Zero empty seat waste on full load.`;
 
-    const detourEquityExplanation = `Average passenger detour factor is ${(cluster.averageIdf || 1.15).toFixed(2)}x direct distance. Commuter route order strictly minimizes circuitous backtracking.`;
+    const detourEquityExplanation =
+      cluster.averageIdf === undefined
+        ? 'Average passenger detour factor is unavailable for this allocation.'
+        : `Average passenger detour factor is ${cluster.averageIdf.toFixed(2)}x direct distance. Commuter route order strictly minimizes circuitous backtracking.`;
 
     let safetyComplianceExplanation = 'Standard daytime shift route.';
     if (cluster.isNightShift) {

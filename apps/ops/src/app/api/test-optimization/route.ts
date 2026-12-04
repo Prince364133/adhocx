@@ -27,6 +27,10 @@ import {
   simulateWhatIfScenarios,
 } from '../../test-optimization/lib/reoptimizer';
 import {
+  calculatePassengerDetours,
+  estimateTravelMinutes,
+} from '../../test-optimization/lib/fleetOptimizer';
+import {
   getOptimizationJob,
 } from '../../test-optimization/lib/jobQueue';
 
@@ -66,12 +70,23 @@ export async function POST(req: NextRequest) {
     // Action 1: Dynamic Re-Optimization (Disruption Handling)
     // ------------------------------------------------------------------------
     if (body.action === 'REOPTIMIZE' && body.disruptionEvent) {
+      if (
+        typeof body.officeLat !== 'number' ||
+        typeof body.officeLng !== 'number' ||
+        !Number.isFinite(body.officeLat) ||
+        !Number.isFinite(body.officeLng)
+      ) {
+        return NextResponse.json(
+          { error: 'Valid officeLat and officeLng are required.' },
+          { status: 400 },
+        );
+      }
       const reopt = reoptimizeFleetDisruption(
         body.currentClusters || [],
         body.disruptionEvent,
-        body.officeLat || 17.4414,
-        body.officeLng || 78.3809,
-        body.options || {},
+        body.officeLat,
+        body.officeLng,
+        { ...(body.options || {}), officeAddress: body.officeAddress },
       );
       return NextResponse.json({ success: true, reoptimization: reopt });
     }
@@ -80,10 +95,21 @@ export async function POST(req: NextRequest) {
     // Action 2: What-If Fleet Strategy Simulation
     // ------------------------------------------------------------------------
     if (body.action === 'WHAT_IF') {
+      if (
+        typeof body.officeLat !== 'number' ||
+        typeof body.officeLng !== 'number' ||
+        !Number.isFinite(body.officeLat) ||
+        !Number.isFinite(body.officeLng)
+      ) {
+        return NextResponse.json(
+          { error: 'Valid officeLat and officeLng are required.' },
+          { status: 400 },
+        );
+      }
       const scenarios = simulateWhatIfScenarios(
         body.employees || [],
-        body.officeLat || 17.4414,
-        body.officeLng || 78.3809,
+        body.officeLat,
+        body.officeLng,
         body.baseClusters || [],
       );
       return NextResponse.json({ success: true, scenarios });
@@ -101,7 +127,8 @@ export async function POST(req: NextRequest) {
     const officeBufferMinutes = Math.min(30, Math.max(5, Number(body.officeBufferMinutes) || 10));
     const officeRadiusKm = Math.min(100, Math.max(1, Number(body.officeRadiusKm) || 50));
     const maxTripKm = Math.min(100, Math.max(1, Number(body.maxTripKm) || 50));
-    const shiftTimeStr = (body.loginShiftTime || '08:00').trim();
+    const shiftTimeStr =
+      typeof body.loginShiftTime === 'string' ? body.loginShiftTime.trim() : '';
     const defaultOfficeOverride = body.officeAddressOverride;
 
     const constraints: Partial<OptimizationConstraints> = {
@@ -132,6 +159,7 @@ export async function POST(req: NextRequest) {
       rows,
       defaultOfficeOverride,
       shiftTimeStr,
+      body.shiftDate,
     );
 
     if (validEmployees.length === 0) {
@@ -185,7 +213,6 @@ export async function POST(req: NextRequest) {
           formattedAddress: geo.formattedAddress,
           directDistanceKm: directKm,
           outOfRadius,
-          isSimulatedGeocode: geo.isSimulatedGeocode,
         };
       }),
     );
@@ -235,14 +262,16 @@ export async function POST(req: NextRequest) {
       const vCapacity = group.capacity;
 
       // Generate 3 genuine candidate routes for this vehicle concurrently
-      const { candidates: rawCandidates, auditLogs } =
-        await generateVehicleRouteCandidates(
+      const candidateGenerationStart = Date.now();
+      const { candidates: rawCandidates, auditLogs } = await generateVehicleRouteCandidates(
           clusterPassengers,
           officeGeocode.lat,
           officeGeocode.lng,
           officeGeocode.formattedAddress,
           safetyOptions,
         );
+      const candidateGenerationTimeMs = Date.now() - candidateGenerationStart;
+      const localSolveStart = Date.now();
 
       // Score candidates using multi-objective scoring engine
       const scoredCandidates = scoreRouteCandidates(
@@ -310,16 +339,26 @@ export async function POST(req: NextRequest) {
           ? Math.round((savedDistanceKm / totalDirectKm) * 100)
           : 0;
 
-      const avgDetourMin = Math.round(
-        (bestCandidate.durationMinutes -
-          Math.min(
-            ...scheduledPassengers.map((p) => p.directDistanceKm || 10),
-          )) /
-          Math.max(1, scheduledPassengers.length),
+      const passengerDetours = calculatePassengerDetours(
+        orderedStops,
+        officeGeocode.lat,
+        officeGeocode.lng,
       );
+      const avgDetourMin =
+        scheduledPassengers.length > 0
+          ? Math.round(
+              scheduledPassengers.reduce((sum, passenger, index) => {
+                const inCabMinutes = bestCandidate.legs
+                  .slice(index)
+                  .reduce((legSum, leg) => legSum + leg.durationMinutes, 0);
+                const directMinutes = estimateTravelMinutes(passenger.directDistanceKm || 0);
+                return sum + Math.max(0, inCabMinutes - directMinutes);
+              }, 0) / scheduledPassengers.length,
+            )
+          : 0;
 
-      const avgIdf = bestCandidate.averageIdf || 1.15;
-      const maxIdf = bestCandidate.maxIdf || 1.25;
+      const avgIdf = bestCandidate.averageIdf ?? passengerDetours.averageIdf;
+      const maxIdf = bestCandidate.maxIdf ?? passengerDetours.maxIdf;
       const isSafetyCompliant = bestCandidate.safetyCompliant ?? true;
 
       return {
@@ -364,8 +403,8 @@ export async function POST(req: NextRequest) {
           vehicleUtilizationPct: Math.round(
             (scheduledPassengers.length / vCapacity) * 100,
           ),
-          localSolveTimeMs: 4,
-          externalApiTimeMs: 12,
+          localSolveTimeMs: Date.now() - localSolveStart,
+          candidateGenerationTimeMs,
           isRealRoad: bestCandidate.isRealRoad,
           scoringProfileUsed: profile,
           isNightShift,
@@ -424,7 +463,16 @@ export async function POST(req: NextRequest) {
       totalFleetKm: totalOptimizedKm,
       totalFleetDurationMinutes,
       avgEmployeeTripMinutes: avgTripDurationMinutes,
-      avgEmployeeDetourMinutes: 8,
+      avgEmployeeDetourMinutes:
+        geocodedEmployees.length > 0
+          ? Math.round(
+              optimizedClusters.reduce(
+                (sum, cluster) =>
+                  sum + cluster.auditInfo.avgDetourMinutes * cluster.passengerCount,
+                0,
+              ) / geocodedEmployees.length,
+            )
+          : 0,
       fleetVehicleUtilizationPct,
       totalDriverPayout,
       totalCorporateRevenue,
@@ -436,11 +484,12 @@ export async function POST(req: NextRequest) {
 
     const totalTimeMs = Date.now() - startTime;
 
-    const allIdfs: number[] = optimizedClusters.flatMap((c) =>
-      c.routeOptions[c.selectedRouteIndex]?.averageIdf
-        ? [c.routeOptions[c.selectedRouteIndex].averageIdf!]
-        : [c.averageIdf || 1.15],
-    );
+    const allIdfs: number[] = optimizedClusters.flatMap((cluster) => {
+      const idf =
+        cluster.routeOptions[cluster.selectedRouteIndex]?.averageIdf ??
+        cluster.averageIdf;
+      return idf === undefined ? [] : [idf];
+    });
     const giniDetourCoefficient = calculateGiniDetourCoefficient(allIdfs);
 
     const result: OptimizationResult = {

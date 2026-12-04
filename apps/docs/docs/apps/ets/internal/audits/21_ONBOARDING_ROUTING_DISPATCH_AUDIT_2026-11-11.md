@@ -84,7 +84,7 @@ stated requirement or fails under realistic load; **P2** = edge case / hygiene.
 
 ## Fix plan (phased)
 
-1. **Geocoding** — strict mode in production (`CORPORATE_GEOCODE_FALLBACK=true` to opt in), never cache fallbacks, sha256 cache key. (B1–B3, E3)
+1. **Geocoding** — Google Maps only in every environment; missing credentials or failed lookups surface as errors, and only verified results are cached with a sha256 cache key. (B1–B3, E3)
 2. **Planner** — honour CSV lat/lng, identity-based duplicates, policy capacity + office buffer, true LOGOUT solve (office → drops). (A2, A7, A9, A10, A12, F1)
 3. **Commit** — server-generated OTPs, office/tenant check, office-location check, code/phone-only matching, active-route duplicate guard, IST fallback, sequential sequences, LOGOUT shape, 60 s transaction. (A1–A8, A11)
 4. **Dispatch** — one deadline helper (`anchor − approach`, LOGOUT anchor = departure − 15 m); DB-anchored retry (`lastDispatchAttemptAt + interval`) checked every tick; re-entry inside an interval is the same run; cascades stop at the deadline unless ops-forced; conditional status writes; paged exhaustion scan; reassign resets counters; directed offer sets OFFERED. (C1–C8)
@@ -102,7 +102,7 @@ Regression tests:
 - `test/corporate-commit-geocode-audit.spec.ts`: OTPs, office ownership/drift, live-route duplicate guard, no name linking, phone linking, LOGOUT shape, capacity, IST fallback, roster coordinates/dedupe, geocode strict mode + cache key, OTP visibility, onboarding rules, LOGOUT solver.
 
 Operational notes:
-- Production now **fails** a geocode instead of inventing coordinates. `GOOGLE_MAPS_API_KEY` must be set on the API (`CORPORATE_GEOCODE_FALLBACK=true` only for staging/demo).
+- Geocoding now **fails** instead of inventing coordinates in every environment. `GOOGLE_MAPS_API_KEY` must be set on the API.
 - Geocode cache keys moved to `corporate:geocode:v2:*`: expect one re-geocode per address after deploy.
 - Pre-existing failures that are not from this work: `corporate-route-solver-matrix` and `corporate-ets-500-commute-simulation` (solver count expectations from f3cf37d).
 

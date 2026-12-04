@@ -189,4 +189,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(_theme.themeMode, ThemeMode.light);
   });
+
+  testWidgets('Edit Profile shows the first name initial without a camera action',
+      (tester) async {
+    await _pump(tester, const EditProfileScreen());
+
+    await tester.enterText(find.byType(TextField).first, 'Nanda Teamate');
+    await tester.pump();
+
+    final avatar = find.byType(CircleAvatar).first;
+    expect(
+      find.descendant(of: avatar, matching: find.text('N')),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.camera_alt_rounded), findsNothing);
+  });
+
+  testWidgets('Profile header shows a name initial with no photo edit action',
+      (tester) async {
+    await _pump(tester, const ProfileMyDetailsScreen());
+
+    final avatar = find.byType(CircleAvatar).first;
+    expect(
+      find.descendant(of: avatar, matching: find.text('C')),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Edit profile photo'), findsNothing);
+    expect(find.byIcon(Icons.edit_rounded), findsNothing);
+  });
 }

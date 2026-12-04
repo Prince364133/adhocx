@@ -208,24 +208,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
-                  child: Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      CircleAvatar(
+                  child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _name,
+                    builder: (context, value, _) {
+                      final name = value.text.trim();
+                      final initial = name.isEmpty
+                          ? ''
+                          : String.fromCharCode(name.runes.first)
+                              .toUpperCase();
+                      return CircleAvatar(
                         radius: 46,
                         backgroundColor: p.accentTint,
-                        child: Icon(Icons.person, size: 54, color: p.accent),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.xs + 2),
-                        decoration: const BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
+                        child: Text(
+                          initial,
+                          style: TextStyle(
+                            color: p.accent,
+                            fontSize: 44,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        child: const Icon(Icons.camera_alt_rounded,
-                            size: 14, color: Colors.white),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxl + 4),

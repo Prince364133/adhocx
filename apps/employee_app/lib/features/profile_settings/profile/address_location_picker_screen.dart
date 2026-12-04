@@ -121,7 +121,7 @@ class _AddressLocationPickerScreenState
                           child: Text(
                             _selectedPosition == null
                                 ? 'Tap the map to place a pin'
-                                : 'Tap the map or drag the pin to adjust',
+                                : 'Tap the map or press and hold the pin, then drag it to adjust',
                             style: AppTypography.small(
                               color: palette.textPrimary,
                               fontWeight: FontWeight.w600,

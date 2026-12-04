@@ -52,45 +52,6 @@ export class RosterTemplateService {
       cell.alignment = { vertical: 'middle', horizontal: 'center' };
     });
 
-    // Add illustrative example rows
-    sheet.addRow({
-      employee_id: 'EMP-1001',
-      full_name: 'Ananya Sharma',
-      email: 'ananya.s@companyx.com',
-      phone_number: '9876543210',
-      gender: 'FEMALE',
-      department: 'Technology',
-      cost_center: 'CC-TECH-01',
-      office_code: 'HYD-HQ',
-      roster_date: '2026-11-15',
-      login_time: '08:00',
-      logout_time: '17:00',
-      home_address: 'Flat 402, Lotus Apts, Madhapur, Hyderabad',
-      landmark: 'Near Cyber Towers',
-      latitude: 17.448293,
-      longitude: 78.374128,
-      special_notes: 'None',
-    });
-
-    sheet.addRow({
-      employee_id: 'EMP-1002',
-      full_name: 'Vikram Patel',
-      email: 'vikram.p@companyx.com',
-      phone_number: '9876543211',
-      gender: 'MALE',
-      department: 'Finance',
-      cost_center: 'CC-FIN-02',
-      office_code: 'HYD-HQ',
-      roster_date: '2026-11-15',
-      login_time: '08:00',
-      logout_time: '17:00',
-      home_address: 'Plot 12, Road 36, Jubilee Hills, Hyderabad',
-      landmark: 'Near Peddamma Temple',
-      latitude: 17.431200,
-      longitude: 78.407800,
-      special_notes: 'None',
-    });
-
     // Instructions Sheet
     const infoSheet = workbook.addWorksheet('Instructions');
     infoSheet.columns = [

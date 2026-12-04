@@ -20,6 +20,7 @@ class EmployeeMapMarkerSpec {
   final String? snippet;
   final bool selected;
   final EmployeeMapMarkerKind kind;
+  final bool draggable;
 
   const EmployeeMapMarkerSpec({
     required this.id,
@@ -29,6 +30,7 @@ class EmployeeMapMarkerSpec {
     this.snippet,
     this.selected = false,
     this.kind = EmployeeMapMarkerKind.location,
+    this.draggable = false,
   });
 }
 
@@ -57,6 +59,9 @@ class EmployeeMapCanvas extends StatefulWidget {
   /// Called with the tapped coordinate for map-based location selection.
   final ValueChanged<LatLng>? onTap;
 
+  /// Called with the final coordinate when a draggable marker is moved.
+  final ValueChanged<LatLng>? onMarkerDragEnd;
+
   /// Corner radius of the map container. Pass 0 for full-bleed maps.
   final double borderRadius;
 
@@ -69,6 +74,7 @@ class EmployeeMapCanvas extends StatefulWidget {
     this.interactive = true,
     this.etaLabel,
     this.onTap,
+    this.onMarkerDragEnd,
     this.borderRadius = 18,
   });
 
@@ -197,6 +203,8 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
             title: spec.title,
             snippet: spec.snippet,
           ),
+          draggable: spec.draggable,
+          onDragEnd: widget.onMarkerDragEnd?.call,
           zIndexInt: spec.selected ? 2 : 1,
           onTap: widget.onMarkerTap == null
               ? null

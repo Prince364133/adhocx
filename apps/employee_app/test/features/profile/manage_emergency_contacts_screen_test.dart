@@ -4,6 +4,7 @@ import 'package:adhocx_employee/features/profile_settings/profile/manage_emergen
 import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
 import 'package:adhocx_employee/services/employee_api_client.dart';
 import 'package:adhocx_employee/shared/components/buttons/employee_primary_button.dart';
+import 'package:adhocx_employee/shared/services/device_contacts.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,7 +125,9 @@ void main() {
 
     expect(find.text('No emergency contacts yet'), findsOneWidget);
 
-    await tester.tap(find.text('Add Contact'));
+    await tester.tap(find.text(
+      kDeviceContactsSupported ? 'Add Manually' : 'Add Contact',
+    ));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'Casey Example');
     await tester.enterText(
@@ -158,5 +161,17 @@ void main() {
 
     expect(find.text('No emergency contacts yet'), findsOneWidget);
     expect(dataProvider.emergencyContacts, isEmpty);
+  });
+
+  testWidgets('Add Contact opens the phone contact picker on native apps',
+      (tester) async {
+    if (!kDeviceContactsSupported) return;
+
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Contact'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Select Contacts'), findsOneWidget);
   });
 }

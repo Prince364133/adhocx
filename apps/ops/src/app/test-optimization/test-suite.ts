@@ -34,12 +34,12 @@ async function runAllTests() {
   // 1. CSV Parsing & Enterprise Validation
   // -----------------------------------------------------------------
   console.log('--- 1. CSV Parsing & Validation Tests ---');
-  const sampleCsv = `employee_name,pickup_address,office_address,required_arrival_time,gender,phone_number
-"Aarav Sharma","Aparna Sarovar Grande, Nallagandla, Hyderabad","Mindspace IT Park, Hyderabad","08:00","MALE","+91 98765 43210"
-"Priya Reddy","My Home Bhooja, Madhapur, Hyderabad","Mindspace IT Park, Hyderabad","08:00","FEMALE","+91 98765 43211"
-"","Missing Name Address, Hyderabad","Mindspace IT Park, Hyderabad","08:00","MALE","+91 98765 43212"
-"Sneha","123","Mindspace IT Park, Hyderabad","08:00","FEMALE","+91 98765 43213"
-"Aarav Sharma","Duplicate Person, Hyderabad","Mindspace IT Park, Hyderabad","08:00","MALE","+91 98765 43210"
+  const sampleCsv = `employee_name,pickup_address,office_address,required_arrival_date,required_arrival_time,gender,phone_number
+"Aarav Sharma","Aparna Sarovar Grande, Nallagandla, Hyderabad","Mindspace IT Park, Hyderabad","2026-11-20","08:00","MALE","+91 98765 43210"
+"Priya Reddy","My Home Bhooja, Madhapur, Hyderabad","Mindspace IT Park, Hyderabad","2026-11-20","08:00","FEMALE","+91 98765 43211"
+"","Missing Name Address, Hyderabad","Mindspace IT Park, Hyderabad","2026-11-20","08:00","MALE","+91 98765 43212"
+"Sneha","123","Mindspace IT Park, Hyderabad","2026-11-20","08:00","FEMALE","+91 98765 43213"
+"Aarav Sharma","Duplicate Person, Hyderabad","Mindspace IT Park, Hyderabad","2026-11-20","08:00","MALE","+91 98765 43210"
 `;
 
   const parsed = parseRawCsv(sampleCsv);
@@ -51,15 +51,20 @@ async function runAllTests() {
   assert(report.warnings.length >= 1, 'Detected duplicate employee warning');
 
   // -----------------------------------------------------------------
-  // 2. Geocoding & Offline Deterministic Spatial Fallback
+  // 2. Geocoding & Cache Tests
   // -----------------------------------------------------------------
   console.log('\n--- 2. Geocoding & Cache Tests ---');
+  if (
+    !process.env.GOOGLE_MAPS_API_KEY &&
+    !process.env.GOOGLE_ROUTES_API_KEY &&
+    !process.env.GOOGLE_MAPS_BROWSER_API_KEY &&
+    !process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY
+  ) {
+    throw new Error('Set a Google Maps API key before running the optimization suite.');
+  }
+
   const officeGeo = await geocodeAddress('Mindspace IT Park, Hitec City, Hyderabad');
   assert(officeGeo.lat > 17.4 && officeGeo.lng > 78.3, 'Resolved valid Hyderabad office coordinates');
-
-  const unknownGeo = await geocodeAddress('Some Unknown Nonexistent Road 1234, Bangalore', 12.9716, 77.5946);
-  assert(unknownGeo.isSimulatedGeocode === true, 'Gracefully flagged simulated geocode for offline unknown address');
-  assert(Math.abs(unknownGeo.lat - 12.9716) < 0.1, 'Generated deterministic coordinate within Bangalore catchment');
 
   // -----------------------------------------------------------------
   // 3. Capacitated Vehicle Sweep Clustering (Gillett-Miller)
