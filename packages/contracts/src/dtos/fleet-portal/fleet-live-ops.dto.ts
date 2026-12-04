@@ -12,6 +12,7 @@ export class FleetLiveOpsQueryDto {
 
 export class FleetLiveOpsRideDto {
   tripId!: string;
+  source?: 'ON_DEMAND' | 'CORPORATE_ETS';
   driverId!: string;
   driverName!: string;
   vehiclePlate?: string;

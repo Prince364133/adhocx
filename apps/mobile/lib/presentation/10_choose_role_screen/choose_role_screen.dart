@@ -110,7 +110,7 @@ class _ChooseRoleScreenState extends State<ChooseRoleScreen> {
                         AppRoleSelectCard(
                           role: 'DRIVER',
                           title: 'Driver',
-                          subtitle: 'Drive your vehicle and earn with verified rides',
+                          subtitle: 'Drive with your fleet or independently on verified rides',
                           isSelected: _selectedRole == 'DRIVER',
                           onTap: () => setState(() => _selectedRole = 'DRIVER'),
                           iconWidget: Icon(

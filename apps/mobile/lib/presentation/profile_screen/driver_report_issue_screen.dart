@@ -28,7 +28,8 @@ class _DriverReportIssueScreenState extends State<DriverReportIssueScreen> with 
   String _selectedCategory = 'Trip & Booking Dispute';
   final List<String> _categories = [
     'Trip & Booking Dispute',
-    'Earnings & Withdrawal Payout',
+    if (!(AuthService.instance.currentUser?.isFleetDriver ?? false))
+      'Earnings & Withdrawal Payout',
     'KYC, Documents & Compliance',
     'Vehicle Assignment & Spec',
     'App Performance / Technical Glitch',
@@ -431,7 +432,9 @@ class _DriverReportIssueScreenState extends State<DriverReportIssueScreen> with 
         const SizedBox(height: 6),
         _buildTextField(
           controller: _subjectController,
-          hint: 'e.g. Payout not credited to wallet after completed trip',
+          hint: (AuthService.instance.currentUser?.isFleetDriver ?? false)
+              ? 'e.g. Pickup location or vehicle assignment issue'
+              : 'e.g. Payout not credited to wallet after completed trip',
           isDark: isDark,
         ),
         const SizedBox(height: AppSpacing.md),

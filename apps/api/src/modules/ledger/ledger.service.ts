@@ -6,6 +6,7 @@ import {
   SettlementStatus,
 } from '@adhocx/contracts';
 import { DatabaseService } from '../../database/database.service';
+import { assertNotFleetDriverFinanceRestricted, isFleetDriverRecord } from '../../common/utils/fleet-isolation.util';
 
 /**
  * LedgerService manages the immutable financial ledger.
@@ -37,6 +38,30 @@ export class LedgerService {
     }
 
     await this.db.$transaction(async (tx) => {
+      const existingDriver = await tx.driver.findUnique({
+        where: { id: data.driverId },
+        select: { id: true, fleetId: true, walletBalance: true },
+      });
+      if (!existingDriver) {
+        throw new NotFoundException('Driver not found');
+      }
+
+      if (isFleetDriverRecord(existingDriver)) {
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: 'FLEET',
+            accountId: existingDriver.fleetId!,
+            entryType: LedgerEntryType.CREDIT,
+            amount: data.amount,
+            balanceAfter: data.amount,
+            referenceType: data.referenceType || 'WALLET_CREDIT',
+            referenceId: data.referenceId || data.driverId,
+            description: `${data.description} (Fleet Driver ${data.driverId})`,
+          },
+        });
+        return;
+      }
+
       // 1. Update driver wallet balance
       const updated = await tx.driver.update({
         where: { id: data.driverId },
@@ -181,6 +206,28 @@ export class LedgerService {
         });
       }
 
+      const driverRecord = await tx.driver.findUnique({
+        where: { id: data.driverId },
+        select: { id: true, fleetId: true, walletBalance: true },
+      });
+
+      if (isFleetDriverRecord(driverRecord)) {
+        // Fleet driver earnings belong to the fleet ledger; never credit personal driver walletBalance.
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: 'FLEET',
+            accountId: driverRecord!.fleetId!,
+            entryType: LedgerEntryType.CREDIT,
+            amount: driverEarnings,
+            balanceAfter: 0,
+            referenceType: 'FLEET_ESCROW_RELEASE',
+            referenceId: data.tripId,
+            description: `Fleet payout for trip ${data.tripId.slice(-6)} (Driver ${data.driverId.slice(-6)}, Fare: ₹${data.fareAmount}, Toll: ₹${toll}, Parking: ₹${parking})`,
+          },
+        });
+        return;
+      }
+
       // 2. Credit driver wallet with net earnings
       const updatedDriver = await tx.driver.update({
         where: { id: data.driverId },
@@ -250,8 +297,9 @@ export class LedgerService {
    * Get complete wallet summary for a driver including derived metrics.
    */
   async getDriverWalletSummary(driverUserId: string): Promise<DriverWalletSummaryDto> {
+    const driver = await this.db.driver.findUnique({ where: { userId: driverUserId } });
+    assertNotFleetDriverFinanceRestricted(driver);
     try {
-      const driver = await this.db.driver.findUnique({ where: { userId: driverUserId } });
       if (!driver) {
         return {
           walletBalance: 0,
@@ -389,6 +437,12 @@ export class LedgerService {
    * Get ledger entries for a driver.
    */
   async getDriverLedger(driverId: string): Promise<LedgerEntryResponseDto[]> {
+    const driver = await this.db.driver.findFirst({
+      where: { OR: [{ id: driverId }, { userId: driverId }] },
+      select: { id: true, fleetId: true },
+    });
+    assertNotFleetDriverFinanceRestricted(driver);
+
     const entries = await this.db.ledgerEntry.findMany({
       where: { accountId: driverId, accountType: 'DRIVER' },
       orderBy: { createdAt: 'desc' },

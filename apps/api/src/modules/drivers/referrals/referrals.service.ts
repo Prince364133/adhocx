@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
+import { assertNotFleetDriverFinanceRestricted } from '../../../common/utils/fleet-isolation.util';
 import {
   generateDriverReferralCode,
   normalizeReferralIdentifier,
@@ -436,6 +437,7 @@ export class ReferralsService {
     if (!driver) {
       throw new NotFoundException('Driver profile not found');
     }
+    assertNotFleetDriverFinanceRestricted(driver);
 
     const referralCode = await this.ensureDriverReferralCode(driver.id);
     const effectivePhone = driver.phone || driver.user?.phone || undefined;
@@ -575,12 +577,13 @@ export class ReferralsService {
           { id: userId },
         ],
       },
-      select: { id: true, fullName: true, totalTrips: true, walletBalance: true },
+      select: { id: true, fullName: true, totalTrips: true, walletBalance: true, fleetId: true },
     });
 
     if (!driver) {
       throw new NotFoundException('Driver profile not found');
     }
+    assertNotFleetDriverFinanceRestricted(driver);
 
     const referral = await this.db.driverReferral.findFirst({
       where: {
@@ -699,12 +702,13 @@ export class ReferralsService {
           { id: userId },
         ],
       },
-      select: { id: true, fullName: true, totalTrips: true, walletBalance: true },
+      select: { id: true, fullName: true, totalTrips: true, walletBalance: true, fleetId: true },
     });
 
     if (!driver) {
       throw new NotFoundException('Driver profile not found');
     }
+    assertNotFleetDriverFinanceRestricted(driver);
 
     const candidateReferrals = await this.db.driverReferral.findMany({
       where: {

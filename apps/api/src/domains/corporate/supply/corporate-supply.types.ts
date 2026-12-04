@@ -60,7 +60,8 @@ export interface DriverActiveOfferResponse {
     passengerCount: number;
     totalDistanceMeters: number;
     targetPickup1Time: Date;
-    farePaise: number;
+    farePaise?: number;
+    isFleetDriver?: boolean;
     offerExpiresAt: Date;
     remainingSeconds: number;
     stopsCount: number;

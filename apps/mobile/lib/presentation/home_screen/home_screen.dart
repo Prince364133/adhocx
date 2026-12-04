@@ -168,6 +168,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
   }
 
+  bool get _isFleetDriver => AuthService.instance.currentUser?.isFleetDriver == true;
+
   Future<void> _loadLiveDriverData({bool silent = false, bool? force}) async {
     if (_isSyncing || GlobalDispatchOverlayService.instance.isPaymentFlowActive) return;
     _isSyncing = true;
@@ -177,7 +179,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final results = await Future.wait([
         silent ? Future.value(null) : DriverService.instance.getProfile(forceRefresh: forceFetch).catchError((_) => null),
-        (!silent || forceFetch) ? DriverService.instance.getWalletSummary(forceRefresh: forceFetch).catchError((_) => null) : Future.value(null),
+        (!silent || forceFetch) && !_isFleetDriver
+            ? DriverService.instance.getWalletSummary(forceRefresh: forceFetch).catchError((_) => null)
+            : Future.value(null),
         DriverService.instance.getOffers(forceRefresh: forceFetch).catchError((_) => []),
         Future.value([]),
         DriverService.instance.getTrips(forceRefresh: forceFetch).catchError((_) => []),
@@ -858,20 +862,70 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.all(AppSpacing.lg),
                         children: [
-                          BalanceSummaryCard(
-                            label: context.tr('Current Payout Balance'),
-                            balance: _availablePayoutBalance,
-                            pendingBalance: _pendingPayoutBalance,
-                            isLoading: _isWalletLoading,
-                            actionLabel: context.tr('View Wallet'),
-                            actionIcon: Icons.account_balance_wallet_outlined,
-                            onCardTap: () async {
-                              await context.push(AppRoutes.walletScreen);
-                              if (mounted) {
-                                unawaited(_loadLiveDriverData(silent: true, force: true));
-                              }
-                            },
-                          ),
+                          if (!_isFleetDriver)
+                            BalanceSummaryCard(
+                              label: context.tr('Current Payout Balance'),
+                              balance: _availablePayoutBalance,
+                              pendingBalance: _pendingPayoutBalance,
+                              isLoading: _isWalletLoading,
+                              actionLabel: context.tr('View Wallet'),
+                              actionIcon: Icons.account_balance_wallet_outlined,
+                              onCardTap: () async {
+                                await context.push(AppRoutes.walletScreen);
+                                if (mounted) {
+                                  unawaited(_loadLiveDriverData(silent: true, force: true));
+                                }
+                              },
+                            )
+                          else
+                            InkWell(
+                              onTap: () => context.push(AppRoutes.fleetIncentivesScreen),
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              child: Container(
+                                padding: const EdgeInsets.all(AppSpacing.lg),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                                  border: Border.all(
+                                    color: AppColors.primary.withValues(alpha: 0.3),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(AppRadius.md),
+                                      ),
+                                      child: const Icon(Icons.domain_verification_rounded, color: AppColors.primary, size: 22),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            AuthService.instance.currentUser?.fleetName ?? 'Fleet Driver',
+                                            style: AppTypography.body(
+                                              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          Text(
+                                            'View active fleet goals & trip targets',
+                                            style: AppTypography.caption(
+                                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
+                                  ],
+                                ),
+                              ),
+                            ),
                           const SizedBox(height: AppSpacing.md),
                           switch (_currentState) {
                             DriverHomeState.offline => _buildOfflineState(isDark),
@@ -1417,37 +1471,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: AppSpacing.md),
 
-              // Rate Row
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(
-                    color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              // Rate Row (hidden for fleet drivers)
+              if (!_isFleetDriver)
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Guaranteed Net Payout:',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? AppColors.textSecondaryDark : AppColors.slate600,
+                        ),
+                      ),
+                      Text(
+                        rateStr,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          color: isDark ? AppColors.accentGreen : AppColors.accentGreenDark,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Guaranteed Net Payout:',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.slate600,
-                      ),
-                    ),
-                    Text(
-                      rateStr,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                        color: isDark ? AppColors.accentGreen : AppColors.accentGreenDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
 
               const SizedBox(height: AppSpacing.lg),
 
@@ -1778,15 +1833,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Estimated earnings: ₹$payout',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+              if (!_isFleetDriver) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Estimated earnings: ₹$payout',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               if (status == 'ARRIVED') ...[
                 Container(
@@ -1976,28 +2033,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       'Arrived at: $dropAddress',
                       style: TextStyle(fontSize: 12, color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
                     ),
-                    const Divider(height: 24),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.slate800 : AppColors.slate100,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                    if (!_isFleetDriver) ...[
+                      const Divider(height: 24),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.slate800 : AppColors.slate100,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Driver Payout', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                Text(
+                                  '₹ ${driverPayout.toStringAsFixed(0)}',
+                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.primary),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Driver Payout', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                              Text(
-                                '₹ ${driverPayout.toStringAsFixed(0)}',
-                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.primary),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                    ],
                     const SizedBox(height: 20),
                     SizedBox(
                       width: double.infinity,
@@ -2013,7 +2072,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   );
                                   if (ctx.mounted) Navigator.of(ctx).pop();
                                   if (!mounted) return;
-                                  Fluttertoast.showToast(msg: 'Trip Completed! ₹${driverPayout.toStringAsFixed(0)} credited.', backgroundColor: AppColors.success);
+                                  Fluttertoast.showToast(
+                                    msg: _isFleetDriver
+                                        ? 'Trip Completed! Logged to your fleet.'
+                                        : 'Trip Completed! ₹${driverPayout.toStringAsFixed(0)} credited.',
+                                    backgroundColor: AppColors.success,
+                                  );
                                   setState(() => _currentState = DriverHomeState.completedTrip);
                                   unawaited(_loadLiveDriverData(silent: false, force: true));
                                 } catch (e) {
@@ -2167,26 +2231,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.tr('Earnings'),
-                      style: AppTypography.caption(
-                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+              if (!_isFleetDriver)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.tr('Earnings'),
+                        style: AppTypography.caption(
+                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                        ),
                       ),
-                    ),
-                    Text(
-                      earnings,
-                      style: AppTypography.h2(
-                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        fontWeight: FontWeight.bold,
+                      Text(
+                        earnings,
+                        style: AppTypography.h2(
+                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ],

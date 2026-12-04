@@ -776,8 +776,48 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                       ),
                       const SizedBox(height: AppSpacing.lg),
 
-                      // Referral Code: Show applied banner if already entered on signup, or input field if not provided
-                      if (onboarding.referralCode.trim().isNotEmpty) ...[
+                      // Fleet Code banner or Referral Code input
+                      if (onboarding.isJoiningFleet) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceElevatedLight,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(color: AppColors.accentGreen.withValues(alpha: 0.45)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.domain_verification_rounded, color: AppColors.accentGreen, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Joining Fleet Account',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark ? Colors.white60 : Colors.black54,
+                                      ),
+                                    ),
+                                    Text(
+                                      onboarding.validatedFleetName != null
+                                          ? '${onboarding.validatedFleetName} (${onboarding.fleetCode})'
+                                          : onboarding.fleetCode,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.accentGreen,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else if (onboarding.referralCode.trim().isNotEmpty) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(

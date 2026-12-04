@@ -1,14 +1,17 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import type { FleetDriverSummaryDto, FleetShiftDto } from '@adhocx/contracts';
+import type { FleetDriverSummaryDto, FleetShiftDto, FleetShiftStatus } from '@adhocx/contracts';
 import { fleetApi } from '../../lib/api/client';
+import { getStoredFleetUser } from '../../lib/auth/session';
 import { TablePageSkeleton } from '../../components/common/Skeletons';
 import { EmptyState, ErrorState, StatusBadge } from '../../components/common/StatePrimitives';
 
 const SHIFTS_ENABLED = process.env.NEXT_PUBLIC_ENABLE_FLEET_SHIFTS === 'true';
 
 export default function FleetShiftsPage() {
+  const user = getStoredFleetUser();
+  const isOwner = user?.role === 'FLEET_OWNER';
   const [shifts, setShifts] = useState<FleetShiftDto[]>([]);
   const [drivers, setDrivers] = useState<FleetDriverSummaryDto[]>([]);
   const [loading, setLoading] = useState(SHIFTS_ENABLED);
@@ -84,16 +87,18 @@ export default function FleetShiftsPage() {
         <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
           Manage scheduled driver shift windows with overlap conflict protection.
         </p>
-        <button
-          type="button"
-          className="fleet-btn fleet-btn-primary"
-          onClick={() => {
-            setConflictWarning(null);
-            setShowCreate((prev) => !prev);
-          }}
-        >
-          {showCreate ? 'Cancel' : 'Schedule Shift'}
-        </button>
+        {isOwner && (
+          <button
+            type="button"
+            className="fleet-btn fleet-btn-primary"
+            onClick={() => {
+              setConflictWarning(null);
+              setShowCreate((prev) => !prev);
+            }}
+          >
+            {showCreate ? 'Cancel' : 'Schedule Shift'}
+          </button>
+        )}
       </div>
 
       {showCreate && (
@@ -164,6 +169,15 @@ export default function FleetShiftsPage() {
               onChange={(e) => setShiftEnd(e.target.value)}
             />
           </label>
+          <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8125rem' }}>
+            Notes (Optional)
+            <input
+              className="fleet-input"
+              placeholder="Reporting instructions or shift notes..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </label>
           <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
             <button type="submit" className="fleet-btn fleet-btn-primary" disabled={submitting}>
               {submitting ? 'Saving...' : 'Save Shift'}
@@ -186,6 +200,7 @@ export default function FleetShiftsPage() {
                 <th style={{ padding: '0.75rem 1rem' }}>Driver</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Window</th>
                 <th style={{ padding: '0.75rem 1rem' }}>Status</th>
+                {isOwner && <th style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -197,6 +212,34 @@ export default function FleetShiftsPage() {
                     {new Date(s.shiftStart).toLocaleString()} – {new Date(s.shiftEnd).toLocaleString()}
                   </td>
                   <td style={{ padding: '0.75rem 1rem' }}><StatusBadge status={s.status} /></td>
+                  {isOwner && (
+                    <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                      {s.status === 'SCHEDULED' && (
+                        <div style={{ display: 'inline-flex', gap: '0.35rem' }}>
+                          <button
+                            type="button"
+                            className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                            onClick={async () => {
+                              await fleetApi.updateShift(s.id, { status: 'COMPLETED' as FleetShiftStatus });
+                              await loadShifts();
+                            }}
+                          >
+                            Complete
+                          </button>
+                          <button
+                            type="button"
+                            className="fleet-btn fleet-btn-sm fleet-btn-ghost"
+                            onClick={async () => {
+                              await fleetApi.updateShift(s.id, { status: 'CANCELLED' as FleetShiftStatus });
+                              await loadShifts();
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

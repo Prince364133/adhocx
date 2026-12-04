@@ -215,10 +215,11 @@ export const fleetApi = {
   updateShift: (id: string, dto: UpdateFleetShiftDto) =>
     fleetRequest<FleetShiftDto>(`/shifts/${id}`, { method: 'PATCH', body: dto }),
 
-  listSupportTickets: (params?: { status?: string; category?: string; page?: number; limit?: number }) => {
+  listSupportTickets: (params?: { status?: string; category?: string; search?: string; page?: number; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
+    if (params?.search) qs.set('search', params.search);
     if (params?.page) qs.set('page', String(params.page));
     if (params?.limit) qs.set('limit', String(params.limit));
     const q = qs.toString() ? `?${qs.toString()}` : '';

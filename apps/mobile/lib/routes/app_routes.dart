@@ -42,6 +42,7 @@ import '../presentation/wallet_screen/earnings_screen.dart';
 import '../presentation/wallet_screen/earnings_transactions_screen.dart';
 import '../presentation/wallet_screen/earnings_withdraw_screen.dart';
 import '../presentation/wallet_screen/earnings_withdrawal_details_screen.dart';
+import '../presentation/fleet_incentives_screen/fleet_incentives_screen.dart';
 import '../presentation/location_picker/universal_location_picker_screen.dart';
 import '../core/config/feature_flags.dart';
 import '../services/auth_service.dart';
@@ -130,6 +131,7 @@ class AppRoutes {
   static const String tripsScreen = '/trips-screen';
   static const String opportunitiesScreen = '/opportunities-screen';
   static const String walletScreen = '/wallet-screen';
+  static const String fleetIncentivesScreen = '/fleet/incentives';
   static const String profileScreen = '/profile-screen';
 
   // Notifications Feed Route
@@ -299,6 +301,17 @@ class AppRoutes {
 
   static bool isVendorWalletPath(String path) => path == userPaymentsScreen || path.startsWith('$userPaymentsScreen/');
 
+  static bool isDriverFinancePath(String path) =>
+      path == walletScreen ||
+      path == '/wallet' ||
+      path == '/earnings' ||
+      path == '/coupons' ||
+      path == earningsTransactionsScreen ||
+      path == earningsWithdrawScreen ||
+      path == earningsWithdrawalDetailsScreen ||
+      path == referralScreen ||
+      path.startsWith('/earnings/');
+
   /// Centralized Deep Link & Notification Route Resolver
   /// Maps incoming REST-style notification routes (/offers/:id, /trips/:id, /requirements/:id, /wallet)
   /// and push payloads into valid GoRouter destinations.
@@ -446,6 +459,10 @@ class AppRoutes {
           type == 'WALLET_UPDATE' ||
           type == 'PAYMENT_RECEIVED') {
         if (isDriver) {
+          if (AuthService.instance.currentUser?.isFleetDriver == true) {
+            context.go(AppRoutes.homeScreen);
+            return;
+          }
           context.push(AppRoutes.walletScreen);
         } else if (FeatureFlags.isVendorWalletEnabled) {
           context.push(AppRoutes.userPaymentsScreen);
@@ -481,11 +498,27 @@ class AppRoutes {
       // 11. Promos & Coupons (/coupons)
       if (rawTargetRoute == '/coupons' || type == 'MARKETING_PROMO') {
         if (isDriver) {
-          context.push(AppRoutes.walletScreen);
+          if (AuthService.instance.currentUser?.isFleetDriver ?? false) {
+            context.go(AppRoutes.homeScreen);
+          } else {
+            context.push(AppRoutes.walletScreen);
+          }
         } else if (FeatureFlags.isVendorWalletEnabled) {
           context.push(AppRoutes.userPaymentsScreen);
         } else {
           context.go(AppRoutes.userHomeScreen);
+        }
+        return;
+      }
+
+      // 11b. Fleet Incentives (/fleet/incentives)
+      if (rawTargetRoute == AppRoutes.fleetIncentivesScreen ||
+          type == 'FLEET_INCENTIVE' ||
+          type == 'INCENTIVE_PROGRESS') {
+        if (AuthService.instance.currentUser?.isFleetDriver ?? false) {
+          context.push(AppRoutes.fleetIncentivesScreen);
+        } else {
+          context.go(AppRoutes.homeScreen);
         }
         return;
       }
@@ -682,6 +715,11 @@ class AppRoutes {
     // Hide Wallet / Payments routes from Vendor (User) access while keeping Driver Earnings untouched
     if (user.isUser && !FeatureFlags.isVendorWalletEnabled && isVendorWalletPath(currentPath)) {
       return userHomeScreen;
+    }
+
+    // Fleet drivers must never view wallet, payouts, earnings, or referral reward screens
+    if (user.isDriver && user.isFleetDriver && isDriverFinancePath(currentPath)) {
+      return homeScreen;
     }
 
     return null;
@@ -1185,9 +1223,14 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/wallet',
-      redirect: (context, state) => AuthService.instance.currentUser?.isDriver == false
-          ? (FeatureFlags.isVendorWalletEnabled ? AppRoutes.userPaymentsScreen : AppRoutes.userHomeScreen)
-          : AppRoutes.walletScreen,
+      redirect: (context, state) {
+        final u = AuthService.instance.currentUser;
+        if (u?.isDriver == false) {
+          return FeatureFlags.isVendorWalletEnabled ? AppRoutes.userPaymentsScreen : AppRoutes.userHomeScreen;
+        }
+        if (u?.isFleetDriver == true) return AppRoutes.homeScreen;
+        return AppRoutes.walletScreen;
+      },
     ),
     GoRoute(
       path: '/verifications',
@@ -1195,9 +1238,14 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/coupons',
-      redirect: (context, state) => AuthService.instance.currentUser?.isDriver == false
-          ? (FeatureFlags.isVendorWalletEnabled ? AppRoutes.userPaymentsScreen : AppRoutes.userHomeScreen)
-          : AppRoutes.walletScreen,
+      redirect: (context, state) {
+        final u = AuthService.instance.currentUser;
+        if (u?.isDriver == false) {
+          return FeatureFlags.isVendorWalletEnabled ? AppRoutes.userPaymentsScreen : AppRoutes.userHomeScreen;
+        }
+        if (u?.isFleetDriver == true) return AppRoutes.homeScreen;
+        return AppRoutes.walletScreen;
+      },
     ),
     GoRoute(
       path: '/support',
@@ -1356,6 +1404,17 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.tripsScreen,
       builder: (context, state) => const TripsScreen(),
+    ),
+    GoRoute(
+      path: AppRoutes.fleetIncentivesScreen,
+      redirect: (context, state) {
+        final user = AuthService.instance.currentUser;
+        if (user == null || !user.isFleetDriver) {
+          return AppRoutes.homeScreen;
+        }
+        return null;
+      },
+      builder: (context, state) => const FleetIncentivesScreen(),
     ),
     GoRoute(
       path: AppRoutes.walletScreen,

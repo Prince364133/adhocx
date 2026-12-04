@@ -310,8 +310,9 @@ class _EditProfileModalState extends State<EditProfileModal> {
                           caps: TextCapitalization.characters,
                         ),
                       ], isDark),
-                      const SizedBox(height: 20),
-                      _section('3', 'Payout & Settlement Details', [
+                      if (!(AuthService.instance.currentUser?.isFleetDriver ?? false)) ...[
+                        const SizedBox(height: 20),
+                        _section('3', 'Payout & Settlement Details', [
                         _field(
                           'Bank Name',
                           _bankNameCtrl,
@@ -340,6 +341,7 @@ class _EditProfileModalState extends State<EditProfileModal> {
                           keyboardType: TextInputType.emailAddress,
                         ),
                       ], isDark),
+                      ],
                       const SizedBox(height: 28),
                       Row(
                         children: [

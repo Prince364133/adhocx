@@ -250,7 +250,46 @@ class DriverService {
     };
   }
 
+  /// Validate a Fleet Code before or during registration without mutating DB state.
+  Future<Map<String, dynamic>> checkFleetCode(String fleetCode) async {
+    final normalized = fleetCode.trim().toUpperCase();
+    final res = await _api.post(
+      '/drivers/fleet-code/check',
+      body: {'fleetCode': normalized},
+    );
+    return res is Map ? Map<String, dynamic>.from(res) : {'valid': false};
+  }
+
+  /// Validate and link the currently authenticated driver to a Fleet Code.
+  Future<Map<String, dynamic>> validateAndAssociateFleetCode(String fleetCode) async {
+    await _ensureDriverSession();
+    final normalized = fleetCode.trim().toUpperCase();
+    final res = await _api.post(
+      '/drivers/fleet-code/validate',
+      body: {'fleetCode': normalized},
+    );
+    invalidateCache(profile: true, trips: true, offers: true);
+    try {
+      await AuthService.instance.fetchCurrentUser(forceRefresh: true);
+    } catch (_) {}
+    return res is Map ? Map<String, dynamic>.from(res) : {'associated': false};
+  }
+
+  /// Fetch active fleet incentives and driver progress for the current fleet driver.
+  Future<List<Map<String, dynamic>>> getMyFleetIncentives({bool forceRefresh = true}) async {
+    await _ensureDriverSession();
+    final res = await _api.get('/drivers/me/incentives', force: forceRefresh);
+    if (res is List) {
+      return res.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    if (res is Map && res['items'] is List) {
+      return (res['items'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    return [];
+  }
+
   Future<dynamic> submitKyc({
+    String? fleetCode,
     String? referralCode,
     String? licenseNumber,
     DateTime? licenseExpiry,
@@ -289,6 +328,7 @@ class DriverService {
       '/drivers/kyc',
       body: {
         ...licenseFieldsFor(licenseNumber: licenseNumber, dlNumber: dlNumber, licenseExpiry: licenseExpiry),
+        if (fleetCode != null && fleetCode.trim().isNotEmpty) 'fleetCode': fleetCode.trim().toUpperCase(),
         if (referralCode != null && referralCode.isNotEmpty) 'referralCode': referralCode,
         'documentUrls': documentUrls,
         'vehicle': vehicleDetails,
@@ -549,6 +589,9 @@ class DriverService {
 
   // Wallet & Settlements (20s cache TTL)
   Future<dynamic> getWalletSummary({bool forceRefresh = false}) async {
+    if (AuthService.instance.currentUser?.isFleetDriver == true) {
+      return null;
+    }
     final now = DateTime.now();
     if (!forceRefresh && _cachedWallet != null && _lastWalletFetchTime != null && now.difference(_lastWalletFetchTime!).inSeconds < 20) {
       return _cachedWallet;
@@ -585,6 +628,9 @@ class DriverService {
     required String bankIfsc,
     String? bankName,
   }) async {
+    if (AuthService.instance.currentUser?.isFleetDriver == true) {
+      throw Exception('Withdrawals are managed by your fleet.');
+    }
     await _ensureDriverSession();
     final res = await _api.post(
       '/settlements/withdraw',

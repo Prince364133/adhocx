@@ -207,14 +207,17 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
               icon = Icons.local_shipping_rounded;
             }
 
+            final hidePricing = (mounted &&
+                    context.read<OnboardingProvider>().isJoiningFleet) ||
+                (AuthService.instance.currentUser?.isFleetDriver ?? false);
             return {
               'id': vType,
               'label': t['categoryLabel'] ?? vType,
               'subtitle': t['seatingCapacity'] ?? t['description'] ?? '',
               'icon': icon,
-              'perKmRate': (t['perKmRate'] as num?)?.toDouble() ?? 0.0,
-              'baseFare': (t['baseFare'] as num?)?.toDouble() ?? 0.0,
-              'baseKm': (t['baseKm'] as num?)?.toInt() ?? 0,
+              'perKmRate': hidePricing ? 0.0 : ((t['perKmRate'] as num?)?.toDouble() ?? 0.0),
+              'baseFare': hidePricing ? 0.0 : ((t['baseFare'] as num?)?.toDouble() ?? 0.0),
+              'baseKm': hidePricing ? 0 : ((t['baseKm'] as num?)?.toInt() ?? 0),
               'description': t['description'] ?? '',
             };
           }).toList();

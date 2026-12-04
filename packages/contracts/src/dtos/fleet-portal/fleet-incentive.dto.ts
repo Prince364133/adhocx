@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -56,6 +57,10 @@ export class CreateFleetIncentiveDto {
   @Min(1)
   rewardAmount!: number;
 
+  @IsOptional()
+  @IsBoolean()
+  showMonetaryRewardToDrivers?: boolean;
+
   @IsNotEmpty()
   @IsString()
   startsAt!: string;
@@ -81,6 +86,10 @@ export class UpdateFleetIncentiveDto {
   rewardAmount?: number;
 
   @IsOptional()
+  @IsBoolean()
+  showMonetaryRewardToDrivers?: boolean;
+
+  @IsOptional()
   @IsString()
   startsAt?: string;
 
@@ -100,7 +109,8 @@ export class FleetIncentiveDto {
   requiredDurationMinutes?: number;
   timeWindowStart?: string;
   timeWindowEnd?: string;
-  rewardAmount!: number;
+  rewardAmount?: number;
+  showMonetaryReward?: boolean;
   startsAt!: string;
   endsAt!: string;
   status!: FleetIncentiveStatus;
@@ -116,4 +126,22 @@ export class FleetIncentiveProgressDto {
   qualified!: boolean;
   qualifiedAt?: string;
   updatedAt!: string;
+}
+
+export class DriverFleetIncentiveDto {
+  id!: string;
+  name!: string;
+  type!: FleetIncentiveType;
+  targetTrips?: number;
+  requiredDurationMinutes?: number;
+  timeWindowStart?: string;
+  timeWindowEnd?: string;
+  rewardAmount?: number;
+  showMonetaryReward!: boolean;
+  startsAt!: string;
+  endsAt!: string;
+  completedCount!: number;
+  activeMinutes!: number;
+  qualified!: boolean;
+  qualifiedAt?: string;
 }

@@ -103,6 +103,11 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
           fullName: editName.trim(),
           phone: editPhone.trim(),
         });
+      } else if (item.entityType === "FLEET") {
+        await adminApi.updateFleet(item.id, {
+          ownerName: editName.trim(),
+          phone: editPhone.trim(),
+        });
       } else {
         await adminApi.updateVendor(item.id, {
           fullName: editName.trim(),

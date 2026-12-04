@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Bell, Check, CheckCheck, Copy, ExternalLink, MapPin, Menu, Moon, RefreshCw, Sun } from 'lucide-react';
 import type { FleetAuthUserDto, FleetNotificationDto } from '@adhocx/contracts';
 import { fleetApi } from '../../lib/api/client';
-import { clearFleetSession, getFleetToken, getStoredFleetUser } from '../../lib/auth/session';
+import { clearFleetSession, getFleetToken, getStoredFleetUser, setFleetSession } from '../../lib/auth/session';
 import { Sidebar } from './Sidebar';
 import { ConfirmDialog, ErrorState } from '../common/StatePrimitives';
 import { DashboardSkeleton } from '../common/Skeletons';
@@ -109,6 +109,7 @@ export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }
     try {
       setAuthError(null);
       const me = await fleetApi.getMe();
+      setFleetSession(token, me);
       setUser(me);
       setVerifying(false);
       void refreshUnreadCount();
@@ -194,7 +195,7 @@ export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }
       void handleMarkRead(n.id);
     }
     setNotifOpen(false);
-    if (n.actionUrl) {
+    if (n.actionUrl && n.actionUrl.startsWith('/')) {
       router.push(n.actionUrl);
     }
   };
@@ -226,6 +227,7 @@ export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }
       <Sidebar
         fleetName={user?.fleetName}
         userRole={user?.role}
+        permissions={user?.permissions}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
         onRequestLogout={() => {

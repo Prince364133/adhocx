@@ -1,3 +1,4 @@
+import '../../../services/auth_service.dart';
 import '../../../services/driver_service.dart';
 
 /// Port over the corporate ETS driver endpoints.
@@ -145,7 +146,12 @@ class DriverServiceCorporateEtsApi implements CorporateEtsApi {
       );
 
   @override
-  Future<dynamic> getEarningsSummary(String driverId) => _service.getCorporateEarningsSummary(driverId);
+  Future<dynamic> getEarningsSummary(String driverId) async {
+    if (AuthService.instance.currentUser?.isFleetDriver ?? false) {
+      return const <String, dynamic>{'restricted': true, 'earnings': <dynamic>[]};
+    }
+    return _service.getCorporateEarningsSummary(driverId);
+  }
 
   @override
   Future<String?> getDriverId() async {

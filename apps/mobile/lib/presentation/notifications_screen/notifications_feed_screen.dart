@@ -198,6 +198,7 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
       }
 
       // 2. Fetch driver offers if any
+      final isFleetDriver = AuthService.instance.currentUser?.isFleetDriver == true;
       try {
         final offers = await DriverService.instance.getOffers();
         for (final o in offers) {
@@ -209,8 +210,10 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
 
           items.add(NotificationItem(
             id: syntheticId,
-            title: 'New Trip Offer — ₹$rate',
-            body: 'Direct Dispatch pickup at $pickup. Tap to view and accept.',
+            title: isFleetDriver ? 'New Trip Offer Available' : 'New Trip Offer — ₹$rate',
+            body: isFleetDriver
+                ? 'Fleet Dispatch pickup at $pickup. Tap to view and accept.'
+                : 'Direct Dispatch pickup at $pickup. Tap to view and accept.',
             timestamp: 'Just now',
             icon: Icons.local_offer_rounded,
             color: AppColors.warning,
@@ -245,7 +248,7 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
               ));
             }
             final completeNotifId = 'complete_$code';
-            if (!dismissedSyntheticIds.contains(completeNotifId)) {
+            if (!dismissedSyntheticIds.contains(completeNotifId) && !isFleetDriver) {
               final num earnVal = DriverService.resolveDriverPayout(trip);
               final earnings = earnVal > 0 ? earnVal.toStringAsFixed(0) : (trip['driverEarnings'] ?? trip['fare'] ?? '--').toString();
               items.add(NotificationItem(
@@ -348,8 +351,10 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
   }
 
   bool _isHiddenVendorWalletTarget(String? route, String? type) {
-    final isDriver = AuthService.instance.currentUser?.isDriver ?? true;
-    if (isDriver || FeatureFlags.isVendorWalletEnabled) return false;
+    final user = AuthService.instance.currentUser;
+    final isDriver = user?.isDriver ?? true;
+    final isFleetDriver = user?.isFleetDriver == true;
+    if ((isDriver && !isFleetDriver) || (!isDriver && FeatureFlags.isVendorWalletEnabled)) return false;
     final normalized = (route ?? '').trim();
     final upperType = (type ?? '').toUpperCase();
     if (normalized == '/wallet' ||
@@ -357,10 +362,11 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
         normalized == '/payments' ||
         normalized == '/coupons' ||
         normalized == AppRoutes.walletScreen ||
+        AppRoutes.isDriverFinancePath(normalized) ||
         AppRoutes.isVendorWalletPath(normalized)) {
       return true;
     }
-    return upperType.contains('PAY') || upperType.contains('WALLET');
+    return upperType.contains('PAY') || upperType.contains('WALLET') || upperType.contains('SETTLEMENT');
   }
 
   bool _hasNavigationTarget(NotificationItem item) {

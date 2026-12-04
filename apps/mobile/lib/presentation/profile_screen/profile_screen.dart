@@ -479,28 +479,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xl),
 
-                // ── Section 2: Earnings & Rates ──────────────────────
-                _buildSectionTitle('EARNINGS & RATES', isDark),
+                // ── Section 2: Operations / Earnings & Rates ─────────
+                _buildSectionTitle(
+                  AuthService.instance.currentUser?.isFleetDriver == true
+                      ? 'FLEET & TRIPS'
+                      : 'EARNINGS & RATES',
+                  isDark,
+                ),
                 const SizedBox(height: AppSpacing.xs),
                 _buildCardGroup(
                   isDark: isDark,
                   children: [
-                    ProfileMenuItemWidget(
-                      icon: Icons.account_balance_wallet_outlined,
-                      iconColor: AppColors.accentGreen,
-                      label: context.tr('Earnings'),
-                      subtitle: context.tr('Wallet balance, transactions & withdrawals'),
-                      onTap: () => context.push(AppRoutes.walletScreen),
-                    ),
-                    _divider(isDark),
-                    ProfileMenuItemWidget(
-                      icon: Icons.card_giftcard_rounded,
-                      iconColor: AppColors.primary,
-                      label: context.tr('Refer & Earn ₹500'),
-                      subtitle: context.tr('Invite drivers & unlock milestone cash rewards'),
-                      onTap: () => context.push(AppRoutes.referralScreen),
-                    ),
-                    _divider(isDark),
+                    if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                      ProfileMenuItemWidget(
+                        icon: Icons.account_balance_wallet_outlined,
+                        iconColor: AppColors.accentGreen,
+                        label: context.tr('Earnings'),
+                        subtitle: context.tr('Wallet balance, transactions & withdrawals'),
+                        onTap: () => context.push(AppRoutes.walletScreen),
+                      ),
+                      _divider(isDark),
+                      ProfileMenuItemWidget(
+                        icon: Icons.card_giftcard_rounded,
+                        iconColor: AppColors.primary,
+                        label: context.tr('Refer & Earn ₹500'),
+                        subtitle: context.tr('Invite drivers & unlock milestone cash rewards'),
+                        onTap: () => context.push(AppRoutes.referralScreen),
+                      ),
+                      _divider(isDark),
+                    ] else ...[
+                      ProfileMenuItemWidget(
+                        icon: Icons.flag_outlined,
+                        iconColor: AppColors.accentGreen,
+                        label: context.tr('Fleet Goals & Incentives'),
+                        subtitle: context.tr('Track trip targets & active fleet milestones'),
+                        onTap: () => context.push(AppRoutes.fleetIncentivesScreen),
+                      ),
+                      _divider(isDark),
+                    ],
                     ProfileMenuItemWidget(
                       icon: Icons.history_rounded,
                       iconColor: AppColors.info,
@@ -508,14 +524,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       subtitle: context.tr('Review your completed rides'),
                       onTap: () => context.push(AppRoutes.tripsScreen),
                     ),
-                    _divider(isDark),
-                    ProfileMenuItemWidget(
-                      icon: Icons.receipt_long_outlined,
-                      iconColor: AppColors.primary,
-                      label: context.tr('Driver Rate Card'),
-                      subtitle: context.tr('Standard base fare & distance rates'),
-                      onTap: () => _openModal(const RateCardModal()),
-                    ),
+                    if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                      _divider(isDark),
+                      ProfileMenuItemWidget(
+                        icon: Icons.receipt_long_outlined,
+                        iconColor: AppColors.primary,
+                        label: context.tr('Driver Rate Card'),
+                        subtitle: context.tr('Standard base fare & distance rates'),
+                        onTap: () => _openModal(const RateCardModal()),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xl),

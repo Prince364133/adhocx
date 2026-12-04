@@ -1,4 +1,5 @@
 import '../../../shared/theme/app_colors.dart';
+import '../../../services/auth_service.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 
@@ -180,14 +181,16 @@ class _TripAlertModalWidgetState extends State<TripAlertModalWidget>
                             value: widget.trip['vehicle_type'] as String,
                             icon: Icons.directions_car_rounded,
                           ),
-                          const SizedBox(width: 8),
-                          _infoBox(
-                            isDark: isDark,
-                            label: 'Payout',
-                            value: '₹${widget.trip['payout']}',
-                            icon: Icons.currency_rupee_rounded,
-                            valueColor: AppColors.success,
-                          ),
+                          if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                            const SizedBox(width: 8),
+                            _infoBox(
+                              isDark: isDark,
+                              label: 'Payout',
+                              value: '₹${widget.trip['payout']}',
+                              icon: Icons.currency_rupee_rounded,
+                              valueColor: AppColors.success,
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 16),

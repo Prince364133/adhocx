@@ -5,6 +5,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
 import '../../services/dispatch_location.dart';
 import '../../services/driver_service.dart';
 import '../../services/driver_location_heartbeat_service.dart';
@@ -769,16 +770,18 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                 isDark: isDark,
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: _buildMetricCard(
-                                icon: Icons.account_balance_wallet_outlined,
-                                label: 'Earnings',
-                                value: payout,
-                                valueColor: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
-                                isDark: isDark,
+                            if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: _buildMetricCard(
+                                  icon: Icons.account_balance_wallet_outlined,
+                                  label: 'Earnings',
+                                  value: payout,
+                                  valueColor: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
+                                  isDark: isDark,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: AppSpacing.lg),

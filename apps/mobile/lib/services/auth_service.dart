@@ -196,6 +196,22 @@ class UserModel {
   }
 
   bool get isDriver => role == 'DRIVER';
+  bool get isFleetDriver =>
+      driverProfile?['isFleetDriver'] == true ||
+      (driverProfile?['fleetId']?.toString().trim().isNotEmpty ?? false);
+  String? get fleetId {
+    final v = driverProfile?['fleetId']?.toString().trim();
+    return (v != null && v.isNotEmpty) ? v : null;
+  }
+  String? get fleetName {
+    final v = driverProfile?['fleetName']?.toString().trim();
+    return (v != null && v.isNotEmpty) ? v : null;
+  }
+  String? get fleetCode {
+    final v = driverProfile?['fleetCode']?.toString().trim();
+    return (v != null && v.isNotEmpty) ? v : null;
+  }
+  bool get canViewDriverPricing => isDriver && !isFleetDriver;
   bool get isUser => role == 'USER' || role == 'VENDOR';
   bool get isVendor => isUser;
 
@@ -275,8 +291,10 @@ class AuthService {
       final prefs = await SharedPreferences.getInstance();
       if (user != null) {
         await prefs.setString(_userCacheKey, jsonEncode(user.toJson()));
+        await prefs.setBool('is_fleet_driver', user.isFleetDriver);
       } else {
         await prefs.remove(_userCacheKey);
+        await prefs.remove('is_fleet_driver');
       }
     } catch (e) {
       debugPrint('Failed to persist user profile: $e');

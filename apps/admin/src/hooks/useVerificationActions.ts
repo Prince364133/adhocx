@@ -96,6 +96,8 @@ export function useVerificationActions(
     try {
       if (declineTarget.entityType === 'DRIVER') {
         await adminApi.rejectDriver(declineTarget.id, fullReason);
+      } else if (declineTarget.entityType === 'FLEET') {
+        await adminApi.updateFleetStatus(declineTarget.id, 'INACTIVE', fullReason);
       } else {
         await adminApi.rejectVendor(declineTarget.id, fullReason);
       }

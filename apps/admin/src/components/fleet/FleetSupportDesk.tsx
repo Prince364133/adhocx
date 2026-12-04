@@ -36,6 +36,10 @@ const FLEET_SUPPORT_TABS = [
 
 export const FleetSupportDesk: React.FC = () => {
   const [activeTab, setActiveTab] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [fleetIdFilter, setFleetIdFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [searchQuery, setSearchQuery] = useState("");
   const [tickets, setTickets] = useState<AdminFleetSupportTicket[]>([]);
   const [metrics, setMetrics] = useState<AdminFleetSupportMetrics>({
@@ -50,6 +54,7 @@ export const FleetSupportDesk: React.FC = () => {
   const [selected, setSelected] = useState<AdminFleetSupportTicket | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [replyText, setReplyText] = useState("");
+  const [attachmentUrl, setAttachmentUrl] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
   const loadTickets = useCallback(async () => {
@@ -57,9 +62,13 @@ export const FleetSupportDesk: React.FC = () => {
     try {
       const res = await adminApi.listFleetSupportTickets({
         status: activeTab !== "ALL" ? activeTab : undefined,
-        limit: 100,
+        category: categoryFilter !== "ALL" ? categoryFilter : undefined,
+        fleetId: fleetIdFilter.trim() || undefined,
+        page,
+        limit: 20,
       });
       setTickets(res.items || []);
+      setTotalPages(Math.max(1, res.totalPages || 1));
       if (res.metrics) setMetrics(res.metrics);
     } catch (err: unknown) {
       setAlert({
@@ -69,7 +78,7 @@ export const FleetSupportDesk: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [activeTab]);
+  }, [activeTab, categoryFilter, fleetIdFilter, page]);
 
   useEffect(() => {
     void loadTickets();
@@ -91,6 +100,7 @@ export const FleetSupportDesk: React.FC = () => {
   const openTicket = async (t: AdminFleetSupportTicket) => {
     setSelected(t);
     setReplyText("");
+    setAttachmentUrl("");
     setDetailLoading(true);
     try {
       const detail = await adminApi.getFleetSupportTicketDetail(t.id);
@@ -110,12 +120,15 @@ export const FleetSupportDesk: React.FC = () => {
     if (!selected || !replyText.trim()) return;
     setActionLoading(true);
     try {
+      const attachments = attachmentUrl.trim() ? [attachmentUrl.trim()] : undefined;
       const updated = await adminApi.replyFleetSupportTicket(
         selected.id,
         replyText.trim(),
+        attachments,
       );
       setSelected(updated);
       setReplyText("");
+      setAttachmentUrl("");
       setAlert({
         type: "success",
         message: `Reply sent to ${selected.fleet?.name || "Fleet"} and notification emitted.`,
@@ -208,11 +221,44 @@ export const FleetSupportDesk: React.FC = () => {
       <FilterBar
         tabs={FLEET_SUPPORT_TABS}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={(t) => {
+          setActiveTab(t);
+          setPage(1);
+        }}
         search={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search ticket #, fleet name, code, subject..."
       />
+
+      <div className="flex flex-wrap items-center gap-3 mb-3">
+        <select
+          value={categoryFilter}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value);
+            setPage(1);
+          }}
+          className="form-input text-xs"
+        >
+          <option value="ALL">All Categories</option>
+          <option value="PAYOUT">Payout</option>
+          <option value="SHORTFALL">Shortfall</option>
+          <option value="DRIVER_ISSUE">Driver Issue</option>
+          <option value="PORTAL_ACCESS">Portal Access</option>
+          <option value="INCENTIVE">Incentive</option>
+          <option value="GENERAL">General</option>
+        </select>
+        <input
+          type="text"
+          value={fleetIdFilter}
+          onChange={(e) => {
+            setFleetIdFilter(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Filter by Fleet UUID..."
+          className="form-input text-xs"
+          style={{ width: "220px" }}
+        />
+      </div>
 
       <DataTable
         columns={[
@@ -298,6 +344,20 @@ export const FleetSupportDesk: React.FC = () => {
         emptyTitle="No Fleet Portal tickets"
         emptySubtitle={`No fleet support tickets matching "${activeTab}".`}
       />
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-end gap-2 mt-4">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            Previous
+          </Button>
+          <span className="text-xs text-muted">
+            Page {page} of {totalPages}
+          </span>
+          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            Next
+          </Button>
+        </div>
+      )}
 
       <Drawer
         isOpen={!!selected}
@@ -422,6 +482,13 @@ export const FleetSupportDesk: React.FC = () => {
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder="Write your support response (automatically notifies Fleet Portal)..."
+                />
+                <input
+                  type="url"
+                  value={attachmentUrl}
+                  onChange={(e) => setAttachmentUrl(e.target.value)}
+                  placeholder="Optional attachment URL (https://...)"
+                  className="form-input"
                 />
                 <div className="flex justify-end">
                   <Button

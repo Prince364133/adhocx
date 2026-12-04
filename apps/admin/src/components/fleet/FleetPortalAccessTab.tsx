@@ -30,8 +30,13 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
   const [phone, setPhone] = useState(ownerPhone);
   const [email, setEmail] = useState(ownerEmail || "");
   const [role, setRole] = useState<"FLEET_OWNER" | "FLEET_MANAGER">("FLEET_OWNER");
+  const [permissions, setPermissions] = useState<string[]>(["MANAGE_DRIVERS", "VIEW_LIVE_OPS"]);
   const [password, setPassword] = useState("");
 
+  const [editTargetId, setEditTargetId] = useState<string | null>(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editRole, setEditRole] = useState<"FLEET_OWNER" | "FLEET_MANAGER">("FLEET_MANAGER");
+  const [editPermissions, setEditPermissions] = useState<string[]>([]);
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -68,6 +73,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
         phone: phone.trim(),
         email: email.trim() || undefined,
         role,
+        ...(role === "FLEET_MANAGER" ? { permissions } : {}),
         password: password.trim(),
       });
       setShowForm(false);
@@ -204,6 +210,31 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
               <option value="FLEET_MANAGER">FLEET_MANAGER (Operations)</option>
             </select>
           </div>
+          {role === "FLEET_MANAGER" && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", fontSize: "12px", color: "var(--text-secondary)" }}>
+              {[
+                { key: "VIEW_EARNINGS", label: "View Earnings" },
+                { key: "MANAGE_DRIVERS", label: "Manage Drivers" },
+                { key: "VIEW_LIVE_OPS", label: "View Live Ops" },
+              ].map((p) => {
+                const checked = permissions.includes(p.key);
+                return (
+                  <label key={p.key} style={{ display: "flex", alignItems: "center", gap: "4px", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setPermissions((prev) =>
+                          checked ? prev.filter((x) => x !== p.key) : [...prev, p.key],
+                        )
+                      }
+                    />
+                    {p.label}
+                  </label>
+                );
+              })}
+            </div>
+          )}
           <input
             type="password"
             placeholder="Initial Password (min 8 chars) *"
@@ -263,11 +294,38 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                   <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
                     Last login: {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("en-IN") : "Never signed in"}
                   </div>
+                  {u.role === "FLEET_MANAGER" && (
+                    <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                      Permissions: {(u.permissions || []).length > 0 ? u.permissions.join(", ") : "Standard ops only"}
+                    </div>
+                  )}
                 </div>
                 <StatusBadge status={u.status} size="sm" />
               </div>
 
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                {u.role === "FLEET_MANAGER" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    isLoading={updatingId === u.id}
+                    onClick={async () => {
+                      setUpdatingId(u.id);
+                      try {
+                        const hasEarnings = (u.permissions || []).includes("VIEW_EARNINGS");
+                        const nextPerms = hasEarnings
+                          ? (u.permissions || []).filter((p) => p !== "VIEW_EARNINGS")
+                          : [...(u.permissions || []), "VIEW_EARNINGS"];
+                        await adminApi.updateFleetPortalUser(fleetId, u.id, { permissions: nextPerms });
+                        await loadUsers();
+                      } finally {
+                        setUpdatingId(null);
+                      }
+                    }}
+                  >
+                    {(u.permissions || []).includes("VIEW_EARNINGS") ? "Revoke Earnings Access" : "Grant VIEW_EARNINGS"}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -275,6 +333,22 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                   onClick={() => handleToggleStatus(u)}
                 >
                   {u.status === "ACTIVE" ? "Deactivate Access" : "Activate Access"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (editTargetId === u.id) {
+                      setEditTargetId(null);
+                    } else {
+                      setEditTargetId(u.id);
+                      setEditFullName(u.fullName);
+                      setEditRole((u.role as "FLEET_OWNER" | "FLEET_MANAGER") || "FLEET_MANAGER");
+                      setEditPermissions(Array.isArray(u.permissions) ? u.permissions : []);
+                    }
+                  }}
+                >
+                  Edit Role & Permissions
                 </Button>
                 <Button
                   variant="ghost"
@@ -288,6 +362,93 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                   Reset Password
                 </Button>
               </div>
+
+              {editTargetId === u.id && (
+                <div
+                  style={{
+                    marginTop: "6px",
+                    padding: "10px",
+                    borderRadius: "6px",
+                    border: "1px solid var(--border-subtle)",
+                    backgroundColor: "var(--bg-elevated)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px",
+                  }}
+                >
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                    <input
+                      type="text"
+                      value={editFullName}
+                      onChange={(e) => setEditFullName(e.target.value)}
+                      placeholder="Full Name"
+                      className="form-input"
+                    />
+                    <select
+                      value={editRole}
+                      onChange={(e) => setEditRole(e.target.value as "FLEET_OWNER" | "FLEET_MANAGER")}
+                      className="form-input"
+                    >
+                      <option value="FLEET_OWNER">FLEET_OWNER</option>
+                      <option value="FLEET_MANAGER">FLEET_MANAGER</option>
+                    </select>
+                  </div>
+                  {editRole === "FLEET_MANAGER" && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", fontSize: "12px" }}>
+                      {[
+                        { key: "VIEW_EARNINGS", label: "View Earnings" },
+                        { key: "MANAGE_DRIVERS", label: "Manage Drivers" },
+                        { key: "VIEW_LIVE_OPS", label: "View Live Ops" },
+                      ].map((p) => {
+                        const checked = editPermissions.includes(p.key);
+                        return (
+                          <label key={p.key} style={{ display: "flex", alignItems: "center", gap: "4px", cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setEditPermissions((prev) =>
+                                  checked ? prev.filter((x) => x !== p.key) : [...prev, p.key],
+                                )
+                              }
+                            />
+                            {p.label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "6px" }}>
+                    <Button variant="ghost" size="sm" onClick={() => setEditTargetId(null)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      isLoading={updatingId === u.id}
+                      onClick={async () => {
+                        setUpdatingId(u.id);
+                        try {
+                          await adminApi.updateFleetPortalUser(fleetId, u.id, {
+                            fullName: editFullName.trim() || undefined,
+                            role: editRole,
+                            permissions: editRole === "FLEET_MANAGER" ? editPermissions : [],
+                          });
+                          setEditTargetId(null);
+                          onNotify("success", "Portal user updated.");
+                          await loadUsers();
+                        } catch (err: unknown) {
+                          onNotify("error", err instanceof Error ? err.message : "Failed to update user.");
+                        } finally {
+                          setUpdatingId(null);
+                        }
+                      }}
+                    >
+                      Save Changes
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               {resetTargetId === u.id && (
                 <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
