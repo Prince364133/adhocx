@@ -146,9 +146,9 @@ export default function EarningsCalculator() {
               <span className="drv-calc-active-dot" aria-hidden="true" />
               Active Commercial Category
             </span>
-            <h4 className="drv-calc-detail-title">
+            <h3 className="drv-calc-detail-title">
               {activeTier.name} &mdash; {activeTier.category}
-            </h4>
+            </h3>
           </div>
           <div className="drv-calc-model-chips" aria-label="Eligible commercial vehicle models">
             {modelChips.map((model, i) => (
