@@ -46,10 +46,13 @@ const jsonLd = {
           Please ensure you email us from or mention your <strong>registered phone number</strong> and <strong>full legal name</strong> so our security team can verify ownership of the account.
         </div>
 
-        <div style="margin-bottom: 1.5rem;">
-          <a href="mailto:support@adhocx.com?subject=Account%20and%20Data%20Deletion%20Request%20-%20AdhocX&body=Hello%20AdhocX%20Privacy%20Team%2C%0A%0AI%20would%20like%20to%20request%20the%20permanent%20deletion%20of%20my%20AdhocX%20account%20and%20all%20associated%20personal%20data.%0A%0AMy%20Registered%20Phone%20Number%3A%20%0AMy%20Full%20Legal%20Name%3A%20%0ARole%20(Driver%20%2F%20Vendor)%3A%20%0A%0AThank%20you." class="btn-pill-primary" style="font-size: 0.85rem; padding: 0.65rem 1.4rem;">
-            <Icon name="mail" size={16} />
-            <span>Submit Deletion Request via Email (support@adhocx.com)</span>
+        <div class="del-cta-wrap">
+          <a href="mailto:support@adhocx.com?subject=Account%20and%20Data%20Deletion%20Request%20-%20AdhocX&body=Hello%20AdhocX%20Privacy%20Team%2C%0A%0AI%20would%20like%20to%20request%20the%20permanent%20deletion%20of%20my%20AdhocX%20account%20and%20all%20associated%20personal%20data.%0A%0AMy%20Registered%20Phone%20Number%3A%20%0AMy%20Full%20Legal%20Name%3A%20%0ARole%20(Driver%20%2F%20Vendor)%3A%20%0A%0AThank%20you." class="btn-pill-primary del-email-btn">
+            <span class="del-btn-main">
+              <Icon name="mail" size={17} color="#FFFFFF" />
+              <span>Submit Deletion Request via Email</span>
+            </span>
+            <span class="del-btn-chip">support@adhocx.com</span>
           </a>
         </div>
 
@@ -78,11 +81,134 @@ const jsonLd = {
           Hyderabad, Telangana, India
         </p>
 
-        <div class="legal-back-links">
-          <a href="/privacy" style="font-weight: 700;">&larr; Back to Privacy Policy</a>
-          <a href="/terms" style="font-weight: 700;">Terms &amp; Conditions</a>
+        <div class="legal-back-links del-back-links">
+          <a href="/privacy" class="del-nav-pill">
+            <span aria-hidden="true">&larr;</span>
+            <span>Back to Privacy Policy</span>
+          </a>
+          <a href="/terms" class="del-nav-pill">
+            <span>Terms &amp; Conditions</span>
+          </a>
         </div>
       </div>
     </div>
   </section>
 </BaseLayout>
+
+<style>
+  .del-cta-wrap {
+    margin: 0 0 1.55rem;
+  }
+
+  .legal-content-card a.del-email-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 0.76rem 1.35rem;
+    border-radius: 9999px;
+    background: #EA580C;
+    color: #FFFFFF;
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: 0 8px 20px -6px rgba(234, 88, 12, 0.42);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .legal-content-card a.del-email-btn:hover {
+    background: #F97316;
+    color: #FFFFFF;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px -6px rgba(234, 88, 12, 0.5);
+  }
+
+  .del-btn-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+  }
+
+  .del-btn-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.62rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.2);
+    color: #FFFFFF;
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .legal-content-card a.del-email-btn svg {
+    flex-shrink: 0;
+  }
+
+  .del-back-links {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
+  .legal-content-card a.del-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.48rem 0.95rem;
+    border-radius: 9999px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: #334155;
+    font-size: 0.82rem;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .legal-content-card a.del-nav-pill:hover {
+    background: #F5F3FF;
+    border-color: #C4B5FD;
+    color: #5B21B6;
+  }
+
+  @media (max-width: 640px) {
+    .legal-content-card a.del-email-btn {
+      width: 100%;
+      flex-wrap: wrap;
+      white-space: normal;
+      gap: 0.45rem;
+      padding: 0.82rem 1rem;
+      font-size: 0.85rem;
+      border-radius: 16px;
+      text-align: center;
+      box-sizing: border-box;
+    }
+
+    .del-btn-main {
+      justify-content: center;
+    }
+
+    .del-back-links {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .del-back-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .legal-content-card a.del-nav-pill {
+      font-size: 0.78rem;
+      padding: 0.45rem 0.85rem;
+      flex-shrink: 0;
+    }
+  }
+</style>

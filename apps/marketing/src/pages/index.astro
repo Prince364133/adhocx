@@ -356,34 +356,37 @@ const jsonLd = [
        ========================================================================= -->
   <section class="telemetry-strip-section" aria-label="Telangana Operating Corridors & Real-Time SLAs">
     <div class="container telemetry-strip-grid">
-      <!-- Corridor Tags -->
+      <!-- Corridor Tags (Static Header + Rightward Moving Places) -->
       <div class="telemetry-corridors-group">
         <span class="telemetry-strip-tag">
-          <span style="width: 6px; height: 6px; border-radius: 50%; background: #EE9811; display: inline-block;"></span>
+          <span class="tag-dot"></span>
           Active Corridors
         </span>
-        <span class="telemetry-corridor-pill">
-          <span class="pill-dot"></span>
-          HITEC City & Madhapur
-        </span>
-        <span class="telemetry-corridor-pill">
-          <span class="pill-dot"></span>
-          Gachibowli & Financial District
-        </span>
-        <span class="telemetry-corridor-pill">
-          <span class="pill-dot"></span>
-          Pocharam & Uppal Hub
-        </span>
-        <span class="telemetry-corridor-pill">
-          <span class="pill-dot"></span>
-          RGIA Shamshabad Transit
-        </span>
+        <div class="telemetry-marquee-viewport">
+          <div class="telemetry-marquee-track">
+            {[0, 1, 2, 3].map((setIdx) => (
+              <div class="telemetry-marquee-set" aria-hidden={setIdx > 0 ? 'true' : undefined}>
+                {[
+                  'HITEC City & Madhapur',
+                  'Gachibowli & Financial District',
+                  'Pocharam & Uppal Hub',
+                  'RGIA Shamshabad Transit',
+                ].map((corridor) => (
+                  <span class="telemetry-corridor-pill">
+                    <span class="pill-dot"></span>
+                    {corridor}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <!-- Real-Time Metrics -->
       <div class="telemetry-metrics-group">
         <div class="telemetry-metric-item">
-          <strong>99.8%</strong>
+          <strong style="color: #5728B2;">99.8%</strong>
           <span>On-Time SLA</span>
         </div>
         <div class="telemetry-metric-item">
@@ -391,11 +394,11 @@ const jsonLd = [
           <span>Spot Allocation</span>
         </div>
         <div class="telemetry-metric-item">
-          <strong style="color: #10B981;">100%</strong>
+          <strong style="color: #16A34A;">100%</strong>
           <span>Escort Compliance</span>
         </div>
         <div class="telemetry-metric-item">
-          <strong style="color: #F59E0B;">0%</strong>
+          <strong style="color: #EA580C;">0%</strong>
           <span>Surge Pricing</span>
         </div>
       </div>
@@ -425,92 +428,98 @@ const jsonLd = [
         AdhocX does not replace the relationships that make transport work. It makes every booking, trip and payment visible.
       </p>
 
-      <!-- 3 Columns Comparison Grid with Top Accent Borders -->
+      <!-- 3 Columns Comparison Grid Cards -->
       <div class="why-grid">
         <!-- Col 01 -->
         <div class="why-card">
-          <div>
+          <div class="why-card-body">
             <div class="why-card-num">01</div>
             <h3 class="why-card-title">Built for the corporate cab program — not retrofitted</h3>
             <p class="why-card-desc">
               Approvals, cost centres, GST e-invoicing, duty slips and HRMS sync are first-class — not bolted on top of a consumer ride app.
             </p>
-            <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.5rem; font-size: 0.8125rem; color: #475569;">
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+            <div class="why-card-checks">
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>Multi-level manager approvals by department and cost centre</span>
               </div>
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>Direct HRMS roster sync for shifts and hybrid office schedules</span>
               </div>
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>100% yellow-plate commercial cabs (zero private vehicle substitutions)</span>
               </div>
             </div>
           </div>
-          <div class="why-compare-pill">
-            <span class="dot"></span>
-            <span>vs. consumer ride apps</span>
+          <div class="why-card-footer">
+            <div class="why-compare-pill">
+              <span class="dot"></span>
+              <span>vs. consumer ride apps</span>
+            </div>
           </div>
         </div>
 
         <!-- Col 02 -->
         <div class="why-card">
-          <div>
+          <div class="why-card-body">
             <div class="why-card-num">02</div>
             <h3 class="why-card-title">Your vendors. Your SLAs. Our orchestration.</h3>
             <p class="why-card-desc">
               Keep the suppliers and rates you've already negotiated. AdhocX auto-allots, tracks SLA and consolidates billing across all of them.
             </p>
-            <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.5rem; font-size: 0.8125rem; color: #475569;">
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+            <div class="why-card-checks">
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>Retain your existing trusted vendors and locked commercial rate cards</span>
               </div>
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>Performance-based auto-allocation prioritizing on-time drivers</span>
               </div>
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>24/7 central emergency SOS desk with instant supervisor alert</span>
               </div>
             </div>
           </div>
-          <div class="why-compare-pill">
-            <span class="dot"></span>
-            <span>vs. single-vendor lock-in</span>
+          <div class="why-card-footer">
+            <div class="why-compare-pill">
+              <span class="dot"></span>
+              <span>vs. single-vendor lock-in</span>
+            </div>
           </div>
         </div>
 
         <!-- Col 03 -->
         <div class="why-card">
-          <div>
+          <div class="why-card-body">
             <div class="why-card-num">03</div>
             <h3 class="why-card-title">Audit-ready by default</h3>
             <p class="why-card-desc">
               Every invoice line is matched to GPS telemetry and a signed digital duty slip. Finance closes the month without reconciling spreadsheets.
             </p>
-            <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.5rem; font-size: 0.8125rem; color: #475569;">
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+            <div class="why-card-checks">
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>100% paperless digital duty slips with tamper-proof GPS geostamps</span>
               </div>
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>Direct ERP integration into SAP, Oracle, Zoho Books, or CSV</span>
               </div>
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <span style="color: #16A34A; font-weight: 800;">✓</span>
+              <div class="why-card-check">
+                <span class="why-check-tick" aria-hidden="true">✓</span>
                 <span>Elimination of ghost kilometers, manual billing disputes, and fraud</span>
               </div>
             </div>
           </div>
-          <div class="why-compare-pill">
-            <span class="dot"></span>
-            <span>vs. manual spreadsheet reconciliation</span>
+          <div class="why-card-footer">
+            <div class="why-compare-pill">
+              <span class="dot"></span>
+              <span>vs. manual spreadsheet reconciliation</span>
+            </div>
           </div>
         </div>
       </div>
@@ -696,7 +705,7 @@ const jsonLd = [
       </div>
 
       <!-- React Interactive Sizing Island -->
-      <CorporateEstimator client:visible />
+      <CorporateEstimator client:load />
     </div>
   </section>
 
@@ -1154,6 +1163,7 @@ const jsonLd = [
               <span class="app-badge-subtitle">GET IT ON</span>
               <span class="app-badge-title">Google Play</span>
             </span>
+            <span class="app-badge-arrow" aria-hidden="true">&rarr;</span>
           </a>
         </div>
 
@@ -1161,8 +1171,13 @@ const jsonLd = [
           <a href="/employee-app" class="btn-pill-secondary" style="font-size: 0.85rem; padding: 0.45rem 1rem;">
             <span>Employee App Features &rarr;</span>
           </a>
-          <a href="/driver-app" class="btn-pill-secondary" style="font-size: 0.85rem; padding: 0.45rem 1rem;">
-            <span>Driver Partner App &rarr;</span>
+          <a href="/driver-app" class="app-badge-btn app-partner-link btn-orange-primary">
+            <span class="app-badge-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M3.609 1.814L13.793 12 3.61 22.186a2.372 2.372 0 0 1-.61-.914V2.728c.15-.36.368-.679.609-.914zm11.233 11.235l2.424 2.424-11.838 6.786 9.414-9.21zm2.424-2.098l3.197 1.832c.983.563.983 1.48 0 2.044l-3.197 1.832-2.316-2.316 2.316-3.392zm-2.424-.326L5.428 1.411l11.838 6.786-2.424 2.428z" />
+              </svg>
+            </span>
+            <span>Driver Partner App</span>
           </a>
         </div>
 
@@ -1229,18 +1244,91 @@ const jsonLd = [
        ========================================================================= -->
   <section class="rfp-section" id="corporate-rfp">
     <div class="container">
-      <div class="rfp-header">
-        <span class="rfp-tag">ENTERPRISE MOBILITY RFP & RATE CARD</span>
-        <h2 class="rfp-h2">
-          Request your custom corporate rate card.
-        </h2>
-        <p class="rfp-desc">
-          Submit your campus location, shift model, and commuter volume. Our enterprise solutions team will deliver a calibrated rate card and pilot plan within 24 business hours.
-        </p>
-      </div>
+      <div class="rfp-split-layout">
+        <div class="rfp-info-col">
+          <div class="rfp-header">
+            <span class="rfp-tag">
+              <span class="rfp-tag-dot" aria-hidden="true"></span>
+              ENTERPRISE MOBILITY RFP &amp; RATE CARD
+            </span>
+            <h2 class="rfp-h2">
+              Request your custom corporate rate card.
+            </h2>
+            <p class="rfp-desc">
+              Submit your campus location, shift model, and commuter volume. Our enterprise solutions team will deliver a calibrated rate card and pilot plan within 24 business hours.
+            </p>
+          </div>
 
-      <!-- Embedded Enterprise RFP Form -->
-      <EnterpriseLeadForm client:visible defaultPurpose="Custom Corporate Quotation & Rate Card" />
+          <ul class="rfp-assurances-list" role="list">
+            <li class="rfp-assurance-item">
+              <span class="rfp-assurance-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <div>
+                <strong>Calibrated Shift &amp; Corridor Modeling</strong>
+                <p>Custom fleet sizing for rotational rosters across HITEC City, Gachibowli &amp; Financial District.</p>
+              </div>
+            </li>
+            <li class="rfp-assurance-item">
+              <span class="rfp-assurance-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <div>
+                <strong>100% Yellow-Plate Commercial Compliance</strong>
+                <p>Verified drivers, valid RTO passenger permits, and automated female night-shift escort SOPs.</p>
+              </div>
+            </li>
+            <li class="rfp-assurance-item">
+              <span class="rfp-assurance-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <div>
+                <strong>Locked Contract Rates &amp; GST Billing</strong>
+                <p>Zero broker markups with GPS-verified duty slips and single consolidated monthly invoicing.</p>
+              </div>
+            </li>
+          </ul>
+
+          <div class="rfp-desk-card">
+            <div class="rfp-desk-top">
+              <span class="rfp-desk-title">Direct Procurement Desk</span>
+              <span class="rfp-desk-nda">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                Standard NDA Protected
+              </span>
+            </div>
+            <div class="rfp-desk-links">
+              <a href="tel:+917893545818" class="rfp-desk-link">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                </svg>
+                <span>+91 78935 45818</span>
+              </a>
+              <a href="mailto:support@adhocx.com" class="rfp-desk-link">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                  <polyline points="22,6 12,13 2,6"></polyline>
+                </svg>
+                <span>support@adhocx.com</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Embedded Enterprise RFP Form -->
+        <div class="rfp-form-col">
+          <EnterpriseLeadForm client:visible defaultPurpose="Custom Corporate Quotation & Rate Card" />
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1263,7 +1351,7 @@ const jsonLd = [
 
       <div class="faq-accordion-list">
         <!-- Q1 -->
-        <details class="faq-accordion-item" open>
+        <details class="faq-accordion-item">
           <summary class="faq-accordion-summary">
             <span>How does AdhocX guarantee 100% yellow-plate commercial cab compliance?</span>
             <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -1401,4 +1489,13 @@ const jsonLd = [
       });
     });
   });
+
+  // Always start homepage FAQ toggles collapsed on load/refresh
+  const resetFaqAccordions = () => {
+    document.querySelectorAll<HTMLDetailsElement>('.faq-accordion-item').forEach((item) => {
+      item.removeAttribute('open');
+    });
+  };
+  resetFaqAccordions();
+  window.addEventListener('pageshow', resetFaqAccordions);
 </script>

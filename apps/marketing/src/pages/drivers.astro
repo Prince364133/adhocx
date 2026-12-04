@@ -82,72 +82,52 @@ const driverFaqs: FaqItem[] = [
   ]}
 >
   <!-- Driver Hero -->
-  <section class="hero-section" style="background: linear-gradient(180deg, #F6F3FF 0%, #FFFFFF 100%);">
-    <div class="container hero-grid">
-      <div class="hero-content">
-        <h1 class="display-title" style="color: var(--color-primary-900);">
-          Drive Commercial. <br />
-          <span style="color: var(--color-primary-600);">Get Confirmed Corporate Trips.</span>
-        </h1>
+  <section class="hero-section drv-page-hero">
+    <div class="container">
+      <div class="drv-page-hero-grid">
+        <div class="drv-page-copy">
+          <span class="drv-page-pill">
+            <span class="drv-pill-dot" aria-hidden="true"></span>
+            Commercial Yellow-Plate Network
+          </span>
+          <h1 class="drv-page-h1">
+            <span class="drv-h1-line">Drive Commercial.</span>
+            <span class="drv-h1-line drv-h1-purple">Get Confirmed Corporate Trips.</span>
+          </h1>
 
-        <!-- Direct Answer Callout for GEO & Featured Snippets -->
-        <div class="direct-answer-callout">
-          <p class="body-large" style="margin: 0; color: var(--color-primary-900); font-weight: 500;">
-            <strong>AdhocX Driver Network</strong> connects commercial yellow-plate taxi drivers with pre-scheduled corporate shift transport, executive airport runs, and enterprise spot bookings across Hyderabad. Enjoy direct bank payouts, transparent settlements, and steady corporate duties.
+          <p class="drv-page-desc">
+            <strong style="color: #5728B2;">Adhoc<span style="color: #FF5F09;">X</span></strong> Driver Network connects commercial yellow-plate taxi drivers with pre-scheduled corporate shift transport, executive airport runs, and enterprise spot bookings across Hyderabad. Enjoy direct bank payouts, transparent settlements, and steady corporate duties.
           </p>
-        </div>
 
-        <div class="hero-actions">
-          <a href="#onboarding" class="btn btn-primary btn-large">
-            Document Checklist & Onboarding →
-          </a>
-          <a href="https://play.google.com/store/apps/details?id=com.adhocx.app" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-large">
-            <Icon name="download" size={18} />
-            Download on Google Play →
-          </a>
-        </div>
+          <div class="drv-page-actions">
+            <a href="#onboarding" class="drv-btn-cta-primary">
+              <span>Document Checklist &amp; Onboarding</span>
+              <span class="drv-btn-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+            <a href="https://play.google.com/store/apps/details?id=com.adhocx.app" target="_blank" rel="noopener noreferrer" class="drv-btn-cta-secondary">
+              <Icon name="download" size={17} />
+              <span>Download on Google Play</span>
+              <span class="drv-btn-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+          </div>
 
-        <div class="hero-metrics metrics-4" style="border-top: 1px solid var(--color-border);">
-          <div class="metric-item">
-            <div class="metric-val" style="color: var(--color-primary-600); font-size: 1.15rem;">Scheduled</div>
-            <div class="metric-lbl">Confirmed Routes</div>
-          </div>
-          <div class="metric-item">
-            <div class="metric-val" style="color: var(--color-primary-600); font-size: 1.15rem;">Direct Bank</div>
-            <div class="metric-lbl">Fast Payout Rails</div>
-          </div>
-          <div class="metric-item">
-            <div class="metric-val" style="color: var(--color-success); font-size: 1.15rem;">Transparent</div>
-            <div class="metric-lbl">Direct Settlements</div>
-          </div>
-          <div class="metric-item">
-            <div class="metric-val" style="color: var(--color-primary-600); font-size: 1.15rem;">4 & 7 Seater</div>
-            <div class="metric-lbl">Exclusive Yellow-Plate</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Hero Car Fleet Visual -->
-      <div class="hero-visual-wrapper" data-animate>
-        <div class="hero-car-frame" style="position: relative; border-radius: 1.25rem; overflow: hidden; box-shadow: 0 20px 40px -15px rgba(1, 13, 45, 0.16); border: 1px solid var(--color-border); background: #ffffff;">
-          <img
-            src="/corporate-cab-fleet.jpg"
-            alt="AdhocX Commercial 4-Seater Sedan and 7-Seater Fleet for Enterprise Corporate Mobility"
-            width="640"
-            height="400"
-            style="width: 100%; height: auto; display: block; object-fit: cover; aspect-ratio: 16 / 10;"
-            loading="eager"
-            decoding="async"
-            fetchpriority="high"
-          />
-          <div style="position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(180deg, transparent 0%, rgba(1, 13, 45, 0.85) 100%); padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between; color: #ffffff;">
-            <div>
-              <div style="font-weight: 700; font-size: 0.95rem; letter-spacing: -0.01em;">Verified Commercial Fleet</div>
-              <div style="font-size: 0.8rem; color: #CEE0FD; opacity: 0.9;">4-Seater Sedans & 7-Seater MUVs • Telangana & Hyderabad</div>
+          <div class="drv-page-metrics">
+            <div class="drv-page-metric">
+              <div class="drv-page-metric-val">Scheduled</div>
+              <div class="drv-page-metric-lbl">Confirmed Routes</div>
             </div>
-            <span style="background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.35); font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.75rem; border-radius: 9999px;">
-              Yellow Plate Assured
-            </span>
+            <div class="drv-page-metric">
+              <div class="drv-page-metric-val">Direct Bank</div>
+              <div class="drv-page-metric-lbl">Fast Payout Rails</div>
+            </div>
+            <div class="drv-page-metric">
+              <div class="drv-page-metric-val">Transparent</div>
+              <div class="drv-page-metric-lbl">Direct Settlements</div>
+            </div>
+            <div class="drv-page-metric">
+              <div class="drv-page-metric-val">4 &amp; 7 Seater</div>
+              <div class="drv-page-metric-lbl">Exclusive Yellow-Plate</div>
+            </div>
           </div>
         </div>
       </div>
@@ -155,173 +135,216 @@ const driverFaqs: FaqItem[] = [
   </section>
 
   <!-- Commercial Vehicle Classes & Driver App Features Island -->
-  <section class="section-padding" id="calculator" style="background: var(--color-surface-muted);">
+  <section class="drv-calc-section" id="calculator">
     <div class="container">
-      <div class="section-header" style="text-align: center;">
-        <span class="badge badge-primary">Commercial Fleet & Driver Features</span>
-        <h2 class="h2-title">Commercial Vehicle Classes & Driver App Features</h2>
-        <p class="body-large" style="margin: 0 auto; max-width: 650px;">
-          Explore dedicated vehicle categories, transparent direct bank payouts, and operational support built into the AdhocX Driver App.
+      <div class="drv-sec-header">
+        <span class="drv-sec-pill">Commercial Fleet &amp; Driver Features</span>
+        <h2 class="drv-sec-h2">Commercial Vehicle Classes &amp; Driver App Features</h2>
+        <p class="drv-sec-desc">
+          Explore dedicated vehicle categories, transparent direct bank payouts, and operational support built into the <strong style="color: #5728B2;">Adhoc<span style="color: #FF5F09;">X</span></strong> Driver App.
         </p>
       </div>
 
-      <div style="max-width: 860px; margin: 0 auto;">
+      <div class="drv-calc-wrap">
         <EarningsCalculator client:visible />
       </div>
     </div>
   </section>
 
   <!-- Driver Benefits 4-Column Grid -->
-  <section class="section-padding">
+  <section class="drv-benefits-section">
     <div class="container">
-      <div class="section-header" style="text-align: center;">
-        <span class="badge badge-primary">Commercial Driver Welfare</span>
-        <h2 class="h2-title">Why Hyderabad Commercial Drivers Choose AdhocX</h2>
-        <p class="body-large" style="margin: 0 auto; max-width: 650px;">
-          Built with dignity, steady earnings, and full financial transparency for commercial 4 & 7 seater chauffeurs.
+      <div class="drv-sec-header">
+        <span class="drv-sec-pill">Commercial Driver Welfare</span>
+        <h2 class="drv-sec-h2">Why Hyderabad Commercial Drivers Choose <strong style="color: #5728B2;">Adhoc<span style="color: #FF5F09;">X</span></strong></h2>
+        <p class="drv-sec-desc">
+          Built with dignity, steady earnings, and full financial transparency for commercial 4 &amp; 7 seater chauffeurs.
         </p>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-6);">
-        <div class="card" data-animate>
-          <div class="benefit-icon-box">
-            <Icon name="clock" size={24} color="var(--color-primary-600)" />
+      <div class="drv-benefits-grid">
+        <article class="drv-benefit-card drv-benefit--purple" data-animate>
+          <div class="drv-benefit-head">
+            <div class="drv-benefit-icon drv-bicon--purple">
+              <Icon name="clock" size={20} color="#5728B2" />
+            </div>
+            <h3 class="drv-benefit-title">Pre-Scheduled Corporate Shifts</h3>
+            <span class="drv-benefit-tag drv-btag--purple">Confirmed Roster</span>
           </div>
-          <h3 class="h4-title" style="margin-bottom: 8px;">Pre-Scheduled Corporate Shifts</h3>
-          <p class="body-text">
+          <p class="drv-benefit-text">
             No unpredictable roaming or dead kilometers. Receive confirmed airport pickups, tech-park shift drops, and executive bookings in advance.
           </p>
-        </div>
+        </article>
 
-        <div class="card" data-animate>
-          <div class="benefit-icon-box">
-            <Icon name="bank-note" size={24} color="var(--color-primary-600)" />
+        <article class="drv-benefit-card drv-benefit--green" data-animate>
+          <div class="drv-benefit-head">
+            <div class="drv-benefit-icon drv-bicon--green">
+              <Icon name="bank-note" size={20} color="#15803D" />
+            </div>
+            <h3 class="drv-benefit-title">Direct Bank Payouts</h3>
+            <span class="drv-benefit-tag drv-btag--green">IMPS / UPI Rail</span>
           </div>
-          <h3 class="h4-title" style="margin-bottom: 8px;">Direct Bank Payouts</h3>
-          <p class="body-text">
+          <p class="drv-benefit-text">
             Automatic regular settlement, or trigger instant on-demand cashouts directly to your bank account or UPI.
           </p>
-        </div>
+        </article>
 
-        <div class="card" data-animate>
-          <div class="benefit-icon-box">
-            <Icon name="shield-check" size={24} color="var(--color-primary-600)" />
+        <article class="drv-benefit-card drv-benefit--blue" data-animate>
+          <div class="drv-benefit-head">
+            <div class="drv-benefit-icon drv-bicon--blue">
+              <Icon name="shield-check" size={20} color="#1D4ED8" />
+            </div>
+            <h3 class="drv-benefit-title">Comprehensive Accidental Cover</h3>
+            <span class="drv-benefit-tag drv-btag--blue">On-Duty Cover</span>
           </div>
-          <h3 class="h4-title" style="margin-bottom: 8px;">Comprehensive Accidental Cover</h3>
-          <p class="body-text">
+          <p class="drv-benefit-text">
             Every active AdhocX commercial driver receives complimentary group accidental insurance coverage while on duty for complete peace of mind.
           </p>
-        </div>
+        </article>
 
-        <div class="card" data-animate>
-          <div class="benefit-icon-box">
-            <Icon name="phone" size={24} color="var(--color-primary-600)" />
+        <article class="drv-benefit-card drv-benefit--amber" data-animate>
+          <div class="drv-benefit-head">
+            <div class="drv-benefit-icon drv-bicon--amber">
+              <Icon name="phone" size={20} color="#B45309" />
+            </div>
+            <h3 class="drv-benefit-title">24/7 Dedicated Driver Helpline</h3>
+            <span class="drv-benefit-tag drv-btag--amber">Telugu / Hindi / Eng</span>
           </div>
-          <h3 class="h4-title" style="margin-bottom: 8px;">24/7 Dedicated Driver Helpline</h3>
-          <p class="body-text">
+          <p class="drv-benefit-text">
             Real human operations support in Telugu, Hindi, and English ready to assist with route issues, toll disputes, or emergencies anytime.
           </p>
-        </div>
+        </article>
       </div>
     </div>
   </section>
 
   <!-- Step-by-Step Onboarding Flow & Document Checklist -->
-  <section class="section-padding" id="onboarding" style="background: var(--color-surface-muted);">
+  <section class="drv-onboard-section" id="onboarding">
     <div class="container">
-      <div class="section-header" style="text-align: center;">
-        <span class="badge badge-primary">Rapid Verification</span>
-        <h2 class="h2-title">Get Verified in 4 Quick Steps (Under 24 Hours)</h2>
-        <p class="body-large" style="margin: 0 auto; max-width: 650px;">
+      <div class="drv-sec-header">
+        <span class="drv-sec-pill">Rapid Verification</span>
+        <h2 class="drv-sec-h2">Get Verified in 4 Quick Steps (Under 24 Hours)</h2>
+        <p class="drv-sec-desc">
           Our digital document verification gets you on the road and earning corporate tariffs immediately.
         </p>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-10);">
-        <div class="card" style="position: relative;" data-animate>
-          <div class="step-number">1</div>
-          <h3 class="h4-title" style="margin-bottom: 8px;">Install Driver App</h3>
-          <p class="body-text">
+      <div class="drv-steps-grid">
+        <article class="drv-step-card" data-animate>
+          <div class="drv-step-top">
+            <span class="drv-step-num">Step 01</span>
+            <span class="drv-step-tag">Mobile OTP</span>
+          </div>
+          <h3 class="drv-step-title">Install Driver App</h3>
+          <p class="drv-step-desc">
             Download the verified AdhocX Driver app on your Android smartphone and sign in with your mobile OTP.
           </p>
-        </div>
+        </article>
 
-        <div class="card" style="position: relative;" data-animate>
-          <div class="step-number">2</div>
-          <h3 class="h4-title" style="margin-bottom: 8px;">Upload Vehicle Documents</h3>
-          <p class="body-text">
+        <article class="drv-step-card" data-animate>
+          <div class="drv-step-top">
+            <span class="drv-step-num">Step 02</span>
+            <span class="drv-step-tag">Digital Upload</span>
+          </div>
+          <h3 class="drv-step-title">Upload Vehicle Documents</h3>
+          <p class="drv-step-desc">
             Upload photos of your Commercial DL, Yellow-Plate RC (4 or 7 Seater), Insurance, and RTO Fitness certificates.
           </p>
-        </div>
+        </article>
 
-        <div class="card" style="position: relative;" data-animate>
-          <div class="step-number">3</div>
-          <h3 class="h4-title" style="margin-bottom: 8px;">Digital Fast Audit</h3>
-          <p class="body-text">
+        <article class="drv-step-card" data-animate>
+          <div class="drv-step-top">
+            <span class="drv-step-num">Step 03</span>
+            <span class="drv-step-tag">&lt; 24h Audit</span>
+          </div>
+          <h3 class="drv-step-title">Digital Fast Audit</h3>
+          <p class="drv-step-desc">
             Our compliance desk verifies your background and permits digitally within 24 hours.
           </p>
-        </div>
+        </article>
 
-        <div class="card" style="position: relative;" data-animate>
-          <div class="step-number">4</div>
-          <h3 class="h4-title" style="margin-bottom: 8px;">Go Online & Earn</h3>
-          <p class="body-text">
+        <article class="drv-step-card" data-animate>
+          <div class="drv-step-top">
+            <span class="drv-step-num">Step 04</span>
+            <span class="drv-step-tag">Go Live</span>
+          </div>
+          <h3 class="drv-step-title">Go Online &amp; Earn</h3>
+          <p class="drv-step-desc">
             Start accepting confirmed corporate trips, enjoy direct bank payouts, and fulfill verified corporate shift routes.
           </p>
-        </div>
+        </article>
       </div>
 
       <!-- Checklist Document Card -->
-      <div class="card doc-checklist-card" data-animate>
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">
-          <Icon name="file-text" size={24} color="var(--color-primary-600)" />
-          <h3 class="h3-title" style="margin: 0;">Commercial Document Requirements Checklist</h3>
+      <div class="doc-checklist-card" data-animate>
+        <div class="drv-checklist-head">
+          <div class="drv-checklist-title-group">
+            <span class="drv-checklist-icon" aria-hidden="true">
+              <Icon name="file-text" size={20} color="#5728B2" />
+            </span>
+            <div>
+              <h3 class="drv-checklist-h3">Commercial Document Requirements Checklist</h3>
+              <p class="drv-checklist-sub">
+                To ensure strict compliance with Telangana Motor Vehicles Department and enterprise safety standards, please have the following original documents ready:
+              </p>
+            </div>
+          </div>
+          <span class="drv-checklist-count">6 Mandatory Documents</span>
         </div>
-        <p class="body-text" style="margin-bottom: 20px;">
-          To ensure strict compliance with Telangana Motor Vehicles Department and enterprise safety standards, please have the following original documents ready:
-        </p>
 
         <div class="checklist-grid">
           <div class="checklist-item">
-            <Icon name="check-circle" size={20} color="var(--color-success)" />
+            <span class="drv-check-badge" aria-hidden="true">
+              <Icon name="check-circle" size={18} color="#16A34A" />
+            </span>
             <div>
               <strong>Commercial Driving License (Badge)</strong>
               <div class="text-caption">Valid LMV Commercial / Transport badge</div>
             </div>
           </div>
           <div class="checklist-item">
-            <Icon name="check-circle" size={20} color="var(--color-success)" />
+            <span class="drv-check-badge" aria-hidden="true">
+              <Icon name="check-circle" size={18} color="#16A34A" />
+            </span>
             <div>
               <strong>Yellow-Board Registration (RC)</strong>
               <div class="text-caption">4-seater sedan or 6/7-seater MUV/SUV</div>
             </div>
           </div>
           <div class="checklist-item">
-            <Icon name="check-circle" size={20} color="var(--color-success)" />
+            <span class="drv-check-badge" aria-hidden="true">
+              <Icon name="check-circle" size={18} color="#16A34A" />
+            </span>
             <div>
               <strong>Commercial Taxi Insurance</strong>
               <div class="text-caption">Valid comprehensive or third-party passenger policy</div>
             </div>
           </div>
           <div class="checklist-item">
-            <Icon name="check-circle" size={20} color="var(--color-success)" />
+            <span class="drv-check-badge" aria-hidden="true">
+              <Icon name="check-circle" size={18} color="#16A34A" />
+            </span>
             <div>
               <strong>RTO Fitness Certificate (FC)</strong>
               <div class="text-caption">Active vehicle roadworthiness certificate</div>
             </div>
           </div>
           <div class="checklist-item">
-            <Icon name="check-circle" size={20} color="var(--color-success)" />
+            <span class="drv-check-badge" aria-hidden="true">
+              <Icon name="check-circle" size={18} color="#16A34A" />
+            </span>
             <div>
               <strong>Aadhaar Card / Identity Proof</strong>
               <div class="text-caption">Government verified KYC identity proof</div>
             </div>
           </div>
           <div class="checklist-item">
-            <Icon name="check-circle" size={20} color="var(--color-success)" />
+            <span class="drv-check-badge" aria-hidden="true">
+              <Icon name="check-circle" size={18} color="#16A34A" />
+            </span>
             <div>
               <strong>Bank Passbook / Cancelled Cheque</strong>
-              <div class="text-caption">For direct bank payouts & trip settlements</div>
+              <div class="text-caption">For direct bank payouts &amp; trip settlements</div>
             </div>
           </div>
         </div>
@@ -339,126 +362,1414 @@ const driverFaqs: FaqItem[] = [
   />
 
   <!-- Final Driver CTA Section -->
-  <section class="cta-section">
-    <div class="container" style="position: relative; z-index: 1;">
-      <h2 class="h2-title" style="margin-bottom: var(--space-4);">Ready to Earn with Dignity & Guaranteed Trips?</h2>
-      <p class="body-large" style="max-width: 580px; margin: 0 auto var(--space-8);">
-        Download the AdhocX Driver app now on Google Play, upload your commercial documents, and start receiving confirmed corporate trips.
-      </p>
-      <div class="cta-actions" style="margin-top: 0;">
-        <a href="https://play.google.com/store/apps/details?id=com.adhocx.app" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-large">
-          <Icon name="download" size={18} />
-          Download on Google Play →
-        </a>
-        <a href="#onboarding" class="btn btn-secondary btn-large">
-          <Icon name="file-text" size={18} />
-          Document Checklist
-        </a>
+  <section class="drv-page-cta-section">
+    <div class="drv-page-cta-grid-bg" aria-hidden="true"></div>
+    <div class="drv-page-cta-glow" aria-hidden="true"></div>
+    <div class="container">
+      <div class="drv-page-cta-card">
+        <span class="drv-page-pill drv-cta-eyebrow">
+          <span class="drv-pill-dot" aria-hidden="true"></span>
+          Driver Partner Onboarding
+        </span>
+        <h2 class="drv-page-cta-h2">
+          Ready to Earn with Dignity &amp; <span class="drv-cta-accent">Guaranteed Trips?</span>
+        </h2>
+        <p class="drv-page-cta-desc">
+          Download the <strong style="color: #5728B2;">Adhoc<span style="color: #FF5F09;">X</span></strong> Driver app now on Google Play, upload your commercial documents, and start receiving confirmed corporate trips.
+        </p>
+        <div class="drv-page-cta-actions">
+          <a href="https://play.google.com/store/apps/details?id=com.adhocx.app" target="_blank" rel="noopener noreferrer" class="drv-btn-cta-primary">
+            <Icon name="download" size={17} />
+            <span>Download on Google Play</span>
+            <span class="drv-btn-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+          <a href="#onboarding" class="drv-btn-cta-secondary">
+            <Icon name="file-text" size={17} />
+            <span>Document Checklist</span>
+          </a>
+        </div>
+        <div class="drv-cta-highlights" aria-label="Driver network guarantees">
+          <span>&#10003; Direct IMPS / UPI Payouts</span>
+          <span>&#10003; Confirmed Corporate Routes</span>
+          <span>&#10003; 24-Hour Digital Audit</span>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- Contextual Driver Resources Strip -->
-  <section style="padding: var(--space-8) 0 var(--space-10); background: var(--color-surface); border-top: 1px solid var(--color-border);">
-    <div class="container text-center">
-      <p style="color: var(--color-text-secondary); margin-bottom: var(--space-4); font-size: 0.95rem; font-weight: 500;">
-        Explore driver platform resources and fleet economics:
-      </p>
-      <div style="display: flex; gap: var(--space-4); justify-content: center; flex-wrap: wrap;">
-        <a href="/driver-app" class="btn btn-secondary">Driver Mobile App Architecture &rarr;</a>
-        <a href="/safety" class="btn btn-secondary">Driver & Passenger Safety Standards &rarr;</a>
-        <a href="/blogs/commercial-4-seater-and-7-seater-driver-economics" class="btn btn-secondary">4-Seater vs 7-Seater Economics Guide &rarr;</a>
-        <a href="/faq" class="btn btn-secondary">Driver Partner FAQ &rarr;</a>
+  <section class="drv-page-nav-section" aria-label="Driver platform resources">
+    <div class="container">
+      <div class="drv-page-nav-inner">
+        <p class="drv-page-nav-label">
+          Explore driver platform resources and fleet economics:
+        </p>
+        <div class="drv-page-nav-pills">
+          <a href="/driver-app" class="drv-page-nav-pill">Driver Mobile App Architecture <span aria-hidden="true">&rarr;</span></a>
+          <a href="/safety" class="drv-page-nav-pill">Driver &amp; Passenger Safety Standards <span aria-hidden="true">&rarr;</span></a>
+          <a href="/blogs/commercial-4-seater-and-7-seater-driver-economics" class="drv-page-nav-pill">4-Seater vs 7-Seater Economics Guide <span aria-hidden="true">&rarr;</span></a>
+          <a href="/faq" class="drv-page-nav-pill">Driver Partner FAQ <span aria-hidden="true">&rarr;</span></a>
+        </div>
       </div>
     </div>
   </section>
 </BaseLayout>
 
 <style>
-  .direct-answer-callout {
-    background: var(--color-surface);
-    border-left: 4px solid var(--color-primary-600);
-    padding: var(--space-4) var(--space-5);
-    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-    margin-bottom: var(--space-6);
-    box-shadow: var(--shadow-sm);
+  .drv-page-hero {
+    background: linear-gradient(180deg, #F6F3FF 0%, #FFFFFF 100%);
+    padding: clamp(2.1rem, 3.8vw, 3.35rem) 0 clamp(2.1rem, 3.8vw, 3.1rem);
   }
 
-  .hero-visual-wrapper {
+  .drv-page-hero-grid {
+    max-width: 880px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .drv-page-copy {
+    min-width: 0;
+  }
+
+  .drv-page-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+    font-size: 0.74rem;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #5728B2;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(87, 40, 178, 0.22);
+    padding: 0.36rem 0.9rem;
+    border-radius: 9999px;
+    margin-bottom: 1.05rem;
+    box-shadow: 0 4px 12px -4px rgba(87, 40, 178, 0.14);
+  }
+
+  .drv-pill-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: #5728B2;
+    box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.18);
+  }
+
+  .drv-page-h1 {
+    font-size: clamp(1.8rem, 3vw, 2.85rem);
+    font-weight: 850;
+    line-height: 1.15;
+    letter-spacing: -0.028em;
+    color: #0F172A;
+    margin: 0 auto 1rem;
+  }
+
+  .drv-h1-line {
+    display: block;
+  }
+
+  .drv-h1-purple {
+    color: #5728B2;
+  }
+
+  .drv-page-desc {
+    font-size: clamp(0.95rem, 1.18vw, 1.06rem);
+    line-height: 1.65;
+    color: #475569;
+    margin: 0 auto 1.55rem;
+    max-width: 42rem;
+    text-wrap: pretty;
+  }
+
+  .drv-page-actions {
     display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
     justify-content: center;
     align-items: center;
+    margin-bottom: 1.65rem;
   }
 
-  .hero-car-frame {
-    width: 100%;
-    max-width: 580px;
-  }
-
-  .benefit-icon-box {
-    width: 48px;
-    height: 48px;
-    border-radius: var(--radius-lg);
-    background: var(--color-primary-50);
-    display: flex;
+  .drv-btn-cta-primary,
+  .drv-btn-cta-secondary {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: var(--space-3);
+    gap: 0.45rem;
+    min-height: 48px;
+    padding: 0.78rem 1.38rem;
+    border-radius: 9999px;
+    font-size: clamp(0.84rem, 1.02vw, 0.92rem);
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   }
 
+  .drv-btn-arrow {
+    display: inline-block;
+    transition: transform 0.2s ease;
+  }
+
+  .drv-btn-cta-primary {
+    background: #EA580C;
+    color: #FFFFFF;
+    border: none;
+    box-shadow: 0 6px 14px -3px rgba(234, 88, 12, 0.34);
+  }
+
+  .drv-btn-cta-primary:hover {
+    background: #F97316;
+    color: #FFFFFF;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(249, 115, 22, 0.4);
+  }
+
+  .drv-btn-cta-primary:hover .drv-btn-arrow,
+  .drv-btn-cta-secondary:hover .drv-btn-arrow {
+    transform: translateX(3px);
+  }
+
+  .drv-btn-cta-secondary {
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 1.5px solid #CBD5E1;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  }
+
+  .drv-btn-cta-secondary:hover {
+    background: #FAF5FF;
+    color: #5728B2;
+    border-color: #5728B2;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(87, 40, 178, 0.14);
+  }
+
+  .drv-page-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .drv-page-metric {
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 0.68rem 0.65rem;
+  }
+
+  .drv-page-metric-val {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: #5728B2;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .drv-val-green {
+    color: #15803D;
+  }
+
+  .drv-page-metric-lbl {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #64748B;
+    margin-top: 0.2rem;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 980px) {
+    .drv-page-metrics {
+      display: flex;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 0.6rem;
+      padding-bottom: 0.2rem;
+    }
+
+    .drv-page-metrics::-webkit-scrollbar {
+      display: none;
+    }
+
+    .drv-page-metric {
+      flex: 0 0 auto;
+      min-width: 132px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .drv-page-hero {
+      padding: 1.65rem 0 1.85rem;
+    }
+
+    .drv-page-actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .drv-btn-cta-primary,
+    .drv-btn-cta-secondary {
+      width: 100%;
+    }
+  }
+
+  /* Sections 2-7 Unified Styling */
+  .drv-calc-section,
+  .drv-onboard-section {
+    padding: clamp(2.1rem, 4vw, 3.35rem) 0;
+    background: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .drv-onboard-section {
+    padding-bottom: clamp(1.25rem, 2.5vw, 1.85rem);
+  }
+
+  :global(#driver-faqs.faq-accordion-section) {
+    padding-top: clamp(1.45rem, 2.8vw, 2.35rem);
+    padding-bottom: clamp(2rem, 3.8vw, 3rem);
+  }
+
+  .drv-benefits-section {
+    padding: clamp(2.1rem, 4vw, 3.35rem) 0;
+    background: #FFFFFF;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .drv-sec-header {
+    max-width: 780px;
+    margin: 0 auto clamp(1.5rem, 3vw, 2.25rem);
+    text-align: center;
+  }
+
+  .drv-sec-pill {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #5728B2;
+    background: #F5F3FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.32rem 0.85rem;
+    border-radius: 9999px;
+    margin-bottom: 0.8rem;
+  }
+
+  .drv-sec-h2 {
+    font-size: clamp(1.48rem, 2.5vw, 2.15rem);
+    font-weight: 850;
+    color: #0F172A;
+    margin: 0 0 0.65rem;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+  }
+
+  .drv-sec-desc {
+    font-size: clamp(0.92rem, 1.15vw, 1.02rem);
+    color: #475569;
+    line-height: 1.62;
+    margin: 0 auto;
+    max-width: 660px;
+  }
+
+  .drv-calc-wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  /* Benefits Grid */
+  .drv-benefits-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.15rem;
+  }
+
+  .drv-benefit-card {
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 20px;
+    padding: 1.35rem;
+    box-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.08);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .drv-benefit-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #8B5CF6 100%);
+  }
+
+  .drv-benefit--green::before {
+    background: linear-gradient(90deg, #16A34A 0%, #4ADE80 100%);
+  }
+
+  .drv-benefit--blue::before {
+    background: linear-gradient(90deg, #2563EB 0%, #60A5FA 100%);
+  }
+
+  .drv-benefit--amber::before {
+    background: linear-gradient(90deg, #D97706 0%, #FBBF24 100%);
+  }
+
+  .drv-benefit-card:hover {
+    transform: translateY(-3px);
+    border-color: #C4B5FD;
+    box-shadow: 0 16px 32px -12px rgba(87, 40, 178, 0.14);
+  }
+
+  .drv-benefit-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.65rem;
+    row-gap: 0.85rem;
+    padding-bottom: 0.72rem;
+    margin-bottom: 0.72rem;
+    border-bottom: 1px solid #F1F5F9;
+  }
+
+  .drv-benefit-icon {
+    grid-column: 1;
+    grid-row: 1;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .drv-bicon--purple {
+    background: #F5F3FF;
+    border: 1px solid #E9D5FF;
+  }
+
+  .drv-bicon--green {
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+  }
+
+  .drv-bicon--blue {
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+  }
+
+  .drv-bicon--amber {
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+  }
+
+  .drv-benefit-tag {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    font-size: 0.66rem;
+    font-weight: 750;
+    padding: 0.22rem 0.56rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  .drv-btag--purple {
+    color: #5728B2;
+    background: #F5F3FF;
+    border: 1px solid #E9D5FF;
+  }
+
+  .drv-btag--green {
+    color: #15803D;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+  }
+
+  .drv-btag--blue {
+    color: #1D4ED8;
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+  }
+
+  .drv-btag--amber {
+    color: #B45309;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+  }
+
+  .drv-benefit-title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 1.04rem;
+    font-weight: 800;
+    color: #0F172A;
+    margin: 0;
+    line-height: 1.28;
+  }
+
+  .drv-benefit-text {
+    font-size: 0.87rem;
+    color: #475569;
+    line-height: 1.56;
+    margin: 0;
+  }
+
+  /* Onboarding Steps Grid */
+  .drv-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.15rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .drv-step-card {
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 1.25rem;
+    box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.08);
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+
+  .drv-step-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #5728B2 0%, #16A34A 100%);
+  }
+
+  .drv-step-card:hover {
+    transform: translateY(-2px);
+    border-color: #C4B5FD;
+  }
+
+  .drv-step-card:nth-child(2)::before {
+    background: linear-gradient(90deg, #2563EB 0%, #60A5FA 100%);
+  }
+
+  .drv-step-card:nth-child(3)::before {
+    background: linear-gradient(90deg, #16A34A 0%, #4ADE80 100%);
+  }
+
+  .drv-step-card:nth-child(4)::before {
+    background: linear-gradient(90deg, #EA580C 0%, #FBBF24 100%);
+  }
+
+  .drv-step-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-bottom: 0.68rem;
+    margin-bottom: 0.78rem;
+    border-bottom: 1px solid #F1F5F9;
+  }
+
+  .drv-step-num {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #5728B2;
+    background: #F5F3FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.24rem 0.64rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .drv-step-card:nth-child(2) .drv-step-num {
+    color: #1D4ED8;
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+  }
+
+  .drv-step-card:nth-child(3) .drv-step-num {
+    color: #15803D;
+    background: #F0FDF4;
+    border-color: #BBF7D0;
+  }
+
+  .drv-step-card:nth-child(4) .drv-step-num {
+    color: #B45309;
+    background: #FFFBEB;
+    border-color: #FDE68A;
+  }
+
+  .drv-step-tag {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #475569;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    padding: 0.2rem 0.54rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .drv-step-title {
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: #0F172A;
+    margin: 0 0 0.45rem;
+    line-height: 1.26;
+  }
+
+  .drv-step-desc {
+    font-size: 0.86rem;
+    color: #475569;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  /* Document Checklist Card */
   .doc-checklist-card {
     background: #FFFFFF;
-    border: 1px solid var(--color-border);
-    padding: var(--space-8);
-    box-shadow: var(--shadow-sm);
+    border: 1.5px solid #E2E8F0;
+    border-radius: 22px;
+    padding: clamp(1.35rem, 2.8vw, 2rem);
+    box-shadow: 0 14px 32px -18px rgba(15, 23, 42, 0.1);
+  }
+
+  .drv-checklist-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1.15rem;
+    margin-bottom: 1.15rem;
+    border-bottom: 1px solid #F1F5F9;
+    flex-wrap: wrap;
+  }
+
+  .drv-checklist-title-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    flex: 1;
+    min-width: 240px;
+  }
+
+  .drv-checklist-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #F5F3FF;
+    border: 1px solid #E9D5FF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .drv-checklist-h3 {
+    font-size: clamp(1.15rem, 2vw, 1.38rem);
+    font-weight: 850;
+    color: #0F172A;
+    margin: 0 0 0.35rem;
+    line-height: 1.25;
+  }
+
+  .drv-checklist-sub {
+    font-size: 0.9rem;
+    color: #475569;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .drv-checklist-count {
+    font-size: 0.72rem;
+    font-weight: 750;
+    color: #15803D;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    padding: 0.28rem 0.75rem;
+    border-radius: 9999px;
+    white-space: nowrap;
   }
 
   .checklist-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
   }
 
   .checklist-item {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    background: var(--color-surface-muted);
-    padding: 14px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
+    gap: 0.72rem;
+    background: #F8FAFC;
+    padding: 0.92rem 0.95rem;
+    border-radius: 14px;
+    border: 1px solid #E2E8F0;
+  }
+
+  .drv-check-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .checklist-item strong {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 750;
+    color: #0F172A;
+    line-height: 1.3;
+  }
+
+  .checklist-item .text-caption {
+    font-size: 0.75rem;
+    color: #64748B;
+    line-height: 1.4;
+    margin-top: 0.25rem;
+    text-transform: none;
+  }
+
+  /* CTA Section */
+  .drv-page-cta-section {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(2.25rem, 4.5vw, 3.6rem) 0;
+    background: linear-gradient(180deg, #F5F1FF 0%, #FFFFFF 100%);
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .drv-page-cta-grid-bg {
+    position: absolute;
+    inset: 0;
+    background-size: 32px 32px;
+    background-image:
+      linear-gradient(to right, rgba(87, 40, 178, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(87, 40, 178, 0.045) 1px, transparent 1px);
+    -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000000 35%, transparent 90%);
+    mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000000 35%, transparent 90%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .drv-page-cta-glow {
+    position: absolute;
+    top: -90px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(760px, 95vw);
+    height: 280px;
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgba(124, 58, 237, 0.12) 0%, rgba(234, 88, 12, 0.05) 55%, transparent 74%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .drv-page-cta-card {
+    position: relative;
+    z-index: 1;
+    max-width: 840px;
+    margin: 0 auto;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    border: 1.5px solid #E9D5FF;
+    border-radius: 24px;
+    padding: clamp(1.85rem, 4vw, 2.85rem) clamp(1.25rem, 3vw, 2.5rem);
+    box-shadow: 0 24px 50px -22px rgba(87, 40, 178, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
+    overflow: hidden;
+  }
+
+  .drv-page-cta-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 55%, #EA580C 100%);
+  }
+
+  .drv-cta-eyebrow {
+    margin-bottom: 1rem;
+  }
+
+  .drv-page-cta-h2 {
+    font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+    font-weight: 850;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    color: #0F172A;
+    margin: 0 auto 0.85rem;
+  }
+
+  .drv-cta-accent {
+    color: #5728B2;
+  }
+
+  .drv-page-cta-desc {
+    font-size: clamp(0.95rem, 1.25vw, 1.05rem);
+    color: #475569;
+    margin: 0 auto 1.7rem;
+    max-width: 600px;
+    line-height: 1.62;
+  }
+
+  .drv-page-cta-actions {
+    display: flex;
+    gap: 0.85rem;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 1.3rem;
+  }
+
+  .drv-cta-highlights {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 0.65rem 1.25rem;
+    font-size: clamp(0.7rem, 2.4vw, 0.8rem);
+    font-weight: 600;
+    color: #334155;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .drv-cta-highlights::-webkit-scrollbar {
+    display: none;
+  }
+
+  .drv-cta-highlights span {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Resources Bottom Strip */
+  .drv-page-nav-section {
+    padding: clamp(1.5rem, 3vw, 2.2rem) 0;
+    background: #FFFFFF;
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .drv-page-nav-inner {
+    text-align: center;
+  }
+
+  .drv-page-nav-label {
+    color: #475569;
+    margin: 0 0 1rem;
+    font-size: 0.94rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .drv-page-nav-pills {
+    display: flex;
+    gap: 0.7rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .drv-page-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.58rem 1.05rem;
+    border-radius: 9999px;
+    font-size: 0.84rem;
+    font-weight: 650;
+    color: #0F172A;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+  }
+
+  .drv-page-nav-pill:hover {
+    border-color: #C4B5FD;
+    background: #F5F3FF;
+    color: #5728B2;
+    transform: translateY(-1px);
+  }
+
+  @media (max-width: 1024px) {
+    .drv-benefits-grid,
+    .drv-steps-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @media (max-width: 768px) {
     .doc-checklist-card {
-      padding: 1.25rem 1rem !important;
-      border-radius: 1rem !important;
+      padding: 1.15rem 0.95rem;
+      border-radius: 18px;
     }
+
     .checklist-grid {
-      grid-template-columns: repeat(2, 1fr) !important;
-      gap: 8px !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.6rem;
     }
+
     .checklist-item {
-      padding: 10px 8px !important;
-      gap: 8px !important;
-      border-radius: 8px !important;
+      padding: 0.75rem 0.65rem;
+      gap: 0.5rem;
+      border-radius: 11px;
     }
+
+    .drv-check-badge {
+      width: 24px;
+      height: 24px;
+    }
+
     .checklist-item strong {
-      font-size: 0.8125rem !important;
-      line-height: 1.25 !important;
-      display: block !important;
+      font-size: 0.8rem;
+      line-height: 1.25;
     }
+
     .checklist-item .text-caption {
-      font-size: 0.6875rem !important;
-      line-height: 1.3 !important;
-      margin-top: 2px !important;
+      font-size: 0.68rem;
+      line-height: 1.3;
+    }
+
+    .drv-page-cta-actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .drv-page-nav-pills {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 0.25rem;
+    }
+
+    .drv-page-nav-pills::-webkit-scrollbar {
+      display: none;
     }
   }
 
-  @media (min-width: 900px) {
-    .cta-section .h2-title,
-    .section-header .h2-title {
-      white-space: nowrap;
+  @media (max-width: 640px) {
+    .drv-benefits-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.85rem;
+    }
+
+    .drv-benefit-card {
+      padding: 1.05rem;
+      border-radius: 18px;
+      transition: none;
+    }
+
+    .drv-benefit-card:hover {
+      transform: none;
+      border-color: #E2E8F0;
+    }
+
+    .drv-benefit-head {
+      row-gap: 0.26rem;
+      column-gap: 0.75rem;
+    }
+
+    .drv-benefit-icon {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      align-self: center;
+    }
+
+    .drv-benefit-title {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: end;
+      font-size: 1rem;
+    }
+
+    .drv-benefit-tag {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: start;
+      justify-self: start;
+    }
+
+    .drv-steps-grid {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      gap: 0.78rem;
+      padding-bottom: 0.35rem;
+      margin-bottom: 1.35rem;
+    }
+
+    .drv-steps-grid::-webkit-scrollbar {
+      display: none;
+    }
+
+    .drv-step-card {
+      flex: 0 0 78%;
+      max-width: 265px;
+      scroll-snap-align: start;
+      padding: 1.05rem;
+      transition: none;
+    }
+
+    .drv-step-card:hover {
+      transform: none;
+      border-color: #E2E8F0;
+    }
+
+    .drv-cta-highlights {
+      justify-content: flex-start;
+      gap: 0.75rem;
+      padding-bottom: 0.15rem;
+    }
+  }
+
+  /* Interactive Vehicle Tier Component Styles */
+  :global(.drv-calc-shell) {
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 22px;
+    padding: clamp(1rem, 3vw, 1.85rem);
+    box-shadow: 0 22px 48px -22px rgba(15, 23, 42, 0.14);
+    color: #0F172A;
+  }
+
+  :global(.drv-calc-topbar) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 55%, #EA580C 100%);
+  }
+
+  :global(.drv-calc-tray) {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 6px;
+    margin-bottom: 1.35rem;
+  }
+
+  :global(.drv-calc-tabs) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  :global(.drv-calc-tab) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.72rem;
+    padding: 0.78rem 0.75rem;
+    border-radius: 12px;
+    border: 1.5px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    min-width: 0;
+  }
+
+  :global(.drv-calc-tab:hover:not(.is-active)) {
+    background: rgba(255, 255, 255, 0.7);
+    border-color: #E2E8F0;
+  }
+
+  :global(.drv-calc-tab.is-active) {
+    background: #FFFFFF;
+    border-color: #5728B2;
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.2);
+  }
+
+  :global(.drv-calc-tab-icon) {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  :global(.drv-calc-tab-icon.is-active) {
+    background: #F5F3FF;
+    border-color: #DDD6FE;
+  }
+
+  :global(.drv-calc-tab-copy) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  :global(.drv-calc-tab-name) {
+    font-weight: 800;
+    font-size: clamp(0.78rem, 1.5vw, 0.94rem);
+    color: #1E293B;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.drv-calc-tab.is-active .drv-calc-tab-name) {
+    color: #5728B2;
+  }
+
+  :global(.drv-calc-tab-cat) {
+    font-size: clamp(0.64rem, 1.2vw, 0.74rem);
+    color: #64748B;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :global(.drv-calc-detail) {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: clamp(1rem, 2.8vw, 1.5rem);
+    margin-bottom: 1.2rem;
+  }
+
+  :global(.drv-calc-head) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    padding-bottom: 0.9rem;
+    margin-bottom: 0.95rem;
+    border-bottom: 1px solid #F1F5F9;
+  }
+
+  :global(.drv-calc-active-pill) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    color: #15803D;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 0.2rem 0.62rem;
+    border-radius: 9999px;
+    margin-bottom: 0.45rem;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+  }
+
+  :global(.drv-calc-active-dot) {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #16A34A;
+  }
+
+  :global(.drv-calc-detail-title) {
+    margin: 0;
+    font-size: clamp(1.08rem, 2vw, 1.28rem);
+    font-weight: 850;
+    color: #0F172A;
+    letter-spacing: -0.015em;
+  }
+
+  :global(.drv-calc-model-chips) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  :global(.drv-calc-model-chips::-webkit-scrollbar) {
+    display: none;
+  }
+
+  :global(.drv-calc-model-chip) {
+    font-size: clamp(0.68rem, 2.6vw, 0.74rem);
+    font-weight: 650;
+    color: #334155;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    padding: 0.24rem 0.6rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  :global(.drv-calc-duties) {
+    background: #F8FAFC;
+    border-left: 3px solid #5728B2;
+    border-radius: 0 10px 10px 0;
+    padding: 0.72rem 0.9rem;
+    font-size: 0.9rem;
+    color: #334155;
+    line-height: 1.55;
+    margin: 0 0 1.05rem;
+  }
+
+  :global(.drv-calc-duties strong) {
+    color: #0F172A;
+  }
+
+  :global(.drv-calc-features) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+    margin-bottom: 1.15rem;
+  }
+
+  :global(.drv-calc-feature-item) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.58rem;
+    background: #FAFAFE;
+    border: 1px solid #F1F5F9;
+    border-radius: 12px;
+    padding: 0.72rem 0.8rem;
+    font-size: 0.855rem;
+    color: #334155;
+    line-height: 1.45;
+  }
+
+  :global(.drv-calc-feat-check) {
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  :global(.drv-calc-specs) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+    border-top: 1px solid #F1F5F9;
+    padding-top: 0.95rem;
+  }
+
+  :global(.drv-calc-spec-card) {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 0.68rem 0.78rem;
+  }
+
+  :global(.drv-calc-spec-lbl) {
+    font-size: 0.65rem;
+    color: #64748B;
+    text-transform: uppercase;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+  }
+
+  :global(.drv-calc-spec-val) {
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: #0F172A;
+    margin-top: 0.22rem;
+  }
+
+  :global(.drv-calc-download) {
+    background: linear-gradient(135deg, #F8F5FF 0%, #FFFFFF 100%);
+    border: 1.5px solid #E9D5FF;
+    border-radius: 18px;
+    padding: clamp(1rem, 2.8vw, 1.4rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  :global(.drv-calc-dl-row) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+  }
+
+  :global(.drv-calc-dl-kicker) {
+    font-size: 0.7rem;
+    color: #5728B2;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 800;
+  }
+
+  :global(.drv-calc-dl-title) {
+    font-size: 1.16rem;
+    font-weight: 850;
+    color: #0F172A;
+    margin-top: 0.2rem;
+    letter-spacing: -0.015em;
+  }
+
+  :global(.drv-calc-dl-sub) {
+    font-size: 0.85rem;
+    color: #475569;
+    margin-top: 0.25rem;
+  }
+
+  :global(.drv-calc-dl-btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: #EA580C;
+    color: #FFFFFF;
+    padding: 0.78rem 1.4rem;
+    border-radius: 9999px;
+    font-weight: 700;
+    text-decoration: none;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    box-shadow: 0 8px 20px -4px rgba(234, 88, 12, 0.38);
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+
+  :global(.drv-calc-dl-btn:hover) {
+    background: #F97316;
+    transform: translateY(-2px);
+  }
+
+  :global(.drv-calc-dl-note) {
+    font-size: 0.72rem;
+    color: #64748B;
+    border-top: 1px dashed #CBD5E1;
+    padding-top: 0.65rem;
+  }
+
+  @media (max-width: 768px) {
+    :global(.drv-calc-tray) {
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 1rem;
+    }
+
+    :global(.drv-calc-tabs) {
+      gap: 4px;
+    }
+
+    :global(.drv-calc-tab) {
+      flex-direction: column;
+      justify-content: flex-start;
+      text-align: center;
+      padding: 0.56rem 0.25rem;
+      gap: 0.34rem;
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    :global(.drv-calc-tab-icon) {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+    }
+
+    :global(.drv-calc-tab-icon svg) {
+      width: 18px;
+      height: 18px;
+    }
+
+    :global(.drv-calc-tab-copy) {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      align-items: center;
+    }
+
+    :global(.drv-calc-tab-name) {
+      width: 100%;
+      white-space: normal;
+      word-break: break-word;
+      text-align: center;
+      font-size: clamp(0.68rem, 2.9vw, 0.82rem);
+      line-height: 1.2;
+    }
+
+    :global(.drv-calc-tab-cat) {
+      width: 100%;
+      white-space: normal;
+      word-break: break-word;
+      text-align: center;
+      font-size: clamp(0.56rem, 2.3vw, 0.66rem);
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    :global(.drv-calc-specs) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    :global(.drv-calc-dl-btn) {
+      width: 100%;
+    }
+  }
+
+  @media (max-width: 640px) {
+    :global(.drv-calc-features) {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      gap: 0.6rem;
+      padding-bottom: 0.25rem;
+    }
+
+    :global(.drv-calc-features::-webkit-scrollbar) {
+      display: none;
+    }
+
+    :global(.drv-calc-feature-item) {
+      flex: 0 0 78%;
+      max-width: 245px;
+      scroll-snap-align: start;
     }
   }
 </style>

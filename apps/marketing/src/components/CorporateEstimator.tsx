@@ -13,6 +13,7 @@ export default function CorporateEstimator() {
   const estimatedRoutes = Math.round(estimatedCabs * (shiftModel === '3-shift' ? 2.8 : 2.0));
   const adminHoursSaved = Math.round(commuters * 0.42);
   const escortCompliancePercent = 100;
+  const sliderPercent = ((commuters - 50) / (2500 - 50)) * 100;
 
   return (
     <div className="estimator-container">
@@ -22,9 +23,12 @@ export default function CorporateEstimator() {
           <div className="estimator-card-header">
             <div>
               <span className="estimator-card-sub">COMMUTE SPECIFICATIONS</span>
-              <h3 className="estimator-card-title">Shift & Fleet Parameters</h3>
+              <h3 className="estimator-card-title">Shift &amp; Fleet Parameters</h3>
             </div>
-            <span className="estimator-status-pill estimator-status-pill-purple">● Live Calculator</span>
+            <span className="estimator-status-pill estimator-status-pill-purple">
+              <span className="status-dot" aria-hidden="true"></span>
+              <span>Live Calculator</span>
+            </span>
           </div>
 
           <div className="estimator-controls-body">
@@ -43,12 +47,15 @@ export default function CorporateEstimator() {
                 value={commuters}
                 onChange={(e) => setCommuters(parseInt(e.target.value, 10))}
                 className="estimator-slider"
+                style={{
+                  background: `linear-gradient(90deg, #5728B2 ${sliderPercent}%, #E2E8F0 ${sliderPercent}%)`,
+                }}
                 aria-label="Daily Commuter Headcount"
               />
               <div className="estimator-scale">
                 <span>50</span>
-                <span>500</span>
-                <span>1,200</span>
+                <span>850</span>
+                <span>1,650</span>
                 <span>2,500+</span>
               </div>
             </div>
@@ -62,21 +69,24 @@ export default function CorporateEstimator() {
                   className={`estimator-toggle-btn ${shiftModel === '3-shift' ? 'active' : ''}`}
                   onClick={() => setShiftModel('3-shift')}
                 >
-                  24/7 (3 Shifts)
+                  <span className="toggle-title">24/7 Ops</span>
+                  <span className="toggle-sub">3 Shifts</span>
                 </button>
                 <button
                   type="button"
                   className={`estimator-toggle-btn ${shiftModel === '2-shift' ? 'active' : ''}`}
                   onClick={() => setShiftModel('2-shift')}
                 >
-                  Day & Evening (2 Shifts)
+                  <span className="toggle-title">Day &amp; Evening</span>
+                  <span className="toggle-sub">2 Shifts</span>
                 </button>
                 <button
                   type="button"
                   className={`estimator-toggle-btn ${shiftModel === 'general' ? 'active' : ''}`}
                   onClick={() => setShiftModel('general')}
                 >
-                  General Office
+                  <span className="toggle-title">General Office</span>
+                  <span className="toggle-sub">Single Shift</span>
                 </button>
               </div>
             </div>
@@ -90,21 +100,24 @@ export default function CorporateEstimator() {
                   className={`estimator-toggle-btn ${vehicleMix === 'hybrid' ? 'active' : ''}`}
                   onClick={() => setVehicleMix('hybrid')}
                 >
-                  Optimized Hybrid (Sedan + MUV)
+                  <span className="toggle-title">Hybrid Mix</span>
+                  <span className="toggle-sub">Sedan + MUV</span>
                 </button>
                 <button
                   type="button"
                   className={`estimator-toggle-btn ${vehicleMix === 'sedan' ? 'active' : ''}`}
                   onClick={() => setVehicleMix('sedan')}
                 >
-                  4-Seater Sedans Only
+                  <span className="toggle-title">Sedans Only</span>
+                  <span className="toggle-sub">4-Seater</span>
                 </button>
                 <button
                   type="button"
                   className={`estimator-toggle-btn ${vehicleMix === 'muv' ? 'active' : ''}`}
                   onClick={() => setVehicleMix('muv')}
                 >
-                  6/7-Seater MUVs Only
+                  <span className="toggle-title">MUVs Only</span>
+                  <span className="toggle-sub">6/7-Seater</span>
                 </button>
               </div>
             </div>
@@ -118,7 +131,10 @@ export default function CorporateEstimator() {
               <span className="estimator-card-sub">ESTIMATED REQUIREMENTS</span>
               <h3 className="estimator-card-title">Corporate Commute Sizing</h3>
             </div>
-            <span className="estimator-status-pill">● Telangana Corridors</span>
+            <span className="estimator-status-pill">
+              <span className="status-dot" aria-hidden="true"></span>
+              <span>Telangana Corridors</span>
+            </span>
           </div>
 
           <div className="estimator-metrics">
@@ -127,7 +143,7 @@ export default function CorporateEstimator() {
               <span className="metric-lbl">Dedicated Cabs Needed</span>
             </div>
             <div className="estimator-metric-box">
-              <span className="metric-val">{estimatedRoutes}</span>
+              <span className="metric-val text-purple">{estimatedRoutes}</span>
               <span className="metric-lbl">Daily Optimized Shifts</span>
             </div>
             <div className="estimator-metric-box">
@@ -135,7 +151,7 @@ export default function CorporateEstimator() {
               <span className="metric-lbl">Night Escort Compliance</span>
             </div>
             <div className="estimator-metric-box">
-              <span className="metric-val text-purple">~{adminHoursSaved} hrs</span>
+              <span className="metric-val text-orange">~{adminHoursSaved} hrs</span>
               <span className="metric-lbl">Monthly Admin Saved</span>
             </div>
           </div>
@@ -163,7 +179,7 @@ export default function CorporateEstimator() {
 
           <a href="#corporate-rfp" className="btn-pill-primary estimator-cta-btn">
             <span>Request Tailored Enterprise Rate Card</span>
-            <span aria-hidden="true">&rarr;</span>
+            <span className="btn-arrow" aria-hidden="true">&rarr;</span>
           </a>
         </div>
       </div>

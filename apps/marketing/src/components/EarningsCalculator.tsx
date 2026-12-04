@@ -104,70 +104,34 @@ const VEHICLE_TIERS: VehicleTier[] = [
 export default function EarningsCalculator() {
   const [selectedVehicle, setSelectedVehicle] = useState<string>('sedan');
   const activeTier = VEHICLE_TIERS.find((v) => v.id === selectedVehicle) || VEHICLE_TIERS[0];
+  const modelChips = activeTier.models.split('•').map((m) => m.trim()).filter(Boolean);
 
   return (
-    <div style={{
-      background: 'var(--color-surface, #ffffff)',
-      border: '1px solid var(--color-border, #e2e8f0)',
-      borderRadius: '16px',
-      padding: 'clamp(14px, 3.5vw, 32px)',
-      boxShadow: 'var(--shadow-xl, 0 20px 25px -5px rgba(0, 0, 0, 0.1))',
-      color: 'var(--color-text, #0f172a)'
-    }}>
-      <div style={{ marginBottom: '24px', textAlign: 'center' }}>
-        <span style={{
-          display: 'inline-block',
-          background: 'var(--color-primary-50, #F6F3FF)',
-          color: 'var(--color-primary-700, #5A30B0)',
-          fontWeight: 700,
-          fontSize: '0.75rem',
-          padding: '4px 12px',
-          borderRadius: '9999px',
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          marginBottom: '8px'
-        }}>
-          Commercial Fleet & Driver Features
-        </span>
-        <h3 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0 0 8px 0', color: 'var(--color-primary-900, #1B0E38)' }}>
-          Commercial Vehicles & In-App Benefits
-        </h3>
-        <p style={{ color: 'var(--color-text-secondary, #64748b)', fontSize: '0.95rem', margin: 0 }}>
-          Explore dedicated vehicle categories, transparent direct bank payouts, and operational support built into the AdhocX Driver App.
-        </p>
-      </div>
+    <div className="drv-calc-shell">
+      {/* Top Accent Strip */}
+      <div className="drv-calc-topbar" aria-hidden="true" />
 
-      {/* Vehicle Type Selection — Always side-by-side in 3 equal columns */}
-      <div style={{ marginBottom: '24px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+      {/* Vehicle Type Selection — Unified Segmented Switcher */}
+      <div className="drv-calc-tray" role="tablist" aria-label="Commercial vehicle categories">
+        <div className="drv-calc-tabs">
           {VEHICLE_TIERS.map((v) => {
             const isSelected = v.id === selectedVehicle;
             return (
               <button
                 key={v.id}
                 type="button"
+                role="tab"
+                aria-selected={isSelected}
                 onClick={() => setSelectedVehicle(v.id)}
-                style={{
-                  padding: '10px 6px',
-                  borderRadius: '12px',
-                  border: isSelected ? '2px solid #5A30B0' : '1px solid var(--color-border, #e2e8f0)',
-                  background: isSelected ? 'var(--color-primary-50, #F6F3FF)' : 'var(--color-surface, #ffffff)',
-                  cursor: 'pointer',
-                  textAlign: 'center',
-                  transition: 'all 0.15s ease',
-                  minWidth: 0,
-                  overflow: 'hidden'
-                }}
+                className={`drv-calc-tab${isSelected ? ' is-active' : ''}`}
               >
-                <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'center' }}>
+                <span className={`drv-calc-tab-icon${isSelected ? ' is-active' : ''}`}>
                   <VehicleIcon type={v.id} isSelected={isSelected} />
-                </div>
-                <div style={{ fontWeight: 700, fontSize: 'clamp(0.75rem, 2vw, 0.9rem)', color: isSelected ? '#5A30B0' : '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {v.name}
-                </div>
-                <div style={{ fontSize: 'clamp(0.65rem, 1.6vw, 0.75rem)', color: '#64748b', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {v.category}
-                </div>
+                </span>
+                <span className="drv-calc-tab-copy">
+                  <span className="drv-calc-tab-name">{v.name}</span>
+                  <span className="drv-calc-tab-cat">{v.category}</span>
+                </span>
               </button>
             );
           })}
@@ -175,81 +139,62 @@ export default function EarningsCalculator() {
       </div>
 
       {/* Active Vehicle Details Card */}
-      <div style={{
-        background: 'var(--color-surface, #ffffff)',
-        border: '1px solid var(--color-border, #e2e8f0)',
-        borderRadius: '14px',
-        padding: '24px',
-        marginBottom: '24px'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+      <div className="drv-calc-detail" role="tabpanel">
+        <div className="drv-calc-head">
           <div>
-            <span style={{
-              display: 'inline-block',
-              background: '#dcfce7',
-              color: '#15803d',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              padding: '2px 8px',
-              borderRadius: '9999px',
-              marginBottom: '4px'
-            }}>
+            <span className="drv-calc-active-pill">
+              <span className="drv-calc-active-dot" aria-hidden="true" />
               Active Commercial Category
             </span>
-            <h4 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--color-primary-900, #1B0E38)' }}>
-              {activeTier.name} — {activeTier.category}
+            <h4 className="drv-calc-detail-title">
+              {activeTier.name} &mdash; {activeTier.category}
             </h4>
-            <div style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '2px' }}>
-              {activeTier.models}
-            </div>
+          </div>
+          <div className="drv-calc-model-chips" aria-label="Eligible commercial vehicle models">
+            {modelChips.map((model, i) => (
+              <span key={i} className="drv-calc-model-chip">{model}</span>
+            ))}
           </div>
         </div>
 
-        <p style={{ fontSize: '0.9rem', color: '#334155', lineHeight: 1.5, margin: '0 0 16px 0' }}>
+        <p className="drv-calc-duties">
           <strong>Primary Operational Duties:</strong> {activeTier.useCase}
         </p>
 
-        {/* Feature Checkpoints */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px', marginBottom: '18px' }}>
+        {/* Feature Checkpoints — Balanced 2x2 Grid */}
+        <div className="drv-calc-features">
           {activeTier.features.map((feat, idx) => (
-            <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.85rem', color: '#334155' }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: '3px' }} aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+            <div key={idx} className="drv-calc-feature-item">
+              <span className="drv-calc-feat-check" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16A34A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+              </span>
               <span>{feat}</span>
             </div>
           ))}
         </div>
 
-        {/* Spec Pill Badges */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', borderTop: '1px solid #f1f5f9', paddingTop: '14px' }}>
+        {/* Spec Cards — 4-Column Desktop / 2x2 Mobile */}
+        <div className="drv-calc-specs">
           {activeTier.specs.map((spec, i) => (
-            <div key={i} style={{ background: '#f8fafc', padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>{spec.label}</div>
-              <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1e293b', marginTop: '2px' }}>{spec.value}</div>
+            <div key={i} className="drv-calc-spec-card">
+              <div className="drv-calc-spec-lbl">{spec.label}</div>
+              <div className="drv-calc-spec-val">{spec.value}</div>
             </div>
           ))}
         </div>
       </div>
 
       {/* Driver App Download & Benefits Card */}
-      <div style={{
-        background: '#F6F3FF',
-        color: '#0F172A',
-        borderRadius: '16px',
-        padding: '24px',
-        border: '2px solid #5A30B0',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="drv-calc-download">
+        <div className="drv-calc-dl-row">
           <div>
-            <div style={{ fontSize: '0.75rem', color: '#5A30B0', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+            <div className="drv-calc-dl-kicker">
               Official Android Driver Application
             </div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1B0E38', marginTop: '2px' }}>
-              Get the AdhocX Driver App on Google Play
+            <div className="drv-calc-dl-title">
+              Get the Adhoc<span style={{ color: '#FF5F09' }}>X</span> Driver App on Google Play
             </div>
-            <div style={{ fontSize: '0.85rem', color: '#475569', marginTop: '4px' }}>
+            <div className="drv-calc-dl-sub">
               Upload documents, track corporate assignments, and manage direct bank settlements.
             </div>
           </div>
@@ -258,28 +203,16 @@ export default function EarningsCalculator() {
             href="https://play.google.com/store/apps/details?id=com.adhocx.app"
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              background: 'linear-gradient(135deg, #5A30B0 0%, #6A3FE0 100%)',
-              color: '#ffffff',
-              padding: '12px 22px',
-              borderRadius: '10px',
-              fontWeight: 700,
-              textDecoration: 'none',
-              fontSize: '0.95rem',
-              boxShadow: '0 4px 14px rgba(90, 48, 176, 0.4)'
-            }}
+            className="drv-calc-dl-btn"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M3.609 1.814L13.792 12 3.61 22.186a1.94 1.94 0 0 1-.22-.919V2.733c0-.334.08-.65.22-.92zm11.3 11.303l2.25 2.25-11.83 6.83 9.58-9.08zm0-2.234l-9.58-9.08 11.83 6.83-2.25 2.25zm1.414 1.117l2.828-1.633a1.94 1.94 0 0 1 0 3.266l-2.828-1.633z" />
             </svg>
-            Download on Google Play →
+            Download on Google Play &rarr;
           </a>
         </div>
 
-        <div style={{ fontSize: '0.725rem', color: '#64748b', borderTop: '1px dashed #CBD5E1', paddingTop: '8px' }}>
+        <div className="drv-calc-dl-note">
           * Commercial yellow-plate taxi drivers only. Valid DL badge and RTO fitness required. Terms and conditions apply.
         </div>
       </div>

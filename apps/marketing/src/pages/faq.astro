@@ -194,29 +194,92 @@ const jsonLd = {
 
       <!-- Bottom Inquiries Help Card -->
       <div class="faq-cta-card">
+        <span class="faq-cta-pill">
+          <span class="faq-cta-dot" aria-hidden="true"></span>
+          HITEC City Enterprise Desk
+        </span>
         <h2 class="faq-cta-title">
           Have a Specific RFP or Technical Inquiry?
         </h2>
         <p class="faq-cta-desc">
           Our enterprise engineering and operations directors in HITEC City are available to review your shift matrices and compliance requirements.
         </p>
-        <div class="faq-cta-actions">
-          <a href="/contact" class="btn btn-primary">
-            Contact Enterprise Desk &rarr;
-          </a>
-          <a href="/services" class="btn btn-secondary">
-            Corporate Commute Services
-          </a>
-          <a href="/ets" class="btn btn-secondary">
-            Explore ETS Software Architecture
-          </a>
-          <a href="/safety" class="btn btn-secondary">
+
+        <!-- Interactive Inquiry Topic Selector -->
+        <div class="faq-inquiry-tabs" role="tablist" aria-label="Select inquiry topic">
+          <button
+            type="button"
+            class="faq-inquiry-tab is-active"
+            role="tab"
+            aria-selected="true"
+            data-href="/services"
+            data-label="Corporate Commute Services"
+            data-summary="Shift matrix planning, multi-corridor nodal routing, and scheduled employee commute SLAs."
+          >
+            RFP &amp; Shift Matrices
+          </button>
+          <button
+            type="button"
+            class="faq-inquiry-tab"
+            role="tab"
+            aria-selected="false"
+            data-href="/ets"
+            data-label="Explore ETS Software Architecture"
+            data-summary="Automated dispatch architecture, H3 clustering, live GPS telemetry, and ERP/SSO integration."
+          >
+            ETS Architecture
+          </button>
+          <button
+            type="button"
+            class="faq-inquiry-tab"
+            role="tab"
+            aria-selected="false"
+            data-href="/safety"
+            data-label="Night Escort Protocols"
+            data-summary="Telangana Section 23 female escort rules, First-Pickup Last-Drop safety, and SOS desk workflows."
+          >
             Night Escort Protocols
-          </a>
-          <a href="/pricing" class="btn btn-secondary">
+          </button>
+          <button
+            type="button"
+            class="faq-inquiry-tab"
+            role="tab"
+            aria-selected="false"
+            data-href="/pricing"
+            data-label="Corporate Rate Cards"
+            data-summary="Contract pricing for 4-seater sedans &amp; 7-seater MUVs, bank refund SLAs, and GST invoicing."
+          >
             Corporate Rate Cards
+          </button>
+        </div>
+
+        <p class="faq-inquiry-brief" id="faqInquiryBrief">
+          Shift matrix planning, multi-corridor nodal routing, and scheduled employee commute SLAs.
+        </p>
+
+        <div class="faq-cta-actions">
+          <a href="/contact" class="faq-cta-primary">
+            <span>Contact Enterprise Desk</span>
+            <svg class="faq-cta-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </a>
+          <a href="/services" class="faq-cta-secondary" id="faqDynamicSecondaryCta">
+            <span id="faqDynamicSecondaryLabel">Corporate Commute Services</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="7" y1="17" x2="17" y2="7"></line>
+              <polyline points="7 7 17 7 17 17"></polyline>
+            </svg>
           </a>
         </div>
+
+        <nav class="faq-cta-quicknav" aria-label="Related enterprise solutions">
+          <a href="/services" class="faq-quicknav-link">Corporate Commute Services</a>
+          <a href="/ets" class="faq-quicknav-link">ETS Architecture</a>
+          <a href="/safety" class="faq-quicknav-link">Night Escort Protocols</a>
+          <a href="/pricing" class="faq-quicknav-link">Corporate Rate Cards</a>
+        </nav>
       </div>
 
     </div>
@@ -461,36 +524,214 @@ const jsonLd = {
 
   /* Bottom CTA */
   .faq-cta-card {
-    margin-top: 2.5rem;
-    background: linear-gradient(135deg, #FAF5FF 0%, #FFFFFF 100%);
-    border: 1.5px solid rgba(87, 40, 178, 0.18);
-    border-radius: 20px;
-    padding: clamp(1.75rem, 3.5vw, 2.25rem);
+    position: relative;
+    overflow: hidden;
+    margin-top: 2.75rem;
+    background: linear-gradient(155deg, #FFFFFF 0%, #FAF8FF 100%);
+    border: 1px solid #DDD6FE;
+    border-radius: 22px;
+    padding: clamp(1.85rem, 3.8vw, 2.65rem) clamp(1.25rem, 3vw, 2.25rem);
     text-align: center;
-    box-shadow: 0 8px 24px -4px rgba(87, 40, 178, 0.08);
+    box-shadow: 0 20px 44px -22px rgba(87, 40, 178, 0.2), 0 4px 12px rgba(15, 23, 42, 0.04);
+  }
+
+  .faq-cta-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5B21B6 0%, #7C3AED 52%, #EA580C 100%);
+  }
+
+  .faq-cta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.34rem 0.85rem;
+    border-radius: 9999px;
+    background: #F5F3FF;
+    border: 1px solid #DDD6FE;
+    color: #5B21B6;
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 0.85rem;
+  }
+
+  .faq-cta-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #7C3AED;
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
   }
 
   .faq-cta-title {
-    font-size: clamp(1.15rem, 2vw, 1.35rem);
+    font-size: clamp(1.3rem, 2.4vw, 1.7rem);
     font-weight: 850;
     color: #0F172A;
-    margin: 0 0 0.5rem 0;
-    letter-spacing: -0.015em;
+    margin: 0 0 0.55rem 0;
+    letter-spacing: -0.02em;
+    line-height: 1.22;
   }
 
   .faq-cta-desc {
-    font-size: 0.925rem;
-    color: #64748B;
-    max-width: 540px;
-    margin: 0 auto 1.5rem auto;
-    line-height: 1.6;
+    font-size: clamp(0.92rem, 1.15vw, 0.98rem);
+    color: #475569;
+    max-width: 560px;
+    margin: 0 auto 1.35rem auto;
+    line-height: 1.62;
+  }
+
+  .faq-inquiry-tabs {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .faq-inquiry-tab {
+    padding: 0.44rem 0.9rem;
+    border-radius: 9999px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .faq-inquiry-tab:hover {
+    border-color: #C4B5FD;
+    color: #5B21B6;
+    background: #FAF8FF;
+  }
+
+  .faq-inquiry-tab.is-active {
+    background: #5B21B6;
+    border-color: #5B21B6;
+    color: #FFFFFF;
+    box-shadow: 0 6px 14px -6px rgba(91, 33, 182, 0.45);
+  }
+
+  .faq-inquiry-brief {
+    max-width: 560px;
+    margin: 0 auto 1.4rem auto;
+    padding: 0.62rem 1rem;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #EDE9FE;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: #334155;
   }
 
   .faq-cta-actions {
     display: flex;
     gap: 0.75rem;
     justify-content: center;
+    align-items: center;
     flex-wrap: wrap;
+  }
+
+  .faq-cta-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: #EA580C;
+    color: #FFFFFF;
+    font-size: 0.875rem;
+    font-weight: 700;
+    padding: 0.74rem 1.45rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow: 0 6px 18px -4px rgba(234, 88, 12, 0.36);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .faq-cta-arrow {
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+  }
+
+  .faq-cta-primary:hover {
+    background: #F97316;
+    color: #FFFFFF;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -6px rgba(234, 88, 12, 0.44);
+  }
+
+  .faq-cta-primary:hover .faq-cta-arrow {
+    transform: translateX(3px);
+  }
+
+  .faq-cta-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.42rem;
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 1.5px solid #CBD5E1;
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0.74rem 1.35rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .faq-cta-secondary svg,
+  .faq-cta-primary svg {
+    flex-shrink: 0;
+  }
+
+  .faq-cta-secondary:hover {
+    background: #FAF5FF;
+    border-color: #C4B5FD;
+    color: #5728B2;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
+  }
+
+  .faq-cta-quicknav {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.45rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid #EDE9FE;
+  }
+
+  .faq-quicknav-link {
+    font-size: 0.77rem;
+    font-weight: 600;
+    color: #5B21B6;
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #E2E8F0;
+    padding: 0.34rem 0.78rem;
+    border-radius: 9999px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
+  }
+
+  .faq-quicknav-link:hover {
+    background: #F5F3FF;
+    border-color: #C4B5FD;
   }
 
   @media (max-width: 640px) {
@@ -515,40 +756,87 @@ const jsonLd = {
       font-size: 0.8125rem;
       padding: 0.4rem 0.85rem;
     }
-    .faq-cta-actions {
-      flex-direction: column !important;
-      width: 100% !important;
-      gap: 0.75rem !important;
-      align-items: stretch !important;
+    .faq-inquiry-tabs {
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 0.35rem;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
-    .faq-cta-actions .btn {
-      width: 100% !important;
-      justify-content: center !important;
-      min-height: 48px !important;
-      text-align: center !important;
+    .faq-inquiry-tabs::-webkit-scrollbar,
+    .faq-cta-quicknav::-webkit-scrollbar {
+      display: none;
+    }
+    .faq-cta-actions {
+      flex-direction: column;
+      width: 100%;
+      gap: 0.65rem;
+      align-items: stretch;
+    }
+    .faq-cta-primary,
+    .faq-cta-secondary {
+      width: 100%;
+      min-height: 46px;
+    }
+    .faq-cta-quicknav {
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
     }
   }
 </style>
 
 <script>
-  const filterBtns = document.querySelectorAll<HTMLButtonElement>('.faq-filter-btn');
-  const faqItems = document.querySelectorAll<HTMLElement>('.faq-item');
+  function initFaqPage() {
+    const filterBtns = document.querySelectorAll<HTMLButtonElement>('.faq-filter-btn');
+    const faqItems = document.querySelectorAll<HTMLElement>('.faq-item');
 
-  filterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const filter = btn.getAttribute('data-filter');
+    filterBtns.forEach(btn => {
+      if (btn.dataset.bound === 'true') return;
+      btn.dataset.bound = 'true';
+      btn.addEventListener('click', () => {
+        const filter = btn.getAttribute('data-filter');
 
-      filterBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+        filterBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
 
-      faqItems.forEach(item => {
-        const itemCat = item.getAttribute('data-category');
-        if (filter === 'all' || itemCat === filter) {
-          item.style.display = 'block';
-        } else {
-          item.style.display = 'none';
-        }
+        faqItems.forEach(item => {
+          const itemCat = item.getAttribute('data-category');
+          item.style.display = filter === 'all' || itemCat === filter ? 'block' : 'none';
+        });
       });
     });
-  });
+
+    const inquiryTabs = document.querySelectorAll<HTMLButtonElement>('.faq-inquiry-tab');
+    const inquiryBrief = document.getElementById('faqInquiryBrief');
+    const secondaryCta = document.getElementById('faqDynamicSecondaryCta') as HTMLAnchorElement | null;
+    const secondaryLabel = document.getElementById('faqDynamicSecondaryLabel');
+
+    inquiryTabs.forEach(tab => {
+      if (tab.dataset.bound === 'true') return;
+      tab.dataset.bound = 'true';
+      tab.addEventListener('click', () => {
+        inquiryTabs.forEach(item => {
+          const active = item === tab;
+          item.classList.toggle('is-active', active);
+          item.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        const summary = tab.getAttribute('data-summary');
+        const href = tab.getAttribute('data-href');
+        const label = tab.getAttribute('data-label');
+
+        if (inquiryBrief && summary) inquiryBrief.textContent = summary;
+        if (secondaryCta && href) secondaryCta.setAttribute('href', href);
+        if (secondaryLabel && label) secondaryLabel.textContent = label;
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', initFaqPage);
+  document.addEventListener('astro:page-load', initFaqPage);
 </script>

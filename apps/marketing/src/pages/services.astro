@@ -154,33 +154,49 @@ const jsonLd = [
         <div class="services-hero-content">
           <!-- Main H1 Headline -->
           <h1 class="services-hero-h1">
-            Complete Employee Transportation. <span class="gradient-text">Automated from Roster to Ride.</span>
+            <span class="services-h1-line">Complete Employee Transportation.</span>
+            <span class="services-h1-line gradient-text">Automated from Roster to Ride.</span>
           </h1>
 
           <!-- Descriptive Lead Paragraph -->
           <p class="services-hero-desc">
-            Replace fragmented WhatsApp groups, unvetted middleman brokers, and disputed paper duty slips. <strong>Adhoc<span style="color: var(--color-brand-x, #FF5F09);">X</span></strong> contracts directly with enterprises to deliver safe, predictable employee commutes across Hyderabad's premier technology corridors.
+            Replace fragmented WhatsApp groups, unvetted middleman brokers, and disputed paper duty slips. <span class="brand-inline">Adhoc<span class="brand-accent">X</span></span> contracts directly with enterprises to deliver safe, predictable employee commutes across Hyderabad's premier technology corridors.
           </p>
 
           <!-- Primary CTAs -->
           <div class="services-hero-ctas">
-            <a href="#request-proposal" class="btn btn-primary btn-large btn-cta-primary" id="btn-hero-quote">
+            <a href="#request-proposal" class="btn-cta-primary" id="btn-hero-quote">
               <span>Request Corporate Mobility Proposal</span>
-              <span aria-hidden="true">&rarr;</span>
+              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
             </a>
-            <a href="#core-services" class="btn btn-secondary btn-large btn-cta-secondary" id="btn-hero-explore">
+            <a href="#core-services" class="btn-cta-secondary" id="btn-hero-explore">
               <span>Explore Service Modules</span>
-              <span aria-hidden="true">&darr;</span>
+              <span class="btn-arrow btn-arrow-down" aria-hidden="true">&darr;</span>
             </a>
           </div>
 
           <!-- Micro Trust SLA Note -->
           <div class="hero-micro-trust">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              <polyline points="9 12 11 14 15 10"></polyline>
-            </svg>
-            <span>Direct Enterprise Agreement &bull; Zero Broker Markups &bull; Same-Day Rate Card Turnaround</span>
+            <span class="micro-trust-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Direct Enterprise Agreement</span>
+            </span>
+            <span class="micro-trust-dot" aria-hidden="true">&bull;</span>
+            <span class="micro-trust-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Zero Broker Markups</span>
+            </span>
+            <span class="micro-trust-dot" aria-hidden="true">&bull;</span>
+            <span class="micro-trust-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Same-Day Rate Card Turnaround</span>
+            </span>
           </div>
         </div>
 
@@ -209,7 +225,10 @@ const jsonLd = [
                   <span class="hud-live-ping" aria-hidden="true"></span>
                   <span class="hud-status-text">COMMAND CENTER ACTIVE</span>
                 </div>
-                <span class="hud-corridor-tag">HITEC CITY &bull; GACHIBOWLI</span>
+                <span class="hud-corridor-tag">
+                  <span class="hud-corridor-ping" aria-hidden="true"></span>
+                  <span>HITEC CITY &bull; GACHIBOWLI</span>
+                </span>
               </div>
 
               <div class="hud-details-grid">
@@ -248,61 +267,97 @@ const jsonLd = [
     <div class="container">
       <div class="trust-indicators-grid">
         <!-- Trust Indicator 1 -->
-        <div class="trust-card">
-          <div class="trust-icon-box" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="7" width="20" height="14" rx="2"></rect>
-              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-            </svg>
+        <div class="trust-card trust-card-purple">
+          <div class="trust-card-body">
+            <div class="trust-card-top">
+              <div class="trust-icon-box" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="7" width="20" height="14" rx="2"></rect>
+                  <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                </svg>
+              </div>
+              <h2 class="trust-title">100% Commercial</h2>
+              <span class="trust-badge">01 &bull; FLEET</span>
+            </div>
+            <div class="trust-content">
+              <p class="trust-desc">Yellow-Board Fleet Only (Dzire, Ertiga, Innova).</p>
+            </div>
           </div>
-          <div class="trust-content">
-            <h2 class="trust-title">100% Commercial</h2>
-            <p class="trust-desc">Yellow-Board Fleet Only (Dzire, Ertiga, Innova).</p>
+          <div class="trust-card-footer">
+            <span class="trust-footer-dot" aria-hidden="true"></span>
+            <span>Zero White-Plate Cabs</span>
           </div>
         </div>
 
         <!-- Trust Indicator 2 -->
-        <div class="trust-card">
-          <div class="trust-icon-box" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-              <polyline points="10 9 9 9 8 9"></polyline>
-            </svg>
+        <div class="trust-card trust-card-green">
+          <div class="trust-card-body">
+            <div class="trust-card-top">
+              <div class="trust-icon-box" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                  <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+              </div>
+              <h2 class="trust-title">Direct Contract</h2>
+              <span class="trust-badge">02 &bull; DIRECT</span>
+            </div>
+            <div class="trust-content">
+              <p class="trust-desc">No Third-Party Broker Intermediaries.</p>
+            </div>
           </div>
-          <div class="trust-content">
-            <h2 class="trust-title">Direct Contract</h2>
-            <p class="trust-desc">No Third-Party Broker Intermediaries.</p>
+          <div class="trust-card-footer">
+            <span class="trust-footer-dot" aria-hidden="true"></span>
+            <span>0% Broker Commission</span>
           </div>
         </div>
 
         <!-- Trust Indicator 3 -->
-        <div class="trust-card">
-          <div class="trust-icon-box" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="6" x2="12" y2="12"></line>
-              <line x1="12" y1="12" x2="16" y2="14"></line>
-            </svg>
+        <div class="trust-card trust-card-orange">
+          <div class="trust-card-body">
+            <div class="trust-card-top">
+              <div class="trust-icon-box" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="6" x2="12" y2="12"></line>
+                  <line x1="12" y1="12" x2="16" y2="14"></line>
+                </svg>
+              </div>
+              <h2 class="trust-title">24/7 Command Center</h2>
+              <span class="trust-badge">03 &bull; DISPATCH</span>
+            </div>
+            <div class="trust-content">
+              <p class="trust-desc">Live Telemetry, SOS &amp; Rapid Dispatch Support.</p>
+            </div>
           </div>
-          <div class="trust-content">
-            <h2 class="trust-title">24/7 Command Center</h2>
-            <p class="trust-desc">Live Telemetry, SOS & Rapid Dispatch Support.</p>
+          <div class="trust-card-footer">
+            <span class="trust-footer-dot" aria-hidden="true"></span>
+            <span>&lt; 90s Spot Response</span>
           </div>
         </div>
 
         <!-- Trust Indicator 4 -->
-        <div class="trust-card">
-          <div class="trust-icon-box" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
+        <div class="trust-card trust-card-indigo">
+          <div class="trust-card-body">
+            <div class="trust-card-top">
+              <div class="trust-icon-box" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </div>
+              <h2 class="trust-title">3-Way Audit</h2>
+              <span class="trust-badge">04 &bull; BILLING</span>
+            </div>
+            <div class="trust-content">
+              <p class="trust-desc">Roster vs. GPS Geofence vs. GST Invoice.</p>
+            </div>
           </div>
-          <div class="trust-content">
-            <h2 class="trust-title">3-Way Audit</h2>
-            <p class="trust-desc">Roster vs. GPS Geofence vs. GST Invoice.</p>
+          <div class="trust-card-footer">
+            <span class="trust-footer-dot" aria-hidden="true"></span>
+            <span>SAP &amp; ERP Ready</span>
           </div>
         </div>
       </div>
@@ -315,9 +370,10 @@ const jsonLd = [
   <section class="section-padding core-services-section" id="core-services">
     <div class="container">
       <!-- Section Header -->
-      <div class="section-intro text-center">
+      <div class="section-intro">
+        <span class="section-eyebrow">CORE MOBILITY SERVICES</span>
         <h2 class="section-title">
-          Engineered for Corporate Scale and Commuter Peace of Mind.
+          Engineered for Corporate Scale &amp; <span class="title-accent">Commuter Peace of Mind.</span>
         </h2>
         <p class="section-subtitle">
           From high-volume daily shift pickups to executive travel, AdhocX provides unified corporate ground transport under one service agreement.
@@ -327,14 +383,14 @@ const jsonLd = [
       <!-- Alternating Services Stack -->
       <div class="services-stack">
         <!-- SERVICE 01: SCHEDULED SHIFT PICKUPS & DROPS -->
-        <article class="service-item-row" id="shift-commute">
+        <article class="service-item-row service-item-purple" id="shift-commute">
           <div class="service-content-col">
             <div class="service-badge-row">
-              <span class="badge badge-primary">SERVICE 01</span>
+              <span class="service-pill-badge">SERVICE 01</span>
               <span class="badge-text-sub">ROSTER AUTOMATION</span>
             </div>
             <h3 class="service-h3">
-              Scheduled Shift Pickups & Drops
+              Scheduled Shift Pickups &amp; Drops
             </h3>
             <p class="service-paragraph">
               Automated fulfillment of approved corporate rosters for morning logins, evening logouts, and overnight shifts. Clustered routing groups employees logically to minimize commute durations.
@@ -342,15 +398,15 @@ const jsonLd = [
             <div class="service-features-list">
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
-                <span class="feature-text">Doorstep & nodal stop optimization with 5-minute dwell buffers.</span>
+                <span class="feature-text">Doorstep &amp; nodal stop optimization with 5-minute dwell buffers.</span>
               </div>
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
@@ -358,19 +414,19 @@ const jsonLd = [
               </div>
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
                 <span class="feature-text">Corporate cutoff policy enforcement for orderly roster changes.</span>
               </div>
             </div>
-            <div class="service-action-wrap" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-              <a href="#request-proposal" class="btn btn-primary" id="btn-cta-shift">
+            <div class="service-action-wrap">
+              <a href="#request-proposal" class="service-btn-primary" id="btn-cta-shift">
                 <span>Request Shift Commute Proposal</span>
-                <span aria-hidden="true">&rarr;</span>
+                <span class="btn-arrow" aria-hidden="true">&rarr;</span>
               </a>
-              <a href="/ets" class="btn btn-secondary">
+              <a href="/ets" class="service-btn-secondary">
                 <span>Explore ETS Software</span>
               </a>
             </div>
@@ -392,14 +448,14 @@ const jsonLd = [
         </article>
 
         <!-- SERVICE 02: WOMEN'S NIGHT SAFETY & ESCORT GOVERNANCE (Reversed Layout) -->
-        <article class="service-item-row service-item-reversed" id="night-safety">
+        <article class="service-item-row service-item-reversed service-item-green" id="night-safety">
           <div class="service-content-col">
             <div class="service-badge-row">
-              <span class="badge badge-primary">SERVICE 02</span>
+              <span class="service-pill-badge service-pill-green">SERVICE 02</span>
               <span class="badge-alert-pill">SAFETY ASSURED</span>
             </div>
             <h3 class="service-h3">
-              Women's Night Safety & Escort Governance
+              Women's Night Safety &amp; Escort Governance
             </h3>
             <p class="service-paragraph">
               Comprehensive night safety protocols designed in strict compliance with Telangana Department of Transport and Cyberabad Security Council (SCSC) guidelines for corporate night shifts.
@@ -407,7 +463,7 @@ const jsonLd = [
             <div class="service-features-list">
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
@@ -415,7 +471,7 @@ const jsonLd = [
               </div>
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
@@ -423,20 +479,20 @@ const jsonLd = [
               </div>
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
                 <span class="feature-text">In-app safe-reach confirmation and continuous GPS corridor tracking.</span>
               </div>
             </div>
-            <div class="service-action-wrap" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-              <a href="#request-proposal" class="btn btn-primary" id="btn-cta-safety">
+            <div class="service-action-wrap">
+              <a href="#request-proposal" class="service-btn-primary" id="btn-cta-safety">
                 <span>Request Night Safety Plan</span>
-                <span aria-hidden="true">&rarr;</span>
+                <span class="btn-arrow" aria-hidden="true">&rarr;</span>
               </a>
-              <a href="/safety" class="btn btn-secondary">
-                <span>Duty of Care & Escort Protocols</span>
+              <a href="/safety" class="service-btn-secondary">
+                <span>Duty of Care &amp; Escort Protocols</span>
               </a>
             </div>
           </div>
@@ -457,14 +513,14 @@ const jsonLd = [
         </article>
 
         <!-- SERVICE 03: EXECUTIVE TRAVEL & RGIA AIRPORT TRANSFERS -->
-        <article class="service-item-row" id="executive-airport">
+        <article class="service-item-row service-item-orange" id="executive-airport">
           <div class="service-content-col">
             <div class="service-badge-row">
-              <span class="badge badge-primary">SERVICE 03</span>
+              <span class="service-pill-badge service-pill-orange">SERVICE 03</span>
               <span class="badge-text-sub">EXECUTIVE MOBILITY</span>
             </div>
             <h3 class="service-h3">
-              Executive Travel & RGIA Airport Transfers
+              Executive Travel &amp; RGIA Airport Transfers
             </h3>
             <p class="service-paragraph">
               On-demand executive spot cabs and pre-booked airport transfers for senior management, visiting client delegations, and corporate board members across Hyderabad.
@@ -472,15 +528,15 @@ const jsonLd = [
             <div class="service-features-list">
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
-                <span class="feature-text">Top-tier fleet: Innova Crysta, Hycross, Ertiga & executive sedans.</span>
+                <span class="feature-text">Top-tier fleet: Innova Crysta, Hycross, Ertiga &amp; executive sedans.</span>
               </div>
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
@@ -488,19 +544,19 @@ const jsonLd = [
               </div>
               <div class="service-feature-item">
                 <span class="feature-check" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
                 </span>
                 <span class="feature-text">Masked virtual calling protects corporate executive contact privacy.</span>
               </div>
             </div>
-            <div class="service-action-wrap" style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-              <a href="#request-proposal" class="btn btn-primary" id="btn-cta-exec">
+            <div class="service-action-wrap">
+              <a href="#request-proposal" class="service-btn-primary" id="btn-cta-exec">
                 <span>Request Executive Fleet Proposal</span>
-                <span aria-hidden="true">&rarr;</span>
+                <span class="btn-arrow" aria-hidden="true">&rarr;</span>
               </a>
-              <a href="/pricing" class="btn btn-secondary">
+              <a href="/pricing" class="service-btn-secondary">
                 <span>View Rate Cards</span>
               </a>
             </div>
@@ -509,8 +565,8 @@ const jsonLd = [
           <div class="service-visual-col">
             <div class="service-image-card">
               <img
-                src="/images/service-executive-airport.jpg"
-                alt="AdhocX Premium Innova Crysta Commercial Executive Sedan at RGIA Hyderabad Airport Pickup Curb"
+                src="/images/service-company-to-home.jpg"
+                alt="AdhocX Commercial Innova Yellow-Plate Cab Safely Dropping a Corporate Employee from Tech Park Office to Home in Hyderabad"
                 width="1200"
                 height="670"
                 class="service-img"
@@ -530,9 +586,10 @@ const jsonLd = [
   <section class="section-padding fleet-section" id="fleet-categories">
     <div class="container">
       <!-- Section Header -->
-      <div class="section-intro text-center">
+      <div class="section-intro">
+        <span class="section-eyebrow">VERIFIED COMMERCIAL FLEET</span>
         <h2 class="section-title">
-          Strictly Commercial Yellow-Plate Vehicles.
+          Strictly Commercial <span class="title-accent">Yellow-Plate Vehicles.</span>
         </h2>
         <p class="section-subtitle">
           AdhocX enforces a 100% yellow-plate commercial fleet mandate. We never dispatch private white-plate cars or uninspected vehicles.
@@ -555,24 +612,29 @@ const jsonLd = [
         <div class="fleet-overview-copy">
           <div class="fleet-badge-row">
             <span class="badge-plate-large">100% COMMERCIAL MANDATE</span>
-            <span class="fleet-reg-note">RTO Commercial Permits Only</span>
+            <span class="fleet-reg-note">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>RTO Commercial Permits Only</span>
+            </span>
           </div>
           <h3 class="fleet-overview-title">Enterprise Commercial Cab Fleet in Hyderabad</h3>
           <p class="fleet-overview-desc">
-            Serving HITEC City, Gachibowli, Financial District, Kondapur, and Pocharam. Every car operates under valid commercial contracts with digital compliance records maintained in the AdhocX enterprise repository. Explore our <a href="/vendors" style="color: var(--color-primary-600); font-weight: 600;">vendor partner sourcing</a> or discover <a href="/drivers" style="color: var(--color-primary-600); font-weight: 600;">driver network opportunities</a>.
+            Serving HITEC City, Gachibowli, Financial District, Kondapur, and Pocharam. Every car operates under valid commercial contracts with digital compliance records maintained in the AdhocX enterprise repository. Explore our <a href="/vendors" class="fleet-inline-link">vendor partner sourcing</a> or discover <a href="/drivers" class="fleet-inline-link">driver network opportunities</a>.
           </p>
           <div class="fleet-quick-metrics">
             <div class="quick-metric-item">
-              <strong>80 km/h</strong>
-              <span>Calibrated Speed Governor</span>
+              <strong style="color: #5728B2;">80 km/h</strong>
+              <span>Speed Governor</span>
             </div>
             <div class="quick-metric-item">
-              <strong>AIS-140</strong>
+              <strong style="color: #0F172A;">AIS-140</strong>
               <span>Live GPS Telemetry</span>
             </div>
             <div class="quick-metric-item">
-              <strong>100% Digital</strong>
-              <span>Pre-Dispatch Compliance Audit</span>
+              <strong style="color: #16A34A;">100% Digital</strong>
+              <span>Pre-Dispatch Audit</span>
             </div>
           </div>
         </div>
@@ -803,74 +865,94 @@ const jsonLd = [
 
         <div class="compliance-cards-grid">
           <!-- Audit 1: Commercial Registration (RC) -->
-          <div class="audit-card">
-            <div class="audit-card-icon" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5728B2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                <line x1="7" y1="8" x2="17" y2="8"></line>
-                <line x1="7" y1="12" x2="13" y2="12"></line>
-                <line x1="7" y1="16" x2="11" y2="16"></line>
-              </svg>
+          <div class="audit-card audit-card-purple">
+            <div class="audit-card-head">
+              <div class="audit-card-icon icon-purple" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                  <line x1="7" y1="8" x2="17" y2="8"></line>
+                  <line x1="7" y1="12" x2="13" y2="12"></line>
+                  <line x1="7" y1="16" x2="11" y2="16"></line>
+                </svg>
+              </div>
+              <h4 class="audit-title">Commercial RC & Yellow Plate Verification</h4>
+              <span class="audit-index-pill tag-purple">Audit 01</span>
             </div>
-            <h4 class="audit-title">Commercial RC & Yellow Plate Verification</h4>
             <p class="audit-desc">
               Mandatory Form 23 commercial registration verification. Every vehicle in the AdhocX network possesses active taxi permits; white-plate private cars are strictly blocked by software.
             </p>
             <div class="audit-status-tag">
-              <span class="status-check-circle">&check;</span>
+              <span class="status-check-circle" aria-hidden="true">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
               <span>100% Yellow-Plate Enforced</span>
             </div>
           </div>
 
           <!-- Audit 2: Commercial Fitness Certificate & Speed Governors -->
-          <div class="audit-card">
-            <div class="audit-card-icon" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5728B2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"></circle>
-                <polyline points="12 6 12 12 14 14"></polyline>
-              </svg>
+          <div class="audit-card audit-card-blue">
+            <div class="audit-card-head">
+              <div class="audit-card-icon icon-blue" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 14 14"></polyline>
+                </svg>
+              </div>
+              <h4 class="audit-title">RTO Fitness & Calibrated Speed Governors</h4>
+              <span class="audit-index-pill tag-blue">Audit 02</span>
             </div>
-            <h4 class="audit-title">RTO Fitness & Calibrated Speed Governors</h4>
             <p class="audit-desc">
               Rigorous annual RTO fitness certificate tracking. Speed limiters are electronically calibrated to 80 km/h in strict compliance with Central Motor Vehicles Rules (CMVR).
             </p>
             <div class="audit-status-tag">
-              <span class="status-check-circle">&check;</span>
+              <span class="status-check-circle" aria-hidden="true">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
               <span>80 km/h Calibrated & Verified</span>
             </div>
           </div>
 
           <!-- Audit 3: Passenger Liability Insurance -->
-          <div class="audit-card">
-            <div class="audit-card-icon" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5728B2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              </svg>
+          <div class="audit-card audit-card-orange">
+            <div class="audit-card-head">
+              <div class="audit-card-icon icon-orange" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </div>
+              <h4 class="audit-title">Commercial Passenger Liability Insurance</h4>
+              <span class="audit-index-pill tag-orange">Audit 03</span>
             </div>
-            <h4 class="audit-title">Commercial Passenger Liability Insurance</h4>
             <p class="audit-desc">
               Comprehensive commercial insurance with active passenger liability coverage across every seat. Policy validity is continuously monitored with automated expiration dispatch cutoffs.
             </p>
             <div class="audit-status-tag">
-              <span class="status-check-circle">&check;</span>
+              <span class="status-check-circle" aria-hidden="true">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
               <span>Full Passenger Liability Active</span>
             </div>
           </div>
 
           <!-- Audit 4: Driver Police Verification & ID Badge -->
-          <div class="audit-card">
-            <div class="audit-card-icon" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5728B2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
-              </svg>
+          <div class="audit-card audit-card-green">
+            <div class="audit-card-head">
+              <div class="audit-card-icon icon-green" aria-hidden="true">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+              </div>
+              <h4 class="audit-title">Driver Police Verification & Badge Audits</h4>
+              <span class="audit-index-pill tag-green">Audit 04</span>
             </div>
-            <h4 class="audit-title">Driver Police Verification & Badge Audits</h4>
             <p class="audit-desc">
               Telangana Police verification certificate, commercial public service vehicle (PSV) driver badge, and multi-factor KYC checks before any driver receives corporate trip assignments.
             </p>
             <div class="audit-status-tag">
-              <span class="status-check-circle">&check;</span>
+              <span class="status-check-circle" aria-hidden="true">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
               <span>Police Verified & Badged</span>
             </div>
           </div>
@@ -921,18 +1003,33 @@ const jsonLd = [
   </section>
 
   <!-- Contextual Internal Navigation Strip -->
-  <section style="padding: var(--space-8) 0 var(--space-10); background: var(--color-surface); border-top: 1px solid var(--color-border);">
-    <div class="container text-center">
-      <p style="color: var(--color-text-secondary); margin-bottom: var(--space-4); font-size: 0.95rem; font-weight: 500;">
-        Explore complementary corporate mobility resources:
+  <section class="resources-strip">
+    <div class="container">
+      <p class="resources-strip-label">
+        Explore complementary corporate mobility resources
       </p>
-      <div style="display: flex; gap: var(--space-4); justify-content: center; flex-wrap: wrap;">
-        <a href="/ets" class="btn btn-secondary">Employee Transport Software (ETS) &rarr;</a>
-        <a href="/safety" class="btn btn-secondary">Safety & Escort Compliance &rarr;</a>
-        <a href="/pricing" class="btn btn-secondary">Corporate Pricing & Rate Cards &rarr;</a>
-        <a href="/industries" class="btn btn-secondary">Industries We Serve &rarr;</a>
-        <a href="/faq" class="btn btn-secondary">Corporate Commute FAQ &rarr;</a>
-      </div>
+      <nav class="resources-pill-row" aria-label="Complementary corporate mobility resources">
+        <a href="/ets" class="resource-nav-pill">
+          <span>Employee Transport Software (ETS)</span>
+          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a href="/safety" class="resource-nav-pill">
+          <span>Safety & Escort Compliance</span>
+          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a href="/pricing" class="resource-nav-pill">
+          <span>Corporate Pricing & Rate Cards</span>
+          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a href="/industries" class="resource-nav-pill">
+          <span>Industries We Serve</span>
+          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a href="/faq" class="resource-nav-pill">
+          <span>Corporate Commute FAQ</span>
+          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+      </nav>
     </div>
   </section>
 </BaseLayout>
@@ -1007,117 +1104,190 @@ const jsonLd = [
   /* 1. HERO SECTION */
   .services-hero {
     background: linear-gradient(180deg, #FAF5FF 0%, #FFFFFF 100%);
-    padding: clamp(2rem, 3.5vw, 3.25rem) 0 clamp(2.5rem, 4vw, 3.5rem);
-    border-bottom: 1px solid #E2E8F0;
+    padding: clamp(1.25rem, 2.2vw, 2rem) 0 clamp(1.25rem, 2.5vw, 2rem);
     position: relative;
     overflow: hidden;
   }
 
   .services-hero-container {
-    max-width: 1240px;
+    max-width: 1400px;
+    padding-left: clamp(1rem, 2.2vw, 2rem);
   }
 
   .services-hero-grid {
     display: grid;
-    grid-template-columns: 1.08fr 0.92fr;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
     gap: clamp(1.75rem, 3.2vw, 3rem);
-    align-items: center;
+    align-items: start;
+  }
+
+  .services-hero-content {
+    padding-top: clamp(1.1rem, 2.2vw, 2rem);
   }
 
   .services-hero-h1 {
-    font-size: clamp(1.75rem, 2.35vw, 2.35rem);
+    font-size: clamp(1.72rem, 2.7vw, 2.6rem);
     font-weight: 850;
-    line-height: 1.2;
-    letter-spacing: -0.025em;
+    line-height: 1.15;
+    letter-spacing: -0.028em;
     color: #0F172A;
-    margin-bottom: 0.875rem;
-    overflow-wrap: break-word;
-    word-break: break-word;
+    margin-bottom: 1rem;
+  }
+
+  .services-h1-line {
+    display: block;
+    white-space: nowrap;
   }
 
   .gradient-text {
-    background: linear-gradient(135deg, #5728B2 0%, #3B1780 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #5728B2;
   }
 
   .services-hero-desc {
-    font-size: 0.9375rem;
-    line-height: 1.6;
+    font-size: clamp(0.95rem, 1.15vw, 1.0625rem);
+    line-height: 1.65;
     color: #475569;
-    margin-bottom: 1.35rem;
-    max-width: 32rem;
+    margin-bottom: 1.5rem;
+    max-width: 34rem;
   }
 
   .services-hero-ctas {
     display: flex;
     gap: 0.75rem;
-    flex-wrap: wrap;
-    margin-bottom: 1.35rem;
+    flex-wrap: nowrap;
+    align-items: center;
+    margin-bottom: 1.2rem;
   }
 
   .btn-cta-primary {
-    background: linear-gradient(135deg, #5728B2 0%, #431E8E 100%);
-    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 50px;
+    background: #EA580C;
+    color: #FFFFFF;
     font-weight: 600;
-    font-size: 0.875rem;
-    padding: 0.65rem 1.35rem;
+    font-size: clamp(0.84rem, 1.05vw, 0.9375rem);
+    padding: 0.82rem 1.35rem;
     border-radius: 9999px;
-    box-shadow: 0 4px 14px rgba(87, 40, 178, 0.35);
-    transition: all 0.2s ease;
+    border: none;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 6px 14px -3px rgba(234, 88, 12, 0.34);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
-  .btn-cta-primary:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 22px rgba(87, 40, 178, 0.45);
-    color: #ffffff;
+  .btn-cta-primary .btn-arrow,
+  .btn-cta-secondary .btn-arrow {
+    display: inline-block;
+    transition: transform 0.2s ease;
   }
 
   .btn-cta-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 50px;
     background: #FFFFFF;
-    color: #1E293B;
+    color: #0F172A;
     border: 1.5px solid #CBD5E1;
     font-weight: 600;
-    font-size: 0.875rem;
-    padding: 0.65rem 1.35rem;
+    font-size: clamp(0.84rem, 1.05vw, 0.9375rem);
+    padding: 0.82rem 1.35rem;
     border-radius: 9999px;
-    transition: all 0.2s ease;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
-  .btn-cta-secondary:hover {
-    border-color: #5728B2;
-    color: #5728B2;
-    background: #FAF5FF;
+  @media (hover: hover) {
+    .btn-cta-primary:hover {
+      background: #F97316;
+      color: #FFFFFF;
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(249, 115, 22, 0.4);
+    }
+
+    .btn-cta-primary:hover .btn-arrow {
+      transform: translateX(3px);
+    }
+
+    .btn-cta-secondary:hover {
+      background: #FAF5FF;
+      color: #5728B2;
+      border-color: #5728B2;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(87, 40, 178, 0.14);
+    }
+
+    .btn-cta-secondary:hover .btn-arrow-down {
+      transform: translateY(2px);
+    }
+  }
+
+  .btn-cta-primary:active,
+  .btn-cta-secondary:active {
+    transform: scale(0.97);
   }
 
   .hero-micro-trust {
     display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    font-size: 0.78125rem;
-    font-weight: 600;
-    color: #64748B;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.95rem;
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: #334155;
     line-height: 1.4;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .hero-micro-trust::-webkit-scrollbar {
+    display: none;
+  }
+
+  .micro-trust-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .micro-trust-dot {
+    display: none;
   }
 
   .hero-micro-trust svg {
     flex-shrink: 0;
-    margin-top: 2px;
   }
 
   /* Hero Visual Card */
   .services-hero-visual {
     width: 100%;
-    max-width: 520px;
+    max-width: 540px;
     margin-left: auto;
   }
 
   .hero-image-card {
     position: relative;
-    border-radius: 1rem;
-    background: #ffffff;
-    border: 1px solid rgba(87, 40, 178, 0.15);
-    box-shadow: 0 16px 36px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.03);
+    border-radius: 1.25rem;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    box-shadow:
+      0 22px 48px -12px rgba(15, 23, 42, 0.12),
+      0 4px 16px rgba(87, 40, 178, 0.06);
     overflow: hidden;
   }
 
@@ -1126,6 +1296,7 @@ const jsonLd = [
     width: 100%;
     aspect-ratio: 16 / 9;
     overflow: hidden;
+    background: #F1F5F9;
   }
 
   .hero-main-photo {
@@ -1133,64 +1304,110 @@ const jsonLd = [
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .hero-image-card:hover .hero-main-photo {
-    transform: scale(1.025);
   }
 
   .hero-image-gradient-overlay {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(87, 40, 178, 0.04) 0%, rgba(38, 16, 83, 0.45) 100%);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0) 60%, rgba(15, 23, 42, 0.2) 100%);
+    pointer-events: none;
   }
 
   /* Transportation Tracking Dashboard HUD */
   .hero-tracking-hud {
-    background: linear-gradient(140deg, #5728B2 0%, #261053 100%);
-    color: #FFFFFF;
-    padding: 1.15rem 1.35rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.22);
-    border-bottom-left-radius: 1rem;
-    border-bottom-right-radius: 1rem;
-    box-shadow: 0 14px 32px -8px rgba(87, 40, 178, 0.38);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAF8FF 100%);
+    color: #0F172A;
+    padding: 1.15rem 1.25rem 1.25rem;
+    border-top: 1px solid #E2E8F0;
+    border-bottom-left-radius: 1.25rem;
+    border-bottom-right-radius: 1.25rem;
   }
 
   .hud-top-bar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 0.85rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-    padding-bottom: 0.65rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+    border-bottom: 1px solid #E2E8F0;
+    padding-bottom: 0.75rem;
   }
 
   .hud-status-indicator {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    font-size: 0.71875rem;
-    font-weight: 700;
+    gap: 8px;
+    font-size: 0.725rem;
+    font-weight: 800;
     letter-spacing: 0.05em;
-    color: #FFD494;
+    color: #C2410C;
+    background: #FFF7ED;
+    border: 1px solid #FED7AA;
+    padding: 4px 11px;
+    border-radius: 9999px;
   }
 
-  .hud-live-ping {
-    width: 7px;
-    height: 7px;
+  .hud-live-ping,
+  .hud-corridor-ping {
+    position: relative;
+    display: inline-block;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    background: #FF5F09;
-    box-shadow: 0 0 0 3px rgba(255, 95, 9, 0.35);
+    background: #EA580C;
+    flex-shrink: 0;
+    animation: hudCorePulse 1.8s ease-in-out infinite;
+  }
+
+  .hud-live-ping::after,
+  .hud-corridor-ping::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(234, 88, 12, 0.55);
+    animation: hudPingRing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+
+  .hud-corridor-ping {
+    background: #16A34A;
+  }
+
+  .hud-corridor-ping::after {
+    background: rgba(22, 163, 74, 0.55);
+  }
+
+  @keyframes hudPingRing {
+    0% {
+      transform: scale(1);
+      opacity: 0.85;
+    }
+    75%, 100% {
+      transform: scale(2.4);
+      opacity: 0;
+    }
+  }
+
+  @keyframes hudCorePulse {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.15);
+    }
   }
 
   .hud-corridor-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     font-size: 0.6875rem;
     font-weight: 700;
-    color: #FFFFFF;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    padding: 2.5px 10px;
+    color: #5728B2;
+    background: #F3E8FF;
+    border: 1px solid #DDD6FE;
+    padding: 4px 11px;
     border-radius: var(--radius-pill, 9999px);
     letter-spacing: 0.04em;
   }
@@ -1198,169 +1415,424 @@ const jsonLd = [
   .hud-details-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.75rem 1.25rem;
+    gap: 0.75rem;
   }
 
   .hud-stat-cell {
     display: flex;
     flex-direction: column;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 0.85rem;
+    padding: 0.72rem 0.88rem;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .hud-stat-cell:hover {
+    border-color: #DDD6FE;
+    box-shadow: 0 6px 14px -4px rgba(87, 40, 178, 0.12);
+    transform: translateY(-1px);
   }
 
   .hud-stat-label {
-    font-size: 0.65625rem;
+    font-size: 0.675rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #E9D8FD;
-    margin-bottom: 2px;
-    font-weight: 600;
+    color: #64748B;
+    margin-bottom: 3px;
+    font-weight: 700;
   }
 
   .hud-stat-value {
-    font-size: 0.90625rem;
-    font-weight: 700;
-    color: #FFFFFF;
-    line-height: 1.3;
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
   }
 
   .hud-stat-sub {
-    font-size: 0.71875rem;
-    color: rgba(255, 255, 255, 0.85);
-    margin-top: 2px;
+    font-size: 0.74rem;
+    color: #475569;
+    font-weight: 500;
+    margin-top: 4px;
     display: flex;
     align-items: center;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 4px 6px;
   }
 
   .badge-plate {
     background: #FEF08A;
-    color: #854D0E;
+    color: #713F12;
     font-weight: 800;
-    font-size: 0.65625rem;
-    padding: 1px 5px;
-    border-radius: 3px;
-    border: 1px solid #CA8A04;
+    font-size: 0.675rem;
+    padding: 1.5px 6px;
+    border-radius: 5px;
+    border: 1px solid #EAB308;
     letter-spacing: 0.04em;
   }
 
   .text-success-sm {
-    color: #6EE7B7 !important;
+    color: #15803D !important;
     font-weight: 600;
   }
 
   .text-purple-sm {
-    color: #FED7AA !important;
+    color: #5728B2 !important;
     font-weight: 600;
   }
 
   /* 2. TRUST INDICATORS BAR */
   .trust-indicators-bar {
-    background: #FFFFFF;
-    border-top: 1px solid #E2E8F0;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
     border-bottom: 1px solid #E2E8F0;
-    padding: 1.75rem 0;
+    padding: 1.5rem 0 2.25rem;
+  }
+
+  .trust-indicators-bar .container {
+    max-width: 1400px;
   }
 
   .trust-indicators-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1.5rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.35rem;
+    align-items: stretch;
   }
 
   .trust-card {
+    position: relative;
+    overflow: hidden;
     display: flex;
-    align-items: flex-start;
-    gap: 1rem;
-    padding: 0.5rem 0.75rem;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.15rem;
+    padding: 1.45rem 1.3rem 1.15rem;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    box-shadow:
+      0 8px 24px -6px rgba(15, 23, 42, 0.06),
+      0 2px 6px rgba(15, 23, 42, 0.02);
+    transition:
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease,
+      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .trust-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 100%);
+    transition: height 0.22s ease, filter 0.22s ease;
+  }
+
+  .trust-card-green::before {
+    background: linear-gradient(90deg, #16A34A 0%, #22C55E 100%);
+  }
+
+  .trust-card-orange::before {
+    background: linear-gradient(90deg, #EA580C 0%, #F97316 100%);
+  }
+
+  .trust-card-indigo::before {
+    background: linear-gradient(90deg, #4338CA 0%, #6366F1 100%);
+  }
+
+  .trust-card:hover {
+    transform: translateY(-5px);
+    border-color: #C4B5FD;
+    box-shadow:
+      0 18px 34px -10px rgba(87, 40, 178, 0.18),
+      0 4px 12px rgba(87, 40, 178, 0.06);
+  }
+
+  .trust-card-green:hover {
+    border-color: #86EFAC;
+    box-shadow:
+      0 18px 34px -10px rgba(22, 163, 74, 0.18),
+      0 4px 12px rgba(22, 163, 74, 0.06);
+  }
+
+  .trust-card-orange:hover {
+    border-color: #FDBA74;
+    box-shadow:
+      0 18px 34px -10px rgba(234, 88, 12, 0.18),
+      0 4px 12px rgba(234, 88, 12, 0.06);
+  }
+
+  .trust-card-indigo:hover {
+    border-color: #A5B4FC;
+    box-shadow:
+      0 18px 34px -10px rgba(67, 56, 202, 0.18),
+      0 4px 12px rgba(67, 56, 202, 0.06);
+  }
+
+  .trust-card:hover::before {
+    height: 4.5px;
+    filter: brightness(1.06);
+  }
+
+  .trust-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.95rem;
+  }
+
+  .trust-card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.72rem;
+    margin-bottom: 0;
   }
 
   .trust-icon-box {
     width: 44px;
     height: 44px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #F3E8FF;
+    border: 1px solid #E9D5FF;
     color: #5728B2;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  }
+
+  .trust-card:hover .trust-icon-box {
+    transform: scale(1.08) rotate(-3deg);
+    box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.12);
+  }
+
+  .trust-card-green .trust-icon-box {
+    background: #DCFCE7;
+    border-color: #BBF7D0;
+    color: #15803D;
+  }
+
+  .trust-card-orange .trust-icon-box {
+    background: #FFF7ED;
+    border-color: #FED7AA;
+    color: #EA580C;
+  }
+
+  .trust-card-indigo .trust-icon-box {
+    background: #EEF2FF;
+    border-color: #C7D2FE;
+    color: #4338CA;
+  }
+
+  .trust-badge {
+    align-self: flex-start;
+    flex-shrink: 0;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #5728B2;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.2rem 0.48rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  .trust-card-green .trust-badge {
+    color: #15803D;
+    background: #F0FDF4;
+    border-color: #BBF7D0;
+  }
+
+  .trust-card-orange .trust-badge {
+    color: #C2410C;
+    background: #FFF7ED;
+    border-color: #FED7AA;
+  }
+
+  .trust-card-indigo .trust-badge {
+    color: #3730A3;
+    background: #EEF2FF;
+    border-color: #C7D2FE;
+  }
+
+  .trust-content {
+    min-width: 0;
   }
 
   .trust-title {
-    font-size: 1.15rem;
+    flex: 1;
+    min-width: 0;
+    font-size: 1.04rem;
     font-weight: 800;
-    color: #5728B2;
-    margin-bottom: 4px;
-    line-height: 1.25;
+    color: #0F172A;
+    margin: 0;
+    line-height: 1.24;
+    letter-spacing: -0.015em;
   }
 
   .trust-desc {
-    font-size: 0.8125rem;
+    font-size: 0.85rem;
     font-weight: 500;
     color: #475569;
-    line-height: 1.45;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .trust-card-footer {
+    padding-top: 0.75rem;
+    border-top: 1px solid #F1F5F9;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #1E293B;
+  }
+
+  .trust-footer-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #5728B2;
+    flex-shrink: 0;
+    transition: box-shadow 0.25s ease, transform 0.25s ease;
+  }
+
+  .trust-card:hover .trust-footer-dot {
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px rgba(87, 40, 178, 0.16);
+  }
+
+  .trust-card-green:hover .trust-footer-dot {
+    box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18);
+  }
+
+  .trust-card-orange:hover .trust-footer-dot {
+    box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.18);
+  }
+
+  .trust-card-indigo:hover .trust-footer-dot {
+    box-shadow: 0 0 0 4px rgba(67, 56, 202, 0.18);
+  }
+
+  .trust-card-green .trust-footer-dot {
+    background: #16A34A;
+  }
+
+  .trust-card-orange .trust-footer-dot {
+    background: #EA580C;
+  }
+
+  .trust-card-indigo .trust-footer-dot {
+    background: #4338CA;
   }
 
   /* 3. CORE MOBILITY SERVICES */
   .core-services-section {
     background: #F8FAFC;
+    padding: clamp(2.75rem, 4.8vw, 4.25rem) 0;
   }
 
   .section-intro {
-    max-width: 100%;
-    margin: 0 auto clamp(2.5rem, 5vw, 4rem);
+    text-align: center;
+    max-width: 48rem;
+    margin: 0 auto clamp(1.85rem, 3.5vw, 2.75rem);
+  }
+
+  .section-eyebrow {
+    display: inline-block;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #5728B2;
+    margin-bottom: 0.65rem;
   }
 
   .section-title {
-    font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+    font-size: clamp(1.85rem, 3.1vw, 2.65rem);
     font-weight: 850;
     color: #0F172A;
-    letter-spacing: -0.025em;
-    line-height: 1.22;
-    margin-bottom: 1rem;
+    letter-spacing: -0.028em;
+    line-height: 1.18;
+    margin-bottom: 0.9rem;
+    text-wrap: balance;
   }
 
-  @media (min-width: 992px) {
-    .section-title {
-      white-space: nowrap;
-    }
+  .title-accent {
+    color: #5728B2;
   }
 
   .section-subtitle {
-    font-size: clamp(0.975rem, 1.2vw, 1.125rem);
+    font-size: clamp(0.975rem, 1.2vw, 1.075rem);
     color: #475569;
-    line-height: 1.6;
-    max-width: 52rem;
-    margin-left: auto;
-    margin-right: auto;
+    line-height: 1.65;
+    max-width: 42rem;
+    margin: 0 auto;
+    text-align: center;
   }
 
   .services-stack {
     display: flex;
     flex-direction: column;
-    gap: clamp(2.5rem, 5vw, 4.5rem);
+    gap: clamp(1.5rem, 3vw, 2.35rem);
   }
 
   .service-item-row {
+    position: relative;
+    overflow: hidden;
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 20px;
-    padding: clamp(1.75rem, 3.5vw, 3rem);
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+    border-radius: 22px;
+    padding: clamp(1.65rem, 3vw, 2.5rem);
+    box-shadow:
+      0 12px 32px -10px rgba(15, 23, 42, 0.08),
+      0 2px 6px rgba(15, 23, 42, 0.03);
     display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: clamp(2rem, 4vw, 3.5rem);
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: clamp(1.75rem, 3.5vw, 3rem);
     align-items: center;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease;
+  }
+
+  .service-item-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 100%);
+  }
+
+  .service-item-green::before {
+    background: linear-gradient(90deg, #16A34A 0%, #22C55E 100%);
+  }
+
+  .service-item-orange::before {
+    background: linear-gradient(90deg, #EA580C 0%, #F97316 100%);
   }
 
   .service-item-row:hover {
     transform: translateY(-3px);
-    box-shadow: 0 12px 30px rgba(87, 40, 178, 0.08);
+    border-color: #DDD6FE;
+    box-shadow:
+      0 20px 44px -12px rgba(87, 40, 178, 0.14),
+      0 4px 12px rgba(15, 23, 42, 0.04);
   }
 
   .service-item-reversed {
-    grid-template-columns: 1fr 1.1fr;
-    border: 1.5px solid rgba(87, 40, 178, 0.35);
+    grid-template-columns: 0.92fr 1.08fr;
   }
 
   .service-item-reversed .service-content-col {
@@ -1374,69 +1846,107 @@ const jsonLd = [
   .service-badge-row {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 10px;
-    margin-bottom: 1rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .service-pill-badge {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #5728B2;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.28rem 0.75rem;
+    border-radius: 9999px;
+  }
+
+  .service-pill-green {
+    color: #15803D;
+    background: #DCFCE7;
+    border-color: #BBF7D0;
+  }
+
+  .service-pill-orange {
+    color: #C2410C;
+    background: #FFF7ED;
+    border-color: #FED7AA;
   }
 
   .badge-text-sub {
-    font-size: 0.75rem;
+    font-size: 0.725rem;
     font-weight: 700;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     color: #64748B;
+    text-transform: uppercase;
   }
 
   .badge-alert-pill {
-    background: #5728B2;
-    color: #FFFFFF;
+    background: #F0FDF4;
+    color: #15803D;
+    border: 1px solid #BBF7D0;
     font-size: 0.6875rem;
     font-weight: 800;
-    padding: 3px 10px;
+    padding: 0.24rem 0.7rem;
     border-radius: 9999px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
 
   .service-h3 {
-    font-size: clamp(1.4rem, 2.2vw, 1.85rem);
+    font-size: clamp(1.38rem, 2.15vw, 1.8rem);
     font-weight: 800;
     color: #0F172A;
-    line-height: 1.25;
-    margin-bottom: 1rem;
+    line-height: 1.24;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.8rem;
   }
 
   .service-paragraph {
     font-size: 0.95rem;
     line-height: 1.65;
     color: #475569;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
   }
 
   .service-features-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 0.75rem;
     border-top: 1px solid #F1F5F9;
-    padding-top: 1.25rem;
-    margin-bottom: 2rem;
+    padding-top: 1.15rem;
+    margin-bottom: 1.65rem;
   }
 
   .service-feature-item {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
+    gap: 0.75rem;
   }
 
   .feature-check {
     width: 24px;
     height: 24px;
-    border-radius: 6px;
-    background: #ECE6FE;
+    border-radius: 9999px;
+    background: #F3E8FF;
     color: #5728B2;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    margin-top: 2px;
+    margin-top: 1px;
+  }
+
+  .service-item-green .feature-check {
+    background: #DCFCE7;
+    color: #15803D;
+  }
+
+  .service-item-orange .feature-check {
+    background: #FFF7ED;
+    color: #EA580C;
   }
 
   .feature-text {
@@ -1446,11 +1956,87 @@ const jsonLd = [
     line-height: 1.5;
   }
 
+  .service-action-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .service-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 46px;
+    padding: 0.74rem 1.45rem;
+    border-radius: 9999px;
+    background: #EA580C;
+    color: #FFFFFF;
+    font-size: 0.8875rem;
+    font-weight: 600;
+    text-decoration: none;
+    border: none;
+    box-shadow: 0 6px 14px -3px rgba(234, 88, 12, 0.34);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .service-btn-primary .btn-arrow {
+    display: inline-block;
+    transition: transform 0.2s ease;
+  }
+
+  .service-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0.74rem 1.35rem;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 1.5px solid #CBD5E1;
+    font-size: 0.8875rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) {
+    .service-btn-primary:hover {
+      background: #F97316;
+      color: #FFFFFF;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(249, 115, 22, 0.38);
+    }
+
+    .service-btn-primary:hover .btn-arrow {
+      transform: translateX(3px);
+    }
+
+    .service-btn-secondary:hover {
+      background: #FAF5FF;
+      color: #5728B2;
+      border-color: #5728B2;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(87, 40, 178, 0.12);
+    }
+  }
+
+  .service-btn-primary:active,
+  .service-btn-secondary:active {
+    transform: scale(0.97);
+  }
+
   .service-image-card {
     position: relative;
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+    border: 1px solid #E2E8F0;
+    box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.12);
     aspect-ratio: 16 / 10;
     background: #E2E8F0;
   }
@@ -1460,11 +2046,6 @@ const jsonLd = [
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 0.5s ease;
-  }
-
-  .service-image-card:hover .service-img {
-    transform: scale(1.03);
   }
 
   .service-image-overlay-pill {
@@ -1492,25 +2073,42 @@ const jsonLd = [
   /* 4. VERIFIED COMMERCIAL FLEET */
   .fleet-section {
     background: #FFFFFF;
+    padding: clamp(2.75rem, 4.8vw, 4.25rem) 0;
   }
 
   .fleet-overview-card {
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-radius: 20px;
+    position: relative;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAF8FF 100%);
+    border: 1.5px solid #E2E8F0;
+    border-radius: 22px;
+    padding: clamp(1.25rem, 2.5vw, 1.85rem);
     overflow: hidden;
     display: grid;
-    grid-template-columns: 1.1fr 1fr;
-    gap: 2rem;
-    margin-bottom: 3.5rem;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.04);
+    grid-template-columns: 1.04fr 0.96fr;
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+    align-items: center;
+    margin-bottom: 3rem;
+    box-shadow:
+      0 16px 36px -12px rgba(15, 23, 42, 0.08),
+      0 2px 6px rgba(15, 23, 42, 0.03);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .fleet-overview-card:hover {
+    border-color: #C4B5FD;
+    box-shadow:
+      0 22px 44px -14px rgba(87, 40, 178, 0.12),
+      0 4px 12px rgba(15, 23, 42, 0.04);
   }
 
   .fleet-overview-img-wrap {
     width: 100%;
-    height: 100%;
-    min-height: 320px;
-    background: #E2E8F0;
+    aspect-ratio: 16 / 10;
+    background: #F1F5F9;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.12);
   }
 
   .fleet-overview-img {
@@ -1521,103 +2119,166 @@ const jsonLd = [
   }
 
   .fleet-overview-copy {
-    padding: clamp(2rem, 3.5vw, 3rem) clamp(1.5rem, 3vw, 2.5rem);
+    min-width: 0;
+    padding: 0.25rem 0.25rem 0.25rem 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
   }
 
   .badge-plate-large {
-    background: #FEF08A;
+    background: #FEF9C3;
     color: #854D0E;
-    font-weight: 850;
-    font-size: 0.8125rem;
-    padding: 3px 10px;
-    border-radius: 4px;
-    border: 1.5px solid #CA8A04;
+    font-weight: 800;
+    font-size: 0.72rem;
+    padding: 0.28rem 0.75rem;
+    border-radius: 9999px;
+    border: 1px solid #EAB308;
     letter-spacing: 0.05em;
+    white-space: nowrap;
   }
 
   .fleet-badge-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
     margin-bottom: 1rem;
   }
 
   .fleet-reg-note {
-    font-size: 0.8125rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
     font-weight: 600;
-    color: #64748B;
+    color: #15803D;
+    background: #F0FDF4;
+    border: 1px solid #DCFCE7;
+    padding: 0.26rem 0.7rem;
+    border-radius: 9999px;
+    white-space: nowrap;
   }
 
   .fleet-overview-title {
-    font-size: clamp(1.35rem, 2vw, 1.75rem);
+    font-size: clamp(1.38rem, 2.1vw, 1.8rem);
     font-weight: 800;
     color: #0F172A;
     margin-bottom: 0.75rem;
-    line-height: 1.25;
+    line-height: 1.24;
+    letter-spacing: -0.02em;
   }
 
   .fleet-overview-desc {
     font-size: 0.9375rem;
-    line-height: 1.6;
+    line-height: 1.65;
     color: #475569;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.4rem;
+  }
+
+  .fleet-inline-link {
+    color: #5728B2;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    text-decoration-color: rgba(87, 40, 178, 0.35);
+    transition: text-decoration-color 0.15s ease, color 0.15s ease;
+  }
+
+  .fleet-inline-link:hover {
+    color: #431E8E;
+    text-decoration-color: #431E8E;
   }
 
   .fleet-quick-metrics {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    width: 100%;
+    min-width: 0;
     border-top: 1px solid #E2E8F0;
-    padding-top: 1.25rem;
+    padding-top: 1.2rem;
+  }
+
+  .quick-metric-item {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 0.72rem 0.8rem;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
   }
 
   .quick-metric-item strong {
     display: block;
-    font-size: 1.15rem;
+    font-size: 1.08rem;
     font-weight: 800;
-    color: #5728B2;
+    line-height: 1.25;
+    margin-bottom: 2px;
+    letter-spacing: -0.015em;
   }
 
   .quick-metric-item span {
-    font-size: 0.75rem;
-    color: #64748B;
-    font-weight: 500;
+    display: block;
+    font-size: 0.73rem;
+    color: #475569;
+    font-weight: 600;
     line-height: 1.35;
   }
 
   /* Fleet Category Blocks */
   .fleet-category-block {
-    margin-bottom: clamp(3rem, 5vw, 4.5rem);
+    margin-bottom: clamp(2.5rem, 4.5vw, 3.75rem);
   }
 
   .fleet-cat-header {
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
-    margin-bottom: 2rem;
-    border-bottom: 2px solid #F1F5F9;
-    padding-bottom: 1.25rem;
+    align-items: center;
+    margin-bottom: 1.75rem;
+    border-bottom: 1px solid #E2E8F0;
+    padding-bottom: 1.15rem;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: 1rem 1.5rem;
+  }
+
+  .fleet-cat-header .badge {
+    padding: 0.42rem 0.95rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border-radius: 9999px;
+    background: #FAF5FF;
+    color: #5728B2;
+    border: 1px solid #E9D5FF;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .fleet-cat-header .badge.badge-success-outline {
+    background: #F0FDF4;
+    color: #15803D;
+    border-color: #BBF7D0;
   }
 
   .cat-pill {
+    display: inline-block;
     font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     color: #5728B2;
+    background: #F3E8FF;
+    border: 1px solid #E9D5FF;
+    padding: 0.24rem 0.7rem;
+    border-radius: 9999px;
     text-transform: uppercase;
-    margin-bottom: 4px;
+    margin-bottom: 0.55rem;
   }
 
   .fleet-cat-h3 {
     font-size: clamp(1.35rem, 2.2vw, 1.75rem);
     font-weight: 800;
     color: #0F172A;
-    margin-bottom: 6px;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.4rem;
   }
 
   .fleet-cat-desc {
@@ -1625,38 +2286,52 @@ const jsonLd = [
     color: #475569;
     max-width: 650px;
     line-height: 1.55;
+    margin: 0;
   }
 
   /* Vehicle Cards Grid */
   .vehicle-cards-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.75rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    align-items: stretch;
   }
 
   .vehicle-grid-4 {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25rem;
   }
 
   .vehicle-card {
+    min-width: 0;
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 16px;
+    border-radius: 20px;
     overflow: hidden;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    box-shadow:
+      0 8px 24px -6px rgba(15, 23, 42, 0.06),
+      0 2px 6px rgba(15, 23, 42, 0.02);
     display: flex;
     flex-direction: column;
-    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    transition:
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.22s ease;
   }
 
   .vehicle-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(87, 40, 178, 0.1);
-    border-color: #C084FC;
+    box-shadow:
+      0 18px 36px -10px rgba(87, 40, 178, 0.14),
+      0 4px 12px rgba(15, 23, 42, 0.04);
+    border-color: #DDD6FE;
   }
 
   .vehicle-card-featured {
-    border: 2px solid #5728B2;
+    border: 1.5px solid #C4B5FD;
+    box-shadow:
+      0 12px 28px -8px rgba(87, 40, 178, 0.12),
+      0 2px 6px rgba(15, 23, 42, 0.03);
     position: relative;
   }
 
@@ -1665,6 +2340,7 @@ const jsonLd = [
     width: 100%;
     aspect-ratio: 16 / 10;
     background: #F1F5F9;
+    border-bottom: 1px solid #E2E8F0;
     overflow: hidden;
   }
 
@@ -1673,33 +2349,36 @@ const jsonLd = [
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 0.4s ease;
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .vehicle-card:hover .vehicle-img {
-    transform: scale(1.04);
+    transform: scale(1.025);
   }
 
   .vehicle-tag {
     position: absolute;
     top: 12px;
     left: 12px;
-    background: rgba(15, 23, 42, 0.85);
-    backdrop-filter: blur(4px);
+    background: rgba(15, 23, 42, 0.76);
+    backdrop-filter: blur(8px);
     color: #FFFFFF;
-    font-size: 0.6875rem;
+    font-size: 0.7rem;
     font-weight: 700;
-    padding: 3px 8px;
-    border-radius: 4px;
+    padding: 0.26rem 0.72rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
     letter-spacing: 0.03em;
   }
 
   .tag-featured {
-    background: #5728B2;
+    background: linear-gradient(135deg, #5728B2 0%, #7C3AED 100%);
+    border-color: rgba(255, 255, 255, 0.28);
   }
 
   .vehicle-card-body {
-    padding: 1.25rem 1.25rem 1.5rem;
+    min-width: 0;
+    padding: 1.2rem 1.3rem 1.35rem;
     display: flex;
     flex-direction: column;
     flex-grow: 1;
@@ -1709,84 +2388,196 @@ const jsonLd = [
     font-size: 1.15rem;
     font-weight: 800;
     color: #0F172A;
-    margin-bottom: 0.75rem;
+    letter-spacing: -0.015em;
+    margin: 0 0 0.7rem 0;
   }
 
   .vehicle-specs {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 0.875rem;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    margin-bottom: 0.95rem;
+    padding-bottom: 0.15rem;
+  }
+
+  .vehicle-specs::-webkit-scrollbar {
+    display: none;
   }
 
   .spec-chip {
-    font-size: 0.6875rem;
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 0.72rem;
     font-weight: 600;
     background: #F8FAFC;
     color: #334155;
-    padding: 2px 8px;
-    border-radius: 4px;
+    padding: 0.28rem 0.75rem;
+    border-radius: 9999px;
     border: 1px solid #E2E8F0;
+    line-height: 1.35;
+  }
+
+  .spec-chip:first-child {
+    background: #FAF5FF;
+    color: #5728B2;
+    border-color: #E9D5FF;
+    font-weight: 700;
   }
 
   .vehicle-note {
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    color: #64748B;
-    margin-top: auto;
+    font-size: 0.825rem;
+    line-height: 1.55;
+    color: #475569;
+    margin: auto 0 0 0;
     border-top: 1px solid #F1F5F9;
-    padding-top: 0.75rem;
+    padding-top: 0.85rem;
   }
 
   /* Compliance & Document Audits Grid */
   .compliance-cards-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1.5rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.35rem;
   }
 
   .audit-card {
-    background: #FAF5FF;
-    border: 1px solid rgba(87, 40, 178, 0.18);
-    border-radius: 16px;
-    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 20px;
+    padding: 1.55rem 1.35rem 1.35rem;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02);
-    transition: transform 0.2s ease, border-color 0.2s ease;
+    box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.08);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  .audit-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: #5728B2;
+  }
+
+  .audit-card-blue::before {
+    background: #2563EB;
+  }
+
+  .audit-card-orange::before {
+    background: #EA580C;
+  }
+
+  .audit-card-green::before {
+    background: #16A34A;
   }
 
   .audit-card:hover {
-    transform: translateY(-3px);
-    border-color: #5728B2;
+    transform: translateY(-4px);
+    border-color: #C4B5FD;
+    box-shadow: 0 18px 34px -12px rgba(87, 40, 178, 0.15);
+  }
+
+  .audit-card-head {
+    display: flex;
+    align-items: center;
+    gap: 0.72rem;
+    margin-bottom: 0.85rem;
   }
 
   .audit-card-icon {
-    width: 48px;
-    height: 48px;
+    width: 42px;
+    height: 42px;
     border-radius: 12px;
-    background: #FFFFFF;
-    border: 1px solid rgba(87, 40, 178, 0.2);
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 1.25rem;
-    box-shadow: 0 2px 6px rgba(87, 40, 178, 0.08);
+    flex-shrink: 0;
+  }
+
+  .audit-card-icon.icon-purple {
+    background: #EDE9FE;
+    color: #5728B2;
+  }
+
+  .audit-card-icon.icon-blue {
+    background: #DBEAFE;
+    color: #1D4ED8;
+  }
+
+  .audit-card-icon.icon-orange {
+    background: #FFEDD5;
+    color: #C2410C;
+  }
+
+  .audit-card-icon.icon-green {
+    background: #DCFCE7;
+    color: #15803D;
+  }
+
+  .audit-index-pill {
+    align-self: flex-start;
+    flex-shrink: 0;
+    font-size: 0.62rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.2rem 0.5rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  .audit-index-pill.tag-purple {
+    color: #5728B2;
+    background: #F3E8FF;
+  }
+
+  .audit-index-pill.tag-blue {
+    color: #1D4ED8;
+    background: #DBEAFE;
+  }
+
+  .audit-index-pill.tag-orange {
+    color: #C2410C;
+    background: #FFEDD5;
+  }
+
+  .audit-index-pill.tag-green {
+    color: #15803D;
+    background: #DCFCE7;
   }
 
   .audit-title {
-    font-size: 1rem;
+    flex: 1;
+    min-width: 0;
+    font-size: 0.98rem;
     font-weight: 800;
-    color: #1E293B;
-    margin-bottom: 0.5rem;
-    line-height: 1.35;
+    color: #0F172A;
+    margin: 0;
+    line-height: 1.28;
   }
 
   .audit-desc {
-    font-size: 0.8125rem;
+    font-size: 0.84rem;
     color: #475569;
-    line-height: 1.55;
-    margin-bottom: 1.25rem;
+    line-height: 1.56;
+    margin: 0 0 1.15rem;
     flex-grow: 1;
   }
 
@@ -1794,24 +2585,24 @@ const jsonLd = [
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.75rem;
+    margin-top: auto;
+    font-size: 0.74rem;
     font-weight: 700;
-    color: #16A34A;
-    border-top: 1px solid rgba(87, 40, 178, 0.1);
+    color: #15803D;
+    border-top: 1px solid #F1F5F9;
     padding-top: 0.75rem;
   }
 
   .status-check-circle {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
     border-radius: 50%;
     background: #DCFCE7;
-    color: #16A34A;
-    display: flex;
+    color: #15803D;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.6875rem;
-    font-weight: 800;
+    flex-shrink: 0;
   }
 
   .badge-success-outline {
@@ -1906,56 +2697,113 @@ const jsonLd = [
   /* Tablet (<= 1024px) */
   @media (max-width: 1024px) {
     .services-hero-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 2.5rem;
     }
 
     .services-hero-content {
-      max-width: 720px;
+      max-width: min(720px, 100%);
+      width: 100%;
+      min-width: 0;
+    }
+
+    .services-hero-visual {
+      min-width: 0;
+      max-width: min(540px, 100%);
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .services-hero-h1 {
+      font-size: clamp(1.7rem, 4.1vw, 2.55rem);
     }
 
     .trust-indicators-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1.25rem;
     }
 
     .fleet-overview-card {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 1.25rem;
+      gap: 1.25rem;
+    }
+
+    .fleet-overview-img-wrap {
+      border-radius: 14px;
+    }
+
+    .fleet-overview-copy {
+      padding: 0;
+      min-width: 0;
     }
 
     .vehicle-cards-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .vehicle-grid-4 {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .compliance-cards-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .proposal-layout-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 2.5rem;
     }
 
-    .proposal-intro-col {
+    .proposal-intro-col,
+    .proposal-form-col {
       padding-right: 0;
+      min-width: 0;
     }
   }
 
   /* Mobile (<= 768px) */
   @media (max-width: 768px) {
     .services-hero {
-      padding: 2.5rem 0 2rem;
+      padding: 1.65rem 0 1.75rem;
+    }
+
+    .services-hero-grid {
+      gap: 1.5rem;
+    }
+
+    .services-hero-content {
+      padding-top: 0;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .services-hero-h1 {
+      font-size: clamp(1.06rem, 4.85vw, 1.85rem);
+    }
+
+    .hero-micro-trust {
+      width: 100%;
+      max-width: 100%;
+      font-size: 0.76rem;
+      gap: 0.65rem;
+      padding-bottom: 0.25rem;
+    }
+
+    .trust-indicators-bar {
+      padding: 1.25rem 0;
     }
 
     .service-item-row,
     .service-item-reversed {
-      grid-template-columns: 1fr;
-      padding: 1.5rem;
-      gap: 1.75rem;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 1.35rem 1.15rem;
+      gap: 1.35rem;
+    }
+
+    .service-content-col,
+    .service-visual-col {
+      min-width: 0;
     }
 
     .service-item-reversed .service-content-col {
@@ -1966,40 +2814,209 @@ const jsonLd = [
       order: 2;
     }
 
+    .service-action-wrap {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .service-btn-primary,
+    .service-btn-secondary {
+      width: 100%;
+    }
+
     .trust-indicators-grid {
-      grid-template-columns: repeat(2, 1fr) !important;
-      gap: 0.75rem !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 0.85rem !important;
     }
 
     .trust-card {
-      padding: 0.85rem 0.75rem !important;
-      border: 1px solid #E2E8F0 !important;
-      border-radius: 12px !important;
-      background: #FFFFFF !important;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+      gap: 0.85rem !important;
+      padding: 1.05rem 0.9rem 0.9rem !important;
+      border-radius: 15px !important;
+      transition: none !important;
+    }
+
+    .trust-card::before,
+    .trust-icon-box,
+    .trust-footer-dot {
+      transition: none !important;
+    }
+
+    .trust-card:hover,
+    .trust-card-green:hover,
+    .trust-card-orange:hover,
+    .trust-card-indigo:hover {
+      transform: none !important;
+      border-color: #E2E8F0 !important;
+      box-shadow:
+        0 8px 24px -6px rgba(15, 23, 42, 0.06),
+        0 2px 6px rgba(15, 23, 42, 0.02) !important;
+    }
+
+    .trust-card:hover::before {
+      height: 3.5px !important;
+      filter: none !important;
+    }
+
+    .trust-card:hover .trust-icon-box {
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .trust-card:hover .trust-footer-dot {
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    .trust-card-body {
+      gap: 0.5rem;
+    }
+
+    .trust-card-top {
+      flex-wrap: wrap;
+      gap: 0.55rem;
+    }
+
+    .trust-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+    }
+
+    .trust-badge {
+      font-size: 0.58rem;
+      padding: 0.18rem 0.44rem;
     }
 
     .trust-title {
-      font-size: 0.875rem !important;
-      font-weight: 700 !important;
-      margin-bottom: 0.25rem !important;
+      flex: 1;
+      min-width: 110px;
+      font-size: 0.9rem !important;
+      font-weight: 800 !important;
+      color: #0F172A !important;
+      line-height: 1.24 !important;
+      margin: 0 !important;
     }
 
     .trust-desc {
-      font-size: 0.75rem !important;
-      line-height: 1.35 !important;
-      color: #64748B !important;
+      font-size: 0.775rem !important;
+      line-height: 1.42 !important;
+      color: #475569 !important;
+    }
+
+    .trust-card-footer {
+      padding-top: 0.6rem;
+      font-size: 0.72rem;
+    }
+
+    .fleet-cat-header {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.85rem;
     }
 
     .vehicle-cards-grid,
-    .vehicle-grid-4,
+    .vehicle-grid-4 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .compliance-cards-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.72rem;
+    }
+
+    .audit-card {
+      min-width: 0;
+      padding: 0.95rem 0.78rem 0.85rem;
+      border-radius: 15px;
+      transition: none !important;
+    }
+
+    .audit-card:hover {
+      transform: none !important;
+      border-color: #E2E8F0 !important;
+      box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.08) !important;
+    }
+
+    .audit-card-head {
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 0.48rem;
+      row-gap: 0.38rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .audit-card-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      margin-bottom: 0;
+    }
+
+    .audit-card-icon svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .audit-index-pill {
+      margin-left: calc(34px + 0.48rem);
+      font-size: 0.56rem;
+      padding: 0.16rem 0.44rem;
+    }
+
+    .audit-title {
+      flex: 1 1 calc(100% - 44px);
+      min-width: 0;
+      font-size: 0.8rem;
+      line-height: 1.24;
+      margin: 0;
+    }
+
+    .audit-desc {
+      font-size: 0.72rem;
+      line-height: 1.44;
+      margin-bottom: 0.75rem;
+    }
+
+    .audit-status-tag {
+      font-size: 0.66rem;
+      line-height: 1.25;
+      gap: 5px;
+      padding-top: 0.55rem;
+    }
+
+    .status-check-circle {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
     }
 
     .fleet-quick-metrics {
-      grid-template-columns: 1fr;
-      gap: 0.75rem;
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 0.65rem;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      padding-bottom: 0.25rem;
+    }
+
+    .fleet-quick-metrics::-webkit-scrollbar {
+      display: none;
+    }
+
+    .quick-metric-item {
+      flex: 0 0 auto;
+      min-width: 148px;
+      padding: 0.68rem 0.9rem;
+      text-align: center;
+      white-space: nowrap;
     }
 
     .hud-details-grid {
@@ -2007,6 +3024,14 @@ const jsonLd = [
       gap: 0.65rem !important;
     }
 
+    .services-hero-ctas {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+  }
+
+  @media (max-width: 560px) {
     .services-hero-ctas {
       flex-direction: column !important;
       width: 100% !important;
@@ -2018,6 +3043,11 @@ const jsonLd = [
     .btn-cta-secondary,
     .services-hero-ctas .btn {
       width: 100% !important;
+      max-width: 100% !important;
+      white-space: normal !important;
+      padding: 0.82rem 1rem !important;
+      font-size: clamp(0.84rem, 3.6vw, 0.94rem) !important;
+      box-sizing: border-box !important;
       text-align: center !important;
       justify-content: center !important;
       min-height: 48px !important;
@@ -2026,10 +3056,6 @@ const jsonLd = [
 
   /* Mobile Small (<= 375px) */
   @media (max-width: 375px) {
-    .services-hero-h1 {
-      font-size: 1.95rem;
-    }
-
     .service-h3 {
       font-size: 1.3rem;
     }
@@ -2040,15 +3066,101 @@ const jsonLd = [
     }
   }
 
-  /* Reduced Motion Accessibility */
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
+  /* Contextual Internal Navigation Strip */
+  .resources-strip {
+    padding: clamp(2.1rem, 4vw, 3rem) 0;
+    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
+    border-top: 1px solid #E2E8F0;
+  }
+
+  .resources-strip-label {
+    text-align: center;
+    color: #475569;
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0 auto 1.15rem;
+  }
+
+  .resources-pill-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .resource-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.56rem 1.05rem;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    color: #0F172A;
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      background-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .resource-pill-arrow {
+    color: #5728B2;
+    font-weight: 700;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .resource-nav-pill:hover {
+    transform: translateY(-2px);
+    background: #FAF5FF;
+    border-color: #C4B5FD;
+    color: #5728B2;
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.18);
+  }
+
+  .resource-nav-pill:hover .resource-pill-arrow {
+    transform: translateX(3px);
+  }
+
+  @media (max-width: 768px) {
+    .resources-pill-row {
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      gap: 0.5rem;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      padding: 0.15rem 0 0.25rem;
+    }
+
+    .resources-pill-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .resource-nav-pill {
+      flex: 0 0 auto;
+      padding: 0.52rem 0.92rem;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      text-align: center;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .services-h1-line {
+      white-space: normal;
+      text-wrap: balance;
     }
   }
 </style>

@@ -23,77 +23,346 @@ const jsonLd = {
 >
   <section class="legal-page-section">
     <div class="legal-page-container">
-      <div class="legal-header">
-        <h1 class="legal-title">Privacy Policy</h1>
-        <p class="legal-meta">Effective Date: January 1, 2026 &bull; Last Updated: September 1, 2026</p>
-      </div>
-
-      <div class="legal-content-card">
-        <h2 id="introduction">1. Introduction</h2>
-        <p>
-          Estemporaneo Technologies Private Limited ("AdhocX", "we", "our", or "us") operates the B2B commercial transport marketplace platform connecting corporate enterprise clients ("Vendors" or "Clients") with verified commercial transport service providers and chauffeurs ("Drivers"). This Privacy Policy explains how we collect, use, process, and protect your information across our web applications, APIs, and mobile apps.
+      <header class="priv-hero-header">
+        <span class="priv-hero-pill">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span>Data Protection &amp; DPDP Compliance</span>
+        </span>
+        <h1 class="priv-hero-title">
+          Privacy <span class="priv-hero-accent">Policy</span>
+        </h1>
+        <p class="priv-hero-subtitle">
+          How Estemporaneo Technologies Private Limited (<strong class="priv-brand">Adhoc<span class="priv-brand-x">X</span></strong>) collects, secures, and governs operational telemetry, corporate accounts, and driver KYC data.
         </p>
 
-        <h2 id="information-collected">2. Information We Collect</h2>
-        <p>
-          Depending on your relationship with AdhocX (Corporate Client, Passenger, or Driver), we collect:
-        </p>
-        <ul>
-          <li><strong>Corporate Account Data:</strong> Company name, GSTIN, registered address, billing contacts, designated travel managers, and authorized bookers.</li>
-          <li><strong>Driver KYC Data:</strong> Commercial Driving License, Yellow Board Registration Certificate (RC), commercial vehicle insurance, vehicle fitness certificate, Aadhaar number, PAN, and bank account / UPI details for payouts.</li>
-          <li><strong>Location & Telemetry Data:</strong> Precise GPS location of drivers during active duties, route telemetry, trip start/end timestamps, and boarding OTP verifications.</li>
-          <li><strong>Communication Data:</strong> In-app messaging, automated trip dispatch SMS, emergency helpline logs, and customer support audio recordings.</li>
-        </ul>
+        <div class="priv-meta-pills" aria-label="Policy effective dates and security standards">
+          <span class="priv-meta-pill">Effective: Jan 1, 2026</span>
+          <span class="priv-meta-pill">Last Updated: Sep 1, 2026</span>
+          <span class="priv-meta-pill priv-meta-pill--sec">TLS 1.3 &amp; AES-256 Encrypted</span>
+        </div>
 
-        <h2 id="how-we-use-data">3. How We Use Collected Data</h2>
-        <p>
-          We process data strictly for operational, safety, and regulatory fulfillment:
-        </p>
-        <ul>
-          <li>Automating driver pairing and vehicle allocation within configured dispatch SLA windows.</li>
-          <li>Facilitating automated escrow ledger refunds and bank refund processing for canceled or unfulfilled bookings.</li>
-          <li>Calculating and disbursing driver earnings, weekly payouts, and Century Milestone performance rewards.</li>
-          <li>Providing live GPS tracking links to corporate control rooms and designated employee safety emergency desks.</li>
-          <li>Complying with statutory Motor Vehicles Act (MVA) reporting requirements and tax accounting.</li>
-        </ul>
+        <nav class="priv-toc-nav" aria-label="Privacy policy sections">
+          <a href="#introduction" class="priv-toc-pill">1. Introduction</a>
+          <a href="#information-collected" class="priv-toc-pill">2. Information Collected</a>
+          <a href="#how-we-use-data" class="priv-toc-pill">3. Data Usage</a>
+          <a href="#security" class="priv-toc-pill">4. Security</a>
+          <a href="#location-telemetry" class="priv-toc-pill">5. GPS Telemetry</a>
+          <a href="#account-deletion" class="priv-toc-pill">6. Account Deletion</a>
+          <a href="#grievance" class="priv-toc-pill">7. Grievance Desk</a>
+        </nav>
+      </header>
 
-        <h2 id="security">4. Data Protection & Security</h2>
-        <p>
-          All data in transit is encrypted using TLS 1.3 protocol. Sensitive financial data, bank account numbers, and personal identifiers are stored with AES-256 encryption at rest. Access to operational databases is restricted to authorized operations personnel under strict multi-factor authentication and role-based access control (RBAC).
-        </p>
+      <div class="legal-content-card priv-clauses-wrap">
+        <article class="priv-clause-card" id="introduction">
+          <h2>1. Introduction</h2>
+          <p>
+            Estemporaneo Technologies Private Limited ("AdhocX", "we", "our", or "us") operates the B2B commercial transport marketplace platform connecting corporate enterprise clients ("Vendors" or "Clients") with verified commercial transport service providers and chauffeurs ("Drivers"). This Privacy Policy explains how we collect, use, process, and protect your information across our web applications, APIs, and mobile apps.
+          </p>
+        </article>
 
-        <h2 id="location-telemetry">5. Location Data & Background Telemetry (Prominent Disclosure)</h2>
-        <p>
-          AdhocX Driver collects and processes real-time GPS location data, including <strong>background location data</strong> (ACCESS_BACKGROUND_LOCATION):
-        </p>
-        <ul>
-          <li><strong>Purpose of Background Location:</strong> To enable real-time fleet allocation, live passenger dispatching, and safety tracking for corporate client control rooms while scheduled employee commute duties are in progress, even when the app is closed or minimized.</li>
-          <li><strong>Collection Window:</strong> Location data is strictly collected ONLY while the Driver has explicitly toggled their status to "On-Duty".</li>
-          <li><strong>Termination:</strong> Location collection terminates immediately once the Driver toggles "Off-Duty", completes all assigned duties, or logs out of the app. Location data is never sold or used for targeted third-party advertising.</li>
-        </ul>
+        <article class="priv-clause-card" id="information-collected">
+          <h2>2. Information We Collect</h2>
+          <p>
+            Depending on your relationship with AdhocX (Corporate Client, Passenger, or Driver), we collect:
+          </p>
+          <ul>
+            <li><strong>Corporate Account Data:</strong> Company name, GSTIN, registered address, billing contacts, designated travel managers, and authorized bookers.</li>
+            <li><strong>Driver KYC Data:</strong> Commercial Driving License, Yellow Board Registration Certificate (RC), commercial vehicle insurance, vehicle fitness certificate, Aadhaar number, PAN, and bank account / UPI details for payouts.</li>
+            <li><strong>Location &amp; Telemetry Data:</strong> Precise GPS location of drivers during active duties, route telemetry, trip start/end timestamps, and boarding OTP verifications.</li>
+            <li><strong>Communication Data:</strong> In-app messaging, automated trip dispatch SMS, emergency helpline logs, and customer support audio recordings.</li>
+          </ul>
+        </article>
 
-        <h2 id="account-deletion">6. User Account & Personal Data Deletion</h2>
-        <p>
-          In accordance with Google Play User Data policies and the Digital Personal Data Protection (DPDP) Act, users and Drivers have the absolute right to request deletion of their account and associated personal data:
-        </p>
-        <ul>
-          <li><strong>In-App Deletion:</strong> You can delete your account directly inside the AdhocX Mobile App by navigating to <em>Profile &gt; Settings &gt; Request Account Deletion</em>.</li>
-          <li><strong>Web Deletion Portal:</strong> You can request account deletion online without installing the app by visiting <a href="/delete-account">https://www.adhocx.com/delete-account</a> or emailing our Data Protection Officer at <a href="mailto:support@adhocx.com">support@adhocx.com</a> with the subject <em>"Account &amp; Data Deletion Request"</em> from your registered phone/email.</li>
-          <li><strong>Data Deletion Scope:</strong> Upon verification, your profile data, contact information, uploaded KYC identification documents (DL, RC, Insurance photos), and telemetry logs are permanently purged from active systems within thirty (30) days.</li>
-          <li><strong>Statutory Retention Exception:</strong> Completed financial payout histories and GST invoicing records are retained strictly for the statutory audit period required under the Indian Income Tax Act and Companies Act.</li>
-        </ul>
+        <article class="priv-clause-card" id="how-we-use-data">
+          <h2>3. How We Use Collected Data</h2>
+          <p>
+            We process data strictly for operational, safety, and regulatory fulfillment:
+          </p>
+          <ul>
+            <li>Automating driver pairing and vehicle allocation within configured dispatch SLA windows.</li>
+            <li>Facilitating automated escrow ledger refunds and bank refund processing for canceled or unfulfilled bookings.</li>
+            <li>Calculating and disbursing driver earnings, weekly payouts, and Century Milestone performance rewards.</li>
+            <li>Providing live GPS tracking links to corporate control rooms and designated employee safety emergency desks.</li>
+            <li>Complying with statutory Motor Vehicles Act (MVA) reporting requirements and tax accounting.</li>
+          </ul>
+        </article>
 
-        <h2 id="grievance">7. Contact Our Grievance & Data Protection Officer</h2>
-        <p>
-          If you have questions regarding this Privacy Policy, wish to exercise your data access or erasure rights, or have any grievances, please contact our designated Grievance Officer:
-          <br /><br />
-          <strong>Estemporaneo Technologies Private Limited</strong><br />
-          Attn: Grievance Redressal & Data Protection Officer<br />
-          Email: <a href="mailto:support@adhocx.com">support@adhocx.com</a><br />
-          Helpline: +91 7893545818<br />
-          Registered Office: Hyderabad, Telangana, India
-        </p>
+        <article class="priv-clause-card" id="security">
+          <h2>4. Data Protection &amp; Security</h2>
+          <p>
+            All data in transit is encrypted using TLS 1.3 protocol. Sensitive financial data, bank account numbers, and personal identifiers are stored with AES-256 encryption at rest. Access to operational databases is restricted to authorized operations personnel under strict multi-factor authentication and role-based access control (RBAC).
+          </p>
+        </article>
+
+        <article class="priv-clause-card" id="location-telemetry">
+          <h2>5. Location Data &amp; Background Telemetry (Prominent Disclosure)</h2>
+          <p>
+            AdhocX Driver collects and processes real-time GPS location data, including <strong>background location data</strong> (ACCESS_BACKGROUND_LOCATION):
+          </p>
+          <ul>
+            <li><strong>Purpose of Background Location:</strong> To enable real-time fleet allocation, live passenger dispatching, and safety tracking for corporate client control rooms while scheduled employee commute duties are in progress, even when the app is closed or minimized.</li>
+            <li><strong>Collection Window:</strong> Location data is strictly collected ONLY while the Driver has explicitly toggled their status to "On-Duty".</li>
+            <li><strong>Termination:</strong> Location collection terminates immediately once the Driver toggles "Off-Duty", completes all assigned duties, or logs out of the app. Location data is never sold or used for targeted third-party advertising.</li>
+          </ul>
+        </article>
+
+        <article class="priv-clause-card" id="account-deletion">
+          <h2>6. User Account &amp; Personal Data Deletion</h2>
+          <p>
+            In accordance with Google Play User Data policies and the Digital Personal Data Protection (DPDP) Act, users and Drivers have the absolute right to request deletion of their account and associated personal data:
+          </p>
+          <ul>
+            <li><strong>In-App Deletion:</strong> You can delete your account directly inside the AdhocX Mobile App by navigating to <em>Profile &gt; Settings &gt; Request Account Deletion</em>.</li>
+            <li><strong>Web Deletion Portal:</strong> You can request account deletion online without installing the app by visiting <a href="/delete-account">https://www.adhocx.com/delete-account</a> or emailing our Data Protection Officer at <a href="mailto:support@adhocx.com">support@adhocx.com</a> with the subject <em>"Account &amp; Data Deletion Request"</em> from your registered phone/email.</li>
+            <li><strong>Data Deletion Scope:</strong> Upon verification, your profile data, contact information, uploaded KYC identification documents (DL, RC, Insurance photos), and telemetry logs are permanently purged from active systems within thirty (30) days.</li>
+            <li><strong>Statutory Retention Exception:</strong> Completed financial payout histories and GST invoicing records are retained strictly for the statutory audit period required under the Indian Income Tax Act and Companies Act.</li>
+          </ul>
+        </article>
+
+        <article class="priv-clause-card" id="grievance">
+          <h2>7. Contact Our Grievance &amp; Data Protection Officer</h2>
+          <p>
+            If you have questions regarding this Privacy Policy, wish to exercise your data access or erasure rights, or have any grievances, please contact our designated Grievance Officer:
+            <br /><br />
+            <strong>Estemporaneo Technologies Private Limited</strong><br />
+            Attn: Grievance Redressal &amp; Data Protection Officer<br />
+            Email: <a href="mailto:support@adhocx.com">support@adhocx.com</a><br />
+            Helpline: +91 7893545818<br />
+            Registered Office: Hyderabad, Telangana, India
+          </p>
+        </article>
       </div>
     </div>
   </section>
 </BaseLayout>
+
+<script is:inline>
+  function initPrivacyToc() {
+    const tocPills = document.querySelectorAll('.priv-toc-pill');
+    tocPills.forEach((pill) => {
+      pill.classList.remove('is-active');
+      if (pill.dataset.bound === 'true') return;
+      pill.dataset.bound = 'true';
+      pill.addEventListener('click', (event) => {
+        event.preventDefault();
+        tocPills.forEach((item) => item.classList.remove('is-active'));
+        pill.classList.add('is-active');
+        const targetId = pill.getAttribute('href');
+        const targetEl = targetId ? document.querySelector(targetId) : null;
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', initPrivacyToc);
+  document.addEventListener('astro:page-load', initPrivacyToc);
+  window.addEventListener('pageshow', () => {
+    document.querySelectorAll('.priv-toc-pill.is-active').forEach((pill) => {
+      pill.classList.remove('is-active');
+    });
+  });
+</script>
+
+<style>
+  .priv-hero-header {
+    max-width: 860px;
+    margin: 0 auto clamp(1.5rem, 3vw, 2.25rem);
+    text-align: center;
+  }
+
+  .priv-hero-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.38rem 0.9rem;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    border: 1px solid #DDD6FE;
+    color: #5B21B6;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    box-shadow: 0 2px 8px rgba(91, 33, 182, 0.08);
+    margin-bottom: 0.95rem;
+  }
+
+  .priv-hero-title {
+    font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+    font-weight: 850;
+    line-height: 1.15;
+    letter-spacing: -0.028em;
+    color: #0F172A;
+    margin: 0 0 0.75rem;
+  }
+
+  .priv-hero-accent {
+    color: #5728B2;
+  }
+
+  .priv-hero-subtitle {
+    max-width: 42rem;
+    margin: 0 auto 1.1rem;
+    font-size: clamp(0.94rem, 1.2vw, 1.03rem);
+    line-height: 1.6;
+    color: #475569;
+    text-align: center;
+  }
+
+  .priv-brand {
+    color: #5728B2;
+  }
+
+  .priv-brand-x {
+    color: #FF5F09;
+  }
+
+  .priv-meta-pills {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1.15rem;
+  }
+
+  .priv-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.28rem 0.75rem;
+    border-radius: 9999px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: #475569;
+    font-size: 0.74rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .priv-meta-pill--sec {
+    background: #ECFDF5;
+    border-color: #A7F3D0;
+    color: #047857;
+  }
+
+  .priv-toc-nav {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+  }
+
+  .priv-toc-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.36rem 0.82rem;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    color: #334155;
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px -4px rgba(15, 23, 42, 0.12);
+    transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .priv-toc-pill:hover {
+    background: #F5F3FF;
+    border-color: #C4B5FD;
+    color: #5B21B6;
+  }
+
+  .priv-toc-pill.is-active {
+    background: #5B21B6;
+    border-color: #5B21B6;
+    color: #FFFFFF;
+    box-shadow: 0 6px 14px -6px rgba(91, 33, 182, 0.45);
+  }
+
+  .priv-clause-card {
+    scroll-margin-top: 90px;
+  }
+
+  .priv-clause-card h2 {
+    margin-top: 0;
+  }
+
+  .priv-clause-card + .priv-clause-card {
+    margin-top: 1.75rem;
+  }
+
+  @media (max-width: 768px) {
+    .priv-meta-pills,
+    .priv-toc-nav {
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      padding: 2px 2px 0.35rem;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .priv-meta-pills::-webkit-scrollbar,
+    .priv-toc-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .priv-toc-pill {
+      scroll-snap-align: start;
+    }
+
+    .legal-content-card.priv-clauses-wrap {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 0;
+      overflow: visible;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .legal-content-card.priv-clauses-wrap::before {
+      display: none;
+    }
+
+    .priv-clause-card {
+      position: relative;
+      overflow: hidden;
+      background: #FFFFFF;
+      border: 1.5px solid rgba(87, 40, 178, 0.14);
+      border-radius: 18px;
+      padding: 1.15rem 1.05rem;
+      box-shadow: 0 10px 26px -16px rgba(87, 40, 178, 0.16), 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    .priv-clause-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 18px;
+      right: 18px;
+      height: 3px;
+      background: linear-gradient(90deg, rgba(87, 40, 178, 0) 0%, rgba(87, 40, 178, 0.8) 50%, rgba(87, 40, 178, 0) 100%);
+      border-radius: 9999px;
+    }
+
+    .priv-clause-card + .priv-clause-card {
+      margin-top: 0;
+    }
+
+    .priv-clause-card ul:last-child,
+    .priv-clause-card p:last-child {
+      margin-bottom: 0;
+    }
+  }
+</style>
