@@ -242,9 +242,12 @@ const jsonLd = {
               </li>
             </ul>
             <div class="ets-pillar-cta">
-              <a href="/employee-app" class="ets-pillar-link">
-                Explore Employee Mobile App
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              <a href="/employee-app" class="ets-pillar-link ets-pillar-link--orange">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M3.609 1.814L13.793 12 3.61 22.186a2.372 2.372 0 0 1-.61-.914V2.728c.15-.36.368-.679.609-.914zm11.233 11.235l2.424 2.424-11.838 6.786 9.414-9.21zm2.424-2.098l3.197 1.832c.983.563.983 1.48 0 2.044l-3.197 1.832-2.316-2.316 2.316-3.392zm-2.424-.326L5.428 1.411l11.838 6.786-2.424 2.428z"/>
+                </svg>
+                <span>Explore Employee Mobile App</span>
+                <span aria-hidden="true">&rarr;</span>
               </a>
             </div>
           </div>
@@ -327,8 +330,11 @@ const jsonLd = {
             </ul>
             <div class="ets-pillar-cta">
               <a href="/driver-app" class="ets-pillar-link">
-                Explore Driver Partner App
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                <span class="ets-pillar-link-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                </span>
+                <span>Explore Driver Partner App</span>
+                <svg class="ets-pillar-link-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
               </a>
             </div>
           </div>
@@ -1055,78 +1061,166 @@ const jsonLd = {
   .ets-pillar-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.58rem 1.05rem;
+    gap: 0.6rem;
+    padding: 0.44rem 0.98rem 0.44rem 0.46rem;
     border-radius: 9999px;
-    font-size: 0.85rem;
-    font-weight: 700;
+    font-size: 0.86rem;
+    font-weight: 750;
+    letter-spacing: -0.01em;
     color: #5728B2;
-    background: #F5F3FF;
-    border: 1px solid #E9D5FF;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F5F3FF 100%);
+    border: 1.5px solid #DDD6FE;
+    box-shadow: 0 6px 16px -6px rgba(87, 40, 178, 0.2);
     text-decoration: none;
-    transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .ets-pillar-link:hover {
-    background: #EDE9FE;
-    border-color: #C4B5FD;
-    transform: translateY(-1px);
+  .ets-pillar-link-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    background: #5728B2;
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(87, 40, 178, 0.25);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ets-pillar-link-arrow {
+    flex-shrink: 0;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) {
+    .ets-pillar-link:hover {
+      background: linear-gradient(180deg, #FFFFFF 0%, #EDE9FE 100%);
+      border-color: #C4B5FD;
+      box-shadow: 0 10px 22px -6px rgba(87, 40, 178, 0.28);
+      transform: translateY(-2px);
+    }
+
+    .ets-pillar-link:hover .ets-pillar-link-icon {
+      transform: scale(1.06);
+    }
+
+    .ets-pillar-link:hover .ets-pillar-link-arrow {
+      transform: translateX(3px);
+    }
   }
 
   .ets-pillar-card--blue .ets-pillar-link {
     color: #1D4ED8;
-    background: #EFF6FF;
+    background: linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 100%);
     border-color: #BFDBFE;
+    box-shadow: 0 6px 16px -6px rgba(29, 78, 216, 0.2);
   }
 
-  .ets-pillar-card--blue .ets-pillar-link:hover {
-    background: #DBEAFE;
-    border-color: #93C5FD;
+  .ets-pillar-card--blue .ets-pillar-link-icon {
+    background: #1D4ED8;
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
+  }
+
+  @media (hover: hover) {
+    .ets-pillar-card--blue .ets-pillar-link:hover {
+      background: linear-gradient(180deg, #FFFFFF 0%, #DBEAFE 100%);
+      border-color: #93C5FD;
+      box-shadow: 0 10px 22px -6px rgba(29, 78, 216, 0.28);
+    }
+  }
+
+  .ets-pillar-card--blue .ets-pillar-link--orange {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    background: var(--color-accent-orange, #FF5F09);
+    color: #FFFFFF;
+    border: none;
+    padding: 0.875rem 1.75rem;
+    border-radius: 9999px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0;
+    box-shadow: 0 4px 14px rgba(255, 95, 9, 0.35);
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) {
+    .ets-pillar-card--blue .ets-pillar-link--orange:hover {
+      background: #E04E00;
+      color: #FFFFFF;
+      box-shadow: 0 6px 18px rgba(255, 95, 9, 0.4);
+      transform: translateY(-1px);
+    }
   }
 
   .ets-pillar-card--amber .ets-pillar-link {
     color: #B45309;
-    background: #FFFBEB;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFFBEB 100%);
     border-color: #FDE68A;
+    box-shadow: 0 6px 16px -6px rgba(180, 83, 9, 0.2);
   }
 
-  .ets-pillar-card--amber .ets-pillar-link:hover {
-    background: #FEF3C7;
-    border-color: #FCD34D;
+  .ets-pillar-card--amber .ets-pillar-link-icon {
+    background: #D97706;
+    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28);
+  }
+
+  @media (hover: hover) {
+    .ets-pillar-card--amber .ets-pillar-link:hover {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FEF3C7 100%);
+      border-color: #FCD34D;
+      box-shadow: 0 10px 22px -6px rgba(180, 83, 9, 0.28);
+    }
   }
 
   .ets-pillar-modules-box {
-    background: #F8FAFC;
+    background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
     border: 1px solid #E2E8F0;
     border-radius: 18px;
     padding: 1.25rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
 
   .ets-pillar-modules-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.9rem;
-    padding-bottom: 0.65rem;
+    gap: 0.65rem;
+    margin-bottom: 0.95rem;
+    padding-bottom: 0.72rem;
     border-bottom: 1px solid #E2E8F0;
   }
 
   .ets-pillar-modules-title {
     font-weight: 800;
     font-size: 0.74rem;
-    color: #475569;
+    color: #334155;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.055em;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .ets-modules-status {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.36rem;
+    padding: 0.22rem 0.62rem;
+    border-radius: 9999px;
+    background: #ECFDF5;
+    border: 1px solid #BBF7D0;
     font-size: 0.68rem;
-    font-weight: 700;
+    font-weight: 750;
     color: #15803D;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .ets-status-pulse {
@@ -1140,49 +1234,65 @@ const jsonLd = {
   .ets-pillar-modules-grid {
     display: flex;
     flex-direction: column;
-    gap: 0.62rem;
+    gap: 0.65rem;
   }
 
   .ets-pillar-module-card {
     background: #FFFFFF;
-    padding: 0.78rem 0.9rem;
-    border-radius: 12px;
+    padding: 0.82rem 0.95rem;
+    border-radius: 13px;
     border: 1px solid #E2E8F0;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.65rem;
-    box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.05);
-    transition: border-color 0.18s ease, transform 0.18s ease;
+    gap: 0.7rem;
+    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.06);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
 
-  .ets-pillar-module-card:hover {
-    border-color: #C4B5FD;
-    transform: translateX(2px);
+  @media (hover: hover) {
+    .ets-pillar-module-card:hover {
+      border-color: #C4B5FD;
+      box-shadow: 0 6px 16px -6px rgba(87, 40, 178, 0.12);
+    }
   }
 
   .ets-pillar-module-left {
     display: flex;
     align-items: center;
-    gap: 0.58rem;
+    gap: 0.62rem;
     min-width: 0;
   }
 
   .ets-module-step {
     font-size: 0.66rem;
     font-weight: 800;
-    color: #64748B;
-    background: #F1F5F9;
-    border: 1px solid #E2E8F0;
-    padding: 0.14rem 0.4rem;
-    border-radius: 6px;
+    color: #5728B2;
+    background: #F5F3FF;
+    border: 1px solid #DDD6FE;
+    padding: 0.16rem 0.44rem;
+    border-radius: 7px;
+    font-variant-numeric: tabular-nums;
     flex-shrink: 0;
   }
 
+  .ets-pillar-card--blue .ets-module-step {
+    color: #1D4ED8;
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+  }
+
+  .ets-pillar-card--amber .ets-module-step {
+    color: #B45309;
+    background: #FFFBEB;
+    border-color: #FDE68A;
+  }
+
   .ets-pillar-module-title {
-    font-weight: 700;
-    font-size: 0.86rem;
+    font-weight: 750;
+    font-size: 0.87rem;
     color: #0F172A;
+    line-height: 1.3;
   }
 
   .ets-pillar-module-badge {
@@ -1258,17 +1368,21 @@ const jsonLd = {
   .ets-cta-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.48rem;
-    font-size: 0.72rem;
-    font-weight: 750;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: clamp(0.64rem, 1.9vw, 0.74rem);
+    font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #5728B2;
-    background: #F5F3FF;
-    border: 1px solid #E9D5FF;
-    padding: 0.36rem 0.92rem;
+    letter-spacing: 0.055em;
+    color: #5B21B6;
+    background: #FFFFFF;
+    border: 1px solid #DDD6FE;
+    box-shadow: 0 4px 12px -4px rgba(87, 40, 178, 0.14);
+    padding: 0.42rem 0.98rem;
     border-radius: 9999px;
     margin-bottom: 1.05rem;
+    white-space: nowrap;
+    max-width: 100%;
   }
 
   .ets-cta-pill-dot {
@@ -1277,6 +1391,7 @@ const jsonLd = {
     border-radius: 9999px;
     background: #5728B2;
     box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.16);
+    flex-shrink: 0;
   }
 
   .ets-cta-title {
@@ -1477,61 +1592,86 @@ const jsonLd = {
       border-radius: 18px;
     }
 
+    .ets-pillar-cta {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .ets-pillar-card--blue .ets-pillar-link--orange {
+      padding: 0.82rem 1.45rem;
+      font-size: 0.9rem;
+      max-width: 100%;
+    }
+
     .ets-pillar-modules-box {
       padding: 0.95rem 0.82rem;
-      border-radius: 14px;
+      border-radius: 16px;
     }
 
     .ets-pillar-modules-head {
-      margin-bottom: 0.72rem;
-      padding-bottom: 0.55rem;
+      margin-bottom: 0.78rem;
+      padding-bottom: 0.6rem;
+      gap: 0.45rem;
     }
 
     .ets-pillar-modules-title {
-      font-size: 0.7rem;
+      font-size: 0.6rem;
+      letter-spacing: 0.02em;
+    }
+
+    .ets-modules-status {
+      font-size: 0.58rem;
+      padding: 0.16rem 0.44rem;
+      gap: 0.28rem;
     }
 
     /* Arranges the 4 cards in each section into a compact 2x2 grid */
     .ets-pillar-modules-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.52rem;
+      gap: 0.58rem;
     }
 
     .ets-pillar-module-card {
-      padding: 0.68rem 0.6rem;
-      border-radius: 10px;
+      padding: 0.78rem 0.72rem;
+      border-radius: 12px;
       flex-direction: column;
-      align-items: flex-start;
+      align-items: stretch;
       justify-content: space-between;
-      gap: 0.45rem;
-      min-height: 70px;
+      gap: 0.65rem;
+      min-height: 92px;
       box-sizing: border-box;
     }
 
-    .ets-pillar-module-card:hover {
-      transform: none;
-    }
-
     .ets-pillar-module-left {
+      flex-direction: column;
       align-items: flex-start;
-      gap: 0.4rem;
+      gap: 0.42rem;
+      width: 100%;
     }
 
     .ets-module-step {
-      font-size: 0.6rem;
-      padding: 0.1rem 0.34rem;
+      font-size: 0.58rem;
+      padding: 0.12rem 0.38rem;
+      border-radius: 6px;
     }
 
     .ets-pillar-module-title {
-      font-size: 0.75rem;
-      line-height: 1.26;
-      font-weight: 700;
+      font-size: 0.78rem;
+      line-height: 1.28;
+      font-weight: 750;
     }
 
     .ets-pillar-module-badge {
-      font-size: 0.62rem;
-      padding: 0.16rem 0.46rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      font-size: 0.61rem;
+      padding: 0.22rem 0.45rem;
+      margin-top: auto;
+      box-sizing: border-box;
     }
 
     /* High-Concurrency Cards in 2x2 grid */
@@ -1568,9 +1708,44 @@ const jsonLd = {
       align-items: stretch;
     }
 
+    .ets-cta-pill {
+      font-size: 0.62rem;
+      letter-spacing: 0.035em;
+      padding: 0.36rem 0.78rem;
+      gap: 0.4rem;
+    }
+
     .ets-cta-btn-primary,
     .ets-cta-btn-secondary {
       width: 100%;
+    }
+
+    .ets-cta-meta {
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      gap: 0.55rem;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      padding-bottom: 0.25rem;
+    }
+
+    .ets-cta-meta::-webkit-scrollbar {
+      display: none;
+    }
+
+    .ets-cta-meta span {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 0.34rem 0.72rem;
+      border-radius: 9999px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      font-size: 0.76rem;
     }
 
     .ets-nav-pills {

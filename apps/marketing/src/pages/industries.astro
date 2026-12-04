@@ -850,11 +850,11 @@ const breadcrumbs = [
         Explore tailored mobility capabilities across Hyderabad:
       </p>
       <nav class="ind-resources-row" aria-label="Tailored mobility capabilities across Hyderabad">
-        <a href="/services" class="btn btn-secondary">Employee Transport Services &rarr;</a>
-        <a href="/ets" class="btn btn-secondary">ETS Operating Software &rarr;</a>
-        <a href="/safety" class="btn btn-secondary">Night Shift Escort Safety &rarr;</a>
-        <a href="/pricing" class="btn btn-secondary">Enterprise Rate Cards &rarr;</a>
-        <a href="/contact" class="btn btn-secondary">Schedule Consultation &rarr;</a>
+        <a href="/services" class="ind-resource-pill">Employee Transport Services &rarr;</a>
+        <a href="/ets" class="ind-resource-pill">ETS Operating Software &rarr;</a>
+        <a href="/safety" class="ind-resource-pill">Night Shift Escort Safety &rarr;</a>
+        <a href="/pricing" class="ind-resource-pill">Enterprise Rate Cards &rarr;</a>
+        <a href="/contact" class="ind-resource-pill">Schedule Consultation &rarr;</a>
       </nav>
     </div>
   </section>
@@ -1030,8 +1030,9 @@ const breadcrumbs = [
 
   .ind-hero-checks {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
     gap: 0.55rem;
   }
 
@@ -1898,6 +1899,35 @@ const breadcrumbs = [
   }
 
   @media (max-width: 640px) {
+    .ind-hero-checks {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      flex-wrap: nowrap;
+      align-items: flex-start;
+      gap: 0.25rem;
+      padding: 0.15rem 0;
+    }
+
+    .ind-check-pill {
+      flex: 1 1 0;
+      min-width: 0;
+      font-size: clamp(0.5rem, 2.45vw, 0.65rem);
+      gap: 0.25rem;
+      align-items: flex-start;
+      line-height: 1.2;
+    }
+
+    .ind-check-pill > span:last-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .ind-check-icon {
+      width: 14px;
+      height: 14px;
+    }
+
     .ind-sectors-section {
       padding: 1.75rem 0 1.25rem;
     }
@@ -1986,10 +2016,36 @@ const breadcrumbs = [
 
   .ind-resources-row {
     display: flex;
-    gap: var(--space-4);
+    gap: 0.65rem;
     justify-content: center;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  .ind-resources-row .btn {
+    flex: 0 0 auto;
+    padding: 0.52rem 0.98rem;
+    font-size: 0.82rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 1120px) {
+    .ind-resources-row {
+      justify-content: flex-start;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      padding: 0.15rem 0 0.25rem;
+    }
+
+    .ind-resources-row::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   @media (max-width: 768px) {
@@ -2057,29 +2113,6 @@ const breadcrumbs = [
       border-radius: 16px;
       gap: 0.7rem;
       scroll-snap-align: start;
-    }
-
-    .ind-resources-row {
-      justify-content: flex-start;
-      flex-wrap: nowrap;
-      gap: 0.55rem;
-      width: 100%;
-      max-width: 100%;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-x;
-      padding: 0.15rem 0 0.25rem;
-    }
-
-    .ind-resources-row::-webkit-scrollbar {
-      display: none;
-    }
-
-    .ind-resources-row .btn {
-      flex: 0 0 auto;
-      white-space: nowrap;
     }
   }
 </style>

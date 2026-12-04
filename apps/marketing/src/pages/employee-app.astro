@@ -367,13 +367,22 @@ const jsonLd = [
                     </div>
                   </div>
 
-                  <div class="phone-card">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                      <div>
-                        <div style="font-size: 0.75rem; font-weight: 700; color: #0F172A;">Pickup Point: Flat 402 Gate</div>
-                        <div style="font-size: 0.65rem; color: #64748B;">Walking time: 2 mins (120m)</div>
-                      </div>
-                      <span class="phone-card-tag tag-green">ETA 4 MINS</span>
+                  <div class="phone-card" style="padding: 0.78rem 0.85rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                      <span style="display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #64748B; white-space: nowrap;">
+                        <span style="width: 6px; height: 6px; border-radius: 50%; background: #5728B2; display: inline-block;"></span>
+                        Pickup Point
+                      </span>
+                      <span class="phone-card-tag tag-green" style="font-size: 0.6rem; padding: 0.2rem 0.52rem;">
+                        <span class="phone-card-tag-dot" aria-hidden="true"></span>
+                        <span>ETA 4 MINS</span>
+                      </span>
+                    </div>
+                    <div style="font-size: 0.84rem; font-weight: 800; color: #0F172A; line-height: 1.25; margin-bottom: 0.22rem;">
+                      Flat 402 Gate
+                    </div>
+                    <div style="font-size: 0.68rem; color: #64748B; font-weight: 500; line-height: 1.35;">
+                      Walking time: 2 mins &bull; 120m
                     </div>
                   </div>
                 </div>
@@ -675,11 +684,11 @@ const jsonLd = [
         Explore connected enterprise commuter solutions:
       </p>
       <nav class="emp-resources-row" aria-label="Connected enterprise commuter solutions">
-        <a href="/services" class="btn btn-secondary">Corporate Commute Services &rarr;</a>
-        <a href="/ets" class="btn btn-secondary">ETS Operating Software &rarr;</a>
-        <a href="/safety" class="btn btn-secondary">Duty of Care & Night Escort Safety &rarr;</a>
-        <a href="/faq" class="btn btn-secondary">Employee Commute FAQ &rarr;</a>
-        <a href="/contact" class="btn btn-secondary">Schedule Platform Demo &rarr;</a>
+        <a href="/services" class="emp-resource-pill">Corporate Commute Services &rarr;</a>
+        <a href="/ets" class="emp-resource-pill">ETS Operating Software &rarr;</a>
+        <a href="/safety" class="emp-resource-pill">Duty of Care & Night Escort Safety &rarr;</a>
+        <a href="/faq" class="emp-resource-pill">Employee Commute FAQ &rarr;</a>
+        <a href="/contact" class="emp-resource-pill">Schedule Platform Demo &rarr;</a>
       </nav>
     </div>
   </section>
@@ -688,17 +697,23 @@ const jsonLd = [
 <style>
   .emp-resources-row {
     display: flex;
-    gap: var(--space-4);
+    gap: 0.65rem;
     justify-content: center;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
-  @media (max-width: 768px) {
+  .emp-resources-row .btn {
+    flex: 0 0 auto;
+    padding: 0.52rem 0.98rem;
+    font-size: 0.82rem;
+    border-radius: 9999px;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 1120px) {
     .emp-resources-row {
       justify-content: flex-start;
-      flex-wrap: nowrap;
-      gap: 0.55rem;
       width: 100%;
       max-width: 100%;
       overflow-x: auto;
@@ -711,11 +726,6 @@ const jsonLd = [
 
     .emp-resources-row::-webkit-scrollbar {
       display: none;
-    }
-
-    .emp-resources-row .btn {
-      flex: 0 0 auto;
-      white-space: nowrap;
     }
   }
 </style>

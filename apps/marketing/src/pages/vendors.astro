@@ -114,7 +114,8 @@ const vendorFaqs: FaqItem[] = [
         <div class="vnd-hero-copy">
           <span class="vnd-hero-pill">
             <span class="vnd-pill-dot" aria-hidden="true"></span>
-            Enterprise Fleet Desk &bull; 4 &amp; 7 Seater Commercial Fleets
+            <span class="vnd-pill-label">Enterprise Fleet Desk</span>
+            <span class="vnd-pill-tag">4 &amp; 7 Seater Fleets</span>
           </span>
           <h1 class="vnd-hero-h1">
             <span class="vnd-h1-line">Never Drop a Corporate Fleet</span>
@@ -151,7 +152,7 @@ const vendorFaqs: FaqItem[] = [
               <div class="vnd-metric-lbl">Algorithmic Dispatch</div>
             </div>
             <div class="vnd-hero-metric">
-              <div class="vnd-metric-val vnd-val-green">4 &amp; 7 Seater</div>
+              <div class="vnd-metric-val">4 &amp; 7 Seater</div>
               <div class="vnd-metric-lbl">Yellow-Plate Verified</div>
             </div>
             <div class="vnd-hero-metric">
@@ -246,11 +247,11 @@ const vendorFaqs: FaqItem[] = [
         <div class="table-hint-jumpers">
           <span class="jump-label">Quick Jump:</span>
           <button type="button" class="table-jump-btn jump-btn-danger" data-container="whatsappTableContainer" data-offset="130" data-mobile-offset="0">
-            <Icon name="x-circle" size={12} color="var(--color-error)" />
+            <Icon name="x-circle" size={14} color="var(--color-error)" />
             <span>WhatsApp Groups</span>
           </button>
           <button type="button" class="table-jump-btn jump-btn-primary" data-container="whatsappTableContainer" data-offset="340" data-mobile-offset="232">
-            <Icon name="check-circle" size={12} color="var(--color-primary-600)" />
+            <Icon name="check-circle" size={14} color="var(--color-primary-600)" />
             <span>AdhocX Platform</span>
           </button>
         </div>
@@ -633,28 +634,30 @@ const vendorFaqs: FaqItem[] = [
         <article class="fleet-tier-card fleet-tier--purple" data-animate>
           <div class="vnd-fleet-head">
             <div class="fleet-icon-wrapper fleet-icon--purple">
-              <Icon name="car" size={22} color="#5728B2" />
+              <Icon name="car" size={21} color="#5728B2" />
             </div>
-            <span class="vnd-fleet-tag vnd-tag--purple">4-Seater Commercial</span>
+            <div class="vnd-fleet-head-meta">
+              <span class="vnd-fleet-tag vnd-tag--purple">4-Seater Commercial</span>
+              <h3 class="vnd-fleet-title">Compact Sedan</h3>
+            </div>
           </div>
-          <h3 class="vnd-fleet-title">Compact Sedan</h3>
           <div class="vnd-fleet-models">Maruti Dzire &bull; Toyota Etios &bull; Hyundai Aura</div>
           <ul class="fleet-spec-list">
             <li>
-              <Icon name="users" size={16} color="#5728B2" />
-              <span>Capacity: 4 Passengers + Chauffeur</span>
+              <span class="fleet-spec-ico"><Icon name="users" size={14} color="#5728B2" /></span>
+              <span><strong>Capacity:</strong> 4 Passengers + Chauffeur</span>
             </li>
             <li>
-              <Icon name="check" size={16} color="#16A34A" />
-              <span>Luggage: 2 Large Bags (Boot Space)</span>
+              <span class="fleet-spec-ico fleet-spec-ico--ok"><Icon name="check" size={14} color="#15803D" /></span>
+              <span><strong>Luggage:</strong> 2 Large Bags (Boot Space)</span>
             </li>
             <li>
-              <Icon name="check" size={16} color="#16A34A" />
+              <span class="fleet-spec-ico fleet-spec-ico--ok"><Icon name="check" size={14} color="#15803D" /></span>
               <span>Dual-Zone AC &amp; Active GPS Enabled</span>
             </li>
             <li>
-              <Icon name="building" size={16} color="#5728B2" />
-              <span>Ideal for: Daily IT shift drops, airport executive runs</span>
+              <span class="fleet-spec-ico"><Icon name="building" size={14} color="#5728B2" /></span>
+              <span><strong>Ideal for:</strong> Daily IT shift drops, airport executive runs</span>
             </li>
           </ul>
           <div class="fleet-tariff-box">
@@ -667,28 +670,30 @@ const vendorFaqs: FaqItem[] = [
         <article class="fleet-tier-card fleet-tier--blue" data-animate>
           <div class="vnd-fleet-head">
             <div class="fleet-icon-wrapper fleet-icon--blue">
-              <Icon name="users" size={22} color="#1D4ED8" />
+              <Icon name="users" size={21} color="#1D4ED8" />
             </div>
-            <span class="vnd-fleet-tag vnd-tag--blue">6/7-Seater Commercial</span>
+            <div class="vnd-fleet-head-meta">
+              <span class="vnd-fleet-tag vnd-tag--blue">6/7-Seater Commercial</span>
+              <h3 class="vnd-fleet-title">6/7-Seater MUV</h3>
+            </div>
           </div>
-          <h3 class="vnd-fleet-title">6/7-Seater MUV</h3>
           <div class="vnd-fleet-models">Maruti Ertiga &bull; Maruti XL6 &bull; Kia Carens</div>
           <ul class="fleet-spec-list">
             <li>
-              <Icon name="users" size={16} color="#1D4ED8" />
-              <span>Capacity: 6-7 Passengers + Chauffeur</span>
+              <span class="fleet-spec-ico"><Icon name="users" size={14} color="#1D4ED8" /></span>
+              <span><strong>Capacity:</strong> 6-7 Passengers + Chauffeur</span>
             </li>
             <li>
-              <Icon name="check" size={16} color="#16A34A" />
-              <span>Luggage: 3-4 Medium Bags</span>
+              <span class="fleet-spec-ico fleet-spec-ico--ok"><Icon name="check" size={14} color="#15803D" /></span>
+              <span><strong>Luggage:</strong> 3-4 Medium Bags</span>
             </li>
             <li>
-              <Icon name="check" size={16} color="#16A34A" />
+              <span class="fleet-spec-ico fleet-spec-ico--ok"><Icon name="check" size={14} color="#15803D" /></span>
               <span>Roof-mounted Rear AC Vents</span>
             </li>
             <li>
-              <Icon name="building" size={16} color="#1D4ED8" />
-              <span>Ideal for: Shared employee clusters, team offsites</span>
+              <span class="fleet-spec-ico"><Icon name="building" size={14} color="#1D4ED8" /></span>
+              <span><strong>Ideal for:</strong> Shared employee clusters, team offsites</span>
             </li>
           </ul>
           <div class="fleet-tariff-box">
@@ -701,28 +706,30 @@ const vendorFaqs: FaqItem[] = [
         <article class="fleet-tier-card fleet-tier--amber" data-animate>
           <div class="vnd-fleet-head">
             <div class="fleet-icon-wrapper fleet-icon--amber">
-              <Icon name="sparkles" size={22} color="#B45309" />
+              <Icon name="sparkles" size={21} color="#B45309" />
             </div>
-            <span class="vnd-fleet-tag vnd-tag--amber">7-Seater Executive</span>
+            <div class="vnd-fleet-head-meta">
+              <span class="vnd-fleet-tag vnd-tag--amber">7-Seater Executive</span>
+              <h3 class="vnd-fleet-title">Executive SUV</h3>
+            </div>
           </div>
-          <h3 class="vnd-fleet-title">Executive SUV</h3>
           <div class="vnd-fleet-models">Toyota Innova Crysta / Hycross</div>
           <ul class="fleet-spec-list">
             <li>
-              <Icon name="users" size={16} color="#B45309" />
-              <span>Capacity: 7 Passengers + Chauffeur</span>
+              <span class="fleet-spec-ico"><Icon name="users" size={14} color="#B45309" /></span>
+              <span><strong>Capacity:</strong> 7 Passengers + Chauffeur</span>
             </li>
             <li>
-              <Icon name="check" size={16} color="#16A34A" />
-              <span>Luggage: 4 Large Suitcases</span>
+              <span class="fleet-spec-ico fleet-spec-ico--ok"><Icon name="check" size={14} color="#15803D" /></span>
+              <span><strong>Luggage:</strong> 4 Large Suitcases</span>
             </li>
             <li>
-              <Icon name="shield-check" size={16} color="#16A34A" />
+              <span class="fleet-spec-ico fleet-spec-ico--ok"><Icon name="shield-check" size={14} color="#15803D" /></span>
               <span>Chauffeur in Uniform &amp; Premium Amenities</span>
             </li>
             <li>
-              <Icon name="building" size={16} color="#B45309" />
-              <span>Ideal for: Executive delegations, client transport</span>
+              <span class="fleet-spec-ico"><Icon name="building" size={14} color="#B45309" /></span>
+              <span><strong>Ideal for:</strong> Executive delegations, client transport</span>
             </li>
           </ul>
           <div class="fleet-tariff-box">
@@ -1014,7 +1021,7 @@ const vendorFaqs: FaqItem[] = [
                 <div class="spec-card-footer">
                   <span class="spec-foot-note">100% Commercial Yellow-Plate &bull; Active GPS</span>
                   <a href="#corporate-form" class="spec-foot-cta">Request Fleet Quote &rarr;</a>
-                </div>
+                 </div>
               </div>
             </div>
           </div>
@@ -1040,51 +1047,48 @@ const vendorFaqs: FaqItem[] = [
       <div class="vnd-sla-grid">
         <article class="vnd-sla-card vnd-sla-card--dispatch" data-animate>
           <div class="vnd-sla-card-top">
-            <span class="vnd-sla-icon" aria-hidden="true">
-              <Icon name="clock" size={20} color="#5B21B6" />
-            </span>
+            <h3 class="vnd-sla-card-title">Instant Automated Dispatch</h3>
             <span class="vnd-sla-pill">&lt; 90s SLA</span>
           </div>
-          <h3 class="vnd-sla-card-title">Instant Automated Dispatch</h3>
           <p class="vnd-sla-card-desc">
             Our dispatch engine algorithmically secures verified 4 or 7 seater commercial cabs in under 90 seconds, with live vehicle tracking and guaranteed fulfillment.
           </p>
           <div class="vnd-sla-foot">
-            <span class="vnd-sla-check" aria-hidden="true">&#10003;</span>
+            <span class="vnd-sla-icon" aria-hidden="true">
+              <Icon name="clock" size={16} color="#5B21B6" />
+            </span>
             <span>Live GPS tracking &amp; guaranteed fulfillment</span>
           </div>
         </article>
 
         <article class="vnd-sla-card vnd-sla-card--refund" data-animate>
           <div class="vnd-sla-card-top">
-            <span class="vnd-sla-icon" aria-hidden="true">
-              <Icon name="bank-note" size={20} color="#C2410C" />
-            </span>
+            <h3 class="vnd-sla-card-title">Automated Bank Refund SLA</h3>
             <span class="vnd-sla-pill">IMPS / UPI Rails</span>
           </div>
-          <h3 class="vnd-sla-card-title">Automated Bank Refund SLA</h3>
           <p class="vnd-sla-card-desc">
             If a vehicle requirement is cancelled or unfulfilled, the entire unused balance is credited back to the corporate account promptly via instant IMPS/UPI banking rails.
           </p>
           <div class="vnd-sla-foot">
-            <span class="vnd-sla-check" aria-hidden="true">&#10003;</span>
+            <span class="vnd-sla-icon" aria-hidden="true">
+              <Icon name="bank-note" size={16} color="#C2410C" />
+            </span>
             <span>100% unused balance credited promptly</span>
           </div>
         </article>
 
         <article class="vnd-sla-card vnd-sla-card--compliance" data-animate>
           <div class="vnd-sla-card-top">
-            <span class="vnd-sla-icon" aria-hidden="true">
-              <Icon name="shield-check" size={20} color="#047857" />
-            </span>
+            <h3 class="vnd-sla-card-title">Verified Commercial Compliance</h3>
             <span class="vnd-sla-pill">100% Yellow-Plate</span>
           </div>
-          <h3 class="vnd-sla-card-title">Verified Commercial Compliance</h3>
           <p class="vnd-sla-card-desc">
             Zero white-plate private cars. We exclusively onboard verified yellow-plate commercial 4-seater and 7-seater vehicles with commercial insurance and valid fitness certificates.
           </p>
           <div class="vnd-sla-foot">
-            <span class="vnd-sla-check" aria-hidden="true">&#10003;</span>
+            <span class="vnd-sla-icon" aria-hidden="true">
+              <Icon name="shield-check" size={16} color="#047857" />
+            </span>
             <span>Commercial insurance &amp; valid fitness certs</span>
           </div>
         </article>
@@ -1262,34 +1266,56 @@ const vendorFaqs: FaqItem[] = [
     display: inline-flex;
     align-items: center;
     gap: 0.48rem;
-    font-size: 0.72rem;
-    font-weight: 750;
-    text-transform: uppercase;
-    letter-spacing: 0.055em;
-    color: #5728B2;
-    background: rgba(255, 255, 255, 0.92);
-    border: 1px solid rgba(87, 40, 178, 0.22);
-    padding: 0.36rem 0.9rem;
+    max-width: 100%;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(245, 243, 255, 0.94) 100%);
+    border: 1px solid rgba(124, 58, 237, 0.22);
+    padding: 0.26rem 0.34rem 0.26rem 0.78rem;
     border-radius: 9999px;
     margin-bottom: 1.05rem;
-    box-shadow: 0 4px 12px -4px rgba(87, 40, 178, 0.14);
+    box-shadow: 0 4px 14px -4px rgba(87, 40, 178, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
   }
 
   .vnd-pill-dot {
     width: 7px;
     height: 7px;
     border-radius: 9999px;
-    background: #5728B2;
-    box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.18);
+    background: #6D28D9;
+    box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.16);
     flex-shrink: 0;
   }
 
+  .vnd-pill-label {
+    font-size: 0.7rem;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.055em;
+    color: #4C1D95;
+    line-height: 1;
+  }
+
+  .vnd-pill-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.58rem;
+    border-radius: 9999px;
+    background: #EDE9FE;
+    border: 1px solid #DDD6FE;
+    font-size: 0.66rem;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+    color: #5B21B6;
+    line-height: 1;
+  }
+
   .vnd-hero-h1 {
-    font-size: clamp(1.75rem, 2.75vw, 2.55rem);
+    font-size: clamp(1.58rem, 2.28vw, 2.2rem);
     font-weight: 850;
-    line-height: 1.15;
+    line-height: 1.16;
     letter-spacing: -0.028em;
     color: #0F172A;
+    text-wrap: balance;
     margin: 0 0 1rem;
   }
 
@@ -1411,10 +1437,6 @@ const vendorFaqs: FaqItem[] = [
     white-space: nowrap;
   }
 
-  .vnd-val-green {
-    color: #15803D;
-  }
-
   .vnd-metric-lbl {
     font-size: 0.7rem;
     font-weight: 600;
@@ -1448,6 +1470,10 @@ const vendorFaqs: FaqItem[] = [
       gap: 1.65rem;
     }
 
+    .vnd-hero-h1 {
+      font-size: clamp(1.75rem, 3.8vw, 2.25rem);
+    }
+
     .vnd-hero-metrics {
       display: flex;
       overflow-x: auto;
@@ -1470,6 +1496,27 @@ const vendorFaqs: FaqItem[] = [
   @media (max-width: 640px) {
     .vnd-hero-section {
       padding: 1.65rem 0 1.85rem;
+    }
+
+    .vnd-hero-h1 {
+      font-size: clamp(1.32rem, 4.9vw, 1.72rem);
+      line-height: 1.18;
+    }
+
+    .vnd-hero-pill {
+      padding: 0.22rem 0.28rem 0.22rem 0.64rem;
+      gap: 0.38rem;
+    }
+
+    .vnd-pill-label {
+      font-size: clamp(0.58rem, 2.55vw, 0.68rem);
+      letter-spacing: 0.04em;
+    }
+
+    .vnd-pill-tag {
+      padding: 0.18rem 0.46rem;
+      font-size: clamp(0.55rem, 2.35vw, 0.63rem);
+      letter-spacing: 0.025em;
     }
 
     .vnd-hero-actions {
@@ -1716,17 +1763,26 @@ const vendorFaqs: FaqItem[] = [
   }
 
   .table-jump-btn.active {
-    background: var(--color-primary-600, #5728B2) !important;
-    color: #FFFFFF !important;
-    border-color: var(--color-primary-600, #5728B2) !important;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F3E8FF 100%) !important;
+    color: #3B0764 !important;
+    border-color: #6D28D9 !important;
+    box-shadow: 0 3px 8px -3px rgba(87, 40, 178, 0.28) !important;
   }
 
-  .table-jump-btn:not(.active) .brand-inline {
-    color: var(--color-primary-700, #5728B2) !important;
+  .jump-btn-danger.active {
+    background: linear-gradient(180deg, #FFFFFF 0%, #FEE2E2 100%) !important;
+    border-color: #DC2626 !important;
+    color: #991B1B !important;
+    box-shadow: 0 3px 8px -3px rgba(220, 38, 38, 0.24) !important;
   }
 
-  .table-jump-btn.active .brand-inline {
-    color: #FFFFFF !important;
+  .table-jump-btn :global(.brand-inline) {
+    color: #5728B2 !important;
+  }
+
+  .table-jump-btn :global(.brand-inline .brand-accent),
+  .table-jump-btn :global(.brand-inline .logo-accent) {
+    color: #FF5F09 !important;
   }
 
   /* ==========================================================================
@@ -1822,23 +1878,40 @@ const vendorFaqs: FaqItem[] = [
     background: linear-gradient(90deg, #D97706 0%, #FBBF24 100%);
   }
 
-  .fleet-tier-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 18px 36px -14px rgba(87, 40, 178, 0.14);
-    border-color: #C4B5FD;
+  @media (hover: hover) {
+    .fleet-tier-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 18px 36px -16px rgba(15, 23, 42, 0.16);
+      border-color: #C4B5FD;
+    }
+
+    .fleet-tier--blue:hover {
+      border-color: #93C5FD;
+    }
+
+    .fleet-tier--amber:hover {
+      border-color: #FCD34D;
+    }
   }
 
   .vnd-fleet-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
+    gap: 0.78rem;
+    margin-bottom: 0.72rem;
+  }
+
+  .vnd-fleet-head-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.24rem;
+    min-width: 0;
   }
 
   .fleet-icon-wrapper {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     border-radius: 12px;
     display: inline-flex;
     align-items: center;
@@ -1848,7 +1921,7 @@ const vendorFaqs: FaqItem[] = [
 
   .fleet-icon--purple {
     background: #F5F3FF;
-    border: 1px solid #E9D5FF;
+    border: 1px solid #DDD6FE;
   }
 
   .fleet-icon--blue {
@@ -1862,17 +1935,20 @@ const vendorFaqs: FaqItem[] = [
   }
 
   .vnd-fleet-tag {
-    font-size: 0.68rem;
-    font-weight: 750;
-    padding: 0.24rem 0.66rem;
+    font-size: 0.63rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+    padding: 0.18rem 0.54rem;
     border-radius: 9999px;
     white-space: nowrap;
+    line-height: 1.2;
   }
 
   .vnd-tag--purple {
     color: #5728B2;
     background: #F5F3FF;
-    border: 1px solid #E9D5FF;
+    border: 1px solid #DDD6FE;
   }
 
   .vnd-tag--blue {
@@ -1888,67 +1964,103 @@ const vendorFaqs: FaqItem[] = [
   }
 
   .vnd-fleet-title {
-    font-size: 1.2rem;
+    font-size: 1.18rem;
     font-weight: 850;
     color: #0F172A;
-    margin: 0 0 0.25rem;
-    letter-spacing: -0.015em;
+    margin: 0;
+    line-height: 1.2;
+    letter-spacing: -0.018em;
   }
 
   .vnd-fleet-models {
-    color: #64748B;
-    font-size: 0.84rem;
-    font-weight: 500;
-    padding-bottom: 0.9rem;
-    margin-bottom: 0.9rem;
+    color: #475569;
+    font-size: 0.81rem;
+    font-weight: 600;
+    padding-bottom: 0.82rem;
+    margin-bottom: 0.85rem;
     border-bottom: 1px solid #F1F5F9;
   }
 
   .fleet-spec-list {
     list-style: none;
     padding: 0;
-    margin: 0 0 1.25rem 0;
-    font-size: 0.87rem;
+    margin: 0 0 1.15rem 0;
+    font-size: 0.86rem;
     display: flex;
     flex-direction: column;
-    gap: 0.62rem;
+    gap: 0.6rem;
     flex: 1;
   }
 
   .fleet-spec-list li {
     display: flex;
     align-items: flex-start;
-    gap: 0.58rem;
+    gap: 0.56rem;
     color: #334155;
-    line-height: 1.45;
+    line-height: 1.44;
   }
 
-  .fleet-spec-list svg {
+  .fleet-spec-list strong {
+    color: #0F172A;
+    font-weight: 700;
+  }
+
+  .fleet-spec-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: #F5F3FF;
     flex-shrink: 0;
-    margin-top: 2px;
+    margin-top: -1px;
+  }
+
+  .fleet-tier--blue .fleet-spec-ico {
+    background: #EFF6FF;
+  }
+
+  .fleet-tier--amber .fleet-spec-ico {
+    background: #FFFBEB;
+  }
+
+  .fleet-spec-ico.fleet-spec-ico--ok {
+    background: #F0FDF4;
   }
 
   .fleet-tariff-box {
     margin-top: auto;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-radius: 12px;
-    padding: 0.78rem 0.9rem;
+    background: #FAF5FF;
+    border: 1px solid #E9D5FF;
+    border-radius: 13px;
+    padding: 0.76rem 0.92rem;
+  }
+
+  .fleet-tier--blue .fleet-tariff-box {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+  }
+
+  .fleet-tier--amber .fleet-tariff-box {
+    background: #FFFBEB;
+    border-color: #FDE68A;
   }
 
   .fleet-deploy-lbl {
-    font-size: 0.64rem;
+    font-size: 0.63rem;
     font-weight: 750;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.055em;
     color: #64748B;
   }
 
   .fleet-rate-val {
-    font-size: 1.02rem;
+    font-size: 0.98rem;
     font-weight: 800;
     color: #5728B2;
-    margin-top: 0.18rem;
+    margin-top: 0.16rem;
+    line-height: 1.25;
   }
 
   .fleet-rate--blue {
@@ -2063,41 +2175,47 @@ const vendorFaqs: FaqItem[] = [
   .table-jump-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     background: #FFFFFF;
-    border: 1px solid #CBD5E1;
+    border: 1.5px solid #E2E8F0;
     color: #334155;
     border-radius: var(--radius-pill);
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 4px 12px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 6px 13px;
     cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
   }
 
   .table-jump-btn:hover {
-    border-color: var(--color-primary-500);
-    color: var(--color-primary-700);
-    background: var(--color-primary-50);
+    border-color: #C4B5FD;
+    color: #4C1D95;
+    background: #FAF5FF;
     transform: translateY(-1px);
   }
 
+  .jump-btn-danger {
+    border-color: #E2E8F0;
+    background: #FFFFFF;
+    color: #475569;
+  }
+
   .jump-btn-danger:hover {
-    border-color: var(--color-error);
-    color: var(--color-error);
+    border-color: #F87171;
+    color: #991B1B;
     background: #FEF2F2;
   }
 
   .jump-btn-primary {
-    border-color: rgba(87, 40, 178, 0.35);
-    background: #FAF5FF;
-    color: var(--color-primary-700);
+    border-color: #DDD6FE;
+    background: #FFFFFF;
+    color: #4C1D95;
   }
 
   .jump-btn-primary:hover {
-    background: #F3E8FF;
-    border-color: var(--color-primary-600);
+    background: #F5F3FF;
+    border-color: #6D28D9;
   }
 
   .jump-btn-vip {
@@ -2650,6 +2768,7 @@ const vendorFaqs: FaqItem[] = [
     font-weight: 750;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    line-height: 1.2;
     color: #64748B;
     white-space: nowrap;
   }
@@ -2659,12 +2778,12 @@ const vendorFaqs: FaqItem[] = [
   }
 
   .fleet-pill-tab .tab-car-name {
-    font-size: clamp(0.76rem, 1.4vw, 0.9rem);
+    font-size: clamp(0.78rem, 1.35vw, 0.92rem);
     font-weight: 800;
+    line-height: 1.22;
+    letter-spacing: -0.015em;
     color: #0F172A;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     max-width: 100%;
   }
 
@@ -2927,6 +3046,20 @@ const vendorFaqs: FaqItem[] = [
     display: block;
   }
 
+  @media (max-width: 1080px) {
+    .spec-card-footer {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 0.72rem;
+    }
+
+    .spec-foot-cta {
+      margin: 0 auto;
+    }
+  }
+
   @media (max-width: 900px) {
     .spec-card-split {
       grid-template-columns: minmax(0, 1fr);
@@ -3055,10 +3188,10 @@ const vendorFaqs: FaqItem[] = [
       overflow-x: auto !important;
       -webkit-overflow-scrolling: touch !important;
       scrollbar-width: none !important;
-      scroll-snap-type: x proximity !important;
-      gap: 0.75rem !important;
-      padding-bottom: 0.3rem !important;
-      margin-bottom: 1.25rem !important;
+      scroll-snap-type: x mandatory !important;
+      gap: 0.78rem !important;
+      padding: 4px 2px 10px !important;
+      margin-bottom: 1.15rem !important;
     }
 
     .switch-proof-grid::-webkit-scrollbar {
@@ -3066,8 +3199,8 @@ const vendorFaqs: FaqItem[] = [
     }
 
     .switch-proof-card {
-      flex: 0 0 76% !important;
-      max-width: 265px !important;
+      flex: 0 0 80% !important;
+      max-width: 282px !important;
       scroll-snap-align: start !important;
       padding: 1rem !important;
       border-radius: 16px !important;
@@ -3106,17 +3239,23 @@ const vendorFaqs: FaqItem[] = [
       flex-wrap: nowrap;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
-      gap: 0.85rem;
-      padding: 2px 2px 0.65rem;
+      gap: 0.8rem;
+      padding: 4px 2px 10px;
       -webkit-overflow-scrolling: touch;
-      scrollbar-width: thin;
+      scrollbar-width: none;
+    }
+
+    .contrast-mobile-cards::-webkit-scrollbar {
+      display: none;
     }
 
     .mobile-contrast-card {
       flex: 0 0 84%;
-      max-width: 315px;
+      max-width: 318px;
+      min-width: 274px;
       scroll-snap-align: start;
       padding: 1rem;
+      border-radius: 16px;
       display: flex;
       flex-direction: column;
     }
@@ -3298,8 +3437,8 @@ const vendorFaqs: FaqItem[] = [
       flex-wrap: nowrap;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
-      gap: 0.65rem;
-      padding-bottom: 0.45rem;
+      gap: 0.68rem;
+      padding: 2px 2px 6px;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
     }
@@ -3309,21 +3448,33 @@ const vendorFaqs: FaqItem[] = [
     }
 
     .spec-attribute-item {
-      flex: 0 0 218px;
-      max-width: 74vw;
+      flex: 0 0 226px;
+      max-width: 76vw;
       scroll-snap-align: start;
-      padding: 0.68rem 0.78rem;
+      padding: 0.68rem 0.8rem;
     }
 
     .fleet-pill-tabs {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr) minmax(0, 1fr);
       padding: 4px;
-      gap: 4px;
+      gap: 3px;
       border-radius: 14px;
     }
 
     .fleet-pill-tab {
-      padding: 0.56rem 0.35rem;
+      padding: 0.52rem 0.22rem;
       border-radius: 10px;
+      gap: 2px;
+    }
+
+    .fleet-pill-tab .tab-car-badge {
+      font-size: clamp(0.54rem, 2.2vw, 0.63rem);
+      letter-spacing: 0.03em;
+    }
+
+    .fleet-pill-tab .tab-car-name {
+      font-size: clamp(0.64rem, 2.75vw, 0.78rem);
+      letter-spacing: -0.02em;
     }
   }
 
@@ -3432,20 +3583,27 @@ const vendorFaqs: FaqItem[] = [
 
   .vnd-sla-card-top {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1.05rem;
+    gap: 0.65rem;
+    padding-bottom: 0.78rem;
+    margin-bottom: 0.78rem;
+    border-bottom: 1px solid #F1F5F9;
   }
 
   .vnd-sla-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
     flex-shrink: 0;
+  }
+
+  .vnd-sla-icon :global(svg) {
+    width: 16px;
+    height: 16px;
   }
 
   .vnd-sla-card--dispatch .vnd-sla-icon {
@@ -3464,14 +3622,16 @@ const vendorFaqs: FaqItem[] = [
   }
 
   .vnd-sla-pill {
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
-    padding: 0.26rem 0.72rem;
+    padding: 0.22rem 0.58rem;
     border-radius: 9999px;
-    font-size: 0.72rem;
+    font-size: 0.65rem;
     font-weight: 750;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.025em;
     white-space: nowrap;
+    margin-top: 2px;
   }
 
   .vnd-sla-card--dispatch .vnd-sla-pill {
@@ -3493,58 +3653,35 @@ const vendorFaqs: FaqItem[] = [
   }
 
   .vnd-sla-card-title {
+    flex: 1;
+    min-width: 0;
     font-family: var(--font-display, var(--font-heading));
-    font-size: 1.12rem;
+    font-size: 1.05rem;
     font-weight: 800;
-    line-height: 1.3;
+    line-height: 1.24;
+    letter-spacing: -0.015em;
     color: #0F172A;
-    margin: 0 0 0.55rem;
+    margin: 0;
   }
 
   .vnd-sla-card-desc {
-    flex: 1;
-    font-size: 0.91rem;
-    line-height: 1.62;
+    font-size: 0.9rem;
+    line-height: 1.6;
     color: #475569;
-    margin: 0 0 1.2rem;
+    margin: 0 0 0.85rem;
   }
 
   .vnd-sla-foot {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding-top: 0.9rem;
+    gap: 0.6rem;
+    margin-top: auto;
+    padding-top: 0.72rem;
     border-top: 1px solid #F1F5F9;
     font-size: 0.8rem;
     font-weight: 650;
+    line-height: 1.38;
     color: #334155;
-  }
-
-  .vnd-sla-check {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 9999px;
-    font-size: 0.65rem;
-    font-weight: 800;
-    flex-shrink: 0;
-  }
-
-  .vnd-sla-card--dispatch .vnd-sla-check {
-    background: #F5F3FF;
-    color: #5B21B6;
-  }
-
-  .vnd-sla-card--refund .vnd-sla-check {
-    background: #FFF7ED;
-    color: #C2410C;
-  }
-
-  .vnd-sla-card--compliance .vnd-sla-check {
-    background: #ECFDF5;
-    color: #047857;
   }
 
   @media (max-width: 960px) {
@@ -3560,19 +3697,73 @@ const vendorFaqs: FaqItem[] = [
 
     .vnd-sla-grid {
       display: flex;
+      align-items: flex-start;
       overflow-x: auto;
       scroll-snap-type: x mandatory;
-      gap: 0.95rem;
-      padding-bottom: 0.7rem;
+      gap: 0.8rem;
+      padding: 4px 2px 10px;
       -webkit-overflow-scrolling: touch;
-      scrollbar-width: thin;
+      scrollbar-width: none;
+    }
+
+    .vnd-sla-grid::-webkit-scrollbar {
+      display: none;
     }
 
     .vnd-sla-card {
-      flex: 0 0 290px;
-      max-width: 84vw;
+      flex: 0 0 85%;
+      max-width: 322px;
+      min-width: 282px;
       scroll-snap-align: start;
-      padding: 1.3rem 1.2rem;
+      padding: 1.02rem 1.02rem 0.92rem;
+      border-radius: 16px;
+      transition: none;
+    }
+
+    .vnd-sla-card:hover {
+      transform: none;
+      border-color: #E2E8F0;
+      box-shadow: 0 10px 24px -16px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    .vnd-sla-card-top {
+      padding-bottom: 0.66rem;
+      margin-bottom: 0.66rem;
+      gap: 0.5rem;
+    }
+
+    .vnd-sla-pill {
+      padding: 0.2rem 0.52rem;
+      font-size: 0.62rem;
+    }
+
+    .vnd-sla-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+    }
+
+    .vnd-sla-icon :global(svg) {
+      width: 15px;
+      height: 15px;
+    }
+
+    .vnd-sla-card-title {
+      font-size: 0.96rem;
+      line-height: 1.24;
+    }
+
+    .vnd-sla-card-desc {
+      flex: none;
+      font-size: 0.855rem;
+      line-height: 1.52;
+      margin-bottom: 0.68rem;
+    }
+
+    .vnd-sla-foot {
+      margin-top: 0;
+      padding-top: 0.62rem;
+      font-size: 0.78rem;
     }
   }
 </style>

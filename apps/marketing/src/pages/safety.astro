@@ -189,40 +189,31 @@ const jsonLd = {
 
           <ul class="saf-rule-list" role="list">
             <li class="saf-rule-item">
-              <div class="saf-rule-check" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
-              </div>
-              <div class="saf-rule-body">
-                <div class="saf-rule-meta">
-                  <span class="saf-rule-kicker">Rule 01 &bull; Spatial Routing</span>
-                </div>
+              <div class="saf-rule-head">
+                <span class="saf-rule-check" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+                </span>
                 <strong>First-Pickup &amp; Last-Drop Rule</strong>
-                <p>Our spatial algorithm sequences routes so that a female passenger is never the first person picked up alone or the last person dropped off alone with the driver without a certified security guard.</p>
               </div>
+              <p>Our spatial algorithm sequences routes so that a female passenger is never the first person picked up alone or the last person dropped off alone with the driver without a certified security guard.</p>
             </li>
             <li class="saf-rule-item">
-              <div class="saf-rule-check" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
-              </div>
-              <div class="saf-rule-body">
-                <div class="saf-rule-meta">
-                  <span class="saf-rule-kicker">Rule 02 &bull; Pre-Trip Lock</span>
-                </div>
+              <div class="saf-rule-head">
+                <span class="saf-rule-check" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+                </span>
                 <strong>Physical Escort Guard Verification</strong>
-                <p>Trained security guards check into the driver app before trip departure. The driver cannot start an overnight female employee route without an authenticated guard check-in.</p>
               </div>
+              <p>Trained security guards check into the driver app before trip departure. The driver cannot start an overnight female employee route without an authenticated guard check-in.</p>
             </li>
             <li class="saf-rule-item">
-              <div class="saf-rule-check" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-              </div>
-              <div class="saf-rule-body">
-                <div class="saf-rule-meta">
-                  <span class="saf-rule-kicker">Rule 03 &bull; 5-Min Welfare Check</span>
-                </div>
+              <div class="saf-rule-head">
+                <span class="saf-rule-check" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                </span>
                 <strong>Safe-Reach Confirmation</strong>
-                <p>Following final deboarding at the employee residence, an automated notification prompts the employee to confirm safe entry into their home. Failure to respond within 5 minutes triggers an immediate welfare call.</p>
               </div>
+              <p>Following final deboarding at the employee residence, an automated notification prompts the employee to confirm safe entry into their home. Failure to respond within 5 minutes triggers an immediate welfare call.</p>
             </li>
           </ul>
         </div>
@@ -926,63 +917,54 @@ const jsonLd = {
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: 0.85rem;
   }
 
   .saf-rule-item {
     display: flex;
-    gap: 0.95rem;
-    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.55rem;
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 18px;
+    border-radius: 16px;
     padding: 1.05rem 1.2rem;
-    box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.05);
+  }
+
+  .saf-rule-head {
+    display: flex;
+    align-items: center;
+    gap: 0.72rem;
+    min-width: 0;
   }
 
   .saf-rule-check {
     width: 36px;
     height: 36px;
-    border-radius: 11px;
-    background: #F3E8FF;
+    border-radius: 10px;
+    background: #F5F3FF;
     border: 1px solid #E9D5FF;
     color: #5728B2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    margin-top: 2px;
-  }
-
-  .saf-rule-body {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .saf-rule-meta {
-    margin-bottom: 0.25rem;
-  }
-
-  .saf-rule-kicker {
-    font-size: 0.68rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #5728B2;
   }
 
   .saf-rule-item strong {
-    display: block;
+    flex: 1;
+    min-width: 0;
     font-size: 0.98rem;
-    font-weight: 750;
+    font-weight: 800;
     color: #0F172A;
-    margin-bottom: 0.28rem;
+    line-height: 1.28;
+    margin: 0;
   }
 
   .saf-rule-item p {
-    font-size: 0.89rem;
+    font-size: 0.875rem;
     color: #475569;
-    line-height: 1.58;
+    line-height: 1.56;
     margin: 0;
   }
 
@@ -1271,6 +1253,28 @@ const jsonLd = {
     border-bottom: 1px solid #F1F5F9;
   }
 
+  .saf-vet-card .saf-card-head {
+    row-gap: 0.35rem;
+  }
+
+  .saf-vet-card .saf-vet-num {
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .saf-vet-card .saf-card-title {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+  }
+
+  .saf-vet-card .saf-vet-status {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    align-self: start;
+  }
+
   .saf-card-icon,
   .saf-vet-num {
     grid-column: 1;
@@ -1433,17 +1437,21 @@ const jsonLd = {
   .saf-cta-eyebrow {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.5rem;
-    font-size: 0.72rem;
-    font-weight: 700;
+    font-size: clamp(0.64rem, 1.9vw, 0.74rem);
+    font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #5728B2;
-    background: rgba(87, 40, 178, 0.07);
-    border: 1px solid rgba(87, 40, 178, 0.2);
-    padding: 0.36rem 0.95rem;
+    letter-spacing: 0.055em;
+    color: #5B21B6;
+    background: #FFFFFF;
+    border: 1px solid #DDD6FE;
+    box-shadow: 0 4px 12px -4px rgba(87, 40, 178, 0.14);
+    padding: 0.42rem 0.98rem;
     border-radius: 9999px;
     margin-bottom: 1.15rem;
+    white-space: nowrap;
+    max-width: 100%;
   }
 
   .saf-cta-dot {
@@ -1451,7 +1459,8 @@ const jsonLd = {
     height: 7px;
     border-radius: 50%;
     background: #5728B2;
-    box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.18);
+    box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.16);
+    flex-shrink: 0;
   }
 
   .saf-cta-title {
@@ -1599,16 +1608,22 @@ const jsonLd = {
   @media (max-width: 1080px) {
     .saf-hero-grid,
     .saf-escort-grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 2rem;
     }
 
-    .saf-hero-content {
+    .saf-hero-content,
+    .saf-escort-content,
+    .saf-escort-visual {
       padding-top: 0;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .saf-hero-visual-wrapper {
-      max-width: 520px;
+      min-width: 0;
+      max-width: min(520px, 100%);
+      width: 100%;
       margin: 0.5rem auto 0;
     }
 
@@ -1659,8 +1674,15 @@ const jsonLd = {
       margin-bottom: 1.35rem;
     }
 
+    .saf-cta-eyebrow {
+      font-size: 0.62rem;
+      letter-spacing: 0.035em;
+      padding: 0.36rem 0.78rem;
+      gap: 0.4rem;
+    }
+
     .saf-cards-grid-4 {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .saf-cta-links-grid {

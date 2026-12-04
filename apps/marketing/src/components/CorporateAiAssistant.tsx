@@ -540,7 +540,7 @@ export default function CorporateAiAssistant() {
                 padding: '10px 12px',
                 borderRadius: '8px',
                 border: '1px solid #cbd5e1',
-                fontSize: '0.875rem',
+                fontSize: '1rem',
                 outline: 'none',
                 boxSizing: 'border-box'
               }}
