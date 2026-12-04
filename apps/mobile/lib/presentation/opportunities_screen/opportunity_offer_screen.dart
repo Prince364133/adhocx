@@ -226,7 +226,10 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
     final offerId = _extractOfferId(_activeOffer);
     if (offerId != null) {
       try {
-        await DriverService.instance.declineOffer(offerId);
+        await DriverService.instance.declineOffer(
+          offerId,
+          reason: 'DRIVER_PASSED',
+        );
       } catch (_) {}
     }
     Fluttertoast.showToast(msg: 'Trip offer declined');

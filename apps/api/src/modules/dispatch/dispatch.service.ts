@@ -272,7 +272,11 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     for (const offer of candidates) {
       const res = await this.db.offer.updateMany({
         where: { id: offer.id, status: OfferStatus.SENT },
-        data: { status: OfferStatus.EXPIRED, respondedAt: now },
+        data: {
+          status: OfferStatus.EXPIRED,
+          respondedAt: now,
+          declineReason: 'OFFER_TIMEOUT_EXPIRED',
+        },
       });
       if (res.count === 1) reaped.push(offer);
     }

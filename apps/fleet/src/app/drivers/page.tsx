@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { FleetDriverDetailDto, FleetDriverSummaryDto } from '@adhocx/contracts';
 import { Car, RotateCcw, Search, UserMinus, Users } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
@@ -24,6 +25,7 @@ function formatINR(value: number): string {
 }
 
 export default function FleetDriversPage() {
+  const router = useRouter();
   const storedUser = getStoredFleetUser();
   const isOwner = storedUser?.role === 'FLEET_OWNER';
 
@@ -259,7 +261,7 @@ export default function FleetDriversPage() {
                 {drivers.map((drv) => (
                   <tr
                     key={drv.id}
-                    onClick={() => void openDriverDrawer(drv.id)}
+                    onClick={() => router.push(`/drivers/${drv.id}`)}
                     style={{ cursor: 'pointer' }}
                   >
                     <td>
@@ -292,7 +294,7 @@ export default function FleetDriversPage() {
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                         <button
                           type="button"
-                          onClick={() => void openDriverDrawer(drv.id)}
+                          onClick={() => router.push(`/drivers/${drv.id}`)}
                           className="fleet-btn fleet-btn-sm fleet-btn-secondary"
                         >
                           View

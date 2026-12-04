@@ -2,19 +2,28 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
+  FleetDriverAnalyticsQueryDto,
   FleetDriverDetailDto,
+  FleetDriverDocumentDto,
+  FleetDriverOfferRecordDto,
+  FleetDriverRejectionSeriesPointDto,
   FleetDriverSummaryDto,
   FleetPortalDriverQueryDto,
   ReassignFleetVehicleDto,
 } from '@adhocx/contracts';
+import { StorageService } from '../../../../common/storage/storage.service';
 import { DatabaseService } from '../../../../database/database.service';
 import { FleetRequestContext } from '../guards/fleet.decorators';
 
 @Injectable()
 export class FleetDriversService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    @Optional() private readonly storage?: StorageService,
+  ) {}
 
   async listDrivers(
     fleetId: string,
@@ -88,14 +97,68 @@ export class FleetDriversService {
     return { items, total, page, limit };
   }
 
-  async getDriverDetail(fleetId: string, driverId: string): Promise<FleetDriverDetailDto> {
+  private async signDocUrl(raw?: string | null): Promise<string | undefined> {
+    if (!raw || typeof raw !== 'string' || !raw.trim()) return undefined;
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    if (this.storage?.getDocumentAccessUrl) {
+      try {
+        return await this.storage.getDocumentAccessUrl(raw);
+      } catch {
+        return raw;
+      }
+    }
+    return raw;
+  }
+
+  private buildRejectionSeries(
+    buckets: Map<string, { offered: number; accepted: number; rejected: number; expired: number; earnings: number }>,
+    isMonthly: boolean,
+  ): FleetDriverRejectionSeriesPointDto[] {
+    return Array.from(buckets.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([periodKey, v]) => ({
+        periodKey,
+        label: isMonthly ? periodKey : periodKey.slice(5),
+        offered: v.offered,
+        accepted: v.accepted,
+        rejected: v.rejected,
+        expired: v.expired,
+        rejectionRatePct:
+          v.offered > 0 ? Number(((v.rejected / v.offered) * 100).toFixed(1)) : 0,
+        acceptanceRatePct:
+          v.offered > 0 ? Number(((v.accepted / v.offered) * 100).toFixed(1)) : 0,
+        earnings: Number(v.earnings.toFixed(2)),
+      }));
+  }
+
+  async getDriverDetail(
+    fleetId: string,
+    driverId: string,
+    query: FleetDriverAnalyticsQueryDto = {},
+  ): Promise<FleetDriverDetailDto> {
+    const dateRange =
+      query.from || query.to
+        ? {
+            ...(query.from ? { gte: new Date(`${query.from}T00:00:00.000Z`) } : {}),
+            ...(query.to ? { lte: new Date(`${query.to}T23:59:59.999Z`) } : {}),
+          }
+        : undefined;
+
     const driver = await this.db.driver.findFirst({
       where: { id: driverId, fleetId },
       include: {
         user: { select: { email: true } },
-        trips: {
+        vehicles: {
           orderBy: { createdAt: 'desc' },
-          take: 50,
+          take: 1,
+        },
+        trips: {
+          where: {
+            ...(dateRange ? { createdAt: dateRange } : {}),
+            ...(query.status && query.status !== 'ALL' ? { status: query.status as any } : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
           select: {
             id: true,
             status: true,
@@ -106,6 +169,7 @@ export class FleetDriversService {
             startedAt: true,
             completedAt: true,
             createdAt: true,
+            pricingSnapshot: { select: { distanceM: true } },
           },
         },
         settlements: {
@@ -128,39 +192,75 @@ export class FleetDriversService {
       });
     }
 
+    const includeOnDemand = !query.source || query.source === 'ALL' || query.source === 'ON_DEMAND';
+    const includeCorporate = !query.source || query.source === 'ALL' || query.source === 'CORPORATE_ETS';
+
     const monthlyMap = new Map<string, { trips: number; earnings: number }>();
-    for (const t of driver.trips) {
-      const month = t.createdAt.toISOString().slice(0, 7);
-      const entry = monthlyMap.get(month) || { trips: 0, earnings: 0 };
-      entry.trips++;
-      if (t.status === 'COMPLETED') {
-        entry.earnings += Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
+    const dailySeriesMap = new Map<string, { offered: number; accepted: number; rejected: number; expired: number; earnings: number }>();
+    const monthlySeriesMap = new Map<string, { offered: number; accepted: number; rejected: number; expired: number; earnings: number }>();
+
+    const ensureBucket = (
+      map: Map<string, { offered: number; accepted: number; rejected: number; expired: number; earnings: number }>,
+      key: string,
+    ) => {
+      let b = map.get(key);
+      if (!b) {
+        b = { offered: 0, accepted: 0, rejected: 0, expired: 0, earnings: 0 };
+        map.set(key, b);
       }
-      monthlyMap.set(month, entry);
+      return b;
+    };
+
+    const mappedTrips: FleetDriverDetailDto['trips'] = [];
+    let onDemandCompletedEarnings = 0;
+    let onDemandTripCount = 0;
+
+    if (includeOnDemand) {
+      onDemandTripCount = driver.trips.length;
+      for (const t of driver.trips) {
+        const month = t.createdAt.toISOString().slice(0, 7);
+        const day = t.createdAt.toISOString().slice(0, 10);
+        const entry = monthlyMap.get(month) || { trips: 0, earnings: 0 };
+        entry.trips++;
+        const earned =
+          t.status === 'COMPLETED'
+            ? Number(t.totalDriverEarnings ?? t.driverRate ?? 0)
+            : 0;
+        if (t.status === 'COMPLETED') {
+          entry.earnings += earned;
+          onDemandCompletedEarnings += earned;
+          ensureBucket(dailySeriesMap, day).earnings += earned;
+          ensureBucket(monthlySeriesMap, month).earnings += earned;
+        }
+        monthlyMap.set(month, entry);
+
+        mappedTrips.push({
+          id: t.id,
+          source: 'ON_DEMAND',
+          status: t.status,
+          pickupAddress: t.pickupAddress,
+          dropAddress: t.dropAddress,
+          distanceKm: (t as any).pricingSnapshot?.distanceM
+            ? Number(((t as any).pricingSnapshot.distanceM / 1000).toFixed(1))
+            : undefined,
+          earnings: t.status === 'COMPLETED' ? earned : undefined,
+          startedAt: t.startedAt?.toISOString(),
+          completedAt: t.completedAt?.toISOString(),
+        });
+      }
     }
-
-    const completedEarnings = driver.trips
-      .filter((t) => t.status === 'COMPLETED')
-      .reduce((sum, t) => sum + Number(t.totalDriverEarnings ?? t.driverRate ?? 0), 0);
-
-    const mappedTrips = driver.trips.map((t) => ({
-      id: t.id,
-      source: 'ON_DEMAND' as const,
-      status: t.status,
-      pickupAddress: t.pickupAddress,
-      dropAddress: t.dropAddress,
-      earnings: t.status === 'COMPLETED' ? Number(t.totalDriverEarnings ?? t.driverRate ?? 0) : undefined,
-      startedAt: t.startedAt?.toISOString(),
-      completedAt: t.completedAt?.toISOString(),
-    }));
 
     let corpCount = 0;
     let corpCompletedEarnings = 0;
-    if ((this.db as any).corporateRoute?.findMany) {
+    if (includeCorporate && (this.db as any).corporateRoute?.findMany) {
       const corpRoutes: any[] = await (this.db as any).corporateRoute.findMany({
-        where: { driverId },
+        where: {
+          driverId,
+          ...(dateRange ? { createdAt: dateRange } : {}),
+          ...(query.status && query.status !== 'ALL' ? { status: query.status } : {}),
+        },
         orderBy: { createdAt: 'desc' },
-        take: 40,
+        take: 100,
         include: {
           office: { select: { name: true, address: true } },
           stops: { orderBy: { stopSequence: 'asc' }, take: 1 },
@@ -176,26 +276,190 @@ export class FleetDriversService {
           (s: number, e: any) => s + Number(e.totalEarnedPaise || 0) / 100,
           0,
         );
+        const createdDt = new Date(r.createdAt);
+        const mKey = createdDt.toISOString().slice(0, 7);
+        const dKey = createdDt.toISOString().slice(0, 10);
         if (r.status === 'COMPLETED') {
           corpCompletedEarnings += earned;
-          const mKey = new Date(r.createdAt).toISOString().slice(0, 7);
           const cur = monthlyMap.get(mKey) || { trips: 0, earnings: 0 };
           cur.trips += 1;
           cur.earnings += earned;
           monthlyMap.set(mKey, cur);
+          ensureBucket(dailySeriesMap, dKey).earnings += earned;
+          ensureBucket(monthlySeriesMap, mKey).earnings += earned;
         }
         mappedTrips.push({
           id: r.id,
-          source: 'CORPORATE_ETS' as any,
+          source: 'CORPORATE_ETS',
           status: r.status === 'IN_TRANSIT' ? 'IN_PROGRESS' : r.status,
-          pickupAddress: r.stops?.[0]?.address || 'Corporate Pickup',
+          pickupAddress: r.stops?.[0]?.addressText || r.stops?.[0]?.address || 'Corporate Pickup',
           dropAddress: r.office?.name || r.office?.address || 'Corporate Office',
+          distanceKm: r.estDistanceMeters
+            ? Number((Number(r.estDistanceMeters) / 1000).toFixed(1))
+            : undefined,
           earnings: r.status === 'COMPLETED' ? earned : undefined,
           startedAt: r.startedAt ? new Date(r.startedAt).toISOString() : undefined,
           completedAt: r.status === 'COMPLETED' ? new Date(r.updatedAt).toISOString() : undefined,
         });
       }
     }
+
+    // Offer & Rejection Analytics (On-Demand Offer + CorporateDriverOffer)
+    const offerRecords: FleetDriverOfferRecordDto[] = [];
+    let totalOffered = 0;
+    let accepted = 0;
+    let rejected = 0;
+    let expired = 0;
+    let pending = 0;
+
+    if (includeOnDemand && (this.db as any).offer?.findMany) {
+      const onDemandOffers: any[] = await (this.db as any).offer.findMany({
+        where: {
+          driverId,
+          ...(dateRange ? { createdAt: dateRange } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 250,
+        include: {
+          requirement: { select: { pickupAddress: true, dropAddress: true } },
+          assignment: { select: { trip: { select: { id: true } } } },
+        },
+      });
+      for (const o of onDemandOffers) {
+        const dt = new Date(o.createdAt);
+        const dKey = dt.toISOString().slice(0, 10);
+        const mKey = dt.toISOString().slice(0, 7);
+        const dB = ensureBucket(dailySeriesMap, dKey);
+        const mB = ensureBucket(monthlySeriesMap, mKey);
+        totalOffered++;
+        dB.offered++;
+        mB.offered++;
+        if (o.status === 'ACCEPTED') {
+          accepted++;
+          dB.accepted++;
+          mB.accepted++;
+        } else if (o.status === 'DECLINED') {
+          rejected++;
+          dB.rejected++;
+          mB.rejected++;
+        } else if (o.status === 'EXPIRED') {
+          expired++;
+          dB.expired++;
+          mB.expired++;
+        } else if (o.status === 'SENT' || o.status === 'CREATED') {
+          pending++;
+        }
+        offerRecords.push({
+          id: o.id,
+          source: 'ON_DEMAND',
+          status: o.status,
+          createdAt: dt.toISOString(),
+          respondedAt: o.respondedAt ? new Date(o.respondedAt).toISOString() : undefined,
+          reason: o.declineReason || undefined,
+          pickupAddress: o.requirement?.pickupAddress || undefined,
+          dropAddress: o.requirement?.dropAddress || undefined,
+          distanceKm: o.distanceKm != null ? Number(o.distanceKm) : undefined,
+          tripId: o.assignment?.trip?.id || undefined,
+        });
+      }
+    }
+
+    if (includeCorporate && (this.db as any).corporateDriverOffer?.findMany) {
+      const corpOffers: any[] = await (this.db as any).corporateDriverOffer.findMany({
+        where: {
+          driverId,
+          ...(dateRange ? { createdAt: dateRange } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 250,
+        include: {
+          route: {
+            select: {
+              id: true,
+              estDistanceMeters: true,
+              office: { select: { name: true, address: true } },
+              stops: { orderBy: { stopSequence: 'asc' }, take: 1, select: { addressText: true } },
+            },
+          },
+        },
+      });
+      for (const o of corpOffers) {
+        const dt = new Date(o.createdAt);
+        const dKey = dt.toISOString().slice(0, 10);
+        const mKey = dt.toISOString().slice(0, 7);
+        const dB = ensureBucket(dailySeriesMap, dKey);
+        const mB = ensureBucket(monthlySeriesMap, mKey);
+        totalOffered++;
+        dB.offered++;
+        mB.offered++;
+        if (o.status === 'ACCEPTED') {
+          accepted++;
+          dB.accepted++;
+          mB.accepted++;
+        } else if (o.status === 'REJECTED') {
+          rejected++;
+          dB.rejected++;
+          mB.rejected++;
+        } else if (o.status === 'EXPIRED') {
+          expired++;
+          dB.expired++;
+          mB.expired++;
+        } else if (o.status === 'SENT') {
+          pending++;
+        }
+        offerRecords.push({
+          id: o.id,
+          source: 'CORPORATE_ETS',
+          status: o.status,
+          createdAt: dt.toISOString(),
+          respondedAt: o.respondedAt ? new Date(o.respondedAt).toISOString() : undefined,
+          reason: o.rejectReason || undefined,
+          pickupAddress: o.route?.stops?.[0]?.addressText || 'Corporate Pickup',
+          dropAddress: o.route?.office?.name || o.route?.office?.address || 'Corporate Office',
+          distanceKm: o.route?.estDistanceMeters
+            ? Number((Number(o.route.estDistanceMeters) / 1000).toFixed(1))
+            : undefined,
+          tripId: o.status === 'ACCEPTED' ? o.route?.id : undefined,
+        });
+      }
+    }
+
+    offerRecords.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    // Sign all uploaded KYC & Vehicle documents
+    const isVerified = driver.verificationStatus === 'VERIFIED';
+    const kycJson = driver.kycDocuments && typeof driver.kycDocuments === 'object' ? (driver.kycDocuments as any) : {};
+    const rawDocSpecs: Array<{
+      key: string;
+      label: string;
+      category: 'IDENTITY' | 'LICENSE' | 'VEHICLE';
+      raw?: string | null;
+    }> = [
+      { key: 'profilePhoto', label: 'Driver Selfie / Profile Photo', category: 'IDENTITY', raw: (driver as any).profilePhotoUrl || kycJson.profilePhotoUrl },
+      { key: 'aadharFront', label: 'Aadhaar Card (Front)', category: 'IDENTITY', raw: driver.aadharFrontUrl },
+      { key: 'aadharBack', label: 'Aadhaar Card (Back)', category: 'IDENTITY', raw: driver.aadharBackUrl },
+      { key: 'panDoc', label: 'PAN Card', category: 'IDENTITY', raw: driver.panDocUrl },
+      { key: 'dlFront', label: 'Driving License (Front)', category: 'LICENSE', raw: driver.dlFrontUrl },
+      { key: 'dlBack', label: 'Driving License (Back)', category: 'LICENSE', raw: driver.dlBackUrl },
+      { key: 'rcDoc', label: 'Vehicle RC Book', category: 'VEHICLE', raw: driver.rcDocUrl || kycJson.rcFrontUrl },
+      { key: 'insuranceDoc', label: 'Vehicle Insurance', category: 'VEHICLE', raw: driver.insuranceDocUrl },
+      { key: 'vehiclePhoto', label: 'Vehicle Photo', category: 'VEHICLE', raw: driver.vehiclePhotoUrl },
+    ];
+    const documents: FleetDriverDocumentDto[] = [];
+    for (const spec of rawDocSpecs) {
+      const signed = await this.signDocUrl(spec.raw);
+      if (signed) {
+        documents.push({
+          key: spec.key,
+          label: spec.label,
+          category: spec.category,
+          url: signed,
+          verified: isVerified,
+        });
+      }
+    }
+
+    const activeVeh = (driver as any).vehicles?.[0];
 
     return {
       id: driver.id,
@@ -204,12 +468,43 @@ export class FleetDriversService {
       email: driver.user?.email || undefined,
       verificationStatus: driver.verificationStatus,
       availabilityStatus: driver.availabilityStatus,
-      vehiclePlate: driver.vehiclePlate || undefined,
-      vehicleType: driver.vehicleType || undefined,
-      vehicleModel: driver.vehicleModel || undefined,
+      vehiclePlate: driver.vehiclePlate || activeVeh?.registrationNumber || undefined,
+      vehicleType: driver.vehicleType || activeVeh?.vehicleType || undefined,
+      vehicleModel: driver.vehicleModel || activeVeh?.model || undefined,
       fleetAssignedAt: driver.fleetAssignedAt?.toISOString(),
-      tripsInPeriod: driver.trips.length + corpCount,
-      earningsInPeriod: completedEarnings + corpCompletedEarnings,
+      averageRating: driver.averageRating ?? 5.0,
+      ratingCount: driver.ratingCount ?? 0,
+      trustScore: driver.trustScore ?? 100.0,
+      acceptanceRate: driver.acceptanceRate ?? 100.0,
+      acceptedOffers: driver.acceptedOffers ?? accepted,
+      declinedOffers: driver.declinedOffers ?? rejected,
+      vehicleDetails: activeVeh
+        ? {
+            id: activeVeh.id,
+            registrationNumber: activeVeh.registrationNumber,
+            vehicleType: activeVeh.vehicleType,
+            make: activeVeh.make || undefined,
+            model: activeVeh.model || undefined,
+            rcNumber: activeVeh.rcNumber || undefined,
+            insuranceExpiry: activeVeh.insuranceExpiry ? new Date(activeVeh.insuranceExpiry).toISOString() : undefined,
+            verificationStatus: activeVeh.verificationStatus,
+          }
+        : undefined,
+      offerStats: {
+        totalOffered,
+        accepted,
+        rejected,
+        expired,
+        pending,
+        rejectionRatePct: totalOffered > 0 ? Number(((rejected / totalOffered) * 100).toFixed(1)) : 0,
+        acceptanceRatePct: totalOffered > 0 ? Number(((accepted / totalOffered) * 100).toFixed(1)) : 0,
+      },
+      dailyRejectionSeries: this.buildRejectionSeries(dailySeriesMap, false),
+      monthlyRejectionSeries: this.buildRejectionSeries(monthlySeriesMap, true),
+      documents,
+      offers: offerRecords,
+      tripsInPeriod: onDemandTripCount + corpCount,
+      earningsInPeriod: onDemandCompletedEarnings + corpCompletedEarnings,
       trips: mappedTrips,
       monthlyActivity: Array.from(monthlyMap.entries())
         .sort(([a], [b]) => b.localeCompare(a))

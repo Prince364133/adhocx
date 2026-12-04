@@ -1176,7 +1176,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               ],
                             ),
                             Text(
-                              offerHasEscort ? 'Tap to view route & accept guaranteed fare • Escort included' : 'Tap to view route & accept guaranteed fare',
+                              _isFleetDriver
+                                  ? (offerHasEscort
+                                      ? 'Tap to view route & accept fleet duty • Escort included'
+                                      : 'Tap to view route & accept fleet duty')
+                                  : (offerHasEscort
+                                      ? 'Tap to view route & accept guaranteed fare • Escort included'
+                                      : 'Tap to view route & accept guaranteed fare'),
                               style: AppTypography.caption(
                                 color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                               ),
@@ -1325,7 +1331,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final offer = _liveOffer;
     final isDirectOffer = offer != null;
 
-    final offerId = offer?['id'] as String?;
+    final offerId = (offer?['id'] ?? offer?['offerId'])?.toString();
     final requirementId = (offer?['requirementId'] ?? offer?['id']) as String? ?? '';
     final rawDisplayId = requirementId.length > 8 ? 'REQ-${requirementId.substring(0, 8).toUpperCase()}' : requirementId;
 
@@ -1514,8 +1520,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       child: OutlinedButton(
                         onPressed: () async {
                           try {
-                            if (offerId != null) {
-                              await DriverService.instance.declineOffer(offerId);
+                            if (offerId != null && offerId.isNotEmpty) {
+                              await DriverService.instance.declineOffer(
+                                offerId,
+                                reason: 'DRIVER_PASSED',
+                              );
                             }
                             Fluttertoast.showToast(msg: 'Offer declined');
                           } catch (_) {}

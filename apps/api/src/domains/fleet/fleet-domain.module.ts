@@ -29,6 +29,9 @@ import { FleetShiftsController } from './portal/shifts/fleet-shifts.controller';
 import { FleetShiftsService } from './portal/shifts/fleet-shifts.service';
 import { FleetSupportController } from './portal/support/fleet-support.controller';
 import { FleetSupportService } from './portal/support/fleet-support.service';
+import { FleetTripsController } from './portal/trips/fleet-trips.controller';
+import { FleetTripsService } from './portal/trips/fleet-trips.service';
+import { FleetExcelExportService } from './portal/export/fleet-excel-export.service';
 
 /**
  * Fleet Domain (Bounded Context: Fleet Supply, Compliance & Fleet Portal Operations)
@@ -48,6 +51,7 @@ import { FleetSupportService } from './portal/support/fleet-support.service';
     FleetShiftsController,
     FleetSupportController,
     FleetNotificationsController,
+    FleetTripsController,
   ],
   providers: [
     FleetAdminOperationsService,
@@ -64,6 +68,8 @@ import { FleetSupportService } from './portal/support/fleet-support.service';
     FleetShiftsService,
     FleetSupportService,
     FleetNotificationsService,
+    FleetTripsService,
+    FleetExcelExportService,
   ],
   exports: [
     FleetAdminOperationsService,
@@ -78,6 +84,8 @@ import { FleetSupportService } from './portal/support/fleet-support.service';
     FleetShiftsService,
     FleetSupportService,
     FleetNotificationsService,
+    FleetTripsService,
+    FleetExcelExportService,
     DriversModule,
     VehiclesModule,
     VendorsModule,

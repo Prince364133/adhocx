@@ -4,16 +4,20 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Optional,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   FleetAdminRole,
+  FleetDriverAnalyticsQueryDto,
   FleetPortalDriverQueryDto,
   ReassignFleetVehicleDto,
   RemoveFleetDriverDto,
@@ -22,13 +26,17 @@ import { FleetAuthGuard } from '../guards/fleet-auth.guard';
 import { FleetRolesGuard } from '../guards/fleet-roles.guard';
 import { CurrentFleetUser, FleetRequestContext, FleetRoles } from '../guards/fleet.decorators';
 import { FleetDriversService } from './fleet-drivers.service';
+import { FleetExcelExportService } from '../export/fleet-excel-export.service';
 
 @ApiTags('Fleet Portal Drivers')
 @ApiBearerAuth()
 @UseGuards(FleetAuthGuard, FleetRolesGuard)
 @Controller('fleet/drivers')
 export class FleetDriversController {
-  constructor(private readonly driversService: FleetDriversService) {}
+  constructor(
+    private readonly driversService: FleetDriversService,
+    @Optional() private readonly excelExport?: FleetExcelExportService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List paginated drivers belonging to the signed-in fleet' })
@@ -39,13 +47,30 @@ export class FleetDriversController {
     return this.driversService.listDrivers(user.fleetId, query);
   }
 
+  @Get(':driverId/export.xlsx')
+  @ApiOperation({ summary: 'Export driver rejection analytics, trips, earnings, and offers as a styled Excel workbook' })
+  async exportDriverExcel(
+    @CurrentFleetUser() user: FleetRequestContext,
+    @Param('driverId', new ParseUUIDPipe()) driverId: string,
+    @Query() query: FleetDriverAnalyticsQueryDto,
+    @Res() res: Response,
+  ) {
+    const buffer = await this.excelExport!.exportDriverWorkbook(user.fleetId, driverId, query);
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="fleet-driver-${driverId.slice(0, 8)}.xlsx"`,
+    });
+    res.send(buffer);
+  }
+
   @Get(':driverId')
-  @ApiOperation({ summary: 'Get fleet-scoped driver profile, 1:1 vehicle, trip history, earnings, and payouts' })
+  @ApiOperation({ summary: 'Get fleet-scoped driver profile, rejection analytics, documents, 1:1 vehicle, trip history, earnings, and payouts' })
   async getDriverDetail(
     @CurrentFleetUser() user: FleetRequestContext,
     @Param('driverId', new ParseUUIDPipe()) driverId: string,
+    @Query() query: FleetDriverAnalyticsQueryDto,
   ) {
-    return this.driversService.getDriverDetail(user.fleetId, driverId);
+    return this.driversService.getDriverDetail(user.fleetId, driverId, query);
   }
 
   @Patch(':driverId/vehicle')

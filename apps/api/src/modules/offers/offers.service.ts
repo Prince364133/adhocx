@@ -586,6 +586,7 @@ export class OffersService {
       data: {
         status: OfferStatus.DECLINED,
         respondedAt: new Date(),
+        declineReason: reason ? reason.trim().slice(0, 160) : 'DECLINED_BY_DRIVER',
       },
     });
     if (transitioned.count === 0) {

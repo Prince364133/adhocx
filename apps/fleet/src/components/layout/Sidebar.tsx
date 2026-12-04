@@ -10,6 +10,7 @@ import {
   LifeBuoy,
   LogOut,
   type LucideIcon,
+  Route,
   Target,
   UserCircle,
   Users,
@@ -29,6 +30,7 @@ const FLEET_NAV_ITEMS: FleetNavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/drivers', label: 'Driver Management', icon: Users },
   { href: '/live-operations', label: 'Live Operations', icon: Activity },
+  { href: '/trips', label: 'Trips & Routes', icon: Route },
   { href: '/earnings', label: 'Earnings & Payouts', icon: Wallet },
   { href: '/incentives', label: 'Driver Incentives', icon: Target },
   ...(SHIFTS_ENABLED

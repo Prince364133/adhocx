@@ -20,6 +20,8 @@ import type {
   FleetSupportAttachmentLinkDto,
   FleetSupportTicketDetailDto,
   FleetSupportTicketDto,
+  FleetTripDetailDto,
+  FleetTripListItemDto,
   PresignFleetSupportAttachmentDto,
   ReassignFleetVehicleDto,
   ReplyFleetSupportTicketDto,
@@ -148,8 +150,97 @@ export const fleetApi = {
     const q = qs.toString() ? `?${qs.toString()}` : '';
     return fleetRequest<{ items: FleetDriverSummaryDto[]; total: number; page: number; limit: number }>(`/drivers${q}`);
   },
-  getDriverDetail: (driverId: string) =>
-    fleetRequest<FleetDriverDetailDto>(`/drivers/${driverId}`),
+  getDriverDetail: (
+    driverId: string,
+    params?: { from?: string; to?: string; granularity?: 'DAILY' | 'MONTHLY'; source?: string; status?: string },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.granularity) qs.set('granularity', params.granularity);
+    if (params?.source && params.source !== 'ALL') qs.set('source', params.source);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return fleetRequest<FleetDriverDetailDto>(`/drivers/${driverId}${q}`);
+  },
+  downloadDriverExcel: async (
+    driverId: string,
+    params?: { from?: string; to?: string; source?: string; status?: string },
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.source && params.source !== 'ALL') qs.set('source', params.source);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    const token = getFleetToken();
+    const res = await fetch(`${getFleetApiBaseUrl()}/drivers/${driverId}/export.xlsx${q}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Unable to export driver Excel workbook.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fleet-driver-${driverId.slice(0, 8)}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+  listTrips: (params?: {
+    driverId?: string;
+    source?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.driverId) qs.set('driverId', params.driverId);
+    if (params?.source && params.source !== 'ALL') qs.set('source', params.source);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return fleetRequest<{ items: FleetTripListItemDto[]; total: number; page: number; limit: number }>(`/trips${q}`);
+  },
+  getTripDetail: (tripId: string, source?: 'ON_DEMAND' | 'CORPORATE_ETS') => {
+    const q = source ? `?source=${encodeURIComponent(source)}` : '';
+    return fleetRequest<FleetTripDetailDto>(`/trips/${tripId}${q}`);
+  },
+  downloadTripsExcel: async (params?: {
+    driverId?: string;
+    source?: string;
+    status?: string;
+    from?: string;
+    to?: string;
+    search?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.driverId) qs.set('driverId', params.driverId);
+    if (params?.source && params.source !== 'ALL') qs.set('source', params.source);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.search) qs.set('search', params.search);
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    const token = getFleetToken();
+    const res = await fetch(`${getFleetApiBaseUrl()}/trips/export.xlsx${q}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Unable to export trips Excel workbook.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fleet-trips-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
   reassignVehicle: (driverId: string, dto: ReassignFleetVehicleDto) =>
     fleetRequest<{ id: string; fullName: string; vehiclePlate: string }>(`/drivers/${driverId}/vehicle`, {
       method: 'PATCH',

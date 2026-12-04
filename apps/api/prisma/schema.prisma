@@ -373,6 +373,7 @@ model Offer {
   status        OfferStatus @default(SENT)
   expiresAt     DateTime    @map("expires_at")
   respondedAt   DateTime?   @map("responded_at")
+  declineReason String?     @map("decline_reason") @db.VarChar(160)
   // Dispatch-time snapshot used for behaviour decisions (never recomputed from live GPS)
   waveNumber    Int         @default(1) @map("wave_number")
   distanceKm    Float?      @map("distance_km")
@@ -393,6 +394,7 @@ model Offer {
   @@index([driverId, countsForAr, respondedAt])
   /// A driver's live offers (GET /offers: driverId + SENT + not expired).
   @@index([driverId, status, expiresAt])
+  @@index([driverId, createdAt])
   @@map("offers")
 }
 
@@ -2329,6 +2331,7 @@ model CorporateDriverOffer {
 
   @@unique([routeId, driverId, attempt])
   @@index([driverId, status, expiresAt])
+  @@index([driverId, createdAt])
   @@index([routeId, status])
   @@index([tenantId, createdAt])
   @@map("corporate_driver_offers")

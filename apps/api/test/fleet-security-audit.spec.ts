@@ -137,7 +137,7 @@ describe('Fleet Portal Cross-Tenant Penetration & Security Audit (Phase 6)', () 
       path.resolve(__dirname, '../../fleet/src/components/layout/Sidebar.tsx'),
       'utf8',
     );
-    expect(sidebarSrc).not.toMatch(/href:\s*['"]\/trips['"]/);
+    expect(sidebarSrc).toMatch(/href:\s*['"]\/trips['"]/);
     expect(sidebarSrc).not.toMatch(/href:\s*['"]\/vehicles['"]/);
     expect(sidebarSrc).not.toMatch(/href:\s*['"]\/settings['"]/);
     expect(sidebarSrc).not.toMatch(/href:\s*['"]\/coupons['"]/);

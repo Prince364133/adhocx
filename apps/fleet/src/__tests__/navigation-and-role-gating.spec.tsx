@@ -36,6 +36,7 @@ describe('Sidebar Navigation, Forbidden Routes & Role-Based UI Gating', () => {
     expect(html).toContain('Dashboard');
     expect(html).toContain('Driver Management');
     expect(html).toContain('Live Operations');
+    expect(html).toContain('Trips &amp; Routes');
     expect(html).toContain('Earnings &amp; Payouts');
     expect(html).toContain('Driver Incentives');
     expect(html).toContain('Support Center');
@@ -43,8 +44,8 @@ describe('Sidebar Navigation, Forbidden Routes & Role-Based UI Gating', () => {
     expect(html).not.toContain('href="/notifications"');
     expect(html).toContain('Sign Out');
 
+    expect(html).toContain('href="/trips"');
     // Strictly excluded standalone modules per PRD
-    expect(html).not.toContain('href="/trips"');
     expect(html).not.toContain('href="/vehicles"');
     expect(html).not.toContain('href="/settings"');
     expect(html).not.toContain('href="/coupons"');
