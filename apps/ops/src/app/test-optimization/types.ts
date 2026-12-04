@@ -40,7 +40,6 @@ export interface GeocodedPoint {
   lat: number;
   lng: number;
   formattedAddress: string;
-  isSimulatedGeocode?: boolean;
 }
 
 export interface TestEmployee {
@@ -59,7 +58,6 @@ export interface TestEmployee {
   estimatedPickupTime?: string;
   directDistanceKm?: number;
   outOfRadius?: boolean;
-  isSimulatedGeocode?: boolean;
 }
 
 export interface RouteOptionLeg {
@@ -189,7 +187,7 @@ export interface ClusterAuditInfo {
   avgDetourMinutes: number;
   vehicleUtilizationPct: number;
   localSolveTimeMs: number;
-  externalApiTimeMs: number;
+  candidateGenerationTimeMs?: number;
   isRealRoad: boolean;
   scoringProfileUsed: OptimizationProfile;
   isNightShift?: boolean;
@@ -532,7 +530,7 @@ export interface WhatIfScenarioResult {
   suvCount: number;
   totalCost: number;
   totalKm: number;
-  avgIdf: number;
+  avgIdf?: number;
   unassignedCount: number;
   costDifferenceVsCurrent: number;
 }

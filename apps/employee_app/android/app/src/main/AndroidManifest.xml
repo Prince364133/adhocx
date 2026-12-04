@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Read-only access for the employee-selected emergency contacts picker -->
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
     
     <!-- Location Permissions for Pickup Point Navigation & Live Cab Approaching Status -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>

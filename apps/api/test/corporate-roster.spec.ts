@@ -77,6 +77,7 @@ describe('Corporate Roster Ingestion & Template Service', () => {
       expect(headers).toContain('login_time');
       expect(headers).toContain('logout_time');
       expect(headers).toContain('home_address*');
+      expect(sheet!.rowCount).toBe(1);
     });
   });
 

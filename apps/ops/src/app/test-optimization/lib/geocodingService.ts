@@ -1,5 +1,4 @@
 import type { GeocodedPoint } from '../types.ts';
-import { PRE_GEOCODED_LOCATIONS } from '../sampleData.ts';
 
 const GOOGLE_API_KEY =
   process.env.GOOGLE_MAPS_API_KEY ||
@@ -28,12 +27,12 @@ export function normalizeAddressKey(address: string): string {
 }
 
 /**
- * Geocodes an address with caching, pre-geocoded sample lookup, Google API, and deterministic fallback.
+ * Geocodes an address using Google Maps, with an in-memory cache.
  */
 export async function geocodeAddress(
   address: string,
-  referenceLat: number = 17.4414,
-  referenceLng: number = 78.3809,
+  referenceLat?: number,
+  referenceLng?: number,
 ): Promise<GeocodedPoint> {
   const normKey = normalizeAddressKey(address);
 
@@ -42,33 +41,29 @@ export async function geocodeAddress(
     return sessionGeocodeCache.get(normKey)!;
   }
 
-  // 2. Pre-Geocoded Sample Locations Dictionary Lookup
-  for (const [key, val] of Object.entries(PRE_GEOCODED_LOCATIONS)) {
-    const normSampleKey = normalizeAddressKey(key);
-    if (
-      normKey === normSampleKey ||
-      normKey.includes(normSampleKey) ||
-      (normKey.length >= 15 && normSampleKey.includes(normKey))
-    ) {
-      const point: GeocodedPoint = {
-        lat: val.lat,
-        lng: val.lng,
-        formattedAddress: val.formatted || address,
-        isSimulatedGeocode: false,
-      };
-      cacheGeocodedPoint(normKey, point);
-      return point;
-    }
+  if (!GOOGLE_API_KEY) {
+    throw new Error('Google Maps API key is required to geocode addresses.');
   }
 
-  // 3. Google Places API (New Text Search - Highly accurate for Indian addresses, landmarks & localities)
-  if (GOOGLE_API_KEY) {
+  let placesError: unknown;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+    let response: Response;
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 6000);
-
-      const urlPlaces = 'https://places.googleapis.com/v1/places:searchText';
-      const placesRes = await fetch(urlPlaces, {
+      const locationBias =
+        referenceLat !== undefined &&
+        referenceLng !== undefined &&
+        Number.isFinite(referenceLat) &&
+        Number.isFinite(referenceLng)
+          ? {
+              circle: {
+                center: { latitude: referenceLat, longitude: referenceLng },
+                radius: 40000.0,
+              },
+            }
+          : undefined;
+      response = await fetch('https://places.googleapis.com/v1/places:searchText', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -78,87 +73,75 @@ export async function geocodeAddress(
         body: JSON.stringify({
           textQuery: address,
           regionCode: 'IN',
-          locationBias: {
-            circle: {
-              center: { latitude: referenceLat, longitude: referenceLng },
-              radius: 40000.0,
-            },
-          },
+          ...(locationBias ? { locationBias } : {}),
         }),
         signal: controller.signal,
       });
+    } finally {
       clearTimeout(timeout);
-
-      if (placesRes.ok) {
-        const pData = await placesRes.json();
-        if (pData.places && pData.places.length > 0) {
-          const firstPlace = pData.places[0];
-          if (firstPlace.location) {
-            const point: GeocodedPoint = {
-              lat: Number(firstPlace.location.latitude.toFixed(6)),
-              lng: Number(firstPlace.location.longitude.toFixed(6)),
-              formattedAddress: firstPlace.formattedAddress || address,
-              isSimulatedGeocode: false,
-            };
-            cacheGeocodedPoint(normKey, point);
-            return point;
-          }
-        }
-      }
-    } catch {
-      // Fall through to legacy Geocoding API or offline hash
     }
 
-    // 4. Fallback to Google Geocoding API (with region bias)
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
+    if (!response.ok) {
+      throw new Error(`Google Places API responded with ${response.status}.`);
+    }
 
+    const data = await response.json();
+    const place = data.places?.find(
+      (candidate: { location?: { latitude?: number; longitude?: number } }) =>
+        typeof candidate.location?.latitude === 'number' &&
+        typeof candidate.location?.longitude === 'number' &&
+        Number.isFinite(candidate.location?.latitude) &&
+        Number.isFinite(candidate.location?.longitude),
+    );
+    if (place?.location) {
+      const point: GeocodedPoint = {
+        lat: Number(place.location.latitude.toFixed(6)),
+        lng: Number(place.location.longitude.toFixed(6)),
+        formattedAddress: place.formattedAddress || address,
+      };
+      cacheGeocodedPoint(normKey, point);
+      return point;
+    }
+    placesError = new Error('Google Places API returned no matching location.');
+  } catch (error) {
+    placesError = error;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    let response: Response;
+    try {
       const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
         address,
       )}&region=in&key=${GOOGLE_API_KEY}`;
-
-      const res = await fetch(url, { signal: controller.signal });
+      response = await fetch(url, { signal: controller.signal });
+    } finally {
       clearTimeout(timeout);
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data.status === 'OK' && data.results && data.results.length > 0) {
-          const loc = data.results[0].geometry.location;
-          const point: GeocodedPoint = {
-            lat: Number(loc.lat.toFixed(6)),
-            lng: Number(loc.lng.toFixed(6)),
-            formattedAddress: data.results[0].formatted_address || address,
-            isSimulatedGeocode: false,
-          };
-          cacheGeocodedPoint(normKey, point);
-          return point;
-        }
-      }
-    } catch {
-      // Graceful fallback to deterministic local coordinate generator when offline
     }
+
+    if (!response.ok) {
+      throw new Error(`Google Geocoding API responded with ${response.status}.`);
+    }
+    const data = await response.json();
+    const location = data.results?.[0]?.geometry?.location;
+    if (data.status === 'OK' && Number.isFinite(location?.lat) && Number.isFinite(location?.lng)) {
+      const point: GeocodedPoint = {
+        lat: Number(location.lat.toFixed(6)),
+        lng: Number(location.lng.toFixed(6)),
+        formattedAddress: data.results[0].formatted_address || address,
+      };
+      cacheGeocodedPoint(normKey, point);
+      return point;
+    }
+    throw new Error(`Google Geocoding API returned ${data.status || 'no result'}.`);
+  } catch (error) {
+    const placesMessage = placesError instanceof Error ? ` ${placesError.message}` : '';
+    const geocodingMessage = error instanceof Error ? error.message : 'Unknown geocoding failure.';
+    throw new Error(`Could not geocode address.${placesMessage} ${geocodingMessage}`, {
+      cause: error,
+    });
   }
-
-  // 5. Deterministic Geodesic Hash relative to the depot/office
-  let hash = 0;
-  for (let i = 0; i < normKey.length; i++) {
-    hash = (hash << 5) - hash + normKey.charCodeAt(i);
-    hash |= 0;
-  }
-
-  const latOffset = ((Math.abs(hash) % 1000) / 10000) * (hash % 2 === 0 ? 1 : -1);
-  const lngOffset = ((Math.abs(hash >> 3) % 1000) / 10000) * (hash % 3 === 0 ? 1 : -1);
-
-  const fallbackPoint: GeocodedPoint = {
-    lat: Number((referenceLat + latOffset).toFixed(6)),
-    lng: Number((referenceLng + lngOffset).toFixed(6)),
-    formattedAddress: address,
-    isSimulatedGeocode: true,
-  };
-
-  cacheGeocodedPoint(normKey, fallbackPoint);
-  return fallbackPoint;
 }
 
 /**
@@ -166,8 +149,8 @@ export async function geocodeAddress(
  */
 export async function batchGeocodeAddresses(
   addresses: string[],
-  referenceLat: number = 17.4414,
-  referenceLng: number = 78.3809,
+  referenceLat?: number,
+  referenceLng?: number,
   concurrency = 5,
 ): Promise<Map<string, GeocodedPoint>> {
   const uniqueAddresses = Array.from(new Set(addresses));

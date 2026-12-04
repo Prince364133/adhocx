@@ -33,18 +33,6 @@ export class GoogleGeocodingAdapter {
     this.apiKey = process.env.GOOGLE_MAPS_API_KEY ?? '';
   }
 
-  /**
-   * Synthetic (non-Google) coordinates are only acceptable outside production, or when explicitly
-   * enabled with CORPORATE_GEOCODE_FALLBACK=true. In production a failed geocode must surface as an
-   * error: a fabricated point would place an office or pickup somewhere the cab can't find.
-   */
-  static fallbackAllowed(): boolean {
-    const flag = (process.env.CORPORATE_GEOCODE_FALLBACK ?? '').trim().toLowerCase();
-    if (['true', '1', 'yes', 'on'].includes(flag)) return true;
-    if (['false', '0', 'no', 'off'].includes(flag)) return false;
-    return (process.env.NODE_ENV ?? '').toLowerCase() !== 'production';
-  }
-
   /** Full-address digest: a truncated prefix collided for long addresses in the same complex. */
   static cacheKey(normalized: string): string {
     return `corporate:geocode:v2:${createHash('sha256').update(normalized).digest('hex')}`;
@@ -80,30 +68,18 @@ export class GoogleGeocodingAdapter {
       // Redis failover - proceed to API
     }
 
-    // 3. Call Google Geocoding API if key configured
-    if (this.apiKey) {
-      try {
-        const result = await this.fetchGoogleGeocode(raw);
-        setBounded(this.memoryCache, normalized, result, 5000);
-        try {
-          await this.redis.set(redisKey, JSON.stringify(result), 86400 * 7); // 7-day TTL
-        } catch {
-          // ignore redis error
-        }
-        return result;
-      } catch (err: any) {
-        if (!GoogleGeocodingAdapter.fallbackAllowed()) {
-          throw new Error(`Google Geocoding failed for "${raw}": ${err.message}`, { cause: err });
-        }
-        this.logger.warn(`Google Geocoding failed for "${raw}" (${err.message}). Using synthetic fallback coordinates (non-production).`);
-      }
-    } else if (!GoogleGeocodingAdapter.fallbackAllowed()) {
-      throw new Error(`GOOGLE_MAPS_API_KEY is not configured; cannot geocode "${raw}"`);
+    if (!this.apiKey) {
+      throw new Error('GOOGLE_MAPS_API_KEY is not configured; cannot geocode address.');
     }
 
-    // 4. Deterministic fallback for test / offline / missing key environments. Never cached, so a
-    //    real geocode replaces it as soon as Google is reachable again.
-    return this.generateFallbackCoordinates(raw);
+    const result = await this.fetchGoogleGeocode(raw);
+    setBounded(this.memoryCache, normalized, result, 5000);
+    try {
+      await this.redis.set(redisKey, JSON.stringify(result), 86400 * 7);
+    } catch {
+      // Redis is an optional cache; the verified Google result remains usable.
+    }
+    return result;
   }
 
   async reverseGeocode(
@@ -285,54 +261,5 @@ export class GoogleGeocodingAdapter {
     });
   }
 
-  /**
-   * Deterministic spatial fallback coordinates mapped to Hyderabad metropolitan area.
-   */
-  private generateFallbackCoordinates(address: string): GeocodedAddressResult {
-    const lower = address.toLowerCase();
-
-    // Known Hyderabad tech corridor coordinates
-    if (lower.includes('shamshabad') || lower.includes('airport')) {
-      return { lat: 17.2403, lng: 78.4294, matchedAddress: 'RGIA Shamshabad Airport, Hyderabad, Telangana', partialMatch: false, isRealGeocode: false };
-    }
-    if (lower.includes('hitec') || lower.includes('cyber') || lower.includes('mindspace')) {
-      return { lat: 17.4435, lng: 78.3772, matchedAddress: 'Hitec City, Hyderabad, Telangana', partialMatch: false, isRealGeocode: false };
-    }
-    if (lower.includes('gachibowli') || lower.includes('wipro') || lower.includes('financial district')) {
-      return { lat: 17.4401, lng: 78.3489, matchedAddress: 'Gachibowli, Hyderabad, Telangana', partialMatch: false, isRealGeocode: false };
-    }
-    if (lower.includes('madhapur') || lower.includes('durgam')) {
-      return { lat: 17.4483, lng: 78.3915, matchedAddress: 'Madhapur, Hyderabad, Telangana', partialMatch: false, isRealGeocode: false };
-    }
-    if (lower.includes('kondapur') || lower.includes('kothaguda')) {
-      return { lat: 17.4699, lng: 78.3578, matchedAddress: 'Kondapur, Hyderabad, Telangana', partialMatch: false, isRealGeocode: false };
-    }
-    if (lower.includes('jubilee') || lower.includes('banjara')) {
-      return { lat: 17.4319, lng: 78.4073, matchedAddress: 'Jubilee Hills, Hyderabad, Telangana', partialMatch: false, isRealGeocode: false };
-    }
-    if (lower.includes('kukatpally') || lower.includes('kphb')) {
-      return { lat: 17.4947, lng: 78.3996, matchedAddress: 'Kukatpally, Hyderabad, Telangana', partialMatch: false, isRealGeocode: false };
-    }
-    if (lower.includes('secunderabad') || lower.includes('begumpet')) {
-      return { lat: 17.4399, lng: 78.4983, matchedAddress: 'Secunderabad, Telangana', partialMatch: false, isRealGeocode: false };
-    }
-
-    // Hash-based deterministic coordinate within 15 km of Hyderabad center (17.43, 78.38)
-    let hash = 0;
-    for (let i = 0; i < address.length; i++) {
-      hash = (hash << 5) - hash + address.charCodeAt(i);
-      hash |= 0;
-    }
-    const offsetLat = ((Math.abs(hash) % 200) - 100) / 1000; // ~ -0.1 to +0.1 (~11 km)
-    const offsetLng = ((Math.abs(hash >> 3) % 200) - 100) / 1000;
-
-    return {
-      lat: Number((17.44 + offsetLat).toFixed(6)),
-      lng: Number((78.38 + offsetLng).toFixed(6)),
-      matchedAddress: address,
-      partialMatch: true,
-      isRealGeocode: false,
-    };
-  }
 }
 

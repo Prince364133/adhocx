@@ -594,6 +594,11 @@ class _AddressUpdateRequestScreenState
                           ),
                         ),
                       ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Press and hold the pin, then drag it. You can also tap the map to move it.',
+                        style: AppTypography.caption(color: p.textSecondary),
+                      ),
                       if (_mapError != null) ...[
                         const SizedBox(height: AppSpacing.sm),
                         Align(

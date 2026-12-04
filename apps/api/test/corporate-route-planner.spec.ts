@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import * as ExcelJS from 'exceljs';
 import { DatabaseService } from '../src/database/database.service';
 import { RedisService } from '../src/redis/redis.service';
 import { GoogleGeocodingAdapter } from '../src/domains/corporate/routing/google-geocoding.adapter';
@@ -15,9 +16,10 @@ import {
   EmployeeRecord,
 } from '../src/domains/corporate/routing/cvrptw-cluster-solver';
 import {
-  generateSampleCsv,
-  generateSampleExcelBuffer,
-} from '../src/domains/corporate/routing/sample-roster-generator';
+  generateRosterCsvTemplate,
+  generateRosterExcelTemplateBuffer,
+} from '../src/domains/corporate/routing/roster-template-generator';
+import { createCorporateRoutePlannerCsvFixture } from './helpers/corporate-route-planner-fixtures';
 import {
   DEFAULT_PRICING_CONFIG,
   selectCheapestCab,
@@ -27,6 +29,27 @@ describe('Corporate ETS - Route Planner Engine & Spatial Clustering Suite', () =
   jest.setTimeout(45000);
   let service: CorporateRoutePlannerService;
   let geocodingAdapter: GoogleGeocodingAdapter;
+
+  const geocodingFixture = (address: string) => {
+    const normalized = address.toLowerCase();
+    if (normalized.includes('mindspace') || normalized.includes('hitec')) {
+      return { lat: 17.44, lng: 78.38 };
+    }
+    if (normalized.includes('financial district') || normalized.includes('gachibowli')) {
+      return { lat: 17.42, lng: 78.35 };
+    }
+    if (normalized.includes('madhapur') || normalized.includes('bhooja')) {
+      return { lat: 17.45, lng: 78.39 };
+    }
+    if (normalized.includes('kondapur')) {
+      return { lat: 17.47, lng: 78.36 };
+    }
+    if (normalized.includes('shamshabad') || normalized.includes('airport')) {
+      return { lat: 17.24, lng: 78.43 };
+    }
+
+    return { lat: 17.44, lng: 78.38 };
+  };
 
   const redisStore = new Map<string, string>();
   const createdRouteRecords: any[] = [];
@@ -81,6 +104,15 @@ describe('Corporate ETS - Route Planner Engine & Spatial Clustering Suite', () =
 
     service = module.get<CorporateRoutePlannerService>(CorporateRoutePlannerService);
     geocodingAdapter = module.get<GoogleGeocodingAdapter>(GoogleGeocodingAdapter);
+    (geocodingAdapter as any).apiKey = 'test-google-maps-key';
+    jest
+      .spyOn(geocodingAdapter as any, 'fetchGoogleGeocode')
+      .mockImplementation(async (address: string) => ({
+        ...geocodingFixture(address),
+        matchedAddress: address,
+        partialMatch: false,
+        isRealGeocode: true,
+      }));
   });
 
   describe('Distance and request constraints', () => {
@@ -677,7 +709,7 @@ describe('Corporate ETS - Route Planner Engine & Spatial Clustering Suite', () =
     });
 
     it('should calculate departure time, leg ETAs, 5-min dwell buffers, and arrival time', async () => {
-      const csv = generateSampleCsv();
+      const csv = createCorporateRoutePlannerCsvFixture();
       const csvBuffer = Buffer.from(csv, 'utf-8');
 
       const loginTime = new Date('2026-11-10T08:00:00Z');
@@ -751,7 +783,7 @@ describe('Corporate ETS - Route Planner Engine & Spatial Clustering Suite', () =
 
   describe('4. Commit to Database & Export Workflow', () => {
     it('should commit calculated route plan into PostgreSQL database', async () => {
-      const csv = generateSampleCsv();
+      const csv = createCorporateRoutePlannerCsvFixture();
       const plan = await service.planFromFile(Buffer.from(csv), 'sample.csv', {
         office: 'Mindspace IT Park, Hitec City',
         loginTime: new Date('2026-11-10T08:00:00Z'),
@@ -865,23 +897,22 @@ describe('Corporate ETS - Route Planner Engine & Spatial Clustering Suite', () =
       expect(mockDbService.$transaction).not.toHaveBeenCalled();
     });
 
-    it('should generate downloadable sample Excel and CSV templates', async () => {
-      const sampleCsv = generateSampleCsv();
-      expect(sampleCsv).toContain('employee_name,pickup_address,office_address,required_arrival_date,required_arrival_time');
-      expect(sampleCsv).toContain('employee_code');
-      expect(sampleCsv).toContain('email');
-      expect(sampleCsv).toContain('EMP-1001');
-      expect(sampleCsv).toContain('aarav.sharma@example.com');
-      expect(sampleCsv).toContain('Aarav Sharma');
-      expect(sampleCsv).toContain('Mindspace IT Park, Hitec City, Hyderabad');
+    it('should generate downloadable CSV and Excel templates without employee records', async () => {
+      const csvTemplate = generateRosterCsvTemplate();
+      expect(csvTemplate).toContain('employee_name,pickup_address,office_address,required_arrival_date,required_arrival_time');
+      expect(csvTemplate).toContain('employee_code');
+      expect(csvTemplate).toContain('email');
+      expect(csvTemplate.split(/\r?\n/)).toHaveLength(1);
 
-      const sampleExcel = await generateSampleExcelBuffer();
-      expect(sampleExcel).toBeInstanceOf(Buffer);
-      expect(sampleExcel.length).toBeGreaterThan(1000);
+      const excelTemplate = await generateRosterExcelTemplateBuffer();
+      expect(excelTemplate).toBeInstanceOf(Buffer);
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(excelTemplate as any);
+      expect(workbook.getWorksheet('Employee Pickups')?.rowCount).toBe(1);
     });
 
     it('should export calculated plan into formatted multi-sheet Excel file', async () => {
-      const csv = generateSampleCsv();
+      const csv = createCorporateRoutePlannerCsvFixture();
       const plan = await service.planFromFile(Buffer.from(csv), 'sample.csv', {
         office: 'Mindspace IT Park, Hitec City',
         loginTime: new Date('2026-11-10T08:00:00Z'),

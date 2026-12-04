@@ -89,6 +89,12 @@ The app includes:
 - safety guidance
 - live support
 
+Employees can browse device contacts and select one or more people from
+**Manage Contacts**. The app requests read-only Contacts permission and saves
+only the selected contact names and phone numbers to the employee's account.
+When an employee triggers SOS, the API attempts an SMS alert to each saved
+emergency contact.
+
 The SOS screen requires a three-second press-and-hold, then uses next-trip
 and tracking data to find a route ID and coordinates. It sends:
 

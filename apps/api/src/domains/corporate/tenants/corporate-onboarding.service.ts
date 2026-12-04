@@ -104,9 +104,6 @@ export class CorporateOnboardingService {
             'Check the address or enter the office latitude/longitude manually.',
         );
       }
-      if (!geo.isRealGeocode && !GoogleGeocodingAdapter.fallbackAllowed()) {
-        throw new BadRequestException('Office address could not be verified; enter latitude/longitude manually.');
-      }
       officeLat = geo.lat;
       officeLng = geo.lng;
     }

@@ -278,13 +278,12 @@ describe('2026-11-11 audit: geocoding', () => {
     await expect(adapter.geocode('Plot 7, Hitec City')).rejects.toThrow('GOOGLE_MAPS_API_KEY');
   });
 
-  it('fallback is opt-in in production and never cached', async () => {
-    process.env.NODE_ENV = 'production';
+  it('never invents coordinates when fallback is enabled', async () => {
+    process.env.NODE_ENV = 'test';
     process.env.CORPORATE_GEOCODE_FALLBACK = 'true';
     process.env.GOOGLE_MAPS_API_KEY = '';
     const adapter = new GoogleGeocodingAdapter(redis);
-    const r = await adapter.geocode('Plot 7, Hitec City');
-    expect(r.isRealGeocode).toBe(false);
+    await expect(adapter.geocode('Plot 7, Hitec City')).rejects.toThrow('GOOGLE_MAPS_API_KEY');
     expect((adapter as any).memoryCache.size).toBe(0);
   });
 

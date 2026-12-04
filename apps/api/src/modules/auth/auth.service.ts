@@ -76,9 +76,8 @@ export class AuthService implements OnModuleInit {
 
   /**
    * First-boot bootstrap only: creates the first ADMIN when none exists, from ADMIN_EMAIL /
-   * ADMIN_PASSWORD (no built-in default password). It never touches existing users: the old version
-   * promoted ANY user matching the admin email/phone (default +919876543210) to ADMIN on every boot,
-   * keeping that user's own password.
+   * ADMIN_PASSWORD (no built-in default password). It never touches existing users; the old version
+   * could promote a matching user through a built-in phone fallback while retaining that user's password.
    */
   private async ensureAdminExists(): Promise<void> {
     const anyAdmin = await this.db.user.findFirst({

@@ -115,6 +115,14 @@ class _ManageEmergencyContactsScreenState
   }
 
   Future<void> _addContact() async {
+    if (kDeviceContactsSupported) {
+      await _importFromContacts();
+      return;
+    }
+    await _addContactManually();
+  }
+
+  Future<void> _addContactManually() async {
     final data = _data();
     if (data == null || _mutating) return;
     final contact = await context.push<EmployeeEmergencyContact>(
@@ -351,19 +359,28 @@ class _ManageEmergencyContactsScreenState
                         style: AppTypography.small(color: p.textSecondary),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      if (kDeviceContactsSupported) ...[
-                        EmployeeSecondaryButton(
-                          label: _mutating ? 'Saving…' : 'Select from Contacts',
-                          icon: Icons.contacts_outlined,
-                          onPressed: _mutating ? null : _importFromContacts,
+                      if (!kDeviceContactsSupported) ...[
+                        Text(
+                          'To import phone contacts, open the installed mobile app. You can add a contact manually here.',
+                          style: AppTypography.small(color: p.textSecondary),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
+                        const SizedBox(height: AppSpacing.md),
                       ],
                       EmployeePrimaryButton(
                         label: _mutating ? 'Saving…' : 'Add Contact',
-                        icon: Icons.add_rounded,
+                        icon: kDeviceContactsSupported
+                            ? Icons.contacts_outlined
+                            : Icons.add_rounded,
                         onPressed: _mutating ? null : _addContact,
                       ),
+                      if (kDeviceContactsSupported) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        EmployeeSecondaryButton(
+                          label: 'Add Manually',
+                          icon: Icons.edit_outlined,
+                          onPressed: _mutating ? null : _addContactManually,
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.lg),
                       if (_contacts.isEmpty)
                         AppCard(

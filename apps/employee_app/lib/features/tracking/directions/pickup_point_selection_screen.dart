@@ -139,7 +139,7 @@ class _PickupPointSelectionScreenState
                       AppSpacing.sm,
                     ),
                     child: Text(
-                      'Tap the map to place your pickup pin. Pan and zoom to choose the exact location.',
+                      'Press and hold the pin, then drag it. Or tap the map to move it.',
                       style: AppTypography.small(color: palette.textSecondary),
                     ),
                   ),
@@ -178,9 +178,12 @@ class _PickupPointSelectionScreenState
                                   title: 'Pickup point',
                                   selected: true,
                                   kind: EmployeeMapMarkerKind.pickup,
+                                  draggable: true,
                                 ),
                               ],
                               onTap: (point) =>
+                                  setState(() => _selectedPoint = point),
+                              onMarkerDragEnd: (point) =>
                                   setState(() => _selectedPoint = point),
                               borderRadius: 16,
                             ),

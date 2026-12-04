@@ -15,7 +15,7 @@ import { CorporateRoutingController } from '../src/domains/corporate/routing/cor
 import { CorporateRoutePlannerService } from '../src/domains/corporate/routing/corporate-route-planner.service';
 import { GoogleGeocodingAdapter } from '../src/domains/corporate/routing/google-geocoding.adapter';
 import { GoogleRoutesV2Adapter } from '../src/domains/corporate/routing/google-routes-v2.adapter';
-import { generateSampleCsv } from '../src/domains/corporate/routing/sample-roster-generator';
+import { createCorporateRoutePlannerCsvFixture } from './helpers/corporate-route-planner-fixtures';
 import { ROLES_KEY } from '../src/common/decorators/roles.decorator';
 import { CORPORATE_TENANT_SCOPED_KEY } from '../src/common/decorators/corporate-resource.decorator';
 
@@ -149,7 +149,7 @@ describe('Corporate ETS - Routing Planner Controller & Wire Suite', () => {
     });
 
     it('should plan routes successfully from valid CSV file buffer', async () => {
-      const csv = generateSampleCsv();
+      const csv = createCorporateRoutePlannerCsvFixture();
       const mockFile: Express.Multer.File = {
         buffer: Buffer.from(csv),
         originalname: 'sample-pickups.csv',
@@ -174,7 +174,7 @@ describe('Corporate ETS - Routing Planner Controller & Wire Suite', () => {
   // -------------------------------------------------------------------------
   describe('POST /corporate/routes/plan-stream', () => {
     it('should stream real-time progress events over text/event-stream and end', async () => {
-      const csv = generateSampleCsv();
+      const csv = createCorporateRoutePlannerCsvFixture();
       const mockFile: Express.Multer.File = {
         buffer: Buffer.from(csv),
         originalname: 'sample.csv',
@@ -291,7 +291,7 @@ describe('Corporate ETS - Routing Planner Controller & Wire Suite', () => {
       expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv');
       expect(res.setHeader).toHaveBeenCalledWith(
         'Content-Disposition',
-        'attachment; filename="sample-employee-pickups.csv"',
+        'attachment; filename="employee-pickups-template.csv"',
       );
       expect(res.send).toHaveBeenCalled();
       const csvData = res._getData();
@@ -299,6 +299,7 @@ describe('Corporate ETS - Routing Planner Controller & Wire Suite', () => {
       expect(csvData).toContain('pickup_address');
       expect(csvData).toContain('employee_code');
       expect(csvData).toContain('email');
+      expect(csvData.split('\n')).toHaveLength(1);
     });
 
     it('should return XLSX binary buffer when format is xlsx or omitted', async () => {
@@ -311,7 +312,7 @@ describe('Corporate ETS - Routing Planner Controller & Wire Suite', () => {
       );
       expect(res.setHeader).toHaveBeenCalledWith(
         'Content-Disposition',
-        'attachment; filename="sample-employee-pickups.xlsx"',
+        'attachment; filename="employee-pickups-template.xlsx"',
       );
       expect(res.send).toHaveBeenCalled();
       const buffer = res._getData();

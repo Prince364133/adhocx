@@ -70,6 +70,7 @@ export function validateEmployeeCsv(
   rows: RawCsvRow[],
   defaultOfficeOverride?: string,
   defaultShiftTimeOverride?: string,
+  defaultShiftDateOverride?: string,
 ): {
   validEmployees: ValidatedEmployeeRecord[];
   report: CsvValidationReport;
@@ -92,17 +93,17 @@ export function validateEmployeeCsv(
       r.office ||
       r.destination ||
       defaultOfficeOverride ||
-      'Mindspace IT Park, Hitec City, Hyderabad'
+      ''
     ).trim();
     const phone = (r.phone_number || r.phone || r.mobile || '').trim();
-    const date = (r.required_arrival_date || r.date || '2026-11-20').trim();
+    const date = (r.required_arrival_date || r.date || defaultShiftDateOverride || '').trim();
     const time = (
       r.required_arrival_time ||
       r.time ||
       defaultShiftTimeOverride ||
-      '08:00'
+      ''
     ).trim();
-    const gender = (r.gender || 'MALE').toUpperCase().trim();
+    const gender = (r.gender || '').toUpperCase().trim();
 
     // 1. Mandatory Field Checks
     if (!name) {
@@ -133,6 +134,52 @@ export function validateEmployeeCsv(
         employeeName: name,
         field: 'pickup_address',
         message: `Pickup address "${pickup}" is too brief or ambiguous.`,
+        severity: 'ERROR',
+      });
+      return;
+    }
+
+    if (!office) {
+      errors.push({
+        rowIndex,
+        employeeName: name,
+        field: 'office_address',
+        message: 'Office address is required in the CSV or form.',
+        severity: 'ERROR',
+      });
+      return;
+    }
+
+    const parsedDate = new Date(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+      errors.push({
+        rowIndex,
+        employeeName: name,
+        field: 'required_arrival_date',
+        message: 'A valid arrival date in YYYY-MM-DD format is required.',
+        severity: 'ERROR',
+      });
+      return;
+    }
+
+    const timeMatch = time.match(/^(\d{1,2}):(\d{2})$/);
+    if (!timeMatch || Number(timeMatch[1]) > 23 || Number(timeMatch[2]) > 59) {
+      errors.push({
+        rowIndex,
+        employeeName: name,
+        field: 'required_arrival_time',
+        message: 'A valid arrival time in HH:mm format is required.',
+        severity: 'ERROR',
+      });
+      return;
+    }
+
+    if (!['MALE', 'FEMALE', 'OTHER'].includes(gender)) {
+      errors.push({
+        rowIndex,
+        employeeName: name,
+        field: 'gender',
+        message: 'A valid gender value (MALE, FEMALE, or OTHER) is required.',
         severity: 'ERROR',
       });
       return;
@@ -177,31 +224,19 @@ export function validateEmployeeCsv(
       });
     }
 
-    // 4. Shift Time Format validation
-    const timeMatch = time.match(/^(\d{1,2}):(\d{2})$/);
-    if (!timeMatch) {
-      warnings.push({
-        rowIndex,
-        employeeName: name,
-        field: 'required_arrival_time',
-        message: `Arrival time "${time}" is not in standard HH:mm format. Defaulting to 08:00.`,
-        severity: 'WARNING',
-      });
-    } else {
-      distinctShiftTimes.add(time);
-    }
+    distinctShiftTimes.add(time);
 
     distinctOffices.add(office);
 
     validEmployees.push({
       rowIndex,
       name,
-      phone: phone || '+91 98765 43210',
-      gender: gender === 'FEMALE' ? 'FEMALE' : 'MALE',
+      phone,
+      gender,
       pickupAddress: pickup,
       officeAddress: office,
       arrivalDate: date,
-      arrivalTime: timeMatch ? time : '08:00',
+      arrivalTime: time,
     });
   });
 

@@ -1,14 +1,15 @@
 import { registerAs } from '@nestjs/config';
+import { createHash, randomBytes } from 'crypto';
 
-/** Local-development fallbacks only. Refused when NODE_ENV=production. */
-export const DEV_JWT_ACCESS_SECRET = 'adhocx_default_jwt_secret_dev_2026';
-export const DEV_JWT_REFRESH_SECRET = 'adhocx_default_jwt_refresh_secret_dev_2026';
+/** Per-process local-development secrets; production always requires explicit environment values. */
+export const DEV_JWT_ACCESS_SECRET = randomBytes(32).toString('hex');
+export const DEV_JWT_REFRESH_SECRET = randomBytes(32).toString('hex');
 
-const KNOWN_WEAK_SECRETS = new Set([
-  DEV_JWT_ACCESS_SECRET,
-  DEV_JWT_REFRESH_SECRET,
-  'development_super_secret_access_key_change_in_production',
-  'development_super_secret_refresh_key_change_in_production',
+const KNOWN_WEAK_SECRET_HASHES = new Set([
+  '3871a3a7431cbb110f9b9970db03f18f62347c7af83573f2e40ef573698d09c6',
+  '55e7adc78cc5ac116d928b623f0b40ee071bedaadd43f42a6a4a126c848c8802',
+  'b948da2399a265ae878ab4fcf80d5695f656847c10c44892d0329ec49aa51c24',
+  'c774cca2ffe498bd4036bd562d96a6fa385fc8b56fc232d4bfb8286494a48bb6',
 ]);
 
 /**
@@ -20,7 +21,14 @@ export function resolveJwtSecret(kind: 'access' | 'refresh', env: NodeJS.Process
   if (env.NODE_ENV === 'production') {
     const name = kind === 'access' ? 'JWT_ACCESS_SECRET' : 'JWT_REFRESH_SECRET';
     if (!value) throw new Error(`${name} must be set in production`);
-    if (KNOWN_WEAK_SECRETS.has(value)) throw new Error(`${name} is a published development value; set a real secret`);
+    const fingerprint = createHash('sha256').update(value).digest('hex');
+    if (
+      value === DEV_JWT_ACCESS_SECRET ||
+      value === DEV_JWT_REFRESH_SECRET ||
+      KNOWN_WEAK_SECRET_HASHES.has(fingerprint)
+    ) {
+      throw new Error(`${name} is a published development value; set a real secret`);
+    }
     if (value.length < 32) throw new Error(`${name} must be at least 32 characters in production`);
     return value;
   }
