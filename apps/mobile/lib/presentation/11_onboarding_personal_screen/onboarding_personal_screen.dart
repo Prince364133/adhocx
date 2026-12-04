@@ -48,7 +48,10 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
 
   void _onReferralChanged(String val) {
     _referralDebounce?.cancel();
-    if (val.trim().isEmpty) {
+    final trimmed = val.trim().toUpperCase();
+    final onboarding = context.read<OnboardingProvider>();
+    if (trimmed.isEmpty) {
+      onboarding.clearFleetCode();
       setState(() {
         _referrerValidationMessage = null;
         _isReferralValid = false;
@@ -56,6 +59,59 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
       });
       return;
     }
+
+    final looksLikeFleetCode = trimmed.startsWith('FLT-') ||
+        (trimmed.startsWith('FLT') && trimmed.length >= 4);
+
+    if (looksLikeFleetCode) {
+      onboarding.setFleetCode(trimmed);
+      if (trimmed.length < 6) {
+        setState(() {
+          _isValidatingReferral = false;
+          _isReferralValid = false;
+          _referrerValidationMessage = 'Enter full Fleet Code (e.g. FLT-XXXXXX)';
+        });
+        return;
+      }
+      setState(() => _isValidatingReferral = true);
+      _referralDebounce = Timer(const Duration(milliseconds: 500), () async {
+        try {
+          final res = await DriverService.instance.checkFleetCode(trimmed);
+          if (!mounted) return;
+          final valid = res['valid'] == true;
+          if (valid) {
+            onboarding.setFleetCode(
+              trimmed,
+              fleetId: res['fleetId']?.toString(),
+              fleetName: res['fleetName']?.toString(),
+              validated: true,
+            );
+          }
+          setState(() {
+            _isValidatingReferral = false;
+            _isReferralValid = valid;
+            _referrerValidationMessage = valid
+                ? '✓ Fleet verified: ${res['fleetName'] ?? trimmed}'
+                : 'Invalid Fleet Code';
+          });
+        } catch (e) {
+          if (!mounted) return;
+          final msg = e.toString().replaceAll('Exception: ', '');
+          final isMissingEndpoint =
+              msg.contains('Cannot POST') || msg.contains('404');
+          setState(() {
+            _isValidatingReferral = false;
+            _isReferralValid = isMissingEndpoint;
+            _referrerValidationMessage = isMissingEndpoint
+                ? 'Fleet code saved — will link on KYC submit'
+                : msg;
+          });
+        }
+      });
+      return;
+    }
+
+    onboarding.clearFleetCode();
     setState(() => _isValidatingReferral = true);
     _referralDebounce = Timer(const Duration(milliseconds: 500), () async {
       try {
@@ -878,9 +934,9 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                       ] else ...[
                         AppTextField(
                           controller: _referralCodeController,
-                          label: 'Referral Code (Optional)',
-                          hintText: 'e.g. ADH8K9',
-                          prefixIcon: const Icon(Icons.card_giftcard_rounded, size: 20),
+                          label: 'Referral or Fleet Code (Optional)',
+                          hintText: 'e.g. FLT-9AB47C or ADH8K9',
+                          prefixIcon: const Icon(Icons.confirmation_number_outlined, size: 20),
                           onChanged: _onReferralChanged,
                           suffixIcon: _isValidatingReferral
                               ? const Padding(

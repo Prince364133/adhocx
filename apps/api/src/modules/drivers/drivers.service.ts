@@ -95,14 +95,6 @@ export class DriversService {
       });
     }
 
-    if ((driver.totalTrips ?? 0) > 0) {
-      throw new ForbiddenException({
-        errorCode: 'SELF_CONVERSION_BLOCKED',
-        message:
-          'Independent drivers with completed trips must be assigned to a fleet by an administrator.',
-      });
-    }
-
     const { fleet, normalizedCode } = await this.resolveValidFleetByCode(dto.fleetCode);
 
     const now = new Date();

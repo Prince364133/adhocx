@@ -243,7 +243,10 @@ describe('Driver Fleet Code Association & Earnings Redaction', () => {
     );
   });
 
-  it('blocks self-conversion via validateAndAssociateFleetCode when independent driver has completed trips', async () => {
+  it('allows an existing independent driver (even with completed trips) to switch to Fleet Driver via validateAndAssociateFleetCode', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const historyCreate = jest.fn().mockResolvedValue({});
+    const notifCreate = jest.fn().mockResolvedValue({});
     const { service } = createService({
       driver: {
         findUnique: jest.fn().mockResolvedValue({
@@ -253,10 +256,27 @@ describe('Driver Fleet Code Association & Earnings Redaction', () => {
           fleetId: null,
           totalTrips: 3,
         }),
+        updateMany,
       },
+      fleet: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'f1',
+          name: 'Metro Fleet',
+          code: 'FLT-ABC123',
+          status: 'ACTIVE',
+          codeStatus: 'ACTIVE',
+        }),
+      },
+      fleetDriverHistory: { create: historyCreate },
+      fleetNotification: { create: notifCreate },
     });
-    await expect(
-      service.validateAndAssociateFleetCode('u1', { fleetCode: 'FLT-ABC123' }),
-    ).rejects.toThrow(ForbiddenException);
+    const res = await service.validateAndAssociateFleetCode('u1', { fleetCode: 'FLT-ABC123' });
+    expect(res).toEqual(
+      expect.objectContaining({
+        associated: true,
+        fleetId: 'f1',
+        fleetCode: 'FLT-ABC123',
+      }),
+    );
   });
 });

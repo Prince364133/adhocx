@@ -35,14 +35,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
-  final _fleetCodeController = TextEditingController();
-  final _referralController = TextEditingController();
+  final _codeController = TextEditingController();
 
   bool _agreeToTerms = false;
   bool _isLoading = false;
-  bool _checkingFleetCode = false;
-  bool _isFleetCodeValid = false;
-  String? _fleetCodeStatusText;
+  bool _checkingCode = false;
+  bool _isCodeValid = false;
+  String? _codeStatusText;
 
   @override
   void initState() {
@@ -56,7 +55,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _termsRecognizer.dispose();
     _privacyRecognizer.dispose();
     _phoneController.dispose();
-    _referralController.dispose();
+    _codeController.dispose();
     super.dispose();
   }
 
@@ -128,20 +127,34 @@ class _SignUpScreenState extends State<SignUpScreen> {
         gender: onboarding.gender,
         phone: phoneE164,
       );
-      if (_fleetCodeController.text.trim().isNotEmpty) {
-        if (!_isFleetCodeValid) {
-          final check = await DriverService.instance.checkFleetCode(_fleetCodeController.text);
-          if (check['valid'] == true) {
-            onboarding.setFleetCode(
-              _fleetCodeController.text,
-              fleetId: check['fleetId']?.toString(),
-              fleetName: check['fleetName']?.toString(),
-              validated: true,
-            );
+      final codeText = _codeController.text.trim().toUpperCase();
+      final looksLikeFleet = codeText.startsWith('FLT-') ||
+          (codeText.startsWith('FLT') && codeText.length >= 4);
+      if (looksLikeFleet) {
+        onboarding.setReferralCode('');
+        if (!_isCodeValid) {
+          try {
+            final check = await DriverService.instance.checkFleetCode(codeText);
+            if (check['valid'] == true) {
+              onboarding.setFleetCode(
+                codeText,
+                fleetId: check['fleetId']?.toString(),
+                fleetName: check['fleetName']?.toString(),
+                validated: true,
+              );
+            } else {
+              onboarding.setFleetCode(codeText);
+            }
+          } catch (_) {
+            onboarding.setFleetCode(codeText);
           }
         }
-      } else if (_referralController.text.trim().isNotEmpty) {
-        onboarding.setReferralCode(_referralController.text.trim());
+      } else if (codeText.isNotEmpty) {
+        onboarding.clearFleetCode();
+        onboarding.setReferralCode(codeText);
+      } else {
+        onboarding.clearFleetCode();
+        onboarding.setReferralCode('');
       }
 
       final res = await authService.requestOtp(
@@ -277,31 +290,55 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     if (isDriver) ...[
                       const SizedBox(height: AppSpacing.md),
                       AppTextField(
-                        controller: _fleetCodeController,
-                        label: 'Fleet Code (Optional — if joining a fleet)',
-                        hintText: 'e.g. FLT-9AB47C',
-                        prefixIcon: const Icon(Icons.domain_verification_rounded, size: 20),
+                        controller: _codeController,
+                        label: 'Referral or Fleet Code (Optional)',
+                        hintText: 'e.g. FLT-9AB47C or ADH8K9',
+                        prefixIcon: Icon(
+                          onboarding.isJoiningFleet
+                              ? Icons.domain_verification_rounded
+                              : Icons.card_giftcard_rounded,
+                          size: 20,
+                        ),
                         textCapitalization: TextCapitalization.characters,
                         onChanged: (val) async {
                           final trimmed = val.trim().toUpperCase();
                           if (trimmed.isEmpty) {
                             onboarding.clearFleetCode();
+                            onboarding.setReferralCode('');
                             setState(() {
-                              _checkingFleetCode = false;
-                              _isFleetCodeValid = false;
-                              _fleetCodeStatusText = null;
+                              _checkingCode = false;
+                              _isCodeValid = false;
+                              _codeStatusText = null;
                             });
                             return;
                           }
+
+                          final looksLikeFleetCode = trimmed.startsWith('FLT-') ||
+                              (trimmed.startsWith('FLT') && trimmed.length >= 4);
+
+                          if (!looksLikeFleetCode) {
+                            onboarding.clearFleetCode();
+                            onboarding.setReferralCode(trimmed);
+                            setState(() {
+                              _checkingCode = false;
+                              _isCodeValid = true;
+                              _codeStatusText = 'Referral code applied: $trimmed';
+                            });
+                            return;
+                          }
+
+                          onboarding.setReferralCode('');
                           onboarding.setFleetCode(trimmed);
                           if (trimmed.length < 6) {
                             setState(() {
-                              _isFleetCodeValid = false;
-                              _fleetCodeStatusText = 'Enter full Fleet Code to validate';
+                              _checkingCode = false;
+                              _isCodeValid = false;
+                              _codeStatusText = 'Enter full Fleet Code (e.g. FLT-XXXXXX)';
                             });
                             return;
                           }
-                          setState(() => _checkingFleetCode = true);
+
+                          setState(() => _checkingCode = true);
                           try {
                             final res = await DriverService.instance.checkFleetCode(trimmed);
                             if (!mounted) return;
@@ -315,22 +352,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               );
                             }
                             setState(() {
-                              _checkingFleetCode = false;
-                              _isFleetCodeValid = valid;
-                              _fleetCodeStatusText = valid
+                              _checkingCode = false;
+                              _isCodeValid = valid;
+                              _codeStatusText = valid
                                   ? 'Fleet verified: ${res['fleetName'] ?? trimmed}'
                                   : 'Invalid Fleet Code';
                             });
                           } catch (e) {
                             if (!mounted) return;
+                            final msg = e.toString().replaceAll('Exception: ', '');
+                            final isMissingEndpoint =
+                                msg.contains('Cannot POST') || msg.contains('404');
                             setState(() {
-                              _checkingFleetCode = false;
-                              _isFleetCodeValid = false;
-                              _fleetCodeStatusText = e.toString().replaceAll('Exception: ', '');
+                              _checkingCode = false;
+                              _isCodeValid = isMissingEndpoint;
+                              _codeStatusText = isMissingEndpoint
+                                  ? 'Fleet code saved — will verify during KYC'
+                                  : msg;
                             });
                           }
                         },
-                        suffixIcon: _checkingFleetCode
+                        suffixIcon: _checkingCode
                             ? const Padding(
                                 padding: EdgeInsets.all(12),
                                 child: SizedBox(
@@ -339,35 +381,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 ),
                               )
-                            : (_fleetCodeStatusText != null
+                            : (_codeStatusText != null
                                 ? Icon(
-                                    _isFleetCodeValid ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                                    color: _isFleetCodeValid ? AppColors.accentGreen : AppColors.error,
+                                    _isCodeValid
+                                        ? Icons.check_circle_rounded
+                                        : Icons.error_outline_rounded,
+                                    color: _isCodeValid ? AppColors.accentGreen : AppColors.error,
                                   )
                                 : null),
                       ),
-                      if (_fleetCodeStatusText != null) ...[
+                      if (_codeStatusText != null) ...[
                         const SizedBox(height: 4),
                         Text(
-                          _fleetCodeStatusText!,
+                          _codeStatusText!,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: _isFleetCodeValid ? AppColors.accentGreen : AppColors.error,
+                            color: _isCodeValid ? AppColors.accentGreen : AppColors.error,
                           ),
-                        ),
-                      ],
-                      if (!onboarding.isJoiningFleet) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        AppTextField(
-                          controller: _referralController,
-                          label: 'Referral Code (Optional)',
-                          hintText: 'e.g. ADH8K9',
-                          prefixIcon: const Icon(Icons.card_giftcard_rounded, size: 20),
-                          textCapitalization: TextCapitalization.characters,
-                          onChanged: (val) {
-                            onboarding.setReferralCode(val.trim());
-                          },
                         ),
                       ],
                     ],
