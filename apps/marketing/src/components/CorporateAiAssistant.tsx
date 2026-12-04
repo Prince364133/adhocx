@@ -60,7 +60,7 @@ function renderMessage(content: string, isUser: boolean): React.ReactNode {
       return (
         <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', margin: '4px 0' }}>
           <span style={{
-            color: isUser ? '#ffffff' : 'var(--color-primary-600, #5728B2)',
+            color: isUser ? '#ffffff' : 'var(--marketing-link-color)',
             fontWeight: 700,
             fontSize: isOrdered ? '0.8rem' : '1rem',
             lineHeight: 1.4,
@@ -292,10 +292,10 @@ export default function CorporateAiAssistant() {
           maxWidth: 'calc(100vw - 32px)',
           height: '560px',
           maxHeight: 'calc(100vh - 80px)',
-          background: '#ffffff',
+          background: 'var(--marketing-surface)',
           borderRadius: '16px',
           boxShadow: '0 20px 50px rgba(1, 13, 45, 0.25)',
-          border: '1px solid #cbd5e1',
+          border: '1px solid var(--color-border)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden'
@@ -381,7 +381,7 @@ export default function CorporateAiAssistant() {
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
-            background: '#F8F9FA'
+            background: 'var(--marketing-surface-muted)'
           }}>
             {messages.map((m, idx) => {
               const isUser = m.role === 'user';
@@ -397,14 +397,14 @@ export default function CorporateAiAssistant() {
                   }}
                 >
                   <div style={{
-                    background: isUser ? '#5728B2' : '#ffffff',
-                    color: isUser ? '#ffffff' : '#1e293b',
+                    background: isUser ? '#5728B2' : 'var(--marketing-surface)',
+                    color: isUser ? '#ffffff' : 'var(--marketing-text-primary)',
                     padding: '12px 14px',
                     borderRadius: isUser ? '14px 14px 2px 14px' : '14px 14px 14px 2px',
                     fontSize: '0.875rem',
                     lineHeight: 1.55,
                     boxShadow: '0 2px 6px rgba(0, 0, 0, 0.05)',
-                    border: isUser ? 'none' : '1px solid #e2e8f0'
+                    border: isUser ? 'none' : '1px solid var(--color-border)'
                   }}>
                     {renderMessage(m.content, isUser)}
                   </div>
@@ -437,9 +437,9 @@ export default function CorporateAiAssistant() {
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '6px',
-                            background: '#ffffff',
-                            color: '#5728B2',
-                            border: '1px solid #cbd5e1',
+                            background: 'var(--marketing-surface)',
+                            color: 'var(--marketing-link-color)',
+                            border: '1px solid var(--color-border)',
                             padding: '8px 12px',
                             borderRadius: '8px',
                             fontSize: '0.8rem',
@@ -462,15 +462,15 @@ export default function CorporateAiAssistant() {
             {isLoading && (
               <div style={{
                 alignSelf: 'flex-start',
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
+                background: 'var(--marketing-surface)',
+                border: '1px solid var(--color-border)',
                 padding: '10px 14px',
                 borderRadius: '14px 14px 14px 2px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
                 fontSize: '0.8rem',
-                color: '#64748b'
+                color: 'var(--marketing-text-muted)'
               }}>
                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#5728B2', animation: 'ping 1s cubic-bezier(0, 0, 0.2, 1) infinite' }}></span>
                 <span style={{ display: 'inline-flex', alignItems: 'center' }}>
@@ -485,8 +485,8 @@ export default function CorporateAiAssistant() {
           {messages.length <= 4 && !isLoading && (
             <div style={{
               padding: '8px 14px',
-              background: '#ffffff',
-              borderTop: '1px solid #f1f5f9',
+              background: 'var(--marketing-surface)',
+              borderTop: '1px solid var(--color-border)',
               display: 'flex',
               gap: '6px',
               overflowX: 'auto',
@@ -498,12 +498,12 @@ export default function CorporateAiAssistant() {
                   key={pIdx}
                   onClick={() => handleSendMessage(prompt)}
                   style={{
-                    background: '#f1f5f9',
-                    border: '1px solid #cbd5e1',
+                    background: 'var(--marketing-surface-muted)',
+                    border: '1px solid var(--color-border)',
                     borderRadius: '9999px',
                     padding: '5px 12px',
                     fontSize: '0.75rem',
-                    color: '#334155',
+                    color: 'var(--marketing-text-secondary)',
                     cursor: 'pointer',
                     fontWeight: 600,
                     flexShrink: 0
@@ -523,8 +523,8 @@ export default function CorporateAiAssistant() {
             }}
             style={{
               padding: '12px',
-              background: '#ffffff',
-              borderTop: '1px solid #e2e8f0',
+              background: 'var(--marketing-surface)',
+              borderTop: '1px solid var(--color-border)',
               display: 'flex',
               gap: '8px'
             }}
@@ -539,7 +539,9 @@ export default function CorporateAiAssistant() {
                 flex: 1,
                 padding: '10px 12px',
                 borderRadius: '8px',
-                border: '1px solid #cbd5e1',
+                border: '1px solid var(--color-border)',
+                background: 'var(--marketing-surface-muted)',
+                color: 'var(--marketing-text-primary)',
                 fontSize: '1rem',
                 outline: 'none',
                 boxSizing: 'border-box'
@@ -549,7 +551,7 @@ export default function CorporateAiAssistant() {
               type="submit"
               disabled={isLoading || !inputMessage.trim()}
               style={{
-                background: inputMessage.trim() ? '#5728B2' : '#94a3b8',
+                background: inputMessage.trim() ? '#5728B2' : 'var(--marketing-disabled-bg)',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '8px',

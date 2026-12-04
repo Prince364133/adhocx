@@ -95,7 +95,7 @@ export default function EnterpriseLeadForm({
     return (
       <div className={`${isPlain ? 'lead-form-plain' : 'lead-form-card'} lead-success-card`}>
         <div className="lead-success-icon">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5728B2" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--marketing-link-color)" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <polyline points="20 6 9 17 4 12"></polyline>
           </svg>
         </div>
@@ -246,7 +246,7 @@ export default function EnterpriseLeadForm({
 
         {errorMsg && (
           <div className="lead-form-error" role="alert">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--marketing-danger)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10"></circle>
               <line x1="12" y1="8" x2="12" y2="12"></line>
               <line x1="12" y1="16" x2="12.01" y2="16"></line>

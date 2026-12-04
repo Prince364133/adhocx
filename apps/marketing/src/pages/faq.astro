@@ -289,9 +289,9 @@ const jsonLd = {
 <style>
   /* Hero */
   .faq-hero-section {
-    background: linear-gradient(180deg, #FAF8FF 0%, #FFFFFF 100%);
+    background: linear-gradient(180deg, var(--marketing-bg-faf8ff, #FAF8FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
     padding: clamp(2.5rem, 5vw, 3.75rem) 0 clamp(1.5rem, 3vw, 2.25rem);
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
   }
 
   .faq-container {
@@ -309,8 +309,8 @@ const jsonLd = {
   .faq-hero-pill {
     display: inline-flex;
     align-items: center;
-    background: #ECE6FE;
-    color: #5728B2;
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
+    color: var(--marketing-text-5728b2, #5728B2);
     padding: 5px 14px;
     border-radius: 9999px;
     font-size: 0.75rem;
@@ -324,14 +324,14 @@ const jsonLd = {
   .faq-hero-title {
     font-size: clamp(2rem, 3.5vw, 2.65rem);
     font-weight: 850;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     letter-spacing: -0.025em;
     line-height: 1.2;
     margin: 0 0 0.85rem 0;
   }
 
   .faq-hero-desc {
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     font-size: 1.025rem;
     line-height: 1.6;
     max-width: 680px;
@@ -341,7 +341,7 @@ const jsonLd = {
   /* Main Section & Filters */
   .faq-main-section {
     padding: clamp(2rem, 4vw, 3.25rem) 0 clamp(3rem, 5vw, 4.5rem);
-    background: #FAFAFC;
+    background: var(--marketing-bg-fafafc, #FAFAFC);
     min-height: 60vh;
   }
 
@@ -354,9 +354,9 @@ const jsonLd = {
   }
 
   .faq-filter-btn {
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
-    color: #475569;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    color: var(--marketing-text-475569, #475569);
     padding: 0.5rem 1.15rem;
     border-radius: 9999px;
     font-size: 0.875rem;
@@ -367,9 +367,9 @@ const jsonLd = {
   }
 
   .faq-filter-btn:hover {
-    border-color: #A78BFA;
-    color: #5728B2;
-    background: #FAF5FF;
+    border-color: var(--marketing-border-a78bfa, #A78BFA);
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
   }
 
   .faq-filter-btn.active {
@@ -389,8 +389,8 @@ const jsonLd = {
   }
 
   .faq-item {
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 14px;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
     transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
@@ -398,19 +398,19 @@ const jsonLd = {
   }
 
   .faq-item:hover {
-    border-color: #C4B5FD;
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow: 0 6px 16px -2px rgba(87, 40, 178, 0.08);
   }
 
   .faq-item[open] {
-    border-color: #8B5CF6;
+    border-color: var(--marketing-border-8b5cf6, #8B5CF6);
     box-shadow: 0 8px 24px -4px rgba(87, 40, 178, 0.12);
   }
 
   .faq-summary {
     font-weight: 700;
     font-size: 1rem;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.45;
     cursor: pointer;
     display: flex;
@@ -424,7 +424,7 @@ const jsonLd = {
   }
 
   .faq-summary:hover {
-    background: #FAF8FF;
+    background: var(--marketing-bg-faf8ff, #FAF8FF);
   }
 
   .faq-question-title {
@@ -435,7 +435,7 @@ const jsonLd = {
     font-size: 1.0625rem;
     font-weight: 700;
     line-height: 1.45;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     word-break: normal;
     overflow-wrap: break-word;
     padding-right: 0.5rem;
@@ -458,12 +458,12 @@ const jsonLd = {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: #FAF5FF;
-    border: 1px solid #EDE9FE;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border: 1px solid var(--marketing-border-ede9fe, #EDE9FE);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     flex-shrink: 0;
     transition: transform 0.25s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   }
@@ -481,7 +481,7 @@ const jsonLd = {
 
   .faq-answer-body {
     padding: 0 1.35rem 1.25rem 1.35rem;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     margin-top: 0;
     padding-top: 1rem;
   }
@@ -508,15 +508,15 @@ const jsonLd = {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #5728B2;
-    background: #ECE6FE;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
     padding: 3px 10px;
     border-radius: 6px;
     border: 1px solid rgba(87, 40, 178, 0.15);
   }
 
   .faq-answer-text {
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
     font-size: 0.9375rem;
     line-height: 1.7;
     margin: 0;
@@ -527,8 +527,8 @@ const jsonLd = {
     position: relative;
     overflow: hidden;
     margin-top: 2.75rem;
-    background: linear-gradient(155deg, #FFFFFF 0%, #FAF8FF 100%);
-    border: 1px solid #DDD6FE;
+    background: linear-gradient(155deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-faf8ff, #FAF8FF) 100%);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
     border-radius: 22px;
     padding: clamp(1.85rem, 3.8vw, 2.65rem) clamp(1.25rem, 3vw, 2.25rem);
     text-align: center;
@@ -551,9 +551,9 @@ const jsonLd = {
     gap: 0.45rem;
     padding: 0.34rem 0.85rem;
     border-radius: 9999px;
-    background: #F5F3FF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
     font-size: 0.72rem;
     font-weight: 750;
     letter-spacing: 0.04em;
@@ -572,7 +572,7 @@ const jsonLd = {
   .faq-cta-title {
     font-size: clamp(1.3rem, 2.4vw, 1.7rem);
     font-weight: 850;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.55rem 0;
     letter-spacing: -0.02em;
     line-height: 1.22;
@@ -580,7 +580,7 @@ const jsonLd = {
 
   .faq-cta-desc {
     font-size: clamp(0.92rem, 1.15vw, 0.98rem);
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     max-width: 560px;
     margin: 0 auto 1.35rem auto;
     line-height: 1.62;
@@ -598,9 +598,9 @@ const jsonLd = {
   .faq-inquiry-tab {
     padding: 0.44rem 0.9rem;
     border-radius: 9999px;
-    border: 1px solid #E2E8F0;
-    background: #FFFFFF;
-    color: #475569;
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    color: var(--marketing-text-475569, #475569);
     font-size: 0.78rem;
     font-weight: 650;
     white-space: nowrap;
@@ -609,9 +609,9 @@ const jsonLd = {
   }
 
   .faq-inquiry-tab:hover {
-    border-color: #C4B5FD;
-    color: #5B21B6;
-    background: #FAF8FF;
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5b21b6, #5B21B6);
+    background: var(--marketing-bg-faf8ff, #FAF8FF);
   }
 
   .faq-inquiry-tab.is-active {
@@ -626,11 +626,11 @@ const jsonLd = {
     margin: 0 auto 1.4rem auto;
     padding: 0.62rem 1rem;
     border-radius: 12px;
-    background: #FFFFFF;
-    border: 1px solid #EDE9FE;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-ede9fe, #EDE9FE);
     font-size: 0.84rem;
     line-height: 1.5;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
   }
 
   .faq-cta-actions {
@@ -679,9 +679,9 @@ const jsonLd = {
     align-items: center;
     justify-content: center;
     gap: 0.42rem;
-    background: #FFFFFF;
-    color: #0F172A;
-    border: 1.5px solid #CBD5E1;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    color: var(--marketing-text-0f172a, #0F172A);
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
     font-size: 0.875rem;
     font-weight: 600;
     padding: 0.74rem 1.35rem;
@@ -698,9 +698,9 @@ const jsonLd = {
   }
 
   .faq-cta-secondary:hover {
-    background: #FAF5FF;
-    border-color: #C4B5FD;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5728b2, #5728B2);
     transform: translateY(-2px);
     box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
   }
@@ -713,15 +713,15 @@ const jsonLd = {
     gap: 0.5rem;
     margin-top: 1.45rem;
     padding-top: 1.15rem;
-    border-top: 1px solid #EDE9FE;
+    border-top: 1px solid var(--marketing-border-ede9fe, #EDE9FE);
   }
 
   .faq-quicknav-link {
     font-size: 0.77rem;
     font-weight: 600;
-    color: #5B21B6;
-    background: rgba(255, 255, 255, 0.85);
-    border: 1px solid #E2E8F0;
+    color: var(--marketing-text-5b21b6, #5B21B6);
+    background: var(--marketing-bg-rgba-ffffff-85, rgba(255, 255, 255, 0.85));
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding: 0.34rem 0.78rem;
     border-radius: 9999px;
     text-decoration: none;
@@ -730,8 +730,8 @@ const jsonLd = {
   }
 
   .faq-quicknav-link:hover {
-    background: #F5F3FF;
-    border-color: #C4B5FD;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
   }
 
   @media (max-width: 640px) {

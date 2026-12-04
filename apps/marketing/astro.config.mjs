@@ -6,6 +6,7 @@ import vercel from '@astrojs/vercel/static';
 export default defineConfig({
   site: 'https://www.adhocx.com',
   integrations: [react()],
+  devToolbar: { enabled: false },
   output: 'static',
   trailingSlash: 'never',
   build: { format: 'file' },

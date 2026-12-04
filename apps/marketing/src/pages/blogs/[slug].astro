@@ -432,7 +432,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
 
 <style>
   .article-container {
-    background: #F8FAFC;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
     padding-top: 0;
     padding-bottom: var(--space-16);
   }
@@ -441,8 +441,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     overflow: hidden;
     padding: clamp(2rem, 3.6vw, 3rem) 0 clamp(1.85rem, 3.2vw, 2.75rem);
     margin-bottom: clamp(1.35rem, 2.5vw, 1.85rem);
-    background: linear-gradient(180deg, #F8F5FF 0%, #FFFFFF 100%);
-    border-bottom: 1px solid #E2E8F0;
+    background: linear-gradient(180deg, var(--marketing-bg-f8f5ff, #F8F5FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
   .article-hero-bg-grid {
     position: absolute;
@@ -485,7 +485,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     border: 1px solid rgba(87, 40, 178, 0.2);
     font-size: 0.75rem;
     font-weight: 700;
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     letter-spacing: 0.02em;
     margin-bottom: 0.95rem;
     width: fit-content;
@@ -514,7 +514,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     font-family: var(--font-display, var(--font-heading));
     font-size: clamp(1.75rem, 2.95vw, 2.55rem);
     font-weight: 850;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.16;
     letter-spacing: -0.026em;
     max-width: 24ch;
@@ -522,7 +522,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     margin: 0 0 0.85rem 0;
   }
   .article-title-accent {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     background: linear-gradient(135deg, #5728B2 0%, #733DD9 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -530,7 +530,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   .article-lead-excerpt {
     font-size: clamp(0.95rem, 1.12vw, 1.02rem);
     line-height: 1.65;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     max-width: 36rem;
     text-wrap: pretty;
     margin: 0 0 1.25rem 0;
@@ -578,16 +578,16 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     transform: translateY(3px);
   }
   .article-btn-secondary {
-    background: #FFFFFF;
-    color: #0F172A;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    color: var(--marketing-text-0f172a, #0F172A);
     font-weight: 700;
-    border: 1.5px solid #CBD5E1;
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   }
   .article-btn-secondary:hover {
-    background: #FAF5FF;
-    border-color: #C4B5FD;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5728b2, #5728B2);
     transform: translateY(-2px);
     box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
   }
@@ -598,8 +598,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     flex-wrap: wrap;
     gap: 0.65rem 1rem;
     padding: 0.82rem 1.05rem;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-rgba-ffffff-96, rgba(255, 255, 255, 0.96));
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-left: 3.5px solid #5728B2;
     border-radius: 14px;
     box-shadow: 0 8px 20px -14px rgba(15, 23, 42, 0.12);
@@ -610,13 +610,13 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   }
   .author-name-text {
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     font-size: 0.94rem;
     line-height: 1.3;
   }
   .author-role-text {
     font-size: 0.78rem;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     line-height: 1.35;
     margin-top: 0.14rem;
   }
@@ -627,15 +627,15 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     gap: 0.35rem;
     padding: 0.3rem 0.76rem;
     border-radius: 9999px;
-    background: #F5F3FF;
-    border: 1px solid #DDD6FE;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
     font-size: 0.75rem;
-    color: #5B21B6;
+    color: var(--marketing-text-5b21b6, #5B21B6);
     font-weight: 700;
     white-space: nowrap;
   }
   .pub-label {
-    color: #6D28D9;
+    color: var(--marketing-text-6d28d9, #6D28D9);
     font-weight: 600;
   }
   @media (max-width: 640px) {
@@ -658,8 +658,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     padding: 8px;
     border-radius: 22px;
     overflow: hidden;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     box-shadow:
       0 24px 48px -12px rgba(15, 23, 42, 0.14),
       0 4px 16px -4px rgba(87, 40, 178, 0.08);
@@ -669,7 +669,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     overflow: hidden;
     aspect-ratio: 16 / 10;
     width: 100%;
-    background: #F1F5F9;
+    background: var(--marketing-bg-f1f5f9, #F1F5F9);
   }
   .article-cover-wrap img {
     width: 100%;
@@ -691,7 +691,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     gap: 0.45rem;
     font-size: 0.78rem;
     font-weight: 700;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
   }
   .cover-meta-dot {
     width: 8px;
@@ -704,9 +704,9 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   .cover-meta-pill {
     font-size: 0.7rem;
     font-weight: 700;
-    color: #5728B2;
-    background: #FAF5FF;
-    border: 1px solid #E9D5FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     padding: 0.22rem 0.68rem;
     border-radius: 9999px;
     white-space: nowrap;
@@ -727,8 +727,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
 
   /* Executive Summary Card */
   .article-direct-summary {
-    background: linear-gradient(180deg, #FAF5FF 0%, #F5F3FF 100%);
-    border: 1.5px solid #DDD6FE;
+    background: linear-gradient(180deg, var(--marketing-bg-faf5ff, #FAF5FF) 0%, var(--marketing-bg-f5f3ff, #F5F3FF) 100%);
+    border: 1.5px solid var(--marketing-border-ddd6fe, #DDD6FE);
     border-left: 4px solid #5728B2;
     border-radius: 16px;
     padding: clamp(1.1rem, 2.4vw, 1.5rem);
@@ -747,9 +747,9 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     gap: 0.4rem;
     padding: 0.24rem 0.72rem;
     border-radius: 9999px;
-    background: #FFFFFF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
     font-size: 0.72rem;
     font-weight: 800;
     text-transform: uppercase;
@@ -758,7 +758,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   }
   .summary-body-text {
     margin: 0;
-    color: #1E1B4B;
+    color: var(--marketing-text-1e1b4b, #1E1B4B);
     font-size: clamp(0.95rem, 1.15vw, 1.03rem);
     line-height: 1.66;
     font-weight: 500;
@@ -768,8 +768,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   .article-takeaways-card {
     position: relative;
     overflow: hidden;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 18px;
     padding: clamp(1.15rem, 2.5vw, 1.6rem);
     box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.12);
@@ -791,7 +791,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     gap: 0.7rem;
     padding-bottom: 0.85rem;
     margin-bottom: 0.9rem;
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
   }
   .takeaways-icon {
     display: inline-flex;
@@ -800,8 +800,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    background: #ECFDF5;
-    border: 1px solid #A7F3D0;
+    background: var(--marketing-bg-ecfdf5, #ECFDF5);
+    border: 1px solid var(--marketing-border-a7f3d0, #A7F3D0);
     flex-shrink: 0;
   }
   .takeaways-title {
@@ -810,7 +810,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     font-family: var(--font-display, var(--font-heading));
     font-size: clamp(1.04rem, 1.5vw, 1.18rem);
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0;
     line-height: 1.25;
   }
@@ -819,9 +819,9 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     margin-left: auto;
     font-size: 0.68rem;
     font-weight: 750;
-    color: #047857;
-    background: #ECFDF5;
-    border: 1px solid #A7F3D0;
+    color: var(--marketing-text-047857, #047857);
+    background: var(--marketing-bg-ecfdf5, #ECFDF5);
+    border: 1px solid var(--marketing-border-a7f3d0, #A7F3D0);
     padding: 0.22rem 0.64rem;
     border-radius: 9999px;
     white-space: nowrap;
@@ -836,19 +836,19 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   }
   .takeaways-item {
     display: block;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 12px;
     padding: 0.82rem 0.95rem;
     font-size: 0.9rem;
     line-height: 1.54;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
     font-weight: 500;
     transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
   }
   .takeaways-item:hover {
-    background: #FFFFFF;
-    border-color: #A7F3D0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border-color: var(--marketing-border-a7f3d0, #A7F3D0);
     box-shadow: 0 6px 16px rgba(16, 185, 129, 0.08);
   }
   /* Main Article Section Cards */
@@ -858,8 +858,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     gap: clamp(1rem, 2vw, 1.35rem);
   }
   .article-section-card {
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 18px;
     padding: clamp(1.25rem, 2.8vw, 1.85rem);
     box-shadow: 0 12px 28px -20px rgba(15, 23, 42, 0.12);
@@ -869,7 +869,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     box-sizing: border-box;
     font-size: clamp(0.96rem, 1.08vw, 1.02rem);
     line-height: 1.72;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
   }
   .article-body-wrapper :global(h2) {
     position: relative;
@@ -879,10 +879,10 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     font-family: var(--font-display, var(--font-heading));
     font-size: clamp(1.18rem, 1.75vw, 1.42rem);
     font-weight: 800;
-    color: #0F172A !important;
+    color: var(--marketing-text-0f172a, #0F172A) !important;
     margin: 0 0 0.95rem;
     padding-bottom: 0.78rem;
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     line-height: 1.28;
     letter-spacing: -0.02em;
   }
@@ -898,12 +898,12 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     font-family: var(--font-display, var(--font-heading));
     font-size: 1.08rem;
     font-weight: 750;
-    color: #1E1B4B !important;
+    color: var(--marketing-text-1e1b4b, #1E1B4B) !important;
     margin: 1.25rem 0 0.5rem;
     line-height: 1.35;
   }
   .article-body-wrapper :global(p) {
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
     margin: 0 0 0.9rem;
   }
   .article-body-wrapper :global(p:last-child),
@@ -925,14 +925,14 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   }
   .article-body-wrapper :global(li) {
     position: relative;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-left: 3px solid #7C3AED;
     border-radius: 12px;
     padding: 0.78rem 1rem 0.78rem 2.5rem;
     font-size: 0.94rem;
     line-height: 1.6;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
     margin: 0;
   }
   .article-body-wrapper :global(ul > li::before) {
@@ -944,8 +944,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     width: 19px;
     height: 19px;
     border-radius: 9999px;
-    background: #EDE9FE;
-    color: #5728B2;
+    background: var(--marketing-bg-ede9fe, #EDE9FE);
+    color: var(--marketing-text-5728b2, #5728B2);
     font-size: 0.68rem;
     font-weight: 800;
     display: inline-flex;
@@ -965,8 +965,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     width: 19px;
     height: 19px;
     border-radius: 9999px;
-    background: #EDE9FE;
-    color: #5728B2;
+    background: var(--marketing-bg-ede9fe, #EDE9FE);
+    color: var(--marketing-text-5728b2, #5728B2);
     font-size: 0.7rem;
     font-weight: 800;
     display: inline-flex;
@@ -975,7 +975,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     line-height: 1;
   }
   .article-body-wrapper :global(strong) {
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     font-weight: 750;
   }
 
@@ -983,8 +983,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   .author-signoff-card {
     margin-top: clamp(1.35rem, 2.8vw, 1.85rem);
     padding: clamp(1.1rem, 2.2vw, 1.4rem);
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 16px;
     display: flex;
     align-items: center;
@@ -996,12 +996,12 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   }
   .signoff-title {
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     font-size: 0.98rem;
     line-height: 1.3;
   }
   .signoff-desc {
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     font-size: 0.86rem;
     line-height: 1.52;
     margin-top: 0.22rem;
@@ -1011,10 +1011,10 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     overflow: hidden;
     margin-top: clamp(1.35rem, 2.8vw, 1.85rem);
     padding: clamp(1.75rem, 3.3vw, 2.45rem) clamp(1.15rem, 2.5vw, 2rem);
-    background: linear-gradient(155deg, #FFFFFF 0%, #FAF5FF 55%, #FFF7ED 100%);
-    border: 1.5px solid #DDD6FE;
+    background: linear-gradient(155deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-faf5ff, #FAF5FF) 55%, var(--marketing-bg-fff7ed, #FFF7ED) 100%);
+    border: 1.5px solid var(--marketing-border-ddd6fe, #DDD6FE);
     border-radius: 20px;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     text-align: center;
     box-shadow: 0 18px 42px -24px rgba(87, 40, 178, 0.22);
   }
@@ -1032,9 +1032,9 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     align-items: center;
     padding: 0.24rem 0.74rem;
     border-radius: 9999px;
-    background: #F5F3FF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
     font-size: 0.68rem;
     font-weight: 800;
     text-transform: uppercase;
@@ -1045,12 +1045,12 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     font-family: var(--font-display, var(--font-heading));
     font-size: clamp(1.25rem, 2.2vw, 1.55rem);
     font-weight: 850;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     letter-spacing: -0.02em;
     margin: 0 0 0.5rem;
   }
   .article-cta-desc {
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     max-width: 540px;
     margin: 0 auto 1.35rem;
     font-size: 0.94rem;
@@ -1074,37 +1074,37 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     font-size: 0.83rem;
     text-decoration: none;
     white-space: nowrap;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
-    color: #1E293B;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    color: var(--marketing-text-1e293b, #1E293B);
     font-weight: 650;
     box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.08);
     transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   }
   .article-cta-pill :global(svg) {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
   }
   .article-cta-pill:hover {
-    background: #FAF5FF;
-    border-color: #C4B5FD;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5728b2, #5728B2);
     transform: translateY(-1px);
   }
   .article-cta-pill.is-highlighted,
   .article-cta-pill.is-highlighted:hover {
-    background: linear-gradient(135deg, #FAF5FF 0%, #EDE9FE 100%);
+    background: linear-gradient(135deg, var(--marketing-bg-faf5ff, #FAF5FF) 0%, var(--marketing-bg-ede9fe, #EDE9FE) 100%);
     border: 2px solid #5728B2;
-    color: #4C1D95;
+    color: var(--marketing-text-4c1d95, #4C1D95);
     font-weight: 750;
     transform: translateY(-1px);
     box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.16), 0 8px 18px -6px rgba(87, 40, 178, 0.28);
   }
   .article-cta-pill :global(.brand-inline) {
-    color: #5728B2 !important;
+    color: var(--marketing-text-5728b2, #5728B2) !important;
   }
   .article-cta-pill :global(.brand-inline .brand-accent),
   .article-cta-pill :global(.brand-inline .logo-accent) {
-    color: #FF5F09 !important;
+    color: var(--marketing-text-ff5f09, #FF5F09) !important;
   }
   @media (max-width: 640px) {
     .takeaways-head {
@@ -1140,8 +1140,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   .related-articles-section {
     margin-top: clamp(2.5rem, 4.5vw, 3.75rem);
     padding: clamp(2.25rem, 4.2vw, 3.25rem) 0 clamp(2.5rem, 4.5vw, 3.5rem);
-    border-top: 1px solid #E2E8F0;
-    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    background: linear-gradient(180deg, var(--marketing-bg-f8fafc, #F8FAFC) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
   }
   .related-head {
     text-align: center;
@@ -1153,9 +1153,9 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     align-items: center;
     padding: 0.28rem 0.78rem;
     border-radius: 9999px;
-    background: #F5F3FF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
     font-size: 0.7rem;
     font-weight: 800;
     text-transform: uppercase;
@@ -1166,7 +1166,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     font-family: var(--font-display, var(--font-heading));
     font-size: clamp(1.38rem, 2.3vw, 1.85rem);
     font-weight: 850;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.22;
     letter-spacing: -0.022em;
     margin: 0;
@@ -1183,8 +1183,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     flex-direction: column;
     padding: 0;
     border-radius: 18px;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     text-decoration: none;
     box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.03);
     transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
@@ -1193,8 +1193,8 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     width: 100%;
     overflow: hidden;
     aspect-ratio: 16 / 9;
-    background: #F1F5F9;
-    border-bottom: 1px solid #F1F5F9;
+    background: var(--marketing-bg-f1f5f9, #F1F5F9);
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     flex-shrink: 0;
   }
   .related-card-media img {
@@ -1214,7 +1214,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
   @media (hover: hover) {
     .related-article-card:hover {
       transform: translateY(-4px);
-      border-color: #C4B5FD;
+      border-color: var(--marketing-border-c4b5fd, #C4B5FD);
       box-shadow: 0 22px 42px -18px rgba(87, 40, 178, 0.22);
     }
     .related-article-card:hover .related-card-media img {
@@ -1242,9 +1242,9 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     align-items: center;
     padding: 0.22rem 0.66rem;
     border-radius: 9999px;
-    background: #F5F3FF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
     font-size: 0.68rem;
     font-weight: 750;
     letter-spacing: 0.015em;
@@ -1256,7 +1256,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     gap: 0.3rem;
     font-size: 0.72rem;
     font-weight: 600;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     white-space: nowrap;
   }
   .related-card-title {
@@ -1265,20 +1265,20 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     font-weight: 800;
     line-height: 1.32;
     letter-spacing: -0.015em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.55rem;
   }
   .related-card-title :global(.brand-inline) {
-    color: #5728B2 !important;
+    color: var(--marketing-text-5728b2, #5728B2) !important;
   }
   .related-card-title :global(.brand-inline .brand-accent),
   .related-card-title :global(.brand-inline .logo-accent) {
-    color: #FF5F09 !important;
+    color: var(--marketing-text-ff5f09, #FF5F09) !important;
   }
   .related-card-desc {
     font-size: 0.875rem;
     line-height: 1.58;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -1292,11 +1292,11 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     gap: 0.5rem;
     margin-top: 1.05rem;
     padding-top: 0.82rem;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     font-size: 0.76rem;
   }
   .related-card-date {
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     font-weight: 600;
   }
   .related-read-cta {
@@ -1305,9 +1305,9 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     gap: 0.32rem;
     padding: 0.28rem 0.74rem;
     border-radius: 9999px;
-    background: #F5F3FF;
-    border: 1px solid #E9D5FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
     font-weight: 750;
     transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
   }
@@ -1348,7 +1348,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
       padding: 0.9rem 0.95rem;
       border-radius: 14px;
       border-top: 2.5px solid #10B981;
-      background: #FFFFFF;
+      background: var(--marketing-bg-ffffff, #FFFFFF);
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
       font-size: 0.86rem;
       line-height: 1.5;

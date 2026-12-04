@@ -313,8 +313,8 @@ const jsonLd = {
 <style>
   .contact-hero-section {
     padding: clamp(2.75rem, 5.2vw, 4.25rem) 0 clamp(2.15rem, 3.8vw, 3.1rem);
-    background: linear-gradient(180deg, #F5F3FF 0%, #FFFFFF 100%);
-    border-bottom: 1px solid #F1F5F9;
+    background: linear-gradient(180deg, var(--marketing-bg-f5f3ff, #F5F3FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
   }
 
   .contact-hero-inner {
@@ -329,9 +329,9 @@ const jsonLd = {
     gap: 0.52rem;
     padding: 0.44rem 1.02rem;
     border-radius: 9999px;
-    background: #FFFFFF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
     font-size: 0.79rem;
     font-weight: 700;
     letter-spacing: 0.025em;
@@ -353,7 +353,7 @@ const jsonLd = {
     font-weight: 850;
     line-height: 1.13;
     letter-spacing: -0.028em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 auto 1.05rem;
   }
 
@@ -362,7 +362,7 @@ const jsonLd = {
   }
 
   .contact-hero-accent {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
   }
 
   .contact-hero-subtitle {
@@ -370,7 +370,7 @@ const jsonLd = {
     margin: 0 auto 1.7rem;
     font-size: clamp(1rem, 1.32vw, 1.13rem);
     line-height: 1.64;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     text-align: center;
     text-wrap: pretty;
   }
@@ -424,9 +424,9 @@ const jsonLd = {
     gap: 0.5rem;
     padding: 0.84rem 1.52rem;
     border-radius: 9999px;
-    background: #FFFFFF;
-    border: 1.5px solid #CBD5E1;
-    color: #0F172A;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
+    color: var(--marketing-text-0f172a, #0F172A);
     font-size: 0.91rem;
     font-weight: 600;
     text-decoration: none;
@@ -436,14 +436,14 @@ const jsonLd = {
   }
 
   .contact-cta-secondary svg {
-    color: #5B21B6;
+    color: var(--marketing-text-5b21b6, #5B21B6);
     flex-shrink: 0;
   }
 
   .contact-cta-secondary:hover {
-    background: #FAF5FF;
-    border-color: #C4B5FD;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5728b2, #5728B2);
     transform: translateY(-2px);
     box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
   }
@@ -462,9 +462,9 @@ const jsonLd = {
     gap: 0.42rem;
     padding: 0.4rem 0.9rem;
     border-radius: 9999px;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    color: #334155;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    color: var(--marketing-text-334155, #334155);
     font-size: 0.8rem;
     font-weight: 600;
     white-space: nowrap;
@@ -477,16 +477,16 @@ const jsonLd = {
     width: 17px;
     height: 17px;
     border-radius: 9999px;
-    background: #ECFDF5;
-    color: #059669;
+    background: var(--marketing-bg-ecfdf5, #ECFDF5);
+    color: var(--marketing-text-059669, #059669);
     font-size: 0.67rem;
     font-weight: 800;
     flex-shrink: 0;
   }
 
   .contact-sla-section {
-    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
-    border-top: 1px solid #E2E8F0;
+    background: linear-gradient(180deg, var(--marketing-bg-f8fafc, #F8FAFC) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding: clamp(2.5rem, 4.5vw, 3.75rem) 0;
   }
 
@@ -507,14 +507,14 @@ const jsonLd = {
     font-weight: 850;
     line-height: 1.2;
     letter-spacing: -0.02em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.55rem;
   }
 
   .contact-sla-subtitle {
     font-size: 0.95rem;
     line-height: 1.6;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 auto;
     max-width: 620px;
     text-align: center;
@@ -529,10 +529,10 @@ const jsonLd = {
   .contact-sla-card {
     position: relative;
     overflow: hidden;
-    background: #FFFFFF;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
     padding: 1.45rem 1.2rem 1.35rem;
     border-radius: 18px;
-    border: 1px solid #E2E8F0;
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     text-align: center;
     display: flex;
     flex-direction: column;
@@ -555,9 +555,9 @@ const jsonLd = {
   .contact-sla-card--purple::before { background: linear-gradient(90deg, #5B21B6 0%, #7C3AED 100%); }
 
   .contact-sla-chip--amber {
-    background: #FFFBEB;
-    border: 1px solid #FDE68A;
-    color: #B45309;
+    background: var(--marketing-bg-fffbeb, #FFFBEB);
+    border: 1px solid var(--marketing-border-fde68a, #FDE68A);
+    color: var(--marketing-text-b45309, #B45309);
   }
 
   .contact-sla-card .contact-sla-chip {
@@ -572,21 +572,21 @@ const jsonLd = {
     margin-bottom: 0.35rem;
   }
 
-  .contact-sla-card--rose .contact-sla-value { color: #BE123C; }
-  .contact-sla-card--amber .contact-sla-value { color: #C2410C; }
-  .contact-sla-card--emerald .contact-sla-value { color: #047857; }
-  .contact-sla-card--purple .contact-sla-value { color: #5B21B6; }
+  .contact-sla-card--rose .contact-sla-value { color: var(--marketing-text-be123c, #BE123C); }
+  .contact-sla-card--amber .contact-sla-value { color: var(--marketing-text-c2410c, #C2410C); }
+  .contact-sla-card--emerald .contact-sla-value { color: var(--marketing-text-047857, #047857); }
+  .contact-sla-card--purple .contact-sla-value { color: var(--marketing-text-5b21b6, #5B21B6); }
 
   .contact-sla-name {
     font-weight: 750;
     font-size: 0.96rem;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.4rem;
   }
 
   .contact-sla-desc {
     font-size: 0.83rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.5;
     margin: 0;
   }
@@ -651,7 +651,7 @@ const jsonLd = {
      ========================================================================== */
   .contact-hub-section {
     padding: clamp(2.5rem, 4.5vw, 3.75rem) 0 clamp(3rem, 5vw, 4.25rem);
-    background: #FFFFFF;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
   }
 
   .contact-hub-grid {
@@ -666,9 +666,9 @@ const jsonLd = {
     align-items: center;
     padding: 0.34rem 0.85rem;
     border-radius: 9999px;
-    background: #FFF7ED;
-    border: 1px solid #FED7AA;
-    color: #C2410C;
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    border: 1px solid var(--marketing-border-fed7aa, #FED7AA);
+    color: var(--marketing-text-c2410c, #C2410C);
     font-size: 0.74rem;
     font-weight: 750;
     letter-spacing: 0.03em;
@@ -681,14 +681,14 @@ const jsonLd = {
     font-weight: 850;
     line-height: 1.2;
     letter-spacing: -0.02em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.6rem;
   }
 
   .contact-hub-desc {
     font-size: 0.94rem;
     line-height: 1.62;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 0 1.45rem;
   }
 
@@ -700,9 +700,9 @@ const jsonLd = {
   }
 
   .contact-desk-card {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-left: 3.5px solid #DDD6FE;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    border-left: 3.5px solid var(--marketing-border-ddd6fe, #DDD6FE);
     border-radius: 16px;
     padding: 1.1rem 1.2rem;
     box-shadow: 0 8px 20px -16px rgba(15, 23, 42, 0.14);
@@ -715,7 +715,7 @@ const jsonLd = {
 
   .contact-desk-card:hover {
     transform: translateY(-2px);
-    border-color: #C4B5FD;
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow: 0 14px 28px -18px rgba(91, 33, 182, 0.22);
   }
 
@@ -750,27 +750,27 @@ const jsonLd = {
   }
 
   .contact-desk-card--purple .contact-desk-icon {
-    background: #F5F3FF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
   }
 
   .contact-desk-card--rose .contact-desk-icon {
-    background: #FFF1F2;
-    border: 1px solid #FECDD3;
-    color: #BE123C;
+    background: var(--marketing-bg-fff1f2, #FFF1F2);
+    border: 1px solid var(--marketing-border-fecdd3, #FECDD3);
+    color: var(--marketing-text-be123c, #BE123C);
   }
 
   .contact-desk-card--emerald .contact-desk-icon {
-    background: #ECFDF5;
-    border: 1px solid #A7F3D0;
-    color: #047857;
+    background: var(--marketing-bg-ecfdf5, #ECFDF5);
+    border: 1px solid var(--marketing-border-a7f3d0, #A7F3D0);
+    color: var(--marketing-text-047857, #047857);
   }
 
   .contact-desk-name {
     font-size: 0.98rem;
     font-weight: 750;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0;
     line-height: 1.3;
   }
@@ -786,27 +786,27 @@ const jsonLd = {
   }
 
   .contact-sla-chip--purple {
-    background: #F5F3FF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
   }
 
   .contact-sla-chip--rose {
-    background: #FFF1F2;
-    border: 1px solid #FECDD3;
-    color: #BE123C;
+    background: var(--marketing-bg-fff1f2, #FFF1F2);
+    border: 1px solid var(--marketing-border-fecdd3, #FECDD3);
+    color: var(--marketing-text-be123c, #BE123C);
   }
 
   .contact-sla-chip--emerald {
-    background: #ECFDF5;
-    border: 1px solid #A7F3D0;
-    color: #047857;
+    background: var(--marketing-bg-ecfdf5, #ECFDF5);
+    border: 1px solid var(--marketing-border-a7f3d0, #A7F3D0);
+    color: var(--marketing-text-047857, #047857);
   }
 
   .contact-desk-copy {
     font-size: 0.86rem;
     line-height: 1.52;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 0 0.75rem;
   }
 
@@ -831,9 +831,9 @@ const jsonLd = {
   }
 
   .contact-link-pill {
-    background: #FAF8FF;
-    border: 1px solid #DDD6FE;
-    color: #5B21B6;
+    background: var(--marketing-bg-faf8ff, #FAF8FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5b21b6, #5B21B6);
   }
 
   .contact-link-pill:hover {
@@ -861,15 +861,15 @@ const jsonLd = {
   .contact-offices-heading {
     font-size: 0.92rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.65rem;
   }
 
   .contact-offices-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 14px;
     overflow: hidden;
   }
@@ -879,7 +879,7 @@ const jsonLd = {
   }
 
   .contact-office-item + .contact-office-item {
-    border-left: 1px solid #E2E8F0;
+    border-left: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .contact-office-title {
@@ -888,7 +888,7 @@ const jsonLd = {
     gap: 0.45rem;
     font-size: 0.84rem;
     font-weight: 750;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin-bottom: 0.3rem;
   }
 
@@ -903,7 +903,7 @@ const jsonLd = {
   .contact-office-addr {
     font-size: 0.8rem;
     line-height: 1.5;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0;
   }
 
@@ -914,12 +914,12 @@ const jsonLd = {
 
   .contact-quicknav-section {
     padding: clamp(1.75rem, 3.5vw, 2.5rem) 0 clamp(2.25rem, 4vw, 3rem);
-    background: #FFFFFF;
-    border-top: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .contact-quicknav-title {
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 auto 1rem;
     font-size: 0.93rem;
     font-weight: 600;
@@ -939,9 +939,9 @@ const jsonLd = {
     align-items: center;
     padding: 0.56rem 1.05rem;
     border-radius: 9999px;
-    background: #FFFFFF;
-    border: 1.5px solid #CBD5E1;
-    color: #0F172A;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
+    color: var(--marketing-text-0f172a, #0F172A);
     font-size: 0.83rem;
     font-weight: 650;
     text-decoration: none;
@@ -952,9 +952,9 @@ const jsonLd = {
   }
 
   .contact-quicknav-pill:hover {
-    background: #F5F3FF;
-    border-color: #C4B5FD;
-    color: #5B21B6;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5b21b6, #5B21B6);
   }
 
   @media (max-width: 960px) {
@@ -1007,15 +1007,15 @@ const jsonLd = {
       flex: 0 0 80%;
       max-width: 270px;
       scroll-snap-align: start;
-      background: #F8FAFC;
-      border: 1px solid #E2E8F0;
+      background: var(--marketing-bg-f8fafc, #F8FAFC);
+      border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
       border-radius: 14px;
       padding: 0.9rem 1rem;
     }
 
     .contact-office-item + .contact-office-item {
-      border-left: 1px solid #E2E8F0;
-      border-top: 1px solid #E2E8F0;
+      border-left: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+      border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     }
 
     .contact-desk-card {

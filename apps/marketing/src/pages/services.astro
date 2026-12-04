@@ -625,15 +625,15 @@ const jsonLd = [
           </p>
           <div class="fleet-quick-metrics">
             <div class="quick-metric-item">
-              <strong style="color: #5728B2;">80 km/h</strong>
+              <strong style="color: var(--marketing-text-5728b2, #5728B2);">80 km/h</strong>
               <span>Speed Governor</span>
             </div>
             <div class="quick-metric-item">
-              <strong style="color: #0F172A;">AIS-140</strong>
+              <strong style="color: var(--marketing-text-0f172a, #0F172A);">AIS-140</strong>
               <span>Live GPS Telemetry</span>
             </div>
             <div class="quick-metric-item">
-              <strong style="color: #16A34A;">100% Digital</strong>
+              <strong style="color: var(--marketing-text-16a34a, #16A34A);">100% Digital</strong>
               <span>Pre-Dispatch Audit</span>
             </div>
           </div>
@@ -1050,8 +1050,8 @@ const jsonLd = [
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: #ECE6FE;
-    color: #5728B2;
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
+    color: var(--marketing-text-5728b2, #5728B2);
     padding: 6px 16px;
     border-radius: 9999px;
     font-size: 0.75rem;
@@ -1067,14 +1067,14 @@ const jsonLd = [
   }
 
   .eyebrow-warm {
-    background: #FFF7ED;
-    color: #C2410C;
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    color: var(--marketing-text-c2410c, #C2410C);
     border-color: rgba(194, 65, 12, 0.2);
   }
 
   .eyebrow-purple {
-    background: #F3E8FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    color: var(--marketing-text-5728b2, #5728B2);
     border-color: rgba(87, 40, 178, 0.25);
   }
 
@@ -1103,7 +1103,7 @@ const jsonLd = [
 
   /* 1. HERO SECTION */
   .services-hero {
-    background: linear-gradient(180deg, #FAF5FF 0%, #FFFFFF 100%);
+    background: linear-gradient(180deg, var(--marketing-bg-faf5ff, #FAF5FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
     padding: clamp(1.25rem, 2.2vw, 2rem) 0 clamp(1.25rem, 2.5vw, 2rem);
     position: relative;
     overflow: hidden;
@@ -1130,7 +1130,7 @@ const jsonLd = [
     font-weight: 850;
     line-height: 1.15;
     letter-spacing: -0.028em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin-bottom: 1rem;
   }
 
@@ -1140,13 +1140,13 @@ const jsonLd = [
   }
 
   .gradient-text {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
   }
 
   .services-hero-desc {
     font-size: clamp(0.95rem, 1.15vw, 1.0625rem);
     line-height: 1.65;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin-bottom: 1.5rem;
     max-width: 34rem;
   }
@@ -1192,9 +1192,9 @@ const jsonLd = [
     justify-content: center;
     gap: 0.45rem;
     min-height: 50px;
-    background: #FFFFFF;
-    color: #0F172A;
-    border: 1.5px solid #CBD5E1;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    color: var(--marketing-text-0f172a, #0F172A);
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
     font-weight: 600;
     font-size: clamp(0.84rem, 1.05vw, 0.9375rem);
     padding: 0.82rem 1.35rem;
@@ -1220,8 +1220,8 @@ const jsonLd = [
     }
 
     .btn-cta-secondary:hover {
-      background: #FAF5FF;
-      color: #5728B2;
+      background: var(--marketing-bg-faf5ff, #FAF5FF);
+      color: var(--marketing-text-5728b2, #5728B2);
       border-color: #5728B2;
       transform: translateY(-2px);
       box-shadow: 0 8px 20px rgba(87, 40, 178, 0.14);
@@ -1242,25 +1242,19 @@ const jsonLd = [
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 0.95rem;
+    gap: 0.55rem;
     font-size: 0.84rem;
     font-weight: 500;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
     line-height: 1.4;
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .hero-micro-trust::-webkit-scrollbar {
-    display: none;
+    overflow: visible;
   }
 
   .micro-trust-item {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     white-space: nowrap;
     flex-shrink: 0;
   }
@@ -1283,8 +1277,8 @@ const jsonLd = [
   .hero-image-card {
     position: relative;
     border-radius: 1.25rem;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     box-shadow:
       0 22px 48px -12px rgba(15, 23, 42, 0.12),
       0 4px 16px rgba(87, 40, 178, 0.06);
@@ -1296,7 +1290,7 @@ const jsonLd = [
     width: 100%;
     aspect-ratio: 16 / 9;
     overflow: hidden;
-    background: #F1F5F9;
+    background: var(--marketing-bg-f1f5f9, #F1F5F9);
   }
 
   .hero-main-photo {
@@ -1315,10 +1309,10 @@ const jsonLd = [
 
   /* Transportation Tracking Dashboard HUD */
   .hero-tracking-hud {
-    background: linear-gradient(180deg, #FFFFFF 0%, #FAF8FF 100%);
-    color: #0F172A;
+    background: linear-gradient(180deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-faf8ff, #FAF8FF) 100%);
+    color: var(--marketing-text-0f172a, #0F172A);
     padding: 1.15rem 1.25rem 1.25rem;
-    border-top: 1px solid #E2E8F0;
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-bottom-left-radius: 1.25rem;
     border-bottom-right-radius: 1.25rem;
   }
@@ -1330,7 +1324,7 @@ const jsonLd = [
     flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 0.9rem;
-    border-bottom: 1px solid #E2E8F0;
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding-bottom: 0.75rem;
   }
 
@@ -1341,9 +1335,9 @@ const jsonLd = [
     font-size: 0.725rem;
     font-weight: 800;
     letter-spacing: 0.05em;
-    color: #C2410C;
-    background: #FFF7ED;
-    border: 1px solid #FED7AA;
+    color: var(--marketing-text-c2410c, #C2410C);
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    border: 1px solid var(--marketing-border-fed7aa, #FED7AA);
     padding: 4px 11px;
     border-radius: 9999px;
   }
@@ -1404,9 +1398,9 @@ const jsonLd = [
     gap: 7px;
     font-size: 0.6875rem;
     font-weight: 700;
-    color: #5728B2;
-    background: #F3E8FF;
-    border: 1px solid #DDD6FE;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
     padding: 4px 11px;
     border-radius: var(--radius-pill, 9999px);
     letter-spacing: 0.04em;
@@ -1421,8 +1415,8 @@ const jsonLd = [
   .hud-stat-cell {
     display: flex;
     flex-direction: column;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 0.85rem;
     padding: 0.72rem 0.88rem;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
@@ -1430,7 +1424,7 @@ const jsonLd = [
   }
 
   .hud-stat-cell:hover {
-    border-color: #DDD6FE;
+    border-color: var(--marketing-border-ddd6fe, #DDD6FE);
     box-shadow: 0 6px 14px -4px rgba(87, 40, 178, 0.12);
     transform: translateY(-1px);
   }
@@ -1439,7 +1433,7 @@ const jsonLd = [
     font-size: 0.675rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     margin-bottom: 3px;
     font-weight: 700;
   }
@@ -1447,14 +1441,14 @@ const jsonLd = [
   .hud-stat-value {
     font-size: 0.96rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.25;
     letter-spacing: -0.015em;
   }
 
   .hud-stat-sub {
     font-size: 0.74rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     font-weight: 500;
     margin-top: 4px;
     display: flex;
@@ -1464,8 +1458,8 @@ const jsonLd = [
   }
 
   .badge-plate {
-    background: #FEF08A;
-    color: #713F12;
+    background: var(--marketing-bg-fef08a, #FEF08A);
+    color: var(--marketing-text-713f12, #713F12);
     font-weight: 800;
     font-size: 0.675rem;
     padding: 1.5px 6px;
@@ -1475,19 +1469,19 @@ const jsonLd = [
   }
 
   .text-success-sm {
-    color: #15803D !important;
+    color: var(--marketing-text-15803d, #15803D) !important;
     font-weight: 600;
   }
 
   .text-purple-sm {
-    color: #5728B2 !important;
+    color: var(--marketing-text-5728b2, #5728B2) !important;
     font-weight: 600;
   }
 
   /* 2. TRUST INDICATORS BAR */
   .trust-indicators-bar {
-    background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
-    border-bottom: 1px solid #E2E8F0;
+    background: linear-gradient(180deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-f8fafc, #F8FAFC) 100%);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding: 1.5rem 0 2.25rem;
   }
 
@@ -1510,8 +1504,8 @@ const jsonLd = [
     justify-content: space-between;
     gap: 1.15rem;
     padding: 1.45rem 1.3rem 1.15rem;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 18px;
     box-shadow:
       0 8px 24px -6px rgba(15, 23, 42, 0.06),
@@ -1547,28 +1541,28 @@ const jsonLd = [
 
   .trust-card:hover {
     transform: translateY(-5px);
-    border-color: #C4B5FD;
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow:
       0 18px 34px -10px rgba(87, 40, 178, 0.18),
       0 4px 12px rgba(87, 40, 178, 0.06);
   }
 
   .trust-card-green:hover {
-    border-color: #86EFAC;
+    border-color: var(--marketing-border-86efac, #86EFAC);
     box-shadow:
       0 18px 34px -10px rgba(22, 163, 74, 0.18),
       0 4px 12px rgba(22, 163, 74, 0.06);
   }
 
   .trust-card-orange:hover {
-    border-color: #FDBA74;
+    border-color: var(--marketing-border-fdba74, #FDBA74);
     box-shadow:
       0 18px 34px -10px rgba(234, 88, 12, 0.18),
       0 4px 12px rgba(234, 88, 12, 0.06);
   }
 
   .trust-card-indigo:hover {
-    border-color: #A5B4FC;
+    border-color: var(--marketing-border-a5b4fc, #A5B4FC);
     box-shadow:
       0 18px 34px -10px rgba(67, 56, 202, 0.18),
       0 4px 12px rgba(67, 56, 202, 0.06);
@@ -1596,9 +1590,9 @@ const jsonLd = [
     width: 44px;
     height: 44px;
     border-radius: 12px;
-    background: #F3E8FF;
-    border: 1px solid #E9D5FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1612,21 +1606,21 @@ const jsonLd = [
   }
 
   .trust-card-green .trust-icon-box {
-    background: #DCFCE7;
-    border-color: #BBF7D0;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    border-color: var(--marketing-border-bbf7d0, #BBF7D0);
+    color: var(--marketing-text-15803d, #15803D);
   }
 
   .trust-card-orange .trust-icon-box {
-    background: #FFF7ED;
-    border-color: #FED7AA;
-    color: #EA580C;
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    border-color: var(--marketing-border-fed7aa, #FED7AA);
+    color: var(--marketing-text-ea580c, #EA580C);
   }
 
   .trust-card-indigo .trust-icon-box {
-    background: #EEF2FF;
-    border-color: #C7D2FE;
-    color: #4338CA;
+    background: var(--marketing-bg-eef2ff, #EEF2FF);
+    border-color: var(--marketing-border-c7d2fe, #C7D2FE);
+    color: var(--marketing-text-4338ca, #4338CA);
   }
 
   .trust-badge {
@@ -1636,30 +1630,30 @@ const jsonLd = [
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #5728B2;
-    background: #FAF5FF;
-    border: 1px solid #E9D5FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     padding: 0.2rem 0.48rem;
     border-radius: 9999px;
     white-space: nowrap;
   }
 
   .trust-card-green .trust-badge {
-    color: #15803D;
-    background: #F0FDF4;
-    border-color: #BBF7D0;
+    color: var(--marketing-text-15803d, #15803D);
+    background: var(--marketing-bg-f0fdf4, #F0FDF4);
+    border-color: var(--marketing-border-bbf7d0, #BBF7D0);
   }
 
   .trust-card-orange .trust-badge {
-    color: #C2410C;
-    background: #FFF7ED;
-    border-color: #FED7AA;
+    color: var(--marketing-text-c2410c, #C2410C);
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    border-color: var(--marketing-border-fed7aa, #FED7AA);
   }
 
   .trust-card-indigo .trust-badge {
-    color: #3730A3;
-    background: #EEF2FF;
-    border-color: #C7D2FE;
+    color: var(--marketing-text-3730a3, #3730A3);
+    background: var(--marketing-bg-eef2ff, #EEF2FF);
+    border-color: var(--marketing-border-c7d2fe, #C7D2FE);
   }
 
   .trust-content {
@@ -1671,7 +1665,7 @@ const jsonLd = [
     min-width: 0;
     font-size: 1.04rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0;
     line-height: 1.24;
     letter-spacing: -0.015em;
@@ -1680,20 +1674,20 @@ const jsonLd = [
   .trust-desc {
     font-size: 0.85rem;
     font-weight: 500;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.55;
     margin: 0;
   }
 
   .trust-card-footer {
     padding-top: 0.75rem;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
     font-size: 0.76rem;
     font-weight: 700;
-    color: #1E293B;
+    color: var(--marketing-text-1e293b, #1E293B);
   }
 
   .trust-footer-dot {
@@ -1736,7 +1730,7 @@ const jsonLd = [
 
   /* 3. CORE MOBILITY SERVICES */
   .core-services-section {
-    background: #F8FAFC;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
     padding: clamp(2.75rem, 4.8vw, 4.25rem) 0;
   }
 
@@ -1752,14 +1746,14 @@ const jsonLd = [
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     margin-bottom: 0.65rem;
   }
 
   .section-title {
     font-size: clamp(1.85rem, 3.1vw, 2.65rem);
     font-weight: 850;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     letter-spacing: -0.028em;
     line-height: 1.18;
     margin-bottom: 0.9rem;
@@ -1767,12 +1761,12 @@ const jsonLd = [
   }
 
   .title-accent {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
   }
 
   .section-subtitle {
     font-size: clamp(0.975rem, 1.2vw, 1.075rem);
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.65;
     max-width: 42rem;
     margin: 0 auto;
@@ -1788,8 +1782,8 @@ const jsonLd = [
   .service-item-row {
     position: relative;
     overflow: hidden;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 22px;
     padding: clamp(1.65rem, 3vw, 2.5rem);
     box-shadow:
@@ -1825,7 +1819,7 @@ const jsonLd = [
 
   .service-item-row:hover {
     transform: translateY(-3px);
-    border-color: #DDD6FE;
+    border-color: var(--marketing-border-ddd6fe, #DDD6FE);
     box-shadow:
       0 20px 44px -12px rgba(87, 40, 178, 0.14),
       0 4px 12px rgba(15, 23, 42, 0.04);
@@ -1856,37 +1850,37 @@ const jsonLd = [
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #5728B2;
-    background: #F3E8FF;
-    border: 1px solid #E9D5FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     padding: 0.28rem 0.75rem;
     border-radius: 9999px;
   }
 
   .service-pill-green {
-    color: #15803D;
-    background: #DCFCE7;
-    border-color: #BBF7D0;
+    color: var(--marketing-text-15803d, #15803D);
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    border-color: var(--marketing-border-bbf7d0, #BBF7D0);
   }
 
   .service-pill-orange {
-    color: #C2410C;
-    background: #FFF7ED;
-    border-color: #FED7AA;
+    color: var(--marketing-text-c2410c, #C2410C);
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    border-color: var(--marketing-border-fed7aa, #FED7AA);
   }
 
   .badge-text-sub {
     font-size: 0.725rem;
     font-weight: 700;
     letter-spacing: 0.06em;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     text-transform: uppercase;
   }
 
   .badge-alert-pill {
-    background: #F0FDF4;
-    color: #15803D;
-    border: 1px solid #BBF7D0;
+    background: var(--marketing-bg-f0fdf4, #F0FDF4);
+    color: var(--marketing-text-15803d, #15803D);
+    border: 1px solid var(--marketing-border-bbf7d0, #BBF7D0);
     font-size: 0.6875rem;
     font-weight: 800;
     padding: 0.24rem 0.7rem;
@@ -1898,7 +1892,7 @@ const jsonLd = [
   .service-h3 {
     font-size: clamp(1.38rem, 2.15vw, 1.8rem);
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.24;
     letter-spacing: -0.02em;
     margin-bottom: 0.8rem;
@@ -1907,7 +1901,7 @@ const jsonLd = [
   .service-paragraph {
     font-size: 0.95rem;
     line-height: 1.65;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin-bottom: 1.25rem;
   }
 
@@ -1915,7 +1909,7 @@ const jsonLd = [
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     padding-top: 1.15rem;
     margin-bottom: 1.65rem;
   }
@@ -1930,8 +1924,8 @@ const jsonLd = [
     width: 24px;
     height: 24px;
     border-radius: 9999px;
-    background: #F3E8FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    color: var(--marketing-text-5728b2, #5728B2);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1940,19 +1934,19 @@ const jsonLd = [
   }
 
   .service-item-green .feature-check {
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    color: var(--marketing-text-15803d, #15803D);
   }
 
   .service-item-orange .feature-check {
-    background: #FFF7ED;
-    color: #EA580C;
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    color: var(--marketing-text-ea580c, #EA580C);
   }
 
   .feature-text {
     font-size: 0.9rem;
     font-weight: 500;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
     line-height: 1.5;
   }
 
@@ -1994,9 +1988,9 @@ const jsonLd = [
     min-height: 46px;
     padding: 0.74rem 1.35rem;
     border-radius: 9999px;
-    background: #FFFFFF;
-    color: #0F172A;
-    border: 1.5px solid #CBD5E1;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    color: var(--marketing-text-0f172a, #0F172A);
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
     font-size: 0.8875rem;
     font-weight: 600;
     text-decoration: none;
@@ -2018,8 +2012,8 @@ const jsonLd = [
     }
 
     .service-btn-secondary:hover {
-      background: #FAF5FF;
-      color: #5728B2;
+      background: var(--marketing-bg-faf5ff, #FAF5FF);
+      color: var(--marketing-text-5728b2, #5728B2);
       border-color: #5728B2;
       transform: translateY(-2px);
       box-shadow: 0 8px 18px rgba(87, 40, 178, 0.12);
@@ -2035,10 +2029,10 @@ const jsonLd = [
     position: relative;
     border-radius: 16px;
     overflow: hidden;
-    border: 1px solid #E2E8F0;
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.12);
     aspect-ratio: 16 / 10;
-    background: #E2E8F0;
+    background: var(--marketing-bg-e2e8f0, #E2E8F0);
   }
 
   .service-img {
@@ -2072,14 +2066,14 @@ const jsonLd = [
 
   /* 4. VERIFIED COMMERCIAL FLEET */
   .fleet-section {
-    background: #FFFFFF;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
     padding: clamp(2.75rem, 4.8vw, 4.25rem) 0;
   }
 
   .fleet-overview-card {
     position: relative;
-    background: linear-gradient(180deg, #FFFFFF 0%, #FAF8FF 100%);
-    border: 1.5px solid #E2E8F0;
+    background: linear-gradient(180deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-faf8ff, #FAF8FF) 100%);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 22px;
     padding: clamp(1.25rem, 2.5vw, 1.85rem);
     overflow: hidden;
@@ -2095,7 +2089,7 @@ const jsonLd = [
   }
 
   .fleet-overview-card:hover {
-    border-color: #C4B5FD;
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow:
       0 22px 44px -14px rgba(87, 40, 178, 0.12),
       0 4px 12px rgba(15, 23, 42, 0.04);
@@ -2104,8 +2098,8 @@ const jsonLd = [
   .fleet-overview-img-wrap {
     width: 100%;
     aspect-ratio: 16 / 10;
-    background: #F1F5F9;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-f1f5f9, #F1F5F9);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 16px;
     overflow: hidden;
     box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.12);
@@ -2127,8 +2121,8 @@ const jsonLd = [
   }
 
   .badge-plate-large {
-    background: #FEF9C3;
-    color: #854D0E;
+    background: var(--marketing-bg-fef9c3, #FEF9C3);
+    color: var(--marketing-text-854d0e, #854D0E);
     font-weight: 800;
     font-size: 0.72rem;
     padding: 0.28rem 0.75rem;
@@ -2152,9 +2146,9 @@ const jsonLd = [
     gap: 5px;
     font-size: 0.78rem;
     font-weight: 600;
-    color: #15803D;
-    background: #F0FDF4;
-    border: 1px solid #DCFCE7;
+    color: var(--marketing-text-15803d, #15803D);
+    background: var(--marketing-bg-f0fdf4, #F0FDF4);
+    border: 1px solid var(--marketing-border-dcfce7, #DCFCE7);
     padding: 0.26rem 0.7rem;
     border-radius: 9999px;
     white-space: nowrap;
@@ -2163,7 +2157,7 @@ const jsonLd = [
   .fleet-overview-title {
     font-size: clamp(1.38rem, 2.1vw, 1.8rem);
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin-bottom: 0.75rem;
     line-height: 1.24;
     letter-spacing: -0.02em;
@@ -2172,12 +2166,12 @@ const jsonLd = [
   .fleet-overview-desc {
     font-size: 0.9375rem;
     line-height: 1.65;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin-bottom: 1.4rem;
   }
 
   .fleet-inline-link {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -2186,7 +2180,7 @@ const jsonLd = [
   }
 
   .fleet-inline-link:hover {
-    color: #431E8E;
+    color: var(--marketing-text-431e8e, #431E8E);
     text-decoration-color: #431E8E;
   }
 
@@ -2196,13 +2190,13 @@ const jsonLd = [
     gap: 0.75rem;
     width: 100%;
     min-width: 0;
-    border-top: 1px solid #E2E8F0;
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding-top: 1.2rem;
   }
 
   .quick-metric-item {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 12px;
     padding: 0.72rem 0.8rem;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
@@ -2220,7 +2214,7 @@ const jsonLd = [
   .quick-metric-item span {
     display: block;
     font-size: 0.73rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     font-weight: 600;
     line-height: 1.35;
   }
@@ -2235,7 +2229,7 @@ const jsonLd = [
     justify-content: space-between;
     align-items: center;
     margin-bottom: 1.75rem;
-    border-bottom: 1px solid #E2E8F0;
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding-bottom: 1.15rem;
     flex-wrap: wrap;
     gap: 1rem 1.5rem;
@@ -2246,17 +2240,17 @@ const jsonLd = [
     font-size: 0.78rem;
     font-weight: 700;
     border-radius: 9999px;
-    background: #FAF5FF;
-    color: #5728B2;
-    border: 1px solid #E9D5FF;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     white-space: nowrap;
     flex-shrink: 0;
   }
 
   .fleet-cat-header .badge.badge-success-outline {
-    background: #F0FDF4;
-    color: #15803D;
-    border-color: #BBF7D0;
+    background: var(--marketing-bg-f0fdf4, #F0FDF4);
+    color: var(--marketing-text-15803d, #15803D);
+    border-color: var(--marketing-border-bbf7d0, #BBF7D0);
   }
 
   .cat-pill {
@@ -2264,9 +2258,9 @@ const jsonLd = [
     font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.08em;
-    color: #5728B2;
-    background: #F3E8FF;
-    border: 1px solid #E9D5FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     padding: 0.24rem 0.7rem;
     border-radius: 9999px;
     text-transform: uppercase;
@@ -2276,14 +2270,14 @@ const jsonLd = [
   .fleet-cat-h3 {
     font-size: clamp(1.35rem, 2.2vw, 1.75rem);
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     letter-spacing: -0.02em;
     margin-bottom: 0.4rem;
   }
 
   .fleet-cat-desc {
     font-size: 0.9375rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     max-width: 650px;
     line-height: 1.55;
     margin: 0;
@@ -2304,8 +2298,8 @@ const jsonLd = [
 
   .vehicle-card {
     min-width: 0;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 20px;
     overflow: hidden;
     box-shadow:
@@ -2324,11 +2318,11 @@ const jsonLd = [
     box-shadow:
       0 18px 36px -10px rgba(87, 40, 178, 0.14),
       0 4px 12px rgba(15, 23, 42, 0.04);
-    border-color: #DDD6FE;
+    border-color: var(--marketing-border-ddd6fe, #DDD6FE);
   }
 
   .vehicle-card-featured {
-    border: 1.5px solid #C4B5FD;
+    border: 1.5px solid var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow:
       0 12px 28px -8px rgba(87, 40, 178, 0.12),
       0 2px 6px rgba(15, 23, 42, 0.03);
@@ -2339,8 +2333,8 @@ const jsonLd = [
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 10;
-    background: #F1F5F9;
-    border-bottom: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f1f5f9, #F1F5F9);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     overflow: hidden;
   }
 
@@ -2387,7 +2381,7 @@ const jsonLd = [
   .vehicle-name {
     font-size: 1.15rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     letter-spacing: -0.015em;
     margin: 0 0 0.7rem 0;
   }
@@ -2420,27 +2414,27 @@ const jsonLd = [
     white-space: nowrap;
     font-size: 0.72rem;
     font-weight: 600;
-    background: #F8FAFC;
-    color: #334155;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    color: var(--marketing-text-334155, #334155);
     padding: 0.28rem 0.75rem;
     border-radius: 9999px;
-    border: 1px solid #E2E8F0;
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     line-height: 1.35;
   }
 
   .spec-chip:first-child {
-    background: #FAF5FF;
-    color: #5728B2;
-    border-color: #E9D5FF;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
+    border-color: var(--marketing-border-e9d5ff, #E9D5FF);
     font-weight: 700;
   }
 
   .vehicle-note {
     font-size: 0.825rem;
     line-height: 1.55;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: auto 0 0 0;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     padding-top: 0.85rem;
   }
 
@@ -2454,8 +2448,8 @@ const jsonLd = [
   .audit-card {
     position: relative;
     overflow: hidden;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 20px;
     padding: 1.55rem 1.35rem 1.35rem;
     display: flex;
@@ -2490,7 +2484,7 @@ const jsonLd = [
 
   .audit-card:hover {
     transform: translateY(-4px);
-    border-color: #C4B5FD;
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow: 0 18px 34px -12px rgba(87, 40, 178, 0.15);
   }
 
@@ -2512,23 +2506,23 @@ const jsonLd = [
   }
 
   .audit-card-icon.icon-purple {
-    background: #EDE9FE;
-    color: #5728B2;
+    background: var(--marketing-bg-ede9fe, #EDE9FE);
+    color: var(--marketing-text-5728b2, #5728B2);
   }
 
   .audit-card-icon.icon-blue {
-    background: #DBEAFE;
-    color: #1D4ED8;
+    background: var(--marketing-bg-dbeafe, #DBEAFE);
+    color: var(--marketing-text-1d4ed8, #1D4ED8);
   }
 
   .audit-card-icon.icon-orange {
-    background: #FFEDD5;
-    color: #C2410C;
+    background: var(--marketing-bg-ffedd5, #FFEDD5);
+    color: var(--marketing-text-c2410c, #C2410C);
   }
 
   .audit-card-icon.icon-green {
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    color: var(--marketing-text-15803d, #15803D);
   }
 
   .audit-index-pill {
@@ -2544,23 +2538,23 @@ const jsonLd = [
   }
 
   .audit-index-pill.tag-purple {
-    color: #5728B2;
-    background: #F3E8FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
   }
 
   .audit-index-pill.tag-blue {
-    color: #1D4ED8;
-    background: #DBEAFE;
+    color: var(--marketing-text-1d4ed8, #1D4ED8);
+    background: var(--marketing-bg-dbeafe, #DBEAFE);
   }
 
   .audit-index-pill.tag-orange {
-    color: #C2410C;
-    background: #FFEDD5;
+    color: var(--marketing-text-c2410c, #C2410C);
+    background: var(--marketing-bg-ffedd5, #FFEDD5);
   }
 
   .audit-index-pill.tag-green {
-    color: #15803D;
-    background: #DCFCE7;
+    color: var(--marketing-text-15803d, #15803D);
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
   }
 
   .audit-title {
@@ -2568,14 +2562,14 @@ const jsonLd = [
     min-width: 0;
     font-size: 0.98rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0;
     line-height: 1.28;
   }
 
   .audit-desc {
     font-size: 0.84rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.56;
     margin: 0 0 1.15rem;
     flex-grow: 1;
@@ -2588,8 +2582,8 @@ const jsonLd = [
     margin-top: auto;
     font-size: 0.74rem;
     font-weight: 700;
-    color: #15803D;
-    border-top: 1px solid #F1F5F9;
+    color: var(--marketing-text-15803d, #15803D);
+    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     padding-top: 0.75rem;
   }
 
@@ -2597,8 +2591,8 @@ const jsonLd = [
     width: 17px;
     height: 17px;
     border-radius: 50%;
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    color: var(--marketing-text-15803d, #15803D);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2606,17 +2600,17 @@ const jsonLd = [
   }
 
   .badge-success-outline {
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    color: var(--marketing-text-15803d, #15803D);
     font-weight: 700;
     font-size: 0.75rem;
-    border: 1px solid #86EFAC;
+    border: 1px solid var(--marketing-border-86efac, #86EFAC);
   }
 
   /* 5. CORPORATE PROPOSAL SECTION */
   .proposal-section {
-    background: #F1F5F9;
-    border-top: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f1f5f9, #F1F5F9);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .proposal-layout-grid {
@@ -2633,7 +2627,7 @@ const jsonLd = [
   .proposal-heading {
     font-size: clamp(1.85rem, 3.2vw, 2.5rem);
     font-weight: 850;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     letter-spacing: -0.025em;
     line-height: 1.2;
     margin-bottom: 1rem;
@@ -2642,7 +2636,7 @@ const jsonLd = [
   .proposal-desc {
     font-size: 1.05rem;
     line-height: 1.6;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin-bottom: 2rem;
   }
 
@@ -2657,17 +2651,17 @@ const jsonLd = [
     display: flex;
     align-items: flex-start;
     gap: 1rem;
-    background: #FFFFFF;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
     padding: 1rem 1.25rem;
     border-radius: 12px;
-    border: 1px solid #E2E8F0;
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .val-icon-box {
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    background: #ECE6FE;
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2678,13 +2672,13 @@ const jsonLd = [
   .proposal-value-item strong {
     display: block;
     font-size: 0.9375rem;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin-bottom: 2px;
   }
 
   .proposal-value-item p {
     font-size: 0.8125rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.45;
     margin: 0;
   }
@@ -2785,9 +2779,21 @@ const jsonLd = [
     .hero-micro-trust {
       width: 100%;
       max-width: 100%;
-      font-size: 0.76rem;
-      gap: 0.65rem;
-      padding-bottom: 0.25rem;
+      font-size: 0.7rem;
+      gap: 0.5rem;
+      padding-bottom: 0;
+      overflow: visible;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .micro-trust-item {
+      gap: 3px;
+    }
+
+    .hero-micro-trust svg {
+      width: 12px;
+      height: 12px;
     }
 
     .trust-indicators-bar {
@@ -2847,7 +2853,7 @@ const jsonLd = [
     .trust-card-orange:hover,
     .trust-card-indigo:hover {
       transform: none !important;
-      border-color: #E2E8F0 !important;
+      border-color: var(--marketing-border-e2e8f0, #E2E8F0) !important;
       box-shadow:
         0 8px 24px -6px rgba(15, 23, 42, 0.06),
         0 2px 6px rgba(15, 23, 42, 0.02) !important;
@@ -2893,7 +2899,7 @@ const jsonLd = [
       min-width: 110px;
       font-size: 0.9rem !important;
       font-weight: 800 !important;
-      color: #0F172A !important;
+      color: var(--marketing-text-0f172a, #0F172A) !important;
       line-height: 1.24 !important;
       margin: 0 !important;
     }
@@ -2901,7 +2907,7 @@ const jsonLd = [
     .trust-desc {
       font-size: 0.775rem !important;
       line-height: 1.42 !important;
-      color: #475569 !important;
+      color: var(--marketing-text-475569, #475569) !important;
     }
 
     .trust-card-footer {
@@ -2934,7 +2940,7 @@ const jsonLd = [
 
     .audit-card:hover {
       transform: none !important;
-      border-color: #E2E8F0 !important;
+      border-color: var(--marketing-border-e2e8f0, #E2E8F0) !important;
       box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.08) !important;
     }
 
@@ -3069,13 +3075,13 @@ const jsonLd = [
   /* Contextual Internal Navigation Strip */
   .resources-strip {
     padding: clamp(2.1rem, 4vw, 3rem) 0;
-    background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
-    border-top: 1px solid #E2E8F0;
+    background: linear-gradient(180deg, var(--marketing-bg-f8fafc, #F8FAFC) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .resources-strip-label {
     text-align: center;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     font-size: 0.92rem;
     font-weight: 600;
     letter-spacing: -0.01em;
@@ -3096,9 +3102,9 @@ const jsonLd = [
     gap: 0.45rem;
     padding: 0.56rem 1.05rem;
     border-radius: 9999px;
-    background: #FFFFFF;
-    border: 1px solid #CBD5E1;
-    color: #0F172A;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-cbd5e1, #CBD5E1);
+    color: var(--marketing-text-0f172a, #0F172A);
     font-size: 0.84rem;
     font-weight: 600;
     text-decoration: none;
@@ -3112,16 +3118,16 @@ const jsonLd = [
   }
 
   .resource-pill-arrow {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     font-weight: 700;
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .resource-nav-pill:hover {
     transform: translateY(-2px);
-    background: #FAF5FF;
-    border-color: #C4B5FD;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5728b2, #5728B2);
     box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.18);
   }
 

@@ -48,7 +48,7 @@ export default function CorporateEstimator() {
                 onChange={(e) => setCommuters(parseInt(e.target.value, 10))}
                 className="estimator-slider"
                 style={{
-                  background: `linear-gradient(90deg, #5728B2 ${sliderPercent}%, #E2E8F0 ${sliderPercent}%)`,
+                  background: `linear-gradient(90deg, #5728B2 ${sliderPercent}%, var(--marketing-range-track) ${sliderPercent}%)`,
                 }}
                 aria-label="Daily Commuter Headcount"
               />
@@ -158,19 +158,19 @@ export default function CorporateEstimator() {
 
           <div className="estimator-features-list">
             <div className="estimator-feature-item">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16A34A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--marketing-success)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
               <span>100% Yellow-Plate Commercial Cabs (Dzire, Etios, Ertiga, Innova)</span>
             </div>
             <div className="estimator-feature-item">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16A34A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--marketing-success)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
               <span>Audit-backed digital duty slips matched with driver GPS telemetry</span>
             </div>
             <div className="estimator-feature-item">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16A34A" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--marketing-success)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
               <span>Direct ERP sync into SAP, Oracle, Zoho, or CSV with GST e-invoicing</span>

@@ -17,19 +17,159 @@ const links = [
   canonical="https://www.adhocx.com/404"
   noindex={true}
 >
-  <section class="section-padding">
-    <div class="container" style="max-width: 720px; text-align: center; padding: 4rem 1rem;">
-      <p style="font-weight: 700; color: var(--color-primary-600);">Error 404</p>
-      <h1 class="h2-title">This page could not be found</h1>
-      <p class="body-large" style="margin: 1rem 0 2rem;">
-        The link may be broken or the page may have moved. Try one of these instead:
+  <section class="not-found-page">
+    <div class="not-found-card">
+      <span class="not-found-code" aria-hidden="true">404</span>
+      <p class="not-found-eyebrow">Page not found</p>
+      <h1>This page could not be found</h1>
+      <p class="not-found-description">
+        The link may be broken or the page may have moved. Choose a destination below to get back on track.
       </p>
-      <ul style="list-style: none; padding: 0; display: grid; gap: 0.75rem;">
+      <ul class="not-found-links" aria-label="Popular destinations">
         {links.map((l) => (
-          <li><a href={l.href} class="btn btn-outline">{l.label}</a></li>
+          <li>
+            <a href={l.href} class="not-found-link">
+              <span>{l.label}</span>
+              <span class="not-found-link-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+          </li>
         ))}
       </ul>
-      <p style="margin-top: 2rem;"><a href="/">Back to home</a></p>
+      <a href="/" class="btn-orange-primary not-found-home">
+        <span>Back to AdhocX home</span>
+        <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+      </a>
     </div>
   </section>
 </BaseLayout>
+
+<style>
+  .not-found-page {
+    display: grid;
+    place-items: center;
+    padding: clamp(2rem, 6vw, 4.5rem) 1rem;
+    background:
+      radial-gradient(ellipse at 12% 15%, rgba(196, 181, 253, 0.24), transparent 34%),
+      radial-gradient(ellipse at 88% 85%, rgba(253, 186, 116, 0.16), transparent 30%),
+      #F8FAFC;
+  }
+
+  .not-found-card {
+    width: min(100%, 760px);
+    padding: clamp(1.5rem, 5vw, 3.25rem);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 24px 70px -38px rgba(46, 16, 101, 0.28);
+    text-align: center;
+  }
+
+  .not-found-code {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 88px;
+    height: 54px;
+    padding: 0 1rem;
+    border: 1px solid #E9D5FF;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #F5F3FF, #FFF7ED);
+    color: #5728B2;
+    font-size: 1.75rem;
+    font-weight: 850;
+    letter-spacing: -0.07em;
+  }
+
+  .not-found-eyebrow {
+    margin: 1rem 0 0.35rem;
+    color: #7C3AED;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .not-found-card h1 {
+    margin: 0;
+    color: #0F172A;
+    font-size: clamp(1.75rem, 4vw, 2.5rem);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 1.15;
+  }
+
+  .not-found-description {
+    max-width: 35rem;
+    margin: 0.85rem auto 1.75rem;
+    color: #64748B;
+    font-size: 0.98rem;
+    line-height: 1.65;
+  }
+
+  .not-found-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+  }
+
+  .not-found-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    gap: 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    background: #FFFFFF;
+    color: #334155;
+    font-size: 0.875rem;
+    font-weight: 650;
+    line-height: 1.35;
+    text-decoration: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .not-found-link:hover {
+    transform: translateY(-2px);
+    border-color: #C4B5FD;
+    background: #FAF5FF;
+    box-shadow: 0 8px 18px -10px rgba(87, 40, 178, 0.32);
+  }
+
+  .not-found-link-arrow {
+    flex-shrink: 0;
+    color: #EA580C;
+    font-size: 1rem;
+    transition: transform 0.2s ease;
+  }
+
+  .not-found-link:hover .not-found-link-arrow {
+    transform: translateX(3px);
+  }
+
+  .not-found-home {
+    margin-top: 1.5rem;
+  }
+
+  @media (max-width: 480px) {
+    .not-found-card {
+      padding: 1.5rem 1rem;
+      border-radius: 20px;
+    }
+
+    .not-found-links {
+      gap: 0.5rem;
+    }
+
+    .not-found-link {
+      min-height: 46px;
+      padding: 0.65rem;
+      font-size: 0.8rem;
+    }
+  }
+</style>

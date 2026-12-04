@@ -740,10 +740,10 @@ const breadcrumbs = [
   /* 1. Hero Section */
   .pricing-hero-section {
     position: relative;
-    background: linear-gradient(180deg, #F8F5FF 0%, #FFFFFF 100%);
+    background: linear-gradient(180deg, var(--marketing-bg-f8f5ff, #F8F5FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
     padding: clamp(2.15rem, 3.6vw, 3.25rem) 0 clamp(2.25rem, 4vw, 3.25rem);
     overflow: hidden;
-    border-bottom: 1px solid #E2E8F0;
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .pricing-hero-container {
@@ -772,7 +772,7 @@ const breadcrumbs = [
     gap: 0.5rem;
     background: rgba(87, 40, 178, 0.07);
     border: 1px solid rgba(87, 40, 178, 0.2);
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     padding: 0.34rem 0.85rem;
     border-radius: 9999px;
     font-size: 0.75rem;
@@ -799,13 +799,13 @@ const breadcrumbs = [
     font-size: clamp(2.05rem, 3vw, 2.7rem);
     font-weight: 850;
     line-height: 1.15;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     letter-spacing: -0.028em;
     margin: 0 0 0.9rem 0;
   }
 
   .pricing-text-accent {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     background: linear-gradient(135deg, #5728B2 0%, #733DD9 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -814,7 +814,7 @@ const breadcrumbs = [
   .pricing-hero-desc {
     font-size: 0.96rem;
     line-height: 1.65;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 0 1.5rem 0;
     max-width: 35rem;
   }
@@ -875,9 +875,9 @@ const breadcrumbs = [
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    background: #FFFFFF;
-    color: #0F172A;
-    border: 1.5px solid #CBD5E1;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    color: var(--marketing-text-0f172a, #0F172A);
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
     font-size: 0.875rem;
     font-weight: 600;
     padding: 0.74rem 1.35rem;
@@ -893,9 +893,9 @@ const breadcrumbs = [
   }
 
   .pricing-btn-secondary:hover {
-    background: #FAF5FF;
-    border-color: #C4B5FD;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5728b2, #5728B2);
     transform: translateY(-2px);
     box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
   }
@@ -913,15 +913,15 @@ const breadcrumbs = [
     gap: 0.5rem;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #1E293B;
+    color: var(--marketing-text-1e293b, #1E293B);
   }
 
   .pricing-check-icon {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    color: var(--marketing-text-15803d, #15803D);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -940,8 +940,8 @@ const breadcrumbs = [
     position: relative;
     padding: 8px;
     border-radius: 22px;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.14), 0 4px 16px -4px rgba(87, 40, 178, 0.08);
   }
 
@@ -998,8 +998,8 @@ const breadcrumbs = [
     margin-left: 0.85rem;
     margin-right: 0.85rem;
     margin-bottom: 0.35rem;
-    background: #ffffff;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #ffffff);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 15px;
     padding: 1.1rem 1.15rem;
     box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.14);
@@ -1012,7 +1012,7 @@ const breadcrumbs = [
     align-items: center;
     margin-bottom: 1rem;
     padding-bottom: 0.75rem;
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
   }
 
   .pricing-audit-title-wrap {
@@ -1025,7 +1025,7 @@ const breadcrumbs = [
     width: 36px;
     height: 36px;
     border-radius: 8px;
-    background: #ECE6FE;
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1035,19 +1035,19 @@ const breadcrumbs = [
   .pricing-audit-title {
     font-size: 0.95rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0;
   }
 
   .pricing-audit-sub {
     font-size: 0.75rem;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     margin: 0;
   }
 
   .pricing-audit-status-badge {
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    color: var(--marketing-text-15803d, #15803D);
     font-size: 0.75rem;
     font-weight: 700;
     padding: 0.25rem 0.6rem;
@@ -1062,8 +1062,8 @@ const breadcrumbs = [
   }
 
   .pricing-audit-cell {
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 8px;
     padding: 0.5rem 0.65rem;
     text-align: left;
@@ -1072,7 +1072,7 @@ const breadcrumbs = [
   .pricing-cell-label {
     font-size: 0.7rem;
     font-weight: 600;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     margin-bottom: 0.2rem;
   }
 
@@ -1082,13 +1082,13 @@ const breadcrumbs = [
     gap: 0.3rem;
     font-size: 0.76rem;
     font-weight: 700;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     white-space: nowrap;
   }
 
   .pricing-audit-footer {
     padding-top: 0.5rem;
-    border-top: 1px dashed #E2E8F0;
+    border-top: 1px dashed var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .pricing-audit-guarantee {
@@ -1097,7 +1097,7 @@ const breadcrumbs = [
     gap: 0.45rem;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
   }
 
   .pricing-badge-dot-orange {
@@ -1110,8 +1110,8 @@ const breadcrumbs = [
 
   /* 2. Trust Indicators Strip */
   .pricing-trust-strip {
-    background: #ffffff;
-    border-bottom: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #ffffff);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding: 2.25rem 0;
   }
 
@@ -1126,25 +1126,25 @@ const breadcrumbs = [
     align-items: flex-start;
     gap: 0.85rem;
     padding: 1rem 1.15rem;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 12px;
     transition: all 0.2s ease;
   }
 
   .pricing-trust-card:hover {
     transform: translateY(-2px);
-    background: #ffffff;
+    background: var(--marketing-bg-ffffff, #ffffff);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.05);
-    border-color: #CBD5E1;
+    border-color: var(--marketing-border-cbd5e1, #CBD5E1);
   }
 
   .pricing-trust-icon-box {
     width: 44px;
     height: 44px;
     border-radius: 10px;
-    background: #ffffff;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #ffffff);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1155,14 +1155,14 @@ const breadcrumbs = [
   .pricing-trust-title {
     font-size: 1.15rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.2rem 0;
   }
 
   .pricing-trust-text {
     font-size: 0.8125rem;
     line-height: 1.4;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     margin: 0;
     font-weight: 500;
   }
@@ -1171,8 +1171,8 @@ const breadcrumbs = [
   .pricing-models-section {
     scroll-margin-top: calc(var(--header-height, 4.5rem) + 1.25rem);
     padding: clamp(3.75rem, 6vw, 5.25rem) 0;
-    background: #F8FAFC;
-    border-bottom: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .pricing-section-header {
@@ -1183,9 +1183,9 @@ const breadcrumbs = [
 
   .pricing-section-eyebrow {
     display: inline-block;
-    background: #F3E8FF;
-    border: 1px solid #E9D5FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
     font-size: 0.75rem;
     font-weight: 700;
     padding: 0.34rem 0.9rem;
@@ -1198,7 +1198,7 @@ const breadcrumbs = [
   .pricing-section-h2 {
     font-size: clamp(1.75rem, 2.75vw, 2.35rem);
     font-weight: 850;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.2;
     letter-spacing: -0.025em;
     margin: 0 0 0.9rem 0;
@@ -1213,7 +1213,7 @@ const breadcrumbs = [
   .pricing-section-sub {
     font-size: 1.02rem;
     line-height: 1.62;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 auto;
     max-width: 48rem;
   }
@@ -1228,8 +1228,8 @@ const breadcrumbs = [
   }
 
   .pricing-model-card {
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 22px;
     overflow: hidden;
     display: flex;
@@ -1250,7 +1250,7 @@ const breadcrumbs = [
   .pricing-model-card:hover {
     transform: translateY(-8px);
     box-shadow: 0 26px 52px -14px rgba(87, 40, 178, 0.22);
-    border-color: #8B5CF6;
+    border-color: var(--marketing-border-8b5cf6, #8B5CF6);
   }
 
   .pricing-model-featured:hover {
@@ -1263,15 +1263,15 @@ const breadcrumbs = [
   }
 
   .pricing-model-card:hover .pricing-v-tag {
-    background: #FAF5FF;
-    border-color: #DDD6FE;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5728b2, #5728B2);
   }
 
   .pricing-model-featured:hover .pricing-v-tag {
-    background: #FFF7ED;
-    border-color: #FED7AA;
-    color: #C2410C;
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    border-color: var(--marketing-border-fed7aa, #FED7AA);
+    color: var(--marketing-text-c2410c, #C2410C);
   }
 
   .pricing-model-card:hover .pricing-feature-icon {
@@ -1305,7 +1305,7 @@ const breadcrumbs = [
     width: 5px;
     height: 5px;
     border-radius: 50%;
-    background: #FFFFFF;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
     animation: pulse 1.5s infinite;
   }
 
@@ -1314,7 +1314,7 @@ const breadcrumbs = [
     width: 100%;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    background: #F1F5F9;
+    background: var(--marketing-bg-f1f5f9, #F1F5F9);
   }
 
   .pricing-model-image-wrap::after {
@@ -1363,7 +1363,7 @@ const breadcrumbs = [
   .pricing-model-title {
     font-size: 1.32rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.28;
     margin: 0 0 0.65rem 0;
   }
@@ -1371,7 +1371,7 @@ const breadcrumbs = [
   .pricing-model-desc {
     font-size: 0.92rem;
     line-height: 1.58;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 0 1.2rem 0;
   }
 
@@ -1386,7 +1386,7 @@ const breadcrumbs = [
     scrollbar-width: none;
     margin-bottom: 1.35rem;
     padding-bottom: 1.15rem;
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
   }
 
   .pricing-vehicle-tags::-webkit-scrollbar {
@@ -1394,13 +1394,13 @@ const breadcrumbs = [
   }
 
   .pricing-v-tag {
-    background: #F8FAFC;
-    color: #334155;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    color: var(--marketing-text-334155, #334155);
     font-size: 0.75rem;
     font-weight: 600;
     padding: 0.3rem 0.68rem;
     border-radius: 9999px;
-    border: 1px solid #E2E8F0;
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     white-space: nowrap;
     flex: 0 0 auto;
     transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease;
@@ -1422,14 +1422,14 @@ const breadcrumbs = [
     gap: 0.65rem;
     font-size: 0.88rem;
     line-height: 1.5;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
   }
 
   .pricing-feature-icon {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: #F3E8FF;
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1439,7 +1439,7 @@ const breadcrumbs = [
   }
 
   .pricing-model-featured .pricing-feature-icon {
-    background: #FFF0E8;
+    background: var(--marketing-bg-fff0e8, #FFF0E8);
   }
 
   .pricing-model-footer {
@@ -1454,9 +1454,9 @@ const breadcrumbs = [
     width: 100%;
     min-height: 46px;
     padding: 0.78rem 1.25rem;
-    background: #FFFFFF;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
     border: 1.5px solid #5728B2;
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     font-size: 0.9rem;
     font-weight: 700;
     border-radius: 9999px;
@@ -1501,8 +1501,8 @@ const breadcrumbs = [
   /* 4. Financial Controls Timeline Section */
   .pricing-financial-section {
     padding: clamp(3.75rem, 6vw, 5.25rem) 0;
-    background: #FFFFFF;
-    border-bottom: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .pricing-timeline-wrapper {
@@ -1527,8 +1527,8 @@ const breadcrumbs = [
   .pricing-step-card {
     position: relative;
     overflow: hidden;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 20px;
     padding: 1.85rem 1.7rem 1.65rem;
     box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.08);
@@ -1557,7 +1557,7 @@ const breadcrumbs = [
 
   .pricing-step-card:hover {
     box-shadow: 0 16px 32px -12px rgba(87, 40, 178, 0.12);
-    border-color: #CBD5E1;
+    border-color: var(--marketing-border-cbd5e1, #CBD5E1);
   }
 
   .pricing-step-number-wrap {
@@ -1575,9 +1575,9 @@ const breadcrumbs = [
     height: 40px;
     padding: 0 0.85rem;
     border-radius: 12px;
-    background: #F5F3FF;
-    border: 1.5px solid #DDD6FE;
-    color: #5728B2;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1.5px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5728b2, #5728B2);
     font-size: 1.05rem;
     font-weight: 850;
     line-height: 1;
@@ -1586,15 +1586,15 @@ const breadcrumbs = [
   }
 
   .pricing-step-card:nth-child(2) .pricing-step-num {
-    background: #FFF7ED;
-    border-color: #FED7AA;
-    color: #C2410C;
+    background: var(--marketing-bg-fff7ed, #FFF7ED);
+    border-color: var(--marketing-border-fed7aa, #FED7AA);
+    color: var(--marketing-text-c2410c, #C2410C);
   }
 
   .pricing-step-card:nth-child(3) .pricing-step-num {
-    background: #ECFDF5;
-    border-color: #A7F3D0;
-    color: #15803D;
+    background: var(--marketing-bg-ecfdf5, #ECFDF5);
+    border-color: var(--marketing-border-a7f3d0, #A7F3D0);
+    color: var(--marketing-text-15803d, #15803D);
   }
 
   .pricing-step-icon-badge {
@@ -1629,22 +1629,22 @@ const breadcrumbs = [
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     margin-bottom: 0.45rem;
   }
 
   .pricing-step-card:nth-child(2) .pricing-step-meta {
-    color: #C2410C;
+    color: var(--marketing-text-c2410c, #C2410C);
   }
 
   .pricing-step-card:nth-child(3) .pricing-step-meta {
-    color: #15803D;
+    color: var(--marketing-text-15803d, #15803D);
   }
 
   .pricing-step-title {
     font-size: 1.2rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.3;
     margin: 0 0 0.75rem 0;
   }
@@ -1652,7 +1652,7 @@ const breadcrumbs = [
   .pricing-step-desc {
     font-size: 0.9rem;
     line-height: 1.6;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 0 1.35rem 0;
     flex-grow: 1;
   }
@@ -1663,13 +1663,13 @@ const breadcrumbs = [
     gap: 0.45rem;
     width: fit-content;
     margin-top: auto;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding: 0.38rem 0.85rem;
     border-radius: 9999px;
     font-size: 0.76rem;
     font-weight: 700;
-    color: #1E293B;
+    color: var(--marketing-text-1e293b, #1E293B);
   }
 
   .pricing-tag-bullet {
@@ -1684,8 +1684,8 @@ const breadcrumbs = [
     display: flex;
     align-items: center;
     gap: 1.15rem;
-    background: #FAF5FF;
-    border: 1.5px solid #E9D5FF;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border: 1.5px solid var(--marketing-border-e9d5ff, #E9D5FF);
     border-left: 4px solid #5728B2;
     border-radius: 16px;
     padding: 1.25rem 1.65rem;
@@ -1700,14 +1700,14 @@ const breadcrumbs = [
   .pricing-gov-text {
     font-size: 0.9rem;
     line-height: 1.55;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
   }
 
   /* 5. Enterprise RFP & Lead Form Section */
   .pricing-rfp-section {
     scroll-margin-top: calc(var(--header-height, 4.5rem) + 1.25rem);
     padding: clamp(2.25rem, 4.5vw, 3.5rem) 0;
-    background: #F8FAFC;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
     overflow-x: clip;
   }
 
@@ -1729,7 +1729,7 @@ const breadcrumbs = [
   .pricing-rfp-h2 {
     font-size: clamp(1.25rem, 2.2vw, 1.6rem);
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.25;
     letter-spacing: -0.02em;
     margin: 0 0 0.5rem 0;
@@ -1738,7 +1738,7 @@ const breadcrumbs = [
   .pricing-rfp-desc {
     font-size: 0.8125rem;
     line-height: 1.5;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     margin: 0 0 1.25rem 0;
   }
 
@@ -1764,7 +1764,7 @@ const breadcrumbs = [
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: #DCFCE7;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1775,20 +1775,20 @@ const breadcrumbs = [
   .pricing-assurance-item strong {
     display: block;
     font-size: 0.95rem;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin-bottom: 0.2rem;
   }
 
   .pricing-assurance-item p {
     font-size: 0.85rem;
     line-height: 1.5;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     margin: 0;
   }
 
   .pricing-contact-card {
-    background: #ffffff;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #ffffff);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 14px;
     padding: 1.5rem;
     width: 100%;
@@ -1798,13 +1798,13 @@ const breadcrumbs = [
   .pricing-contact-heading {
     font-size: 1.05rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.25rem 0;
   }
 
   .pricing-contact-sub {
     font-size: 0.8125rem;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     margin: 0 0 1rem 0;
   }
 
@@ -1813,7 +1813,7 @@ const breadcrumbs = [
     flex-direction: column;
     gap: 0.65rem;
     margin-bottom: 1.25rem;
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     padding-bottom: 1rem;
   }
 
@@ -1823,7 +1823,7 @@ const breadcrumbs = [
     gap: 0.65rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--marketing-text-334155, #334155);
     min-width: 0;
   }
 
@@ -1832,7 +1832,7 @@ const breadcrumbs = [
   }
 
   .pricing-contact-link {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     font-weight: 700;
     text-decoration: none;
   }
@@ -1847,7 +1847,7 @@ const breadcrumbs = [
     gap: 0.5rem;
     font-size: 0.775rem;
     font-weight: 700;
-    color: #16A34A;
+    color: var(--marketing-text-16a34a, #16A34A);
     max-width: 100%;
   }
 
@@ -2093,8 +2093,8 @@ const breadcrumbs = [
       flex: 0 0 auto;
       width: 264px;
       padding: 0.9rem 1rem;
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
+      background: var(--marketing-bg-ffffff, #FFFFFF);
+      border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
       border-radius: 14px;
       box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.05);
     }
@@ -2154,8 +2154,8 @@ const breadcrumbs = [
     .pricing-feature-item {
       flex: 0 0 clamp(220px, 68vw, 260px);
       padding: 0.72rem 0.85rem;
-      background: #F8FAFC;
-      border: 1px solid #E2E8F0;
+      background: var(--marketing-bg-f8fafc, #F8FAFC);
+      border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
       border-radius: 14px;
       font-size: 0.8125rem;
       line-height: 1.45;
@@ -2163,8 +2163,8 @@ const breadcrumbs = [
     }
 
     .pricing-model-featured .pricing-feature-item {
-      background: #FFFBF8;
-      border-color: #FFEDD5;
+      background: var(--marketing-bg-fffbf8, #FFFBF8);
+      border-color: var(--marketing-border-ffedd5, #FFEDD5);
     }
 
     .pricing-featured-ribbon {

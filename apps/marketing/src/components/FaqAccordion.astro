@@ -112,8 +112,8 @@ function parseNumberedSteps(text?: string): string[] | null {
   }
 
   .faq-item {
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 16px;
     overflow: hidden;
     box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04);
@@ -122,23 +122,23 @@ function parseNumberedSteps(text?: string): string[] | null {
 
   @media (hover: hover) {
     .faq-item:hover {
-      border-color: #C4B5FD;
+      border-color: var(--marketing-border-c4b5fd, #C4B5FD);
       box-shadow: 0 10px 24px -8px rgba(87, 40, 178, 0.12);
     }
 
     .faq-trigger:hover {
-      background: #FAF5FF;
+      background: var(--marketing-bg-faf5ff, #FAF5FF);
       color: var(--color-text-primary);
     }
 
     .faq-trigger:hover .faq-icon-wrapper {
-      background: #EDE9FE;
-      color: #5728B2;
+      background: var(--marketing-bg-ede9fe, #EDE9FE);
+      color: var(--marketing-text-5728b2, #5728B2);
     }
   }
 
   .faq-item.is-open {
-    border-color: #C4B5FD;
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow: 0 12px 28px -10px rgba(87, 40, 178, 0.16);
   }
 
@@ -148,19 +148,19 @@ function parseNumberedSteps(text?: string): string[] | null {
     justify-content: space-between;
     align-items: center;
     padding: 1.15rem 1.45rem;
-    background: #FFFFFF;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
     border: none;
     text-align: left;
     font-size: 1.03rem;
     font-weight: 700;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     cursor: pointer;
     transition: background-color 0.18s ease, color 0.18s ease;
   }
 
   .faq-trigger[aria-expanded="true"] {
-    background: #FAF5FF;
-    color: #0F172A;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    color: var(--marketing-text-0f172a, #0F172A);
   }
 
   .faq-trigger:focus-visible {
@@ -194,8 +194,8 @@ function parseNumberedSteps(text?: string): string[] | null {
     width: 32px;
     height: 32px;
     border-radius: 9999px;
-    background: #F5F3FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    color: var(--marketing-text-5728b2, #5728B2);
     transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, color 0.18s ease;
     flex-shrink: 0;
   }
@@ -208,23 +208,23 @@ function parseNumberedSteps(text?: string): string[] | null {
 
   .faq-trigger[aria-expanded="true"] .faq-icon-wrapper {
     transform: rotate(180deg);
-    background: #EDE9FE;
-    color: #5728B2;
+    background: var(--marketing-bg-ede9fe, #EDE9FE);
+    color: var(--marketing-text-5728b2, #5728B2);
   }
 
   .faq-content {
-    border-top: 1px solid #EDE9FE;
+    border-top: 1px solid var(--marketing-border-ede9fe, #EDE9FE);
   }
 
   .faq-inner-body {
     padding: 1.15rem 1.45rem 1.35rem;
-    background: #FFFFFF;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
   }
 
   .faq-direct-answer-callout {
-    background: linear-gradient(180deg, #FAF5FF 0%, #F5F3FF 100%);
-    border: 1px solid #E9D5FF;
-    border-left: 3.5px solid #5728B2;
+    background: linear-gradient(180deg, var(--marketing-bg-faf5ff, #FAF5FF) 0%, var(--marketing-bg-f5f3ff, #F5F3FF) 100%);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    border-left: 3.5px solid var(--color-brand-adhoc, #5728B2);
     padding: 0.88rem 1.05rem;
     border-radius: 12px;
     margin-bottom: 0.95rem;
@@ -233,7 +233,7 @@ function parseNumberedSteps(text?: string): string[] | null {
   .callout-text {
     font-size: 0.9rem;
     font-weight: 600;
-    color: #1E1B4B;
+    color: var(--marketing-text-1e1b4b, #1E1B4B);
     line-height: 1.5;
     margin: 0;
   }
@@ -253,7 +253,7 @@ function parseNumberedSteps(text?: string): string[] | null {
     gap: 0.36rem;
     font-size: 0.81rem;
     font-weight: 600;
-    color: #1E1B4B;
+    color: var(--marketing-text-1e1b4b, #1E1B4B);
     line-height: 1.4;
   }
 
@@ -269,7 +269,7 @@ function parseNumberedSteps(text?: string): string[] | null {
 
   .faq-detailed-answer {
     font-size: 0.92rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.62;
     margin: 0;
   }

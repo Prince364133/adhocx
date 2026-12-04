@@ -481,10 +481,10 @@ const jsonLd = {
   /* ---- HERO SECTION ---- */
   .saf-hero-section {
     position: relative;
-    background: linear-gradient(180deg, #F8F5FF 0%, #FFFFFF 100%);
+    background: linear-gradient(180deg, var(--marketing-bg-f8f5ff, #F8F5FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
     padding: clamp(2.15rem, 3.6vw, 3.25rem) 0 clamp(2rem, 3.5vw, 3rem);
     overflow: hidden;
-    border-bottom: 1px solid #E2E8F0;
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .saf-hero-bg-grid {
@@ -525,7 +525,7 @@ const jsonLd = {
     border: 1px solid rgba(87, 40, 178, 0.2);
     font-size: 0.75rem;
     font-weight: 700;
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     letter-spacing: 0.025em;
     margin-bottom: 1rem;
     width: fit-content;
@@ -558,12 +558,12 @@ const jsonLd = {
     font-weight: 850;
     line-height: 1.15;
     letter-spacing: -0.028em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 0 0.9rem;
   }
 
   .saf-hero-accent {
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     background: linear-gradient(135deg, #5728B2 0%, #733DD9 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -571,7 +571,7 @@ const jsonLd = {
 
   .saf-hero-subtitle {
     font-size: 0.96rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.65;
     margin: 0 0 1.5rem;
     max-width: 35rem;
@@ -579,11 +579,11 @@ const jsonLd = {
 
   .saf-inline-brand {
     font-weight: 700;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
   }
 
   .saf-inline-brand strong {
-    color: #EA580C;
+    color: var(--marketing-text-ea580c, #EA580C);
   }
 
   .saf-hero-actions {
@@ -634,18 +634,18 @@ const jsonLd = {
   }
 
   .saf-btn-secondary {
-    background: #FFFFFF;
-    color: #0F172A;
-    border: 1.5px solid #CBD5E1;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    color: var(--marketing-text-0f172a, #0F172A);
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
     padding: 0.74rem 1.35rem;
     font-weight: 600;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   }
 
   .saf-btn-secondary:hover {
-    background: #FAF5FF;
-    border-color: #C4B5FD;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5728b2, #5728B2);
     transform: translateY(-2px);
     box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
   }
@@ -663,15 +663,15 @@ const jsonLd = {
     gap: 0.5rem;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #1E293B;
+    color: var(--marketing-text-1e293b, #1E293B);
   }
 
   .saf-trust-check {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    color: var(--marketing-text-15803d, #15803D);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -694,8 +694,8 @@ const jsonLd = {
     box-shadow:
       0 24px 48px -12px rgba(15, 23, 42, 0.14),
       0 4px 16px -4px rgba(87, 40, 178, 0.08);
-    border: 1.5px solid #E2E8F0;
-    background: #FFFFFF;
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    background: var(--marketing-bg-ffffff, #FFFFFF);
   }
 
   .saf-hero-media {
@@ -726,7 +726,7 @@ const jsonLd = {
     gap: 0.45rem;
     font-size: 0.8rem;
     font-weight: 700;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
   }
 
   .saf-meta-dot {
@@ -741,18 +741,18 @@ const jsonLd = {
   .saf-meta-pill {
     font-size: 0.72rem;
     font-weight: 700;
-    color: #5728B2;
-    background: #FAF5FF;
-    border: 1px solid #E9D5FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     padding: 0.24rem 0.72rem;
     border-radius: 9999px;
   }
 
   /* ---- METRICS STRIP ---- */
   .saf-metrics-strip {
-    background: #FFFFFF;
-    border-top: 1px solid #E2E8F0;
-    border-bottom: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding: clamp(1.5rem, 3vw, 2.25rem) 0;
   }
 
@@ -763,8 +763,8 @@ const jsonLd = {
   }
 
   .saf-metric-card {
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 16px;
     padding: 1.15rem 1.25rem;
   }
@@ -781,26 +781,26 @@ const jsonLd = {
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: #EDE9FE;
-    color: #5728B2;
+    background: var(--marketing-bg-ede9fe, #EDE9FE);
+    color: var(--marketing-text-5728b2, #5728B2);
     display: inline-flex;
     align-items: center;
     justify-content: center;
   }
 
   .saf-icon-amber {
-    background: #FEF3C7;
-    color: #D97706;
+    background: var(--marketing-bg-fef3c7, #FEF3C7);
+    color: var(--marketing-text-d97706, #D97706);
   }
 
   .saf-icon-green {
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    color: var(--marketing-text-15803d, #15803D);
   }
 
   .saf-icon-rose {
-    background: #FFE4E6;
-    color: #BE123C;
+    background: var(--marketing-bg-ffe4e6, #FFE4E6);
+    color: var(--marketing-text-be123c, #BE123C);
   }
 
   .saf-metric-tag {
@@ -808,39 +808,39 @@ const jsonLd = {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #5728B2;
-    background: #F3E8FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
     padding: 0.22rem 0.55rem;
     border-radius: 9999px;
   }
 
   .saf-tag-amber {
-    color: #B45309;
-    background: #FEF3C7;
+    color: var(--marketing-text-b45309, #B45309);
+    background: var(--marketing-bg-fef3c7, #FEF3C7);
   }
 
   .saf-tag-green {
-    color: #15803D;
-    background: #DCFCE7;
+    color: var(--marketing-text-15803d, #15803D);
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
   }
 
   .saf-tag-rose {
-    color: #BE123C;
-    background: #FFE4E6;
+    color: var(--marketing-text-be123c, #BE123C);
+    background: var(--marketing-bg-ffe4e6, #FFE4E6);
   }
 
   .saf-metric-val {
     font-size: clamp(1.55rem, 2.2vw, 1.95rem);
     font-weight: 850;
     letter-spacing: -0.02em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.15;
   }
 
   .saf-metric-label {
     font-size: 0.85rem;
     font-weight: 600;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin-top: 0.3rem;
   }
 
@@ -859,15 +859,15 @@ const jsonLd = {
   }
 
   .saf-pill-warm {
-    background: #FEF3C7;
-    border: 1px solid #FDE68A;
-    color: #B45309;
+    background: var(--marketing-bg-fef3c7, #FEF3C7);
+    border: 1px solid var(--marketing-border-fde68a, #FDE68A);
+    color: var(--marketing-text-b45309, #B45309);
   }
 
   .saf-pill-purple {
-    background: #F3E8FF;
-    border: 1px solid #E9D5FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
   }
 
   .saf-section-header {
@@ -880,14 +880,14 @@ const jsonLd = {
     font-size: clamp(1.65rem, 2.7vw, 2.3rem);
     font-weight: 850;
     letter-spacing: -0.025em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.2;
     margin: 0 0 0.85rem;
   }
 
   .saf-section-lead,
   .saf-section-desc {
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     font-size: 1rem;
     line-height: 1.65;
     margin: 0;
@@ -897,7 +897,7 @@ const jsonLd = {
   .saf-escort-section {
     scroll-margin-top: calc(var(--header-height, 4.5rem) + 1.25rem);
     padding: clamp(2rem, 3.8vw, 3rem) 0;
-    background: #F8FAFC;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
   }
 
   .saf-escort-grid {
@@ -924,8 +924,8 @@ const jsonLd = {
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 16px;
     padding: 1.05rem 1.2rem;
     box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.05);
@@ -942,9 +942,9 @@ const jsonLd = {
     width: 36px;
     height: 36px;
     border-radius: 10px;
-    background: #F5F3FF;
-    border: 1px solid #E9D5FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -956,14 +956,14 @@ const jsonLd = {
     min-width: 0;
     font-size: 0.98rem;
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.28;
     margin: 0;
   }
 
   .saf-rule-item p {
     font-size: 0.875rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.56;
     margin: 0;
   }
@@ -971,8 +971,8 @@ const jsonLd = {
   .saf-checklist-card {
     position: relative;
     overflow: hidden;
-    background: #FFFFFF;
-    border: 1.5px solid #FDE68A;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-fde68a, #FDE68A);
     border-radius: 22px;
     padding: clamp(1.45rem, 2.6vw, 1.95rem);
     box-shadow: 0 20px 42px -16px rgba(15, 23, 42, 0.1);
@@ -994,7 +994,7 @@ const jsonLd = {
     gap: 0.8rem;
     padding-bottom: 1.05rem;
     margin-bottom: 1.05rem;
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
   }
 
   .saf-checklist-meta-row {
@@ -1016,9 +1016,9 @@ const jsonLd = {
     width: 40px;
     height: 40px;
     border-radius: 11px;
-    background: linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%);
+    background: linear-gradient(135deg, var(--marketing-bg-fef3c7, #FEF3C7) 0%, var(--marketing-bg-fde68a, #FDE68A) 100%);
     border: 1px solid #FCD34D;
-    color: #B45309;
+    color: var(--marketing-text-b45309, #B45309);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1033,9 +1033,9 @@ const jsonLd = {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.055em;
-    color: #92400E;
-    background: #FEF3C7;
-    border: 1px solid #FDE68A;
+    color: var(--marketing-text-92400e, #92400E);
+    background: var(--marketing-bg-fef3c7, #FEF3C7);
+    border: 1px solid var(--marketing-border-fde68a, #FDE68A);
     padding: 0.25rem 0.62rem;
     border-radius: 9999px;
     white-space: nowrap;
@@ -1052,7 +1052,7 @@ const jsonLd = {
   .saf-checklist-title {
     font-size: clamp(1.06rem, 2.2vw, 1.2rem);
     font-weight: 800;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.22;
     letter-spacing: -0.015em;
     margin: 0;
@@ -1061,9 +1061,9 @@ const jsonLd = {
   .saf-checklist-window {
     font-size: 0.7rem;
     font-weight: 700;
-    color: #5728B2;
-    background: #F5F3FF;
-    border: 1px solid #E9D5FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     padding: 0.25rem 0.68rem;
     border-radius: 9999px;
     white-space: nowrap;
@@ -1080,16 +1080,16 @@ const jsonLd = {
     align-items: flex-start;
     gap: 0.8rem;
     padding: 0.85rem 0.95rem;
-    background: #FFFDF5;
-    border: 1px solid #FDE68A;
+    background: var(--marketing-bg-fffdf5, #FFFDF5);
+    border: 1px solid var(--marketing-border-fde68a, #FDE68A);
     border-radius: 14px;
   }
 
   .saf-check-step {
     font-size: 0.72rem;
     font-weight: 800;
-    color: #B45309;
-    background: #FFFFFF;
+    color: var(--marketing-text-b45309, #B45309);
+    background: var(--marketing-bg-ffffff, #FFFFFF);
     border: 1px solid #FCD34D;
     border-radius: 8px;
     padding: 0.22rem 0.48rem;
@@ -1106,14 +1106,14 @@ const jsonLd = {
     display: block;
     font-size: 0.88rem;
     font-weight: 700;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin-bottom: 0.15rem;
   }
 
   .saf-check-body span {
     display: block;
     font-size: 0.82rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.45;
   }
 
@@ -1122,8 +1122,8 @@ const jsonLd = {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #15803D;
-    background: #DCFCE7;
+    color: var(--marketing-text-15803d, #15803D);
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
     padding: 0.22rem 0.55rem;
     border-radius: 9999px;
     flex-shrink: 0;
@@ -1132,7 +1132,7 @@ const jsonLd = {
   .saf-checklist-footer {
     margin-top: 1.05rem;
     padding-top: 0.95rem;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1145,14 +1145,14 @@ const jsonLd = {
     align-items: center;
     gap: 0.5rem;
     font-size: 0.78rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.4;
     flex: 1;
     min-width: 220px;
   }
 
   .saf-checklist-lock strong {
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
   }
 
   .saf-lock-dot {
@@ -1167,9 +1167,9 @@ const jsonLd = {
   .saf-audit-tag {
     font-size: 0.7rem;
     font-weight: 700;
-    color: #0F172A;
-    background: #F1F5F9;
-    border: 1px solid #E2E8F0;
+    color: var(--marketing-text-0f172a, #0F172A);
+    background: var(--marketing-bg-f1f5f9, #F1F5F9);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     padding: 0.25rem 0.65rem;
     border-radius: 9999px;
     white-space: nowrap;
@@ -1178,14 +1178,14 @@ const jsonLd = {
   /* ---- SECTION 2 & 3: COMMAND CENTER & VETTING CARDS ---- */
   .saf-command-section {
     padding: clamp(1.75rem, 3.2vw, 2.75rem) 0;
-    background: #FFFFFF;
-    border-top: 1px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .saf-vetting-section {
     padding: clamp(1.75rem, 3.2vw, 2.75rem) 0;
-    background: #F8FAFC;
-    border-top: 1px solid #E2E8F0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
   .saf-cards-grid-4 {
@@ -1198,8 +1198,8 @@ const jsonLd = {
   .saf-vet-card {
     position: relative;
     overflow: hidden;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 20px;
     padding: 1.45rem;
     display: flex;
@@ -1238,7 +1238,7 @@ const jsonLd = {
   .saf-feature-card:hover,
   .saf-vet-card:hover {
     transform: translateY(-3px);
-    border-color: #C4B5FD;
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow: 0 16px 32px -10px rgba(87, 40, 178, 0.14);
   }
 
@@ -1250,7 +1250,7 @@ const jsonLd = {
     row-gap: 0.95rem;
     padding-bottom: 0.75rem;
     margin-bottom: 0.75rem;
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
   }
 
   .saf-vet-card .saf-card-head {
@@ -1293,7 +1293,7 @@ const jsonLd = {
     grid-row: 2;
     font-size: 1.06rem;
     font-weight: 780;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0;
     line-height: 1.28;
     letter-spacing: -0.01em;
@@ -1309,52 +1309,52 @@ const jsonLd = {
   }
 
   .saf-icon-purple {
-    background: #EDE9FE;
-    border: 1px solid #DDD6FE;
-    color: #5728B2;
+    background: var(--marketing-bg-ede9fe, #EDE9FE);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    color: var(--marketing-text-5728b2, #5728B2);
   }
 
   .saf-icon-blue {
-    background: #DBEAFE;
-    border: 1px solid #BFDBFE;
-    color: #1D4ED8;
+    background: var(--marketing-bg-dbeafe, #DBEAFE);
+    border: 1px solid var(--marketing-border-bfdbfe, #BFDBFE);
+    color: var(--marketing-text-1d4ed8, #1D4ED8);
   }
 
   .saf-card-icon.saf-icon-rose {
-    border: 1px solid #FECDD3;
+    border: 1px solid var(--marketing-border-fecdd3, #FECDD3);
   }
 
   .saf-card-icon.saf-icon-amber {
-    border: 1px solid #FDE68A;
+    border: 1px solid var(--marketing-border-fde68a, #FDE68A);
   }
 
   .saf-card-chip {
     font-size: 0.68rem;
     font-weight: 700;
-    color: #5728B2;
-    background: #F5F3FF;
-    border: 1px solid #E9D5FF;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     padding: 0.24rem 0.6rem;
     border-radius: 9999px;
     white-space: nowrap;
   }
 
   .saf-chip-rose {
-    color: #BE123C;
-    background: #FFF1F2;
-    border-color: #FECDD3;
+    color: var(--marketing-text-be123c, #BE123C);
+    background: var(--marketing-bg-fff1f2, #FFF1F2);
+    border-color: var(--marketing-border-fecdd3, #FECDD3);
   }
 
   .saf-chip-amber {
-    color: #B45309;
-    background: #FFFBEB;
-    border-color: #FDE68A;
+    color: var(--marketing-text-b45309, #B45309);
+    background: var(--marketing-bg-fffbeb, #FFFBEB);
+    border-color: var(--marketing-border-fde68a, #FDE68A);
   }
 
   .saf-chip-blue {
-    color: #1D4ED8;
-    background: #EFF6FF;
-    border-color: #BFDBFE;
+    color: var(--marketing-text-1d4ed8, #1D4ED8);
+    background: var(--marketing-bg-eff6ff, #EFF6FF);
+    border-color: var(--marketing-border-bfdbfe, #BFDBFE);
   }
 
   .saf-vet-num {
@@ -1364,9 +1364,9 @@ const jsonLd = {
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: #F3E8FF;
-    border: 1px solid #E9D5FF;
-    color: #5728B2;
+    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
     font-size: 0.8rem;
     font-weight: 800;
   }
@@ -1374,9 +1374,9 @@ const jsonLd = {
   .saf-vet-status {
     font-size: 0.68rem;
     font-weight: 700;
-    color: #15803D;
-    background: #DCFCE7;
-    border: 1px solid #BBF7D0;
+    color: var(--marketing-text-15803d, #15803D);
+    background: var(--marketing-bg-dcfce7, #DCFCE7);
+    border: 1px solid var(--marketing-border-bbf7d0, #BBF7D0);
     padding: 0.24rem 0.6rem;
     border-radius: 9999px;
     white-space: nowrap;
@@ -1384,7 +1384,7 @@ const jsonLd = {
 
   .saf-card-text {
     font-size: 0.88rem;
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     line-height: 1.58;
     margin: 0;
   }
@@ -1393,10 +1393,10 @@ const jsonLd = {
   .saf-cta-section {
     position: relative;
     padding: clamp(1.85rem, 3.5vw, 3rem) 0;
-    background: linear-gradient(180deg, #F5F1FF 0%, #FFFFFF 100%);
-    border-top: 1px solid #E2E8F0;
-    border-bottom: 1px solid #E2E8F0;
-    color: #0F172A;
+    background: linear-gradient(180deg, var(--marketing-bg-f5f1ff, #F5F1FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    color: var(--marketing-text-0f172a, #0F172A);
     text-align: center;
     overflow: hidden;
   }
@@ -1443,9 +1443,9 @@ const jsonLd = {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.055em;
-    color: #5B21B6;
-    background: #FFFFFF;
-    border: 1px solid #DDD6FE;
+    color: var(--marketing-text-5b21b6, #5B21B6);
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
     box-shadow: 0 4px 12px -4px rgba(87, 40, 178, 0.14);
     padding: 0.42rem 0.98rem;
     border-radius: 9999px;
@@ -1468,14 +1468,14 @@ const jsonLd = {
     font-weight: 850;
     line-height: 1.18;
     letter-spacing: -0.025em;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     margin: 0 auto 0.9rem;
     max-width: 760px;
   }
 
   .saf-cta-desc {
     font-size: clamp(1rem, 1.3vw, 1.08rem);
-    color: #475569;
+    color: var(--marketing-text-475569, #475569);
     margin: 0 auto 2rem;
     max-width: 640px;
     line-height: 1.65;
@@ -1532,16 +1532,16 @@ const jsonLd = {
   }
 
   .saf-cta-secondary {
-    background: #FFFFFF;
-    color: #0F172A;
-    border: 1.5px solid #CBD5E1;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    color: var(--marketing-text-0f172a, #0F172A);
+    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   }
 
   .saf-cta-secondary:hover {
-    background: #FAF5FF;
-    border-color: #C4B5FD;
-    color: #5728B2;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    color: var(--marketing-text-5728b2, #5728B2);
     transform: translateY(-2px);
     box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
   }
@@ -1560,16 +1560,16 @@ const jsonLd = {
     gap: 0.4rem;
     padding: 1.05rem 1.2rem;
     border-radius: 16px;
-    background: #FFFFFF;
-    border: 1.5px solid #E2E8F0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
     text-decoration: none;
     box-shadow: 0 6px 18px -8px rgba(15, 23, 42, 0.06);
     transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
   }
 
   .saf-cta-link-card:hover {
-    background: #FAF5FF;
-    border-color: #C4B5FD;
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     box-shadow: 0 12px 24px -10px rgba(87, 40, 178, 0.14);
   }
 
@@ -1583,13 +1583,13 @@ const jsonLd = {
   .saf-cta-link-title {
     font-size: 0.92rem;
     font-weight: 700;
-    color: #0F172A;
+    color: var(--marketing-text-0f172a, #0F172A);
     line-height: 1.3;
   }
 
   .saf-cta-link-arrow {
     font-size: 0.95rem;
-    color: #5728B2;
+    color: var(--marketing-text-5728b2, #5728B2);
     transition: transform 0.2s ease;
     flex-shrink: 0;
   }
@@ -1600,7 +1600,7 @@ const jsonLd = {
 
   .saf-cta-link-desc {
     font-size: 0.8rem;
-    color: #64748B;
+    color: var(--marketing-text-64748b, #64748B);
     line-height: 1.45;
   }
 
@@ -1823,7 +1823,7 @@ const jsonLd = {
     .saf-feature-card:hover,
     .saf-vet-card:hover {
       transform: none;
-      border-color: #E2E8F0;
+      border-color: var(--marketing-border-e2e8f0, #E2E8F0);
       box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.08);
     }
 
@@ -1833,7 +1833,7 @@ const jsonLd = {
       row-gap: 0.3rem;
       padding-bottom: 0.76rem;
       margin-bottom: 0.76rem;
-      border-bottom: 1px solid #F1F5F9;
+      border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
       align-items: center;
     }
 

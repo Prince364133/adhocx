@@ -11,7 +11,7 @@ interface VehicleTier {
 }
 
 function VehicleIcon({ type, isSelected }: { type: string; isSelected: boolean }) {
-  const stroke = isSelected ? '#5A30B0' : '#64748b';
+  const stroke = isSelected ? 'var(--marketing-link-color)' : 'var(--marketing-text-muted)';
   if (type === 'suv' || type.includes('muv') || type.includes('6') || type.includes('7')) {
     return (
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'inline-block' }}>
@@ -166,7 +166,7 @@ export default function EarningsCalculator() {
           {activeTier.features.map((feat, idx) => (
             <div key={idx} className="drv-calc-feature-item">
               <span className="drv-calc-feat-check" aria-hidden="true">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#16A34A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--marketing-success)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
               </span>
               <span>{feat}</span>
             </div>
