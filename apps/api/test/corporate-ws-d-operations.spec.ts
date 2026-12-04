@@ -493,6 +493,21 @@ describe('WS-D manual reassign', () => {
     expect(redis.zadd).toHaveBeenCalledWith(CorporateDispatchKeys.DISPATCH_QUEUE_ZSET, expect.any(Number), id);
   });
 
+  it('keeps manual assignment behavior while selecting the eligible vehicle transactionally', async () => {
+    const { db, ops } = build();
+    const id = addRoute(db, { id: 'manual-assignment-route' });
+
+    const result = await ops.assignDriverToRoute(id, { driverId: 'drv-new' }, { id: 'ops-user' });
+
+    expect(result).toMatchObject({ success: true, status: 'ASSIGNED' });
+    expect(db.tables.corporateRoute.get(id)).toMatchObject({
+      status: 'ASSIGNED',
+      driverId: 'drv-new',
+      vehicleId: 'veh-new',
+    });
+    expect(db.all('corporateRouteAssignmentEvent')).toHaveLength(1);
+  });
+
   it('validates the reassign body DTO', async () => {
     const errs = async (body: any) => (await validate(plainToInstance(ReassignRouteDto, body))).map((e) => e.property);
     expect(await errs({ reason: 'Vehicle breakdown' })).toEqual([]);

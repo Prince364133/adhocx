@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { UserRole } from '@adhocx/contracts';
 import {
   evaluateCutoff,
   istWallClockToUtc,
@@ -11,6 +12,7 @@ import { RosterIngestionService } from '../src/domains/corporate/rosters/roster-
 import { RosterLifecycleService } from '../src/domains/corporate/rosters/roster-lifecycle.service';
 import { RouteSolverService } from '../src/domains/corporate/routing/route-solver.service';
 import { CorporateAutoPlannerService } from '../src/domains/corporate/scheduling/corporate-auto-planner.service';
+import { CorporateShiftDemandService } from '../src/domains/corporate/scheduling/corporate-shift-demand.service';
 import { CorporateShiftTemplateService } from '../src/domains/corporate/scheduling/corporate-shift-template.service';
 import { addDays, isoWeekday, resolveLogoutDate } from '../src/domains/corporate/scheduling/shift-calendar';
 import { buildRosterXlsx, FakeDb, FakeRedis, fakeAudit } from './helpers/ws-f-fake-db';
@@ -64,7 +66,7 @@ function planner(db: FakeDb, redis?: FakeRedis, config: any = {}) {
 const policyRow = (db: FakeDb, cancelCutoffHours: number, effectiveFrom = new Date('2026-01-01T00:00:00Z'), version = 1) =>
   db.corporateTenantPolicy.rows.set(`pol-${version}`, {
     id: `pol-${version}`, tenantId: TENANT, version, effectiveFrom, cancelCutoffHours, maxRideMinutes: 120,
-    defaultVehicleCategory: 'SEDAN', defaultCapacity: 4, escalationLeadMinutes: 30, officeArrivalBufferMinutes: 10,
+    defaultVehicleCategory: 'SEDAN', defaultCapacity: 3, escalationLeadMinutes: 30, officeArrivalBufferMinutes: 10,
     nightShiftStart: '20:00', nightShiftEnd: '06:00',
   });
 
@@ -182,6 +184,239 @@ describe('WS-F overnight shifts and shift templates', () => {
       svc.createShiftTemplate(TENANT, { name: 'Bad2', loginTime: '09:00', logoutTime: '18:00', weekdays: [0] }),
     ).rejects.toThrow(BadRequestException);
     await expect(svc.createShiftTemplate(TENANT, { name: 'Night', loginTime: '21:00', logoutTime: '03:00' })).rejects.toThrow(ConflictException);
+  });
+});
+
+describe('saved shift template to existing auto-planner flow', () => {
+  const allWeekdays = [1, 2, 3, 4, 5, 6, 7];
+
+  function addShiftEmployee(db: FakeDb, id: string, managerUserId: string, office = OFFICE, withLocation = true) {
+    db.corporateEmployee.rows.set(id, {
+      id,
+      tenantId: TENANT,
+      officeId: office.id,
+      employeeCode: id,
+      fullName: `Employee ${id}`,
+      isActive: true,
+      managerUserId,
+    });
+    if (withLocation) {
+      db.corporateEmployeeLocation.rows.set(`loc-${id}`, {
+        id: `loc-${id}`,
+        employeeId: id,
+        isDefault: true,
+        latitude: OFFICE.latitude + 0.02,
+        longitude: OFFICE.longitude + 0.01,
+        h3Res8Index: OFFICE.h3Res8Index,
+      });
+    }
+  }
+
+  function makeShiftWorkflow(db: FakeDb) {
+    const audit = fakeAudit();
+    const autoPlanner = planner(db, new FakeRedis(), { leadHours: 100, horizonDays: 3 });
+    const shifts = new CorporateShiftTemplateService(db as any, audit as any, autoPlanner);
+    return { shifts, autoPlanner };
+  }
+
+  it('creates dated employee demand and routes after saving; a repeated save does not duplicate either', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    addShiftEmployee(db, 'employee-shift-a', 'manager-a');
+    const { shifts, autoPlanner } = makeShiftWorkflow(db);
+    const plannerTick = jest.spyOn(autoPlanner, 'tick');
+    const input = {
+      name: 'Night shift',
+      loginTime: '22:30',
+      logoutTime: '06:30',
+      weekdays: allWeekdays,
+      employeeIds: ['employee-shift-a'],
+    };
+
+    const saved = await shifts.createShiftTemplate(TENANT, input, 'manager-a', UserRole.CORPORATE_MANAGER);
+    const routesAfterCreate = db.corporateRoute.rows.size;
+    const requestsAfterCreate = db.corporateTransportRequest.rows.size;
+    expect(saved.employeeIds).toEqual(['employee-shift-a']);
+    expect(requestsAfterCreate).toBeGreaterThan(0);
+    expect(routesAfterCreate).toBeGreaterThan(0);
+    expect(autoPlanner.plannerConfig.horizonDays).toBe(3);
+    expect(plannerTick).toHaveBeenCalledTimes(1);
+
+    const routes = [...db.corporateRoute.rows.values()];
+    expect(routes.every((route: any) =>
+      route.tenantId === TENANT &&
+      route.officeId === OFFICE.id &&
+      ['22:30', '06:30'].includes(route.shiftTime),
+    )).toBe(true);
+    const stops = [...db.corporateRouteStop.rows.values()];
+    expect(stops.length).toBeGreaterThan(0);
+    const employeeStops = stops.filter((stop: any) => stop.employeeId);
+    expect(employeeStops.length).toBeGreaterThan(0);
+    expect(employeeStops.every((stop: any) => stop.employeeId === 'employee-shift-a')).toBe(true);
+
+    await expect(
+      shifts.createShiftTemplate(TENANT, input, 'manager-a', UserRole.CORPORATE_MANAGER),
+    ).rejects.toThrow(ConflictException);
+    expect(db.corporateRoute.rows.size).toBe(routesAfterCreate);
+    expect(plannerTick).toHaveBeenCalledTimes(1);
+
+    await shifts.updateShiftTemplate(
+      TENANT,
+      saved.id,
+      input,
+      'manager-a',
+      UserRole.CORPORATE_MANAGER,
+    );
+    expect(db.corporateTransportRequest.rows.size).toBe(requestsAfterCreate);
+    expect(db.corporateRoute.rows.size).toBe(routesAfterCreate);
+    expect(plannerTick).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not call the planner when selected employees have no valid default pickup location', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    addShiftEmployee(db, 'employee-no-location', 'manager-a', OFFICE, false);
+    const autoPlanner = {
+      plannerConfig: { enabled: true, horizonDays: 3 },
+      tick: jest.fn(),
+    };
+    const shifts = new CorporateShiftTemplateService(db as any, fakeAudit() as any, autoPlanner as any);
+
+    await shifts.createShiftTemplate(
+      TENANT,
+      {
+        name: 'No eligible pickup',
+        loginTime: '09:00',
+        logoutTime: '17:00',
+        weekdays: allWeekdays,
+        employeeIds: ['employee-no-location'],
+      },
+      'manager-a',
+      UserRole.CORPORATE_MANAGER,
+    );
+
+    expect(db.corporateShiftTemplate.rows.size).toBe(1);
+    expect(db.corporateTransportRequest.rows.size).toBe(0);
+    expect(autoPlanner.tick).not.toHaveBeenCalled();
+
+    const template = [...db.corporateShiftTemplate.rows.values()][0];
+    expect(template?.demandGeneratedThrough).toBeNull();
+    db.corporateEmployeeLocation.rows.set('home-employee-no-location', {
+      id: 'home-employee-no-location',
+      employeeId: 'employee-no-location',
+      addressText: 'Home',
+      latitude: 17.45,
+      longitude: 78.38,
+      h3Res8Index: OFFICE.h3Res8Index,
+      isDefault: true,
+    });
+    const sync = await new CorporateShiftDemandService(db as any).syncUpcomingTemplates(new Date(), 3);
+    expect(sync).toMatchObject({ templatesSynced: 1, failed: 0 });
+    expect(db.corporateTransportRequest.rows.size).toBeGreaterThan(0);
+  });
+
+  it('retries demand materialization from the saved template after a transient write failure', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    addShiftEmployee(db, 'employee-write-failure', 'manager-a');
+    const autoPlanner = {
+      plannerConfig: { enabled: true, horizonDays: 3 },
+      tick: jest.fn(),
+    };
+    const shifts = new CorporateShiftTemplateService(db as any, fakeAudit() as any, autoPlanner as any);
+    jest.spyOn(db, '$transaction').mockRejectedValueOnce(new Error('request store unavailable'));
+
+    await expect(
+      shifts.createShiftTemplate(
+        TENANT,
+        {
+          name: 'Demand write failure',
+          loginTime: '09:00',
+          logoutTime: '17:00',
+          weekdays: allWeekdays,
+          employeeIds: ['employee-write-failure'],
+        },
+        'manager-a',
+        UserRole.CORPORATE_MANAGER,
+      ),
+    ).rejects.toThrow('request store unavailable');
+
+    expect(db.corporateShiftTemplate.rows.size).toBe(1);
+    expect(autoPlanner.tick).not.toHaveBeenCalled();
+
+    const sync = await new CorporateShiftDemandService(db as any).syncUpcomingTemplates(new Date(), 3);
+    expect(sync).toMatchObject({ templatesSynced: 1, failed: 0 });
+    expect(db.corporateTransportRequest.rows.size).toBeGreaterThan(0);
+    const savedTemplate = [...db.corporateShiftTemplate.rows.values()][0];
+    expect(savedTemplate?.demandGeneratedThrough).toBeInstanceOf(Date);
+  });
+
+  it('keeps the saved shift and reusable demand when the planner itself fails', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    addShiftEmployee(db, 'employee-planner-failure', 'manager-a');
+    const autoPlanner = {
+      plannerConfig: { enabled: true, horizonDays: 3 },
+      tick: jest.fn().mockRejectedValue(new Error('route solver unavailable')),
+    };
+    const shifts = new CorporateShiftTemplateService(db as any, fakeAudit() as any, autoPlanner as any);
+
+    const saved = await shifts.createShiftTemplate(
+      TENANT,
+      {
+        name: 'Planner failure',
+        loginTime: '09:00',
+        logoutTime: '17:00',
+        weekdays: allWeekdays,
+        employeeIds: ['employee-planner-failure'],
+      },
+      'manager-a',
+      UserRole.CORPORATE_MANAGER,
+    );
+
+    expect(saved.id).toBeDefined();
+    expect(db.corporateShiftTemplate.rows.size).toBe(1);
+    expect(db.corporateTransportRequest.rows.size).toBeGreaterThan(0);
+    expect(autoPlanner.tick).toHaveBeenCalledTimes(1);
+  });
+
+  it('plans different managers’ shifts independently with each employee on the correct shift', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    addShiftEmployee(db, 'employee-manager-a', 'manager-a');
+    addShiftEmployee(db, 'employee-manager-b', 'manager-b');
+    const { shifts } = makeShiftWorkflow(db);
+
+    await Promise.all([
+      shifts.createShiftTemplate(
+        TENANT,
+        { name: 'Manager A', loginTime: '21:00', logoutTime: '05:00', weekdays: allWeekdays, employeeIds: ['employee-manager-a'] },
+        'manager-a',
+        UserRole.CORPORATE_MANAGER,
+      ),
+      shifts.createShiftTemplate(
+        TENANT,
+        { name: 'Manager B', loginTime: '22:00', logoutTime: '06:00', weekdays: allWeekdays, employeeIds: ['employee-manager-b'] },
+        'manager-b',
+        UserRole.CORPORATE_MANAGER,
+      ),
+    ]);
+
+    const routes = [...db.corporateRoute.rows.values()];
+    expect(routes.some((route: any) => route.shiftTime === '21:00')).toBe(true);
+    expect(routes.some((route: any) => route.shiftTime === '22:00')).toBe(true);
+    for (const route of routes) {
+      const routeStops = [...db.corporateRouteStop.rows.values()].filter((stop: any) => stop.routeId === route.id);
+      const employeeStops = routeStops.filter((stop: any) => stop.employeeId);
+      const allowedEmployee =
+        route.shiftTime === '21:00' || route.shiftTime === '05:00'
+          ? 'employee-manager-a'
+          : 'employee-manager-b';
+      expect(employeeStops.length).toBeGreaterThan(0);
+      expect(employeeStops.map((stop: any) => stop.employeeId)).toEqual(
+        Array(employeeStops.length).fill(allowedEmployee),
+      );
+    }
   });
 });
 
@@ -351,30 +586,86 @@ describe('Employee login provisioning is gated on roster publication', () => {
 });
 
 describe('WS-F autonomous planner', () => {
-  it('plans nothing before pickup - (cutoff + lead), plans at the window, and a second run creates nothing', async () => {
+  it('plans future shifts before the dispatch window and never duplicates routes', async () => {
     const db = new FakeDb();
     seedTenant(db);
     seedRequests(db, 10, SHIFT_DATE, '08:00', 'LOGIN');
     const p = planner(db, new FakeRedis());
 
     const early = await p.tick(DUE_DEFAULT - 60_000);
-    expect(early).toMatchObject({ skipped: false, routesCreated: 0, notDue: 1 });
+    expect(early).toMatchObject({ skipped: false, routesCreated: 2, notDue: 0 });
     const due = await p.tick(DUE_DEFAULT + 60_000);
-    expect(due.routesCreated).toBe(2); // 10 riders, default capacity 6
-    expect(due.groupsPlanned[0]).toMatchObject({ mode: 'INITIAL', passengersAssigned: 10, officeId: OFFICE.id });
+    expect(due.routesCreated).toBe(0);
     const again = await p.tick(DUE_DEFAULT + 120_000);
     expect(again.routesCreated).toBe(0);
     expect(db.corporateRoute.rows.size).toBe(2);
   });
 
-  it('a 6 h-cutoff tenant is planned later than the 9 h default', async () => {
+  it('marks a started shift expired before resolving its tenant policy', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    seedRequests(db, 2, SHIFT_DATE, '08:00', 'LOGIN');
+    const policies = { getEffectivePolicy: jest.fn() };
+    const solver = { optimizeAndCreateRoutes: jest.fn() };
+    const p = new CorporateAutoPlannerService(
+      db as any,
+      solver as any,
+      policies as any,
+      fakeAudit() as any,
+      undefined,
+      { leadHours: 1 },
+    );
+
+    const result = await p.tick(Date.parse('2026-11-10T03:00:00Z'));
+
+    expect(result).toMatchObject({ skipped: false, expired: 1, failed: 0, routesCreated: 0 });
+    expect(policies.getEffectivePolicy).not.toHaveBeenCalled();
+    expect(solver.optimizeAndCreateRoutes).not.toHaveBeenCalled();
+  });
+
+  it('uses the policy effective at the shift time, including versions effective later that day', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    policyRow(db, 9);
+    db.corporateTenantPolicy.rows.get('pol-1')!.defaultCapacity = 4;
+    policyRow(db, 6, new Date('2026-11-09T20:00:00Z'), 2);
+    seedRequests(db, 2, SHIFT_DATE, '08:00', 'LOGIN');
+    const p = planner(db, new FakeRedis());
+
+    const result = await p.tick(DUE_DEFAULT - 60_000);
+
+    expect(result).toMatchObject({ skipped: false, failed: 0, routesCreated: 1 });
+    expect(db.corporateRoute.rows.size).toBe(1);
+  });
+
+  it('does not delay future route planning based on the tenant cancellation cutoff', async () => {
     const db = new FakeDb();
     seedTenant(db);
     policyRow(db, 6);
     seedRequests(db, 4, SHIFT_DATE, '08:00', 'LOGIN');
     const p = planner(db, new FakeRedis());
-    expect((await p.tick(DUE_DEFAULT + 60_000)).routesCreated).toBe(0);
-    expect((await p.tick(DUE_DEFAULT + 3 * 3600_000 + 60_000)).routesCreated).toBe(1);
+    const planned = await p.tick(DUE_DEFAULT - 60_000);
+    expect(planned.routesCreated).toBeGreaterThan(0);
+    expect((await p.tick(DUE_DEFAULT + 3 * 3600_000 + 60_000)).routesCreated).toBe(0);
+    expect(db.corporateRoute.rows.size).toBe(planned.routesCreated);
+  });
+
+  it('retries persisted demand after policy validation fails without losing the requests', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    policyRow(db, 9);
+    db.corporateTenantPolicy.rows.get('pol-1')!.defaultCapacity = 4;
+    seedRequests(db, 4, SHIFT_DATE, '08:00', 'LOGIN');
+    const p = planner(db, new FakeRedis());
+
+    const failed = await p.tick(DUE_DEFAULT - 60_000);
+    expect(failed).toMatchObject({ failed: 1, routesCreated: 0 });
+    expect([...db.corporateTransportRequest.rows.values()].every((request: any) => request.status === 'APPROVED')).toBe(true);
+
+    db.corporateTenantPolicy.rows.get('pol-1')!.defaultCapacity = 3;
+    const retried = await p.tick(DUE_DEFAULT + 60_000);
+    expect(retried.routesCreated).toBeGreaterThan(0);
+    expect([...db.corporateRoute.rows.values()].every((route: any) => route.maxCapacity <= 3)).toBe(true);
   });
 
   it('two instances ticking at once: exactly one plans (tick lock), the other is skipped; no duplicate routes', async () => {

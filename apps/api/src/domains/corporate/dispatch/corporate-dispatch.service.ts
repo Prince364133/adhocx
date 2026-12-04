@@ -1078,46 +1078,51 @@ export class CorporateDispatchService {
         destinationAddress: route.office.name,
       };
 
-      // Store atomic offer in Redis with 60s TTL, then the durable WS-A CorporateDriverOffer row
-      await this.publishOffer(client, offerData);
-      await this.persistOfferRow(route.tenantId, routeId, selectedDriver.id, farePaise, offerExpiresAt);
+      await this.persistAndPublishOffer(client, route.tenantId, offerData);
       await this.setDispatchStatusIfOpen(routeId, 'OFFERED');
 
       // Send Realtime WebSocket Event + FCM Push to Driver
-      this.notifications.emitEvent(`driver:${selectedDriver.id}`, 'CORPORATE_ROUTE_OFFER', offerData);
-
-      if (selectedDriver.userId) {
-        await this.notifications.sendPushToUser(selectedDriver.userId, {
-          title: '🚖 New Corporate Route Assigned!',
-          body: `Corporate Commute (${route.direction}): ${route.assignedPassengerCount} passengers, ₹${(farePaise / 100).toFixed(0)} payout. Tap to accept within 60s!`,
-          data: {
-            routeId: route.id,
-            action: 'CORPORATE_ROUTE_OFFER',
-            expiresAt: offerExpiresAt.toISOString(),
+      try {
+        this.notifications.emitEvent(`driver:${selectedDriver.id}`, 'CORPORATE_ROUTE_OFFER', offerData);
+        if (selectedDriver.userId) {
+          await this.notifications.sendPushToUser(selectedDriver.userId, {
+            title: '🚖 New Corporate Route Assigned!',
+            body: `Corporate Commute (${route.direction}): ${route.assignedPassengerCount} passengers, ₹${(farePaise / 100).toFixed(0)} payout. Tap to accept within 60s!`,
+            data: {
+              routeId: route.id,
+              action: 'CORPORATE_ROUTE_OFFER',
+              expiresAt: offerExpiresAt.toISOString(),
+            },
+          });
+        }
+        await this.audit.log({
+          action: forceStart ? 'CORPORATE_DISPATCH_FORCE_START' : 'CORPORATE_DISPATCH_TRIGGERED',
+          userId: actorUserId,
+          actorRole: forceStart ? 'SUPER_ADMIN' : 'SYSTEM_AUTONOMOUS_DISPATCH',
+          entityId: routeId,
+          entityType: 'CORPORATE_ROUTE',
+          metadata: {
+            offeredToDriverId: selectedDriver.id,
+            driverName: selectedDriver.fullName,
+            waveNumber,
+            maxRuns: policy.maxRuns,
+            searchRadiusKm: currentRadius,
+            farePaise,
+            rateCardId: pricing.rateCardId ?? null,
+            pricingSource: pricing.source,
+            candidatesCount: candidateDrivers.length,
           },
         });
+        await this.tripEvents?.recordOfferSent({
+          tenantId: route.tenantId,
+          routeId,
+          driverId: selectedDriver.id,
+          actorId: actorUserId,
+          payload: { farePaise, searchRadiusKm: currentRadius, expiresAt: offerExpiresAt },
+        });
+      } catch (err: any) {
+        this.logger.warn(`Post-publication side effect failed for route offer ${routeId}: ${err?.message ?? err}`);
       }
-
-      await this.audit.log({
-        action: forceStart ? 'CORPORATE_DISPATCH_FORCE_START' : 'CORPORATE_DISPATCH_TRIGGERED',
-        userId: actorUserId,
-        actorRole: forceStart ? 'SUPER_ADMIN' : 'SYSTEM_AUTONOMOUS_DISPATCH',
-        entityId: routeId,
-        entityType: 'CORPORATE_ROUTE',
-        metadata: {
-          offeredToDriverId: selectedDriver.id,
-          driverName: selectedDriver.fullName,
-          waveNumber,
-          maxRuns: policy.maxRuns,
-          searchRadiusKm: currentRadius,
-          farePaise,
-          rateCardId: pricing.rateCardId ?? null,
-          pricingSource: pricing.source,
-          candidatesCount: candidateDrivers.length,
-        },
-      });
-
-      await this.tripEvents?.recordOfferSent({ tenantId: route.tenantId, routeId, driverId: selectedDriver.id, actorId: actorUserId, payload: { farePaise, searchRadiusKm: currentRadius, expiresAt: offerExpiresAt } });
       return {
         routeId,
         waveNumber,
@@ -1154,17 +1159,55 @@ export class CorporateDispatchService {
     farePaise: number,
     expiresAt: Date,
   ): Promise<void> {
-    if (!this.db?.corporateDriverOffer) return;
+    if (!this.db?.corporateDriverOffer) {
+      this.logger.warn(`CorporateDriverOffer model unavailable for route ${routeId}; offer history was not persisted`);
+      return;
+    }
+    const existingCount = await this.db.corporateDriverOffer.count({ where: { routeId, driverId } });
+    const attempt = existingCount + 1;
+    await this.db.corporateDriverOffer.upsert({
+      where: { routeId_driverId_attempt: { routeId, driverId, attempt } },
+      create: { tenantId, routeId, driverId, attempt, status: 'SENT', payoutPaise: BigInt(farePaise), expiresAt },
+      update: { status: 'SENT', payoutPaise: BigInt(farePaise), expiresAt, updatedAt: new Date() },
+    });
+  }
+
+  private async persistAndPublishOffer(
+    client: any,
+    tenantId: string,
+    offer: CorporateRouteOfferData,
+  ): Promise<void> {
     try {
-      const existingCount = await this.db.corporateDriverOffer.count({ where: { routeId, driverId } });
-      const attempt = existingCount + 1;
-      await this.db.corporateDriverOffer.upsert({
-        where: { routeId_driverId_attempt: { routeId, driverId, attempt } },
-        create: { tenantId, routeId, driverId, attempt, status: 'SENT', payoutPaise: BigInt(farePaise), expiresAt },
-        update: { status: 'SENT', payoutPaise: BigInt(farePaise), expiresAt, updatedAt: new Date() },
+      await this.persistOfferRow(tenantId, offer.routeId, offer.driverId, offer.farePaise, offer.offerExpiresAt);
+    } catch (err) {
+      await this.releaseDriverHold(client, offer.driverId, offer.routeId).catch((cleanupError: any) => {
+        this.logger.error(`Failed to release driver hold after offer persistence failure: ${cleanupError?.message ?? cleanupError}`);
       });
-    } catch (e: any) {
-      this.logger.warn(`Failed to persist CorporateDriverOffer: ${e?.message ?? e}`);
+      throw err;
+    }
+
+    try {
+      await this.publishOffer(client, offer);
+    } catch (err) {
+      try {
+        await withdrawCorporateRouteOffer(client, offer.routeId, this.db);
+      } catch (cleanupError: any) {
+        this.logger.error(`Failed to clear partial Redis offer for route ${offer.routeId}: ${cleanupError?.message ?? cleanupError}`);
+      }
+      await this.releaseDriverHold(client, offer.driverId, offer.routeId).catch((cleanupError: any) => {
+        this.logger.error(`Failed to release driver hold after offer publication failure: ${cleanupError?.message ?? cleanupError}`);
+      });
+      if (this.db?.corporateDriverOffer?.updateMany) {
+        try {
+          await this.db.corporateDriverOffer.updateMany({
+            where: { routeId: offer.routeId, driverId: offer.driverId, status: 'SENT' },
+            data: { status: 'WITHDRAWN', respondedAt: new Date() },
+          });
+        } catch (cleanupError: any) {
+          this.logger.error(`Failed to mark unpublished offer withdrawn for route ${offer.routeId}: ${cleanupError?.message ?? cleanupError}`);
+        }
+      }
+      throw err;
     }
   }
 
@@ -1173,8 +1216,19 @@ export class CorporateDispatchService {
    * insurance, duty hours, overlap) and holds no live offer for another route.
    * Unknown driver -> 404; ineligible -> 409 whose body carries the machine-readable `reason`.
    */
-  public async assertDriverCanTakeRoute(route: any, driverId: string): Promise<{ driver: any; matchedVehicleId?: string }> {
-    const res = await this.getEligibilityService().checkDriverEligibility(driverId, route);
+  public async assertDriverCanTakeRoute(
+    route: any,
+    driverId: string,
+    transactionClient?: any,
+  ): Promise<{ driver: any; matchedVehicleId?: string }> {
+    if (transactionClient?.$queryRaw) {
+      await transactionClient.$queryRaw`SELECT id FROM "drivers" WHERE id = ${driverId}::uuid FOR UPDATE`;
+      await transactionClient.$queryRaw`SELECT id FROM "vehicles" WHERE "driver_id" = ${driverId}::uuid ORDER BY id FOR UPDATE`;
+    }
+    const eligibilityService = transactionClient
+      ? new DriverEligibilityService(transactionClient)
+      : this.getEligibilityService();
+    const res = await eligibilityService.checkDriverEligibility(driverId, route);
     if (!res.isEligible) {
       if (res.rejectionReason === 'DRIVER_NOT_FOUND') {
         throw new NotFoundException(`Driver ${driverId} not found`);
@@ -1196,7 +1250,7 @@ export class CorporateDispatchService {
       const hold = await client.get(CorporateDispatchKeys.driverHold(driverId));
       if (hold && hold !== route.id) throw this.driverBusyConflict(driverId, hold);
     }
-    const driver = await this.db.driver.findUnique({ where: { id: driverId } });
+    const driver = await (transactionClient ?? this.db).driver.findUnique({ where: { id: driverId } });
     return { driver, matchedVehicleId: res.matchedVehicleId };
   }
 
@@ -1269,7 +1323,7 @@ export class CorporateDispatchService {
       try {
         await this.db.corporateRoute.update({
           where: { id: routeId, status: { in: ['PLANNED', 'DISPATCHING'] } },
-          data: { status: 'DISPATCHING', dispatchStatus: 'OFFERED', dispatchFailureReason: null },
+          data: { status: 'DISPATCHING', dispatchStatus: 'PENDING', dispatchFailureReason: null },
         });
       } catch (err: any) {
         if (err?.code === 'P2025') throw new ConflictException(`Route ${routeId} is no longer open for an offer`);
@@ -1309,46 +1363,46 @@ export class CorporateDispatchService {
         destinationAddress: route.office?.name,
       };
 
-      await this.publishOffer(client, offerData);
-      await this.persistOfferRow(route.tenantId, routeId, driverId, pricing.farePaise, offerExpiresAt);
+      await this.persistAndPublishOffer(client, route.tenantId, offerData);
+      await this.setDispatchStatusIfOpen(routeId, 'OFFERED');
 
-      this.notifications.emitEvent(`driver:${driverId}`, 'CORPORATE_ROUTE_OFFER', {
-        ...offerData,
-        directedByOps: opts.directedByOps ?? true,
-      });
-      if (driver?.userId) {
-        try {
+      try {
+        this.notifications.emitEvent(`driver:${driverId}`, 'CORPORATE_ROUTE_OFFER', {
+          ...offerData,
+          directedByOps: opts.directedByOps ?? true,
+        });
+        if (driver?.userId) {
           await this.notifications.sendPushToUser(driver.userId, {
             title: 'Corporate route offered to you',
             body: `Corporate commute (${route.direction}): ${route.assignedPassengerCount} passengers, ₹${(pricing.farePaise / 100).toFixed(0)} payout. Tap to accept within 60s.`,
             data: { routeId, action: 'CORPORATE_ROUTE_OFFER', expiresAt: offerExpiresAt.toISOString() },
           });
-        } catch (err: any) {
-          this.logger.warn(`Push to driver ${driverId} failed: ${err?.message}`);
         }
+        await this.audit.log({
+          action: 'CORPORATE_DISPATCH_DIRECT_OFFER',
+          userId: opts.actorUserId,
+          actorRole: opts.actorRole ?? 'ADMIN',
+          entityId: routeId,
+          entityType: 'CORPORATE_ROUTE',
+          metadata: {
+            offeredToDriverId: driverId,
+            farePaise: pricing.farePaise,
+            pricingSource: pricing.source,
+            rateCardId: pricing.rateCardId ?? null,
+            offerExpiresAt: offerExpiresAt.toISOString(),
+            reason: opts.reason ?? null,
+          },
+        });
+        await this.tripEvents?.recordOfferSent({
+          tenantId: route.tenantId,
+          routeId,
+          driverId,
+          actorId: opts.actorUserId,
+          payload: { farePaise: pricing.farePaise, directed: true, expiresAt: offerExpiresAt },
+        });
+      } catch (err: any) {
+        this.logger.warn(`Post-publication side effect failed for directed offer ${routeId}: ${err?.message ?? err}`);
       }
-      await this.audit.log({
-        action: 'CORPORATE_DISPATCH_DIRECT_OFFER',
-        userId: opts.actorUserId,
-        actorRole: opts.actorRole ?? 'ADMIN',
-        entityId: routeId,
-        entityType: 'CORPORATE_ROUTE',
-        metadata: {
-          offeredToDriverId: driverId,
-          farePaise: pricing.farePaise,
-          pricingSource: pricing.source,
-          rateCardId: pricing.rateCardId ?? null,
-          offerExpiresAt: offerExpiresAt.toISOString(),
-          reason: opts.reason ?? null,
-        },
-      });
-      await this.tripEvents?.recordOfferSent({
-        tenantId: route.tenantId,
-        routeId,
-        driverId,
-        actorId: opts.actorUserId,
-        payload: { farePaise: pricing.farePaise, directed: true, expiresAt: offerExpiresAt },
-      });
 
       return {
         routeId,
@@ -1417,30 +1471,29 @@ export class CorporateDispatchService {
         throw new BadRequestException('This offer was dispatched to another driver');
       }
 
-      const driver = await this.db.driver.findUnique({
-        where: { id: driverId },
-      });
-      if (!driver) {
-        throw new NotFoundException(`Driver ${driverId} not found`);
-      }
-
-      // Find driver's verified vehicle or fallback to first vehicle
-      const vehicle = await this.db.vehicle.findFirst({
-        where: { driverId, verificationStatus: 'VERIFIED' },
-      });
-
       // Update route to ASSIGNED and link driver & vehicle. Conditional on DISPATCHING so a
       // route cancelled (or already assigned) concurrently is never double-assigned.
-      // Assignment and earning are one transaction: a route is never ASSIGNED without its
-      // earning row, and a failed earning insert rolls the assignment back.
+      // Assignment and earnings commit together; when offer persistence is available, its
+      // accepted state commits too so a partial write cannot leave a live SENT offer record.
       let updatedRoute: any;
+      let driver: any;
+      let matchedVehicleId: string | undefined;
       try {
         updatedRoute = await this.db.$transaction(async (tx: any) => {
+          const route = await tx.corporateRoute.findUnique({ where: { id: routeId } });
+          if (!route) throw new NotFoundException(`Corporate route ${routeId} not found`);
+          const eligible = await this.assertDriverCanTakeRoute(route, driverId, tx);
+          driver = eligible.driver;
+          matchedVehicleId = eligible.matchedVehicleId;
+          if (!matchedVehicleId) {
+            throw new ConflictException(`Driver ${driverId} has no eligible verified vehicle for route ${routeId}`);
+          }
+
           const assigned = await tx.corporateRoute.update({
             where: { id: routeId, status: 'DISPATCHING' },
             data: {
               driverId,
-              vehicleId: vehicle ? vehicle.id : null,
+              vehicleId: matchedVehicleId,
               status: 'ASSIGNED',
               dispatchStatus: 'DRIVER_ASSIGNED',
               dispatchFailureReason: null,
@@ -1464,6 +1517,15 @@ export class CorporateDispatchService {
               payoutStatus: 'UNPAID',
             },
           });
+          if (tx.corporateDriverOffer?.updateMany) {
+            const updatedOffer = await tx.corporateDriverOffer.updateMany({
+              where: { routeId, driverId, status: 'SENT' },
+              data: { status: 'ACCEPTED', respondedAt: new Date() },
+            });
+            if (updatedOffer.count === 0) {
+              throw new ConflictException(`Offer for route ${routeId} is no longer active`);
+            }
+          }
           return assigned;
         });
       } catch (err: any) {
@@ -1523,19 +1585,11 @@ export class CorporateDispatchService {
         metadata: {
           driverId,
           farePaise: offer.farePaise,
-          vehicleId: vehicle?.id,
+          vehicleId: matchedVehicleId,
         },
       });
 
-      await this.tripEvents?.recordOfferAccepted({ tenantId: updatedRoute.tenantId, routeId, driverId, actorId: driver.userId, payload: { farePaise: offer.farePaise, vehicleId: vehicle?.id ?? null } });
-      if (this.db?.corporateDriverOffer) {
-        try {
-          await this.db.corporateDriverOffer.updateMany({
-            where: { routeId, driverId, status: 'SENT' },
-            data: { status: 'ACCEPTED', respondedAt: new Date() },
-          });
-        } catch {}
-      }
+      await this.tripEvents?.recordOfferAccepted({ tenantId: updatedRoute.tenantId, routeId, driverId, actorId: driver.userId, payload: { farePaise: offer.farePaise, vehicleId: matchedVehicleId } });
       return updatedRoute;
     } finally {
       await this.redis.releaseLockToken(lockKey, lockAcquired);

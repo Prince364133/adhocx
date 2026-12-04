@@ -64,6 +64,8 @@ function matches(row: Row, where: Row = {}, relation?: (key: string) => Row | nu
       // Relation filter, e.g. { employee: { officeId } }
       if (relation && !(k in row) && !('in' in v) && !('not' in v)) {
         const rel = relation(k);
+        if ('is' in v) return v.is === null ? !rel : !!rel && matches(rel, v.is);
+        if ('isNot' in v) return v.isNot === null ? !!rel : !rel || !matches(rel, v.isNot);
         return !!rel && matches(rel, v);
       }
       if ('in' in v) return v.in.some((x: any) => eq(row[k], x));
@@ -108,6 +110,9 @@ class FakePrisma {
 
   private relation(name: ModelName, row: Row, key: string): Row | null | undefined {
     if (name === 'corporateTransportRequest' && key === 'employee') return this.tables.corporateEmployee.get(row.employeeId);
+    if (name === 'corporateTransportRequest' && key === 'routeStop') {
+      return [...this.tables.corporateRouteStop.values()].find((stop) => stop.transportRequestId === row.id);
+    }
     return undefined;
   }
 
@@ -722,20 +727,20 @@ describe('reschedule -> removal + insertion into the new shift', () => {
     const res = await reschedule(r.id, '09:00', EARLY);
     expect(res.replan.insertion.createdNewRoute).toBe(true);
     const created = route(res.replan.insertion.routeId);
-    expect(created).toMatchObject({ shiftTime: '09:00', vehicleCategory: 'SEDAN', maxCapacity: 4, assignedPassengerCount: 1, status: 'PLANNED' });
+    expect(created).toMatchObject({ shiftTime: '09:00', vehicleCategory: 'SEDAN', maxCapacity: 3, assignedPassengerCount: 1, status: 'PLANNED' });
     expect(new Date(created.targetOfficeArrivalTime).getTime()).toBe(istWallClockToUtc(DATE, '09:00').getTime() - minutes(10));
     expect(stopsOf(created.id).map((s) => [s.stopSequence, s.stopType])).toEqual([[1, 'PICKUP'], [2, 'DROPOFF']]);
     expect(route(full.id).assignedPassengerCount).toBe(4);
     assertPlanValid();
   });
 
-  it('respects sedan capacity 4: five reschedules into an empty shift produce routes of 4 + 1', async () => {
+  it('respects sedan capacity 3: five reschedules into an empty shift produce routes of 3 + 2', async () => {
     const movers = [0, 1, 2, 3, 4].map((i) => seedEmployee(...north(10 + i * 0.2), '08:00'));
     seedRoute('08:00', movers.slice(0, 4));
     seedRoute('08:00', [movers[4], seedEmployee(...north(5), '08:00')]);
     for (const m of movers) await reschedule(m.id, '09:00', EARLY);
     const nine = routesOf('09:00');
-    expect(nine.map((r) => r.assignedPassengerCount).sort()).toEqual([1, 4]);
+    expect(nine.map((r) => r.assignedPassengerCount).sort()).toEqual([2, 3]);
     expect(nine.every((r) => r.assignedPassengerCount <= r.maxCapacity)).toBe(true);
     assertPlanValid();
   });

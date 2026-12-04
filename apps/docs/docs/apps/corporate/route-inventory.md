@@ -49,7 +49,7 @@ appears in primary navigation.
 | Routes | `/routes`, `/routes/:id`, `/routes/details`, `/routes/active`, `/routes/allocation`, `/routes-list` | Route pages are reachable; `/routes-list` redirects to `/routes`; allocation is read-only. |
 | Live operations | `/live`, `/live/trips`, `/live/trips/:id`, `/live/employees`, `/live/exceptions` | **Blocked by `/live/layout.tsx` redirect to `/dashboard`.** |
 | Bookings | `/bookings`, `/bookings/overview`, `/bookings/approvals`, `/bookings/details`, `/bookings/:id`, `/cancellations` | **`/bookings/**` blocked by its layout.** `/cancellations` is a root-level route and remains separate. |
-| Rosters and scheduling | `/rosters`, `/rosters/import`, `/rosters/calendar`, `/rosters/approve`, `/rosters/shifts` | **Blocked by `/rosters/layout.tsx` redirect.** The source review action publishes but does not call the approval helper. |
+| Rosters and scheduling | `/rosters`, `/rosters/import`, `/rosters/calendar`, `/rosters/approve`, `/rosters/shifts` | Reachable. Draft review approves before publishing; published demand is handled by the existing autonomous planner. |
 | Safety | `/safety`, `/safety/:id`, `/safety/:id/resolve`, `/safety/incidents/details`, `/safety/incidents/resolve`, `/safety/incidents/:id`, `/safety/incidents/:id/resolve`, `/safety/reports` | **Blocked by `/safety/layout.tsx` redirect.** Dynamic safety aliases also do not forward IDs to the query-based target. |
 | Billing | `/billing`, `/billing/invoices`, `/billing/invoices/:id`, `/billing/details`, `/billing/disputes` | Reachable, with nested billing tabs. |
 | Reports | `/reports`, `/reports/costs`, `/reports/fleet`, `/reports/usage`, `/reports/performance` | Reachable; `/reports/performance` re-exports the general reports page. |

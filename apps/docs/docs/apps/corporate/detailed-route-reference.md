@@ -7,7 +7,7 @@ description: Functional and source-grounded technical reference for the AdhocX C
 
 This reference describes what each Corporate page is for and how it is implemented. The source of truth is the page under `apps/corporate/src/app/`, the API helper in `apps/corporate/src/lib/api/corporate.ts`, and the corresponding backend controller and service. A route that redirects or re-exports another page is identified as such; it is not described as an independent feature.
 
-**Critical runtime routing limitation:** the nested layouts at `src/app/live/layout.tsx`, `src/app/bookings/layout.tsx`, `src/app/rosters/layout.tsx`, and `src/app/safety/layout.tsx` each redirect to `/dashboard`. As a result, every URL under `/live/**`, `/bookings/**`, `/rosters/**`, and `/safety/**` is redirected before its page component can render. The route rows in those areas describe the source implementation behind the redirect, not currently reachable user workflows. Backend helpers/endpoints still exist, but the Corporate UI cannot reach them through those route trees until the layouts are changed. This routing blocker takes precedence over page-level redirects noted below.
+**Critical runtime routing limitation:** the nested layouts at `src/app/live/layout.tsx`, `src/app/bookings/layout.tsx`, and `src/app/safety/layout.tsx` redirect to `/dashboard`. URLs under those route trees are redirected before their page components render. Roster pages are reachable; `/rosters` itself redirects to `/rosters/shifts`. This routing limitation takes precedence over page-level redirects noted below.
 
 ## Application purpose and architecture
 
@@ -72,11 +72,11 @@ The tables below cover the 65 `page.tsx` routes present in the Corporate app at 
 
 | Route | Functional purpose and user actions | Frontend implementation | API, backend, and data |
 |---|---|---|---|
-| `/rosters` | **Not reachable:** the parent roster layout redirects to `/dashboard` before this page can redirect to shifts. If that parent redirect is removed, this page redirects to `/rosters/shifts`. | `src/app/rosters/layout.tsx` redirects; child `src/app/rosters/page.tsx` also redirects to `/rosters/shifts`. | No API call from either redirect. |
-| `/rosters/shifts` | **Not reachable:** parent roster layout redirects to `/dashboard`. Source page maintains recurring shift templates with office, name, login/logout times, and selected weekdays; it only lists and creates templates. | `src/app/rosters/layout.tsx` redirect; child `src/app/rosters/shifts/page.tsx` contains template form/list and validation. | If reachable: `schedulingApi.shiftTemplates`, `schedulingApi.createShiftTemplate`, and `tenantApi.offices`; scheduling/tenant controllers and shift-template records. |
-| `/rosters/calendar` | **Not reachable:** parent roster layout redirects to `/dashboard`. Source page lists persisted schedules and filters the loaded records by office/search. | `src/app/rosters/layout.tsx` redirect; child `src/app/rosters/calendar/page.tsx`. | If reachable: `rosterApi.list`; roster controller/service and saved roster/office data. |
-| `/rosters/import` | **Not reachable:** parent roster layout redirects to `/dashboard`. Source page validates a selected file and uploads it as a draft; validation itself does not persist or publish the roster. | `src/app/rosters/layout.tsx` redirect; child `src/app/rosters/import/page.tsx`. | If reachable: roster template, validate, and draft-upload helpers; roster ingestion controller/service. |
-| `/rosters/approve` | **Not reachable:** parent roster layout redirects to `/dashboard`. Source page reviews records and its visible action calls `rosterApi.publish`; it does not call `rosterApi.approve`. | `src/app/rosters/layout.tsx` redirect; child `src/app/rosters/approve/page.tsx`. | If reachable: roster reads and publish mutation. The backend lifecycle requires approval before publish, so the current UI action may conflict for a DRAFT. |
+| `/rosters` | Redirects to `/rosters/shifts`. | `src/app/rosters/page.tsx`; the parent layout renders children. | No API call from the redirect. |
+| `/rosters/shifts` | Maintains recurring shift templates with office, name, login/logout times, and selected weekdays. | `src/app/rosters/shifts/page.tsx` contains template form/list and validation. | `schedulingApi.shiftTemplates`, `schedulingApi.createShiftTemplate`, and `tenantApi.offices`; scheduling/tenant controllers and shift-template records. |
+| `/rosters/calendar` | Lists persisted rosters and filters the loaded records by office/search. | `src/app/rosters/calendar/page.tsx`. | `rosterApi.list`; roster controller/service and saved roster/office data. |
+| `/rosters/import` | Validates a selected CSV/XLSX file and saves valid roster data as a draft; validation itself does not persist or publish the roster. | `src/app/rosters/import/page.tsx`. | Roster template, validate, and draft-upload helpers; roster ingestion controller/service. |
+| `/rosters/approve` | Reviews saved rosters; publishing a draft first calls approve, then publish. | `src/app/rosters/approve/page.tsx`. | `rosterApi.get`, `approve`, and `publish`; published requests are picked up by the autonomous route planner. |
 | `/bookings` | **Not reachable:** the parent booking layout redirects to `/dashboard`. Source page is a request queue with search/filter and detail links. | `src/app/bookings/layout.tsx` redirects; child `src/app/bookings/page.tsx`. | If reachable: `tripsApi.requests` and office reads; trip request controller/service and request/employee/office records. |
 | `/bookings/overview` | **Not reachable:** parent booking layout redirects to `/dashboard`. Source page shows total, unserved, cancelled, and no-show counts plus a status chart. | `src/app/bookings/layout.tsx` redirect; child `src/app/bookings/overview/page.tsx`. | If reachable: `analyticsApi.dashboard`; analytics controller/service and tenant request data. |
 | `/bookings/approvals` | **Not reachable:** parent booking layout redirects to `/dashboard`. Source page presents the request review queue and approve/reject controls. | `src/app/bookings/layout.tsx` redirect; child `src/app/bookings/approvals/page.tsx`. | If reachable: `tripsApi.requests` and request-review mutation; trip request controller/service. |
@@ -138,7 +138,7 @@ The tables below cover the 65 `page.tsx` routes present in the Corporate app at 
 
 ### Roster upload and publishing
 
-The operator selects a roster file, validates it, uploads a draft, reviews the persisted roster records, and publishes selected records. The interface separates import, review, and calendar browsing; publishing is not the same as the separate `approve` API operation.
+The operator selects a roster file, validates it, uploads a draft, reviews the persisted roster records, and publishes selected records. The interface separates import, review, and calendar browsing. When a selected roster is `DRAFT`, the review page calls the separate `approve` API operation before publishing; an already `APPROVED` roster is published directly.
 
 ```mermaid
 sequenceDiagram
@@ -161,7 +161,7 @@ sequenceDiagram
   Backend-->>Review: Publish result
 ```
 
-**Business rules and limits:** The upload form validates the file before sending it. Review/publish requires persisted records. In the current UI, the publish action calls the publish helper; do not describe the visible action as an approval operation. Server-side parsing, tenant ownership, and publish validation remain authoritative.
+**Business rules and limits:** The upload form validates the file before sending it and caps uploads at 10 MB. Review/publish requires persisted records. DRAFT rosters are approved before publishing; backend parsing, tenant ownership, and lifecycle validation remain authoritative.
 
 ### Booking request decision and cancellation
 
@@ -268,10 +268,10 @@ Consult the backend schema and data dictionaries for exact field nullability, fo
 
 These are source-observed limitations, not planned behavior:
 
-1. The `/live`, `/bookings`, `/rosters`, and `/safety` parent layouts redirect every child route to `/dashboard`; their page components are currently unreachable.
+1. The `/live`, `/bookings`, and `/safety` parent layouts redirect every child route to `/dashboard`; their page components are currently unreachable.
 2. `/dashboard/exceptions` and `/dashboard/live-summary` redirect to `/dashboard`; `/live/exceptions` is implemented in source but also blocked by the live layout.
-3. If the roster layout redirect is removed, `/rosters` itself redirects to `/rosters/shifts`; there is no `/rosters/publish` page.
-4. `/rosters/approve` calls the roster publish helper for the visible action; it does not call the separate roster approve helper. Backend lifecycle requires approval before publishing.
+3. `/rosters` redirects to `/rosters/shifts`; there is no `/rosters/publish` page.
+4. `/rosters/approve` calls the separate approve helper for DRAFT rosters before publishing; the backend lifecycle remains `DRAFT -> APPROVED -> PUBLISHED`.
 5. Safety dynamic aliases do not forward their path IDs to the query-string-driven shared details/resolution pages.
 6. `/reports/performance`, `/settings/hrms`, and `/support/sla` are aliases/redirects, not distinct feature implementations.
 7. `/routes/allocation` reports existing assignments; it does not assign a vehicle or driver.

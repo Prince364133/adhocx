@@ -175,7 +175,26 @@ export class CorporateTenantPolicyService {
       throw new BadRequestException('effectiveFrom cannot be in the past (policies are never applied retroactively)');
     }
 
-    const base = await this.getEffectivePolicy(tenantId, effectiveFrom);
+    // An explicit category/capacity pair must be able to repair a stale effective policy.
+    const hasExplicitVehicleCapacity =
+      input?.defaultVehicleCategory != null && input?.defaultCapacity != null;
+    const storedBase =
+      hasExplicitVehicleCapacity && this.db.corporateTenantPolicy
+        ? await this.db.corporateTenantPolicy.findFirst({
+            where: { tenantId, effectiveFrom: { lte: effectiveFrom } },
+            orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
+          })
+        : null;
+    const base: EffectiveTenantPolicy = storedBase
+      ? {
+          tenantId,
+          version: storedBase.version,
+          effectiveFrom: storedBase.effectiveFrom,
+          source: 'TENANT_POLICY',
+          ...DEFAULT_TENANT_POLICY,
+          ...this.pickValues(storedBase),
+        }
+      : await this.getEffectivePolicy(tenantId, effectiveFrom);
     const values = this.validate({ ...this.pickValues(base), ...this.pickValues(input ?? {}) });
     const categories = await this.getActiveCategoryCapacities();
     const categoryCapacity = this.resolvePolicyCategoryCapacity(values.defaultVehicleCategory, categories);
@@ -253,7 +272,7 @@ export class CorporateTenantPolicyService {
       }));
     if (mapped.length > 0) return mapped;
     return [
-      { vehicleType: 'SEDAN', maxSeats: 4 },
+      { vehicleType: 'SEDAN', maxSeats: 3 },
       { vehicleType: 'SUV', maxSeats: 6 },
     ];
   }

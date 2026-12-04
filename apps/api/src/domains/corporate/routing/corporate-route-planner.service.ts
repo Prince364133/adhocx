@@ -275,7 +275,7 @@ export class CorporateRoutePlannerService {
       }));
     if (mapped.length > 0) return mapped;
     return [
-      { vehicleType: 'SEDAN', categoryLabel: 'Sedan', maxSeats: 4, baseFare: 0, perKmRate: 0 },
+      { vehicleType: 'SEDAN', categoryLabel: 'Sedan', maxSeats: 3, baseFare: 0, perKmRate: 0 },
       { vehicleType: 'SUV', categoryLabel: 'SUV', maxSeats: 6, baseFare: 0, perKmRate: 0 },
     ];
   }

@@ -27,6 +27,7 @@ import { RosterLifecycleService } from './rosters/roster-lifecycle.service';
 
 // WS-F: Scheduling (shift templates, holidays, autonomous planner)
 import { CorporateShiftTemplateService } from './scheduling/corporate-shift-template.service';
+import { CorporateShiftDemandService } from './scheduling/corporate-shift-demand.service';
 import { CorporateAutoPlannerService } from './scheduling/corporate-auto-planner.service';
 import { CorporateSchedulingController } from './scheduling/corporate-scheduling.controller';
 
@@ -162,6 +163,7 @@ import { CorporateNoShowService } from './no-shows/corporate-no-show.service';
     CorporateTransportZoneService,
     RosterLifecycleService,
     CorporateShiftTemplateService,
+    CorporateShiftDemandService,
     CorporateAutoPlannerService,
     CorporateAddressRequestService,
     CorporateEmergencyContactService,

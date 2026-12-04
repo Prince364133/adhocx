@@ -1,9 +1,11 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { UserRole } from '@adhocx/contracts';
 import * as XLSX from '@e965/xlsx';
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../../modules/audit/audit.service';
 import { isValidShiftDate, isValidShiftTime } from '../replanning/cutoff-policy';
+import { CorporateAutoPlannerService } from './corporate-auto-planner.service';
+import { CorporateShiftDemandService } from './corporate-shift-demand.service';
 import { isOvernightShift } from './shift-calendar';
 
 export interface CreateShiftTemplateInput {
@@ -56,10 +58,17 @@ export interface ShiftAssignmentImportResult {
 /** Shift templates are tenant- and manager-scoped; holidays retain office-scoped access. */
 @Injectable()
 export class CorporateShiftTemplateService {
+  private readonly logger = new Logger(CorporateShiftTemplateService.name);
+  private readonly demand: CorporateShiftDemandService;
+
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
-  ) {}
+    @Optional() private readonly autoPlanner?: CorporateAutoPlannerService,
+    @Optional() demand?: CorporateShiftDemandService,
+  ) {
+    this.demand = demand ?? new CorporateShiftDemandService(db);
+  }
 
   async createShiftTemplate(
     tenantId: string,
@@ -111,6 +120,7 @@ export class CorporateShiftTemplateService {
         entityType: 'CORPORATE_SHIFT_TEMPLATE',
         metadata: { tenantId, name, loginTime: input.loginTime, logoutTime: input.logoutTime, weekdays, overnight },
       });
+      if (template.employeeIds?.length) await this.generateDemandAndPlan(template.id);
       return template;
     } catch (err: any) {
       if (err?.code === 'P2002') throw new ConflictException(`Shift template '${name}' already exists for this tenant`);
@@ -181,8 +191,13 @@ export class CorporateShiftTemplateService {
     await this.assertNoShiftAssignmentConflicts(tenantId, newlyAssignedEmployeeIds, shiftId);
 
     try {
-      const template = await this.db.corporateShiftTemplate.update({
-        where: { id: shiftId },
+      const updated = await this.db.corporateShiftTemplate.updateMany({
+        where: {
+          id: shiftId,
+          tenantId,
+          updatedAt: current.updatedAt,
+          ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+        },
         data: {
           name,
           loginTime,
@@ -190,9 +205,15 @@ export class CorporateShiftTemplateService {
           weekdays,
           employeeIds,
           isOvernight,
+          demandGeneratedThrough: null,
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         },
       });
+      if (updated.count !== 1) {
+        throw new ConflictException('Shift template changed concurrently; reload it and retry');
+      }
+      const template = await this.db.corporateShiftTemplate.findUnique({ where: { id: shiftId } });
+      if (!template) throw new NotFoundException('Shift template not found');
       await this.audit.log({
         action: 'CORPORATE_SHIFT_TEMPLATE_UPDATED',
         userId: actorUserId,
@@ -200,6 +221,9 @@ export class CorporateShiftTemplateService {
         entityType: 'CORPORATE_SHIFT_TEMPLATE',
         metadata: { tenantId, name, loginTime, logoutTime, weekdays, employeeIds, isOvernight },
       });
+      if (template.isActive && template.employeeIds?.length) {
+        await this.generateDemandAndPlan(template.id);
+      }
       return template;
     } catch (err: any) {
       if (err?.code === 'P2002') throw new ConflictException(`Shift template '${name}' already exists for this tenant`);
@@ -383,10 +407,18 @@ export class CorporateShiftTemplateService {
     const addedEmployeeIds = uniqueValidIds.filter((id) => !alreadyAssigned.has(id));
     if (addedEmployeeIds.length > 0) {
       const employeeIds = [...templateEmployeeIds, ...addedEmployeeIds];
-      await this.db.corporateShiftTemplate.update({
-        where: { id: template.id },
-        data: { employeeIds },
+      const updated = await this.db.corporateShiftTemplate.updateMany({
+        where: {
+          id: template.id,
+          tenantId,
+          updatedAt: template.updatedAt,
+          ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+        },
+        data: { employeeIds, demandGeneratedThrough: null },
       });
+      if (updated.count !== 1) {
+        throw new ConflictException('Shift assignments changed concurrently; reload the template and retry');
+      }
       await this.audit.log({
         action: 'CORPORATE_SHIFT_TEMPLATE_EMPLOYEES_IMPORTED',
         userId: actorUserId,
@@ -394,6 +426,7 @@ export class CorporateShiftTemplateService {
         entityType: 'CORPORATE_SHIFT_TEMPLATE',
         metadata: { tenantId, addedEmployeeIds },
       });
+      if (template.isActive) await this.generateDemandAndPlan(template.id);
     }
 
     return {
@@ -501,6 +534,38 @@ export class CorporateShiftTemplateService {
     const conflicts = await this.findEmployeesAssignedToOtherShifts(tenantId, employeeIds, excludeShiftId);
     if (conflicts.size > 0) {
       throw new ConflictException('One or more employees are already assigned to another shift');
+    }
+  }
+
+  private async generateDemandAndPlan(templateId: string): Promise<void> {
+    const horizonDays = this.autoPlanner?.plannerConfig.horizonDays ?? 3;
+    const demand = await this.demand.syncTemplateById(templateId, new Date(), horizonDays);
+    if (demand.eligibleEmployees === 0) {
+      this.logger.warn(JSON.stringify({
+        event: 'corporate_shift_template.no_eligible_employees',
+        templateId,
+        assignedEmployees: demand.assignedEmployees,
+      }));
+      return;
+    }
+
+    if (!this.autoPlanner?.plannerConfig.enabled) return;
+    try {
+      const result = await this.autoPlanner.tick();
+      this.logger.log(JSON.stringify({
+        event: 'corporate_shift_template.auto_plan_triggered',
+        templateId,
+        requestsInserted: demand.requestsInserted,
+        routesCreated: result.routesCreated,
+        failedGroups: result.failed,
+        skipped: result.skipped,
+      }));
+    } catch (error: any) {
+      this.logger.error(JSON.stringify({
+        event: 'corporate_shift_template.auto_plan_trigger_failed',
+        templateId,
+        error: error?.message ?? String(error),
+      }));
     }
   }
 

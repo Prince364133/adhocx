@@ -45,6 +45,13 @@ export default function RosterImportPreviewPage() {
         return;
       }
       const file = e.target.files[0];
+      if (file.size > 10 * 1024 * 1024) {
+        setSelectedFile(null);
+        setValidation(null);
+        setError('Roster files must be 10 MB or smaller.');
+        e.target.value = '';
+        return;
+      }
       const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
       setSelectedFile({
         file,
@@ -182,7 +189,7 @@ export default function RosterImportPreviewPage() {
             </div>
 
             <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '10px' }}>
-              Supported formats: .xlsx, .csv · Max size: 20 MB
+              Supported formats: .xlsx, .csv · Max size: 10 MB
             </div>
           </div>
 

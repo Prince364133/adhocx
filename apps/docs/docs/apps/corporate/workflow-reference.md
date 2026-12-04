@@ -10,12 +10,9 @@ backend. It describes only behavior evidenced in the current frontend and
 backend. For all 65 routes, see the [route-by-route reference](./detailed-route-reference.md);
 for exact HTTP methods and payload shapes, see the [frontend API reference](./api-reference.md).
 
-> **Current reachability:** `/live/**`, `/bookings/**`, `/rosters/**`, and
-> `/safety/**` are redirected to `/dashboard` by their parent layouts. The
-> corresponding flows below explain the implemented page/API code, but those
-> pages are not currently reachable through the Corporate UI. This includes
-> pages described as the entry point to a workflow. Fixing those redirects is
-> a prerequisite to exercising those flows in the portal.
+> **Current reachability:** `/live/**`, `/bookings/**`, and `/safety/**` are
+> redirected to `/dashboard` by their parent layouts. Roster pages are
+> reachable; `/rosters` redirects to `/rosters/shifts`.
 
 ## 1. Sign in and establish tenant scope
 
@@ -102,12 +99,14 @@ without treating the requested change as complete.
 
 ## 3. Import a roster, approve it, then publish demand
 
-### Functional view (source behavior; route currently blocked)
+### Functional view (source behavior; reachable)
 
 An operator downloads the roster template if needed, selects a file, validates
-it, and saves it as a draft. The review screen loads saved roster records. The
-current screen's action publishes selected records; it does not call the
-separate approval helper, even though its labels imply approval.
+it, and saves it as a draft. The review screen loads saved roster records,
+approves drafts, then publishes them. Publishing creates durable transport
+requests; the existing background planner optimizes them in each shift's
+configured planning window, and the dispatch scheduler sends eligible-driver
+offers. Drivers still accept offers before assignment is committed.
 
 ### Technical flow and data effects
 
@@ -131,7 +130,10 @@ sequenceDiagram
   RosterApi->>Controller: Multipart file and tenant ID
   Controller->>Ingest: ingestDraftRoster
   Ingest->>DB: Upsert employee and location, then create DRAFT roster and entries
-  Operator->>Review: Select persisted roster for publish
+  Operator->>Review: Select persisted roster for approve and publish
+  Review->>RosterApi: POST /corporate/rosters/:id/approve (when DRAFT)
+  RosterApi->>Lifecycle: approve
+  Lifecycle->>DB: DRAFT -> APPROVED
   Review->>RosterApi: POST /corporate/rosters/:id/publish
   RosterApi->>Controller: Publish request
   Controller->>Lifecycle: publish
@@ -140,17 +142,17 @@ sequenceDiagram
   Lifecycle-->>Review: Publish outcome
 ```
 
-**Important backend lifecycle:** Draft rosters normally follow
+**Important backend lifecycle:** Draft rosters follow
 `DRAFT -> APPROVED -> PUBLISHED`. `RosterLifecycleService.approve` only
 transitions a draft to approved. `publish` requires approved state, is
 transactional, skips holiday entries, creates approved transport requests,
-and uses an idempotency hash to avoid duplicate demand. The current review
-page calls `rosterApi.publish` directly; therefore a draft selected there can
-receive a backend conflict unless an approval occurred elsewhere. The UI flow
-and lifecycle are not currently aligned. Do not silently document an
-approval step that the page does not perform.
+and uses an idempotency hash to avoid duplicate demand. The review page now
+performs the required approval before publishing a draft. The autonomous
+planner consumes published requests asynchronously; it uses the configured
+planning window rather than doing route calculations inside the upload request.
 
-**Direct source:** `apps/corporate/src/app/rosters/import/page.tsx`,
+**Direct source:** `apps/corporate/src/app/rosters/layout.tsx`,
+`apps/corporate/src/app/rosters/import/page.tsx`,
 `apps/corporate/src/app/rosters/approve/page.tsx`,
 `apps/corporate/src/lib/api/corporate.ts`,
 `apps/api/src/domains/corporate/rosters/corporate-roster.controller.ts`,

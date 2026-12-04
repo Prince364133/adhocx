@@ -7,12 +7,13 @@ import { VehicleCategory } from '../routing/routing.types';
 import { CorporateReplanningService } from '../replanning/corporate-replanning.service';
 import { IST_OFFSET_MINUTES, istWallClockToUtc, toDateOnly } from '../replanning/cutoff-policy';
 import { CorporateTenantPolicyService, EffectiveTenantPolicy } from '../tenants/corporate-tenant-policy.service';
+import { CorporateShiftDemandService } from './corporate-shift-demand.service';
 import { addDays } from './shift-calendar';
 
 export interface CorporateAutoPlannerConfig {
   enabled: boolean;
   pollIntervalMs: number;
-  /** Plan this many hours before the cancel cutoff (CORPORATE_AUTOPLAN_LEAD_HOURS, default 1). */
+  /** Retained for deployment compatibility; route planning is no longer gated by dispatch/cancel timing. */
   leadHours: number;
   /** Look this many IST days ahead for unplanned demand. */
   horizonDays: number;
@@ -20,9 +21,6 @@ export interface CorporateAutoPlannerConfig {
   tickLockTtlSeconds: number;
   groupLockTtlSeconds: number;
 }
-
-/** LOGOUT cab reporting buffer the route solver applies (cab at office 15 min before logout). */
-const LOGOUT_REPORTING_BUFFER_MINUTES = 15;
 
 const envNumber = (name: string, fallback: number, min = 0): number => {
   const raw = process.env[name];
@@ -58,7 +56,8 @@ export interface AutoPlanGroupOutcome extends AutoPlanGroup {
   routesCreated: number;
   passengersAssigned: number;
   unassignedRequests: number;
-  dueAt: Date;
+  blockedRequests: number;
+  plannedAt: Date;
 }
 
 export interface AutoPlanTickResult {
@@ -67,7 +66,7 @@ export interface AutoPlanTickResult {
   groupsEvaluated: number;
   groupsPlanned: AutoPlanGroupOutcome[];
   routesCreated: number;
-  /** Not yet inside the planning window (pickup - cutoff - lead). */
+  /** Kept for response compatibility; future requests are now planned as soon as they are ready. */
   notDue: number;
   /** Shift already started: left for ops (not planned autonomously). */
   expired: number;
@@ -79,13 +78,9 @@ export interface AutoPlanTickResult {
 /**
  * Autonomous planner (doc 19 WS-F 4): closes the "Excel upload -> fully autonomous" gap.
  *
- * Every poll it finds (tenant, office, shiftDate, shiftTime, direction) groups that have APPROVED
- * transport requests without a route stop and are due, i.e.
- *     now >= earliestPickup - (tenant cancelCutoffHours + CORPORATE_AUTOPLAN_LEAD_HOURS)
- * where earliestPickup is the shift instant (IST) minus the office arrival buffer and the
- * tenant's max ride time (LOGIN) or minus the 15 min reporting buffer (LOGOUT). It then runs the
- * existing RouteSolverService.optimizeAndCreateRoutes (the same code as POST /corporate/routes/optimize)
- * with the tenant policy's vehicle category, capacity, max ride and arrival buffer.
+ * Each poll reconciles missing commute demand from saved active shift templates, then plans every
+ * future unrouted request in the configured horizon with the existing route solver. Dispatch timing
+ * remains owned by CorporateDispatchSchedulerService and is based on targetPickup1Time.
  *
  * Idempotency / multi-instance safety (lock pattern of CorporateDispatchSchedulerService):
  *  - Tick lock `corporate:autoplan:tick` (SET NX EX, owner token): one instance scans per poll.
@@ -116,6 +111,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
     private readonly audit: AuditService,
     @Optional() private readonly redis?: RedisService,
     @Optional() config?: Partial<CorporateAutoPlannerConfig>,
+    @Optional() private readonly shiftDemand?: CorporateShiftDemandService,
   ) {
     this.config = { ...loadAutoPlannerConfig(), ...(config ?? {}) };
   }
@@ -130,12 +126,18 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
       return;
     }
     this.poller = setInterval(() => {
-      this.tick().catch((err) => this.logger.warn(`Corporate auto-planner tick error: ${err.message}`));
+      this.tick().catch((err) => this.logger.error(JSON.stringify({
+        event: 'corporate_auto_plan.tick_failed',
+        error: err?.message ?? String(err),
+      })));
     }, this.config.pollIntervalMs);
     this.poller.unref();
+    this.tick().catch((err) => this.logger.error(JSON.stringify({
+      event: 'corporate_auto_plan.startup_tick_failed',
+      error: err?.message ?? String(err),
+    })));
     this.logger.log(
-      `Corporate auto-planner initialized (${this.config.pollIntervalMs}ms poll, lead ${this.config.leadHours}h, ` +
-        `horizon ${this.config.horizonDays}d)`,
+      `Corporate auto-planner initialized (${this.config.pollIntervalMs}ms poll, horizon ${this.config.horizonDays}d)`,
     );
   }
 
@@ -182,25 +184,22 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
     }
   }
 
-  /** Planning window of a group: [dueAt, shiftInstant). */
-  computeDueAt(group: Pick<AutoPlanGroup, 'shiftDate' | 'shiftTime' | 'direction'>, policy: EffectiveTenantPolicy): {
-    dueAt: Date;
-    shiftAt: Date;
-  } {
-    const shiftAt = istWallClockToUtc(group.shiftDate, group.shiftTime);
-    const pickupLeadMinutes =
-      group.direction === 'LOGIN'
-        ? policy.officeArrivalBufferMinutes + 120 // Default max ride time in minutes
-        : LOGOUT_REPORTING_BUFFER_MINUTES;
-    const earliestPickupMs = shiftAt.getTime() - pickupLeadMinutes * 60_000;
-    const dueAt = new Date(earliestPickupMs - (policy.cancelCutoffHours + this.config.leadHours) * 3600_000);
-    return { dueAt, shiftAt };
-  }
-
-  // ---------------------------------------------------------------------------
-
   private async planDueGroups(now: Date, result: AutoPlanTickResult): Promise<void> {
-    const groups = await this.findPendingGroups(now);
+    if (this.shiftDemand) {
+      try {
+        const sync = await this.shiftDemand.syncUpcomingTemplates(now, this.config.horizonDays);
+        result.failed += sync.failed;
+      } catch (error: any) {
+        result.failed++;
+        this.logger.error(JSON.stringify({
+          event: 'corporate_auto_plan.demand_reconciliation_failed',
+          stage: 'demand_reconciliation',
+          error: error?.message ?? String(error),
+        }));
+      }
+    }
+
+    const groups = await this.findPendingGroups(now, result);
     result.groupsEvaluated = groups.length;
     if (groups.length === 0) return;
 
@@ -216,35 +215,48 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
       if (this.shuttingDown) break;
       if (!active.has(group.tenantId)) continue;
       try {
-        const policyKey = `${group.tenantId}:${group.shiftDate}`;
-        let policy = policyCache.get(policyKey);
-        if (!policy) {
-          policy = await this.policies.getEffectivePolicy(group.tenantId, istWallClockToUtc(group.shiftDate, '00:00'));
-          policyCache.set(policyKey, policy);
-        }
-        const { dueAt, shiftAt } = this.computeDueAt(group, policy);
+        const shiftAt = istWallClockToUtc(group.shiftDate, group.shiftTime);
         if (now.getTime() >= shiftAt.getTime()) {
           result.expired++;
           continue;
         }
-        if (now.getTime() < dueAt.getTime()) {
-          result.notDue++;
-          continue;
+        const policyKey = `${group.tenantId}:${group.shiftDate}:${group.shiftTime}`;
+        let policy = policyCache.get(policyKey);
+        if (!policy) {
+          policy = await this.policies.getEffectivePolicy(group.tenantId, shiftAt);
+          policyCache.set(policyKey, policy);
         }
-        const outcome = await this.planGroup(group, policy, dueAt);
+        const outcome = await this.planGroup(group, policy, now);
         if (outcome === 'BUSY') {
           result.busy++;
           continue;
         }
+        this.logger.log(JSON.stringify({
+          event: 'corporate_auto_plan.group_completed',
+          ...outcome,
+          policyVersion: policy.version,
+          status: outcome.unassignedRequests > 0
+            ? 'PARTIAL'
+            : outcome.blockedRequests > 0
+              ? 'BLOCKED'
+              : 'COMPLETE',
+        }));
         if (outcome.routesCreated > 0) {
           result.groupsPlanned.push(outcome);
           result.routesCreated += outcome.routesCreated;
         }
       } catch (err: any) {
         result.failed++;
-        this.logger.error(
-          `Auto-plan failed for ${group.tenantId}/${group.officeId} ${group.shiftDate} ${group.shiftTime} ${group.direction}: ${err.message}`,
-        );
+        this.logger.error(JSON.stringify({
+          event: 'corporate_auto_plan.group_failed',
+          stage: 'policy_or_optimization_or_persistence',
+          tenantId: group.tenantId,
+          officeId: group.officeId,
+          shiftDate: group.shiftDate,
+          shiftTime: group.shiftTime,
+          direction: group.direction,
+          error: err?.message ?? String(err),
+        }));
       }
     }
     if (result.routesCreated > 0) {
@@ -255,7 +267,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
   private async planGroup(
     group: AutoPlanGroup,
     policy: EffectiveTenantPolicy,
-    dueAt: Date,
+    plannedAt: Date,
   ): Promise<AutoPlanGroupOutcome | 'BUSY'> {
     const lockKey = CorporateReplanningService.shiftLockKey(group.tenantId, group.shiftDate, group.shiftTime, group.direction);
     const token = await this.acquire(lockKey, this.config.groupLockTtlSeconds);
@@ -280,7 +292,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
         direction: group.direction,
         vehicleCategory: policy.defaultVehicleCategory as VehicleCategory,
         maxCapacity: policy.defaultCapacity,
-        maxRideTimeMinutes: 120, // Default max ride time in minutes
+        maxRideTimeMinutes: policy.maxRideMinutes,
         officeBufferMinutes: policy.officeArrivalBufferMinutes,
         stopDwellMinutes: policy.stopDwellMinutes,
         routingPreference: policy.routingPreference,
@@ -293,7 +305,8 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
         routesCreated: summary.routesCreated,
         passengersAssigned: summary.passengersAssigned,
         unassignedRequests: summary.unassignedRequests,
-        dueAt,
+        blockedRequests: summary.blockedRequests ?? 0,
+        plannedAt,
       };
       if (summary.routesCreated > 0) {
         await this.audit.log({
@@ -314,7 +327,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
    * Distinct groups of APPROVED, un-routed requests in the IST window [yesterday, today + horizon].
    * Keyset-paginated by id; in steady state this set is small because planned requests leave it.
    */
-  private async findPendingGroups(now: Date): Promise<AutoPlanGroup[]> {
+  private async findPendingGroups(now: Date, result: AutoPlanTickResult): Promise<AutoPlanGroup[]> {
     const istToday = new Date(now.getTime() + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
     const from = new Date(`${addDays(istToday, -1)}T00:00:00.000Z`);
     const to = new Date(`${addDays(istToday, this.config.horizonDays)}T00:00:00.000Z`);
@@ -341,7 +354,18 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
       });
       for (const r of page) {
         const officeId = r.employee?.officeId;
-        if (!officeId) continue;
+        if (!officeId) {
+          result.failed++;
+          this.logger.warn(JSON.stringify({
+            event: 'corporate_auto_plan.request_without_office',
+            requestId: r.id,
+            tenantId: r.tenantId,
+            scheduledDate: toDateOnly(r.scheduledDate),
+            shiftTime: r.shiftTime,
+            direction: r.direction,
+          }));
+          continue;
+        }
         const shiftDate = toDateOnly(r.scheduledDate);
         const key = `${r.tenantId}|${officeId}|${shiftDate}|${r.shiftTime}|${r.direction}`;
         const g = groups.get(key);

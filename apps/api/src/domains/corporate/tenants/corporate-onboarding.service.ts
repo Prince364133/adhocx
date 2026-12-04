@@ -363,7 +363,7 @@ export class CorporateOnboardingService {
       }));
     if (categories.length === 0) {
       categories = [
-        { vehicleType: 'SEDAN', maxSeats: 4 },
+        { vehicleType: 'SEDAN', maxSeats: 3 },
         { vehicleType: 'SUV', maxSeats: 6 },
       ];
     }

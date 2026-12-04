@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConflictException } from '@nestjs/common';
 import { CorporateDispatchService } from '../src/domains/corporate/dispatch/corporate-dispatch.service';
 import { DatabaseService } from '../src/database/database.service';
 import { RedisService } from '../src/redis/redis.service';
@@ -39,6 +40,11 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
     corporateDriverEarning: {
       create: jest.fn(),
     },
+    corporateDriverOffer: {
+      count: jest.fn().mockResolvedValue(0),
+      upsert: jest.fn().mockResolvedValue({}),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     driver: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -46,6 +52,7 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
     vehicle: {
       findFirst: jest.fn(),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     $transaction: jest.fn((fn: any) => (Array.isArray(fn) ? Promise.all(fn) : fn(mockDb))),
   };
 
@@ -246,9 +253,19 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
   });
 
   describe('60-Second Atomic Offer Acceptance & Earnings Ledger', () => {
-    it('should assign driver, calculate driver earnings in integer paise, and clear Redis offer on acceptance', async () => {
+    it('should assign the eligible vehicle, calculate earnings, and clear Redis offer on acceptance', async () => {
       const routeId = 'route-103';
       const driverId = 'driver-winner';
+      const targetPickup1Time = new Date('2026-11-10T06:30:00+05:30');
+      const route = {
+        id: routeId,
+        status: 'DISPATCHING',
+        vehicleCategory: 'SUV',
+        maxCapacity: 6,
+        targetPickup1Time,
+        targetOfficeArrivalTime: new Date(targetPickup1Time.getTime() + 60 * 60_000),
+        estDurationSeconds: 3600,
+      };
 
       const offerPayload = {
         routeId,
@@ -259,29 +276,53 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
         direction: 'LOGIN',
         passengerCount: 4,
         totalDistanceMeters: 25000,
-        targetPickup1Time: new Date('2026-11-10T06:30:00+05:30'),
+        targetPickup1Time,
         farePaise: 80000, // ₹800 in paise
         offerExpiresAt: new Date(Date.now() + 50000),
       };
 
-      mockRedisClient.get.mockResolvedValue(JSON.stringify(offerPayload));
-
-      mockDb.driver.findUnique.mockResolvedValue({
+      mockRedisClient.get.mockImplementation((key: string) =>
+        Promise.resolve(key === `corporate:route:offer:${routeId}` ? JSON.stringify(offerPayload) : null),
+      );
+      mockDb.corporateRoute.findUnique.mockResolvedValue(route);
+      const driver = {
         id: driverId,
         fullName: 'Winner Driver',
         phone: '9876543299',
         userId: 'user-winner',
-      });
-
-      mockDb.vehicle.findFirst.mockResolvedValue({
-        id: 'veh-1',
-        registrationNumber: 'TS09AB1234',
-      });
+        verificationStatus: 'VERIFIED',
+        availabilityStatus: 'AVAILABLE',
+      };
+      mockDb.driver.findUnique.mockImplementation((args: any) =>
+        Promise.resolve(
+          args?.include?.vehicles
+            ? {
+                ...driver,
+                vehicles: [
+                  {
+                    id: 'veh-sedan',
+                    driverId,
+                    vehicleType: 'SEDAN',
+                    verificationStatus: 'VERIFIED',
+                    insuranceExpiry: new Date('2030-12-31T23:59:59.000Z'),
+                  },
+                  {
+                    id: 'veh-eligible-suv',
+                    driverId,
+                    vehicleType: 'SUV',
+                    verificationStatus: 'VERIFIED',
+                    insuranceExpiry: new Date('2030-12-31T23:59:59.000Z'),
+                  },
+                ],
+              }
+            : driver,
+        ),
+      );
 
       mockDb.corporateRoute.update.mockResolvedValue({
         id: routeId,
         driverId,
-        vehicleId: 'veh-1',
+        vehicleId: 'veh-eligible-suv',
         status: 'ASSIGNED',
         targetPickup1Time: offerPayload.targetPickup1Time,
       });
@@ -289,6 +330,15 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
       const updatedRoute = await dispatchService.acceptRouteOffer(routeId, driverId);
 
       expect(updatedRoute.status).toBe('ASSIGNED');
+      expect(mockDb.corporateRoute.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            driverId,
+            vehicleId: 'veh-eligible-suv',
+            status: 'ASSIGNED',
+          }),
+        }),
+      );
 
       // Verify CorporateDriverEarning created with integer paise
       expect(mockDb.corporateDriverEarning.create).toHaveBeenCalledWith({
@@ -312,6 +362,242 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
         'CORPORATE_ROUTE_CONFIRMED',
         expect.any(Object),
       );
+      expect(mockDb.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(mockDb.corporateDriverOffer.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { routeId, driverId, status: 'SENT' },
+          data: expect.objectContaining({ status: 'ACCEPTED' }),
+        }),
+      );
     });
+  });
+
+  it('does not publish an offer when its durable history cannot be written', async () => {
+    const route = {
+      id: 'route-history-db-down',
+      tenant: { name: 'Acme Corp' },
+      office: { name: 'HYD HQ', latitude: 17.444, longitude: 78.377 },
+      direction: 'LOGIN',
+      status: 'PLANNED',
+      vehicleCategory: 'SEDAN',
+      assignedPassengerCount: 2,
+      estDistanceMeters: 12000,
+      targetPickup1Time: new Date('2026-11-10T06:30:00+05:30'),
+      targetOfficeArrivalTime: new Date('2026-11-10T07:30:00+05:30'),
+      estDurationSeconds: 3600,
+      shiftDate: new Date('2026-11-10'),
+      shiftTime: '08:00',
+      stops: [{ stopSequence: 1, latitude: 17.48, longitude: 78.36 }],
+    };
+    mockDb.corporateRoute.findUnique.mockResolvedValue(route);
+    mockDb.corporateRoute.update.mockResolvedValue({ ...route, status: 'DISPATCHING' });
+    mockLocationsService.findNearbyDrivers.mockResolvedValue([{ driverId: 'driver-history-db-down', distanceKm: 2 }]);
+    mockDb.driver.findMany.mockResolvedValue([
+      withVerifiedVehicle({
+        id: 'driver-history-db-down',
+        fullName: 'Test Driver',
+        userId: 'user-history-db-down',
+        verificationStatus: 'VERIFIED',
+        availabilityStatus: 'AVAILABLE',
+      }),
+    ]);
+    mockDb.corporateDriverOffer.upsert.mockRejectedValueOnce(new Error('PostgreSQL unavailable'));
+
+    await expect(dispatchService.dispatchRoute(route.id)).rejects.toThrow('PostgreSQL unavailable');
+    expect(mockRedisClient.set).not.toHaveBeenCalledWith(
+      `corporate:route:offer:${route.id}`,
+      expect.any(String),
+      'EX',
+      expect.any(Number),
+    );
+    expect(mockDb.corporateDriverOffer.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a durable offer withdrawn after Redis publication fails and can retry the same route', async () => {
+    const route = {
+      id: 'route-redis-recovery',
+      tenantId: 'tenant-redis-recovery',
+      tenant: { name: 'Acme Corp' },
+      office: { name: 'HYD HQ', latitude: 17.444, longitude: 78.377 },
+      direction: 'LOGIN',
+      status: 'PLANNED',
+      vehicleCategory: 'SEDAN',
+      assignedPassengerCount: 2,
+      estDistanceMeters: 12000,
+      targetPickup1Time: new Date('2026-11-10T06:30:00+05:30'),
+      targetOfficeArrivalTime: new Date('2026-11-10T07:30:00+05:30'),
+      estDurationSeconds: 3600,
+      shiftDate: new Date('2026-11-10'),
+      shiftTime: '08:00',
+      stops: [{ stopSequence: 1, latitude: 17.48, longitude: 78.36 }],
+    };
+    mockDb.corporateRoute.findUnique.mockResolvedValue(route);
+    mockDb.corporateRoute.update.mockResolvedValue({ ...route, status: 'DISPATCHING' });
+    mockLocationsService.findNearbyDrivers.mockResolvedValue([{ driverId: 'driver-redis-recovery', distanceKm: 2 }]);
+    mockDb.driver.findMany.mockResolvedValue([
+      withVerifiedVehicle({
+        id: 'driver-redis-recovery',
+        fullName: 'Recovery Driver',
+        userId: 'user-redis-recovery',
+        verificationStatus: 'VERIFIED',
+        availabilityStatus: 'AVAILABLE',
+      }),
+    ]);
+    mockRedisClient.set.mockImplementation((key: string) =>
+      key === `corporate:route:offer:${route.id}`
+        ? Promise.reject(new Error('Redis unavailable'))
+        : Promise.resolve('OK'),
+    );
+
+    await expect(dispatchService.dispatchRoute(route.id)).rejects.toThrow('Redis unavailable');
+    expect(mockDb.corporateDriverOffer.upsert).toHaveBeenCalledTimes(1);
+    expect(mockDb.corporateDriverOffer.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { routeId: route.id, driverId: 'driver-redis-recovery', status: 'SENT' },
+        data: expect.objectContaining({ status: 'WITHDRAWN' }),
+      }),
+    );
+
+    mockRedisClient.set.mockResolvedValue('OK');
+    const retry = await dispatchService.dispatchRoute(route.id);
+    expect(retry).toMatchObject({ routeId: route.id, status: 'OFFERED' });
+  });
+
+  describe('Driver eligibility database failures', () => {
+    const route = {
+      id: 'route-eligibility',
+      vehicleCategory: 'SEDAN',
+      maxCapacity: 4,
+      targetPickup1Time: new Date('2026-11-10T06:30:00+05:30'),
+      targetOfficeArrivalTime: new Date('2026-11-10T07:30:00+05:30'),
+      estDurationSeconds: 3600,
+    };
+
+    it('does not treat failed duty-hour or overlap queries as an eligible driver', async () => {
+      mockDb.driver.findUnique.mockResolvedValue(
+        withVerifiedVehicle({
+          id: 'driver-db-check',
+          verificationStatus: 'VERIFIED',
+          availabilityStatus: 'AVAILABLE',
+        }),
+      );
+      mockDb.corporateRoute.findMany.mockRejectedValue(new Error('route lookup unavailable'));
+
+      await expect(
+        dispatchService.getEligibilityService().checkDriverEligibility('driver-db-check', route),
+      ).rejects.toThrow('route lookup unavailable');
+    });
+
+    it('does not batch-offer candidates when committed-route lookups fail', async () => {
+      mockDb.driver.findMany.mockResolvedValue([
+        withVerifiedVehicle({
+          id: 'driver-db-check',
+          verificationStatus: 'VERIFIED',
+          availabilityStatus: 'AVAILABLE',
+        }),
+      ]);
+      mockDb.corporateRoute.findMany.mockRejectedValue(new Error('route lookup unavailable'));
+
+      await expect(
+        dispatchService.getEligibilityService().batchFilterEligibleDrivers(['driver-db-check'], route),
+      ).rejects.toThrow('route lookup unavailable');
+    });
+  });
+
+  it('serializes overlapping accepts for the same driver and rechecks the second route after the lock', async () => {
+    const driverId = 'driver-overlap-race';
+    const start = new Date(Date.now() + 4 * 60 * 60_000);
+    const routes = new Map([
+      ['route-overlap-a', {
+        id: 'route-overlap-a',
+        status: 'DISPATCHING',
+        driverId: null,
+        vehicleCategory: 'SEDAN',
+        maxCapacity: 4,
+        targetPickup1Time: start,
+        targetOfficeArrivalTime: new Date(start.getTime() + 60 * 60_000),
+        estDurationSeconds: 3600,
+      }],
+      ['route-overlap-b', {
+        id: 'route-overlap-b',
+        status: 'DISPATCHING',
+        driverId: null,
+        vehicleCategory: 'SEDAN',
+        maxCapacity: 4,
+        targetPickup1Time: start,
+        targetOfficeArrivalTime: new Date(start.getTime() + 60 * 60_000),
+        estDurationSeconds: 3600,
+      }],
+    ]);
+    const offerFor = (routeId: string) => JSON.stringify({
+      routeId,
+      driverId,
+      farePaise: 80000,
+      offerExpiresAt: new Date(Date.now() + 50000),
+    });
+
+    mockRedisClient.get.mockImplementation((key: string) => {
+      if (key === 'corporate:route:offer:route-overlap-a') return Promise.resolve(offerFor('route-overlap-a'));
+      if (key === 'corporate:route:offer:route-overlap-b') return Promise.resolve(offerFor('route-overlap-b'));
+      return Promise.resolve(null);
+    });
+    mockDb.corporateRoute.findUnique.mockImplementation(({ where }: any) => Promise.resolve(routes.get(where.id) ?? null));
+    mockDb.corporateRoute.findMany.mockImplementation(({ where }: any) => Promise.resolve(
+      [...routes.values()].filter((route: any) =>
+        where.driverId.in.includes(route.driverId) &&
+        where.status.in.includes(route.status) &&
+        route.id !== where.id?.not,
+      ),
+    ));
+    mockDb.corporateRoute.update.mockImplementation(({ where, data }: any) => {
+      const route: any = routes.get(where.id);
+      if (!route || route.status !== where.status) {
+        const error: any = new Error('Route is no longer open');
+        error.code = 'P2025';
+        throw error;
+      }
+      Object.assign(route, data);
+      return Promise.resolve(route);
+    });
+    mockDb.driver.findUnique.mockResolvedValue(
+      withVerifiedVehicle({
+        id: driverId,
+        fullName: 'Overlap Driver',
+        userId: 'user-overlap-driver',
+        verificationStatus: 'VERIFIED',
+        availabilityStatus: 'AVAILABLE',
+      }),
+    );
+
+    let tail = Promise.resolve();
+    const releaseLocks: Array<() => void> = [];
+    mockDb.$queryRaw.mockImplementation(async (query: TemplateStringsArray) => {
+      if (query.join('').includes('"drivers"')) {
+        const previous = tail;
+        let release!: () => void;
+        tail = new Promise<void>((resolve) => { release = resolve; });
+        await previous;
+        releaseLocks.push(release);
+      }
+      return [];
+    });
+    mockDb.$transaction.mockImplementation(async (callback: any) => {
+      try {
+        return await callback(mockDb);
+      } finally {
+        releaseLocks.shift()?.();
+      }
+    });
+
+    const results = await Promise.allSettled([
+      dispatchService.acceptRouteOffer('route-overlap-a', driverId),
+      dispatchService.acceptRouteOffer('route-overlap-b', driverId),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((result) => result.status === 'rejected') as PromiseRejectedResult;
+    expect(rejected.reason).toBeInstanceOf(ConflictException);
+    expect([...routes.values()].filter((route: any) => route.status === 'ASSIGNED')).toHaveLength(1);
+    expect(mockDb.$queryRaw).toHaveBeenCalledTimes(4);
   });
 });

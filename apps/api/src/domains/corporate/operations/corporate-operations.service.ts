@@ -617,10 +617,6 @@ export class CorporateOperationsService {
       throw new ConflictException(`Driver is already assigned to route RT-${route.id.slice(0, 8).toUpperCase()}`);
     }
 
-    // 1. Strict Eligibility Validation (PRD ALLOC-01/06, ADM-07, ADH-02-03)
-    const { driver, matchedVehicleId } = await this.dispatch.assertDriverCanTakeRoute(route, driverId);
-    const vehicle = driver.vehicles?.find((v: any) => v.id === matchedVehicleId) || driver.vehicles?.[0] || null;
-
     // 2. Handle Reassignment if previous driver was assigned
     const previousDriverId: string | null = route.driverId ?? null;
     const isReassignment = Boolean(previousDriverId && previousDriverId !== driverId);
@@ -637,14 +633,6 @@ export class CorporateOperationsService {
       }
       if (earnings.length > 0) {
         referenceFarePaise = Number(earnings[0].routeFarePaise);
-        await db.corporateDriverEarning.updateMany({
-          where: { id: { in: earnings.map((e: any) => e.id) }, payoutStatus: 'UNPAID', payoutBatchId: null },
-          data: {
-            payoutStatus: 'VOIDED',
-            voidedAt: new Date(),
-            voidReason: `REASSIGNED: ${reason}`.slice(0, 500),
-          },
-        });
       }
     }
 
@@ -657,12 +645,49 @@ export class CorporateOperationsService {
     const assignmentId = randomUUID();
 
     // 4. Update route, record driver earning, and write assignment event in a transaction
+    let matchedVehicleId: string | undefined;
     const updatedRoute = await db.$transaction(async (tx: any) => {
+      const eligibility = await this.dispatch.assertDriverCanTakeRoute(route, driverId, tx);
+      matchedVehicleId = eligibility.matchedVehicleId;
+      if (!matchedVehicleId) {
+        throw new ConflictException(`Driver ${driverId} has no eligible verified vehicle for route ${routeId}`);
+      }
+
+      if (isReassignment && previousDriverId) {
+        const earnings: any[] = await tx.corporateDriverEarning.findMany({
+          where: { routeId, driverId: previousDriverId, payoutStatus: { not: 'VOIDED' } },
+        });
+        if (earnings.some((earning) => earning.payoutStatus !== 'UNPAID' || earning.payoutBatchId)) {
+          throw new ConflictException(
+            `Route ${routeId} earning of driver ${previousDriverId} is already in a payout batch; resolve it in billing first`,
+          );
+        }
+        if (earnings.length > 0) {
+          const voided = await tx.corporateDriverEarning.updateMany({
+            where: {
+              id: { in: earnings.map((earning) => earning.id) },
+              payoutStatus: 'UNPAID',
+              payoutBatchId: null,
+            },
+            data: {
+              payoutStatus: 'VOIDED',
+              voidedAt: new Date(),
+              voidReason: `REASSIGNED: ${reason}`.slice(0, 500),
+            },
+          });
+          if (voided.count !== earnings.length) {
+            throw new ConflictException(
+              `Route ${routeId} earning of driver ${previousDriverId} entered a payout batch concurrently; resolve it in billing first`,
+            );
+          }
+        }
+      }
+
       const updated = await tx.corporateRoute.update({
-        where: { id: routeId },
+        where: { id: routeId, status: route.status, driverId: route.driverId ?? null },
         data: {
           driverId,
-          vehicleId: vehicle ? vehicle.id : null,
+          vehicleId: matchedVehicleId,
           status: 'ASSIGNED',
           dispatchStatus: 'DRIVER_ASSIGNED',
           dispatchFailureReason: null,
@@ -731,7 +756,7 @@ export class CorporateOperationsService {
         reason,
         previousDriverId,
         driverId,
-        vehicleId: vehicle ? vehicle.id : null,
+        vehicleId: matchedVehicleId,
         mode: 'MANUAL_OPS_ASSIGNMENT',
       },
     });

@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import type { ReactNode } from 'react';
 
-export default function RostersLayout(): never {
-  redirect('/dashboard');
+export default function RostersLayout({ children }: Readonly<{ children: ReactNode }>) {
+  return children;
 }

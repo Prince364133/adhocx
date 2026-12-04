@@ -226,14 +226,21 @@ export class FakeDb {
     def('corporateOffice', { uniques: [['tenantId', 'code']] });
     def('corporateEmployee', {
       uniques: [['tenantId', 'employeeCode']],
-      relations: { office: (r: any, db: any) => db.table('corporateOffice').rows.get(r.officeId) },
-      relationTables: { office: 'corporateOffice' },
+      relations: {
+        office: (r: any, db: any) => db.table('corporateOffice').rows.get(r.officeId),
+        locations: (r: any, db: any) =>
+          [...db.table('corporateEmployeeLocation').rows.values()].filter((location: any) => location.employeeId === r.id),
+      },
+      relationTables: { office: 'corporateOffice', locations: 'corporateEmployeeLocation' },
     } as any);
     def('corporateEmployeeLocation');
     def('corporateDepartment', { uniques: [['tenantId', 'code']] });
     def('corporateCostCenter', { uniques: [['tenantId', 'code']] });
     def('corporateTenantPolicy', { uniques: [['tenantId', 'version']] });
-    def('corporateShiftTemplate', { uniques: [['tenantId', 'name']] });
+    def('corporateShiftTemplate', {
+      uniques: [['tenantId', 'name']],
+      defaults: () => ({ isActive: true, demandGeneratedThrough: null }),
+    });
     def('corporateHoliday');
     def('corporateRoster', { defaults: () => ({ version: 1 }) });
     def('corporateRosterEntry', { uniques: [['rosterId', 'idempotencyHash']] });

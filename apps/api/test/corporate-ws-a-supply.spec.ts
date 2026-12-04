@@ -9,6 +9,7 @@ import { AuditService } from '../src/modules/audit/audit.service';
 import { LocationsService } from '../src/modules/locations/locations.service';
 import { TripEventRecorder } from '../src/domains/corporate/tracking/trip-event-recorder.service';
 import { attachSortedSets } from './helpers/fake-sorted-sets';
+import { withVerifiedVehicle } from './helpers/corporate-driver-fixtures';
 
 describe('Corporate ETS Workstream A (WS-A): Supply Eligibility, Persisted Offers & Reconnect', () => {
   let dispatchService: CorporateDispatchService;
@@ -430,8 +431,24 @@ describe('Corporate ETS Workstream A (WS-A): Supply Eligibility, Persisted Offer
         return Promise.resolve(null);
       });
 
-      mockDb.driver.findUnique.mockResolvedValue({ id: driverId, userId: 'user-acc-1' });
-      mockDb.vehicle.findFirst.mockResolvedValue({ id: 'veh-acc-1' });
+      mockDb.corporateRoute.findUnique.mockResolvedValue({
+        id: routeId,
+        status: 'DISPATCHING',
+        vehicleCategory: 'SEDAN',
+        maxCapacity: 4,
+        targetPickup1Time: new Date(Date.now() + 3600_000),
+        targetOfficeArrivalTime: new Date(Date.now() + 5400_000),
+        estDurationSeconds: 1800,
+      });
+      mockDb.driver.findUnique.mockResolvedValue(
+        withVerifiedVehicle({
+          id: driverId,
+          userId: 'user-acc-1',
+          verificationStatus: 'VERIFIED',
+          availabilityStatus: 'AVAILABLE',
+          vehicleType: 'SEDAN',
+        }),
+      );
       mockDb.corporateRoute.update.mockResolvedValue({
         id: routeId,
         status: 'ASSIGNED',
@@ -626,6 +643,16 @@ describe('Corporate ETS Workstream A (WS-A): Supply Eligibility, Persisted Offer
       mockDb.$transaction.mockImplementation(async (callback: any) => {
         const tx = {
           corporateRoute: {
+            findUnique: jest.fn().mockResolvedValue({
+              id: routeId,
+              status: 'DISPATCHING',
+              vehicleCategory: 'SEDAN',
+              maxCapacity: 4,
+              targetPickup1Time: new Date(Date.now() + 3600_000),
+              targetOfficeArrivalTime: new Date(Date.now() + 5400_000),
+              estDurationSeconds: 1800,
+            }),
+            findMany: jest.fn().mockResolvedValue([]),
             update: jest.fn().mockImplementation(({ where, data }: any) => {
               if (where.status === 'DISPATCHING' && !assignmentCommitted) {
                 assignmentCommitted = true;
@@ -644,6 +671,18 @@ describe('Corporate ETS Workstream A (WS-A): Supply Eligibility, Persisted Offer
           corporateDriverEarning: {
             create: jest.fn().mockResolvedValue({ id: 'earn-1' }),
           },
+          driver: {
+            findUnique: jest.fn().mockResolvedValue(
+              withVerifiedVehicle({
+                id: 'drv-race-1',
+                userId: 'user-any',
+                verificationStatus: 'VERIFIED',
+                availabilityStatus: 'AVAILABLE',
+                vehicleType: 'SEDAN',
+              }),
+            ),
+          },
+          $queryRaw: jest.fn().mockResolvedValue([]),
         };
         return callback(tx);
       });

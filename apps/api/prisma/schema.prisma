@@ -2417,6 +2417,7 @@ model CorporateShiftTemplate {
   /// Logout falls on the next IST calendar day (e.g. login 20:00, logout 02:00).
   isOvernight Boolean  @default(false) @map("is_overnight")
   isActive    Boolean  @default(true) @map("is_active")
+  demandGeneratedThrough DateTime? @map("demand_generated_through") @db.Date
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
 

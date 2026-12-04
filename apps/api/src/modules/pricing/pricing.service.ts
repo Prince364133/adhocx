@@ -30,7 +30,7 @@ export function calculateTierMaxSeats(_vehicleType: string, seatingCapacity: str
   if (splitCapacity) return Number(splitCapacity[1]) + Number(splitCapacity[2]);
   const numericCapacity = capacity.match(/\d+/);
   if (numericCapacity && Number(numericCapacity[0]) > 0) return Number(numericCapacity[0]);
-  return 4;
+  return _vehicleType.trim().toUpperCase() === 'SEDAN' ? 3 : 4;
 }
 
 export interface PlatformPolicyConfigDto {

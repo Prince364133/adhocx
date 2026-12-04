@@ -98,7 +98,7 @@ Backend references: [Corporate roster controller](../api/reference/endpoints/cor
 | `GET /corporate/rosters` | Query `tenantId`, optional `rosterDate`, `officeId`. | Lists tenant rosters. |
 | `GET /corporate/rosters/:rosterId` | Roster path ID. | Reads a roster and its requests. |
 | `GET /corporate/rosters/:rosterId/requests` | Optional query `status`. | Lists roster requests. |
-| `POST /corporate/rosters/:rosterId/approve` | JSON `{}`. | Calls the distinct roster approval API. The current `/rosters/approve` page does not call this helper for its visible publish action. |
+| `POST /corporate/rosters/:rosterId/approve` | JSON `{}`. | The `/rosters/approve` page calls this for selected DRAFT rosters before invoking publish; already-APPROVED rosters skip this transition. |
 | `POST /corporate/rosters/:rosterId/publish` | JSON `{}`. | Calls the roster publishing API used by the current review page. |
 | `GET /corporate/scheduling/shift-templates` | Query `tenantId`, optional `officeId`. | Lists shift templates. |
 | `POST /corporate/scheduling/shift-templates` | JSON `{ tenantId, officeId, name, loginTime, logoutTime, weekdays }`. | Creates a shift template. The page requires an office, name, times, and at least one weekday. |

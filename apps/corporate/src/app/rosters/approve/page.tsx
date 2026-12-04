@@ -19,10 +19,12 @@ export default function RosterApprovalPublishingPage() {
   const [activeTab, setActiveTab] = useState<'pending' | 'published' | 'history'>('pending');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isPublishing, setIsPublishing] = useState(false);
   const [reviewedRoster, setReviewedRoster] = useState<Awaited<ReturnType<typeof rosterApi.get>> | null>(null);
   const [reviewingRosterId, setReviewingRosterId] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [publishFeedback, setPublishFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const loadRosters = useCallback(() => {
     if (!activeTenantId) {
@@ -74,26 +76,66 @@ export default function RosterApprovalPublishingPage() {
   };
 
   const handlePublish = async () => {
-    if (selectedIds.length === 0) return;
+    const selectedRosters = rosters.filter((roster) => selectedIds.includes(roster.id) && roster.status !== 'PUBLISHED');
+    if (selectedRosters.length === 0 || isPublishing) return;
+
+    setIsPublishing(true);
+    setPublishFeedback(null);
     try {
-      await Promise.all(selectedIds.map((id) => rosterApi.publish(id)));
-      alert(`Published ${selectedIds.length} approved roster version(s) to Route Solver!`);
+      const results = await Promise.all(selectedRosters.map(async (roster) => {
+        try {
+          if (roster.status === 'DRAFT') {
+            await rosterApi.approve(roster.id);
+          }
+          await rosterApi.publish(roster.id);
+          return { rosterId: roster.id, error: null };
+        } catch (error) {
+          return {
+            rosterId: roster.id,
+            error: error instanceof Error ? error.message : 'Unknown publish error',
+          };
+        }
+      }));
+      const publishedCount = results.filter((result) => result.error === null).length;
+      const failures = results.filter((result) => result.error !== null);
+      if (failures.length > 0) {
+        const firstFailure = failures[0];
+        setPublishFeedback({
+          type: 'error',
+          message: `${publishedCount} roster(s) published; ${failures.length} failed. Roster ${firstFailure.rosterId.slice(0, 8)}: ${firstFailure.error}`,
+        });
+      } else {
+        setPublishFeedback({
+          type: 'success',
+          message: `Published ${publishedCount} roster(s). The background planner will create routes in each shift's planning window; eligible drivers will receive offers to accept.`,
+        });
+      }
       setSelectedIds([]);
       loadRosters();
-    } catch (err) {
-      console.warn('Publishing error:', err);
-      alert('Failed to publish selected rosters.');
+    } finally {
+      setIsPublishing(false);
     }
   };
 
   const pendingRosters = rosters.filter((r) => r.status !== 'PUBLISHED');
   const publishedRosters = rosters.filter((r) => r.status === 'PUBLISHED');
   const displayRosters = activeTab === 'published' ? publishedRosters : pendingRosters;
+  const selectableRosters = displayRosters.filter((roster) => roster.status !== 'PUBLISHED');
+  const selectedCount = selectableRosters.filter((roster) => selectedIds.includes(roster.id)).length;
   const { visibleItems: visibleRosters, hasMore, sentinelRef } = useLazySlice(displayRosters, activeTab, 20);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {loadError && <div role="alert" className="surface-card" style={{ padding: 16, color: '#B91C1C' }}>{loadError}</div>}
+      {publishFeedback && (
+        <div
+          role={publishFeedback.type === 'error' ? 'alert' : 'status'}
+          className="surface-card"
+          style={{ padding: 16, color: publishFeedback.type === 'error' ? '#B91C1C' : '#166534' }}
+        >
+          {publishFeedback.message}
+        </div>
+      )}
       {/* Title & Publish Action Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
         <div>
@@ -106,25 +148,25 @@ export default function RosterApprovalPublishingPage() {
         </div>
 
         <button
-          onClick={handlePublish}
-          disabled={selectedIds.length === 0}
+          onClick={() => void handlePublish()}
+          disabled={selectedCount === 0 || isPublishing}
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            backgroundColor: selectedIds.length > 0 ? 'var(--brand-action)' : '#94A3B8',
+            backgroundColor: selectedCount > 0 ? 'var(--brand-action)' : '#94A3B8',
             color: '#FFFFFF',
             border: 'none',
             borderRadius: 'var(--radius-md)',
             padding: '9px 18px',
             fontSize: '13px',
             fontWeight: 700,
-            cursor: selectedIds.length > 0 ? 'pointer' : 'not-allowed',
-            boxShadow: selectedIds.length > 0 ? '0 2px 4px rgba(var(--brand-primary-rgb), 0.25)' : 'none',
+            cursor: selectedCount > 0 && !isPublishing ? 'pointer' : 'not-allowed',
+            boxShadow: selectedCount > 0 && !isPublishing ? '0 2px 4px rgba(var(--brand-primary-rgb), 0.25)' : 'none',
           }}
         >
           <Send size={15} />
-          <span>Publish Selected ({selectedIds.length})</span>
+          <span>{isPublishing ? 'Publishing…' : `Approve & Publish Selected (${selectedCount})`}</span>
         </button>
       </div>
 
@@ -132,7 +174,10 @@ export default function RosterApprovalPublishingPage() {
       <div className="surface-card" style={{ padding: '20px', backgroundColor: 'var(--bg-surface)' }}>
         <div style={{ display: 'flex', borderBottom: '1px solid var(--border-subtle)', marginBottom: '18px' }}>
           <button
-            onClick={() => setActiveTab('pending')}
+            onClick={() => {
+              setActiveTab('pending');
+              setSelectedIds([]);
+            }}
             style={{
               padding: '8px 16px',
               fontSize: '13px',
@@ -147,7 +192,10 @@ export default function RosterApprovalPublishingPage() {
             Pending Approval ({pendingRosters.length})
           </button>
           <button
-            onClick={() => setActiveTab('published')}
+            onClick={() => {
+              setActiveTab('published');
+              setSelectedIds([]);
+            }}
             style={{
               padding: '8px 16px',
               fontSize: '13px',
@@ -179,10 +227,9 @@ export default function RosterApprovalPublishingPage() {
                     <th style={{ width: 36 }}>
                       <input
                         type="checkbox"
-                        checked={displayRosters.length > 0 && selectedIds.length === displayRosters.length}
-                        onChange={(e) =>
-                          setSelectedIds(e.target.checked ? displayRosters.map((v) => v.id) : [])
-                        }
+                        checked={selectableRosters.length > 0 && selectableRosters.every((roster) => selectedIds.includes(roster.id))}
+                        disabled={selectableRosters.length === 0 || isPublishing}
+                        onChange={(e) => setSelectedIds(e.target.checked ? selectableRosters.map((roster) => roster.id) : [])}
                       />
                     </th>
                     <th>Roster Identifier</th>
@@ -201,6 +248,7 @@ export default function RosterApprovalPublishingPage() {
                           <input
                             type="checkbox"
                             checked={isSelected}
+                            disabled={isPublished || isPublishing}
                             onChange={() => toggleSelect(v.id)}
                           />
                         </td>
