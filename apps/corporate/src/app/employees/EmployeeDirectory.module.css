@@ -224,9 +224,13 @@
 @keyframes skeletonPulse { to { background-position: -200% 0; } }
 
 .tableWrap { width: 100%; overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.table { width: 100%; border-collapse: collapse; text-align: left; }
+.table th { white-space: nowrap; text-align: center; }
+.table th:first-child { text-align: left; }
+.table td { overflow-wrap: anywhere; }
 .table thead { background: var(--bg-surface-muted); }
 .table th { height: 39px; color: var(--text-muted); font-size: 10px; font-weight: 600; letter-spacing: .025em; }
+.table th, .table td { padding: 8px 10px; }
 .table th:first-child, .table td:first-child { padding-left: 18px; }
 .table th:last-child, .table td:last-child { padding-right: 14px; }
 .table td { height: 66px; border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 11px; }
@@ -255,6 +259,10 @@
 }
 
 .avatarLarge { width: 58px; height: 58px; flex-basis: 58px; font-size: 16px; }
+.avatarSelect { position: relative; display: inline-flex; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; line-height: 0; }
+.avatarSelect:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.avatarSelectActive .avatar { border-color: var(--brand-primary); box-shadow: 0 0 0 2px var(--brand-primary); }
+.avatarCheck { position: absolute; right: -2px; bottom: -2px; display: grid; width: 15px; height: 15px; place-items: center; border-radius: 50%; color: #fff; background: var(--brand-primary); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
 .employeeIdentity { display: flex; flex-direction: column; gap: 3px; }
 .employeeIdentity strong { color: var(--text-primary); font-size: 11px; font-weight: 600; }
 .employeeIdentity span { color: var(--text-muted); font-size: 10px; }
@@ -263,6 +271,8 @@
 .officeCell svg { color: var(--text-muted); }
 .phoneLink { color: var(--text-secondary); text-decoration: none; }
 .phoneLink:hover { color: var(--brand-primary); text-decoration: underline; }
+.addressCell { white-space: normal; line-height: 1.45; }
+.cellCenter { text-align: center; }
 
 .status {
   display: inline-flex;
@@ -435,7 +445,6 @@
   .toolbar { flex-wrap: wrap; }
   .searchBox { flex-basis: 100%; }
   .filterSelect { flex: 1 1 130px; }
-  .table { min-width: 1040px; }
 }
 
 @media (max-width: 760px) {

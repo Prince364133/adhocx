@@ -277,6 +277,7 @@
 .statusResolved { color: var(--color-success-text); background: var(--color-success-bg); border-color: var(--color-success-border); }
 
 .viewButton {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -342,6 +343,9 @@
 .detailField > span { color: var(--text-muted); font-size: 10px; font-weight: 600; }
 .detailField strong { display: inline-flex; align-items: center; gap: 5px; color: var(--text-primary); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
 .detailField p { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.55; }
+.infoCardGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.infoCard { background: #f7f5ff; border: 1px solid #ece7fb; border-radius: 10px; padding: 12px 14px; }
+.infoCardTitle { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--brand-primary); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 
 .tripDetail { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 11px; background: var(--bg-surface-muted); }
 .tripIcon { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: 8px; color: var(--brand-primary); background: var(--brand-blue-100); }

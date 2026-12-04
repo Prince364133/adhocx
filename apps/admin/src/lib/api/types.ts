@@ -1339,7 +1339,7 @@ export interface CorporateSupportTicket {
   id: string;
   ticketNumber: string;
   tenantId: string;
-  employeeId: string;
+  employeeId: string | null;
   routeId: string | null;
   stopId: string | null;
   category: string;
@@ -1354,6 +1354,10 @@ export interface CorporateSupportTicket {
   resolvedAt: string | null;
   resolvedByUserId: string | null;
   raisedByUserId?: string | null;
+  corporateMessagesReadAt?: string | null;
+  adminMessagesReadAt?: string | null;
+  unreadForCorporate?: boolean;
+  unreadForAdmin?: boolean;
   assignedTeam?: string | null;
   createdAt: string;
   updatedAt: string;

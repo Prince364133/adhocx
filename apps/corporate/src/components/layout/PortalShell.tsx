@@ -31,8 +31,10 @@ import {
 import { SessionProvider, useSession } from '../../lib/auth/SessionContext';
 import { CorporatePermission } from '../../lib/auth/permissions';
 import { notificationsApi } from '../../lib/api/corporate';
+import { resolveNotificationDestination } from '../../lib/notificationLinks';
 import type { InAppNotificationItem } from '../../lib/api/types';
 import { ThemeToggle } from '../common/ThemeToggle';
+import RoutePlanningSettingsPage from '../../app/settings/routing/page';
 
 const CorporateFaqDropdown = dynamic(
   () => import('./CorporateFaqDropdown').then((mod) => mod.CorporateFaqDropdown),
@@ -51,10 +53,8 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Overview', icon: <LayoutDashboard size={18} /> },
   { href: '/routes', label: 'Routes', icon: <Route size={18} /> },
-  { href: '/settings/routing', label: 'Route Planning', icon: <Route size={18} />, permission: 'policy:read' },
   { href: '/employees', label: 'Employees', icon: <Users size={18} /> },
   { href: '/cancellations', label: 'Cancellations & No-Show', icon: <CalendarX size={18} /> },
-  { href: '/no-show-reactivation', label: 'No-Show Reactivation', icon: <ShieldAlert size={18} /> },
   { href: '/manager/schedule-management', label: 'Schedule Managements', icon: <CalendarClock size={18} /> },
   { href: '/manager/updates-approvals', label: 'Updates & Approvals', icon: <ClipboardCheck size={18} /> },
   {
@@ -105,6 +105,7 @@ function Sidebar() {
   const pathname = usePathname() ?? '';
   const { corporateRole, can } = useSession();
   const [billingOpen, setBillingOpen] = useState(() => pathname.startsWith('/billing'));
+  const headerBlockHeight = corporateRole === 'TRANSPORT' ? 60 : 96;
 
   const filteredNavItems = NAV_ITEMS.filter((item) => {
     if (item.permission && !can(item.permission)) {
@@ -125,9 +126,9 @@ function Sidebar() {
         backgroundColor: 'var(--sidebar-bg)',
         borderRight: '1px solid var(--sidebar-border)',
         flexShrink: 0,
-        height: 'calc(100vh - 60px)',
+        height: `calc(100vh - ${headerBlockHeight}px)`,
         position: 'sticky',
-        top: 60,
+        top: headerBlockHeight,
         overflowY: 'auto',
         padding: '16px 12px',
         display: 'flex',
@@ -290,6 +291,7 @@ function Sidebar() {
 }
 
 function TopBar() {
+  const router = useRouter();
   const { user, tenant, tenantError, logout, status, corporateRole } = useSession();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -438,8 +440,13 @@ function TopBar() {
     };
   }, [showSettingsMenu]);
 
-  async function handleMarkNotificationRead(notification: InAppNotificationItem) {
-    if (notification.isRead) return;
+  async function handleNotificationClick(notification: InAppNotificationItem) {
+    const destination = resolveNotificationDestination(notification);
+    setShowNotifications(false);
+    if (notification.isRead) {
+      if (destination) router.push(destination);
+      return;
+    }
     setNotificationError(null);
     try {
       await notificationsApi.markRead(notification.id);
@@ -447,6 +454,7 @@ function TopBar() {
         current.map((item) => item.id === notification.id ? { ...item, isRead: true } : item),
       );
       setUnreadCount((current) => Math.max(0, current - 1));
+      if (destination) router.push(destination);
     } catch (error) {
       setNotificationError(
         error instanceof Error ? error.message : 'Unable to mark this notification as read.',
@@ -483,6 +491,7 @@ function TopBar() {
     '';
 
   return (
+    <div style={{ position: 'sticky', top: 0, zIndex: 50 }}>
     <header
       style={{
         height: 60,
@@ -492,9 +501,6 @@ function TopBar() {
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '0 24px',
-        position: 'sticky',
-        top: 0,
-        zIndex: 50,
         gap: 16,
         transition: 'background-color 0.2s ease, border-color 0.2s ease',
       }}
@@ -511,102 +517,6 @@ function TopBar() {
 
       {/* Right: Actions, Alerts, ThemeToggle, User Profile */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        {/* Settings Menu */}
-        {corporateRole !== 'TRANSPORT' && (
-        <div style={{ position: 'relative' }} ref={settingsMenuRef}>
-          <button
-            type="button"
-            aria-label="Settings"
-            aria-haspopup="dialog"
-            aria-expanded={showSettingsMenu}
-            onClick={() => setShowSettingsMenu((isOpen) => !isOpen)}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: '50%',
-              padding: 0,
-              cursor: 'pointer',
-              backgroundColor: showSettingsMenu ? 'var(--brand-primary-subtle)' : 'var(--bg-surface-muted)',
-              border: `1px solid ${showSettingsMenu ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
-              boxShadow: showSettingsMenu ? '0 0 0 3px var(--focus-ring)' : 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Settings size={16} color={showSettingsMenu ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
-          </button>
-
-          {showSettingsMenu && (
-            <section
-              role="dialog"
-              aria-label="Settings"
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                right: 0,
-                width: 280,
-                maxHeight: 'min(400px, calc(100vh - 84px))',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-lg)',
-                boxShadow: 'var(--shadow-elevated)',
-                zIndex: 100,
-              }}
-            >
-              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
-                <h3 style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
-                  Root Configurations
-                </h3>
-              </div>
-              <div style={{ padding: '8px 0', overflowY: 'auto' }}>
-                <Link
-                  href="/settings/routing"
-                  onClick={() => setShowSettingsMenu(false)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 16px',
-                    textDecoration: 'none',
-                    fontSize: 13,
-                    color: 'var(--text-secondary)',
-                    transition: 'background-color 0.15s ease',
-                  }}
-                  onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-surface-hover)'}
-                  onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <Settings size={16} style={{ color: 'var(--text-muted)' }} />
-                  <span>Route Planning</span>
-                </Link>
-                <Link
-                  href="/company-profile"
-                  onClick={() => setShowSettingsMenu(false)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 16px',
-                    textDecoration: 'none',
-                    fontSize: 13,
-                    color: 'var(--text-secondary)',
-                    transition: 'background-color 0.15s ease',
-                  }}
-                  onMouseOver={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-surface-hover)'}
-                  onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                >
-                  <Building2 size={16} style={{ color: 'var(--text-muted)' }} />
-                  <span>Company Profile</span>
-                </Link>
-              </div>
-            </section>
-          )}
-        </div>
-        )}
-
         {/* Notification Bell with Badge */}
         <div style={{ position: 'relative' }} ref={notificationDropdownRef}>
           <button
@@ -808,7 +718,7 @@ function TopBar() {
                       type="button"
                       key={notification.id}
                       aria-label={`${notification.isRead ? 'Read' : 'Unread'} notification: ${notification.title}`}
-                      onClick={() => void handleMarkNotificationRead(notification)}
+                      onClick={() => void handleNotificationClick(notification)}
                       style={{
                         display: 'flex',
                         width: '100%',
@@ -821,7 +731,7 @@ function TopBar() {
                         backgroundColor: notification.isRead ? 'transparent' : 'rgba(var(--brand-primary-rgb), 0.06)',
                         font: 'inherit',
                         textAlign: 'left',
-                        cursor: notification.isRead ? 'default' : 'pointer',
+                        cursor: 'pointer',
                       }}
                     >
                       <span
@@ -1054,9 +964,112 @@ function TopBar() {
               </button>
             </div>
           )}
+
+          {/* Settings Gear — positioned in the row below the header, under the profile avatar */}
+          {corporateRole !== 'TRANSPORT' && (
+            <div
+              style={{ position: 'absolute', top: 'calc(100% + 16px)', right: 0, zIndex: 60 }}
+              ref={settingsMenuRef}
+            >
+              <button
+                type="button"
+                aria-label="Settings"
+                aria-haspopup="dialog"
+                aria-expanded={showSettingsMenu}
+                onClick={() => setShowSettingsMenu((isOpen) => !isOpen)}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: '50%',
+                  padding: 0,
+                  cursor: 'pointer',
+                  backgroundColor: showSettingsMenu ? 'var(--brand-primary-subtle)' : 'var(--bg-surface-muted)',
+                  border: `1px solid ${showSettingsMenu ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
+                  boxShadow: showSettingsMenu ? '0 0 0 3px var(--focus-ring)' : 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Settings size={15} color={showSettingsMenu ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
+              </button>
+
+              {showSettingsMenu && (
+                <div
+                  role="dialog"
+                  aria-label="Route planning"
+                  style={{
+                    position: 'fixed',
+                    top: 0,
+                    right: 0,
+                    height: '100vh',
+                    width: '50%',
+                    minWidth: 420,
+                    maxWidth: '100vw',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderLeft: '1px solid var(--border-subtle)',
+                    boxShadow: 'var(--shadow-elevated)',
+                    zIndex: 200,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '14px 24px',
+                      borderBottom: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-surface)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Route Planning
+                    </h2>
+                    <button
+                      type="button"
+                      aria-label="Close route planning"
+                      onClick={() => setShowSettingsMenu(false)}
+                      style={{
+                        display: 'grid',
+                        width: 30,
+                        height: 30,
+                        placeItems: 'center',
+                        border: 0,
+                        borderRadius: 6,
+                        color: 'var(--text-muted)',
+                        backgroundColor: 'transparent',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <X size={17} />
+                    </button>
+                  </div>
+                  <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px' }}>
+                    <RoutePlanningSettingsPage />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </header>
+
+    {/* Settings row below the header — hosts the gear icon under the profile avatar */}
+    {corporateRole !== 'TRANSPORT' && (
+      <div
+        aria-hidden="true"
+        style={{
+          height: 36,
+          backgroundColor: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border-subtle)',
+        }}
+      />
+    )}
+    </div>
   );
 }
 

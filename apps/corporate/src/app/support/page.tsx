@@ -3,19 +3,32 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import {
+  Activity,
   AlertCircle,
+  CarFront,
+  CheckCircle2,
+  Clock,
   Eye,
+  Flag,
   LifeBuoy,
+  MessageSquare,
   Paperclip,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Send,
+  Ticket,
+  Timer,
+  UserCheck,
+  UserRound,
+  Users,
   X,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
-import { employeeApi, supportApi } from '../../lib/api/corporate';
-import type { Employee, SupportTicket } from '../../lib/api/types';
+import { supportApi } from '../../lib/api/corporate';
+import type { CorporateTicketMessage, SupportTicket } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
 import styles from './SupportTicketModal.module.css';
@@ -80,6 +93,129 @@ function formatDate(value?: string | null) {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+function userLabel(user?: { fullName?: string | null; email?: string | null; role?: string } | null) {
+  if (!user) return '—';
+  return [user.fullName, user.email, user.role ? pretty(user.role) : null].filter(Boolean).join(' · ') || '—';
+}
+
+function routeLabel(ticket: SupportTicket) {
+  if (!ticket.routeId) return '—';
+  const route = ticket.route;
+  const vehicle = route?.vehicle?.registrationNumber
+    ? [
+        route.vehicle.registrationNumber,
+        [route.vehicle.make, route.vehicle.model].filter(Boolean).join(' '),
+      ].filter(Boolean).join(' · ')
+    : null;
+  const driver = ticket.driver?.name || route?.driver?.name || route?.driver?.fullName || null;
+  const schedule = route
+    ? [
+        route.shiftDate ? route.shiftDate.slice(0, 10) : null,
+        route.shiftTime,
+        route.direction ? pretty(route.direction) : null,
+        route.status ? pretty(route.status) : null,
+        route.office?.name,
+      ].filter(Boolean).join(' · ')
+    : null;
+  return [schedule, vehicle, driver].filter(Boolean).join(' — ') || ticket.routeId;
+}
+
+function stopLabel(ticket: SupportTicket) {
+  if (!ticket.stopId && !ticket.stop) return '—';
+  const stop = ticket.stop;
+  return [
+    stop ? `Stop ${stop.stopSequence}` : null,
+    stop?.stopType ? pretty(stop.stopType) : null,
+    stop?.addressText || stop?.employeeName || stop?.employee?.fullName,
+    stop?.status ? pretty(stop.status) : null,
+  ].filter(Boolean).join(' · ') || ticket.stopId || '—';
+}
+
+function driverLabel(ticket: SupportTicket) {
+  return ticket.driver?.name || '—';
+}
+
+function driverContact(ticket: SupportTicket) {
+  const driver = ticket.driver;
+  if (!driver) return '—';
+  return [driver.phone, driver.email].filter(Boolean).join(' · ') || '—';
+}
+
+function stopTiming(ticket: SupportTicket) {
+  const stop = ticket.stop;
+  if (!stop) return '—';
+  return [
+    stop.plannedEta ? `ETA ${formatDate(stop.plannedEta)}` : null,
+    stop.actualArrivalTime ? `Arrived ${formatDate(stop.actualArrivalTime)}` : null,
+    stop.actualDepartureTime ? `Departed ${formatDate(stop.actualDepartureTime)}` : null,
+  ].filter(Boolean).join(' · ') || '—';
+}
+
+type TicketTimelineEntry = {
+  id: string;
+  kind: 'reply' | 'activity';
+  action?: string;
+  sender: string;
+  message: string;
+  detail?: string;
+  createdAt: string;
+};
+
+function buildTicketTimeline(ticket: SupportTicket, messages: CorporateTicketMessage[]): TicketTimelineEntry[] {
+  const replyEntries: TicketTimelineEntry[] = messages.length
+    ? messages.map((message) => ({
+        id: `message-${message.id}`,
+        kind: 'reply',
+        sender: message.senderName || (message.senderRole ? pretty(message.senderRole) : 'Support'),
+        message: message.message,
+        detail: message.isInternal ? 'Internal note' : undefined,
+        createdAt: message.createdAt,
+      }))
+    : (ticket.comments ?? []).map((comment) => ({
+        id: `comment-${comment.id}`,
+        kind: 'reply',
+        sender: 'Support update',
+        message: comment.message,
+        detail: comment.visibility === 'INTERNAL' ? 'Internal note' : undefined,
+        createdAt: comment.createdAt,
+      }));
+
+  const activityEntries: TicketTimelineEntry[] = (ticket.activities ?? [])
+    .filter((activity) => activity.action !== 'REPLY' && activity.action !== 'INTERNAL_NOTE')
+    .map((activity) => ({
+      id: `activity-${activity.id}`,
+      kind: 'activity' as const,
+      action: activity.action,
+      sender: activity.action ? pretty(activity.action) : 'Activity',
+      message: activity.description,
+      detail: [activity.previousValue, activity.newValue].filter(Boolean).join(' → ') || undefined,
+      createdAt: activity.createdAt,
+    }));
+
+  return [...replyEntries, ...activityEntries].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  );
+}
+
+function timelineEntryMeta(entry: TicketTimelineEntry): { icon: LucideIcon; fg: string; bg: string } {
+  if (entry.kind === 'reply') {
+    return { icon: MessageSquare, fg: 'var(--support-accent-variant-3)', bg: '#f1efff' };
+  }
+  switch (entry.action) {
+    case 'CREATED':
+      return { icon: Ticket, fg: '#7c5cd6', bg: '#f1efff' };
+    case 'STATUS_CHANGED':
+    case 'REOPENED':
+      return { icon: RefreshCw, fg: '#4f46e5', bg: '#eef0ff' };
+    case 'ASSIGNED':
+      return { icon: UserCheck, fg: '#0e7490', bg: '#e8f6fb' };
+    case 'PRIORITY_CHANGED':
+      return { icon: Flag, fg: '#b45309', bg: '#fff4e0' };
+    default:
+      return { icon: Activity, fg: '#6b7280', bg: '#eef0f4' };
+  }
+}
+
 function StatusBadge({ status }: { status: string }) {
   const colors = statusColor(status);
   return (
@@ -95,11 +231,8 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function SupportOverviewPage() {
-  const { tenantId, claims } = useSession();
-  const isEmployee = claims?.role?.toUpperCase() === 'EMPLOYEE';
+  const { tenantId } = useSession();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
-  const [employees, setEmployees] = useState<Employee[]>([]);
-  const [employeeLoadError, setEmployeeLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -115,16 +248,15 @@ export default function SupportOverviewPage() {
   const requestSequence = useRef(0);
   const loadedCountRef = useRef(0);
   const [selected, setSelected] = useState<SupportTicket | null>(null);
+  const [selectedMessages, setSelectedMessages] = useState<CorporateTicketMessage[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [createClosing, setCreateClosing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<string>('GENERAL_SUPPORT');
-  const [priority, setPriority] = useState<string>('MEDIUM');
-  const [employeeId, setEmployeeId] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const [previews, setPreviews] = useState<string[]>([]);
   const [reply, setReply] = useState('');
   const [replyFiles, setReplyFiles] = useState<File[]>([]);
@@ -147,6 +279,7 @@ export default function SupportOverviewPage() {
   }, []);
 
   const buildListFilters = useCallback(() => ({
+    employeeTickets: 'exclude',
     status: statusFilter || undefined,
     priority: priorityFilter || undefined,
     category: categoryFilter || undefined,
@@ -222,17 +355,8 @@ export default function SupportOverviewPage() {
   useEffect(() => {
     void loadTickets();
     const timer = window.setInterval(() => void loadTickets(true), 30000);
-    if (tenantId && !isEmployee) {
-      setEmployeeLoadError('');
-      employeeApi.list(tenantId, { isActive: 'true', limit: 100 }).then((result) => {
-        setEmployees(result.items ?? []);
-      }).catch((error: unknown) => {
-        setEmployees([]);
-        setEmployeeLoadError(error instanceof Error ? error.message : 'Unable to load employee list.');
-      });
-    }
     return () => window.clearInterval(timer);
-  }, [loadTickets, tenantId, isEmployee]);
+  }, [loadTickets]);
 
   useEffect(() => {
     const urls = files.map((file) => URL.createObjectURL(file));
@@ -253,6 +377,16 @@ export default function SupportOverviewPage() {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [showCreate, saving]);
+
+  useEffect(() => {
+    if (!showCreate) {
+      setTitle('');
+      setDescription('');
+      setFiles([]);
+      setFileError('');
+      setSubmitError('');
+    }
+  }, [showCreate]);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -300,28 +434,33 @@ export default function SupportOverviewPage() {
     }
   };
 
+  const removeCreateFile = (index: number) => {
+    const next = files.filter((_, itemIndex) => itemIndex !== index);
+    setFiles(next);
+    setFileError(validateFiles([], next));
+  };
+
   const closeCreateTicket = () => {
     if (!saving) setCreateClosing(true);
   };
 
   const submitTicket = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (title.trim().length === 0 || description.trim().length === 0) return;
-    if (!isEmployee && !employeeId) {
-      setNotice({ kind: 'error', message: 'Select the employee this ticket is for.' });
+    setSubmitError('');
+    if (title.trim().length === 0 || description.trim().length === 0) {
+      setSubmitError('Title and description are required.');
       return;
     }
     if (!tenantId) {
-      setNotice({ kind: 'error', message: 'Your company account is not available. Please sign in again.' });
+      setSubmitError('Your company account is not available. Please sign in again.');
       return;
     }
     setSaving(true);
     try {
       await supportApi.create(tenantId, {
-        employeeId: isEmployee ? undefined : employeeId,
         subject: title.trim(),
-        category,
-        priority,
+        category: 'GENERAL_SUPPORT',
+        priority: 'MEDIUM',
         description: description.trim(),
       }, files);
       setNotice({ kind: 'success', message: 'Your support ticket was created.' });
@@ -329,18 +468,29 @@ export default function SupportOverviewPage() {
       setTitle('');
       setDescription('');
       setFiles([]);
-      setEmployeeId('');
+      setFileError('');
+      setSubmitError('');
       await loadTickets();
     } catch (error) {
-      setNotice({ kind: 'error', message: error instanceof Error ? error.message : 'Could not create ticket. Please try again.' });
+      setSubmitError(error instanceof Error ? error.message : 'Could not create ticket. Please try again.');
     } finally {
       setSaving(false);
     }
   };
 
   const openTicket = async (ticket: SupportTicket) => {
+    setSelected(ticket);
+    setSelectedMessages([]);
     try {
-      setSelected(await supportApi.get(ticket.id));
+      const [detail, messages] = await Promise.all([
+        supportApi.get(ticket.id),
+        supportApi.listMessages(ticket.id).catch(() => [] as CorporateTicketMessage[]),
+      ]);
+      setSelected(detail);
+      setSelectedMessages(messages);
+      void supportApi.markMessagesRead(detail.id)
+        .then(() => setTickets((current) => current.map((item) => item.id === detail.id ? { ...item, unreadForCorporate: false } : item)))
+        .catch(() => {});
     } catch (error) {
       setNotice({ kind: 'error', message: error instanceof Error ? error.message : 'Unable to load ticket details.' });
     }
@@ -356,6 +506,8 @@ export default function SupportOverviewPage() {
       setReply('');
       setReplyFiles([]);
       setReplyError('');
+      const refreshedMessages = await supportApi.listMessages(updated.id).catch(() => selectedMessages);
+      setSelectedMessages(refreshedMessages);
       await loadTickets();
     } catch (error) {
       setReplyError(error instanceof Error ? error.message : 'Unable to send reply.');
@@ -375,7 +527,13 @@ export default function SupportOverviewPage() {
     }
   };
 
+  const closeSelected = () => {
+    setSelected(null);
+    setSelectedMessages([]);
+  };
+
   const activeFilters = [statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo].filter(Boolean).length;
+  const selectedTimeline = selected ? buildTicketTimeline(selected, selectedMessages) : [];
 
   return (
     <div style={{ maxWidth: 1440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
@@ -453,20 +611,31 @@ export default function SupportOverviewPage() {
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 850, textAlign: 'left' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <colgroup>
+                <col style={{ width: 105 }} />
+                <col />
+                <col style={{ width: 125 }} />
+                <col style={{ width: 95 }} />
+                <col style={{ width: 150 }} />
+                <col style={{ width: 150 }} />
+                <col style={{ width: 115 }} />
+                <col style={{ width: 105 }} />
+                <col style={{ width: 60 }} />
+              </colgroup>
               <thead><tr style={{ background: 'var(--bg-surface-muted)', color: 'var(--text-muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.04em' }}>
-                {['Ticket ID', 'Title', 'Category', 'Priority', 'Created', 'Last Updated', 'Assigned Team', 'Status', ''].map((head) => <th key={head} style={{ padding: '11px 14px', fontWeight: 650, whiteSpace: 'nowrap' }}>{head}</th>)}
+                {['Ticket ID', 'Title', 'Category', 'Priority', 'Created', 'Last Updated', 'Assigned Team', 'Status', ''].map((head) => <th key={head} style={{ padding: '11px 12px', fontWeight: 650, whiteSpace: 'nowrap', textAlign: 'center' }}>{head}</th>)}
               </tr></thead>
               <tbody>{filtered.map((ticket) => <tr key={ticket.id} style={{ borderTop: '1px solid var(--border-color)' }}>
-                <td style={{ padding: '13px 14px', color: 'var(--support-accent-variant-3)', fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap' }}>{ticket.ticketNumber}</td>
-                <td style={{ padding: '13px 14px', minWidth: 190 }}><div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text-primary)' }}>{ticket.subject}</div><div style={{ marginTop: 3, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, color: 'var(--text-muted)' }}>{ticket.description}</div></td>
-                <td style={{ padding: '13px 14px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap' }}>{pretty(ticket.category)}</td>
-                <td style={{ padding: '13px 14px', color: ticket.priority === 'CRITICAL' || ticket.priority === 'HIGH' ? '#a13f38' : 'var(--text-secondary)', fontSize: 12, fontWeight: 650 }}>{pretty(ticket.priority)}</td>
-                <td style={{ padding: '13px 14px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap' }}>{formatDate(ticket.createdAt)}</td>
-                <td style={{ padding: '13px 14px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap' }}>{formatDate(ticket.updatedAt)}</td>
-                <td style={{ padding: '13px 14px', color: 'var(--text-secondary)', fontSize: 12 }}>{ticket.assignedTeam || '—'}</td>
-                <td style={{ padding: '13px 14px' }}><StatusBadge status={ticket.status} /></td>
-                <td style={{ padding: '13px 14px' }}><button type="button" title="View ticket" aria-label={`View ${ticket.ticketNumber}`} onClick={() => void openTicket(ticket)} style={{ display: 'inline-flex', border: '1px solid var(--border-color)', borderRadius: 6, padding: 6, background: 'var(--bg-surface)', color: 'var(--text-secondary)', cursor: 'pointer' }}><Eye size={15} /></button></td>
+                <td style={{ padding: '12px', color: 'var(--support-accent-variant-3)', fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{ticket.ticketNumber}</td>
+                <td style={{ padding: '12px', minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{ticket.subject}</div><div style={{ marginTop: 3, fontSize: 11, color: 'var(--text-muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{ticket.description}</div></td>
+                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{pretty(ticket.category)}</td>
+                <td style={{ padding: '12px', color: ticket.priority === 'CRITICAL' || ticket.priority === 'HIGH' ? '#a13f38' : 'var(--text-secondary)', fontSize: 12, fontWeight: 650, whiteSpace: 'nowrap', textAlign: 'center' }}>{pretty(ticket.priority)}</td>
+                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{formatDate(ticket.createdAt)}</td>
+                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{formatDate(ticket.updatedAt)}</td>
+                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, textAlign: 'center' }}>{ticket.assignedTeam || '—'}</td>
+                <td style={{ padding: '12px', textAlign: 'center' }}><StatusBadge status={ticket.status} /></td>
+                <td style={{ padding: '12px', textAlign: 'center' }}><button type="button" title="View ticket" aria-label={`View ${ticket.ticketNumber}${ticket.unreadForCorporate ? ' with unread updates' : ''}`} onClick={() => void openTicket(ticket)} style={{ position: 'relative', display: 'inline-flex', border: '1px solid var(--border-color)', borderRadius: 6, padding: 6, background: 'var(--bg-surface)', color: 'var(--text-secondary)', cursor: 'pointer' }}><Eye size={15} />{ticket.unreadForCorporate && <span role="status" aria-label="Unread ticket updates" style={{ position: 'absolute', top: 3, right: 3, width: 8, height: 8, border: '2px solid var(--bg-surface)', borderRadius: '50%', background: 'var(--color-danger, #dc2626)' }} />}</button></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -507,12 +676,7 @@ export default function SupportOverviewPage() {
             </header>
             <form onSubmit={submitTicket} className={styles.form}>
               <div className={styles.formBody}>
-                {!isEmployee && <label className={styles.field}><span style={labelStyle}>Employee <b className={styles.required}>*</b></span><select required value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} className={styles.control}><option value="">Select an employee</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.fullName} · {employee.employeeCode}</option>)}</select>{employeeLoadError && <p role="alert" className={styles.validation}>{employeeLoadError}</p>}</label>}
                 <label className={styles.field}><span style={labelStyle}>Ticket title <b className={styles.required}>*</b></span><input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Briefly describe the issue" className={styles.control} /><span className={styles.counter}>{title.length}/200</span></label>
-                <div className={styles.fieldGrid}>
-                  <label className={styles.field}><span style={labelStyle}>Category</span><select value={category} onChange={(event) => setCategory(event.target.value)} className={styles.control}>{CATEGORIES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
-                  <label className={styles.field}><span style={labelStyle}>Priority</span><select value={priority} onChange={(event) => setPriority(event.target.value)} className={styles.control}>{PRIORITIES.map((value) => <option key={value} value={value}>{pretty(value)}</option>)}</select></label>
-                </div>
                 <label className={styles.field}><span style={labelStyle}>Description <b className={styles.required}>*</b></span><textarea required maxLength={10000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Add relevant details so our team can help you faster." className={`${styles.control} ${styles.description}`} /><span className={styles.counter}>{description.length}/10,000</span></label>
                 <div className={styles.attachments}>
                   <span style={labelStyle}>Images or screenshots <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(up to 5, 5 MB each)</span></span>
@@ -523,12 +687,13 @@ export default function SupportOverviewPage() {
                   {fileError && <p role="alert" className={styles.validation}>{fileError}</p>}
                   <div className={styles.previewRow}>
                     {files.map((file, index) => <div key={`${file.name}-${index}`} className={styles.previewItem}>
-                      <div className={styles.previewImageWrap}><img src={previews[index]} alt={file.name} className={styles.previewImage} /><button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles((items) => items.filter((_, itemIndex) => itemIndex !== index))} className={styles.removeFile}><X size={12} /></button></div>
+                      <div className={styles.previewImageWrap}><img src={previews[index]} alt={file.name} className={styles.previewImage} /><button type="button" aria-label={`Remove ${file.name}`} onClick={() => removeCreateFile(index)} className={styles.removeFile}><X size={12} /></button></div>
                       <span className={styles.fileName} title={file.name}>{file.name}</span>
                     </div>)}
                     {files.length < 5 && <label htmlFor="create-ticket-images" className={styles.addImage} aria-label="Add another image"><Plus size={18} /></label>}
                   </div>
                 </div>
+                {submitError && <p role="alert" className={styles.validation}>{submitError}</p>}
               </div>
               <footer className={styles.footer}><button type="button" disabled={saving} onClick={closeCreateTicket} className={styles.cancelButton}>Cancel</button><button type="submit" disabled={saving || !!fileError} className={styles.submitButton}>{saving ? 'Submitting…' : 'Submit Ticket'}</button></footer>
             </form>
@@ -537,25 +702,103 @@ export default function SupportOverviewPage() {
       )}
 
       {selected && (
-        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }} style={overlayStyle}>
+        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeSelected(); }} style={overlayStyle}>
           <section role="dialog" aria-modal="true" aria-labelledby="ticket-detail-title" style={drawerStyle}>
-            <div style={drawerHeaderStyle}><div><div style={eyebrowStyle}>{selected.ticketNumber}</div><h2 id="ticket-detail-title" style={drawerTitleStyle}>{selected.subject}</h2><div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}><StatusBadge status={selected.status} /><span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{pretty(selected.priority)} priority</span></div></div><button type="button" aria-label="Close" onClick={() => setSelected(null)} style={iconButton}><X size={18} /></button></div>
-            <div style={{ padding: 22, overflowY: 'auto', flex: 1 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, paddingBottom: 18, borderBottom: '1px solid var(--border-color)' }}>
-                <DetailField label="Category" value={pretty(selected.category)} /><DetailField label="Created" value={formatDate(selected.createdAt)} />
-                <DetailField label="Assigned team" value={selected.assignedTeam || 'Not assigned'} /><DetailField label="Last updated" value={formatDate(selected.updatedAt)} />
-                <DetailField label="Assigned person" value={selected.assignedToUser?.fullName ?? selected.assignedToUserId ?? 'Not assigned'} /><DetailField label="Employee" value={selected.employee?.fullName || '—'} />
+            <div style={drawerHeaderStyle}><div><div style={eyebrowStyle}>{selected.ticketNumber}</div><h2 id="ticket-detail-title" style={drawerTitleStyle}>{selected.subject}</h2><div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}><StatusBadge status={selected.status} /><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 5, background: '#f1efff', color: selected.priority === 'CRITICAL' || selected.priority === 'HIGH' ? '#a13f38' : 'var(--support-accent-variant-3)', fontSize: 11, fontWeight: 700 }}><Flag size={11} /> {pretty(selected.priority)} priority</span></div></div><button type="button" aria-label="Close" onClick={closeSelected} style={iconButton}><X size={18} /></button></div>
+            <div style={{ padding: 20, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 11, color: 'var(--text-muted)' }}>
+                <span>Category: <strong style={{ color: 'var(--text-secondary)', fontWeight: 650 }}>{pretty(selected.category)}</strong></span>
+                <span>Created: <strong style={{ color: 'var(--text-secondary)', fontWeight: 650 }}>{formatDate(selected.createdAt)}</strong></span>
+                <span>Assigned team: <strong style={{ color: 'var(--text-secondary)', fontWeight: 650 }}>{selected.assignedTeam || '—'}</strong></span>
               </div>
-              <div style={{ padding: '18px 0', borderBottom: '1px solid var(--border-color)' }}><h3 style={sectionTitleStyle}>Description</h3><p style={{ whiteSpace: 'pre-wrap', color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6, margin: 0 }}>{selected.description}</p></div>
-              {selected.resolutionNotes && <div style={{ padding: '18px 0', borderBottom: '1px solid var(--border-color)' }}><h3 style={sectionTitleStyle}>Resolution</h3><p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0 }}>{selected.resolutionNotes}</p></div>}
-              {!!selected.attachments?.length && <div style={{ padding: '18px 0', borderBottom: '1px solid var(--border-color)' }}><h3 style={sectionTitleStyle}>Attachments</h3><div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>{selected.attachments.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer" style={{ color: 'var(--support-accent-variant-3)' }}><img src={attachment.url} alt={attachment.fileName} style={{ width: 100, height: 80, objectFit: 'cover', border: '1px solid var(--border-color)', borderRadius: 7 }} /></a>)}</div></div>}
-              <div style={{ padding: '18px 0' }}>
-                <h3 style={sectionTitleStyle}>Activity & replies</h3>
-                {[...(selected.activities ?? []).map((activity) => ({ id: activity.id, message: activity.description, createdAt: activity.createdAt, kind: 'activity' })), ...(selected.comments ?? []).map((comment) => ({ id: comment.id, message: comment.message, createdAt: comment.createdAt, kind: 'reply' }))].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()).map((entry) => <div key={`${entry.kind}-${entry.id}`} style={{ display: 'flex', gap: 10, padding: '8px 0' }}><span style={{ width: 7, height: 7, marginTop: 5, borderRadius: 10, background: entry.kind === 'reply' ? 'var(--support-accent-variant-3)' : '#9a91a8', flexShrink: 0 }} /><div><div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>{entry.message}</div><div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 3 }}>{formatDate(entry.createdAt)}</div></div></div>)}
-                {!selected.activities?.length && !selected.comments?.length && <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>No updates yet.</p>}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+                <DrawerInfoCard icon={UserRound} label="Raised by" value={userLabel(selected.raisedByUser)} />
+                <DrawerInfoCard icon={Clock} label="Last updated" value={formatDate(selected.updatedAt)} />
+                <DrawerInfoCard icon={Timer} label="Target SLA" value={selected.slaMinutes ? `${selected.slaMinutes} minutes` : '—'} />
+                <DrawerInfoCard icon={CheckCircle2} label="Resolved by" value={userLabel(selected.resolvedByUser)} />
               </div>
-              {selected.status === 'RESOLVED' && <button type="button" onClick={() => void reopenTicket()} style={{ ...secondaryButton, display: 'inline-flex', alignItems: 'center', gap: 7, marginBottom: 14 }}><RotateCcw size={14} /> Reopen ticket</button>}
-              {!['CLOSED'].includes(selected.status) && <form onSubmit={submitReply} style={{ borderTop: '1px solid var(--border-color)', paddingTop: 16 }}>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+                {selected.employee && (
+                  <section style={infoCardStyle}>
+                    <h3 style={infoCardTitleStyle}><Users size={13} /> Employee</h3>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 12px' }}>
+                      <DetailField label="Name" value={selected.employee.fullName} />
+                      <DetailField label="Employee ID" value={selected.employee.employeeCode || '—'} />
+                      <DetailField label="Phone" value={selected.employee.phoneNumber || selected.employee.phone || '—'} />
+                      <DetailField label="Email" value={selected.employee.email || '—'} />
+                    </div>
+                  </section>
+                )}
+                {(selected.routeId || selected.stopId || selected.driver) && (
+                  <section style={infoCardStyle}>
+                    <h3 style={infoCardTitleStyle}><CarFront size={13} /> Linked trip</h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <DetailField label="Route" value={routeLabel(selected)} />
+                      <DetailField label="Stop" value={stopLabel(selected)} />
+                      <DetailField label="Driver" value={driverLabel(selected)} />
+                      <DetailField label="Driver contact" value={driverContact(selected)} />
+                      <DetailField label="Stop timing" value={stopTiming(selected)} />
+                    </div>
+                  </section>
+                )}
+              </div>
+
+              <section style={whiteCardStyle}>
+                <h3 style={sectionTitleStyle}>Description</h3>
+                <p style={{ whiteSpace: 'pre-wrap', color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6, margin: 0 }}>{selected.description}</p>
+              </section>
+              {selected.resolutionNotes && (
+                <section style={whiteCardStyle}>
+                  <h3 style={sectionTitleStyle}>Resolution</h3>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0, whiteSpace: 'pre-wrap' }}>{selected.resolutionNotes}</p>
+                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8, fontSize: 11, color: 'var(--text-muted)' }}>
+                    {selected.resolvedAt && <span>Resolved at: {formatDate(selected.resolvedAt)}</span>}
+                    {selected.resolvedByUser && <span>Resolved by: {userLabel(selected.resolvedByUser)}</span>}
+                  </div>
+                </section>
+              )}
+              {!!selected.attachments?.length && (
+                <section style={whiteCardStyle}>
+                  <h3 style={sectionTitleStyle}>Attachments</h3>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>{selected.attachments.map((attachment) => <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer" style={{ color: 'var(--support-accent-variant-3)' }}><img src={attachment.url} alt={attachment.fileName} style={{ width: 100, height: 80, objectFit: 'cover', border: '1px solid var(--border-color)', borderRadius: 7 }} /></a>)}</div>
+                </section>
+              )}
+              <section style={whiteCardStyle}>
+                <h3 style={sectionTitleStyle}>Activity &amp; replies</h3>
+                {selectedTimeline.length === 0 ? (
+                  <p style={{ color: 'var(--text-muted)', fontSize: 12, margin: 0 }}>No updates yet.</p>
+                ) : (
+                  <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                    {selectedTimeline.map((entry, index) => {
+                      const meta = timelineEntryMeta(entry);
+                      const TimelineIcon = meta.icon;
+                      const isLast = index === selectedTimeline.length - 1;
+                      return (
+                        <li key={`${entry.kind}-${entry.id}`} style={{ display: 'flex', gap: 10 }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 26, flexShrink: 0 }}>
+                            <span style={{ width: 26, height: 26, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: meta.bg, color: meta.fg, flexShrink: 0 }}>
+                              <TimelineIcon size={13} />
+                            </span>
+                            {!isLast && <span style={{ width: 2, flex: 1, minHeight: 14, background: '#ece7fb', margin: '3px 0' }} />}
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 14 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                              <span style={{ fontSize: 12, fontWeight: 700, color: entry.kind === 'reply' ? 'var(--support-accent-variant-3)' : 'var(--text-primary)' }}>{entry.sender}</span>
+                              <span style={{ fontSize: 10, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDate(entry.createdAt)}</span>
+                            </div>
+                            <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, whiteSpace: 'pre-wrap', marginTop: 2 }}>{entry.message}</div>
+                            {entry.detail && <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 3 }}>{entry.detail}</div>}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </section>
+              {selected.status === 'RESOLVED' && <button type="button" onClick={() => void reopenTicket()} style={{ ...secondaryButton, display: 'inline-flex', alignItems: 'center', gap: 7, alignSelf: 'flex-start' }}><RotateCcw size={14} /> Reopen ticket</button>}
+              {!['CLOSED'].includes(selected.status) && <form onSubmit={submitReply} style={whiteCardStyle}>
                 <label><span style={labelStyle}>Reply to support <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>({reply.length}/1,000)</span></span><textarea maxLength={1000} rows={3} value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Write a reply…" style={{ ...controlStyle, resize: 'vertical' }} /></label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 9 }}>
                   <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', color: 'var(--support-accent-variant-3)', fontSize: 12, cursor: 'pointer' }}><Paperclip size={14} /> Attach images<input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => { acceptFiles(event.target.files, 'reply'); event.target.value = ''; }} /></label>
@@ -573,7 +816,19 @@ export default function SupportOverviewPage() {
 }
 
 function DetailField({ label, value }: { label: string; value: string }) {
-  return <div><div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.04em', fontWeight: 650 }}>{label}</div><div style={{ marginTop: 4, color: 'var(--text-primary)', fontSize: 12 }}>{value}</div></div>;
+  return <div><div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.04em', fontWeight: 650 }}>{label}</div><div style={{ marginTop: 4, color: 'var(--text-primary)', fontSize: 12, overflowWrap: 'anywhere' }}>{value}</div></div>;
+}
+
+function DrawerInfoCard({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <div style={infoMiniCardStyle}>
+      <span style={infoMiniIconWrapStyle}><Icon size={14} /></span>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.04em', fontWeight: 650 }}>{label}</div>
+        <div style={{ marginTop: 3, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{value}</div>
+      </div>
+    </div>
+  );
 }
 
 const overlayStyle: React.CSSProperties = { position: 'fixed', inset: 0, zIndex: 100, display: 'flex', justifyContent: 'flex-end', background: 'rgba(15, 23, 42, .38)' };
@@ -586,3 +841,8 @@ const secondaryButton: React.CSSProperties = { minHeight: 36, padding: '0 12px',
 const primaryButton: React.CSSProperties = { minHeight: 36, padding: '0 13px', border: 0, borderRadius: 7, background: 'var(--support-accent-variant-3)', color: '#fff', fontSize: 12, fontWeight: 650, cursor: 'pointer' };
 const validationStyle: React.CSSProperties = { color: '#a0342b', fontSize: 11, margin: '6px 0 0' };
 const sectionTitleStyle: React.CSSProperties = { margin: '0 0 10px', color: 'var(--text-primary)', fontSize: 13, fontWeight: 700 };
+const infoCardStyle: React.CSSProperties = { background: '#f7f5ff', border: '1px solid #ece7fb', borderRadius: 10, padding: '12px 14px' };
+const infoCardTitleStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 8px', color: 'var(--support-accent-variant-3)', fontSize: 11, fontWeight: 700, letterSpacing: '.05em', textTransform: 'uppercase' };
+const whiteCardStyle: React.CSSProperties = { background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 10, padding: '14px 16px' };
+const infoMiniCardStyle: React.CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 10, background: '#f7f5ff', border: '1px solid #ece7fb', borderRadius: 10, padding: '10px 12px' };
+const infoMiniIconWrapStyle: React.CSSProperties = { width: 28, height: 28, borderRadius: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#ece7fb', color: 'var(--support-accent-variant-3)', flexShrink: 0 };

@@ -89,6 +89,7 @@ export interface UpdateSupportTicketStatusDto {
 export interface SupportTicketListQuery {
   tenantId?: string;
   employeeId?: string;
+  employeeTickets?: 'only' | 'exclude';
   status?: CorporateTicketStatus;
   priority?: CorporateTicketPriority;
   category?: CorporateTicketCategory;

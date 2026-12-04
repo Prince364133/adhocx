@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, ChevronDown, Download, FilterX, Loader2, Mail, Phone, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
@@ -284,6 +284,12 @@ function mapEmployee(employee: Employee): EmployeeRecord {
     ...addressParts,
     status: employee.isActive ? 'Active' : 'Inactive',
   };
+}
+
+function formatGender(gender?: string | null): string {
+  const cleaned = (gender ?? '').replace(/[\s-]+$/, '').trim();
+  if (!cleaned) return '-';
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
 }
 
 function initials(name: string): string {
@@ -594,6 +600,7 @@ export default function EmployeeDirectory({
   const initialSearchParam = searchParams.get('search') ?? '';
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
   const [total, setTotal] = useState(0);
+  const [employeeStats, setEmployeeStats] = useState({ total: 0, active: 0, inactive: 0 });
   const [hasMore, setHasMore] = useState(false);
   const [search, setSearch] = useState(initialSearchParam);
   const [officeId, setOfficeId] = useState('');
@@ -746,6 +753,29 @@ export default function EmployeeDirectory({
     void loadEmployees();
   }, [loadEmployees, refreshKey]);
 
+  // Tenant-wide totals for the summary cards — intentionally ignores the
+  // search / office / status filters so the numbers stay stable while filtering.
+  useEffect(() => {
+    if (managerAccess || sessionStatus === 'loading' || !tenantId) {
+      setEmployeeStats({ total: 0, active: 0, inactive: 0 });
+      return;
+    }
+    let active = true;
+    const countFor = (isActive?: string) =>
+      employeeApi
+        .list(tenantId, { isActive, page: 1, limit: 1 })
+        .then((result) => result.pagination.total)
+        .catch(() => 0);
+    Promise.all([countFor(), countFor('true'), countFor('false')]).then(
+      ([totalCount, activeTotal, inactiveTotal]) => {
+        if (active) setEmployeeStats({ total: totalCount, active: activeTotal, inactive: inactiveTotal });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [managerAccess, refreshKey, sessionStatus, tenantId]);
+
   const notify = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(''), 3200);
@@ -799,7 +829,7 @@ export default function EmployeeDirectory({
         } as const;
         successMessage = credentialMessages[created.credentialsEmailStatus];
       }
-      await loadEmployees();
+      setRefreshKey((key) => key + 1);
       notify(successMessage);
       setDrawerMode(null);
       setSelectedEmployee(null);
@@ -845,7 +875,7 @@ export default function EmployeeDirectory({
     if (!tenantId || !statusTarget) return;
     try {
       await employeeApi.update(tenantId, statusTarget.id, { isActive: statusTarget.status !== 'Active' });
-      await loadEmployees();
+      setRefreshKey((key) => key + 1);
       notify(`${statusTarget.fullName} is now ${statusTarget.status === 'Active' ? 'inactive' : 'active'}.`);
     } catch (requestError) {
       notify(requestError instanceof Error ? requestError.message : 'Unable to update employee status.');
@@ -863,7 +893,7 @@ export default function EmployeeDirectory({
         setDrawerMode(null);
         setSelectedEmployee(null);
       }
-      await loadEmployees();
+      setRefreshKey((key) => key + 1);
       notify(
         result?.message ||
           (result?.deactivated
@@ -897,8 +927,6 @@ export default function EmployeeDirectory({
     notify(`Exported ${employees.length} loaded employees.`);
   };
 
-  const activeCount = useMemo(() => employees.filter((employee) => employee.status === 'Active').length, [employees]);
-  const inactiveCount = employees.length - activeCount;
   const filtersActive = Boolean(search || officeId || employmentStatus);
 
   const clearFilters = () => {
@@ -948,7 +976,7 @@ export default function EmployeeDirectory({
         notify(`Deactivated ${ids.length} employees.`);
       }
       setSelectedEmployeeIds(new Set());
-      await loadEmployees();
+      setRefreshKey((key) => key + 1);
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Bulk action failed.');
     } finally {
@@ -1094,7 +1122,7 @@ export default function EmployeeDirectory({
       setImportStatus(`Processed ${processedCount} of ${totalEmployees} employees...`);
     }
     setImportStatus('Completing import...');
-    await loadEmployees();
+    setRefreshKey((key) => key + 1);
     setShowImportModal(false);
     setImportData(null);
     notify(`Import completed: ${successCount} employees added, ${errorCount} failed.`);
@@ -1148,9 +1176,9 @@ export default function EmployeeDirectory({
 
       {!managerAccess && (
         <section className={styles.metrics} aria-label="Employee summary">
-          <article className={styles.metric}><span className={styles.metricIcon}><Users size={17} /></span><div><span className={styles.metricLabel}>Matching employees</span><strong>{total}</strong></div></article>
-          <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGreen}`}><Check size={17} /></span><div><span className={styles.metricLabel}>Active loaded</span><strong>{activeCount}</strong></div></article>
-          <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGray}`}><Users size={17} /></span><div><span className={styles.metricLabel}>Inactive loaded</span><strong>{inactiveCount}</strong></div></article>
+          <article className={styles.metric}><span className={styles.metricIcon}><Users size={17} /></span><div><span className={styles.metricLabel}>Total employees</span><strong>{employeeStats.total}</strong></div></article>
+          <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGreen}`}><Check size={17} /></span><div><span className={styles.metricLabel}>Active employees</span><strong>{employeeStats.active}</strong></div></article>
+          <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGray}`}><Users size={17} /></span><div><span className={styles.metricLabel}>Inactive employees</span><strong>{employeeStats.inactive}</strong></div></article>
         </section>
       )}
 
@@ -1205,17 +1233,29 @@ export default function EmployeeDirectory({
 
         <div className={styles.tableWrap}>
           <table className={styles.table}>
-            <thead><tr><th style={{ width: '40px' }}><input type="checkbox" checked={selectedEmployeeIds.size === employees.length && employees.length > 0} onChange={toggleSelectAll} aria-label="Select all employees" /></th><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Gender</th><th>Cost Center</th><th>House/Flat</th><th>Building & Street</th><th>Area/Locality</th><th>City</th><th>State</th><th>PIN Code</th><th>Manager</th>{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
+            <colgroup>
+              <col style={{ width: 44 }} />
+              <col />
+              <col style={{ width: 95 }} />
+              <col style={{ width: 125 }} />
+              <col style={{ width: 200 }} />
+              <col style={{ width: 100 }} />
+              <col style={{ width: 115 }} />
+              <col />
+              <col style={{ width: 130 }} />
+              {!managerAccess && <col style={{ width: 64 }} />}
+            </colgroup>
+            <thead><tr><th style={{ width: '40px' }}><input type="checkbox" checked={selectedEmployeeIds.size === employees.length && employees.length > 0} onChange={toggleSelectAll} aria-label="Select all employees" /></th><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Gender</th><th>Cost Center</th><th>Address</th><th>Manager</th>{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
             <tbody>
-              {loading && <TableSkeletonRows columns={managerAccess ? 13 : 14} rows={8} />}
+              {loading && <TableSkeletonRows columns={managerAccess ? 9 : 10} rows={8} />}
               {!loading && loadError && (
-                <tr><td className={styles.emptyState} colSpan={managerAccess ? 13 : 14}>
+                <tr><td className={styles.emptyState} colSpan={managerAccess ? 9 : 10}>
                   <strong>Unable to load employees</strong><span>{loadError}</span>
                   <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Try again</button>
                 </td></tr>
               )}
               {!loading && !loadError && employees.length === 0 && (
-                <tr><td className={styles.emptyState} colSpan={managerAccess ? 13 : 14}>
+                <tr><td className={styles.emptyState} colSpan={managerAccess ? 9 : 10}>
                   {!managerAccess && <Users size={22} />}<strong>No employees found</strong>
                   {!managerAccess && <span>{filtersActive ? 'Try adjusting the filters.' : 'This tenant has no employee records yet.'}</span>}
                   {!managerAccess && filtersActive && <button type="button" onClick={clearFilters}>Clear filters</button>}
@@ -1231,23 +1271,29 @@ export default function EmployeeDirectory({
                   onClick={() => { setSelectedEmployee(employee); setDrawerMode('view'); }}
                   className={styles.clickableRow}
                 >
-                  <td><input type="checkbox" checked={selectedEmployeeIds.has(employee.id)} onChange={(e) => { e.stopPropagation(); toggleSelectEmployee(employee.id); }} aria-label={`Select ${employee.fullName}`} /></td>
-                  <td><div className={styles.employeeCell}><EmployeeAvatar name={employee.fullName} /><div className={styles.employeeIdentity}><strong>{employee.fullName}</strong></div></div></td>
+                  <td>
+                    <button
+                      type="button"
+                      className={`${styles.avatarSelect} ${selectedEmployeeIds.has(employee.id) ? styles.avatarSelectActive : ''}`}
+                      aria-pressed={selectedEmployeeIds.has(employee.id)}
+                      aria-label={`${selectedEmployeeIds.has(employee.id) ? 'Deselect' : 'Select'} ${employee.fullName}`}
+                      onClick={(e) => { e.stopPropagation(); toggleSelectEmployee(employee.id); }}
+                    >
+                      <EmployeeAvatar name={employee.fullName} />
+                      {selectedEmployeeIds.has(employee.id) && <span className={styles.avatarCheck}><Check size={10} /></span>}
+                    </button>
+                  </td>
+                  <td><div className={styles.employeeCell}><div className={styles.employeeIdentity}><strong>{employee.fullName}</strong></div></div></td>
                   <td className={styles.employeeCode}>{employee.employeeId}</td>
                   <td>
                     <a className={styles.phoneLink} href={`tel:${employee.phone.replace(/[^\d+]/g, '')}`}>{employee.phone}</a>
                     {hasDuplicatePhone && <span style={{ color: 'var(--color-error)', marginLeft: '8px' }}>⚠ Duplicate</span>}
                   </td>
                   <td>{employee.email || 'Not provided'}</td>
-                  <td>{employee.gender || '-'}</td>
-                  <td>{employee.costCenter || '-'}</td>
-                  <td>{employee.houseFlatNumber || '-'}</td>
-                  <td>{employee.buildingAndStreet || '-'}</td>
-                  <td>{employee.areaOrLocality || '-'}</td>
-                  <td>{employee.city || '-'}</td>
-                  <td>{employee.state || '-'}</td>
-                  <td>{employee.pinCode || '-'}</td>
-                  <td>{manager?.fullName || manager?.email || '-'}</td>
+                  <td>{formatGender(employee.gender)}</td>
+                  <td className={styles.cellCenter}>{employee.costCenter || '-'}</td>
+                  <td className={styles.addressCell}>{employee.homeAddress || '-'}</td>
+                  <td className={styles.cellCenter}>{manager?.fullName || manager?.email || '-'}</td>
                   {!managerAccess && <td><div className={styles.rowActions}>
                     <button type="button" className={styles.actionButton} aria-label={`Delete ${employee.fullName}`} title="Delete employee" onClick={(e) => { e.stopPropagation(); setDeleteTarget(employee); }}><Trash2 size={15} /></button>
                   </div></td>}

@@ -418,7 +418,7 @@ function LoginContent() {
                 </>
               ) : (
                 <>
-                  <span>Sign In as Corporate Admin</span>
+                  <span>Login</span>
                   <ArrowRight size={16} />
                 </>
               )}

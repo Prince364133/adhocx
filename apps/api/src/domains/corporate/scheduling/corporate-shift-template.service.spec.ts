@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { UserRole } from '@adhocx/contracts';
 import * as XLSX from '@e965/xlsx';
 import { CorporateShiftTemplateService } from './corporate-shift-template.service';
@@ -162,6 +162,87 @@ describe('CorporateShiftTemplateService manager workflows', () => {
     expect(result.duplicateRows).toHaveLength(2);
     expect(result.processedCount).toBe(0);
     expect(db.corporateEmployee.findMany).not.toHaveBeenCalled();
+    expect(db.corporateShiftTemplate.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects creating a shift with an employee already assigned to another shift', async () => {
+    db.corporateEmployee.count.mockResolvedValue(1);
+    db.corporateShiftTemplate.findMany.mockResolvedValue([{ employeeIds: ['employee-1'] }]);
+
+    await expect(
+      service.createShiftTemplate(
+        'tenant-1',
+        { name: 'Evening', loginTime: '14:00', logoutTime: '22:00', employeeIds: ['employee-1'] },
+        'admin-1',
+        UserRole.ADMIN,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(db.corporateShiftTemplate.create).not.toHaveBeenCalled();
+  });
+
+  it('excludes the current shift and unchanged employees when checking update conflicts', async () => {
+    db.corporateShiftTemplate.findFirst.mockResolvedValue({
+      id: 'shift-1',
+      name: 'Morning',
+      loginTime: '09:00',
+      logoutTime: '17:00',
+      weekdays: [1, 2, 3, 4, 5],
+      employeeIds: ['employee-1'],
+      isActive: true,
+    });
+    db.corporateEmployee.count.mockResolvedValue(2);
+    db.corporateShiftTemplate.findMany.mockResolvedValue([]);
+    db.corporateShiftTemplate.update.mockResolvedValue({ id: 'shift-1' });
+
+    await service.updateShiftTemplate(
+      'tenant-1',
+      'shift-1',
+      { employeeIds: ['employee-1', 'employee-2'] },
+      'admin-1',
+      UserRole.ADMIN,
+    );
+
+    expect(db.corporateShiftTemplate.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: 'tenant-1',
+          id: { not: 'shift-1' },
+          employeeIds: { hasSome: ['employee-2'] },
+        }),
+      }),
+    );
+    expect(db.corporateShiftTemplate.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ employeeIds: ['employee-1', 'employee-2'] }),
+      }),
+    );
+  });
+
+  it('reports imported employees already assigned to another shift as invalid rows', async () => {
+    db.corporateShiftTemplate.findFirst.mockResolvedValue({ id: 'shift-1', employeeIds: [] });
+    db.corporateEmployee.findMany.mockResolvedValue([
+      { id: 'employee-new', employeeCode: 'EMP-2', email: 'new@example.com' },
+    ]);
+    db.corporateShiftTemplate.findMany.mockResolvedValue([{ employeeIds: ['employee-new'] }]);
+
+    const result = await service.importShiftEmployees(
+      'tenant-1',
+      'shift-1',
+      {
+        originalname: 'assignments.csv',
+        buffer: csvBuffer([
+          ['Employee Name', 'Employee ID', 'Phone Number', 'Email ID', 'Address'],
+          ['New Employee', 'EMP-2', '+14155550123', 'new@example.com', '12 Main St'],
+        ]),
+      } as Express.Multer.File,
+      'manager-1',
+      UserRole.CORPORATE_MANAGER,
+    );
+
+    expect(result.addedCount).toBe(0);
+    expect(result.invalidRows).toHaveLength(1);
+    expect(result.invalidRows[0].errors).toContain('Employee is already assigned to another shift');
     expect(db.corporateShiftTemplate.update).not.toHaveBeenCalled();
   });
 });

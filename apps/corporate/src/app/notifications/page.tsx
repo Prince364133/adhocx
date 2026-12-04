@@ -22,6 +22,7 @@ import { useRouter } from 'next/navigation';
 import { ContentLoadingSkeleton, SkeletonBone } from '@adhocx/ui/page-loading';
 import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
 import { notificationsApi } from '../../lib/api/corporate';
+import { resolveNotificationDestination } from '../../lib/notificationLinks';
 import type { InAppNotificationItem } from '../../lib/api/types';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
 import styles from './Notifications.module.css';
@@ -58,27 +59,6 @@ const CATEGORY_STYLES: Record<NotificationCategory, { icon: React.ReactNode; cla
   General: { icon: <Bell size={17} />, className: styles.generalIcon },
 };
 
-const ALLOWED_DESTINATIONS = new Set([
-  '/dashboard',
-  '/employees',
-  '/employee-support',
-  '/billing',
-  '/billing/invoices',
-  '/routes',
-  '/routes-list',
-  '/cancellations',
-  '/support',
-  '/rosters',
-  '/bookings',
-  '/live',
-  '/safety',
-  '/reports',
-  '/company-profile',
-  '/offices',
-  '/help',
-  '/settings',
-]);
-
 function getCategory(notification: InAppNotificationItem): NotificationCategory {
   const type = notification.type.toUpperCase();
   const text = `${notification.title} ${notification.body}`.toLocaleLowerCase();
@@ -100,20 +80,7 @@ function getCategory(notification: InAppNotificationItem): NotificationCategory 
 }
 
 function getDestination(notification: InAppNotificationItem): string | null {
-  const candidate = notification.data?.actionUrl ?? notification.data?.route;
-  if (typeof candidate !== 'string' || !candidate.trim()) return null;
-
-  try {
-    const url = new URL(candidate, window.location.origin);
-    if (url.origin !== window.location.origin) return null;
-    const path = url.pathname.replace(/\/+$/, '') || '/';
-    const isInvoiceDetail = /^\/billing\/invoices\/[^/]+$/.test(path);
-    const isRouteDetail = /^\/routes\/[^/]+$/.test(path);
-    if (!ALLOWED_DESTINATIONS.has(path) && !isInvoiceDetail && !isRouteDetail) return null;
-    return `${path}${url.search}${url.hash}`;
-  } catch {
-    return null;
-  }
+  return resolveNotificationDestination(notification);
 }
 
 function formatDateTime(value: string): string {

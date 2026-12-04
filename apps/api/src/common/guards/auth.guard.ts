@@ -10,13 +10,14 @@ import { StreamTicketService } from '../../redis/stream-ticket.service';
 import { hashToken } from '../../redis/auth-revocation';
 
 /**
- * Server-Sent Events endpoints (`.../live-stream`) are the only routes that accept a credential in
- * the URL, and only a single-use `?ticket=` (see StreamTicketService), never the access token.
+ * Server-Sent Events endpoints (`.../live-stream`, `/notifications/events`) are the only routes that
+ * accept a credential in the URL, and only a single-use `?ticket=` (see StreamTicketService), never
+ * the access token.
  */
 export function isLiveStreamRequest(request: any): boolean {
   if (String(request?.method ?? '').toUpperCase() !== 'GET') return false;
   const path = String(request?.path ?? request?.url ?? '').split('?')[0];
-  return /\/live-stream\/?$/.test(path);
+  return /\/(live-stream|notifications\/events)\/?$/.test(path);
 }
 /** @deprecated name kept for callers; query credentials are tickets now. */
 export const allowsQueryToken = isLiveStreamRequest;

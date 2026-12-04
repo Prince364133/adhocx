@@ -118,8 +118,14 @@ export class CorporateTenantPolicyService {
     }
     const categories = await this.getActiveCategoryCapacities();
     const categoryCapacity = this.resolvePolicyCategoryCapacity(defaultVehicleCategory, categories);
-    if (storedCapacity > categoryCapacity) {
-      throw new BadRequestException(`Stored tenant policy capacity exceeds the active category capacity of ${categoryCapacity}`);
+    // Stored versions are immutable history: if the vehicle catalogue capacity shrank after
+    // the policy was written, clamp to what the active category can actually seat instead of
+    // failing every read (and every corrective write, which loads this as its base).
+    const effectiveCapacity = Math.min(storedCapacity, categoryCapacity);
+    if (effectiveCapacity !== storedCapacity) {
+      this.logger.warn(
+        `Tenant ${tenantId} policy v${row.version} capacity ${storedCapacity} clamped to ${effectiveCapacity} for ${defaultVehicleCategory}`,
+      );
     }
     return {
       tenantId,
@@ -129,7 +135,7 @@ export class CorporateTenantPolicyService {
       cancelCutoffHours: row.cancelCutoffHours,
       maxRideMinutes: row.maxRideMinutes,
       defaultVehicleCategory,
-      defaultCapacity: storedCapacity,
+      defaultCapacity: effectiveCapacity,
       officeRadiusKm: row.officeRadiusKm ?? DEFAULT_TENANT_POLICY.officeRadiusKm,
       maxRouteDistanceKm: row.maxRouteDistanceKm ?? DEFAULT_TENANT_POLICY.maxRouteDistanceKm,
       maxDetourRatio: row.maxDetourRatio ?? DEFAULT_TENANT_POLICY.maxDetourRatio,
