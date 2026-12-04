@@ -1760,6 +1760,7 @@ model CorporateInvoiceLine {
 model CorporateDriverEarning {
   id                     String                       @id @default(uuid()) @db.Uuid
   driverId               String                       @map("driver_id") @db.Uuid
+  fleetId                String?                      @map("fleet_id") @db.Uuid
   routeId                String                       @map("route_id") @db.Uuid
   payoutBatchId          String?                      @map("payout_batch_id") @db.Uuid
   routeFarePaise         BigInt                       @map("route_fare_paise")
@@ -1779,6 +1780,7 @@ model CorporateDriverEarning {
   payoutBatch CorporatePayoutBatch? @relation(fields: [payoutBatchId], references: [id])
 
   @@index([driverId, payoutStatus])
+  @@index([fleetId, payoutStatus])
   @@index([routeId])
   @@index([payoutBatchId])
   @@map("corporate_driver_earnings")
@@ -2763,6 +2765,8 @@ model FleetShortfallRecord {
   compensationAmount   Decimal?  @map("compensation_amount") @db.Decimal(12, 2)
   status               String    @default("RECORDED") @db.VarChar(32)
   notes                String?
+  approvedByAdminId    String?   @map("approved_by_admin_id") @db.Uuid
+  settledAt            DateTime? @map("settled_at")
   createdAt            DateTime  @default(now()) @map("created_at")
   updatedAt            DateTime  @updatedAt @map("updated_at")
 
@@ -2784,6 +2788,7 @@ model FleetIncentive {
   eligibilityScope        FleetIncentiveEligibility @default(ALL) @map("eligibility_scope")
   eligibleDriverIds       Json                      @default("[]") @map("eligible_driver_ids")
   rewardAmount            Decimal                   @map("reward_amount") @db.Decimal(12, 2)
+  showMonetaryRewardToDrivers Boolean               @default(false) @map("show_monetary_reward_to_drivers")
   startsAt                DateTime                  @map("starts_at")
   endsAt                  DateTime                  @map("ends_at")
   status                  FleetIncentiveStatus      @default(ACTIVE)

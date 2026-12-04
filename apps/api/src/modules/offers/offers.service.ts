@@ -23,6 +23,7 @@ import { DatabaseService } from '../../database/database.service';
 import { DispatchService } from '../dispatch/dispatch.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { isFleetDriverRecord, redactPricingFieldsForFleetDriver } from '../../common/utils/fleet-isolation.util';
 import { DriverBehaviorService } from '../dispatch/driver-behavior.service';
 import { GoogleMapsService } from '../locations/google-maps.service';
 
@@ -144,7 +145,10 @@ export class OffersService {
 
     const now = Date.now();
     const maps = this.googleMapsService ?? GoogleMapsService.sharedInstance();
-    return Promise.all(offers.map((o) => this.formatOfferResponse(o, now, maps)));
+    const formatted = await Promise.all(offers.map((o) => this.formatOfferResponse(o, now, maps)));
+    return isFleetDriverRecord(driver)
+      ? formatted.map((item) => redactPricingFieldsForFleetDriver(item as any))
+      : formatted;
     } catch (_) {
       return [];
     }
@@ -155,7 +159,10 @@ export class OffersService {
    * (SENT, EXPIRED, ACCEPTED, DECLINED, CANCELLED), computing authoritative countdown & expiry.
    */
   async getOfferById(offerId: string, driverUserId: string): Promise<OfferResponseDto> {
-    const driver = await this.db.driver.findUnique({ where: { userId: driverUserId }, select: { id: true } });
+    const driver = await this.db.driver.findUnique({
+      where: { userId: driverUserId },
+      select: { id: true, fleetId: true },
+    });
     if (!driver) {
       throw new ForbiddenException('Driver profile not found');
     }
@@ -176,7 +183,8 @@ export class OffersService {
     }
 
     const maps = this.googleMapsService ?? GoogleMapsService.sharedInstance();
-    return this.formatOfferResponse(offer, Date.now(), maps);
+    const formatted = await this.formatOfferResponse(offer, Date.now(), maps);
+    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(formatted as any) : formatted;
   }
 
   private async formatOfferResponse(
@@ -518,7 +526,7 @@ export class OffersService {
       `Offer ${offerId} accepted by driver ${driver.id}. Requirement ${txResult.requirement.id} status is now ${txResult.newStatus}`,
     );
 
-    return {
+    const dtoOut = {
       id: txResult.updatedOffer.id,
       requirementId: txResult.updatedOffer.requirementId,
       driverId: txResult.updatedOffer.driverId,
@@ -539,6 +547,7 @@ export class OffersService {
       expiresAt: txResult.updatedOffer.expiresAt.toISOString(),
       createdAt: txResult.updatedOffer.createdAt.toISOString(),
     };
+    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(dtoOut as any) : dtoOut;
   }
 
   /**
@@ -610,7 +619,7 @@ export class OffersService {
       this.logger.warn(`Redispatch after decline failed for requirement ${offer.requirementId}: ${err.message}`);
     });
 
-    return {
+    const declinedOut = {
       id: updated.id,
       requirementId: updated.requirementId,
       driverId: updated.driverId,
@@ -631,6 +640,7 @@ export class OffersService {
       expiresAt: updated.expiresAt.toISOString(),
       createdAt: updated.createdAt.toISOString(),
     };
+    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(declinedOut as any) : declinedOut;
   }
 }
 

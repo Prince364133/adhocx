@@ -139,7 +139,9 @@ describe('Fleet Portal Operations, Earnings, Incentives & Shifts (Phase 4)', () 
       expect(earnings.driverBreakdown[0].driverId).toBe('d1');
 
       const csv = await service.exportEarningsCsv('fleet-1', {});
-      expect(csv).toContain('Driver ID,Driver Name,Completed Trips,Earnings (INR)');
+      expect(csv).toContain(
+        'Driver ID,Driver Name,Completed Trips,On-Demand Earnings (INR),Corporate ETS Earnings (INR),Total Earnings (INR)',
+      );
       expect(csv).toContain('"Rohan ""Speed"" Verma"');
     });
 

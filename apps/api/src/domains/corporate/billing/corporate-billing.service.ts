@@ -26,6 +26,7 @@ import {
   tdsOf,
 } from './corporate-fare-math';
 import { CorporatePayoutService } from './corporate-payout.service';
+import { assertNotFleetDriverFinanceRestricted } from '../../../common/utils/fleet-isolation.util';
 
 @Injectable()
 export class CorporateBillingService {
@@ -527,7 +528,7 @@ export class CorporateBillingService {
    * (Replaces the old prepareDriverPayoutBatch, which marked earnings PAID with no payment made.)
    */
   public async previewDriverPayoutBatch(dto?: DriverPayoutBatchDto) {
-    const where: any = { payoutStatus: 'UNPAID' };
+    const where: any = { payoutStatus: 'UNPAID', driver: { fleetId: null } };
 
     if (dto?.driverIds && dto.driverIds.length > 0) {
       where.driverId = { in: dto.driverIds };
@@ -626,7 +627,14 @@ export class CorporateBillingService {
   /**
    * Driver Commute Earnings Summary
    */
-  public async getDriverEarningsSummary(driverId: string) {
+  public async getDriverEarningsSummary(driverId: string, enforceFleetRestriction = false) {
+    if (enforceFleetRestriction) {
+      const drv = await this.db.driver.findUnique({
+        where: { id: driverId },
+        select: { id: true, fleetId: true },
+      });
+      assertNotFleetDriverFinanceRestricted(drv);
+    }
     const earnings = await this.db.corporateDriverEarning.findMany({
       // VOIDED earnings (withdrawn by a reassign) are kept for audit but never counted.
       where: { driverId, payoutStatus: { not: 'VOIDED' } },
@@ -753,7 +761,7 @@ export class CorporateBillingService {
       return existing;
     }
 
-    const where: any = { payoutStatus: 'UNPAID' };
+    const where: any = { payoutStatus: 'UNPAID', driver: { fleetId: null } };
     if (dto?.driverIds && dto.driverIds.length > 0) {
       where.driverId = { in: dto.driverIds };
     }

@@ -151,7 +151,7 @@ export default function FleetIncentiveDetailPage() {
               {isTimeBased
                 ? `Time-Based · ${inc.requiredDurationMinutes ?? 0} active mins`
                 : `Trip-Based · ${inc.targetTrips ?? 0} trips`}{' '}
-              · Reward: {formatINR(inc.rewardAmount)} ·{' '}
+              · Reward: {formatINR(inc.rewardAmount ?? 0)} ·{' '}
               {inc.eligibilityScope === ('ALL' as FleetIncentiveEligibility)
                 ? 'All Fleet Drivers'
                 : `${detail.summary.totalAssignedDrivers} Assigned Driver(s)`}{' '}

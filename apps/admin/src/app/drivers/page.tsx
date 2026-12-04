@@ -314,10 +314,22 @@ export default function DriversPage() {
     vehicleModel: "",
     vehicleType: "",
   });
+  const [fleetFilter, setFleetFilter] = useState<string>("ALL");
+  const [fleetsList, setFleetsList] = useState<Array<{ id: string; name: string; code: string; status: string }>>([]);
+  const [selectedFleetToAssign, setSelectedFleetToAssign] = useState<string>("");
+  const [fleetAssigning, setFleetAssigning] = useState(false);
+  const [showFleetAssignConfirm, setShowFleetAssignConfirm] = useState(false);
 
   useEffect(() => {
     loadDrivers(activeTab);
   }, [activeTab]);
+
+  useEffect(() => {
+    adminApi
+      .listFleets({ limit: 100 })
+      .then((res) => setFleetsList(res.items || []))
+      .catch(() => null);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -359,16 +371,27 @@ export default function DriversPage() {
   }
 
   const filteredDrivers = useMemo(() => {
-    if (!search) return drivers;
-    const q = search.toLowerCase();
-    return drivers.filter(
-      (d) =>
+    return drivers.filter((d: any) => {
+      if (fleetFilter === "INDEPENDENT" && d.fleetId) return false;
+      if (fleetFilter === "FLEET" && !d.fleetId) return false;
+      if (
+        fleetFilter !== "ALL" &&
+        fleetFilter !== "INDEPENDENT" &&
+        fleetFilter !== "FLEET" &&
+        d.fleetId !== fleetFilter
+      ) {
+        return false;
+      }
+      if (!search) return true;
+      const q = search.toLowerCase();
+      return (
         d.fullName.toLowerCase().includes(q) ||
         d.phone.toLowerCase().includes(q) ||
         (d.email && d.email.toLowerCase().includes(q)) ||
-        (d.vehiclePlate && d.vehiclePlate.toLowerCase().includes(q)),
-    );
-  }, [drivers, search]);
+        (d.vehiclePlate && d.vehiclePlate.toLowerCase().includes(q))
+      );
+    });
+  }, [drivers, search, fleetFilter]);
 
   async function handleOpenDetails(driver: DriverListItem) {
     try {
@@ -880,9 +903,20 @@ export default function DriversPage() {
     },
     {
       key: "availabilityStatus",
-      label: "Availability",
-      render: (drv) => (
-        <StatusBadge status={drv.availabilityStatus} size="sm" showPulse />
+      label: "Fleet & Availability",
+      render: (drv: any) => (
+        <div className="flex flex-col gap-1">
+          <StatusBadge status={drv.availabilityStatus} size="sm" showPulse />
+          {drv.fleet ? (
+            <span className="text-xs font-semibold text-brand">
+              Fleet: {drv.fleet.name} ({drv.fleet.code})
+            </span>
+          ) : drv.fleetId ? (
+            <span className="text-xs font-semibold text-brand">Fleet Linked</span>
+          ) : (
+            <span className="text-xs text-muted">Independent</span>
+          )}
+        </div>
       ),
     },
     {
@@ -1077,7 +1111,7 @@ export default function DriversPage() {
               }}
               leftIcon={<ArrowLeft size={15} />}
             >
-              Back to Driver Fleet
+              Back to Drivers Directory
             </Button>
             <div className="flex items-center text-base text-muted gap-compact">
               <span>Drivers</span>
@@ -1085,6 +1119,11 @@ export default function DriversPage() {
               <span className="font-bold text-primary">
                 {selectedDriver.fullName}
               </span>
+              {(selectedDriver as any).fleet && (
+                <span className="ml-2 px-2 py-0.5 rounded bg-card-elevated border border-subtle text-xs font-semibold text-brand">
+                  Fleet: {(selectedDriver as any).fleet.name} ({(selectedDriver as any).fleet.code})
+                </span>
+              )}
             </div>
           </div>
 
@@ -1109,6 +1148,58 @@ export default function DriversPage() {
             >
               Edit Profile
             </Button>
+
+            {(selectedDriver as any).fleetId ? (
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={fleetAssigning}
+                onClick={async () => {
+                  setFleetAssigning(true);
+                  try {
+                    await adminApi.removeDriverFromFleet(
+                      selectedDriver.id,
+                      "Removed from fleet by Admin in Drivers Directory",
+                    );
+                    setAlert({ type: "success", message: "Driver removed from fleet and converted to Independent." });
+                    await loadDrivers(activeTab);
+                    await handleOpenDetails(selectedDriver);
+                  } catch (err: any) {
+                    setAlert({ type: "error", message: err?.message || "Failed to remove driver from fleet." });
+                  } finally {
+                    setFleetAssigning(false);
+                  }
+                }}
+              >
+                Remove from Fleet
+              </Button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={selectedFleetToAssign}
+                  onChange={(e) => setSelectedFleetToAssign(e.target.value)}
+                  className="form-input text-xs"
+                  style={{ maxWidth: "170px" }}
+                >
+                  <option value="">Assign to Fleet...</option>
+                  {fleetsList
+                    .filter((f) => f.status === "ACTIVE")
+                    .map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name} ({f.code})
+                      </option>
+                    ))}
+                </select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!selectedFleetToAssign || fleetAssigning}
+                  onClick={() => setShowFleetAssignConfirm(true)}
+                >
+                  Convert to Fleet
+                </Button>
+              </div>
+            )}
 
             {selectedDriver.verificationStatus === "UNDER_REVIEW" && (
               <>
@@ -2314,6 +2405,36 @@ export default function DriversPage() {
             </div>
           </div>
         </Drawer>
+
+        <ConfirmDialog
+          isOpen={showFleetAssignConfirm}
+          onClose={() => !fleetAssigning && setShowFleetAssignConfirm(false)}
+          title="Convert Driver to Fleet Role?"
+          description="Assigning this driver to a Fleet hides all wallet, payout, rate card, and fare screens in their Driver App and routes all future trip payouts to the Fleet Owner."
+          confirmLabel="Assign to Fleet"
+          variant="warning"
+          isLoading={fleetAssigning}
+          onConfirm={async () => {
+            if (!selectedFleetToAssign) return;
+            setFleetAssigning(true);
+            try {
+              await adminApi.assignDriverToFleet(
+                selectedDriver.id,
+                selectedFleetToAssign,
+                "Converted to fleet driver via Admin Drivers Directory",
+              );
+              setShowFleetAssignConfirm(false);
+              setSelectedFleetToAssign("");
+              setAlert({ type: "success", message: "Driver converted to Fleet Driver." });
+              await loadDrivers(activeTab);
+              await handleOpenDetails(selectedDriver);
+            } catch (err: any) {
+              setAlert({ type: "error", message: err?.message || "Failed to assign driver to fleet." });
+            } finally {
+              setFleetAssigning(false);
+            }
+          }}
+        />
       </div>
     );
   }
@@ -2324,9 +2445,9 @@ export default function DriversPage() {
   return (
     <div className="admin-page">
       <PageHeader
-        title="Driver Fleet Management"
-        subtitle="Operational oversight of commercial drivers, compliance documents, and real-time availability"
-        liveStatus="Fleet Active"
+        title="Drivers Directory"
+        subtitle="Operational oversight of commercial drivers, compliance documents, fleet associations, and availability"
+        liveStatus="Directory Active"
       />
 
       {alert && (
@@ -2345,6 +2466,25 @@ export default function DriversPage() {
         onSearchChange={setSearch}
         searchPlaceholder="Search by driver name, phone, email, plate..."
       />
+
+      <div className="flex flex-wrap items-center gap-3 mb-3">
+        <label className="text-xs font-semibold text-secondary">Fleet Filter:</label>
+        <select
+          value={fleetFilter}
+          onChange={(e) => setFleetFilter(e.target.value)}
+          className="form-input text-xs"
+          style={{ maxWidth: "240px" }}
+        >
+          <option value="ALL">All Drivers (Independent + Fleet)</option>
+          <option value="INDEPENDENT">Independent Drivers Only</option>
+          <option value="FLEET">Fleet Drivers Only</option>
+          {fleetsList.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name} ({f.code})
+            </option>
+          ))}
+        </select>
+      </div>
 
       <DataTable
         columns={columns}

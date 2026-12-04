@@ -1,5 +1,6 @@
 import '../../../shared/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../../services/auth_service.dart';
 import 'about_modal.dart' show kAdhocxOperatorStatement;
 
 class _ModalShell extends StatelessWidget {
@@ -82,13 +83,19 @@ class TermsModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isFleetDriver = AuthService.instance.currentUser?.isFleetDriver ?? false;
+    final driverSections = isFleetDriver
+        ? _driverSections
+            .where((w) => w is! _TermsSection || w.title != 'Settlement Policy')
+            .toList(growable: false)
+        : _driverSections;
     return _ModalShell(
       title: 'Terms & Conditions',
       icon: Icons.gavel_rounded,
       iconColor: AppColors.warning,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: forVendor ? _vendorSections : _driverSections,
+        children: forVendor ? _vendorSections : driverSections,
       ),
     );
   }

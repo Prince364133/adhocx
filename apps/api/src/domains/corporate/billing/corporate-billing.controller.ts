@@ -18,7 +18,9 @@ import {
   GenerateInvoiceBatchDto,
   CorporateInvoiceStatus,
   UserRole,
+  AuthUserDto,
 } from '@adhocx/contracts';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../../common/guards/auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { CorporateAccessGuard } from '../../../common/guards/corporate-access.guard';
@@ -158,8 +160,11 @@ export class CorporateBillingController {
   @CorporateResource('driver', 'driverId')
   @ApiOperation({ summary: 'Get driver corporate commute earnings summary with TDS breakdown' })
   @ApiResponse({ status: 200, description: 'Driver earnings summary' })
-  public async getDriverEarningsSummary(@Param('driverId') driverId: string) {
-    return this.billingService.getDriverEarningsSummary(driverId);
+  public async getDriverEarningsSummary(
+    @Param('driverId') driverId: string,
+    @CurrentUser() user?: AuthUserDto,
+  ) {
+    return this.billingService.getDriverEarningsSummary(driverId, user?.role === UserRole.DRIVER);
   }
 
   // ---------------------------------------------------------------------------

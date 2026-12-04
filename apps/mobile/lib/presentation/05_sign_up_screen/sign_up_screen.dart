@@ -8,6 +8,7 @@ import '../../core/utils/app_toast.dart';
 import '../../core/utils/name_utils.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
+import '../../services/driver_service.dart';
 import '../../services/onboarding_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -34,10 +35,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
-  final _referralController = TextEditingController();
+  final _codeController = TextEditingController();
 
   bool _agreeToTerms = false;
   bool _isLoading = false;
+  bool _checkingCode = false;
+  bool _isCodeValid = false;
+  String? _codeStatusText;
 
   @override
   void initState() {
@@ -51,7 +55,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _termsRecognizer.dispose();
     _privacyRecognizer.dispose();
     _phoneController.dispose();
-    _referralController.dispose();
+    _codeController.dispose();
     super.dispose();
   }
 
@@ -123,8 +127,34 @@ class _SignUpScreenState extends State<SignUpScreen> {
         gender: onboarding.gender,
         phone: phoneE164,
       );
-      if (_referralController.text.trim().isNotEmpty) {
-        onboarding.setReferralCode(_referralController.text.trim());
+      final codeText = _codeController.text.trim().toUpperCase();
+      final looksLikeFleet = codeText.startsWith('FLT-') ||
+          (codeText.startsWith('FLT') && codeText.length >= 4);
+      if (looksLikeFleet) {
+        onboarding.setReferralCode('');
+        if (!_isCodeValid) {
+          try {
+            final check = await DriverService.instance.checkFleetCode(codeText);
+            if (check['valid'] == true) {
+              onboarding.setFleetCode(
+                codeText,
+                fleetId: check['fleetId']?.toString(),
+                fleetName: check['fleetName']?.toString(),
+                validated: true,
+              );
+            } else {
+              onboarding.setFleetCode(codeText);
+            }
+          } catch (_) {
+            onboarding.setFleetCode(codeText);
+          }
+        }
+      } else if (codeText.isNotEmpty) {
+        onboarding.clearFleetCode();
+        onboarding.setReferralCode(codeText);
+      } else {
+        onboarding.clearFleetCode();
+        onboarding.setReferralCode('');
       }
 
       final res = await authService.requestOtp(
@@ -260,15 +290,117 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     if (isDriver) ...[
                       const SizedBox(height: AppSpacing.md),
                       AppTextField(
-                        controller: _referralController,
-                        label: 'Referral Code (Optional)',
-                        hintText: 'e.g. ADH8K9',
-                        prefixIcon: const Icon(Icons.card_giftcard_rounded, size: 20),
+                        controller: _codeController,
+                        label: 'Referral or Fleet Code (Optional)',
+                        hintText: 'e.g. FLT-9AB47C or ADH8K9',
+                        prefixIcon: Icon(
+                          onboarding.isJoiningFleet
+                              ? Icons.domain_verification_rounded
+                              : Icons.card_giftcard_rounded,
+                          size: 20,
+                        ),
                         textCapitalization: TextCapitalization.characters,
-                        onChanged: (val) {
-                          onboarding.setReferralCode(val.trim());
+                        onChanged: (val) async {
+                          final trimmed = val.trim().toUpperCase();
+                          if (trimmed.isEmpty) {
+                            onboarding.clearFleetCode();
+                            onboarding.setReferralCode('');
+                            setState(() {
+                              _checkingCode = false;
+                              _isCodeValid = false;
+                              _codeStatusText = null;
+                            });
+                            return;
+                          }
+
+                          final looksLikeFleetCode = trimmed.startsWith('FLT-') ||
+                              (trimmed.startsWith('FLT') && trimmed.length >= 4);
+
+                          if (!looksLikeFleetCode) {
+                            onboarding.clearFleetCode();
+                            onboarding.setReferralCode(trimmed);
+                            setState(() {
+                              _checkingCode = false;
+                              _isCodeValid = true;
+                              _codeStatusText = 'Referral code applied: $trimmed';
+                            });
+                            return;
+                          }
+
+                          onboarding.setReferralCode('');
+                          onboarding.setFleetCode(trimmed);
+                          if (trimmed.length < 6) {
+                            setState(() {
+                              _checkingCode = false;
+                              _isCodeValid = false;
+                              _codeStatusText = 'Enter full Fleet Code (e.g. FLT-XXXXXX)';
+                            });
+                            return;
+                          }
+
+                          setState(() => _checkingCode = true);
+                          try {
+                            final res = await DriverService.instance.checkFleetCode(trimmed);
+                            if (!mounted) return;
+                            final valid = res['valid'] == true;
+                            if (valid) {
+                              onboarding.setFleetCode(
+                                trimmed,
+                                fleetId: res['fleetId']?.toString(),
+                                fleetName: res['fleetName']?.toString(),
+                                validated: true,
+                              );
+                            }
+                            setState(() {
+                              _checkingCode = false;
+                              _isCodeValid = valid;
+                              _codeStatusText = valid
+                                  ? 'Fleet verified: ${res['fleetName'] ?? trimmed}'
+                                  : 'Invalid Fleet Code';
+                            });
+                          } catch (e) {
+                            if (!mounted) return;
+                            final msg = e.toString().replaceAll('Exception: ', '');
+                            final isMissingEndpoint =
+                                msg.contains('Cannot POST') || msg.contains('404');
+                            setState(() {
+                              _checkingCode = false;
+                              _isCodeValid = isMissingEndpoint;
+                              _codeStatusText = isMissingEndpoint
+                                  ? 'Fleet code saved — will verify during KYC'
+                                  : msg;
+                            });
+                          }
                         },
+                        suffixIcon: _checkingCode
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              )
+                            : (_codeStatusText != null
+                                ? Icon(
+                                    _isCodeValid
+                                        ? Icons.check_circle_rounded
+                                        : Icons.error_outline_rounded,
+                                    color: _isCodeValid ? AppColors.accentGreen : AppColors.error,
+                                  )
+                                : null),
                       ),
+                      if (_codeStatusText != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          _codeStatusText!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _isCodeValid ? AppColors.accentGreen : AppColors.error,
+                          ),
+                        ),
+                      ],
                     ],
                     const SizedBox(height: AppSpacing.lg),
 

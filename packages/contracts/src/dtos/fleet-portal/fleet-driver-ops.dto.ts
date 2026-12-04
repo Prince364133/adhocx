@@ -71,6 +71,7 @@ export class FleetDriverDetailDto extends FleetDriverSummaryDto {
   fleetAssignedAt?: string;
   trips!: Array<{
     id: string;
+    source?: 'ON_DEMAND' | 'CORPORATE_ETS';
     status: string;
     pickupAddress: string;
     dropAddress: string;

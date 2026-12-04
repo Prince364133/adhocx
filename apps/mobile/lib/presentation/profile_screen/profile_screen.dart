@@ -376,6 +376,98 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Future<void> _showJoinFleetDialog() async {
+    final controller = TextEditingController();
+    String? errorMsg;
+    bool submitting = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Text('Join a Fleet (Switch Role)'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Enter the Fleet Code shared by your Fleet Partner. Switching to a Fleet Driver links your rides to the fleet and hides wallet, payout, and fare pricing screens.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: controller,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: 'Fleet Code',
+                      hintText: 'e.g. FLT-9AB47C',
+                      border: const OutlineInputBorder(),
+                      errorText: errorMsg,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting ? null : () => Navigator.of(ctx).pop(),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          final code = controller.text.trim().toUpperCase();
+                          if (code.length < 6) {
+                            setDialogState(() {
+                              errorMsg = 'Please enter a valid Fleet Code.';
+                            });
+                            return;
+                          }
+                          setDialogState(() {
+                            submitting = true;
+                            errorMsg = null;
+                          });
+                          try {
+                            final res = await DriverService.instance
+                                .validateAndAssociateFleetCode(code);
+                            if (!ctx.mounted) return;
+                            Navigator.of(ctx).pop();
+                            if (!mounted) return;
+                            setState(() {});
+                            final fleetName = res['fleetName']?.toString() ?? 'Fleet';
+                            Fluttertoast.showToast(
+                              msg: 'Switched to Fleet Driver ($fleetName)',
+                              backgroundColor: AppColors.accentGreen,
+                              textColor: Colors.white,
+                            );
+                          } catch (e) {
+                            setDialogState(() {
+                              submitting = false;
+                              errorMsg = e
+                                  .toString()
+                                  .replaceAll('Exception: ', '');
+                            });
+                          }
+                        },
+                  child: submitting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Switch to Fleet Driver'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    controller.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -479,28 +571,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: AppSpacing.xl),
 
-                // ── Section 2: Earnings & Rates ──────────────────────
-                _buildSectionTitle('EARNINGS & RATES', isDark),
+                // ── Section 2: Operations / Earnings & Rates ─────────
+                _buildSectionTitle(
+                  AuthService.instance.currentUser?.isFleetDriver == true
+                      ? 'FLEET & TRIPS'
+                      : 'EARNINGS & RATES',
+                  isDark,
+                ),
                 const SizedBox(height: AppSpacing.xs),
                 _buildCardGroup(
                   isDark: isDark,
                   children: [
-                    ProfileMenuItemWidget(
-                      icon: Icons.account_balance_wallet_outlined,
-                      iconColor: AppColors.accentGreen,
-                      label: context.tr('Earnings'),
-                      subtitle: context.tr('Wallet balance, transactions & withdrawals'),
-                      onTap: () => context.push(AppRoutes.walletScreen),
-                    ),
-                    _divider(isDark),
-                    ProfileMenuItemWidget(
-                      icon: Icons.card_giftcard_rounded,
-                      iconColor: AppColors.primary,
-                      label: context.tr('Refer & Earn ₹500'),
-                      subtitle: context.tr('Invite drivers & unlock milestone cash rewards'),
-                      onTap: () => context.push(AppRoutes.referralScreen),
-                    ),
-                    _divider(isDark),
+                    if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                      ProfileMenuItemWidget(
+                        icon: Icons.account_balance_wallet_outlined,
+                        iconColor: AppColors.accentGreen,
+                        label: context.tr('Earnings'),
+                        subtitle: context.tr('Wallet balance, transactions & withdrawals'),
+                        onTap: () => context.push(AppRoutes.walletScreen),
+                      ),
+                      _divider(isDark),
+                      ProfileMenuItemWidget(
+                        icon: Icons.card_giftcard_rounded,
+                        iconColor: AppColors.primary,
+                        label: context.tr('Refer & Earn ₹500'),
+                        subtitle: context.tr('Invite drivers & unlock milestone cash rewards'),
+                        onTap: () => context.push(AppRoutes.referralScreen),
+                      ),
+                      _divider(isDark),
+                    ] else ...[
+                      ProfileMenuItemWidget(
+                        icon: Icons.flag_outlined,
+                        iconColor: AppColors.accentGreen,
+                        label: context.tr('Fleet Goals & Incentives'),
+                        subtitle: context.tr('Track trip targets & active fleet milestones'),
+                        onTap: () => context.push(AppRoutes.fleetIncentivesScreen),
+                      ),
+                      _divider(isDark),
+                    ],
                     ProfileMenuItemWidget(
                       icon: Icons.history_rounded,
                       iconColor: AppColors.info,
@@ -508,14 +616,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       subtitle: context.tr('Review your completed rides'),
                       onTap: () => context.push(AppRoutes.tripsScreen),
                     ),
-                    _divider(isDark),
-                    ProfileMenuItemWidget(
-                      icon: Icons.receipt_long_outlined,
-                      iconColor: AppColors.primary,
-                      label: context.tr('Driver Rate Card'),
-                      subtitle: context.tr('Standard base fare & distance rates'),
-                      onTap: () => _openModal(const RateCardModal()),
-                    ),
+                    if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                      _divider(isDark),
+                      ProfileMenuItemWidget(
+                        icon: Icons.receipt_long_outlined,
+                        iconColor: AppColors.primary,
+                        label: context.tr('Driver Rate Card'),
+                        subtitle: context.tr('Standard base fare & distance rates'),
+                        onTap: () => _openModal(const RateCardModal()),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xl),
@@ -551,6 +661,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       onTap: _showThemeSelector,
                     ),
+                    if (AuthService.instance.currentUser?.isDriver == true &&
+                        AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                      _divider(isDark),
+                      ProfileMenuItemWidget(
+                        icon: Icons.domain_add_rounded,
+                        iconColor: AppColors.primary,
+                        label: context.tr('Join a Fleet (Switch Role)'),
+                        subtitle: context.tr('Enter Fleet Code to convert to Fleet Driver'),
+                        onTap: _showJoinFleetDialog,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xl),

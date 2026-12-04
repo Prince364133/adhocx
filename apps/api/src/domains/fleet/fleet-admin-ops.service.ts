@@ -13,6 +13,8 @@ import {
   AuthUserDto,
   CreateFleetAdminUserDto,
   CreateFleetShortfallDto,
+  UpdateFleetShortfallDto,
+  AdminFleetShortfallQueryDto,
   FleetAdminRole,
   FleetBankAccountDto,
   FleetNotificationEventType,
@@ -793,7 +795,7 @@ export class FleetAdminOperationsService {
           senderRole: admin?.role || 'ADMIN',
           senderName: admin?.fullName || 'AdhocX Support',
           body,
-          attachments: [] as any,
+          attachments: (dto.attachments ?? []) as any,
         },
       });
 
@@ -998,5 +1000,174 @@ export class FleetAdminOperationsService {
       .catch(() => null);
 
     return this.mapShortfall(created);
+  }
+
+  async listAllShortfalls(query: AdminFleetShortfallQueryDto) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+    const skip = (page - 1) * limit;
+    const where: any = {};
+    if (query.status && query.status !== 'ALL') where.status = query.status;
+    if (query.fleetId) where.fleetId = query.fleetId;
+
+    const [rows, total] = await Promise.all([
+      this.db.fleetShortfallRecord.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { periodEnd: 'desc' },
+        include: {
+          fleet: { select: { id: true, name: true, code: true, ownerName: true } },
+        },
+      }),
+      this.db.fleetShortfallRecord.count({ where }),
+    ]);
+
+    return {
+      items: rows.map((r) => ({ ...this.mapShortfall(r), fleet: (r as any).fleet })),
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+  }
+
+  async updateShortfall(
+    shortfallId: string,
+    dto: UpdateFleetShortfallDto,
+    admin?: AuthUserDto,
+  ) {
+    const existing = await this.db.fleetShortfallRecord.findUnique({
+      where: { id: shortfallId },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        errorCode: 'FLEET_SHORTFALL_NOT_FOUND',
+        message: 'Shortfall record not found.',
+      });
+    }
+
+    const VALID_TRANSITIONS: Record<string, string[]> = {
+      RECORDED: ['APPROVED', 'WAIVED', 'SETTLED'],
+      APPROVED: ['SETTLED', 'WAIVED'],
+      SETTLED: [],
+      WAIVED: [],
+    };
+    if (dto.status && dto.status !== existing.status) {
+      const allowed = VALID_TRANSITIONS[existing.status] || [];
+      if (!allowed.includes(dto.status)) {
+        throw new BadRequestException({
+          errorCode: 'INVALID_SHORTFALL_TRANSITION',
+          message: `Cannot transition shortfall from ${existing.status} to ${dto.status}.`,
+        });
+      }
+    }
+
+    const actualOffered =
+      dto.actualTripsOffered !== undefined
+        ? Math.floor(dto.actualTripsOffered)
+        : existing.actualTripsOffered;
+    const shortfallTrips = Math.max(0, existing.minimumTripsRequired - actualOffered);
+
+    const updated = await this.db.fleetShortfallRecord.update({
+      where: { id: shortfallId },
+      data: {
+        ...(dto.status ? { status: dto.status } : {}),
+        ...(dto.status === 'APPROVED' && admin?.id
+          ? { approvedByAdminId: admin.id }
+          : {}),
+        ...(dto.status === 'SETTLED'
+          ? {
+              settledAt: new Date(),
+              ...(admin?.id && !existing.approvedByAdminId
+                ? { approvedByAdminId: admin.id }
+                : {}),
+            }
+          : {}),
+        ...(dto.compensationAmount !== undefined
+          ? { compensationAmount: dto.compensationAmount }
+          : {}),
+        ...(dto.actualTripsOffered !== undefined
+          ? { actualTripsOffered: actualOffered, shortfallTrips }
+          : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes.trim() || null } : {}),
+      },
+    });
+
+    await this.writeAudit(admin, 'FLEET_SHORTFALL_UPDATED', 'FleetShortfallRecord', updated.id, {
+      fleetId: updated.fleetId,
+      fromStatus: existing.status,
+      toStatus: updated.status,
+      compensationAmount: updated.compensationAmount != null ? Number(updated.compensationAmount) : null,
+    });
+
+    if (dto.status && dto.status !== existing.status) {
+      await this.fleetNotifications
+        .createNotification({
+          fleetId: updated.fleetId,
+          eventType: FleetNotificationEventType.FLEET_ANNOUNCEMENT,
+          title: `Shortfall Claim ${updated.status}`,
+          message: `Shortfall record for period ending ${updated.periodEnd.toISOString().slice(0, 10)} is now ${updated.status}.`,
+          entityType: 'SHORTFALL',
+          entityId: updated.id,
+          actionUrl: '/earnings',
+        })
+        .catch(() => null);
+    }
+
+    return this.mapShortfall(updated);
+  }
+
+  async getActualTripsOfferedForPeriod(
+    fleetId: string,
+    periodStart?: string,
+    periodEnd?: string,
+  ) {
+    const fleet = await this.db.fleet.findUnique({ where: { id: fleetId }, select: { id: true } });
+    if (!fleet) {
+      throw new NotFoundException({ errorCode: 'FLEET_NOT_FOUND', message: 'Fleet not found.' });
+    }
+    const start = periodStart ? new Date(periodStart) : new Date(Date.now() - 30 * 86400_000);
+    const end = periodEnd ? new Date(periodEnd) : new Date();
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      throw new BadRequestException({
+        errorCode: 'INVALID_SHORTFALL_PERIOD',
+        message: 'Valid periodStart and periodEnd are required.',
+      });
+    }
+
+    const fleetDrivers = await this.db.driver.findMany({
+      where: { fleetId },
+      select: { id: true },
+    });
+    const driverIds = fleetDrivers.map((d) => d.id);
+    if (driverIds.length === 0) {
+      return { actualTripsOffered: 0, onDemandOffered: 0, corporateEtsOffered: 0 };
+    }
+
+    const [onDemandOffered, corporateEtsOffered] = await Promise.all([
+      this.db.offer?.count
+        ? this.db.offer.count({
+            where: {
+              driverId: { in: driverIds },
+              createdAt: { gte: start, lte: end },
+            },
+          })
+        : Promise.resolve(0),
+      (this.db as any).corporateRouteOffer?.count
+        ? (this.db as any).corporateRouteOffer.count({
+            where: {
+              driverId: { in: driverIds },
+              createdAt: { gte: start, lte: end },
+            },
+          })
+        : Promise.resolve(0),
+    ]);
+
+    return {
+      actualTripsOffered: onDemandOffered + corporateEtsOffered,
+      onDemandOffered,
+      corporateEtsOffered,
+    };
   }
 }

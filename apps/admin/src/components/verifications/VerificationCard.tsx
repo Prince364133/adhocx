@@ -82,7 +82,7 @@ export const VerificationCard: React.FC<CardProps> = ({
             }}
           >
             {isDriver ? <BadgeCheck size={12} /> : <Building2 size={12} />}
-            <span>{isDriver ? "DRIVER" : "VENDOR"} KYC</span>
+            <span>{item.entityType === "DRIVER" ? "DRIVER" : item.entityType === "FLEET" ? "FLEET" : "VENDOR"} KYC</span>
           </span>
 
           <span

@@ -17,6 +17,7 @@ import { DatabaseService } from '../../database/database.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { assertNotFleetDriverFinanceRestricted } from '../../common/utils/fleet-isolation.util';
 
 @Injectable()
 export class SettlementsService {
@@ -46,6 +47,7 @@ export class SettlementsService {
     if (!driver) {
       throw new NotFoundException('Driver profile not found');
     }
+    assertNotFleetDriverFinanceRestricted(driver);
 
     const policy = await this.db.systemPolicyConfig.findUnique({ where: { key: 'GLOBAL_POLICY' } });
     const minWithdrawal = policy ? Number(policy.minWithdrawalAmount) : 1000.00;
@@ -323,6 +325,7 @@ export class SettlementsService {
     if (!driver) {
       throw new NotFoundException('Driver profile not found');
     }
+    assertNotFleetDriverFinanceRestricted(driver);
 
     const settlement = await this.db.settlement.findUnique({
       where: { id: settlementId },
@@ -473,6 +476,7 @@ export class SettlementsService {
     if (!driver) {
       return [];
     }
+    assertNotFleetDriverFinanceRestricted(driver);
 
     const settlements = await this.db.settlement.findMany({
       where: { driverId: driver.id },
@@ -495,8 +499,11 @@ export class SettlementsService {
       throw new NotFoundException('Settlement record not found');
     }
 
-    if (role === UserRole.DRIVER && settlement.driver.userId !== userId) {
-      throw new ForbiddenException('You are not authorized to view this settlement');
+    if (role === UserRole.DRIVER) {
+      if (settlement.driver.userId !== userId) {
+        throw new ForbiddenException('You are not authorized to view this settlement');
+      }
+      assertNotFleetDriverFinanceRestricted(settlement.driver);
     }
 
     return this.mapToDto(settlement, settlement.driver, role === UserRole.ADMIN);

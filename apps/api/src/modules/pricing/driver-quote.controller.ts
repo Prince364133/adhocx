@@ -21,7 +21,13 @@ export class DriverQuoteController {
 
   @Get('pricing/rate-card')
   @ApiOperation({ summary: 'Return active driver-visible distance rate card directly from database' })
-  async getDriverRateCard(@Query('vehicleCategory') vehicleCategory?: string) {
+  async getDriverRateCard(
+    @CurrentUser() user: AuthUserDto,
+    @Query('vehicleCategory') vehicleCategory?: string,
+  ) {
+    if (user.role === UserRole.DRIVER) {
+      await this.distancePricing.assertDriverCanViewPricing(user.id);
+    }
     return this.distancePricing.getActiveDriverRateCard(vehicleCategory || 'ALL');
   }
 

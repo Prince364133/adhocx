@@ -257,35 +257,106 @@ export class FleetFinanceService {
     const monthlyMap = new Map<string, { grossEarnings: number; trips: number }>();
     const driverTotals = new Map<
       string,
-      { trips: number; grossFare: number; earnings: number; lastTripAt?: string }
+      {
+        trips: number;
+        grossFare: number;
+        earnings: number;
+        onDemandEarnings: number;
+        corporateEtsEarnings: number;
+        lastTripAt?: string;
+      }
     >();
     let totalEarnings = 0;
+    let onDemandTotal = 0;
+    let corporateEtsTotal = 0;
 
-    for (const t of periodTrips) {
-      const amt = Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
-      const fare = Number(t.fare ?? amt);
-      totalEarnings += amt;
+    if (query.source !== 'CORPORATE_ETS') {
+      for (const t of periodTrips) {
+        const amt = Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
+        const fare = Number(t.fare ?? amt);
+        totalEarnings += amt;
+        onDemandTotal += amt;
 
-      const month = t.createdAt.toISOString().slice(0, 7);
-      const mEntry = monthlyMap.get(month) || { grossEarnings: 0, trips: 0 };
-      mEntry.grossEarnings += amt;
-      mEntry.trips++;
-      monthlyMap.set(month, mEntry);
+        const month = t.createdAt.toISOString().slice(0, 7);
+        const mEntry = monthlyMap.get(month) || { grossEarnings: 0, trips: 0 };
+        mEntry.grossEarnings += amt;
+        mEntry.trips++;
+        monthlyMap.set(month, mEntry);
 
-      const tripIso = (t.completedAt || t.createdAt).toISOString();
-      const dEntry = driverTotals.get(t.driverId) || {
-        trips: 0,
-        grossFare: 0,
-        earnings: 0,
-        lastTripAt: tripIso,
-      };
-      dEntry.trips++;
-      dEntry.grossFare += fare;
-      dEntry.earnings += amt;
-      if (!dEntry.lastTripAt || tripIso > dEntry.lastTripAt) {
-        dEntry.lastTripAt = tripIso;
+        const tripIso = (t.completedAt || t.createdAt).toISOString();
+        const dEntry = driverTotals.get(t.driverId) || {
+          trips: 0,
+          grossFare: 0,
+          earnings: 0,
+          onDemandEarnings: 0,
+          corporateEtsEarnings: 0,
+          lastTripAt: tripIso,
+        };
+        dEntry.trips++;
+        dEntry.grossFare += fare;
+        dEntry.earnings += amt;
+        dEntry.onDemandEarnings += amt;
+        if (!dEntry.lastTripAt || tripIso > dEntry.lastTripAt) {
+          dEntry.lastTripAt = tripIso;
+        }
+        driverTotals.set(t.driverId, dEntry);
       }
-      driverTotals.set(t.driverId, dEntry);
+    }
+
+    if (
+      query.source !== 'ON_DEMAND' &&
+      driverIds.length > 0 &&
+      (this.db as any).corporateDriverEarning?.findMany
+    ) {
+      const corpEarnings: any[] = await (this.db as any).corporateDriverEarning.findMany({
+        where: {
+          driverId: { in: driverIds },
+          payoutStatus: { not: 'VOIDED' },
+          route: { status: 'COMPLETED' },
+          ...(query.from || query.to
+            ? {
+                createdAt: {
+                  ...(query.from ? { gte: new Date(query.from) } : {}),
+                  ...(query.to ? { lte: new Date(`${query.to}T23:59:59.999Z`) } : {}),
+                },
+              }
+            : {}),
+        },
+        select: {
+          driverId: true,
+          totalEarnedPaise: true,
+          createdAt: true,
+        },
+      });
+      for (const e of corpEarnings) {
+        const amt = Number(e.totalEarnedPaise || 0) / 100;
+        totalEarnings += amt;
+        corporateEtsTotal += amt;
+
+        const month = new Date(e.createdAt).toISOString().slice(0, 7);
+        const mEntry = monthlyMap.get(month) || { grossEarnings: 0, trips: 0 };
+        mEntry.grossEarnings += amt;
+        mEntry.trips++;
+        monthlyMap.set(month, mEntry);
+
+        const tripIso = new Date(e.createdAt).toISOString();
+        const dEntry = driverTotals.get(e.driverId) || {
+          trips: 0,
+          grossFare: 0,
+          earnings: 0,
+          onDemandEarnings: 0,
+          corporateEtsEarnings: 0,
+          lastTripAt: tripIso,
+        };
+        dEntry.trips++;
+        dEntry.grossFare += amt;
+        dEntry.earnings += amt;
+        dEntry.corporateEtsEarnings += amt;
+        if (!dEntry.lastTripAt || tripIso > dEntry.lastTripAt) {
+          dEntry.lastTripAt = tripIso;
+        }
+        driverTotals.set(e.driverId, dEntry);
+      }
     }
 
     const lifetimeEarned = lifetimeTrips.reduce(
@@ -349,6 +420,10 @@ export class FleetFinanceService {
       averageEarningPerTrip,
       shortfallCompensationTotal,
       bankAccount,
+      sourceBreakdown: {
+        onDemand: onDemandTotal,
+        corporateEts: corporateEtsTotal,
+      },
       monthlySummary: Array.from(monthlyMap.entries())
         .sort(([a], [b]) => b.localeCompare(a))
         .map(([month, v]) => ({ month, ...v })),
@@ -367,6 +442,8 @@ export class FleetFinanceService {
             earnings: v.earnings,
             avgPerTrip: v.trips > 0 ? v.earnings / v.trips : 0,
             lastTripAt: v.lastTripAt,
+            onDemandEarnings: v.onDemandEarnings,
+            corporateEtsEarnings: v.corporateEtsEarnings,
           };
         })
         .sort((a, b) => b.earnings - a.earnings),
@@ -384,6 +461,8 @@ export class FleetFinanceService {
       'Completed Trips',
       'Cancelled Trips',
       'Gross Fare (INR)',
+      'On-Demand Earnings (INR)',
+      'Corporate ETS Earnings (INR)',
       'Net Earnings (INR)',
     ];
     const rows = earnings.driverBreakdown.map((d) =>
@@ -395,6 +474,8 @@ export class FleetFinanceService {
         String(d.trips),
         String(d.cancelledTrips ?? 0),
         (d.grossFare ?? d.earnings).toFixed(2),
+        (d.onDemandEarnings ?? d.earnings).toFixed(2),
+        (d.corporateEtsEarnings ?? 0).toFixed(2),
         d.earnings.toFixed(2),
       ].join(','),
     );
@@ -465,6 +546,9 @@ export class FleetFinanceService {
     const mergedNotes = [dto.notes?.trim(), bankSnapshot].filter(Boolean).join('\n') || null;
 
     const created = await this.db.$transaction(async (tx) => {
+      if (typeof (tx as any).$executeRaw === 'function') {
+        await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ctx.fleetId}))`;
+      }
       const fleetDrivers = await tx.driver.findMany({
         where: { fleetId: ctx.fleetId },
         select: { id: true },
@@ -476,10 +560,27 @@ export class FleetFinanceService {
             select: { totalDriverEarnings: true, driverRate: true },
           })
         : [];
-      const totalEarned = completedTrips.reduce(
+      const tripEarned = completedTrips.reduce(
         (sum, t) => sum + Number(t.totalDriverEarnings ?? t.driverRate ?? 0),
         0,
       );
+
+      let corpEarned = 0;
+      if (driverIds.length > 0 && (tx as any).corporateDriverEarning?.findMany) {
+        const corpEarnings: any[] = await (tx as any).corporateDriverEarning.findMany({
+          where: {
+            driverId: { in: driverIds },
+            payoutStatus: { not: 'VOIDED' },
+            route: { status: 'COMPLETED' },
+          },
+          select: { totalEarnedPaise: true },
+        });
+        corpEarned = corpEarnings.reduce(
+          (sum, e) => sum + Number(e.totalEarnedPaise || 0) / 100,
+          0,
+        );
+      }
+      const totalEarned = tripEarned + corpEarned;
 
       const committedPayouts = await tx.fleetPayoutRequest.findMany({
         where: {

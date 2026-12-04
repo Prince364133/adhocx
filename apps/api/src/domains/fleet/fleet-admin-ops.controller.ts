@@ -25,6 +25,8 @@ import {
   AuthUserDto,
   CreateFleetAdminUserDto,
   CreateFleetShortfallDto,
+  UpdateFleetShortfallDto,
+  AdminFleetShortfallQueryDto,
   ProcessFleetPayoutDto,
   UpdateFleetAdminUserDto,
   UserRole,
@@ -140,6 +142,32 @@ export class FleetAdminOperationsController {
   }
 
   // ── Fleet Shortfall Claims (FleetShortfallRecord) ────────────────────────────
+
+  @Get('shortfalls')
+  @ApiOperation({ summary: 'List shortfall compensation claims across all fleets' })
+  async listAllShortfalls(@Query() query: AdminFleetShortfallQueryDto) {
+    return this.ops.listAllShortfalls(query);
+  }
+
+  @Patch('shortfalls/:shortfallId')
+  @ApiOperation({ summary: 'Approve, settle, waive, or update an existing fleet shortfall claim' })
+  async updateShortfall(
+    @Param('shortfallId') shortfallId: string,
+    @Body() dto: UpdateFleetShortfallDto,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.ops.updateShortfall(shortfallId, dto, user);
+  }
+
+  @Get(':fleetId/shortfalls/offered-count')
+  @ApiOperation({ summary: 'Compute actual trips offered to a fleet in a period' })
+  async getShortfallOfferedCount(
+    @Param('fleetId') fleetId: string,
+    @Query('periodStart') periodStart: string,
+    @Query('periodEnd') periodEnd: string,
+  ) {
+    return this.ops.getActualTripsOfferedForPeriod(fleetId, periodStart, periodEnd);
+  }
 
   @Get(':fleetId/shortfalls')
   @ApiOperation({ summary: 'List shortfall compensation records for a fleet' })

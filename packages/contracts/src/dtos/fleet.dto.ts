@@ -269,6 +269,38 @@ export class CreateFleetShortfallDto {
   notes?: string;
 }
 
+export class UpdateFleetShortfallDto {
+  @IsOptional()
+  @IsIn(['RECORDED', 'APPROVED', 'SETTLED', 'WAIVED'])
+  status?: 'RECORDED' | 'APPROVED' | 'SETTLED' | 'WAIVED';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  compensationAmount?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  actualTripsOffered?: number;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+}
+
+export class AdminFleetShortfallQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+  @IsOptional()
+  @IsString()
+  fleetId?: string;
+}
+
 export class AdminFleetSupportQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
@@ -291,6 +323,11 @@ export class AdminReplyFleetSupportDto {
   @IsNotEmpty({ message: 'Reply body is required' })
   @IsString()
   body!: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  attachments?: string[];
 }
 
 export class AdminUpdateFleetSupportStatusDto {

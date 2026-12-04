@@ -31,6 +31,10 @@ class OnboardingProvider extends ChangeNotifier {
 
   // Step 2 & 3: Identity and Vehicle Information (Driver)
   String _referralCode = '';
+  String _fleetCode = '';
+  String? _validatedFleetId;
+  String? _validatedFleetName;
+  bool _isFleetCodeValidated = false;
   String _vehicleType = '';
   String _carModel = '';
   String _color = '';
@@ -83,6 +87,11 @@ class OnboardingProvider extends ChangeNotifier {
   String get registrationNumber => _registrationNumber;
   String get modelYear => _modelYear;
   String get companyName => _companyName;
+  String get fleetCode => _fleetCode;
+  String? get validatedFleetId => _validatedFleetId;
+  String? get validatedFleetName => _validatedFleetName;
+  bool get isFleetCodeValidated => _isFleetCodeValidated;
+  bool get isJoiningFleet => _fleetCode.trim().isNotEmpty;
   String get brandName => _brandName;
   String get businessType => _businessType;
   String get gstNumber => _gstNumber;
@@ -298,6 +307,26 @@ class OnboardingProvider extends ChangeNotifier {
     if (rcNumber != null && rcNumber.trim().isNotEmpty) {
       _rcNumber = rcNumber.trim().toUpperCase();
     }
+    notifyListeners();
+  }
+
+  void setFleetCode(String code, {String? fleetId, String? fleetName, bool validated = false}) {
+    final normalized = code.trim().toUpperCase();
+    _fleetCode = normalized;
+    _validatedFleetId = validated ? fleetId : null;
+    _validatedFleetName = validated ? fleetName : null;
+    _isFleetCodeValidated = validated;
+    if (normalized.isNotEmpty) {
+      _referralCode = '';
+    }
+    notifyListeners();
+  }
+
+  void clearFleetCode() {
+    _fleetCode = '';
+    _validatedFleetId = null;
+    _validatedFleetName = null;
+    _isFleetCodeValidated = false;
     notifyListeners();
   }
 

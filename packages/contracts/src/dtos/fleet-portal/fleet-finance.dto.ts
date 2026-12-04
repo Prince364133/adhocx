@@ -11,6 +11,10 @@ export class FleetEarningsQueryDto {
   @IsOptional()
   @IsString()
   to?: string;
+
+  @IsOptional()
+  @IsString()
+  source?: 'ON_DEMAND' | 'CORPORATE_ETS';
 }
 
 export type FleetBankVerificationStatus =
@@ -84,6 +88,10 @@ export class FleetEarningsResponseDto {
   averageEarningPerTrip?: number;
   shortfallCompensationTotal?: number;
   bankAccount?: FleetBankAccountDto;
+  sourceBreakdown?: {
+    onDemand: number;
+    corporateEts: number;
+  };
   monthlySummary!: Array<{
     month: string;
     grossEarnings: number;
@@ -101,6 +109,8 @@ export class FleetEarningsResponseDto {
     earnings: number;
     avgPerTrip?: number;
     lastTripAt?: string;
+    onDemandEarnings?: number;
+    corporateEtsEarnings?: number;
   }>;
   recentTrips?: Array<{
     tripId: string;

@@ -35,7 +35,15 @@ export default function FleetLoginPage() {
     try {
       const result = await fleetApi.login({ identifier: identifier.trim(), password });
       setFleetSession(result.accessToken, result.user);
-      router.replace('/dashboard');
+      const rawRedirect =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('redirect')
+          : null;
+      const safeRedirect =
+        rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+          ? rawRedirect
+          : '/dashboard';
+      router.replace(safeRedirect);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');
     } finally {

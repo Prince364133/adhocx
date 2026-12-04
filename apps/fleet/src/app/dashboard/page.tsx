@@ -215,6 +215,12 @@ export default function FleetDashboardPage() {
   const series = rawSeries.map((pt) => {
     if (appliedFilters.status === 'COMPLETED') return { ...pt, displayCount: pt.completed };
     if (appliedFilters.status === 'CANCELLED') return { ...pt, displayCount: pt.cancelled };
+    if (appliedFilters.status !== 'ALL') {
+      return {
+        ...pt,
+        displayCount: Math.max(0, pt.trips - pt.completed - pt.cancelled),
+      };
+    }
     return { ...pt, displayCount: pt.trips };
   });
   const maxTrips = Math.max(1, ...series.map((s) => s.displayCount));
@@ -289,7 +295,7 @@ export default function FleetDashboardPage() {
                 <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--brand-primary)', letterSpacing: '0.03em' }}>
                   {activeFleetCode}
                 </span>
-                <StatusBadge status="ACTIVE" />
+                <StatusBadge status={data?.codeStatus || 'ACTIVE'} />
                 <button
                   type="button"
                   onClick={handleCopyCode}
@@ -593,7 +599,9 @@ export default function FleetDashboardPage() {
                 ? 'Completed trips'
                 : appliedFilters.status === 'CANCELLED'
                   ? 'Cancelled trips'
-                  : 'Total daily trips'}
+                  : appliedFilters.status !== 'ALL'
+                    ? `${appliedFilters.status.replace(/_/g, ' ')} / active trips`
+                    : 'Total daily trips'}
             </span>
           </div>
           {series.length === 0 ? (

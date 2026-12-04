@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/utils/app_logger.dart';
 import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
 import '../../services/language_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -112,9 +113,16 @@ class _DriverFaqScreenState extends State<DriverFaqScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isFleetDriver = AuthService.instance.currentUser?.isFleetDriver ?? false;
     final query = _searchController.text.toLowerCase().trim();
 
     final filteredFaqs = _faqList.where((item) {
+      if (isFleetDriver &&
+          (item.category == 'Earnings & Payouts' ||
+              item.answer.toLowerCase().contains('wallet') ||
+              item.answer.toLowerCase().contains('net earnings'))) {
+        return false;
+      }
       final matchesCategory = _selectedCategory == 'ALL' || item.category == _selectedCategory;
       final matchesQuery = query.isEmpty ||
           item.question.toLowerCase().contains(query) ||
@@ -222,7 +230,9 @@ class _DriverFaqScreenState extends State<DriverFaqScreen> {
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
-                          children: _categories.map((cat) {
+                          children: _categories
+                              .where((cat) => !isFleetDriver || cat != 'Earnings & Payouts')
+                              .map((cat) {
                             final isSelected = _selectedCategory == cat;
                             return Padding(
                               padding: const EdgeInsets.only(right: 8),

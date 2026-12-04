@@ -400,7 +400,9 @@ class _OpportunitiesScreenState extends State<OpportunitiesScreen> {
                       ),
                     ),
                     Text(
-                      context.tr('Direct Dispatch • Guaranteed Net Payout'),
+                      AuthService.instance.currentUser?.isFleetDriver == true
+                          ? context.tr('Fleet Dispatch • Assigned Duty')
+                          : context.tr('Direct Dispatch • Guaranteed Net Payout'),
                       style: AppTypography.caption(
                         color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
                         fontWeight: FontWeight.normal,

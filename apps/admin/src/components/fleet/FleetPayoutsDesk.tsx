@@ -31,6 +31,9 @@ const PAYOUT_STATUS_TABS = [
 
 export const FleetPayoutsDesk: React.FC = () => {
   const [activeTab, setActiveTab] = useState("ALL");
+  const [fleetIdFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [searchQuery, setSearchQuery] = useState("");
   const [payouts, setPayouts] = useState<AdminFleetPayoutItem[]>([]);
   const [metrics, setMetrics] = useState<AdminFleetPayoutMetrics>({
@@ -42,6 +45,7 @@ export const FleetPayoutsDesk: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [alert, setAlert] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [drawerError, setDrawerError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<AdminFleetPayoutItem | null>(null);
   const [targetStatus, setTargetStatus] = useState<FleetPayoutStatusType | null>(null);
@@ -57,9 +61,12 @@ export const FleetPayoutsDesk: React.FC = () => {
     try {
       const res = await adminApi.listFleetPayouts({
         status: activeTab !== "ALL" ? activeTab : undefined,
-        limit: 100,
+        fleetId: fleetIdFilter.trim() || undefined,
+        page,
+        limit: 20,
       });
       setPayouts(res.items || []);
+      setTotalPages(Math.max(1, res.totalPages || 1));
       if (res.metrics) setMetrics(res.metrics);
     } catch (err: unknown) {
       setAlert({
@@ -69,7 +76,7 @@ export const FleetPayoutsDesk: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [activeTab]);
+  }, [activeTab, fleetIdFilter, page]);
 
   useEffect(() => {
     void loadPayouts();
@@ -93,6 +100,7 @@ export const FleetPayoutsDesk: React.FC = () => {
     setNotes("");
     setRejectionReason("");
     setBankRejectReason("");
+    setDrawerError(null);
   };
 
   const handleVerifyFleetBank = async (action: "APPROVE" | "REJECT") => {
@@ -131,12 +139,10 @@ export const FleetPayoutsDesk: React.FC = () => {
 
   const requestStatusAction = (nextStatus: FleetPayoutStatusType) => {
     if (!selected) return;
+    setDrawerError(null);
     if (nextStatus === "REJECTED" && !rejectionReason.trim()) {
       setTargetStatus("REJECTED");
-      setAlert({
-        type: "error",
-        message: "Please enter a rejection reason before confirming rejection.",
-      });
+      setDrawerError("Please enter a rejection reason before confirming rejection.");
       return;
     }
     setTargetStatus(nextStatus);
@@ -557,14 +563,36 @@ export const FleetPayoutsDesk: React.FC = () => {
                   label="Rejection Reason (Required only if rejecting)"
                   rows={2}
                   value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
+                  onChange={(e) => {
+                    setRejectionReason(e.target.value);
+                    if (drawerError) setDrawerError(null);
+                  }}
                   placeholder="Explain why this payout request cannot be processed..."
                 />
+                {drawerError && (
+                  <div className="text-xs font-medium text-danger" role="alert">
+                    {drawerError}
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
       </Drawer>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-end gap-2 mt-4">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            Previous
+          </Button>
+          <span className="text-xs text-muted">
+            Page {page} of {totalPages}
+          </span>
+          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+            Next
+          </Button>
+        </div>
+      )}
 
       <ConfirmDialog
         isOpen={confirmOpen && !!selected && !!targetStatus}

@@ -303,8 +303,8 @@ export const fleetApi = {
             inProgressDrivers,
             notStartedDrivers: Math.max(0, drivers.length - qualifiedDrivers - inProgressDrivers),
             completionRatePercent: drivers.length > 0 ? Math.round((qualifiedDrivers / drivers.length) * 100) : 0,
-            earnedRewardLiability: qualifiedDrivers * incentive.rewardAmount,
-            maxRewardLiability: drivers.length * incentive.rewardAmount,
+            earnedRewardLiability: qualifiedDrivers * (incentive.rewardAmount ?? 0),
+            maxRewardLiability: drivers.length * (incentive.rewardAmount ?? 0),
           },
           drivers,
         };
@@ -321,10 +321,11 @@ export const fleetApi = {
   updateShift: (id: string, dto: UpdateFleetShiftDto) =>
     fleetRequest<FleetShiftDto>(`/shifts/${id}`, { method: 'PATCH', body: dto }),
 
-  listSupportTickets: (params?: { status?: string; category?: string; page?: number; limit?: number }) => {
+  listSupportTickets: (params?: { status?: string; category?: string; search?: string; page?: number; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params?.category && params.category !== 'ALL') qs.set('category', params.category);
+    if (params?.search) qs.set('search', params.search);
     if (params?.page) qs.set('page', String(params.page));
     if (params?.limit) qs.set('limit', String(params.limit));
     const q = qs.toString() ? `?${qs.toString()}` : '';

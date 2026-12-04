@@ -88,6 +88,43 @@ export class FleetDashboardService {
       dayBuckets.set(dayKey, bucket);
     }
 
+    if (driverIds.length > 0 && (this.db as any).corporateRoute?.findMany) {
+      const corpRoutes: any[] = await (this.db as any).corporateRoute.findMany({
+        where: {
+          driverId: { in: driverIds },
+          createdAt: { gte: start, lte: end },
+        },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          driverEarnings: {
+            where: { payoutStatus: { not: 'VOIDED' } },
+            select: { totalEarnedPaise: true },
+          },
+        },
+      });
+      for (const r of corpRoutes) {
+        if (r.createdAt >= todayStart) tripsToday++;
+        if (r.status === 'COMPLETED') {
+          completedTrips++;
+          const earnedPaise = (r.driverEarnings || []).reduce(
+            (s: number, e: any) => s + Number(e.totalEarnedPaise || 0),
+            0,
+          );
+          periodEarnings += earnedPaise / 100;
+        } else if (r.status === 'CANCELLED') {
+          cancelledTrips++;
+        }
+        const dayKey = r.createdAt.toISOString().slice(0, 10);
+        const bucket = dayBuckets.get(dayKey) || { trips: 0, completed: 0, cancelled: 0 };
+        bucket.trips++;
+        if (r.status === 'COMPLETED') bucket.completed++;
+        if (r.status === 'CANCELLED') bucket.cancelled++;
+        dayBuckets.set(dayKey, bucket);
+      }
+    }
+
     const activitySeries = Array.from(dayBuckets.entries())
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, counts]) => ({ date, ...counts }));

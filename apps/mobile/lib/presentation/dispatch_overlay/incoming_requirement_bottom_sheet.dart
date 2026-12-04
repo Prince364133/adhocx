@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/location_service.dart';
 import '../../services/language_service.dart';
@@ -546,37 +547,55 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
                   ],
                 ),
 
-                // Guaranteed Fare Pill
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentGreenDark.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: AppColors.accentGreenDark.withValues(alpha: 0.4)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '₹ ${rate.toStringAsFixed(0)}',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
-                          letterSpacing: -0.5,
+                // Guaranteed Fare Pill (hidden for fleet drivers)
+                if (AuthService.instance.currentUser?.isFleetDriver != true && offer['isFleetDriver'] != true)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentGreenDark.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.accentGreenDark.withValues(alpha: 0.4)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '₹ ${rate.toStringAsFixed(0)}',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
+                            letterSpacing: -0.5,
+                          ),
                         ),
-                      ),
-                      Text(
-                        hasEscort ? 'Guaranteed Fare • Escort Included'.tr(context) : 'Guaranteed Fare'.tr(context),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                        Text(
+                          hasEscort ? 'Guaranteed Fare • Escort Included'.tr(context) : 'Guaranteed Fare'.tr(context),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                          ),
                         ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      hasEscort ? 'FLEET DISPATCH • ESCORT' : 'FLEET DISPATCH',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
                       ),
-                    ],
+                    ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),

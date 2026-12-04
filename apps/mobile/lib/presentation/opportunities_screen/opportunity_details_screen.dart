@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -289,87 +290,93 @@ class _OpportunityDetailsScreenState extends State<OpportunityDetailsScreen> {
                             ),
                             const SizedBox(height: AppSpacing.lg),
 
-                            // ── Fare & Payout Card ─────────────────────────────────
-                            Container(
-                              padding: const EdgeInsets.all(AppSpacing.lg),
-                              decoration: BoxDecoration(
-                                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-                                borderRadius: BorderRadius.circular(AppRadius.lg),
-                                border: Border.all(
-                                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                            // ── Fare & Payout Card (hidden for fleet drivers) ────────
+                            if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                              Container(
+                                padding: const EdgeInsets.all(AppSpacing.lg),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                                  border: Border.all(
+                                    color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                                  ),
                                 ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Estimated Driver Earnings',
-                                        style: AppTypography.caption(
-                                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                        ),
-                                      ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
                                         Text(
-                                          payout > 0 ? '₹ ${payout.toStringAsFixed(0)}' : '₹ --',
-                                        style: AppTypography.h1(
-                                          color: isDark ? AppColors.primaryLight : AppColors.primary,
+                                          'Estimated Driver Earnings',
+                                          style: AppTypography.caption(
+                                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                          ),
+                                        ),
+                                          Text(
+                                            payout > 0 ? '₹ ${payout.toStringAsFixed(0)}' : '₹ --',
+                                          style: AppTypography.h1(
+                                            color: isDark ? AppColors.primaryLight : AppColors.primary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.success.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      ),
+                                      child: Text(
+                                        'Guaranteed Payout',
+                                        style: TextStyle(
+                                          color: isDark ? AppColors.accentGreenLight : AppColors.success,
                                           fontWeight: FontWeight.bold,
+                                          fontSize: 11,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.success.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(AppRadius.sm),
                                     ),
-                                    child: Text(
-                                      'Guaranteed Payout',
-                                      style: TextStyle(
-                                        color: isDark ? AppColors.accentGreenLight : AppColors.success,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(AppRadius.md),
-                                border: Border.all(
-                                  color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.25),
+                                  ],
                                 ),
                               ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.corporate_fare_rounded, color: AppColors.primary, size: 16),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Fixed distance rate • Guaranteed net driver earnings (Direct Dispatch)',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                              const SizedBox(height: AppSpacing.sm),
+
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(AppRadius.md),
+                                  border: Border.all(
+                                    color: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.corporate_fare_rounded, color: AppColors.primary, size: 16),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Fixed distance rate • Guaranteed net driver earnings (Direct Dispatch)',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: AppSpacing.xl),
+                              const SizedBox(height: AppSpacing.xl),
+                            ],
 
                             AppPrimaryButton(
-                              text: _isProcessing ? 'Processing Offer...' : 'Review & Accept Offer (₹ $payout)',
+                              text: _isProcessing
+                                  ? 'Processing Offer...'
+                                  : (AuthService.instance.currentUser?.isFleetDriver == true
+                                      ? 'Review & Accept Offer'
+                                      : 'Review & Accept Offer (₹ $payout)'),
                               onPressed: _isProcessing ? null : _handleInterest,
                             ),
                           ],

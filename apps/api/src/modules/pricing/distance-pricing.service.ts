@@ -30,6 +30,7 @@ import {
   VendorTripQuoteResponseDto,
 } from '@adhocx/contracts';
 import { PeakWindowDef, evaluatePeakTime, parsePickupTime, planPeakWindows, validatePeakWindows } from './peak-hours';
+import { assertNotFleetDriverFinanceRestricted } from '../../common/utils/fleet-isolation.util';
 
 /**
  * Dynamic Distance-Based Pricing Engine (PRD v1.0).
@@ -781,7 +782,18 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Driver view: payout and route only (never the vendor charge or spread). */
+  async assertDriverCanViewPricing(driverUserId: string): Promise<void> {
+    const driver = await this.db.driver.findUnique({
+      where: { userId: driverUserId },
+      select: { id: true, fleetId: true },
+    });
+    assertNotFleetDriverFinanceRestricted(driver);
+  }
+
   async getDriverTripDetails(tripId: string, driverUserId: string, isAdmin = false): Promise<DriverTripPayoutDto> {
+    if (!isAdmin) {
+      await this.assertDriverCanViewPricing(driverUserId);
+    }
     const trip = await this.db.trip.findUnique({
       where: { id: tripId },
       include: { driver: true, pricingSnapshot: true, requirement: { include: { pricingSnapshot: true } } },

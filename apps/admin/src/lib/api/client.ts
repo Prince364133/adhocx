@@ -2472,6 +2472,7 @@ export const adminApi = {
       fullName?: string;
       status?: "ACTIVE" | "INACTIVE";
       role?: "FLEET_OWNER" | "FLEET_MANAGER";
+      permissions?: string[];
       password?: string;
     },
   ) =>
@@ -2544,6 +2545,37 @@ export const adminApi = {
   listFleetShortfalls: (fleetId: string) =>
     apiClient<AdminFleetShortfallItem[]>(`/admin/fleets/${fleetId}/shortfalls`),
 
+  getFleetShortfallOfferedCount: (fleetId: string, periodStart: string, periodEnd: string) => {
+    const q = new URLSearchParams({ periodStart, periodEnd });
+    return apiClient<{ actualTripsOffered: number; onDemandOffered: number; corporateEtsOffered: number }>(
+      `/admin/fleets/${fleetId}/shortfalls/offered-count?${q.toString()}`,
+    );
+  },
+
+  listAllFleetShortfalls: (params?: { status?: string; fleetId?: string; page?: number; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.status && params.status !== "ALL") q.set("status", params.status);
+    if (params?.fleetId) q.set("fleetId", params.fleetId);
+    if (params?.page) q.set("page", String(params.page));
+    if (params?.limit) q.set("limit", String(params.limit));
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return apiClient<{ items: AdminFleetShortfallItem[]; total: number; page: number; limit: number; totalPages: number }>(`/admin/fleets/shortfalls${qs}`);
+  },
+
+  updateFleetShortfall: (
+    shortfallId: string,
+    payload: {
+      status?: "RECORDED" | "APPROVED" | "SETTLED" | "WAIVED";
+      compensationAmount?: number;
+      actualTripsOffered?: number;
+      notes?: string;
+    },
+  ) =>
+    apiClient<AdminFleetShortfallItem>(`/admin/fleets/shortfalls/${shortfallId}`, {
+      method: "PATCH",
+      body: payload,
+    }),
+
   createFleetShortfall: (
     fleetId: string,
     payload: {
@@ -2592,12 +2624,12 @@ export const adminApi = {
       `/admin/fleets/support/tickets/${ticketId}`,
     ),
 
-  replyFleetSupportTicket: (ticketId: string, body: string) =>
+  replyFleetSupportTicket: (ticketId: string, body: string, attachments?: string[]) =>
     apiClient<AdminFleetSupportTicket>(
       `/admin/fleets/support/tickets/${ticketId}/reply`,
       {
         method: "POST",
-        body: { body },
+        body: { body, ...(attachments && attachments.length > 0 ? { attachments } : {}) },
       },
     ),
 

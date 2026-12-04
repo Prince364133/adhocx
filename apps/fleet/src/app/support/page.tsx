@@ -65,6 +65,7 @@ export default function FleetSupportPage() {
       const res = await fleetApi.listSupportTickets({
         status: statusFilter,
         category: categoryFilter,
+        search: searchQuery.trim() || undefined,
         page,
         limit: 15,
       });
@@ -75,7 +76,7 @@ export default function FleetSupportPage() {
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter, page, statusFilter]);
+  }, [categoryFilter, page, statusFilter, searchQuery]);
 
   useEffect(() => {
     void loadTickets();
@@ -325,16 +326,13 @@ export default function FleetSupportPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleTickets.map((t) => {
-                  const priority = (t as FleetSupportTicketDto & { priority?: string }).priority;
-                  return (
+                {visibleTickets.map((t) => (
                     <tr key={t.id} onClick={() => void openTicketDrawer(t.id)} style={{ cursor: 'pointer' }}>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                           <span style={{ fontWeight: 700, color: 'var(--brand-primary)', fontSize: '0.78rem' }}>
                             {t.ticketNumber}
                           </span>
-                          {priority && <StatusBadge status={priority} />}
                         </div>
                         <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
                           {t.subject}
@@ -371,8 +369,7 @@ export default function FleetSupportPage() {
                         </button>
                       </td>
                     </tr>
-                  );
-                })}
+                ))}
               </tbody>
             </table>
           </div>

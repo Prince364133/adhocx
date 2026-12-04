@@ -45,6 +45,7 @@ function formatINR(value: number): string {
 export default function FleetEarningsPage() {
   const user = getStoredFleetUser();
   const isOwner = user?.role === 'FLEET_OWNER';
+  const canViewEarnings = isOwner || Boolean(user?.permissions?.includes('VIEW_EARNINGS'));
 
   const [periodMode, setPeriodMode] = useState<'THIS_MONTH' | 'PREV_MONTH' | 'CUSTOM'>('THIS_MONTH');
   const [from, setFrom] = useState(() => getMonthRange(0).from);
@@ -55,6 +56,9 @@ export default function FleetEarningsPage() {
 
   const [earnings, setEarnings] = useState<FleetEarningsResponseDto | null>(null);
   const [payouts, setPayouts] = useState<FleetPayoutRecordDto[]>([]);
+  const [payoutStatusFilter, setPayoutStatusFilter] = useState<string>('ALL');
+  const [payoutPage, setPayoutPage] = useState(1);
+  const [payoutTotal, setPayoutTotal] = useState(0);
   const [shortfalls, setShortfalls] = useState<FleetShortfallRecordDto[]>([]);
   const [bankAccount, setBankAccount] = useState<FleetBankAccountDto>({ status: 'NOT_SUBMITTED' });
   const [loading, setLoading] = useState(true);
@@ -96,19 +100,29 @@ export default function FleetEarningsPage() {
   };
 
   const loadFinance = useCallback(async () => {
+    if (!canViewEarnings) {
+      setLoading(false);
+      setError('You do not have VIEW_EARNINGS permission. Ask your Fleet Owner to enable it in Admin.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const [earnRes, payoutRes, shortfallRes, bankRes] = await Promise.all([
         fleetApi.getEarnings({ from: from || undefined, to: to || undefined }),
         isOwner
-          ? fleetApi.listPayouts({ limit: 30 })
-          : Promise.resolve({ items: [], total: 0, page: 1, limit: 30 }),
+          ? fleetApi.listPayouts({
+              status: payoutStatusFilter !== 'ALL' ? payoutStatusFilter : undefined,
+              page: payoutPage,
+              limit: 15,
+            })
+          : Promise.resolve({ items: [], total: 0, page: 1, limit: 15 }),
         isOwner ? fleetApi.getShortfallClaims() : Promise.resolve([]),
         fleetApi.getBankAccount().catch(() => ({ status: 'NOT_SUBMITTED' as const })),
       ]);
       setEarnings(earnRes);
       setPayouts(payoutRes.items || []);
+      setPayoutTotal(payoutRes.total || 0);
       setShortfalls(shortfallRes || []);
       setBankAccount(earnRes.bankAccount || bankRes);
     } catch (err: unknown) {
@@ -116,7 +130,7 @@ export default function FleetEarningsPage() {
     } finally {
       setLoading(false);
     }
-  }, [from, to, isOwner]);
+  }, [from, to, isOwner, canViewEarnings, payoutStatusFilter, payoutPage]);
 
   useEffect(() => {
     void loadFinance();
@@ -128,7 +142,10 @@ export default function FleetEarningsPage() {
     const res = await fetch(url, {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
-    if (!res.ok) return;
+    if (!res.ok) {
+      setError('Failed to export earnings statement. Please try again.');
+      return;
+    }
     const csv = await res.text();
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -563,54 +580,103 @@ export default function FleetEarningsPage() {
 
         <div style={{ padding: '0.65rem 0 0' }}>
           {activeTab === 'payouts' && isOwner && (
-            payouts.length === 0 ? (
-              <div style={{ padding: '0.75rem' }}>
-                <EmptyState title="No Payout Requests" description="Your submitted fleet payout requests will appear here." />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', padding: '0 0.75rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <label htmlFor="payout-status-filter" style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    Status:
+                  </label>
+                  <select
+                    id="payout-status-filter"
+                    value={payoutStatusFilter}
+                    onChange={(e) => {
+                      setPayoutStatusFilter(e.target.value);
+                      setPayoutPage(1);
+                    }}
+                    className="fleet-select"
+                    style={{ maxWidth: '170px', padding: '0.3rem 0.5rem', fontSize: '0.78rem' }}
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="REQUESTED">Requested</option>
+                    <option value="UNDER_REVIEW">Under Review</option>
+                    <option value="APPROVED">Approved</option>
+                    <option value="SETTLED">Settled</option>
+                    <option value="REJECTED">Rejected</option>
+                  </select>
+                </div>
+                {payoutTotal > 15 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.76rem' }}>
+                    <button
+                      type="button"
+                      disabled={payoutPage <= 1}
+                      onClick={() => setPayoutPage((p) => Math.max(1, p - 1))}
+                      className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                    >
+                      Prev
+                    </button>
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      Page {payoutPage} of {Math.max(1, Math.ceil(payoutTotal / 15))}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={payoutPage >= Math.ceil(payoutTotal / 15)}
+                      onClick={() => setPayoutPage((p) => p + 1)}
+                      className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="fleet-table-wrap">
-                <table className="fleet-table">
-                  <thead>
-                    <tr>
-                      <th>Reference</th>
-                      <th>Period</th>
-                      <th>Amount</th>
-                      <th>Status</th>
-                      <th>Requested</th>
-                      <th style={{ textAlign: 'right' }}>Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payouts.map((p) => (
-                      <tr key={p.id} onClick={() => setSelectedPayout(p)} style={{ cursor: 'pointer' }}>
-                        <td style={{ fontWeight: 600 }}>{p.referenceCode}</td>
-                        <td style={{ color: 'var(--text-secondary)' }}>
-                          {p.periodStart && p.periodEnd
-                            ? `${new Date(p.periodStart).toLocaleDateString()} → ${new Date(p.periodEnd).toLocaleDateString()}`
-                            : 'Cumulative'}
-                        </td>
-                        <td style={{ fontWeight: 700 }}>{formatINR(p.amount)}</td>
-                        <td>
-                          <StatusBadge status={p.status} />
-                        </td>
-                        <td style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                          {new Date(p.createdAt).toLocaleDateString()}
-                        </td>
-                        <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedPayout(p)}
-                            className="fleet-btn fleet-btn-sm fleet-btn-secondary"
-                          >
-                            View
-                          </button>
-                        </td>
+              {payouts.length === 0 ? (
+                <div style={{ padding: '0.75rem' }}>
+                  <EmptyState title="No Payout Requests" description="Your submitted fleet payout requests will appear here." />
+                </div>
+              ) : (
+                <div className="fleet-table-wrap">
+                  <table className="fleet-table">
+                    <thead>
+                      <tr>
+                        <th>Reference</th>
+                        <th>Period</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Requested</th>
+                        <th style={{ textAlign: 'right' }}>Details</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
+                    </thead>
+                    <tbody>
+                      {payouts.map((p) => (
+                        <tr key={p.id} onClick={() => setSelectedPayout(p)} style={{ cursor: 'pointer' }}>
+                          <td style={{ fontWeight: 600 }}>{p.referenceCode}</td>
+                          <td style={{ color: 'var(--text-secondary)' }}>
+                            {p.periodStart && p.periodEnd
+                              ? `${new Date(p.periodStart).toLocaleDateString()} → ${new Date(p.periodEnd).toLocaleDateString()}`
+                              : 'Cumulative'}
+                          </td>
+                          <td style={{ fontWeight: 700 }}>{formatINR(p.amount)}</td>
+                          <td>
+                            <StatusBadge status={p.status} />
+                          </td>
+                          <td style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                            {new Date(p.createdAt).toLocaleDateString()}
+                          </td>
+                          <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPayout(p)}
+                              className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                            >
+                              View
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           )}
 
           {activeTab === 'drivers' && (
@@ -727,7 +793,8 @@ export default function FleetEarningsPage() {
                     {shortfalls.map((sf) => (
                       <tr key={sf.id}>
                         <td style={{ fontWeight: 600 }}>
-                          {new Date(sf.periodStart).toLocaleDateString()} → {new Date(sf.periodEnd).toLocaleDateString()}
+                          {new Date(sf.periodStart).toLocaleDateString('en-IN')} →{' '}
+                          {new Date(sf.periodEnd).toLocaleDateString('en-IN')}
                         </td>
                         <td>{sf.minimumTripsRequired} / {sf.actualTripsOffered}</td>
                         <td>{sf.shortfallTrips} trips</td>

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/utils/app_toast.dart';
 import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_radius.dart';
@@ -367,13 +368,14 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    Text(
-                      payout,
-                      style: AppTypography.body(
-                        color: isDark ? AppColors.accentGreen : AppColors.accentGreenDark,
-                        fontWeight: FontWeight.bold,
+                    if (AuthService.instance.currentUser?.isFleetDriver != true)
+                      Text(
+                        payout,
+                        style: AppTypography.body(
+                          color: isDark ? AppColors.accentGreen : AppColors.accentGreenDark,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 if (completedAt != null && completedAt.isNotEmpty) ...[

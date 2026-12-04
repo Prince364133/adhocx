@@ -15,6 +15,8 @@ class AuthProvider extends ChangeNotifier {
 
   String get role => user?.role ?? 'DRIVER';
   bool get isDriver => user?.isDriver ?? true;
+  bool get isFleetDriver => user?.isFleetDriver ?? false;
+  bool get canViewDriverPricing => user?.canViewDriverPricing ?? isDriver;
   bool get isUser => user?.isUser ?? false;
   bool get isVendor => isUser;
   String get verificationStatus => user?.verificationStatus ?? 'PENDING';

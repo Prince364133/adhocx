@@ -693,8 +693,22 @@ export class FleetService {
         data: {
           fleetId: null,
           fleetAssignedAt: null,
+          vehiclePlate: null,
+          vehicleModel: null,
+          availabilityStatus: 'OFFLINE',
         },
       }),
+      ...(this.db.vehicle?.deleteMany
+        ? [this.db.vehicle.deleteMany({ where: { driverId } })]
+        : []),
+      ...(driver.userId && (this.db.user as any)?.update
+        ? [
+            (this.db.user as any).update({
+              where: { id: driver.userId },
+              data: { tokenVersion: { increment: 1 } },
+            }),
+          ]
+        : []),
       this.db.fleetDriverHistory.create({
         data: {
           fleetId: currentFleetId,

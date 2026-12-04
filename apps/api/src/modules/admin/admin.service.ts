@@ -85,6 +85,13 @@ export class AdminService {
     if (query.availabilityStatus && (query.availabilityStatus as any) !== 'ALL') {
       where.availabilityStatus = query.availabilityStatus;
     }
+    if (query.fleetId === 'INDEPENDENT') {
+      where.fleetId = null;
+    } else if (query.fleetId === 'FLEET') {
+      where.fleetId = { not: null };
+    } else if (query.fleetId && query.fleetId !== 'ALL') {
+      where.fleetId = query.fleetId;
+    }
     if (query.search && query.search.trim().length > 0) {
       const q = query.search.trim();
       where.OR = [
@@ -102,6 +109,7 @@ export class AdminService {
         take: limit,
         include: {
           user: true,
+          fleet: { select: { id: true, name: true, code: true, status: true } },
         },
         orderBy: { createdAt: 'desc' },
       }),

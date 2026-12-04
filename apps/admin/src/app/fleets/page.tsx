@@ -80,8 +80,10 @@ export default function FleetListPage() {
   const [fleetDetail, setFleetDetail] = useState<FleetDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeDetailTab, setActiveDetailTab] = useState<
-    "overview" | "drivers" | "activity" | "financials" | "portal" | "shortfalls"
+    "overview" | "drivers" | "activity" | "history" | "financials" | "portal" | "shortfalls"
   >("overview");
+  const [assignDriverIdInput, setAssignDriverIdInput] = useState("");
+  const [driverActionSubmitting, setDriverActionSubmitting] = useState(false);
 
   const handleSubTabNotify = useCallback(
     (type: "success" | "error", message: string) => {
@@ -129,6 +131,7 @@ export default function FleetListPage() {
   // Regenerate Code Dialog
   const [regenTargetFleet, setRegenTargetFleet] = useState<FleetListItem | null>(null);
   const [regenSubmitting, setRegenSubmitting] = useState(false);
+  const [transferTargetByDriver, setTransferTargetByDriver] = useState<Record<string, string>>({});
 
   const fetchFleets = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -764,6 +767,7 @@ export default function FleetListPage() {
                 { id: "overview", label: "Overview" },
                 { id: "drivers", label: `Drivers (${fleetDetail.drivers.length})` },
                 { id: "activity", label: `Activity (${fleetDetail.activity.recentTrips.length})` },
+                { id: "history", label: `History (${fleetDetail.history?.length || 0})` },
                 { id: "financials", label: "Financials" },
                 { id: "portal", label: "Portal Access" },
                 { id: "shortfalls", label: "Shortfall Claims" },
@@ -866,10 +870,48 @@ export default function FleetListPage() {
             {/* TAB 2: DRIVERS */}
             {activeDetailTab === "drivers" && (
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                   <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)" }}>
                     {fleetDetail.drivers.length} Associated Drivers
                   </span>
+                  <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                    <input
+                      type="text"
+                      placeholder="Driver UUID to assign..."
+                      value={assignDriverIdInput}
+                      onChange={(e) => setAssignDriverIdInput(e.target.value)}
+                      className="form-input"
+                      style={{ width: "220px", fontSize: "12px", padding: "6px 8px" }}
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      isLoading={driverActionSubmitting}
+                      disabled={!assignDriverIdInput.trim() || driverActionSubmitting}
+                      onClick={async () => {
+                        setDriverActionSubmitting(true);
+                        try {
+                          await adminApi.assignDriverToFleet(
+                            assignDriverIdInput.trim(),
+                            fleetDetail.fleet.id,
+                            "Assigned via Admin Fleet Detail drawer",
+                          );
+                          setAssignDriverIdInput("");
+                          setFeedback({ type: "success", message: "Driver assigned to fleet successfully." });
+                          const refreshed = await adminApi.getFleetDetails(fleetDetail.fleet.id);
+                          setFleetDetail(refreshed);
+                          await fetchFleets(true);
+                        } catch (err: any) {
+                          setFeedback({ type: "error", message: err?.message || "Failed to assign driver." });
+                        } finally {
+                          setDriverActionSubmitting(false);
+                        }
+                      }}
+                    >
+                      Assign Driver
+                    </Button>
+                  </div>
                 </div>
 
                 {fleetDetail.drivers.length === 0 ? (
@@ -904,6 +946,77 @@ export default function FleetListPage() {
                             <Star size={12} style={{ color: "#EAB308" }} /> {drv.averageRating?.toFixed(1) || "5.0"}
                           </span>
                           <StatusBadge status={drv.availabilityStatus} size="sm" />
+                          {fleets.filter((f) => f.id !== fleetDetail.fleet.id && f.status === "ACTIVE").length > 0 && (
+                            <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                              <select
+                                value={transferTargetByDriver[drv.id] || ""}
+                                onChange={(e) =>
+                                  setTransferTargetByDriver((prev) => ({ ...prev, [drv.id]: e.target.value }))
+                                }
+                                className="form-input"
+                                style={{ fontSize: "11px", padding: "3px 6px", maxWidth: "130px" }}
+                              >
+                                <option value="">Transfer to...</option>
+                                {fleets
+                                  .filter((f) => f.id !== fleetDetail.fleet.id && f.status === "ACTIVE")
+                                  .map((f) => (
+                                    <option key={f.id} value={f.id}>
+                                      {f.name}
+                                    </option>
+                                  ))}
+                              </select>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={!transferTargetByDriver[drv.id] || driverActionSubmitting}
+                                onClick={async () => {
+                                  const toFleetId = transferTargetByDriver[drv.id];
+                                  if (!toFleetId) return;
+                                  setDriverActionSubmitting(true);
+                                  try {
+                                    await adminApi.transferDriverFleet(
+                                      drv.id,
+                                      toFleetId,
+                                      "Transferred via Admin Fleet drawer",
+                                    );
+                                    setFeedback({ type: "success", message: `Transferred ${drv.fullName} to new fleet.` });
+                                    const refreshed = await adminApi.getFleetDetails(fleetDetail.fleet.id);
+                                    setFleetDetail(refreshed);
+                                    await fetchFleets(true);
+                                  } catch (err: any) {
+                                    setFeedback({ type: "error", message: err?.message || "Failed to transfer driver." });
+                                  } finally {
+                                    setDriverActionSubmitting(false);
+                                  }
+                                }}
+                              >
+                                Transfer
+                              </Button>
+                            </div>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={driverActionSubmitting}
+                            onClick={async () => {
+                              setDriverActionSubmitting(true);
+                              try {
+                                await adminApi.removeDriverFromFleet(drv.id, "Removed by Admin from Fleet drawer");
+                                setFeedback({ type: "success", message: `Removed ${drv.fullName} from fleet.` });
+                                const refreshed = await adminApi.getFleetDetails(fleetDetail.fleet.id);
+                                setFleetDetail(refreshed);
+                                await fetchFleets(true);
+                              } catch (err: any) {
+                                setFeedback({ type: "error", message: err?.message || "Failed to remove driver." });
+                              } finally {
+                                setDriverActionSubmitting(false);
+                              }
+                            }}
+                          >
+                            Remove
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -954,6 +1067,47 @@ export default function FleetListPage() {
                       </div>
                     ))}
                   </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3.5: DRIVER ASSOCIATION HISTORY */}
+            {activeDetailTab === "history" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {(fleetDetail.history || []).length === 0 ? (
+                  <div style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", backgroundColor: "var(--bg-surface)", borderRadius: "8px" }}>
+                    No driver association history recorded yet.
+                  </div>
+                ) : (
+                  (fleetDetail.history || []).map((h) => (
+                    <div
+                      key={h.id}
+                      style={{
+                        padding: "10px 14px",
+                        backgroundColor: "var(--bg-surface)",
+                        borderRadius: "6px",
+                        border: "1px solid var(--border-subtle)",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "10px",
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: "13px" }}>
+                          {h.driver?.fullName || h.driver?.phone || "Driver"} · <StatusBadge status={h.action} size="sm" />
+                        </div>
+                        {h.notes && (
+                          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                            {h.notes}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ fontSize: "11.5px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                        {new Date(h.createdAt).toLocaleString("en-IN")}
+                      </div>
+                    </div>
+                  ))
                 )}
               </div>
             )}
@@ -1374,6 +1528,27 @@ export default function FleetListPage() {
                   }}
                 />
               </div>
+            </div>
+
+            <div style={{ marginTop: "12px" }}>
+              <label style={{ fontSize: "11.5px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+                Internal Audit Notes
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Optional onboarding remarks or SLA notes..."
+                value={createForm.notes}
+                onChange={(e) => setCreateForm({ ...createForm, notes: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "8px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-subtle)",
+                  backgroundColor: "var(--bg-card, var(--bg-surface))",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                }}
+              />
             </div>
           </div>
         </form>

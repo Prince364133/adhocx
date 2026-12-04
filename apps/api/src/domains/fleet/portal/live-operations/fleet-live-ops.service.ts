@@ -74,6 +74,7 @@ export class FleetLiveOpsService {
 
       return {
         tripId: t.id,
+        source: 'ON_DEMAND' as const,
         driverId: t.driverId,
         driverName: drv?.fullName || 'Fleet Driver',
         vehiclePlate: drv?.vehiclePlate || undefined,
@@ -95,6 +96,59 @@ export class FleetLiveOpsService {
           : {}),
       };
     });
+
+    if (driverIds.length > 0 && (this.db as any).corporateRoute?.findMany) {
+      const corpStatuses =
+        query.status && query.status !== 'ALL'
+          ? [query.status === 'IN_PROGRESS' ? 'IN_TRANSIT' : query.status]
+          : ['ASSIGNED', 'IN_TRANSIT', 'ARRIVED', 'IN_PROGRESS'];
+      const corpRoutes: any[] = await (this.db as any).corporateRoute.findMany({
+        where: {
+          driverId: { in: driverIds },
+          status: { in: corpStatuses },
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 100,
+        include: {
+          office: { select: { name: true, address: true } },
+          stops: { orderBy: { stopSequence: 'asc' }, take: 1 },
+        },
+      });
+      for (const r of corpRoutes) {
+        if (!r.driverId) continue;
+        const drv = driverMap.get(r.driverId);
+        const hasLocation =
+          drv?.currentLat != null &&
+          drv?.currentLng != null &&
+          drv?.lastLocationAt != null;
+        const ageSec = hasLocation && drv?.lastLocationAt
+          ? (now.getTime() - drv.lastLocationAt.getTime()) / 1000
+          : Infinity;
+        rides.push({
+          tripId: r.id,
+          source: 'CORPORATE_ETS',
+          driverId: r.driverId,
+          driverName: drv?.fullName || 'Fleet Driver',
+          vehiclePlate: drv?.vehiclePlate || undefined,
+          vehicleType: drv?.vehicleType || r.vehicleCategory || undefined,
+          status: r.status === 'IN_TRANSIT' ? 'IN_PROGRESS' : r.status,
+          pickupAddress: r.stops?.[0]?.address || 'Corporate Pickup',
+          dropAddress: r.office?.name || r.office?.address || 'Corporate Office',
+          startedAt: r.startedAt ? new Date(r.startedAt).toISOString() : undefined,
+          lastUpdatedAt: new Date(r.updatedAt).toISOString(),
+          ...(hasLocation && drv?.lastLocationAt
+            ? {
+                lastLocation: {
+                  latitude: Number(drv.currentLat),
+                  longitude: Number(drv.currentLng),
+                  recordedAt: drv.lastLocationAt.toISOString(),
+                  isStale: ageSec > LOCATION_STALE_SECONDS,
+                },
+              }
+            : {}),
+        });
+      }
+    }
 
     return {
       lastRefreshedAt: now.toISOString(),
