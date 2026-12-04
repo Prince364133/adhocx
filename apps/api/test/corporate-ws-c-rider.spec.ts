@@ -144,6 +144,7 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
         updateMany: jest.fn(),
       },
       corporateSupportTicket: {
+        findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn(),
         findMany: jest.fn(),
       },
