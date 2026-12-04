@@ -154,20 +154,11 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
             final seating = t['seatingCapacity']?.toString() ?? '';
             final maxSeats = _categoryCapacity(t);
 
-            IconData icon = Icons.directions_car_rounded;
-            final iconKey = t['iconKey'] as String? ?? '';
-            if (iconKey == 'bus') {
-              icon = Icons.directions_bus_rounded;
-            } else if (iconKey == 'truck') {
-              icon = Icons.local_shipping_rounded;
-            }
-
             return {
               'id': vType,
               'label': label,
               'subtitle': seating,
               'maxSeats': maxSeats,
-              'icon': icon,
             };
           }).where((option) => (option['maxSeats'] as int) > 0).toList();
 
@@ -225,7 +216,6 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
       'id': _vehicleType.isNotEmpty ? _vehicleType : '',
       'label': _vehicleLabel.isNotEmpty ? _vehicleLabel : '',
       'maxSeats': 0,
-      'icon': Icons.directions_car_rounded,
     };
   }
 
@@ -635,28 +625,26 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Icon(
-                                        opt['icon'] as IconData,
-                                        color: isSelected ? AppColors.primary : AppColors.slate500,
-                                        size: 22,
+                                      Expanded(
+                                        child: Text(
+                                          opt['label'] as String,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13,
+                                            color: isSelected ? AppColors.primary : null,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                      if (isSelected)
+                                      if (isSelected) ...[
+                                        const SizedBox(width: 6),
                                         const Icon(Icons.check_circle_rounded,
                                             color: AppColors.primary, size: 16),
+                                      ],
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    opt['label'] as String,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      color: isSelected ? AppColors.primary : null,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
                                   Text(
                                     'Max ${opt['maxSeats']} seats',
                                     style: TextStyle(
