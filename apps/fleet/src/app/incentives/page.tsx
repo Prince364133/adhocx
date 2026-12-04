@@ -1,18 +1,18 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type {
   FleetDriverSummaryDto,
   FleetIncentiveDto,
   FleetIncentiveEligibility,
-  FleetIncentiveProgressDto,
   FleetIncentiveStatus,
   FleetIncentiveType,
 } from '@adhocx/contracts';
 import { PauseCircle, Pencil, PlayCircle, Plus, StopCircle, Target } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
-import { DrawerSkeleton, TablePageSkeleton } from '../../components/common/Skeletons';
+import { TablePageSkeleton } from '../../components/common/Skeletons';
 import {
   ActionMenu,
   ConfirmDialog,
@@ -23,6 +23,7 @@ import {
 } from '../../components/common/StatePrimitives';
 
 export default function FleetIncentivesPage() {
+  const router = useRouter();
   const user = getStoredFleetUser();
   const isOwner = user?.role === 'FLEET_OWNER';
 
@@ -53,9 +54,6 @@ export default function FleetIncentivesPage() {
   const [editEndsAt, setEditEndsAt] = useState('');
 
   const [statusTarget, setStatusTarget] = useState<{ item: FleetIncentiveDto; next: FleetIncentiveStatus } | null>(null);
-  const [progressItem, setProgressItem] = useState<FleetIncentiveDto | null>(null);
-  const [progressRows, setProgressRows] = useState<FleetIncentiveProgressDto[]>([]);
-  const [progressLoading, setProgressLoading] = useState(false);
 
   const loadIncentives = useCallback(async () => {
     setLoading(true);
@@ -178,19 +176,6 @@ export default function FleetIncentivesPage() {
       setError(err instanceof Error ? err.message : 'Failed to update incentive status.');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const openProgress = async (item: FleetIncentiveDto) => {
-    setProgressItem(item);
-    setProgressLoading(true);
-    try {
-      const rows = await fleetApi.getIncentiveProgress(item.id);
-      setProgressRows(rows || []);
-    } catch {
-      setProgressRows([]);
-    } finally {
-      setProgressLoading(false);
     }
   };
 
@@ -446,7 +431,11 @@ export default function FleetIncentivesPage() {
               </thead>
               <tbody>
                 {incentives.map((inc) => (
-                  <tr key={inc.id}>
+                  <tr
+                    key={inc.id}
+                    onClick={() => router.push(`/incentives/${inc.id}`)}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <td>
                       <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{inc.name}</div>
                       <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
@@ -472,14 +461,14 @@ export default function FleetIncentivesPage() {
                     <td>
                       <StatusBadge status={inc.status} />
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                         <button
                           type="button"
-                          onClick={() => void openProgress(inc)}
+                          onClick={() => router.push(`/incentives/${inc.id}`)}
                           className="fleet-btn fleet-btn-sm fleet-btn-secondary"
                         >
-                          Progress
+                          Track Live
                         </button>
                         {isOwner && inc.status !== ('ENDED' as FleetIncentiveStatus) && (
                           <ActionMenu
@@ -526,39 +515,6 @@ export default function FleetIncentivesPage() {
           </div>
         </div>
       )}
-
-      {/* Progress Side Drawer */}
-      <SideDrawer
-        isOpen={Boolean(progressItem)}
-        title={`Qualification Progress`}
-        subtitle={progressItem?.name}
-        width="480px"
-        onClose={() => setProgressItem(null)}
-      >
-        {progressLoading ? (
-          <DrawerSkeleton />
-        ) : progressRows.length === 0 ? (
-          <EmptyState title="No Progress Recorded" description="Driver progress rows will appear once drivers start qualifying." />
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-            {progressRows.map((row) => (
-              <div
-                key={row.driverId}
-                className="fleet-card-tight"
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{row.driverName}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {row.completedCount} trips · {row.activeMinutes} active mins
-                  </div>
-                </div>
-                <StatusBadge status={row.qualified ? 'QUALIFIED' : 'IN_PROGRESS'} />
-              </div>
-            ))}
-          </div>
-        )}
-      </SideDrawer>
 
       {/* Edit Side Drawer */}
       <SideDrawer

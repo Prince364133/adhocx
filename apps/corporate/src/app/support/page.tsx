@@ -458,6 +458,7 @@ export default function SupportOverviewPage() {
     setSaving(true);
     try {
       await supportApi.create(tenantId, {
+        employeeId: isEmployee ? undefined : employeeId || undefined,
         subject: title.trim(),
         category: 'GENERAL_SUPPORT',
         priority: 'MEDIUM',
@@ -676,6 +677,7 @@ export default function SupportOverviewPage() {
             </header>
             <form onSubmit={submitTicket} className={styles.form}>
               <div className={styles.formBody}>
+                {!isEmployee && <label className={styles.field}><span style={labelStyle}>Affected employee <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional for company-wide issues)</span></span><select value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} className={styles.control}><option value="">Company-wide ticket (not tied to an employee)</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.fullName} · {employee.employeeCode}</option>)}</select>{employeeLoadError && <p role="alert" className={styles.validation}>{employeeLoadError}</p>}</label>}
                 <label className={styles.field}><span style={labelStyle}>Ticket title <b className={styles.required}>*</b></span><input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Briefly describe the issue" className={styles.control} /><span className={styles.counter}>{title.length}/200</span></label>
                 <label className={styles.field}><span style={labelStyle}>Description <b className={styles.required}>*</b></span><textarea required maxLength={10000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Add relevant details so our team can help you faster." className={`${styles.control} ${styles.description}`} /><span className={styles.counter}>{description.length}/10,000</span></label>
                 <div className={styles.attachments}>
@@ -710,6 +712,7 @@ export default function SupportOverviewPage() {
                 <span>Category: <strong style={{ color: 'var(--text-secondary)', fontWeight: 650 }}>{pretty(selected.category)}</strong></span>
                 <span>Created: <strong style={{ color: 'var(--text-secondary)', fontWeight: 650 }}>{formatDate(selected.createdAt)}</strong></span>
                 <span>Assigned team: <strong style={{ color: 'var(--text-secondary)', fontWeight: 650 }}>{selected.assignedTeam || '—'}</strong></span>
+                <span>Employee: <strong style={{ color: 'var(--text-secondary)', fontWeight: 650 }}>{selected.employee?.fullName || 'Company-wide'}</strong></span>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>

@@ -2125,6 +2125,27 @@ export interface AdminFleetPayoutItem {
     phone: string;
     email?: string;
   };
+  bankAccount?: {
+    status: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED";
+    accountNumber?: string;
+    maskedAccountNumber?: string;
+    ifsc?: string;
+    accountHolderName?: string;
+    bankName?: string;
+    branchName?: string;
+    upiId?: string;
+    rejectionReason?: string;
+    submittedAt?: string;
+    verifiedAt?: string;
+  };
+  fleetFinancials?: {
+    lifetimeEarnings: number;
+    availableBalance: number;
+    settledTotal: number;
+    pendingTotal: number;
+    completedTrips: number;
+    activeDrivers: number;
+  };
 }
 
 export interface AdminFleetPayoutMetrics {

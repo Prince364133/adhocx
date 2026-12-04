@@ -274,6 +274,17 @@ export class AdminController {
     return this.adminService.deleteUser(id, admin.id);
   }
 
+  @Delete('drivers/:id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Permanently delete driver and associated user account from database' })
+  @SwaggerResponse({ status: 200, description: 'Driver deleted permanently' })
+  async deleteDriver(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+  ) {
+    return this.adminService.deleteDriver(id, admin.id);
+  }
+
   // --- Platform Analytics & Audit Logs ---
 
   @Get('metrics')

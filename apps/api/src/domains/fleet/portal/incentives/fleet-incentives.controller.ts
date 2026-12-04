@@ -61,6 +61,15 @@ export class FleetIncentivesController {
     return this.incentivesService.updateIncentive(user, id, dto);
   }
 
+  @Get(':id')
+  @ApiOperation({ summary: 'Get incentive detail with real-time assigned driver progress' })
+  async getDetail(
+    @CurrentFleetUser() user: FleetRequestContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.incentivesService.getIncentiveDetail(user.fleetId, id);
+  }
+
   @Get(':id/progress')
   @ApiOperation({ summary: 'View driver-wise incentive participation and completion status' })
   async getProgress(

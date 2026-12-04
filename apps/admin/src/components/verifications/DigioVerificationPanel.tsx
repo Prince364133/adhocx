@@ -9,14 +9,14 @@ import {
   AlertTriangle,
   XCircle,
   Loader2,
-  ScanFace,
   Car,
   CreditCard,
   ShieldAlert,
-  UserCheck,
   DownloadCloud,
   Landmark,
   Info,
+  FileCheck2,
+  ExternalLink,
 } from "lucide-react";
 import {
   DigioComplianceAlert,
@@ -24,7 +24,8 @@ import {
   DigioVerificationItem,
   VerificationItem,
 } from "../../lib/api/types";
-import { adminApi } from "../../lib/api/client";
+import { adminApi, resolveDocumentUrl } from "../../lib/api/client";
+import { Button, Drawer } from "../common";
 
 interface DigioVerificationPanelProps {
   item: VerificationItem;
@@ -34,16 +35,10 @@ interface DigioVerificationPanelProps {
 
 const DRIVER_CHECK_LABELS: Array<{ key: string; label: string }> = [
   { key: "DIGILOCKER", label: "DigiLocker" },
-  { key: "ID_OCR", label: "ID OCR & Quality" },
-  { key: "AADHAAR_MASK", label: "Aadhaar Masked" },
   { key: "PAN", label: "PAN Card" },
   { key: "DRIVING_LICENSE", label: "Driving License" },
   { key: "VEHICLE_RC", label: "Vehicle RC (Vahan)" },
-  { key: "FACE_MATCH", label: "Face Match" },
-  { key: "LIVENESS", label: "Selfie Liveness" },
-  { key: "FUZZY_MATCH", label: "Name Cross-Match" },
   { key: "BANK_ACCOUNT", label: "Bank Account" },
-  { key: "UPI_VPA", label: "UPI VPA" },
 ];
 
 export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
@@ -58,11 +53,18 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
-  // Manual override inputs when driver skipped pre-verification on onboarding
+  // Separate side drawer for verifying unverified documents (Bank, DL, RC, PAN)
+  type ManualDocType = "DRIVING_LICENSE" | "VEHICLE_RC" | "PAN" | "BANK_ACCOUNT";
+  const [isManualDrawerOpen, setIsManualDrawerOpen] = useState(false);
+  const [selectedManualDocType, setSelectedManualDocType] =
+    useState<ManualDocType>("DRIVING_LICENSE");
   const [panInput, setPanInput] = useState("");
   const [dlInput, setDlInput] = useState("");
   const [dobInput, setDobInput] = useState("");
   const [rcInput, setRcInput] = useState(item.vehiclePlate || "");
+  const [bankAccountInput, setBankAccountInput] = useState("");
+  const [bankIfscInput, setBankIfscInput] = useState("");
+  const [bankHolderInput, setBankHolderInput] = useState(item.name || "");
 
   const isDriver = item.entityType === "DRIVER";
 
@@ -84,8 +86,9 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
   useEffect(() => {
     setRcInput(item.vehiclePlate || "");
+    setBankHolderInput(item.name || "");
     loadVerifications();
-  }, [loadVerifications, item.vehiclePlate]);
+  }, [loadVerifications, item.vehiclePlate, item.name]);
 
   useEffect(() => {
     if (data) {
@@ -193,17 +196,35 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
   const latest = data?.latestByType || {};
   const alerts: DigioComplianceAlert[] = data?.complianceAlerts || [];
-  const aadharFrontDoc = item.documents?.find((d) =>
-    String(d.documentType || "")
-      .toUpperCase()
-      .includes("AADHAR"),
-  );
-  const digilockerReqId = latest["DIGILOCKER"]?.digioRequestId;
+  const aadharFrontDoc = item.documents?.find((d) => {
+    const dt = String(d.documentType || "").toUpperCase();
+    return dt === "AADHAR_FRONT" || dt === "AADHAAR_FRONT" || dt === "AADHAAR";
+  });
+  const panDoc = item.documents?.find((d) => {
+    const dt = String(d.documentType || "").toUpperCase();
+    return dt === "PAN_CARD" || dt === "PAN";
+  });
+  const digilockerRec = latest["DIGILOCKER"];
+  const digilockerReqId = digilockerRec?.digioRequestId;
+  const digilockerSummary = (digilockerRec?.summary || {}) as Record<string, any>;
+  const digilockerVerifiedDocs = (digilockerSummary?.verifiedDocs || {}) as Record<
+    string,
+    boolean
+  >;
+  const digilockerAadhaar = (digilockerSummary?.aadhaarData || null) as {
+    name?: string | null;
+    maskedNumber?: string | null;
+    dob?: string | null;
+    gender?: string | null;
+    address?: string | null;
+  } | null;
+  const digilockerPan = (digilockerSummary?.panData || null) as {
+    panNumber?: string | null;
+    name?: string | null;
+    dob?: string | null;
+  } | null;
   const rcRec = latest["VEHICLE_RC"];
   const dlRec = latest["DRIVING_LICENSE"];
-  const bankRec = latest["BANK_ACCOUNT"];
-  const referenceName =
-    dlRec?.verifiedName || latest["PAN"]?.verifiedName || bankRec?.verifiedName;
 
   return (
     <div
@@ -371,8 +392,21 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
             gap: "0.65rem",
           }}
         >
-          {DRIVER_CHECK_LABELS.map((def) => {
+          {DRIVER_CHECK_LABELS.filter((def) => {
             const rec = latest[def.key];
+            const verifiedViaDigilocker =
+              Boolean(digilockerRec?.verified) &&
+              ((def.key === "PAN" && digilockerVerifiedDocs.pan) ||
+                (def.key === "DRIVING_LICENSE" && digilockerVerifiedDocs.dl) ||
+                (def.key === "VEHICLE_RC" && digilockerVerifiedDocs.rc));
+            return Boolean(rec?.verified) || verifiedViaDigilocker;
+          }).map((def) => {
+            const rec = latest[def.key];
+            const verifiedViaDigilocker =
+              Boolean(digilockerRec?.verified) &&
+              ((def.key === "PAN" && digilockerVerifiedDocs.pan) ||
+                (def.key === "DRIVING_LICENSE" && digilockerVerifiedDocs.dl) ||
+                (def.key === "VEHICLE_RC" && digilockerVerifiedDocs.rc));
             return (
               <div
                 key={def.key}
@@ -383,7 +417,18 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
                   <span className="text-sm font-bold text-primary">
                     {def.label}
                   </span>
-                  {renderBadge(rec)}
+                  {rec ? (
+                    renderBadge(rec)
+                  ) : verifiedViaDigilocker ? (
+                    <span
+                      className="inline-flex items-center gap-1 text-caption font-bold"
+                      style={{ color: "#10b981" }}
+                    >
+                      <CheckCircle2 size={12} /> Verified by DigiLocker
+                    </span>
+                  ) : (
+                    renderBadge(undefined)
+                  )}
                 </div>
                 {rec?.identifier && (
                   <div className="text-caption text-muted mt-1">
@@ -403,6 +448,126 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Pulled DigiLocker Data (User, Aadhaar & PAN) */}
+      {digilockerRec?.verified && (
+        <div
+          className="bg-surface border rounded-lg mb-4"
+          style={{ padding: "0.85rem 1rem" }}
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 size={15} style={{ color: "#10b981" }} />
+              <span className="font-bold text-primary text-sm">
+                Verified by DigiLocker — Pulled Identity Data
+              </span>
+            </div>
+            {digilockerReqId && (
+              <button
+                type="button"
+                disabled={running}
+                onClick={() =>
+                  runSingleAction("Sync DigiLocker Media", async () => {
+                    await adminApi.syncDigilockerStatusDigio(digilockerReqId);
+                    return adminApi.syncDigilockerMediaDigio(digilockerReqId);
+                  })
+                }
+                className="border bg-surface-elevated text-primary text-caption font-semibold cursor-pointer inline-flex items-center gap-1"
+                style={{ padding: "0.3rem 0.6rem", borderRadius: "6px" }}
+              >
+                <DownloadCloud size={12} /> Pull Aadhaar & PAN Media
+              </button>
+            )}
+          </div>
+
+          <div
+            className="grid gap-3"
+            style={{
+              gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+              fontSize: "0.75rem",
+            }}
+          >
+            {/* Aadhaar Data (strictly Aadhaar fields only) */}
+            <div
+              className="bg-surface-elevated border rounded-md"
+              style={{ padding: "0.65rem 0.8rem" }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="font-bold text-primary">Aadhaar Card</span>
+                {digilockerVerifiedDocs.aadhaar || digilockerAadhaar || digilockerSummary?.maskedAadhaar ? (
+                  <span className="text-caption font-bold" style={{ color: "#10b981" }}>
+                    Verified by DigiLocker
+                  </span>
+                ) : (
+                  <span className="text-caption text-muted">Not Shared</span>
+                )}
+              </div>
+              <div className="text-secondary">
+                Name: {digilockerAadhaar?.name || digilockerRec.verifiedName || "—"}
+              </div>
+              <div className="text-secondary">
+                Aadhaar No.: {digilockerAadhaar?.maskedNumber || digilockerSummary?.maskedAadhaar || "—"}
+              </div>
+              {(digilockerAadhaar?.dob || digilockerAadhaar?.gender) && (
+                <div className="text-secondary">
+                  DOB: {digilockerAadhaar?.dob || "—"} · Gender: {digilockerAadhaar?.gender || "—"}
+                </div>
+              )}
+              {digilockerAadhaar?.address && (
+                <div className="text-muted mt-1" style={{ lineHeight: 1.35 }}>
+                  Address: {digilockerAadhaar.address}
+                </div>
+              )}
+              {aadharFrontDoc?.fileUrl && (
+                <a
+                  href={resolveDocumentUrl(aadharFrontDoc.fileUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-brand font-semibold mt-2 no-underline"
+                >
+                  <ExternalLink size={12} /> View Pulled Aadhaar File
+                </a>
+              )}
+            </div>
+
+            {/* PAN Data (strictly PAN fields only) */}
+            <div
+              className="bg-surface-elevated border rounded-md"
+              style={{ padding: "0.65rem 0.8rem" }}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="font-bold text-primary">PAN Card</span>
+                {digilockerVerifiedDocs.pan || digilockerPan || digilockerSummary?.extractedPan || latest["PAN"]?.verified ? (
+                  <span className="text-caption font-bold" style={{ color: "#10b981" }}>
+                    {digilockerVerifiedDocs.pan ? "Verified by DigiLocker" : "Verified"}
+                  </span>
+                ) : (
+                  <span className="text-caption text-muted">Not Shared</span>
+                )}
+              </div>
+              <div className="text-secondary">
+                Holder: {digilockerPan?.name || latest["PAN"]?.verifiedName || "—"}
+              </div>
+              <div className="text-secondary">
+                PAN No.: {digilockerPan?.panNumber || digilockerSummary?.extractedPan || latest["PAN"]?.identifier || "—"}
+              </div>
+              {digilockerPan?.dob && (
+                <div className="text-secondary">DOB: {digilockerPan.dob}</div>
+              )}
+              {panDoc?.fileUrl && (
+                <a
+                  href={resolveDocumentUrl(panDoc.fileUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-brand font-semibold mt-2 no-underline"
+                >
+                  <ExternalLink size={12} /> View Pulled PAN File
+                </a>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
@@ -487,203 +652,261 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
         </div>
       )}
 
-      {/* Quick Manual Triggers & Biometric/Aadhaar/DigiLocker Actions */}
-      <div
-        className="grid gap-3 pt-3 border-t"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}
+      {/* Separate Side Menu Trigger for Unverified Docs */}
+      <div className="flex gap-2 flex-wrap pt-3 border-t">
+        <button
+          type="button"
+          onClick={() => setIsManualDrawerOpen(true)}
+          className="bg-brand border-0 text-label font-semibold cursor-pointer flex items-center gap-1"
+          style={{
+            padding: "0.45rem 0.85rem",
+            borderRadius: "6px",
+            color: "#ffffff",
+          }}
+        >
+          <FileCheck2 size={13} /> Verify Other Documents (DL / RC / Bank / PAN)
+        </button>
+      </div>
+
+      {/* SEPARATE SIDE DRAWER FOR UNVERIFIED / MANUAL DOCUMENT VERIFICATION */}
+      <Drawer
+        isOpen={isManualDrawerOpen}
+        onClose={() => {
+          if (!running) setIsManualDrawerOpen(false);
+        }}
+        width="min(92vw, 480px)"
+        title="Verify Unverified Documents"
+        subtitle={`Select a document type for ${item.name} and enter details to verify`}
+        icon={<FileCheck2 size={17} />}
+        footer={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsManualDrawerOpen(false)}
+            disabled={running}
+          >
+            Close
+          </Button>
+        }
       >
-        <div className="flex gap-compact">
-          <input
-            placeholder="PAN Override (ABCDE1234F)"
-            value={panInput}
-            onChange={(e) => setPanInput(e.target.value.toUpperCase())}
-            className="flex-1 border bg-surface text-primary text-sm"
-            style={{ padding: "0.4rem 0.6rem", borderRadius: "6px" }}
-          />
-          <button
-            type="button"
-            disabled={running || panInput.trim().length !== 10}
-            onClick={() =>
-              runSingleAction("PAN Check", () =>
-                adminApi.verifyPanDigio({
-                  panNumber: panInput.trim(),
-                  name: item.name,
-                  targetDriverId: item.id,
-                }),
-              )
-            }
-            className="border bg-surface-elevated text-primary text-label font-semibold cursor-pointer"
-            style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
-          >
-            <CreditCard size={12} /> PAN
-          </button>
+        <div className="flex flex-col gap-4">
+          {/* Document Type Selector */}
+          <div>
+            <label className="form-label">Select Document Type</label>
+            <select
+              className="form-select"
+              value={selectedManualDocType}
+              onChange={(e) =>
+                setSelectedManualDocType(e.target.value as ManualDocType)
+              }
+              disabled={running}
+            >
+              <option value="DRIVING_LICENSE">Driving License (DL)</option>
+              <option value="VEHICLE_RC">Vehicle RC (Vahan)</option>
+              <option value="PAN">PAN Card</option>
+              <option value="BANK_ACCOUNT">Bank Account</option>
+            </select>
+          </div>
+
+          {selectedManualDocType === "DRIVING_LICENSE" && (
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="form-label">Driving License Number</label>
+                <input
+                  type="text"
+                  className="form-input uppercase"
+                  placeholder="e.g. TS0920180012345"
+                  value={dlInput}
+                  onChange={(e) => setDlInput(e.target.value.toUpperCase())}
+                />
+              </div>
+              <div>
+                <label className="form-label">Date of Birth (DD/MM/YYYY)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="DD/MM/YYYY"
+                  value={dobInput}
+                  onChange={(e) => setDobInput(e.target.value)}
+                />
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={running}
+                disabled={
+                  running ||
+                  dlInput.trim().length < 6 ||
+                  dobInput.trim().length < 8
+                }
+                onClick={async () => {
+                  await runSingleAction("DL Check", () =>
+                    adminApi.verifyDlDigio({
+                      dlNumber: dlInput.trim(),
+                      dob: dobInput.trim(),
+                      name: item.name,
+                      targetDriverId: item.id,
+                    }),
+                  );
+                }}
+              >
+                Verify Driving License
+              </Button>
+            </div>
+          )}
+
+          {selectedManualDocType === "VEHICLE_RC" && (
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="form-label">
+                  Vehicle Registration / Plate Number
+                </label>
+                <input
+                  type="text"
+                  className="form-input uppercase"
+                  placeholder="e.g. TS08UM0722"
+                  value={rcInput}
+                  onChange={(e) => setRcInput(e.target.value.toUpperCase())}
+                />
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={running}
+                disabled={running || rcInput.trim().length < 6}
+                leftIcon={<Car size={14} />}
+                onClick={async () => {
+                  await runSingleAction("Vehicle RC Check", () =>
+                    adminApi.verifyRcDigio({
+                      registrationNumber: rcInput.trim(),
+                      targetDriverId: item.id,
+                    }),
+                  );
+                }}
+              >
+                Verify Vehicle RC
+              </Button>
+            </div>
+          )}
+
+          {selectedManualDocType === "PAN" && (
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="form-label">PAN Number</label>
+                <input
+                  type="text"
+                  className="form-input uppercase"
+                  placeholder="ABCDE1234F"
+                  value={panInput}
+                  onChange={(e) => setPanInput(e.target.value.toUpperCase())}
+                />
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={running}
+                disabled={running || panInput.trim().length !== 10}
+                leftIcon={<CreditCard size={14} />}
+                onClick={async () => {
+                  await runSingleAction("PAN Check", () =>
+                    adminApi.verifyPanDigio({
+                      panNumber: panInput.trim(),
+                      name: item.name,
+                      targetDriverId: item.id,
+                    }),
+                  );
+                }}
+              >
+                Verify PAN Card
+              </Button>
+            </div>
+          )}
+
+          {selectedManualDocType === "BANK_ACCOUNT" && (
+            <div className="flex flex-col gap-3">
+              <div>
+                <label className="form-label">Bank Account Number</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Enter bank account number"
+                  value={bankAccountInput}
+                  onChange={(e) => setBankAccountInput(e.target.value.trim())}
+                />
+              </div>
+              <div>
+                <label className="form-label">IFSC Code</label>
+                <input
+                  type="text"
+                  className="form-input uppercase"
+                  placeholder="e.g. HDFC0001234"
+                  value={bankIfscInput}
+                  onChange={(e) =>
+                    setBankIfscInput(e.target.value.toUpperCase().trim())
+                  }
+                />
+              </div>
+              <div>
+                <label className="form-label">Account Holder Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Account holder name"
+                  value={bankHolderInput}
+                  onChange={(e) => setBankHolderInput(e.target.value)}
+                />
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={running}
+                disabled={
+                  running ||
+                  bankAccountInput.trim().length < 6 ||
+                  bankIfscInput.trim().length < 8
+                }
+                leftIcon={<Landmark size={14} />}
+                onClick={async () => {
+                  await runSingleAction("Bank Account Check", () =>
+                    adminApi.verifyBankDriverDigio({
+                      accountNumber: bankAccountInput.trim(),
+                      ifsc: bankIfscInput.trim(),
+                      accountHolderName: bankHolderInput.trim() || undefined,
+                      targetDriverId: item.id,
+                    }),
+                  );
+                }}
+              >
+                Verify Bank Account
+              </Button>
+            </div>
+          )}
+
+          {statusBanner && (
+            <div
+              className="bg-success-subtle text-success text-compact font-semibold rounded-md"
+              style={{
+                padding: "0.6rem 0.85rem",
+                border: "1px solid var(--color-success-border)",
+              }}
+            >
+              {statusBanner}
+            </div>
+          )}
+
+          {errorMsg && (
+            <div
+              className="bg-danger-subtle text-danger text-compact font-semibold rounded-md"
+              style={{
+                padding: "0.6rem 0.85rem",
+                border: "1px solid var(--color-danger-border)",
+              }}
+            >
+              {errorMsg}
+            </div>
+          )}
         </div>
-
-        <div className="flex gap-compact">
-          <input
-            placeholder="DL No."
-            value={dlInput}
-            onChange={(e) => setDlInput(e.target.value.toUpperCase())}
-            className="border bg-surface text-primary text-sm"
-            style={{
-              width: "48%",
-              padding: "0.4rem 0.6rem",
-              borderRadius: "6px",
-            }}
-          />
-          <input
-            placeholder="DOB (DD/MM/YYYY)"
-            value={dobInput}
-            onChange={(e) => setDobInput(e.target.value)}
-            className="border bg-surface text-primary text-sm"
-            style={{
-              width: "36%",
-              padding: "0.4rem 0.5rem",
-              borderRadius: "6px",
-            }}
-          />
-          <button
-            type="button"
-            disabled={
-              running || dlInput.trim().length < 6 || dobInput.trim().length < 8
-            }
-            onClick={() =>
-              runSingleAction("DL Check", () =>
-                adminApi.verifyDlDigio({
-                  dlNumber: dlInput.trim(),
-                  dob: dobInput.trim(),
-                  name: item.name,
-                  targetDriverId: item.id,
-                }),
-              )
-            }
-            className="border bg-surface-elevated text-primary text-label font-semibold cursor-pointer"
-            style={{ padding: "0.4rem 0.6rem", borderRadius: "6px" }}
-          >
-            DL
-          </button>
-        </div>
-
-        <div className="flex gap-compact flex-wrap">
-          <input
-            placeholder="Vehicle Plate (RC)"
-            value={rcInput}
-            onChange={(e) => setRcInput(e.target.value.toUpperCase())}
-            className="flex-1 border bg-surface text-primary text-sm"
-            style={{
-              minWidth: "120px",
-              padding: "0.4rem 0.6rem",
-              borderRadius: "6px",
-            }}
-          />
-          <button
-            type="button"
-            disabled={running || rcInput.trim().length < 6}
-            onClick={() =>
-              runSingleAction("Vehicle RC Check", () =>
-                adminApi.verifyRcDigio({
-                  registrationNumber: rcInput.trim(),
-                  targetDriverId: item.id,
-                }),
-              )
-            }
-            className="border bg-surface-elevated text-primary text-label font-semibold cursor-pointer flex items-center gap-1"
-            style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
-          >
-            <Car size={12} /> RC
-          </button>
-        </div>
-      </div>
-
-      {/* Biometric, Aadhaar Masking, Name Match & DigiLocker Secondary Row */}
-      <div className="flex gap-2 flex-wrap" style={{ marginTop: "0.7rem" }}>
-        <button
-          type="button"
-          disabled={running}
-          onClick={() =>
-            runSingleAction("Face Match", () =>
-              adminApi.faceMatchDriverDigio(item.id),
-            )
-          }
-          className="border bg-surface-elevated text-primary text-label font-semibold cursor-pointer flex items-center gap-1"
-          style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
-        >
-          <ScanFace size={12} /> Face Match
-        </button>
-
-        <button
-          type="button"
-          disabled={running}
-          onClick={() =>
-            runSingleAction("Selfie Liveness", () =>
-              adminApi.livenessDriverDigio(item.id),
-            )
-          }
-          className="border bg-surface-elevated text-primary text-label font-semibold cursor-pointer flex items-center gap-1"
-          style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
-        >
-          <UserCheck size={12} /> Selfie Liveness
-        </button>
-
-        {aadharFrontDoc?.fileUrl && (
-          <button
-            type="button"
-            disabled={running}
-            onClick={() =>
-              runSingleAction("Aadhaar Mask", () =>
-                adminApi.maskAadhaarDriverDigio({
-                  documentUrl: aadharFrontDoc.fileUrl,
-                  side: "FRONT",
-                  targetDriverId: item.id,
-                }),
-              )
-            }
-            className="border bg-surface-elevated text-primary text-label font-semibold cursor-pointer flex items-center gap-1"
-            style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
-          >
-            <Landmark size={12} /> Mask Aadhaar
-          </button>
-        )}
-
-        {referenceName && (
-          <button
-            type="button"
-            disabled={running}
-            onClick={() =>
-              runSingleAction("Fuzzy Name Match", () =>
-                adminApi.fuzzyMatchDriverDigio({
-                  sourceText: item.name,
-                  targetText: String(referenceName),
-                  context: "name",
-                  minConfidence: 75,
-                  targetDriverId: item.id,
-                }),
-              )
-            }
-            className="border bg-surface-elevated text-primary text-label font-semibold cursor-pointer"
-            style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
-          >
-            Cross-Check Name
-          </button>
-        )}
-
-        {digilockerReqId && (
-          <button
-            type="button"
-            disabled={running}
-            onClick={() =>
-              runSingleAction("Sync DigiLocker Media", async () => {
-                await adminApi.syncDigilockerStatusDigio(digilockerReqId);
-                return adminApi.syncDigilockerMediaDigio(digilockerReqId);
-              })
-            }
-            className="border bg-surface-elevated text-primary text-label font-semibold cursor-pointer flex items-center gap-1"
-            style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
-          >
-            <DownloadCloud size={12} /> Sync DigiLocker Docs
-          </button>
-        )}
-      </div>
+      </Drawer>
     </div>
   );
 };

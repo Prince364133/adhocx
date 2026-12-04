@@ -15,9 +15,9 @@ import {
   TrendingUp,
   Edit3,
   ArrowLeft,
-  ExternalLink,
-  Check,
   Navigation,
+  FileText,
+  Trash2,
 } from "lucide-react";
 import {
   adminApi,
@@ -42,6 +42,7 @@ import {
   ConfirmDialog,
   Drawer,
 } from "../../components/common";
+import { DriverComplianceDocumentsDrawer } from "../../components/drivers/DriverComplianceDocumentsDrawer";
 
 const STATUS_TABS = [
   { id: "ALL", label: "All Drivers" },
@@ -299,6 +300,13 @@ export default function DriversPage() {
 
   // Edit Modal State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDocsDrawerOpen, setIsDocsDrawerOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    name: string;
+    phone?: string;
+  } | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const [editFormData, setEditFormData] = useState({
     fullName: "",
     phone: "",
@@ -560,6 +568,7 @@ export default function DriversPage() {
       setReason("");
       setActionType(null);
       setIsEditModalOpen(false);
+      setIsDocsDrawerOpen(false);
       setHoveredGraphPoint(null);
     } catch {
       setAlert({
@@ -726,6 +735,36 @@ export default function DriversPage() {
       });
     } finally {
       setActionLoading(false);
+    }
+  }
+
+  async function handleExecuteDelete() {
+    if (!deleteTarget) return;
+    setDeleteLoading(true);
+    try {
+      await adminApi.deleteDriver(deleteTarget.id);
+      setAlert({
+        type: "success",
+        message: `Driver "${deleteTarget.name}" permanently deleted from database.`,
+      });
+      if (selectedDriver?.id === deleteTarget.id) {
+        setSelectedDriver(null);
+        setActionType(null);
+        setIsEditModalOpen(false);
+        setIsDocsDrawerOpen(false);
+      }
+      setDeleteTarget(null);
+      await loadDrivers(activeTab);
+    } catch (err: unknown) {
+      setAlert({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to delete driver from database.",
+      });
+    } finally {
+      setDeleteLoading(false);
     }
   }
 
@@ -937,10 +976,58 @@ export default function DriversPage() {
             <Edit3 size={15} style={{ marginRight: "0.25rem" }} />
             <span className="text-sm font-semibold">Edit</span>
           </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeleteTarget({
+                id: drv.id,
+                name: drv.fullName,
+                phone: drv.phone,
+              });
+            }}
+            title="Permanently Delete Driver from Database"
+            style={{ padding: "0.375rem 0.6rem" }}
+          >
+            <Trash2 size={14} style={{ marginRight: "0.25rem" }} />
+            <span className="text-sm font-semibold">Delete</span>
+          </Button>
         </div>
       ),
     },
   ];
+
+  const deleteConfirmDialog = (
+    <ConfirmDialog
+      isOpen={Boolean(deleteTarget)}
+      onClose={() => {
+        if (!deleteLoading) setDeleteTarget(null);
+      }}
+      onConfirm={handleExecuteDelete}
+      variant="danger"
+      title={deleteTarget ? "Permanently Delete Driver?" : "Permanently Delete Record?"}
+      subtitle="Irreversible database removal"
+      description={
+        deleteTarget ? (
+          <>
+            Are you sure you want to permanently delete{" "}
+            <strong className="text-primary">
+              {deleteTarget.name}
+              {deleteTarget.phone ? ` (${deleteTarget.phone})` : ""}
+            </strong>{" "}
+            from the AdhocX database? Their user account, driver profile,
+            compliance documents, and authentication sessions will be
+            permanently purged.
+          </>
+        ) : (
+          ""
+        )
+      }
+      confirmLabel="Permanently Delete"
+      isLoading={deleteLoading}
+    />
+  );
 
   // =========================================================================
   // VIEW: FULL-PAGE DRIVER DETAILS
@@ -986,6 +1073,7 @@ export default function DriversPage() {
                 setSelectedDriver(null);
                 setActionType(null);
                 setIsEditModalOpen(false);
+                setIsDocsDrawerOpen(false);
               }}
               leftIcon={<ArrowLeft size={15} />}
             >
@@ -1068,6 +1156,21 @@ export default function DriversPage() {
                 Clear Cooldown ({formatTime(selectedDriver.cooldownUntil)})
               </Button>
             )}
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() =>
+                setDeleteTarget({
+                  id: selectedDriver.id,
+                  name: selectedDriver.fullName,
+                  phone: selectedDriver.phone,
+                })
+              }
+              leftIcon={<Trash2 size={14} />}
+              title="Permanently Delete Driver from Database"
+            >
+              Delete Permanently
+            </Button>
           </div>
         </div>
 
@@ -2022,12 +2125,27 @@ export default function DriversPage() {
           </div>
         </div>
 
-        {/* SECTION 6: Submitted Compliance Documents */}
-        <div className="bg-surface border rounded-xl p-6 shadow-sm">
-          <div
-            className="flex items-center justify-between mb-4"
-            style={{ paddingTop: "0.15rem" }}
-          >
+        {/* SECTION 6: Submitted Compliance Documents (opens in right-side drawer) */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setIsDocsDrawerOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setIsDocsDrawerOpen(true);
+            }
+          }}
+          className="bg-surface border rounded-xl p-6 shadow-sm cursor-pointer flex items-center justify-between flex-wrap gap-4"
+          style={{ transition: "border-color 0.15s ease, box-shadow 0.15s ease" }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="rounded-lg bg-brand-subtle text-brand inline-flex items-center justify-center flex-shrink-0"
+              style={{ width: "42px", height: "42px" }}
+            >
+              <FileText size={20} />
+            </div>
             <div>
               <h3 className="m-0 font-bold text-primary text-title-md">
                 Submitted Compliance Documents
@@ -2037,86 +2155,37 @@ export default function DriversPage() {
                 RC, and insurance
               </div>
             </div>
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap">
             <span
               className="text-sm font-bold text-brand bg-brand-subtle rounded-full"
-              style={{ padding: "0.2rem 0.6rem" }}
+              style={{ padding: "0.25rem 0.7rem" }}
             >
               {selectedDriver.documents?.length || 0} Files on Record
             </span>
-          </div>
-
-          {selectedDriver.documents && selectedDriver.documents.length > 0 ? (
-            <div
-              className="grid gap-4"
-              style={{
-                gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsDocsDrawerOpen(true);
               }}
+              leftIcon={<FileText size={14} />}
             >
-              {selectedDriver.documents.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="bg-surface-elevated border rounded-lg flex flex-col justify-between gap-3"
-                  style={{ padding: "1rem 1.15rem" }}
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span
-                        className="text-xs font-bold uppercase text-muted"
-                        style={{ letterSpacing: "0.04em" }}
-                      >
-                        {doc.documentType.replace(/_/g, " ")}
-                      </span>
-                      {doc.verified ? (
-                        <span
-                          className="font-bold text-success flex items-center text-caption"
-                          style={{ gap: "0.2rem" }}
-                        >
-                          <Check size={12} /> Verified
-                        </span>
-                      ) : (
-                        <span className="font-bold text-warning text-caption">
-                          Pending
-                        </span>
-                      )}
-                    </div>
-                    <div className="font-bold text-primary mt-1 text-value">
-                      {doc.title || doc.documentType.replace(/_/g, " ")}
-                    </div>
-                    <div className="text-sm text-muted mt-compact">
-                      Uploaded:{" "}
-                      {doc.createdAt
-                        ? new Date(doc.createdAt).toLocaleDateString("en-IN")
-                        : "On File"}
-                    </div>
-                  </div>
-
-                  <a
-                    href={doc.fileUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="no-underline w-full"
-                  >
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      style={{ width: "100%", justifyContent: "center" }}
-                    >
-                      <ExternalLink
-                        size={14}
-                        style={{ marginRight: "0.35rem" }}
-                      />
-                      View Document
-                    </Button>
-                  </a>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="p-10 text-center bg-surface-elevated rounded-md text-muted text-md">
-              No compliance documents currently on file for this driver.
-            </div>
-          )}
+              View Documents
+            </Button>
+          </div>
         </div>
+
+        {/* COMPLIANCE DOCUMENTS DRAWER */}
+        <DriverComplianceDocumentsDrawer
+          isOpen={isDocsDrawerOpen}
+          onClose={() => setIsDocsDrawerOpen(false)}
+          driver={selectedDriver}
+        />
+
+        {deleteConfirmDialog}
 
         {/* EDIT PROFILE DRAWER */}
         <Drawer
@@ -2286,6 +2355,8 @@ export default function DriversPage() {
         emptyTitle="No drivers found"
         emptySubtitle={`No drivers currently match the filter criteria: "${activeTab}".`}
       />
+
+      {deleteConfirmDialog}
     </div>
   );
 }

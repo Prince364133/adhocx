@@ -910,6 +910,11 @@ export const adminApi = {
       method: "DELETE",
     }),
 
+  deleteDriver: (id: string) =>
+    apiClient(`/admin/drivers/${id}`, {
+      method: "DELETE",
+    }),
+
   // Requirements & Dispatch
   getRequirements: (status?: string) => {
     const query = status && status !== "ALL" ? `?status=${status}` : "";
@@ -2514,6 +2519,27 @@ export const adminApi = {
       method: "PATCH",
       body: payload,
     }),
+
+  getFleetBankAccount: (fleetId: string) =>
+    apiClient<NonNullable<AdminFleetPayoutItem["bankAccount"]>>(
+      `/admin/fleets/${fleetId}/bank-account`,
+    ),
+
+  verifyFleetBankAccount: (
+    fleetId: string,
+    payload: {
+      action: "APPROVE" | "REJECT" | "DIGIO_VERIFY";
+      rejectionReason?: string;
+      notes?: string;
+    },
+  ) =>
+    apiClient<NonNullable<AdminFleetPayoutItem["bankAccount"]>>(
+      `/admin/fleets/${fleetId}/bank-account/verify`,
+      {
+        method: "POST",
+        body: payload,
+      },
+    ),
 
   listFleetShortfalls: (fleetId: string) =>
     apiClient<AdminFleetShortfallItem[]>(`/admin/fleets/${fleetId}/shortfalls`),

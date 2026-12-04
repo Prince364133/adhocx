@@ -66,9 +66,9 @@ export const TICKET_ALLOWED_TRANSITIONS: Readonly<Record<CorporateTicketStatus, 
   [CorporateTicketStatus.CLOSED]: [],
 };
 
-/** Body of POST /corporate/support/tickets (corporate portal, on behalf of an employee). */
+/** Body of POST /corporate/support/tickets (for an employee or the corporate tenant). */
 export interface CreateCorporateSupportTicketDto {
-  /** Employee the ticket is raised for; must belong to the caller's tenant. */
+  /** Optional employee the ticket is raised for; must belong to the caller's tenant. */
   employeeId?: string;
   /** Forced to the caller's tenant by CorporateAccessGuard for corporate roles. */
   tenantId?: string;

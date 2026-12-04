@@ -21,6 +21,7 @@ import {
   AdminFleetSupportQueryDto,
   AdminReplyFleetSupportDto,
   AdminUpdateFleetSupportStatusDto,
+  AdminVerifyFleetBankDto,
   AuthUserDto,
   CreateFleetAdminUserDto,
   CreateFleetShortfallDto,
@@ -157,5 +158,26 @@ export class FleetAdminOperationsController {
     @CurrentUser() user: AuthUserDto,
   ) {
     return this.ops.createShortfall(fleetId, dto, user);
+  }
+
+  // ── Fleet Bank Account Verification ──────────────────────────────────────────
+
+  @Get(':fleetId/bank-account')
+  @ApiOperation({ summary: 'Get submitted bank account and verification status for a fleet' })
+  @SwaggerResponse({ status: 200, description: 'Fleet bank account retrieved' })
+  async getFleetBankAccount(@Param('fleetId') fleetId: string) {
+    return this.ops.getFleetBankAccount(fleetId);
+  }
+
+  @Post(':fleetId/bank-account/verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Approve, verify, or reject a fleet bank account for payouts' })
+  @SwaggerResponse({ status: 200, description: 'Fleet bank account verification updated' })
+  async verifyFleetBankAccount(
+    @Param('fleetId') fleetId: string,
+    @Body() dto: AdminVerifyFleetBankDto,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.ops.verifyFleetBankAccount(fleetId, dto, user);
   }
 }

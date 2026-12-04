@@ -158,6 +158,156 @@ export class FleetIncentivesService {
     return this.mapToDto(updated);
   }
 
+  async getIncentiveDetail(fleetId: string, incentiveId: string) {
+    const incentive = await this.db.fleetIncentive.findFirst({
+      where: { id: incentiveId, fleetId },
+    });
+    if (!incentive) {
+      throw new NotFoundException({
+        errorCode: 'INCENTIVE_NOT_FOUND',
+        message: 'Incentive does not exist in your fleet.',
+      });
+    }
+
+    const dto = this.mapToDto(incentive);
+    const assignedDriverIds =
+      dto.eligibilityScope === FleetIncentiveEligibility.SELECTED &&
+      dto.eligibleDriverIds &&
+      dto.eligibleDriverIds.length > 0
+        ? dto.eligibleDriverIds
+        : null;
+
+    const assignedDrivers = await this.db.driver.findMany({
+      where: {
+        fleetId,
+        ...(assignedDriverIds ? { id: { in: assignedDriverIds } } : {}),
+      },
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        vehiclePlate: true,
+        vehicleType: true,
+        availabilityStatus: true,
+      },
+      orderBy: { fullName: 'asc' },
+    });
+
+    const driverIds = assignedDrivers.map((d) => d.id);
+
+    const [storedProgress, windowTrips] = await Promise.all([
+      driverIds.length
+        ? this.db.fleetIncentiveProgress.findMany({
+            where: { incentiveId, fleetId, driverId: { in: driverIds } },
+          })
+        : Promise.resolve([]),
+      driverIds.length
+        ? this.db.trip.findMany({
+            where: {
+              driverId: { in: driverIds },
+              status: 'COMPLETED',
+              createdAt: {
+                gte: incentive.startsAt,
+                lte: incentive.endsAt,
+              },
+            },
+            orderBy: { createdAt: 'desc' },
+            select: {
+              driverId: true,
+              totalDriverEarnings: true,
+              driverRate: true,
+              completedAt: true,
+              createdAt: true,
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const progressMap = new Map(storedProgress.map((p) => [p.driverId, p]));
+    const tripStatsMap = new Map<
+      string,
+      { trips: number; earnings: number; lastTripAt?: string }
+    >();
+
+    for (const t of windowTrips) {
+      const amt = Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
+      const iso = (t.completedAt || t.createdAt).toISOString();
+      const entry = tripStatsMap.get(t.driverId) || {
+        trips: 0,
+        earnings: 0,
+        lastTripAt: iso,
+      };
+      entry.trips++;
+      entry.earnings += amt;
+      if (!entry.lastTripAt || iso > entry.lastTripAt) {
+        entry.lastTripAt = iso;
+      }
+      tripStatsMap.set(t.driverId, entry);
+    }
+
+    const isTimeBased = dto.type === FleetIncentiveType.TIME_BASED;
+    const targetCount = isTimeBased
+      ? Math.max(1, dto.requiredDurationMinutes ?? 1)
+      : Math.max(1, dto.targetTrips ?? 1);
+
+    const drivers = assignedDrivers
+      .map((d) => {
+        const stored = progressMap.get(d.id);
+        const live = tripStatsMap.get(d.id);
+        const completedTrips = Math.max(stored?.completedCount ?? 0, live?.trips ?? 0);
+        const activeMinutes = stored?.activeMinutes ?? 0;
+        const currentMetric = isTimeBased ? activeMinutes : completedTrips;
+        const qualified = Boolean(stored?.qualified) || currentMetric >= targetCount;
+        const progressPercent = Math.min(100, Math.round((currentMetric / targetCount) * 100));
+        const remainingCount = Math.max(0, targetCount - currentMetric);
+
+        return {
+          driverId: d.id,
+          driverName: d.fullName,
+          phone: d.phone,
+          vehiclePlate: d.vehiclePlate || undefined,
+          vehicleType: d.vehicleType || undefined,
+          availabilityStatus: d.availabilityStatus,
+          completedCount: completedTrips,
+          activeMinutes,
+          targetCount,
+          remainingCount,
+          progressPercent,
+          qualified,
+          qualifiedAt: stored?.qualifiedAt?.toISOString(),
+          earningsInWindow: live?.earnings ?? 0,
+          lastTripAt: live?.lastTripAt,
+          updatedAt: (stored?.updatedAt || new Date()).toISOString(),
+        };
+      })
+      .sort((a, b) => {
+        if (a.qualified !== b.qualified) return a.qualified ? -1 : 1;
+        return b.progressPercent - a.progressPercent || b.completedCount - a.completedCount;
+      });
+
+    const qualifiedDrivers = drivers.filter((d) => d.qualified).length;
+    const inProgressDrivers = drivers.filter(
+      (d) => !d.qualified && (d.completedCount > 0 || d.activeMinutes > 0),
+    ).length;
+    const notStartedDrivers = Math.max(0, drivers.length - qualifiedDrivers - inProgressDrivers);
+
+    return {
+      incentive: dto,
+      lastSyncedAt: new Date().toISOString(),
+      summary: {
+        totalAssignedDrivers: drivers.length,
+        qualifiedDrivers,
+        inProgressDrivers,
+        notStartedDrivers,
+        completionRatePercent:
+          drivers.length > 0 ? Math.round((qualifiedDrivers / drivers.length) * 100) : 0,
+        earnedRewardLiability: qualifiedDrivers * dto.rewardAmount,
+        maxRewardLiability: drivers.length * dto.rewardAmount,
+      },
+      drivers,
+    };
+  }
+
   async getIncentiveProgress(
     fleetId: string,
     incentiveId: string,

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, CreditCard, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, Landmark, XCircle } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import type {
   AdminFleetPayoutItem,
@@ -49,6 +49,8 @@ export const FleetPayoutsDesk: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [bankProcessing, setBankProcessing] = useState(false);
+  const [bankRejectReason, setBankRejectReason] = useState("");
 
   const loadPayouts = useCallback(async () => {
     setLoading(true);
@@ -90,6 +92,41 @@ export const FleetPayoutsDesk: React.FC = () => {
     setTargetStatus(null);
     setNotes("");
     setRejectionReason("");
+    setBankRejectReason("");
+  };
+
+  const handleVerifyFleetBank = async (action: "APPROVE" | "REJECT") => {
+    if (!selected?.fleetId) return;
+    if (action === "REJECT" && !bankRejectReason.trim()) {
+      setAlert({
+        type: "error",
+        message: "Please enter a rejection reason before rejecting the fleet bank account.",
+      });
+      return;
+    }
+    setBankProcessing(true);
+    try {
+      const updatedBank = await adminApi.verifyFleetBankAccount(selected.fleetId, {
+        action,
+        ...(action === "REJECT" ? { rejectionReason: bankRejectReason.trim() } : {}),
+      });
+      setSelected({ ...selected, bankAccount: updatedBank });
+      setAlert({
+        type: "success",
+        message:
+          action === "APPROVE"
+            ? `Bank account for ${selected.fleet?.name || "Fleet"} verified.`
+            : `Bank account for ${selected.fleet?.name || "Fleet"} rejected.`,
+      });
+      await loadPayouts();
+    } catch (err: unknown) {
+      setAlert({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to update bank verification.",
+      });
+    } finally {
+      setBankProcessing(false);
+    }
   };
 
   const requestStatusAction = (nextStatus: FleetPayoutStatusType) => {
@@ -229,6 +266,25 @@ export const FleetPayoutsDesk: React.FC = () => {
             ),
           },
           {
+            header: "BANK ACCOUNT",
+            accessor: (p) => {
+              const b = p.bankAccount;
+              if (!b || b.status === "NOT_SUBMITTED") {
+                return <span className="text-xs text-muted">Not Submitted</span>;
+              }
+              return (
+                <div>
+                  <StatusBadge status={b.status} />
+                  {b.maskedAccountNumber && (
+                    <div className="text-xs text-muted mt-micro">
+                      {b.maskedAccountNumber} · {b.ifsc}
+                    </div>
+                  )}
+                </div>
+              );
+            },
+          },
+          {
             header: "STATUS",
             accessor: (p) => <StatusBadge status={p.status} />,
           },
@@ -365,6 +421,125 @@ export const FleetPayoutsDesk: React.FC = () => {
               {selected.rejectionReason && (
                 <div className="pt-2 border-t border-subtle text-sm text-danger">
                   <strong>Rejection Reason:</strong> {selected.rejectionReason}
+                </div>
+              )}
+            </div>
+
+            {selected.fleetFinancials && (
+              <div className="p-4 rounded-md bg-card border border-subtle">
+                <div className="text-xs font-bold uppercase text-muted mb-2">
+                  Enterprise Fleet Financial Snapshot
+                </div>
+                <div
+                  className="grid gap-3 text-sm"
+                  style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
+                >
+                  <div>
+                    <div className="text-xs text-muted">Lifetime Earned</div>
+                    <div className="font-bold text-primary">
+                      ₹ {selected.fleetFinancials.lifetimeEarnings.toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted">Available Balance</div>
+                    <div className="font-bold text-brand">
+                      ₹ {selected.fleetFinancials.availableBalance.toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted">Total Settled</div>
+                    <div className="font-bold text-success">
+                      ₹ {selected.fleetFinancials.settledTotal.toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted">Pending Requests</div>
+                    <div className="font-semibold text-warning">
+                      ₹ {selected.fleetFinancials.pendingTotal.toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted">Completed Trips</div>
+                    <div className="font-semibold text-primary">
+                      {selected.fleetFinancials.completedTrips}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-muted">Active Drivers</div>
+                    <div className="font-semibold text-primary">
+                      {selected.fleetFinancials.activeDrivers}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="p-4 rounded-md bg-card border border-subtle flex flex-col gap-2 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold text-primary">
+                  <Landmark size={15} /> Destination Bank Account
+                </div>
+                <StatusBadge status={selected.bankAccount?.status || "NOT_SUBMITTED"} />
+              </div>
+              {selected.bankAccount && selected.bankAccount.status !== "NOT_SUBMITTED" ? (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-muted">Account Holder:</span>
+                    <span className="font-semibold text-primary">
+                      {selected.bankAccount.accountHolderName || "—"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted">Account Number:</span>
+                    <span className="text-mono font-bold text-primary">
+                      {selected.bankAccount.accountNumber || selected.bankAccount.maskedAccountNumber || "—"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted">IFSC & Bank:</span>
+                    <span className="text-primary">
+                      {selected.bankAccount.ifsc} · {selected.bankAccount.bankName || "Bank"}
+                    </span>
+                  </div>
+                  {selected.bankAccount.upiId && (
+                    <div className="flex justify-between">
+                      <span className="text-muted">UPI ID:</span>
+                      <span className="text-primary">{selected.bankAccount.upiId}</span>
+                    </div>
+                  )}
+                  {selected.bankAccount.status !== "VERIFIED" && (
+                    <div className="pt-2 border-t border-subtle flex flex-col gap-2">
+                      <Textarea
+                        label="Bank Rejection Reason (required only to reject)"
+                        rows={2}
+                        value={bankRejectReason}
+                        onChange={(e) => setBankRejectReason(e.target.value)}
+                        placeholder="e.g. Account holder name mismatch or invalid IFSC"
+                      />
+                      <div className="flex gap-2 justify-end">
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          isLoading={bankProcessing}
+                          onClick={() => void handleVerifyFleetBank("REJECT")}
+                        >
+                          Reject Bank
+                        </Button>
+                        <Button
+                          variant="success"
+                          size="sm"
+                          isLoading={bankProcessing}
+                          onClick={() => void handleVerifyFleetBank("APPROVE")}
+                        >
+                          Verify Bank Account
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-muted text-xs">
+                  This fleet has not submitted a payout bank account yet.
                 </div>
               )}
             </div>

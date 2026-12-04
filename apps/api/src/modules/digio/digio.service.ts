@@ -2590,6 +2590,18 @@ export class DigioService {
     let extractedDl: string | null = null;
     let extractedRc: string | null = null;
     let maskedAadhaar: string | null = null;
+    let aadhaarData: {
+      name: string | null;
+      maskedNumber: string | null;
+      dob: string | null;
+      gender: string | null;
+      address: string | null;
+    } | null = null;
+    let panData: {
+      panNumber: string | null;
+      name: string | null;
+      dob: string | null;
+    } | null = null;
     const verifiedDocs = {
       aadhaar: false,
       pan: false,
@@ -2617,16 +2629,39 @@ export class DigioService {
       const aadhaar = details?.aadhaar || details?.AADHAAR;
       if (aadhaar && !actionFailed) {
         verifiedDocs.aadhaar = true;
-        extractedName = extractedName || aadhaar.name || null;
+        const aadhaarName = aadhaar.name ? String(aadhaar.name).trim() : null;
+        extractedName = extractedName || aadhaarName;
         if (aadhaar.id_number) {
           maskedAadhaar = this.maskAadhaarInText(String(aadhaar.id_number));
         }
+        const rawAddr =
+          typeof aadhaar.current_address === 'string'
+            ? aadhaar.current_address
+            : typeof aadhaar.permanent_address === 'string'
+              ? aadhaar.permanent_address
+              : typeof aadhaar.address === 'string'
+                ? aadhaar.address
+                : null;
+        aadhaarData = {
+          name: aadhaarName,
+          maskedNumber: maskedAadhaar,
+          dob: aadhaar.dob || aadhaar.date_of_birth || null,
+          gender: aadhaar.gender || null,
+          address: rawAddr ? this.maskAadhaarInText(rawAddr.trim()) : null,
+        };
       }
       const pan = details?.pan || details?.PAN;
       if (pan && !actionFailed) {
         verifiedDocs.pan = true;
-        extractedPan = pan.id_number || pan.pan_no || extractedPan;
-        extractedName = extractedName || pan.name || null;
+        const panNum = pan.id_number || pan.pan_no || null;
+        const panName = pan.name ? String(pan.name).trim() : null;
+        extractedPan = panNum || extractedPan;
+        extractedName = extractedName || panName;
+        panData = {
+          panNumber: panNum ? String(panNum).trim().toUpperCase() : null,
+          name: panName,
+          dob: pan.dob || pan.date_of_birth || null,
+        };
       }
       const dl = details?.driving_licence || details?.driving_license || details?.DRIVING_LICENSE;
       if (dl && !actionFailed) {
@@ -2696,6 +2731,8 @@ export class DigioService {
           extractedDl,
           extractedRc,
           maskedAadhaar,
+          aadhaarData,
+          panData,
           verifiedDocs,
           actionsCount: actions.length,
           actionStatuses: actions.map((a) => ({
@@ -2746,6 +2783,8 @@ export class DigioService {
         if (extractedPan) kyc.panNumber = extractedPan;
         if (extractedDl) kyc.dlNumber = extractedDl;
         if (extractedRc) kyc.rcNumber = String(extractedRc).trim().toUpperCase();
+        if (aadhaarData) kyc.digilockerAadhaarData = aadhaarData;
+        if (panData) kyc.digilockerPanData = panData;
         await this.db.driver.update({
           where: { id: updated.driverId },
           data: {
@@ -2819,14 +2858,18 @@ export class DigioService {
     const mediaVerifiedDocs: Record<string, boolean> = {};
 
     const candidates: Array<{ docType: string; fileId: string }> = [];
+    const seenFileIds = new Set<string>();
     for (const action of actions) {
       const details = action?.details || {};
       const tryPush = (docType: string, fId?: unknown) => {
         if (typeof fId === 'string' && fId.trim()) {
-          candidates.push({ docType, fileId: fId.trim() });
+          const cleanId = fId.trim();
+          if (seenFileIds.has(cleanId)) return;
+          seenFileIds.add(cleanId);
+          candidates.push({ docType: docType.toUpperCase(), fileId: cleanId });
         }
       };
-      tryPush('AADHAAR', details?.aadhaar?.file_id || details?.AADHAAR?.file_id);
+      tryPush('AADHAAR_FRONT', details?.aadhaar?.file_id || details?.AADHAAR?.file_id);
       tryPush('PAN', details?.pan?.file_id || details?.PAN?.file_id);
       tryPush(
         'DRIVING_LICENSE',
@@ -2839,7 +2882,16 @@ export class DigioService {
         details?.vehicle_rc?.file_id || details?.VEHICLE_RC?.file_id || details?.rc?.file_id,
       );
       if (action?.file_id) {
-        tryPush(String(action?.doc_type || action?.type || 'DOCUMENT').toUpperCase(), action.file_id);
+        const rawType = String(action?.doc_type || action?.type || '').toUpperCase();
+        if (rawType.includes('AADHAAR') || rawType.includes('AADHAR')) {
+          tryPush(rawType.includes('BACK') ? 'AADHAAR_BACK' : 'AADHAAR_FRONT', action.file_id);
+        } else if (rawType.includes('PAN')) {
+          tryPush('PAN', action.file_id);
+        } else if (rawType.includes('DRIVING') || rawType === 'DL') {
+          tryPush('DRIVING_LICENSE', action.file_id);
+        } else if (rawType.includes('VEHICLE_RC') || rawType === 'RC') {
+          tryPush('VEHICLE_RC', action.file_id);
+        }
       }
     }
 
@@ -2865,9 +2917,12 @@ export class DigioService {
 
         attachedFiles.push({ docType: item.docType, fileId: item.fileId, url: saved.url });
         if (existing.driverId) {
-          if (item.docType.includes('AADHAAR')) {
-            if (!driverPatch.aadharFrontUrl) driverPatch.aadharFrontUrl = saved.url;
-            driverPatch.aadharBackUrl = saved.url;
+          if (item.docType.includes('AADHAAR') || item.docType.includes('AADHAR')) {
+            if (item.docType.includes('BACK')) {
+              if (!driverPatch.aadharBackUrl) driverPatch.aadharBackUrl = saved.url;
+            } else {
+              if (!driverPatch.aadharFrontUrl) driverPatch.aadharFrontUrl = saved.url;
+            }
             mediaVerifiedDocs.aadhaar = true;
           } else if (item.docType.includes('DRIVING') && !driverPatch.dlFrontUrl) {
             driverPatch.dlFrontUrl = saved.url;
@@ -2879,7 +2934,6 @@ export class DigioService {
             driverPatch.rcDocUrl = saved.url;
             kycPatch.rcDocUrl = saved.url;
             kycPatch.rcFrontUrl = saved.url;
-            kycPatch.rcBackUrl = saved.url;
             mediaVerifiedDocs.rc = true;
           }
         }

@@ -2,11 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import type { FleetLiveOpsResponseDto, FleetLiveOpsRideDto } from '@adhocx/contracts';
-import { Activity, MapPin, RefreshCw, Search } from 'lucide-react';
+import { Activity, RefreshCw, Search } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { TablePageSkeleton } from '../../components/common/Skeletons';
 import { EmptyState, ErrorState, SideDrawer, StatusBadge } from '../../components/common/StatePrimitives';
-import { LiveMapDrawer } from '../../components/common/LiveMapDrawer';
 
 export default function FleetLiveOperationsPage() {
   const [status, setStatus] = useState('ALL');
@@ -16,7 +15,6 @@ export default function FleetLiveOperationsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedRide, setSelectedRide] = useState<FleetLiveOpsRideDto | null>(null);
-  const [showMapPanel, setShowMapPanel] = useState(false);
 
   const loadLiveOps = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -116,14 +114,6 @@ export default function FleetLiveOperationsPage() {
           )}
           <button
             type="button"
-            onClick={() => setShowMapPanel((v) => !v)}
-            className="fleet-btn fleet-btn-sm fleet-btn-secondary"
-          >
-            <MapPin size={13} />
-            <span>{showMapPanel ? 'Hide Map' : 'Map View'}</span>
-          </button>
-          <button
-            type="button"
             onClick={() => void loadLiveOps(true)}
             disabled={refreshing}
             className="fleet-btn fleet-btn-sm fleet-btn-primary"
@@ -198,15 +188,6 @@ export default function FleetLiveOperationsPage() {
           </div>
         </div>
       )}
-
-      {/* Shared Right-Side Map Drawer */}
-      <LiveMapDrawer
-        isOpen={showMapPanel}
-        onClose={() => setShowMapPanel(false)}
-        data={data}
-        onRefresh={() => loadLiveOps(true)}
-        onSelectRide={(ride) => setSelectedRide(ride)}
-      />
 
       {/* Ride Details Side Drawer */}
       <SideDrawer

@@ -16,6 +16,7 @@ import {
   FleetEarningsQueryDto,
   FleetPayoutQueryDto,
   RequestFleetPayoutDto,
+  SubmitFleetBankAccountDto,
 } from '@adhocx/contracts';
 import { FleetAuthGuard } from '../guards/fleet-auth.guard';
 import { FleetRolesGuard } from '../guards/fleet-roles.guard';
@@ -84,5 +85,23 @@ export class FleetFinanceController {
   @ApiOperation({ summary: 'List minimum-trip shortfall compensation records for this fleet' })
   async listShortfallClaims(@CurrentFleetUser() user: FleetRequestContext) {
     return this.financeService.listShortfallClaims(user.fleetId);
+  }
+
+  @Get('bank-account')
+  @FleetPermissions('VIEW_EARNINGS')
+  @ApiOperation({ summary: 'Get fleet payout bank account and verification status' })
+  async getBankAccount(@CurrentFleetUser() user: FleetRequestContext) {
+    return this.financeService.getBankAccount(user.fleetId);
+  }
+
+  @Post('bank-account')
+  @FleetRoles(FleetAdminRole.FLEET_OWNER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Submit or update fleet bank account for payout verification' })
+  async submitBankAccount(
+    @CurrentFleetUser() user: FleetRequestContext,
+    @Body() dto: SubmitFleetBankAccountDto,
+  ) {
+    return this.financeService.submitBankAccount(user, dto);
   }
 }
