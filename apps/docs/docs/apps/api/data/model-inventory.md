@@ -125,6 +125,7 @@ their declared values.
 | Model | Purpose |
 |---|---|
 | `CorporateSosAlert` | Emergency alert/lifecycle |
+| `CorporateSosSmsDelivery` | SOS emergency SMS delivery attempt & provider tracking |
 | `CorporateSupportTicket` | Support case |
 | `CorporateSupportTicketAttachment` | Ticket attachment |
 | `CorporateSupportTicketComment` | Public/internal comment |

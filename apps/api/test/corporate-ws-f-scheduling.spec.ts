@@ -627,7 +627,7 @@ describe('WS-F autonomous planner', () => {
     const db = new FakeDb();
     seedTenant(db);
     policyRow(db, 9);
-    db.corporateTenantPolicy.rows.get('pol-1')!.defaultCapacity = 4;
+    db.corporateTenantPolicy.rows.get('pol-1')!.defaultVehicleCategory = 'RETIRED_VAN';
     policyRow(db, 6, new Date('2026-11-09T20:00:00Z'), 2);
     seedRequests(db, 2, SHIFT_DATE, '08:00', 'LOGIN');
     const p = planner(db, new FakeRedis());
@@ -654,7 +654,7 @@ describe('WS-F autonomous planner', () => {
     const db = new FakeDb();
     seedTenant(db);
     policyRow(db, 9);
-    db.corporateTenantPolicy.rows.get('pol-1')!.defaultCapacity = 4;
+    db.corporateTenantPolicy.rows.get('pol-1')!.defaultVehicleCategory = 'RETIRED_VAN';
     seedRequests(db, 4, SHIFT_DATE, '08:00', 'LOGIN');
     const p = planner(db, new FakeRedis());
 
@@ -662,7 +662,7 @@ describe('WS-F autonomous planner', () => {
     expect(failed).toMatchObject({ failed: 1, routesCreated: 0 });
     expect([...db.corporateTransportRequest.rows.values()].every((request: any) => request.status === 'APPROVED')).toBe(true);
 
-    db.corporateTenantPolicy.rows.get('pol-1')!.defaultCapacity = 3;
+    db.corporateTenantPolicy.rows.get('pol-1')!.defaultVehicleCategory = 'SEDAN';
     const retried = await p.tick(DUE_DEFAULT + 60_000);
     expect(retried.routesCreated).toBeGreaterThan(0);
     expect([...db.corporateRoute.rows.values()].every((route: any) => route.maxCapacity <= 3)).toBe(true);

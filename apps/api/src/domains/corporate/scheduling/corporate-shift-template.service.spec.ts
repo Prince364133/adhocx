@@ -215,7 +215,12 @@ describe('CorporateShiftTemplateService manager workflows', () => {
     });
     db.corporateEmployee.count.mockResolvedValue(2);
     db.corporateShiftTemplate.findMany.mockResolvedValue([]);
-    db.corporateShiftTemplate.update.mockResolvedValue({ id: 'shift-1' });
+    db.corporateShiftTemplate.updateMany.mockResolvedValue({ count: 1 });
+    db.corporateShiftTemplate.findUnique.mockResolvedValue({
+      id: 'shift-1',
+      employeeIds: ['employee-1', 'employee-2'],
+      isActive: true,
+    });
 
     await service.updateShiftTemplate(
       'tenant-1',
@@ -234,9 +239,12 @@ describe('CorporateShiftTemplateService manager workflows', () => {
         }),
       }),
     );
-    expect(db.corporateShiftTemplate.update).toHaveBeenCalledWith(
+    expect(db.corporateShiftTemplate.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ employeeIds: ['employee-1', 'employee-2'] }),
+        data: expect.objectContaining({
+          employeeIds: ['employee-1', 'employee-2'],
+          demandGeneratedThrough: null,
+        }),
       }),
     );
   });

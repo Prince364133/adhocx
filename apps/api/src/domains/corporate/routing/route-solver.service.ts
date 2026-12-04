@@ -103,7 +103,7 @@ export class RouteSolverService {
       ];
     }
     const requestedCategory = vehicleCategory.trim().toUpperCase();
-    let selectedCategories =
+    const selectedCategories =
       requestedCategory === 'ALL' || requestedCategory === 'BOTH'
         ? activeCategories
         : activeCategories.filter((category) => category.vehicleType === requestedCategory);

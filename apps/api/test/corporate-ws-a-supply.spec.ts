@@ -105,7 +105,7 @@ describe('Corporate ETS Workstream A (WS-A): Supply Eligibility, Persisted Offer
     const baseRoute = {
       id: 'route-test-1',
       vehicleCategory: 'SEDAN',
-      maxCapacity: 4,
+      maxCapacity: 3,
       targetPickup1Time: new Date(Date.now() + 3600_000), // 1 hour in future
       targetOfficeArrivalTime: new Date(Date.now() + 9000_000), // 2.5 hours in future
       estDurationSeconds: 5400,
@@ -342,8 +342,8 @@ describe('Corporate ETS Workstream A (WS-A): Supply Eligibility, Persisted Offer
         shiftDate: new Date('2026-11-10T00:00:00Z'),
         shiftTime: '08:00',
         vehicleCategory: 'SEDAN',
-        maxCapacity: 4,
-        assignedPassengerCount: 4,
+        maxCapacity: 3,
+        assignedPassengerCount: 3,
         targetPickup1Time: new Date(Date.now() + 3600_000),
         estDistanceMeters: 25000,
         estDurationSeconds: 5400,
@@ -435,7 +435,7 @@ describe('Corporate ETS Workstream A (WS-A): Supply Eligibility, Persisted Offer
         id: routeId,
         status: 'DISPATCHING',
         vehicleCategory: 'SEDAN',
-        maxCapacity: 4,
+        maxCapacity: 3,
         targetPickup1Time: new Date(Date.now() + 3600_000),
         targetOfficeArrivalTime: new Date(Date.now() + 5400_000),
         estDurationSeconds: 1800,
@@ -647,7 +647,7 @@ describe('Corporate ETS Workstream A (WS-A): Supply Eligibility, Persisted Offer
               id: routeId,
               status: 'DISPATCHING',
               vehicleCategory: 'SEDAN',
-              maxCapacity: 4,
+              maxCapacity: 3,
               targetPickup1Time: new Date(Date.now() + 3600_000),
               targetOfficeArrivalTime: new Date(Date.now() + 5400_000),
               estDurationSeconds: 1800,

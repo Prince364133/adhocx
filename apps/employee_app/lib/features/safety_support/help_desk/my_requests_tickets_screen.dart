@@ -236,6 +236,54 @@ class _MyRequestsTicketsScreenState extends State<MyRequestsTicketsScreen> {
                               AppRoutes.requestDetailsTracking,
                               extra: item,
                             ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(AppSpacing.sm),
+                                  decoration: BoxDecoration(
+                                    color: p.accentTint,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    _icon(category),
+                                    color: p.accent,
+                                    size: 21,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.bodyMedium(
+                                          color: p.textPrimary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.xs),
+                                      Text(
+                                        created.isEmpty
+                                            ? category.replaceAll('_', ' ')
+                                            : 'Raised $created',
+                                        style: AppTypography.caption(
+                                          color: p.textMuted,
+                                        ),
+                                      ),
+                                      if (ticketCode?.isNotEmpty == true) ...[
+                                        const SizedBox(height: AppSpacing.xs),
+                                        Text(
+                                          'Ticket ${ticketCode!}',
+                                          style: AppTypography.micro(
+                                            color: p.textMuted,
+                                          ),
+                                        ),
+                                      ],
                                       const SizedBox(height: AppSpacing.sm),
                                       Row(
                                         mainAxisSize: MainAxisSize.min,

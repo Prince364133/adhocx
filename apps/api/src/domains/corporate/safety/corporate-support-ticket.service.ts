@@ -116,7 +116,7 @@ export class CorporateSupportTicketService {
       }
     }
 
-    if (actor?.role === UserRole.EMPLOYEE) {
+    if (actor?.role === UserRole.EMPLOYEE && employee) {
       const activeTicket = await this.db.corporateSupportTicket.findFirst({
         where: {
           employeeId: employee.id,
@@ -775,33 +775,35 @@ export class CorporateSupportTicketService {
     // Only notify for actions coming from other portals (employee app, admin/ops).
     // Corporate portal users already see their own actions — skip self-portal noise.
     if (actorRole === UserRole.CORPORATE_ADMIN || actorRole === UserRole.CORPORATE_MANAGER) return;
-    if (!tenantId || !this.db?.user) {
+    if (!tenantId || typeof this.db?.user?.findMany !== 'function') {
       this.logger.warn(`Support notification skipped: tenantId=${tenantId} db.user=${Boolean(this.db?.user)}`);
       return;
     }
-    void this.db.user
-      .findMany({
+    void Promise.resolve(
+      this.db.user.findMany({
         where: {
           corporateTenantId: tenantId,
           role: { in: [UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER] },
           status: 'ACTIVE',
         },
         select: { id: true },
-      })
+      }),
+    )
       .then((users) => {
+        if (!Array.isArray(users) || users.length === 0) return;
         this.logger.log(`Support notification '${title}' -> ${users.length} tenant user(s)`);
         for (const user of users) {
-          void this.notifications
-            .sendPushToUser(user.id, {
+          void Promise.resolve(
+            this.notifications?.sendPushToUser?.(user.id, {
               title,
               body,
               type: NotificationType.SYSTEM,
               data: { ...data, actionUrl: '/employee-support' },
               saveInApp: true,
-            })
-            .catch((err) => {
-              this.logger.warn(`Support notification send failed for user ${user.id}: ${err instanceof Error ? err.message : String(err)}`);
-            });
+            }),
+          ).catch((err) => {
+            this.logger.warn(`Support notification send failed for user ${user.id}: ${err instanceof Error ? err.message : String(err)}`);
+          });
         }
       })
       .catch((error) => {

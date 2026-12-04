@@ -111,6 +111,7 @@ resolve to canonical paths and are listed after the route table.
 | `safetyRaiseComplaint` | `/safety/raise-complaint` | `RaiseComplaintScreen` | `apps/employee_app/lib/features/safety_support/incident_reporting/raise_complaint_screen.dart` |
 | `safetyLostProperty` | `/safety/lost-property` | `LostPropertyScreen` | `apps/employee_app/lib/features/safety_support/incident_reporting/lost_property_screen.dart` |
 | `safetyMyRequests` | `/safety/my-requests` | `MyRequestsTicketsScreen` | `apps/employee_app/lib/features/safety_support/help_desk/my_requests_tickets_screen.dart` |
+| `safetyRaiseSupportTicket` | `/safety/raise-ticket` | `RaiseSupportTicketScreen` | `apps/employee_app/lib/features/safety_support/help_desk/raise_support_ticket_screen.dart` |
 | `safetyRequestDetails` | `/safety/request-details` | `RequestDetailsTrackingScreen` | `apps/employee_app/lib/features/safety_support/help_desk/request_details_tracking_screen.dart` |
 | `safetyRequestResolved` | `/safety/request-resolved` | `RequestResolvedScreen` | `apps/employee_app/lib/features/safety_support/help_desk/request_resolved_screen.dart` |
 | `safetyEmergencyContacts` | `/safety/emergency-contacts` | `EmergencyContactsScreen` | `apps/employee_app/lib/features/safety_support/emergency_sos/emergency_contacts_screen.dart` |
@@ -148,6 +149,7 @@ entry or a new page.
 | `raiseComplaint` | `safetyRaiseComplaint` | `/safety/raise-complaint` |
 | `lostProperty` | `safetyLostProperty` | `/safety/lost-property` |
 | `myRequestsTickets` | `safetyMyRequests` | `/safety/my-requests` |
+| `raiseSupportTicket` | `safetyRaiseSupportTicket` | `/safety/raise-ticket` |
 | `requestDetailsTracking` | `safetyRequestDetails` | `/safety/request-details` |
 | `requestResolved` | `safetyRequestResolved` | `/safety/request-resolved` |
 | `emergencyContacts` | `safetyEmergencyContacts` | `/safety/emergency-contacts` |

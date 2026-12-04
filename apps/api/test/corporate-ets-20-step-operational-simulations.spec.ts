@@ -109,7 +109,8 @@ describe('Corporate Managed ETS: 20-Step Comprehensive Operational Simulations',
   const zClient: any = {};
   const mockRedis: any = {
     get: jest.fn(async (key: string) => redisStore.get(key) || null),
-    set: jest.fn(async (key: string, val: string) => {
+    set: jest.fn(async (key: string, val: string, ...args: any[]) => {
+      if (args.includes('NX') && redisStore.has(key)) return null;
       redisStore.set(key, val);
       return 'OK';
     }),

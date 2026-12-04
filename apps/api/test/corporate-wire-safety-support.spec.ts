@@ -48,6 +48,7 @@ function matches(row: any, where: any): boolean {
     if (cond instanceof Date) return value instanceof Date && value.getTime() === cond.getTime();
     if (typeof cond === 'object') {
       if ('in' in cond) return cond.in.includes(value);
+      if ('notIn' in cond) return !cond.notIn.includes(value);
       if ('lte' in cond || 'gte' in cond) {
         if (!(value instanceof Date)) return false;
         if (cond.lte && value.getTime() > cond.lte.getTime()) return false;
@@ -122,6 +123,10 @@ function makeDb() {
         return clone(t);
       }),
       findMany: jest.fn(async ({ where }: any) => [...tickets.values()].filter((t) => matches(t, where)).map(clone)),
+      findFirst: jest.fn(async ({ where }: any) => {
+        const t = [...tickets.values()].find((item) => matches(item, where));
+        return t ? clone(t) : null;
+      }),
       findUnique: jest.fn(async ({ where }: any) => {
         const t = tickets.get(where.id);
         const row = t ?? [...tickets.values()].find((item) => where.idempotencyKey && item.idempotencyKey === where.idempotencyKey);

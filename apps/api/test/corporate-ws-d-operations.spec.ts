@@ -79,7 +79,7 @@ function addRoute(db: FakeDb, over: Record<string, any> = {}) {
     shiftTime: '09:00',
     direction: 'LOGIN',
     vehicleCategory: 'SEDAN',
-    maxCapacity: 4,
+    maxCapacity: 3,
     assignedPassengerCount: 3,
     targetPickup1Time: min(90),
     targetOfficeArrivalTime: min(150),

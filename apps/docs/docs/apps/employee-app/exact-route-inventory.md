@@ -110,6 +110,7 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `safetyRaiseComplaint` | `/safety/raise-complaint` | Safety, incident or SOS workflow |
 | `safetyLostProperty` | `/safety/lost-property` | Safety, incident or SOS workflow |
 | `safetyMyRequests` | `/safety/my-requests` | Safety, incident or SOS workflow |
+| `safetyRaiseSupportTicket` | `/safety/raise-ticket` | Safety, incident or SOS workflow |
 | `safetyRequestDetails` | `/safety/request-details` | Safety, incident or SOS workflow |
 | `safetyRequestResolved` | `/safety/request-resolved` | Safety, incident or SOS workflow |
 | `safetyEmergencyContacts` | `/safety/emergency-contacts` | Safety, incident or SOS workflow |
