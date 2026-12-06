@@ -16,12 +16,10 @@ import {
   Download,
   ExternalLink,
   FileText,
-  IndianRupee,
   ListChecks,
   Route,
   ShieldCheck,
   Star,
-  UserCheck,
   XCircle,
 } from 'lucide-react';
 import { fleetApi } from '../../../lib/api/client';
@@ -653,7 +651,6 @@ export default function FleetDriverDetailPage() {
               {previewDoc.url.toLowerCase().includes('.pdf') ? (
                 <iframe src={previewDoc.url} title={previewDoc.label} style={{ width: '100%', height: '65vh', border: 'none' }} />
               ) : (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img src={previewDoc.url} alt={previewDoc.label} style={{ maxWidth: '100%', maxHeight: '65vh', borderRadius: '6px' }} />
               )}
             </div>

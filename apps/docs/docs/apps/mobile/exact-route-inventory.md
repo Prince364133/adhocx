@@ -218,6 +218,7 @@ role routing or compatibility; they are not additional `AppRoutes` constants.
 | `/wallet`, `/coupons` | Redirect by role and the vendor-wallet feature flag. |
 | `/verifications`, `/support` | Redirect to the role-appropriate verification/support screen. |
 | `/trips/:id/chat` | Builds `TripChatScreen` with the path trip ID included in route data. |
+| `fleetIncentivesScreen` (`/fleet/incentives`) | Builds `FleetIncentivesScreen` for fleet-assigned drivers. |
 | `/profile/notifications`, `/profile/settings` | Compatibility redirects to the current notification/profile routes. |
 
 Additional redirects: `/language` goes to `/sign-in`; `/profile/documents/details`
