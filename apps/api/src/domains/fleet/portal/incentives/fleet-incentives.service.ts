@@ -301,8 +301,8 @@ export class FleetIncentivesService {
         notStartedDrivers,
         completionRatePercent:
           drivers.length > 0 ? Math.round((qualifiedDrivers / drivers.length) * 100) : 0,
-        earnedRewardLiability: qualifiedDrivers * dto.rewardAmount,
-        maxRewardLiability: drivers.length * dto.rewardAmount,
+        earnedRewardLiability: qualifiedDrivers * (dto.rewardAmount ?? 0),
+        maxRewardLiability: drivers.length * (dto.rewardAmount ?? 0),
       },
       drivers,
     };

@@ -210,12 +210,16 @@ export class FleetFinanceService {
                 driverId: true,
                 pickupAddress: true,
                 dropAddress: true,
-                distanceKm: true,
-                fare: true,
                 totalDriverEarnings: true,
                 driverRate: true,
                 completedAt: true,
                 createdAt: true,
+                pricingSnapshot: {
+                  select: {
+                    distanceM: true,
+                    vendorPricePaise: true,
+                  },
+                },
               },
             })
           : Promise.resolve([]),
@@ -273,7 +277,10 @@ export class FleetFinanceService {
     if (query.source !== 'CORPORATE_ETS') {
       for (const t of periodTrips) {
         const amt = Number(t.totalDriverEarnings ?? t.driverRate ?? 0);
-        const fare = Number(t.fare ?? amt);
+        const fare =
+          t.pricingSnapshot?.vendorPricePaise != null
+            ? Number((t.pricingSnapshot.vendorPricePaise / 100).toFixed(2))
+            : amt;
         totalEarnings += amt;
         onDemandTotal += amt;
 
@@ -402,8 +409,14 @@ export class FleetFinanceService {
         vehiclePlate: drv?.vehiclePlate || undefined,
         pickupAddress: t.pickupAddress || '—',
         dropAddress: t.dropAddress || '—',
-        distanceKm: t.distanceKm != null ? Number(t.distanceKm) : undefined,
-        fare: Number(t.fare ?? driverEarnings),
+        distanceKm:
+          t.pricingSnapshot?.distanceM != null
+            ? Number((t.pricingSnapshot.distanceM / 1000).toFixed(2))
+            : undefined,
+        fare:
+          t.pricingSnapshot?.vendorPricePaise != null
+            ? Number((t.pricingSnapshot.vendorPricePaise / 100).toFixed(2))
+            : driverEarnings,
         driverEarnings,
         completedAt: (t.completedAt || t.createdAt).toISOString(),
       };
