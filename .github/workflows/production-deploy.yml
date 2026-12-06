@@ -183,7 +183,7 @@ jobs:
           PORT=3000
           API_PREFIX=api/v1
           APP_URL=https://api.adhocx.com
-          CORS_ORIGINS=https://app.adhocx.com,https://admin.adhocx.com,https://adhocx.com,https://www.adhocx.com,https://api.adhocx.com,http://localhost:7002,http://localhost:7003,http://localhost:3000,http://localhost:3001,http://3.110.42.191
+          CORS_ORIGINS=https://app.adhocx.com,https://admin.adhocx.com,https://fleet.adhocx.com,https://adhocx.com,https://www.adhocx.com,https://api.adhocx.com,http://localhost:7002,http://localhost:7003,http://localhost:3000,http://localhost:3001,http://3.110.42.191
           NEXT_PUBLIC_API_URL=https://api.adhocx.com/api/v1
           NEXT_PUBLIC_WS_URL=wss://api.adhocx.com
           POSTGRES_USER=${{ secrets.POSTGRES_USER }}
