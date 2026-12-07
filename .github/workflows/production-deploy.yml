@@ -242,23 +242,24 @@ jobs:
           ADMIN_EMAIL=${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD=${{ secrets.ADMIN_PASSWORD }}
           ENV_EOF"
+          ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "sed -i 's/^[[:space:]]*//' /home/$EC2_USER/adhocx/.env.production"
 
           echo "🚀 Pulling latest container images and launching services..."
           ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "
             set -e
             cd /home/$EC2_USER/adhocx
             echo '$GITHUB_TOKEN' | docker login ghcr.io -u '$ACTOR' --password-stdin
-            docker compose -f docker-compose.prod.yml pull
+            docker compose --env-file .env.production -f docker-compose.prod.yml pull
 
             # Schema must be in sync BEFORE new API containers start serving traffic.
             # A failed push aborts the deploy (old containers keep running).
             echo 'Starting data services and syncing database schema...'
-            docker compose -f docker-compose.prod.yml up -d --wait postgres redis
-            docker compose -f docker-compose.prod.yml run --rm --no-deps -T api npx prisma db push --skip-generate --accept-data-loss
+            docker compose --env-file .env.production -f docker-compose.prod.yml up -d --wait postgres redis
+            docker compose --env-file .env.production -f docker-compose.prod.yml run --rm --no-deps -T api npx prisma db push --skip-generate --accept-data-loss
 
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            docker compose --env-file .env.production -f docker-compose.prod.yml up -d --remove-orphans
             docker rm -f adhocx_prod_marketing 2>/dev/null || true
-            docker compose -f docker-compose.prod.yml restart gateway
+            docker compose --env-file .env.production -f docker-compose.prod.yml restart gateway
 
             echo 'Pruning dangling images...'
             docker image prune -f
