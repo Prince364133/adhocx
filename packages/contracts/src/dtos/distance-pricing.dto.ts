@@ -340,6 +340,19 @@ export class VendorTripQuoteRequestDto {
   @IsOptional()
   @IsISO8601({ strict: true })
   pickupTime?: string;
+
+  /** Optional distance hint (meters) for matching a user-selected Google alternative route. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  selectedRouteDistanceMeters?: number;
+
+  /** Optional summary hint (e.g. "via Inner Ring Rd") for matching a user-selected Google alternative route. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  selectedRouteSummary?: string;
 }
 
 export class VendorTripQuoteResponseDto {

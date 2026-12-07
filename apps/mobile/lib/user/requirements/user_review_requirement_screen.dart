@@ -605,6 +605,8 @@ class _UserReviewRequirementScreenState extends State<UserReviewRequirementScree
         notes: combinedNotes.isNotEmpty ? combinedNotes : 'Standard Booking Requirement',
         couponCode: couponCode,
         quoteId: draft.quoteId,
+        selectedRouteDistanceMeters: draft.selectedRouteDistanceMeters,
+        selectedRouteSummary: draft.selectedRouteSummary,
       );
 
       if (mounted) {

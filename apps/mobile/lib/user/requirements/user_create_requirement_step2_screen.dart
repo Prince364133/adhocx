@@ -50,6 +50,7 @@ class _UserCreateRequirementStep2ScreenState extends State<UserCreateRequirement
   Map<String, dynamic>? _distanceQuote;
   Timer? _quoteExpiryTimer;
   int _secondsUntilExpiry = 0;
+  int _quoteRequestSeq = 0;
 
   @override
   void didChangeDependencies() {
@@ -152,15 +153,24 @@ class _UserCreateRequirementStep2ScreenState extends State<UserCreateRequirement
         endLng: _dropLng,
         avoidTolls: true,
       );
+      if (!mounted) return;
 
       RoadRouteResult routeResult;
+      RouteOption? pickedOption;
+      int pickedIdx = 0;
       if (alternatives.isNotEmpty) {
-        final shortest = alternatives.first;
+        final draft = context.read<RequirementDraftProvider>();
+        pickedIdx = RouteOption.findMatchingAlternativeIndex(
+          alternatives,
+          targetDistanceMeters: draft.selectedRouteDistanceMeters,
+          targetSummary: draft.selectedRouteSummary,
+        );
+        pickedOption = alternatives[pickedIdx];
         routeResult = RoadRouteResult(
-          distanceKm: shortest.distanceKm,
-          durationMinutes: shortest.durationMinutes,
-          formattedDistance: shortest.formattedDistance,
-          formattedEta: shortest.formattedEta,
+          distanceKm: pickedOption.distanceKm,
+          durationMinutes: pickedOption.durationMinutes,
+          formattedDistance: pickedOption.formattedDistance,
+          formattedEta: pickedOption.formattedEta,
           isAccurateRoad: true,
         );
       } else {
@@ -190,7 +200,7 @@ class _UserCreateRequirementStep2ScreenState extends State<UserCreateRequirement
       if (mounted) {
         setState(() {
           _routeOptions = alternatives;
-          _selectedRouteIndex = 0;
+          _selectedRouteIndex = pickedIdx;
           _routeResult = routeResult;
           _isCalculatingRoute = false;
         });
@@ -199,14 +209,47 @@ class _UserCreateRequirementStep2ScreenState extends State<UserCreateRequirement
           durationMinutes: routeResult.durationMinutes,
           formattedDistance: routeResult.formattedDistance,
           formattedEta: routeResult.formattedEta,
+          distanceMeters: pickedOption?.distanceMeters.round(),
+          routeSummary: pickedOption?.summary,
         );
       }
 
       // 2. Fetch server distance quote (PRD v1.0 dynamic distance engine)
       if (!mounted) return;
-      final draft = context.read<RequirementDraftProvider>();
-      final vehicleCategory = draft.vehicleType.trim().toUpperCase();
+      await _fetchServerQuote(
+        selectedRouteDistanceMeters: pickedOption?.distanceMeters.round(),
+        selectedRouteSummary: pickedOption?.summary,
+      );
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isCalculatingRoute = false;
+          _distanceQuote = null;
+          _loadingQuote = false;
+          _quoteError = e.message;
+        });
+        _syncToDraft();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isCalculatingRoute = false;
+          _distanceQuote = null;
+          _loadingQuote = false;
+          _quoteError = 'Distance quote unavailable. Please check your connection.';
+        });
+        _syncToDraft();
+      }
+    }
+  }
 
+  Future<void> _fetchServerQuote({int? selectedRouteDistanceMeters, String? selectedRouteSummary}) async {
+    if (!mounted || !_hasValidCoordinates) return;
+    final reqId = ++_quoteRequestSeq;
+    final draft = context.read<RequirementDraftProvider>();
+    final vehicleCategory = draft.vehicleType.trim().toUpperCase();
+
+    try {
       final quote = await UserService.instance.createDistanceTripQuote(
         pickupLat: _pickupLat,
         pickupLng: _pickupLng,
@@ -219,35 +262,34 @@ class _UserCreateRequirementStep2ScreenState extends State<UserCreateRequirement
         dropIsOffice: _dropIsOffice,
         hasEscort: _hasEscort,
         pickupTime: draft.reportingDateTime,
+        selectedRouteDistanceMeters: selectedRouteDistanceMeters,
+        selectedRouteSummary: selectedRouteSummary,
       );
 
-      if (mounted) {
-        setState(() {
-          _distanceQuote = quote;
-          _loadingQuote = false;
-          _quoteError = null;
-        });
-        _startExpiryCountdown(quote['expiresAt'] as String?);
-        _syncToDraft();
-      }
+      if (!mounted || reqId != _quoteRequestSeq) return;
+      setState(() {
+        _distanceQuote = quote;
+        _loadingQuote = false;
+        _quoteError = null;
+      });
+      _startExpiryCountdown(quote['expiresAt'] as String?);
+      _syncToDraft();
     } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _distanceQuote = null;
-          _loadingQuote = false;
-          _quoteError = e.message;
-        });
-        _syncToDraft();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _distanceQuote = null;
-          _loadingQuote = false;
-          _quoteError = 'Distance quote unavailable. Please check your connection.';
-        });
-        _syncToDraft();
-      }
+      if (!mounted || reqId != _quoteRequestSeq) return;
+      setState(() {
+        _distanceQuote = null;
+        _loadingQuote = false;
+        _quoteError = e.message;
+      });
+      _syncToDraft();
+    } catch (_) {
+      if (!mounted || reqId != _quoteRequestSeq) return;
+      setState(() {
+        _distanceQuote = null;
+        _loadingQuote = false;
+        _quoteError = 'Distance quote unavailable. Please check your connection.';
+      });
+      _syncToDraft();
     }
   }
 
@@ -490,6 +532,8 @@ class _UserCreateRequirementStep2ScreenState extends State<UserCreateRequirement
                         onSelectRoute: (idx) {
                           if (idx < 0 || idx >= _routeOptions.length) return;
                           final picked = _routeOptions[idx];
+                          final pickedMeters = picked.distanceMeters.round();
+                          final pickedSummary = picked.summary.trim().isNotEmpty ? picked.summary.trim() : null;
                           final updated = RoadRouteResult(
                             distanceKm: picked.distanceKm,
                             durationMinutes: picked.durationMinutes,
@@ -497,15 +541,27 @@ class _UserCreateRequirementStep2ScreenState extends State<UserCreateRequirement
                             formattedEta: picked.formattedEta,
                             isAccurateRoad: true,
                           );
+                          _quoteExpiryTimer?.cancel();
                           setState(() {
                             _selectedRouteIndex = idx;
                             _routeResult = updated;
+                            _distanceQuote = null;
+                            _loadingQuote = true;
+                            _quoteError = null;
                           });
-                          context.read<RequirementDraftProvider>().setRoadRoute(
+                          final draft = context.read<RequirementDraftProvider>();
+                          draft.setRoadRoute(
                             distanceKm: updated.distanceKm,
                             durationMinutes: updated.durationMinutes,
                             formattedDistance: updated.formattedDistance,
                             formattedEta: updated.formattedEta,
+                            distanceMeters: pickedMeters,
+                            routeSummary: pickedSummary,
+                          );
+                          draft.setQuote(null);
+                          _fetchServerQuote(
+                            selectedRouteDistanceMeters: pickedMeters,
+                            selectedRouteSummary: pickedSummary,
                           );
                         },
                       ),

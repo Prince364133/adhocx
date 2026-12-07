@@ -39,6 +39,8 @@ class UserService {
     bool? hasEscort,
     String? couponCode,
     String? quoteId,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
   }) async {
     await _ensureSession();
     final body = buildCreateRequirementBody(
@@ -64,6 +66,8 @@ class UserService {
       hasEscort: hasEscort,
       couponCode: couponCode,
       quoteId: quoteId,
+      selectedRouteDistanceMeters: selectedRouteDistanceMeters,
+      selectedRouteSummary: selectedRouteSummary,
     );
 
     return await _api.post('/requirements', body: body);
@@ -93,6 +97,8 @@ class UserService {
     bool? hasEscort,
     String? couponCode,
     String? quoteId,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
   }) {
     final effectiveQuoteId = quoteId;
     final effectiveQuantity = requiredQuantity ?? quantity;
@@ -128,6 +134,10 @@ class UserService {
       if (combinedNotes.isNotEmpty) 'notes': combinedNotes,
       if (couponCode != null && couponCode.isNotEmpty) 'couponCode': couponCode,
       if (effectiveQuoteId != null) 'quoteId': effectiveQuoteId,
+      if (selectedRouteDistanceMeters != null && selectedRouteDistanceMeters > 0)
+        'selectedRouteDistanceMeters': selectedRouteDistanceMeters,
+      if (selectedRouteSummary != null && selectedRouteSummary.isNotEmpty)
+        'selectedRouteSummary': selectedRouteSummary,
     };
   }
 
@@ -521,6 +531,8 @@ class UserService {
     bool pickupIsOffice = false,
     bool dropIsOffice = false,
     bool hasEscort = false,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
   }) async {
     await _ensureSession();
     final body = buildDistanceTripQuoteBody(
@@ -535,6 +547,8 @@ class UserService {
       pickupIsOffice: pickupIsOffice,
       dropIsOffice: dropIsOffice,
       hasEscort: hasEscort,
+      selectedRouteDistanceMeters: selectedRouteDistanceMeters,
+      selectedRouteSummary: selectedRouteSummary,
     );
     final res = await _api.post('/vendor/trip-quotes', body: body);
     if (res is Map) {
@@ -566,6 +580,8 @@ class UserService {
     bool pickupIsOffice = false,
     bool dropIsOffice = false,
     bool hasEscort = false,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
   }) {
     final pData = {
       'latitude': pickupLat,
@@ -587,6 +603,10 @@ class UserService {
       'vehicleCategory': vehicleCategory.trim().toUpperCase(),
       if (pickupTime != null) 'pickupTime': pickupTime.toUtc().toIso8601String(),
       if (hasEscort) 'hasEscort': true,
+      if (selectedRouteDistanceMeters != null && selectedRouteDistanceMeters > 0)
+        'selectedRouteDistanceMeters': selectedRouteDistanceMeters,
+      if (selectedRouteSummary != null && selectedRouteSummary.isNotEmpty)
+        'selectedRouteSummary': selectedRouteSummary,
     };
   }
 

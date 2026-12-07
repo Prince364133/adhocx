@@ -377,6 +377,8 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
           dropIsOffice: cab.dropIsOffice,
           hasEscort: cab.hasEscort,
           pickupTime: cab.reportingDateTime,
+          selectedRouteDistanceMeters: cab.selectedRouteDistanceMeters,
+          selectedRouteSummary: cab.selectedRouteSummary,
         );
         final amount = (q['totalAmount'] as num?)?.toDouble();
         final quoteId = q['quoteId']?.toString();
@@ -640,6 +642,8 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
               ),
               couponCode: _appliedCoupon?['code'] as String?,
               quoteId: cab.quoteId,
+              selectedRouteDistanceMeters: cab.selectedRouteDistanceMeters,
+              selectedRouteSummary: cab.selectedRouteSummary,
             );
             createdRequirements.add(res);
             deployedIndexes.add(idx);

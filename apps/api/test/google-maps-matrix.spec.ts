@@ -90,3 +90,102 @@ describe('GoogleMapsService.computeDriverEtaMatrix', () => {
     expect(res[0].isRealRoad).toBe(false);
   });
 });
+
+describe('GoogleMapsService.computeVerifiedRoadDistance route selection', () => {
+  const origin = { latitude: 17.334, longitude: 78.556 };
+  const dest = { latitude: 17.419, longitude: 78.342 };
+
+  let service: GoogleMapsService;
+  let post: jest.SpyInstance;
+
+  beforeEach(() => {
+    process.env.GOOGLE_MAPS_API_KEY = 'test-key';
+    service = new GoogleMapsService();
+    post = jest.spyOn(service as any, 'postJson');
+  });
+
+  afterEach(() => {
+    delete process.env.GOOGLE_MAPS_API_KEY;
+  });
+
+  it('defaults to shortest route when no selection is passed and selects longer verified alternative when matched', async () => {
+    post.mockResolvedValue({
+      routes: [
+        { distanceMeters: 27300, duration: '4920s', description: 'NH 163' },
+        { distanceMeters: 31400, duration: '3780s', description: 'Inner Ring Rd' },
+        { distanceMeters: 32200, duration: '3840s', description: 'Inner Ring Rd and PV Narasimha Rao Expy' },
+      ],
+    });
+
+    const shortest = await service.computeVerifiedRoadDistance(origin, dest);
+    expect(shortest.distanceMeters).toBe(27300);
+    expect(shortest.routeDescription).toBe('NH 163');
+    expect(shortest.routingPreference).toBe('TRAFFIC_UNAWARE');
+    expect(post).toHaveBeenCalledTimes(1);
+
+    // Selecting alternative #2 uses cached TRAFFIC_UNAWARE candidates with zero extra API calls
+    const alt2 = await service.computeVerifiedRoadDistance(origin, dest, {
+      distanceMeters: 31400,
+      summary: 'via Inner Ring Rd',
+    });
+    expect(alt2.distanceMeters).toBe(31400);
+    expect(alt2.routeDescription).toBe('Inner Ring Rd');
+    expect(alt2.routingPreference).toBe('TRAFFIC_UNAWARE');
+    expect(post).toHaveBeenCalledTimes(1);
+
+    // Localized connector in summary still matches alternative #3
+    const alt3 = await service.computeVerifiedRoadDistance(origin, dest, {
+      distanceMeters: 32200,
+      summary: 'via Inner Ring Rd और PV Narasimha Rao Expy',
+    });
+    expect(alt3.distanceMeters).toBe(32200);
+    expect(alt3.routeDescription).toBe('Inner Ring Rd and PV Narasimha Rao Expy');
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks TRAFFIC_AWARE alternatives if selection is only returned under TRAFFIC_AWARE', async () => {
+    post
+      .mockResolvedValueOnce({
+        routes: [{ distanceMeters: 27300, duration: '4920s', description: 'NH 163' }],
+      })
+      .mockResolvedValueOnce({
+        routes: [
+          { distanceMeters: 27300, duration: '5000s', description: 'NH 163' },
+          { distanceMeters: 31400, duration: '3780s', description: 'Inner Ring Rd' },
+        ],
+      });
+
+    const alt = await service.computeVerifiedRoadDistance(origin, dest, {
+      distanceMeters: 31400,
+      summary: 'Inner Ring Rd',
+    });
+    expect(alt.distanceMeters).toBe(31400);
+    expect(alt.routeDescription).toBe('Inner Ring Rd');
+    expect(alt.routingPreference).toBe('TRAFFIC_AWARE');
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores spoofed distances outside Google alternatives and falls back to shortest route', async () => {
+    post
+      .mockResolvedValueOnce({
+        routes: [
+          { distanceMeters: 27300, duration: '4920s', description: 'NH 163' },
+          { distanceMeters: 31400, duration: '3780s', description: 'Inner Ring Rd' },
+        ],
+      })
+      .mockResolvedValueOnce({
+        routes: [
+          { distanceMeters: 27300, duration: '4920s', description: 'NH 163' },
+          { distanceMeters: 31400, duration: '3780s', description: 'Inner Ring Rd' },
+        ],
+      });
+
+    const fallback = await service.computeVerifiedRoadDistance(origin, dest, {
+      distanceMeters: 1000,
+      summary: 'Fake Shortcut',
+    });
+    expect(fallback.distanceMeters).toBe(27300);
+    expect(fallback.routeDescription).toBe('NH 163');
+    expect(fallback.routingPreference).toBe('TRAFFIC_UNAWARE');
+  });
+});

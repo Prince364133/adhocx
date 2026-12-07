@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -84,6 +85,19 @@ export class CreateRequirementDto {
   @IsOptional()
   @IsDateString({}, { message: 'scheduledTriggerTime must be a valid ISO date string' })
   scheduledTriggerTime?: string;
+
+  /** Optional distance hint (meters) for matching a user-selected Google alternative route when auto-quoting. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  selectedRouteDistanceMeters?: number;
+
+  /** Optional summary hint (e.g. "via Inner Ring Rd") for matching a user-selected Google alternative route when auto-quoting. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  selectedRouteSummary?: string;
 }
 
 export class RequirementResponseDto {

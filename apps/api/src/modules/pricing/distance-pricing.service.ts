@@ -17,6 +17,7 @@ import {
   GoogleMapsService,
   RouteUnavailableError,
   VerifiedRoadDistance,
+  VerifiedRouteSelection,
 } from '../locations/google-maps.service';
 import {
   CreateDistancePricingPlanDto,
@@ -607,9 +608,17 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
     await this.enforceQuoteRateLimit(vendorUserId);
 
     const started = Date.now();
+    const routeSelection: VerifiedRouteSelection | undefined =
+      dto.selectedRouteDistanceMeters !== undefined || dto.selectedRouteSummary
+        ? {
+            distanceMeters: dto.selectedRouteDistanceMeters,
+            summary: dto.selectedRouteSummary,
+          }
+        : undefined;
     const route = await this.verifiedDistance(
       { latitude: pickupLat, longitude: pickupLng },
       { latitude: dropLat, longitude: dropLng },
+      routeSelection,
     );
     const plan = await this.resolveActivePlan(vehicleCategory);
     const pricedForTime = parsePickupTime(dto.pickupTime);
@@ -1133,9 +1142,10 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
   private async verifiedDistance(
     pickup: { latitude: number; longitude: number },
     drop: { latitude: number; longitude: number },
+    selection?: VerifiedRouteSelection,
   ): Promise<VerifiedRoadDistance> {
     try {
-      return await this.googleMaps.computeVerifiedRoadDistance(pickup, drop);
+      return await this.googleMaps.computeVerifiedRoadDistance(pickup, drop, selection);
     } catch (err) {
       if (err instanceof RouteUnavailableError) {
         this.logger.warn(`[pricing] metric=maps_error reason=${err.reason} message="${err.message}"`);

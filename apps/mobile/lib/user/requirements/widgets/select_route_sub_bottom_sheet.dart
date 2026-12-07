@@ -21,6 +21,8 @@ class SelectRouteSubBottomSheet extends StatefulWidget {
   final bool initialDropIsOffice;
   final String initialPickupInstructions;
   final String initialDropInstructions;
+  final int? initialSelectedRouteDistanceMeters;
+  final String? initialRouteSummary;
 
   const SelectRouteSubBottomSheet({
     super.key,
@@ -34,6 +36,8 @@ class SelectRouteSubBottomSheet extends StatefulWidget {
     this.initialDropIsOffice = false,
     this.initialPickupInstructions = '',
     this.initialDropInstructions = '',
+    this.initialSelectedRouteDistanceMeters,
+    this.initialRouteSummary,
   });
 
   @override
@@ -56,6 +60,10 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
   int _durationMinutes = 0;
   String _formattedDistance = '';
   String _formattedEta = '';
+  int _distanceMeters = 0;
+  String? _routeSummary;
+  int? _preferredDistanceMeters;
+  String? _preferredRouteSummary;
   List<RouteOption> _routeOptions = const [];
   int _selectedRouteIndex = 0;
 
@@ -73,6 +81,8 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
     _dropLat = widget.initialDropLat;
     _dropLng = widget.initialDropLng;
     _dropIsOffice = widget.initialDropIsOffice && !_pickupIsOffice;
+    _preferredDistanceMeters = widget.initialSelectedRouteDistanceMeters;
+    _preferredRouteSummary = widget.initialRouteSummary?.trim().isNotEmpty == true ? widget.initialRouteSummary!.trim() : null;
     if (_hasPickup && _hasDrop) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _calculateRoute());
     }
@@ -84,6 +94,10 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
     _durationMinutes = route.durationMinutes;
     _formattedDistance = route.formattedDistance;
     _formattedEta = route.formattedEta;
+    _distanceMeters = route.distanceMeters.round();
+    _routeSummary = route.summary.trim().isNotEmpty ? route.summary.trim() : null;
+    _preferredDistanceMeters = _distanceMeters > 0 ? _distanceMeters : null;
+    _preferredRouteSummary = _routeSummary;
   }
 
   void _selectRoute(int index) {
@@ -113,10 +127,14 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
 
       if (!mounted) return;
       if (alternatives.isNotEmpty) {
+        final matchIndex = RouteOption.findMatchingAlternativeIndex(
+          alternatives,
+          targetDistanceMeters: _preferredDistanceMeters,
+          targetSummary: _preferredRouteSummary,
+        );
         setState(() {
           _routeOptions = alternatives;
-          // Auto-select index 0 (always the shortest toll-free route)
-          _applySelectedRoute(alternatives.first, 0);
+          _applySelectedRoute(alternatives[matchIndex], matchIndex);
           _isCalculatingRoute = false;
         });
         return;
@@ -139,6 +157,8 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
         _durationMinutes = minutes;
         _formattedDistance = distance < 1 ? '${(distance * 1000).round()} m' : '${distance.toStringAsFixed(1)} km';
         _formattedEta = minutes < 60 ? '$minutes mins' : '${minutes ~/ 60}h ${minutes % 60}m';
+        _distanceMeters = 0;
+        _routeSummary = null;
         _isCalculatingRoute = false;
       });
     } catch (_) {
@@ -149,6 +169,8 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
         _durationMinutes = 0;
         _formattedDistance = '';
         _formattedEta = '';
+        _distanceMeters = 0;
+        _routeSummary = null;
         _routeOptions = const [];
         _isCalculatingRoute = false;
         _routeError = 'Could not get the road route. The price will be checked when you add the cab.';
@@ -181,6 +203,8 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
         _dropLat = lat;
         _dropLng = lng;
       }
+      _preferredDistanceMeters = null;
+      _preferredRouteSummary = null;
     });
     _calculateRoute();
   }
@@ -208,6 +232,8 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
       _dropLat = la;
       _dropLng = lo;
       _dropIsOffice = o;
+      _preferredDistanceMeters = null;
+      _preferredRouteSummary = null;
     });
     _calculateRoute();
   }
@@ -232,6 +258,8 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
       'durationMinutes': _durationMinutes,
       'formattedDistance': _formattedDistance,
       'formattedEta': _formattedEta,
+      'distanceMeters': _distanceMeters > 0 ? _distanceMeters : null,
+      'routeSummary': _routeSummary,
       'pickupInstructions': widget.initialPickupInstructions,
       'dropInstructions': widget.initialDropInstructions,
     });

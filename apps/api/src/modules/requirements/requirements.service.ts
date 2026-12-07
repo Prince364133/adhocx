@@ -106,6 +106,10 @@ export class RequirementsService {
           ...(dto.hasEscort !== undefined ? { hasEscort: dto.hasEscort } : {}),
           // Price for the trip's own reporting time (peak vs non-peak), not the moment of booking.
           ...(dto.reportingTime ? { pickupTime: dto.reportingTime as any } : {}),
+          ...(dto.selectedRouteDistanceMeters !== undefined
+            ? { selectedRouteDistanceMeters: dto.selectedRouteDistanceMeters }
+            : {}),
+          ...(dto.selectedRouteSummary ? { selectedRouteSummary: dto.selectedRouteSummary } : {}),
         },
         vendorUserId,
       );

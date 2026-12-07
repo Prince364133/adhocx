@@ -39,6 +39,8 @@ class RequirementDraftProvider extends ChangeNotifier {
   int _estimatedDurationMinutes = 0;
   String _formattedEta = '';
   String _formattedDistance = '';
+  int? _selectedRouteDistanceMeters;
+  String? _selectedRouteSummary;
 
   // Server distance quote for the current route and vehicle type. Its amount is the booked price.
   Map<String, dynamic>? _quote;
@@ -104,6 +106,8 @@ class RequirementDraftProvider extends ChangeNotifier {
   int get estimatedDurationMinutes => _estimatedDurationMinutes;
   String get formattedEta => _formattedEta;
   String get formattedDistance => _formattedDistance;
+  int? get selectedRouteDistanceMeters => _selectedRouteDistanceMeters;
+  String? get selectedRouteSummary => _selectedRouteSummary;
 
   Map<String, dynamic>? get quote => _quote;
   String? get quoteId => _quote?['quoteId'] as String?;
@@ -169,6 +173,11 @@ class RequirementDraftProvider extends ChangeNotifier {
     double? dropLat,
     double? dropLng,
   }) {
+    final coordsChanged =
+        (pickupLat != null && pickupLat != _pickupLat) ||
+        (pickupLng != null && pickupLng != _pickupLng) ||
+        (dropLat != null && dropLat != _dropLat) ||
+        (dropLng != null && dropLng != _dropLng);
     _pickupAddress = pickupLocation;
     if (pickupInstructions != null) _pickupInstructions = pickupInstructions;
     _dropAddress = dropLocation;
@@ -177,6 +186,11 @@ class RequirementDraftProvider extends ChangeNotifier {
     if (pickupLng != null) _pickupLng = pickupLng;
     if (dropLat != null) _dropLat = dropLat;
     if (dropLng != null) _dropLng = dropLng;
+    if (coordsChanged) {
+      _selectedRouteDistanceMeters = null;
+      _selectedRouteSummary = null;
+      _quote = null;
+    }
     notifyListeners();
   }
 
@@ -282,11 +296,15 @@ class RequirementDraftProvider extends ChangeNotifier {
     required int durationMinutes,
     String? formattedDistance,
     String? formattedEta,
+    int? distanceMeters,
+    String? routeSummary,
   }) {
     _roadDistanceKm = distanceKm;
     _estimatedDurationMinutes = durationMinutes;
     _formattedDistance = formattedDistance ?? (distanceKm < 1 ? '${(distanceKm * 1000).round()} m' : '${distanceKm.toStringAsFixed(1)} km');
     _formattedEta = formattedEta ?? (durationMinutes < 60 ? '$durationMinutes mins' : '${durationMinutes ~/ 60}h ${durationMinutes % 60}m');
+    _selectedRouteDistanceMeters = (distanceMeters != null && distanceMeters > 0) ? distanceMeters : null;
+    _selectedRouteSummary = (routeSummary != null && routeSummary.trim().isNotEmpty) ? routeSummary.trim() : null;
     notifyListeners();
   }
 
@@ -295,6 +313,8 @@ class RequirementDraftProvider extends ChangeNotifier {
     _estimatedDurationMinutes = 0;
     _formattedDistance = '';
     _formattedEta = '';
+    _selectedRouteDistanceMeters = null;
+    _selectedRouteSummary = null;
     notifyListeners();
   }
 
@@ -319,6 +339,8 @@ class RequirementDraftProvider extends ChangeNotifier {
     _estimatedDurationMinutes = 0;
     _formattedEta = '';
     _formattedDistance = '';
+    _selectedRouteDistanceMeters = null;
+    _selectedRouteSummary = null;
     _quote = null;
     _pickupIsOffice = false;
     _dropIsOffice = false;

@@ -455,4 +455,58 @@ describe('quotes and booking', () => {
     expect(snap.grossSpreadPaise).toBe(17000);
     expect(snap.hasEscort).toBe(true);
   });
+
+  it('forwards selectedRouteDistanceMeters and selectedRouteSummary to verifiedDistance and prices the matched route', async () => {
+    const db = new FakePricingDb();
+    const maps = {
+      computeVerifiedRoadDistance: jest.fn(async (_p: any, _d: any, selection?: any) => {
+        if (selection?.distanceMeters === 31400) {
+          return {
+            distanceMeters: 31400,
+            durationSeconds: 3780,
+            routeDescription: 'Inner Ring Rd',
+            routingPreference: 'TRAFFIC_UNAWARE',
+            source: 'GOOGLE_ROUTES',
+          };
+        }
+        return {
+          distanceMeters: 27300,
+          durationSeconds: 4920,
+          routeDescription: 'NH 163',
+          routingPreference: 'TRAFFIC_UNAWARE',
+          source: 'GOOGLE_ROUTES',
+        };
+      }),
+    };
+    const redis = { checkRateLimit: jest.fn(async () => ({ allowed: true, remaining: 10, resetAfter: 600 })) };
+    const svc = new DistancePricingService(db as any, maps as any, redis as any);
+    await publishPlan(svc, 'ALL');
+
+    const defaultQuote = await svc.createVendorQuote(
+      { pickup: PICKUP, drop: DROP, vehicleCategory: 'SEDAN' } as any,
+      'vendor-1',
+    );
+    expect(defaultQuote.routeDistanceM).toBe(27300);
+    expect(defaultQuote.vendorPricePaise).toBe(110000);
+
+    const selectedQuote = await svc.createVendorQuote(
+      {
+        pickup: PICKUP,
+        drop: DROP,
+        vehicleCategory: 'SEDAN',
+        selectedRouteDistanceMeters: 31400,
+        selectedRouteSummary: 'via Inner Ring Rd',
+      } as any,
+      'vendor-1',
+    );
+
+    expect(maps.computeVerifiedRoadDistance).toHaveBeenLastCalledWith(
+      { latitude: PICKUP.latitude, longitude: PICKUP.longitude },
+      { latitude: DROP.latitude, longitude: DROP.longitude },
+      { distanceMeters: 31400, summary: 'via Inner Ring Rd' },
+    );
+    expect(selectedQuote.routeDistanceM).toBe(31400);
+    expect(selectedQuote.routeSummary).toBe('Inner Ring Rd');
+    expect(selectedQuote.vendorPricePaise).toBe(125000);
+  });
 });

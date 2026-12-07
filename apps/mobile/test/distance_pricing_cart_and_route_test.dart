@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:adhocx/services/driver_service.dart';
+import 'package:adhocx/services/location_service.dart';
 import 'package:adhocx/services/user_service.dart';
 import 'package:adhocx/user/requirements/models/cab_cart_item.dart';
 import 'package:adhocx/user/requirements/requirement_draft_provider.dart';
@@ -363,6 +364,133 @@ void main() {
         hasEscort: true,
       );
       expect(reqWithEscort['hasEscort'], isTrue);
+    });
+  });
+
+  group('Selected alternative route propagation', () {
+    test('CabCartItem serializes and copies selectedRouteDistanceMeters and selectedRouteSummary', () {
+      final cab = _cab().copyWith(
+        distanceKm: 31.4,
+        selectedRouteDistanceMeters: 31400,
+        selectedRouteSummary: 'Inner Ring Rd',
+      );
+      expect(cab.selectedRouteDistanceMeters, 31400);
+      expect(cab.selectedRouteSummary, 'Inner Ring Rd');
+
+      final json = cab.toJson();
+      expect(json['selectedRouteDistanceMeters'], 31400);
+      expect(json['selectedRouteSummary'], 'Inner Ring Rd');
+
+      final parsed = CabCartItem.fromJson(json);
+      expect(parsed.selectedRouteDistanceMeters, 31400);
+      expect(parsed.selectedRouteSummary, 'Inner Ring Rd');
+
+      final cleared = parsed.copyWith(clearSelectedRoute: true);
+      expect(cleared.selectedRouteDistanceMeters, isNull);
+      expect(cleared.selectedRouteSummary, isNull);
+    });
+
+    test('UserService includes selected route hints when provided and omits when absent', () {
+      final defaultBody = UserService.buildDistanceTripQuoteBody(
+        pickupLat: 17.334,
+        pickupLng: 78.556,
+        pickupAddress: 'Pickup',
+        dropLat: 17.419,
+        dropLng: 78.342,
+        dropAddress: 'Drop',
+        vehicleCategory: 'sedan',
+      );
+      expect(defaultBody.containsKey('selectedRouteDistanceMeters'), isFalse);
+      expect(defaultBody.containsKey('selectedRouteSummary'), isFalse);
+
+      final altBody = UserService.buildDistanceTripQuoteBody(
+        pickupLat: 17.334,
+        pickupLng: 78.556,
+        pickupAddress: 'Pickup',
+        dropLat: 17.419,
+        dropLng: 78.342,
+        dropAddress: 'Drop',
+        vehicleCategory: 'sedan',
+        selectedRouteDistanceMeters: 31400,
+        selectedRouteSummary: 'Inner Ring Rd',
+      );
+      expect(altBody['selectedRouteDistanceMeters'], 31400);
+      expect(altBody['selectedRouteSummary'], 'Inner Ring Rd');
+
+      final reqBody = UserService.buildCreateRequirementBody(
+        vehicleType: 'SEDAN',
+        quantity: 1,
+        pickupAddress: 'Pickup',
+        pickupLat: 17.334,
+        pickupLng: 78.556,
+        dropAddress: 'Drop',
+        dropLat: 17.419,
+        dropLng: 78.342,
+        reportingTime: DateTime.utc(2026, 12, 10, 9),
+        selectedRouteDistanceMeters: 32200,
+        selectedRouteSummary: 'Inner Ring Rd and PV Narasimha Rao Expy',
+      );
+      expect(reqBody['selectedRouteDistanceMeters'], 32200);
+      expect(reqBody['selectedRouteSummary'], 'Inner Ring Rd and PV Narasimha Rao Expy');
+    });
+
+    test('RouteOption.findMatchingAlternativeIndex preserves user-selected longer route and RequirementDraftProvider stores it', () {
+      final options = [
+        RouteOption.fromRaw(
+          index: 0,
+          summary: 'NH 163',
+          distanceMeters: 27300,
+          durationSeconds: 4920,
+          encodedPolyline: 'a',
+          isShortest: true,
+        ),
+        RouteOption.fromRaw(
+          index: 1,
+          summary: 'Inner Ring Rd',
+          distanceMeters: 31400,
+          durationSeconds: 3780,
+          encodedPolyline: 'b',
+        ),
+        RouteOption.fromRaw(
+          index: 2,
+          summary: 'Inner Ring Rd and PV Narasimha Rao Expy',
+          distanceMeters: 32200,
+          durationSeconds: 3840,
+          encodedPolyline: 'c',
+        ),
+      ];
+
+      expect(RouteOption.findMatchingAlternativeIndex(options), 0);
+      expect(
+        RouteOption.findMatchingAlternativeIndex(
+          options,
+          targetDistanceMeters: 31400,
+          targetSummary: 'via Inner Ring Rd',
+        ),
+        1,
+      );
+      expect(
+        RouteOption.findMatchingAlternativeIndex(
+          options,
+          targetDistanceMeters: 32200,
+          targetSummary: 'Inner Ring Rd and PV Narasimha Rao Expy',
+        ),
+        2,
+      );
+
+      final draft = RequirementDraftProvider();
+      draft.setRoadRoute(
+        distanceKm: 31.4,
+        durationMinutes: 63,
+        distanceMeters: 31400,
+        routeSummary: 'Inner Ring Rd',
+      );
+      expect(draft.selectedRouteDistanceMeters, 31400);
+      expect(draft.selectedRouteSummary, 'Inner Ring Rd');
+
+      draft.clearRoadRoute();
+      expect(draft.selectedRouteDistanceMeters, isNull);
+      expect(draft.selectedRouteSummary, isNull);
     });
   });
 }

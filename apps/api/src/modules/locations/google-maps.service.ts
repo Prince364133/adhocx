@@ -7,12 +7,23 @@ export interface LatLng {
   longitude: number;
 }
 
+export interface VerifiedRouteSelection {
+  distanceMeters?: number;
+  summary?: string;
+}
+
+interface VerifiedRouteCandidate {
+  distanceMeters: number;
+  durationSeconds: number;
+  routeDescription?: string;
+}
+
 export interface VerifiedRoadDistance {
   distanceMeters: number;
   durationSeconds: number;
   routeDescription?: string;
-  /** Recorded on quotes for audit (PRD 6): traffic-unaware standard driving route. */
-  routingPreference: 'TRAFFIC_UNAWARE';
+  /** Recorded on quotes for audit (PRD 6): traffic-unaware default, or traffic-aware when matching a traffic-aware alternative. */
+  routingPreference: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE';
   source: 'GOOGLE_ROUTES' | 'GOOGLE_ROUTES_FALLBACK';
 }
 
@@ -53,7 +64,10 @@ export class GoogleMapsService {
   private readonly logger = new Logger(GoogleMapsService.name);
   private readonly apiKey: string;
   private readonly routeCache = new Map<string, { result: RoadRouteResult; expiresAt: number }>();
-  private readonly verifiedRouteCache = new Map<string, { result: VerifiedRoadDistance; expiresAt: number }>();
+  private readonly verifiedRouteCache = new Map<
+    string,
+    { routes: VerifiedRouteCandidate[]; expiresAt: number }
+  >();
   private readonly CACHE_TTL_MS = 60 * 60 * 1000; // 1 Hour in-memory cache
 
   // Driver->pickup ETA matrix: short cache (traffic changes) + circuit breaker for quota/outages
@@ -326,21 +340,100 @@ export class GoogleMapsService {
    * the SHORTEST toll-free driving route to the destination (falling back to standard routes only
    * if no toll-free path exists).
    */
-  async computeVerifiedRoadDistance(origin: LatLng, destination: LatLng): Promise<VerifiedRoadDistance> {
-    const oLat = Number(origin.latitude);
-    const oLng = Number(origin.longitude);
-    const dLat = Number(destination.latitude);
-    const dLng = Number(destination.longitude);
-    if (![oLat, oLng, dLat, dLng].every(Number.isFinite)) {
-      throw new RouteUnavailableError('INVALID_COORDINATES', 'Pickup and drop coordinates are invalid.');
+  private normalizeRouteSummary(summary?: string): string {
+    return (summary ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/^via\s+/i, '')
+      .replace(/\s+/g, ' ');
+  }
+
+  private hasSelectionHint(selection?: VerifiedRouteSelection): boolean {
+    if (!selection) return false;
+    const dist = Number(selection.distanceMeters ?? 0);
+    const hasDist = Number.isFinite(dist) && dist > 0;
+    const hasSummary = this.normalizeRouteSummary(selection.summary).length > 0;
+    return hasDist || hasSummary;
+  }
+
+  private summaryMatchTier(candidateDesc: string | undefined, targetNormSummary: string): number {
+    if (!targetNormSummary) return 0;
+    const candNorm = this.normalizeRouteSummary(candidateDesc);
+    if (!candNorm) return 0;
+    if (candNorm === targetNormSummary) return 2;
+    if (candNorm.includes(targetNormSummary) || targetNormSummary.includes(candNorm)) return 1;
+
+    // Handle mixed/localized road connectors (e.g. "Inner Ring Rd और ..." vs "Inner Ring Rd and ...")
+    const tokenize = (s: string) =>
+      s
+        .split(/[^a-z0-9]+/i)
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2 && t !== 'via' && t !== 'and');
+    const candTokens = new Set(tokenize(candNorm));
+    const targetTokens = tokenize(targetNormSummary);
+    if (candTokens.size === 0 || targetTokens.length === 0) return 0;
+    const hits = targetTokens.filter((t) => candTokens.has(t)).length;
+    const ratio = hits / Math.max(candTokens.size, targetTokens.length);
+    return ratio >= 0.5 ? 1 : 0;
+  }
+
+  private matchSelectedRoute(
+    candidates: VerifiedRouteCandidate[],
+    selection: VerifiedRouteSelection,
+    options: { allowDistanceOnlyWhenSummaryDiffers?: boolean } = {},
+  ): VerifiedRouteCandidate | null {
+    if (candidates.length === 0 || !this.hasSelectionHint(selection)) return null;
+
+    const rawMeters = Number(selection.distanceMeters ?? 0);
+    const targetMeters = Number.isFinite(rawMeters) && rawMeters > 0 ? Math.round(rawMeters) : null;
+    const normSummary = this.normalizeRouteSummary(selection.summary);
+    const toleranceMeters = targetMeters !== null ? Math.max(500, Math.round(targetMeters * 0.05)) : 0;
+
+    const ranked: Array<{ candidate: VerifiedRouteCandidate; tier: number; diff: number }> = [];
+    for (const candidate of candidates) {
+      const diff = targetMeters !== null ? Math.abs(candidate.distanceMeters - targetMeters) : 0;
+      const tier = this.summaryMatchTier(candidate.routeDescription, normSummary);
+
+      if (targetMeters !== null && normSummary) {
+        const withinTol = diff <= toleranceMeters;
+        if (!withinTol) continue;
+        const candHasSummary = this.normalizeRouteSummary(candidate.routeDescription).length > 0;
+        const tightDistTol = Math.max(250, Math.round(targetMeters * 0.015));
+        const strongMatch = tier >= 1 || !candHasSummary || (options.allowDistanceOnlyWhenSummaryDiffers && diff <= toleranceMeters);
+        const nearExactFallback = options.allowDistanceOnlyWhenSummaryDiffers && diff <= tightDistTol;
+        if (!strongMatch && !nearExactFallback) continue;
+        ranked.push({ candidate, tier, diff });
+      } else if (targetMeters !== null) {
+        if (diff <= toleranceMeters) {
+          ranked.push({ candidate, tier: 0, diff });
+        }
+      } else if (normSummary) {
+        if (tier >= 1) {
+          ranked.push({ candidate, tier, diff: 0 });
+        }
+      }
     }
-    if (!this.apiKey) {
-      throw new RouteUnavailableError('NO_API_KEY', 'Route distance service is not configured.');
-    }
-    // ~1 m precision: two quotes only share a cached distance when they are the same points.
-    const cacheKey = `verified:notoll:${oLat.toFixed(5)},${oLng.toFixed(5)}->${dLat.toFixed(5)},${dLng.toFixed(5)}`;
+
+    if (ranked.length === 0) return null;
+    ranked.sort((a, b) => {
+      if (b.tier !== a.tier) return b.tier - a.tier;
+      if (a.diff !== b.diff) return a.diff - b.diff;
+      return a.candidate.distanceMeters - b.candidate.distanceMeters;
+    });
+    return ranked[0].candidate;
+  }
+
+  private async fetchVerifiedRouteCandidates(
+    oLat: number,
+    oLng: number,
+    dLat: number,
+    dLng: number,
+    routingPreference: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE',
+  ): Promise<VerifiedRouteCandidate[]> {
+    // ~1 m precision: two quotes only share cached routes when they are the same points.
+    const cacheKey = `verified:notoll:${routingPreference}:${oLat.toFixed(5)},${oLng.toFixed(5)}->${dLat.toFixed(5)},${dLng.toFixed(5)}`;
     const cached = this.verifiedRouteCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) return cached.result;
+    if (cached && cached.expiresAt > Date.now()) return cached.routes;
 
     const queryRoutes = async (avoidTolls: boolean) =>
       this.postJson(
@@ -350,7 +443,7 @@ export class GoogleMapsService {
           origin: { location: { latLng: { latitude: oLat, longitude: oLng } } },
           destination: { location: { latLng: { latitude: dLat, longitude: dLng } } },
           travelMode: 'DRIVE',
-          routingPreference: 'TRAFFIC_UNAWARE',
+          routingPreference,
           computeAlternativeRoutes: true,
           routeModifiers: {
             avoidTolls,
@@ -369,23 +462,99 @@ export class GoogleMapsService {
         responseData = await queryRoutes(false);
       }
     } catch (err: any) {
-      this.logger.warn(`[GoogleMapsService] Verified route lookup failed: ${err?.message ?? err}`);
+      this.logger.warn(`[GoogleMapsService] Verified route lookup (${routingPreference}) failed: ${err?.message ?? err}`);
       throw new RouteUnavailableError('MAPS_ERROR', 'Route distance service is temporarily unavailable.');
     }
-    const top = this.pickShortestRoute(responseData?.routes);
-    const distanceMeters = Math.round(Number(top?.distanceMeters ?? 0));
-    if (!top || !Number.isFinite(distanceMeters) || distanceMeters <= 0) {
+
+    const candidates: VerifiedRouteCandidate[] = (Array.isArray(responseData?.routes) ? responseData.routes : [])
+      .map((r: any) => ({
+        distanceMeters: Math.round(Number(r?.distanceMeters ?? 0)),
+        durationSeconds: r?.duration ? Math.round(parseFloat(String(r.duration).replace('s', ''))) : 0,
+        routeDescription:
+          typeof r?.description === 'string' && r.description.trim().length > 0 ? r.description.trim() : undefined,
+      }))
+      .filter((c: VerifiedRouteCandidate) => Number.isFinite(c.distanceMeters) && c.distanceMeters > 0);
+
+    if (candidates.length > 0) {
+      setBounded(
+        this.verifiedRouteCache,
+        cacheKey,
+        { routes: candidates, expiresAt: Date.now() + this.CACHE_TTL_MS },
+        MAPS_CACHE_MAX,
+      );
+    }
+    return candidates;
+  }
+
+  async computeVerifiedRoadDistance(
+    origin: LatLng,
+    destination: LatLng,
+    selection?: VerifiedRouteSelection,
+  ): Promise<VerifiedRoadDistance> {
+    const oLat = Number(origin.latitude);
+    const oLng = Number(origin.longitude);
+    const dLat = Number(destination.latitude);
+    const dLng = Number(destination.longitude);
+    if (![oLat, oLng, dLat, dLng].every(Number.isFinite)) {
+      throw new RouteUnavailableError('INVALID_COORDINATES', 'Pickup and drop coordinates are invalid.');
+    }
+    if (!this.apiKey) {
+      throw new RouteUnavailableError('NO_API_KEY', 'Route distance service is not configured.');
+    }
+
+    const unawareCandidates = await this.fetchVerifiedRouteCandidates(oLat, oLng, dLat, dLng, 'TRAFFIC_UNAWARE');
+    if (unawareCandidates.length === 0) {
       throw new RouteUnavailableError('NO_ROUTE', 'No drivable route was found between pickup and drop.');
     }
-    const result: VerifiedRoadDistance = {
-      distanceMeters,
-      durationSeconds: top.duration ? Math.round(parseFloat(String(top.duration).replace('s', ''))) : 0,
-      routeDescription: top.description || undefined,
-      routingPreference: 'TRAFFIC_UNAWARE',
+
+    let pickedCandidate: VerifiedRouteCandidate | null = null;
+    let pickedPreference: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' = 'TRAFFIC_UNAWARE';
+
+    if (selection && this.hasSelectionHint(selection)) {
+      // 1. Try matching against primary TRAFFIC_UNAWARE Google alternatives first (zero extra API calls).
+      pickedCandidate = this.matchSelectedRoute(unawareCandidates, selection);
+
+      // 2. Mobile alternative picker queries TRAFFIC_AWARE; check TRAFFIC_AWARE if the chosen alternative wasn't in TRAFFIC_UNAWARE.
+      if (!pickedCandidate) {
+        try {
+          const awareCandidates = await this.fetchVerifiedRouteCandidates(oLat, oLng, dLat, dLng, 'TRAFFIC_AWARE');
+          const awareMatch = this.matchSelectedRoute(awareCandidates, selection);
+          if (awareMatch) {
+            pickedCandidate = awareMatch;
+            pickedPreference = 'TRAFFIC_AWARE';
+          } else {
+            pickedCandidate =
+              this.matchSelectedRoute(unawareCandidates, selection, { allowDistanceOnlyWhenSummaryDiffers: true }) ??
+              this.matchSelectedRoute(awareCandidates, selection, { allowDistanceOnlyWhenSummaryDiffers: true });
+            if (pickedCandidate && awareCandidates.includes(pickedCandidate)) {
+              pickedPreference = 'TRAFFIC_AWARE';
+            }
+          }
+        } catch {
+          // If TRAFFIC_AWARE lookup fails temporarily, allow bounded distance match on TRAFFIC_UNAWARE before shortest fallback.
+          pickedCandidate = this.matchSelectedRoute(unawareCandidates, selection, {
+            allowDistanceOnlyWhenSummaryDiffers: true,
+          });
+        }
+      }
+    }
+
+    if (!pickedCandidate) {
+      pickedCandidate = this.pickShortestRoute(unawareCandidates);
+      pickedPreference = 'TRAFFIC_UNAWARE';
+    }
+
+    if (!pickedCandidate || !Number.isFinite(pickedCandidate.distanceMeters) || pickedCandidate.distanceMeters <= 0) {
+      throw new RouteUnavailableError('NO_ROUTE', 'No drivable route was found between pickup and drop.');
+    }
+
+    return {
+      distanceMeters: pickedCandidate.distanceMeters,
+      durationSeconds: pickedCandidate.durationSeconds,
+      routeDescription: pickedCandidate.routeDescription,
+      routingPreference: pickedPreference,
       source: 'GOOGLE_ROUTES',
     };
-    setBounded(this.verifiedRouteCache, cacheKey, { result, expiresAt: Date.now() + this.CACHE_TTL_MS }, MAPS_CACHE_MAX);
-    return result;
   }
 
   /**

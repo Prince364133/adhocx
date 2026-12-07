@@ -26,6 +26,8 @@ class CabCartItem {
   int durationMinutes;
   String formattedDistance;
   String formattedEta;
+  int? selectedRouteDistanceMeters;
+  String? selectedRouteSummary;
 
   /// Price per vehicle from the server quote (0 until quoted).
   double estimatedFare;
@@ -61,6 +63,8 @@ class CabCartItem {
     this.durationMinutes = 0,
     this.formattedDistance = '',
     this.formattedEta = '',
+    this.selectedRouteDistanceMeters,
+    this.selectedRouteSummary,
     required this.estimatedFare,
     this.quoteId,
     this.quoteExpiresAt,
@@ -188,6 +192,10 @@ class CabCartItem {
     'durationMinutes': durationMinutes,
     'formattedDistance': formattedDistance,
     'formattedEta': formattedEta,
+    if (selectedRouteDistanceMeters != null && selectedRouteDistanceMeters! > 0)
+      'selectedRouteDistanceMeters': selectedRouteDistanceMeters,
+    if (selectedRouteSummary != null && selectedRouteSummary!.isNotEmpty)
+      'selectedRouteSummary': selectedRouteSummary,
     'estimatedFare': estimatedFare,
     // Quotes are short-lived and are not stored in templates.
   };
@@ -235,6 +243,8 @@ class CabCartItem {
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       formattedDistance: json['formattedDistance']?.toString() ?? '',
       formattedEta: json['formattedEta']?.toString() ?? '',
+      selectedRouteDistanceMeters: (json['selectedRouteDistanceMeters'] as num?)?.toInt(),
+      selectedRouteSummary: json['selectedRouteSummary']?.toString(),
       estimatedFare: (json['estimatedFare'] as num?)?.toDouble() ?? 0.0,
     );
   }
@@ -300,6 +310,9 @@ class CabCartItem {
     int? durationMinutes,
     String? formattedDistance,
     String? formattedEta,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
+    bool clearSelectedRoute = false,
     double? estimatedFare,
     String? quoteId,
     DateTime? quoteExpiresAt,
@@ -336,6 +349,8 @@ class CabCartItem {
       durationMinutes: durationMinutes ?? this.durationMinutes,
       formattedDistance: formattedDistance ?? this.formattedDistance,
       formattedEta: formattedEta ?? this.formattedEta,
+      selectedRouteDistanceMeters: clearSelectedRoute ? null : (selectedRouteDistanceMeters ?? this.selectedRouteDistanceMeters),
+      selectedRouteSummary: clearSelectedRoute ? null : (selectedRouteSummary ?? this.selectedRouteSummary),
       estimatedFare: estimatedFare ?? this.estimatedFare,
       quoteId: clearQuote ? null : (quoteId ?? this.quoteId),
       quoteExpiresAt: clearQuote ? null : (quoteExpiresAt ?? this.quoteExpiresAt),

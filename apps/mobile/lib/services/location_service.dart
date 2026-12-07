@@ -1107,6 +1107,56 @@ class RouteOption {
       isShortest: isShortest,
     );
   }
+
+  static String _normSummary(String? raw) => (raw ?? '')
+      .trim()
+      .toLowerCase()
+      .replaceFirst(RegExp(r'^via\s+'), '')
+      .replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Matches a previously selected route option by road summary and/or distance tolerance,
+  /// returning index `0` (shortest) when no hint is provided or none match.
+  static int findMatchingAlternativeIndex(
+    List<RouteOption> options, {
+    int? targetDistanceMeters,
+    String? targetSummary,
+  }) {
+    if (options.isEmpty) return 0;
+    final normTargetSummary = _normSummary(targetSummary);
+    if ((targetDistanceMeters == null || targetDistanceMeters <= 0) && normTargetSummary.isEmpty) {
+      return 0;
+    }
+
+    int bestIdx = 0;
+    int bestTier = -1;
+    double bestDiff = double.infinity;
+    final tol = targetDistanceMeters != null && targetDistanceMeters > 0
+        ? (targetDistanceMeters * 0.05).clamp(500.0, 5000.0)
+        : double.infinity;
+
+    for (var i = 0; i < options.length; i++) {
+      final opt = options[i];
+      final diff =
+          targetDistanceMeters != null && targetDistanceMeters > 0 ? (opt.distanceMeters - targetDistanceMeters).abs() : 0.0;
+      if (diff > tol) continue;
+
+      final optNorm = _normSummary(opt.summary);
+      int tier = 0;
+      if (normTargetSummary.isNotEmpty && optNorm.isNotEmpty) {
+        if (optNorm == normTargetSummary) {
+          tier = 2;
+        } else if (optNorm.contains(normTargetSummary) || normTargetSummary.contains(optNorm)) {
+          tier = 1;
+        }
+      }
+      if (tier > bestTier || (tier == bestTier && diff < bestDiff)) {
+        bestIdx = i;
+        bestTier = tier;
+        bestDiff = diff;
+      }
+    }
+    return bestTier >= 0 ? bestIdx : 0;
+  }
 }
 
 /// Result of a Google Maps road routing computation

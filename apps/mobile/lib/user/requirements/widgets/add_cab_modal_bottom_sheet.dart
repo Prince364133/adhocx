@@ -43,6 +43,8 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
   int _durationMinutes = 0;
   String _formattedDistance = '';
   String _formattedEta = '';
+  int? _selectedRouteDistanceMeters;
+  String? _selectedRouteSummary;
 
   // Trip options
   static const String _tripType = 'One Way';
@@ -103,6 +105,8 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
       _durationMinutes = item.durationMinutes;
       _formattedDistance = item.formattedDistance;
       _formattedEta = item.formattedEta;
+      _selectedRouteDistanceMeters = item.selectedRouteDistanceMeters;
+      _selectedRouteSummary = item.selectedRouteSummary;
       _pickupInstructions = item.pickupInstructions;
       _dropInstructions = item.dropInstructions;
       _pickupDate = item.pickupDate;
@@ -252,6 +256,8 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
         dropIsOffice: _dropIsOffice,
         hasEscort: _hasEscort,
         pickupTime: _reportingDateTime,
+        selectedRouteDistanceMeters: _selectedRouteDistanceMeters,
+        selectedRouteSummary: _selectedRouteSummary,
       );
       if (!mounted || seq != _quoteRequestSeq) return;
       setState(() {
@@ -294,23 +300,44 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
         initialDropIsOffice: _dropIsOffice,
         initialPickupInstructions: _pickupInstructions,
         initialDropInstructions: _dropInstructions,
+        initialSelectedRouteDistanceMeters: _selectedRouteDistanceMeters,
+        initialRouteSummary: _selectedRouteSummary,
       ),
     );
 
     if (result != null && mounted) {
+      final nextPickupLat = (result['pickupLat'] as num?)?.toDouble() ?? 0.0;
+      final nextPickupLng = (result['pickupLng'] as num?)?.toDouble() ?? 0.0;
+      final nextDropLat = (result['dropLat'] as num?)?.toDouble() ?? 0.0;
+      final nextDropLng = (result['dropLng'] as num?)?.toDouble() ?? 0.0;
+      final routePointsChanged =
+          nextPickupLat != _pickupLat ||
+          nextPickupLng != _pickupLng ||
+          nextDropLat != _dropLat ||
+          nextDropLng != _dropLng;
+      final nextDistMeters = (result['distanceMeters'] as num?)?.toInt();
+      final nextSummary = (result['routeSummary'] as String?)?.trim();
+
       setState(() {
         _pickupAddress = (result['pickupAddress'] as String?) ?? '';
-        _pickupLat = (result['pickupLat'] as num?)?.toDouble() ?? 0.0;
-        _pickupLng = (result['pickupLng'] as num?)?.toDouble() ?? 0.0;
+        _pickupLat = nextPickupLat;
+        _pickupLng = nextPickupLng;
         _pickupIsOffice = result['pickupIsOffice'] == true;
         _dropAddress = (result['dropAddress'] as String?) ?? '';
-        _dropLat = (result['dropLat'] as num?)?.toDouble() ?? 0.0;
-        _dropLng = (result['dropLng'] as num?)?.toDouble() ?? 0.0;
+        _dropLat = nextDropLat;
+        _dropLng = nextDropLng;
         _dropIsOffice = result['dropIsOffice'] == true && !_pickupIsOffice;
         _distanceKm = (result['distanceKm'] as num?)?.toDouble() ?? 0.0;
         _durationMinutes = (result['durationMinutes'] as num?)?.toInt() ?? 0;
         _formattedDistance = (result['formattedDistance'] as String?) ?? '';
         _formattedEta = (result['formattedEta'] as String?) ?? '';
+        if (nextDistMeters != null && nextDistMeters > 0) {
+          _selectedRouteDistanceMeters = nextDistMeters;
+          _selectedRouteSummary = (nextSummary != null && nextSummary.isNotEmpty) ? nextSummary : null;
+        } else if (routePointsChanged) {
+          _selectedRouteDistanceMeters = null;
+          _selectedRouteSummary = null;
+        }
         _pickupInstructions = (result['pickupInstructions'] as String?) ?? '';
         _dropInstructions = (result['dropInstructions'] as String?) ?? '';
       });
@@ -410,6 +437,8 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
       durationMinutes: _durationMinutes,
       formattedDistance: _formattedDistance,
       formattedEta: _formattedEta,
+      selectedRouteDistanceMeters: _selectedRouteDistanceMeters,
+      selectedRouteSummary: _selectedRouteSummary,
       estimatedFare: _estimatedFare,
       quoteId: _quote!['quoteId'] as String?,
       quoteExpiresAt: DateTime.tryParse(_quote!['expiresAt']?.toString() ?? ''),
