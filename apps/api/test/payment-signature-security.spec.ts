@@ -67,6 +67,15 @@ describe('payment webhook authentication', () => {
     expect(db.payment.update).toHaveBeenCalled();
   });
 
+  it('verifies HMAC over rawBody bytes when HTTP body formatting differs from JSON.stringify', async () => {
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec_live_1';
+    const { svc, db } = makePayments();
+    const rawJson = Buffer.from('{  "event": "payment.captured", "paymentId": "pay-1" }\n', 'utf8');
+    const res = await svc.handleWebhook('razorpay', payload, hmac('whsec_live_1', rawJson.toString('utf8')), rawJson);
+    expect(res.success).toBe(true);
+    expect(db.payment.update).toHaveBeenCalled();
+  });
+
   it('accepts the configured secret itself (x-webhook-secret) and rejects a wrong one', async () => {
     process.env.PAYMENT_WEBHOOK_SECRET = 'internal_secret_9';
     const { svc } = makePayments();

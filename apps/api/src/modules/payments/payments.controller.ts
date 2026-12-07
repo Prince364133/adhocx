@@ -6,6 +6,7 @@ import {
   Param,
   Headers,
   Query,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -150,11 +151,17 @@ export class PaymentsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Payment provider webhook endpoint (Razorpay/Stripe/mock)' })
   async handleWebhook(
+    @Req() req: any,
     @Param('provider') provider: string,
     @Body() payload: any,
     @Headers('x-webhook-secret') webhookSecret?: string,
     @Headers('x-razorpay-signature') razorpaySignature?: string,
   ) {
-    return this.paymentsService.handleWebhook(provider, payload, razorpaySignature || webhookSecret);
+    return this.paymentsService.handleWebhook(
+      provider,
+      payload,
+      razorpaySignature || webhookSecret,
+      req?.rawBody,
+    );
   }
 }

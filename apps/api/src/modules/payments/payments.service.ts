@@ -105,9 +105,10 @@ export class PaymentsService {
     _provider: string,
     payload: any,
     webhookSecret?: string,
+    rawBody?: Buffer | string,
   ): Promise<{ success: boolean; message: string }> {
     // Every webhook must be authenticated: it can credit wallets and capture payments.
-    // Accepted: `x-razorpay-signature` = HMAC-SHA256(body, secret), or `x-webhook-secret` = the secret itself.
+    // Accepted: `x-razorpay-signature` = HMAC-SHA256(rawBody, secret), or `x-webhook-secret` = the secret itself.
     const expectedSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET;
     if (!expectedSecret) {
       this.logger.error('Payment webhook rejected: RAZORPAY_WEBHOOK_SECRET / PAYMENT_WEBHOOK_SECRET is not configured');
@@ -116,8 +117,13 @@ export class PaymentsService {
     if (!webhookSecret) {
       throw new ForbiddenException('Missing webhook signature');
     }
-    const payloadStr = typeof payload === 'string' ? payload : JSON.stringify(payload);
-    const computedHmac = crypto.createHmac('sha256', expectedSecret).update(payloadStr).digest('hex');
+    const signatureInput =
+      rawBody !== undefined && rawBody !== null
+        ? rawBody
+        : typeof payload === 'string'
+          ? payload
+          : JSON.stringify(payload);
+    const computedHmac = crypto.createHmac('sha256', expectedSecret).update(signatureInput).digest('hex');
     if (!constantTimeEquals(webhookSecret, computedHmac) && !constantTimeEquals(webhookSecret, expectedSecret)) {
       throw new ForbiddenException('Invalid webhook signature');
     }
