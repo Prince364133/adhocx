@@ -787,4 +787,48 @@ describe("rejected KYC & same-second re-login session continuity", () => {
       "Blurry or unreadable Driving License image",
     );
   });
+
+  it("PENDING driver with partial draft uploads (dlFrontUrl or vehiclePlate) keeps isOnboarded=false across login, getCurrentUser, and refreshToken", async () => {
+    const { svc, db } = makeRealJwtSetup();
+    const pwHash = await (svc as any).hashPassword("secret-123");
+    const draftDriverUser = {
+      id: "u-pending-draft",
+      phone: "+919000000044",
+      role: "DRIVER",
+      status: "ACTIVE",
+      passwordHash: pwHash,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      driver: {
+        id: "drv-pending-draft",
+        fullName: "Draft Driver",
+        phone: "+919000000044",
+        verificationStatus: "PENDING",
+        availabilityStatus: "OFFLINE",
+        walletBalance: 0,
+        dlFrontUrl: "https://storage.adhocx.com/dl/draft.jpg",
+        vehiclePlate: "TS09AB1234",
+        vehicleType: "SEDAN",
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        kycDocuments: {
+          dlFrontUrl: "https://storage.adhocx.com/dl/draft.jpg",
+        },
+      },
+    };
+    db.user.findFirst.mockResolvedValue(draftDriverUser);
+    db.user.findUnique.mockResolvedValue(draftDriverUser);
+
+    const loginRes = await svc.login({
+      identifier: "+919000000044",
+      password: "secret-123",
+    } as any);
+    expect(loginRes.user.isOnboarded).toBe(false);
+    expect(loginRes.user.isApproved).toBe(false);
+    expect(loginRes.user.driverProfile?.verificationStatus).toBe("PENDING");
+
+    const meRes = await svc.getCurrentUser("u-pending-draft");
+    expect(meRes.isOnboarded).toBe(false);
+
+    const refreshRes = await svc.refreshToken(loginRes.refreshToken);
+    expect(refreshRes.user.isOnboarded).toBe(false);
+  });
 });

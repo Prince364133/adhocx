@@ -627,8 +627,15 @@ class AppRoutes {
     // 4. Mandatory Verification Gate (Wall) for Drivers & Vendors:
     // If user is not yet verified by Admin, lock to waitlistGateScreen
     if (!user.isVerified) {
+      // A driver in PENDING draft state must remain able to navigate freely across Steps 1..5
+      // (Basic Details, Identity Docs, Face Verification, Vehicle Details, Review) without
+      // ever being bounced into the verification review gate prematurely.
+      final bool isDriverPendingDraft =
+          user.isDriver && user.verificationStatus == 'PENDING';
       // If user has already submitted profile/documents and is under review (not rejected), redirect away from onboarding
-      if ((user.isOnboarded || user.isUnderReview) && !user.isRejected) {
+      if (!isDriverPendingDraft &&
+          (user.isOnboarded || user.isUnderReview) &&
+          !user.isRejected) {
         if (currentPath == onboardingPersonalScreen ||
             currentPath == onboardingVehicleScreen ||
             currentPath == onboardingDocumentsScreen ||

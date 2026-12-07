@@ -125,8 +125,12 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
         DigioService.instance.latestByTypeNotifier.value,
       );
 
-      final profile = results[0] as Map<String, dynamic>;
-      final profilePlate = profile['vehiclePlate']?.toString().trim() ?? '';
+      final profile = results[0];
+      if (profile is Map) {
+        final profileMap = Map<String, dynamic>.from(profile);
+        onboarding.hydrateFromDriverProfile(profileMap);
+      }
+      final profilePlate = (profile is Map ? profile['vehiclePlate']?.toString().trim() : null) ?? '';
       final preferredPlate = profilePlate.isNotEmpty
           ? profilePlate
           : (onboarding.rcNumber.isNotEmpty
@@ -581,110 +585,48 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
     });
 
     try {
-      final rcFUrl = onboarding.rcFrontUrl ?? onboarding.rcBookUrl;
-      final rcBUrl = onboarding.rcBackUrl;
+      // Save Vehicle details as draft on backend while keeping verificationStatus = PENDING.
+      // Final verification submission happens exclusively in Step 5 (OnboardingReviewScreen)
+      // after all 4 pillars (Basic Details, Identity Docs, Face Verification, Vehicle & Docs) are validated.
+      await driverService.updateProfile({
+        'vehicleType': _category,
+        'vehicleModel': makeModel,
+        'vehiclePlate': plate,
+        'vehicleColor': color,
+        'modelYear': year,
+        'rcNumber': plate,
+        if (!isPlaceholderName(onboarding.fullName))
+          'fullName': onboarding.fullName.trim(),
+        if (onboarding.phone.isNotEmpty) 'phone': onboarding.phone,
+        if (onboarding.address.isNotEmpty) 'address': onboarding.address,
+        if (onboarding.emergencyContactName.isNotEmpty)
+          'emergencyContactName': onboarding.emergencyContactName,
+        if (onboarding.emergencyContactPhone.isNotEmpty)
+          'emergencyContactPhone': onboarding.emergencyContactPhone,
+        if (onboarding.dateOfBirth != null)
+          'dateOfBirth':
+              '${onboarding.dateOfBirth!.day}/${onboarding.dateOfBirth!.month}/${onboarding.dateOfBirth!.year}',
+        if (onboarding.gender.isNotEmpty) 'gender': onboarding.gender,
+      });
 
-      final docList = [
-        if (onboarding.profilePhotoUrl != null) onboarding.profilePhotoUrl!,
-        if (onboarding.drivingLicenseUrl != null) onboarding.drivingLicenseUrl!,
-        if (onboarding.aadharFrontUrl != null) onboarding.aadharFrontUrl!,
-        if (onboarding.aadharBackUrl != null) onboarding.aadharBackUrl!,
-        if (onboarding.panCardUrl != null) onboarding.panCardUrl!,
-        if (rcFUrl != null) rcFUrl,
-        if (rcBUrl != null) rcBUrl,
-        if (onboarding.insuranceUrl != null) onboarding.insuranceUrl!,
-      ];
-
-      // 1. Submit complete KYC & Vehicle details to Backend API
-      await driverService.submitKyc(
-        // Only a real DL number (entered/OCR'd/verified) is sent; never derived from the plate.
-        dlNumber: onboarding.dlNumber.isNotEmpty ? onboarding.dlNumber : null,
-        panNumber: onboarding.panNumber.isNotEmpty ? onboarding.panNumber : null,
-        rcNumber: plate.isNotEmpty ? plate : null,
-        documentUrls: docList,
-        fullName: !isPlaceholderName(onboarding.fullName) ? onboarding.fullName.trim() : null,
-        phone: onboarding.phone.isNotEmpty ? onboarding.phone : null,
-        address: onboarding.address.isNotEmpty ? onboarding.address : null,
-        dateOfBirth: onboarding.dateOfBirth != null
-            ? '${onboarding.dateOfBirth!.day}/${onboarding.dateOfBirth!.month}/${onboarding.dateOfBirth!.year}'
-            : null,
-        gender: onboarding.gender.isNotEmpty ? onboarding.gender : null,
-        emergencyContactName: onboarding.emergencyContactName.isNotEmpty
-            ? onboarding.emergencyContactName
-            : null,
-        emergencyContactPhone: onboarding.emergencyContactPhone.isNotEmpty
-            ? onboarding.emergencyContactPhone
-            : null,
-        profilePhotoUrl: onboarding.profilePhotoUrl,
-        dlFrontUrl: onboarding.drivingLicenseUrl,
-        rcDocUrl: rcFUrl,
-        rcFrontUrl: rcFUrl,
-        rcBackUrl: rcBUrl,
-        insuranceDocUrl: onboarding.insuranceUrl,
-        vehiclePhotoUrl: onboarding.vehiclePhotoUrl,
-        aadharFrontUrl: onboarding.aadharFrontUrl,
-        aadharBackUrl: onboarding.aadharBackUrl,
-        panDocUrl: onboarding.panCardUrl,
-        color: color,
-        modelYear: year,
-        insurancePolicyNumber: onboarding.insurancePolicyNumber.isNotEmpty
-            ? onboarding.insurancePolicyNumber
-            : null,
-        insuranceCompany: onboarding.insuranceCompany.isNotEmpty
-            ? onboarding.insuranceCompany
-            : null,
-        insuranceExpiry: onboarding.insuranceExpiry.isNotEmpty
-            ? onboarding.insuranceExpiry
-            : null,
-        vehicleDetails: {
-          'type': _category,
-          'model': makeModel,
-          'color': color,
-          'registrationNumber': plate,
-          'year': year,
-          if (onboarding.insurancePolicyNumber.isNotEmpty)
-            'insurancePolicyNumber': onboarding.insurancePolicyNumber,
-          if (onboarding.insuranceCompany.isNotEmpty)
-            'insuranceCompany': onboarding.insuranceCompany,
-          if (onboarding.insuranceExpiry.isNotEmpty)
-            'insuranceExpiry': onboarding.insuranceExpiry,
-        },
-      );
-
-      // 2. Also persist Driver Personal Profile details
+      // Refresh live session from backend so auth provider reflects saved draft
+      UserModel? updatedUser;
       try {
-        await driverService.updateProfile({
-          if (!isPlaceholderName(onboarding.fullName)) 'fullName': onboarding.fullName.trim(),
-          if (onboarding.phone.isNotEmpty) 'phone': onboarding.phone,
-          if (onboarding.address.isNotEmpty) 'address': onboarding.address,
-          if (onboarding.emergencyContactName.isNotEmpty)
-            'emergencyContactName': onboarding.emergencyContactName,
-          if (onboarding.emergencyContactPhone.isNotEmpty)
-            'emergencyContactPhone': onboarding.emergencyContactPhone,
-          if (onboarding.dateOfBirth != null)
-            'dateOfBirth':
-                '${onboarding.dateOfBirth!.day}/${onboarding.dateOfBirth!.month}/${onboarding.dateOfBirth!.year}',
-          if (onboarding.gender.isNotEmpty) 'gender': onboarding.gender,
-        });
+        updatedUser = await AuthService.instance.fetchCurrentUser(forceRefresh: true);
       } catch (_) {}
-
-      // 3. Refresh live session from backend to update status to UNDER_REVIEW
-      final updatedUser = await AuthService.instance.fetchCurrentUser(forceRefresh: true);
       if (updatedUser != null && mounted) {
         context.read<AuthProvider>().setUser(updatedUser);
       }
 
       if (mounted) {
         AppToast.showSuccess(
-          'Application submitted successfully! Your documents are now under review.',
+          'Vehicle details saved. Review all sections to submit for verification.',
           context: context,
         );
-
-        // 4. Move to Verification Gate Wall screen
-        context.go(AppRoutes.waitlistGateScreen);
+        context.push(AppRoutes.onboardingReviewScreen);
       }
     } catch (e) {
-      debugPrint('Error submitting vehicle for approval: $e');
+      debugPrint('Error saving vehicle details draft: $e');
       if (mounted) {
         final cleanMsg = AppToast.cleanErrorMessage(e);
         setState(() => _inlineErrorMessage = cleanMsg);
@@ -719,15 +661,15 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // ── 3-Step Progress Header ─────────────────────────
+                          // ── 5-Step Progress Header ─────────────────────────
                           AppStepperHeader(
-                            currentStep: 3,
-                            totalSteps: 3,
+                            currentStep: 4,
+                            totalSteps: 5,
                             onBack: () {
                               if (context.canPop()) {
                                 context.pop();
                               } else {
-                                context.go(AppRoutes.onboardingDocumentsScreen);
+                                context.go(AppRoutes.onboardingFaceVerificationScreen);
                               }
                             },
                           ),
@@ -743,7 +685,7 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            'Step 3 of 3: Provide vehicle information and registration documents',
+                            'Step 4 of 5: Provide vehicle information and registration documents',
                             style: AppTypography.body(
                               color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                             ),
@@ -1064,9 +1006,9 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                           ),
                           const SizedBox(height: AppSpacing.xxl),
 
-                          // ── Primary Action: Submit Vehicle for Approval ────
+                          // ── Primary Action: Continue to Final Review & Submit ──
                           AppPrimaryButton(
-                            text: 'SUBMIT VEHICLE FOR APPROVAL',
+                            text: 'CONTINUE TO REVIEW & SUBMIT',
                             isLoading: _isSubmitting,
                             onPressed: _isSubmitting ? null : _handleSubmit,
                           ),

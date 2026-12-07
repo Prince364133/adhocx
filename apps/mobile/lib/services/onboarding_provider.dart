@@ -1,5 +1,41 @@
 import 'package:flutter/material.dart';
+import '../core/utils/name_utils.dart';
 import 'digio_service.dart';
+
+enum OnboardingStepTarget {
+  basicDetails,
+  identityDocs,
+  vehicleDetails,
+  faceVerification,
+}
+
+class DriverOnboardingValidationResult {
+  final bool basicDetailsComplete;
+  final bool identityDocsComplete;
+  final bool vehicleComplete;
+  final bool faceVerified;
+  final List<String> basicDetailsMissing;
+  final List<String> identityDocsMissing;
+  final List<String> vehicleMissing;
+  final List<String> faceMissing;
+  final List<String> missingItems;
+  final OnboardingStepTarget? firstMissingStep;
+
+  const DriverOnboardingValidationResult({
+    required this.basicDetailsComplete,
+    required this.identityDocsComplete,
+    required this.vehicleComplete,
+    required this.faceVerified,
+    required this.basicDetailsMissing,
+    required this.identityDocsMissing,
+    required this.vehicleMissing,
+    required this.faceMissing,
+    required this.missingItems,
+    required this.firstMissingStep,
+  });
+
+  bool get isAllComplete => missingItems.isEmpty;
+}
 
 /// State management provider for the 4-step Driver and Vendor Onboarding Flow.
 class OnboardingProvider extends ChangeNotifier {
@@ -479,6 +515,273 @@ class OnboardingProvider extends ChangeNotifier {
     if (changed && notify) {
       notifyListeners();
     }
+  }
+
+  /// Hydrates onboarding draft state from `GET /drivers/profile` without overwriting
+  /// values already edited in memory during the current session.
+  void hydrateFromDriverProfile(Map<String, dynamic> profile, {bool notify = true}) {
+    bool changed = false;
+
+    String? cleanStr(dynamic raw) {
+      if (raw == null) return null;
+      final s = raw.toString().trim();
+      if (s.isEmpty || s == 'null' || s == 'undefined') return null;
+      return s;
+    }
+
+    final apiName = cleanStr(profile['fullName']);
+    if (isPlaceholderName(_fullName) && apiName != null && !isPlaceholderName(apiName)) {
+      _fullName = apiName;
+      changed = true;
+    }
+    final apiPhone = cleanStr(profile['phone']);
+    if (_phoneNumber.trim().isEmpty && apiPhone != null) {
+      _phoneNumber = apiPhone;
+      changed = true;
+    }
+    final apiEmail = cleanStr(profile['email']);
+    if (_email.trim().isEmpty && apiEmail != null) {
+      _email = apiEmail;
+      changed = true;
+    }
+    final apiAddress = cleanStr(profile['address']);
+    if (_address.trim().isEmpty && apiAddress != null) {
+      _address = apiAddress;
+      changed = true;
+    }
+    final apiGender = cleanStr(profile['gender']);
+    if (_gender.trim().isEmpty && apiGender != null) {
+      _gender = apiGender;
+      changed = true;
+    }
+    final apiEmergencyName = cleanStr(profile['emergencyContactName']);
+    if (_emergencyContactName.trim().isEmpty && apiEmergencyName != null) {
+      _emergencyContactName = apiEmergencyName;
+      changed = true;
+    }
+    final apiEmergencyPhone = cleanStr(profile['emergencyContactPhone']);
+    if (_emergencyContactPhone.trim().isEmpty && apiEmergencyPhone != null) {
+      _emergencyContactPhone = apiEmergencyPhone;
+      changed = true;
+    }
+    if (_dateOfBirth == null) {
+      final dobRaw = cleanStr(profile['dateOfBirth']);
+      if (dobRaw != null) {
+        final parts = dobRaw.split('/');
+        if (parts.length == 3) {
+          final d = int.tryParse(parts[0]);
+          final m = int.tryParse(parts[1]);
+          final y = int.tryParse(parts[2]);
+          if (d != null && m != null && y != null) {
+            _dateOfBirth = DateTime(y, m, d);
+            changed = true;
+          }
+        } else {
+          final iso = DateTime.tryParse(dobRaw);
+          if (iso != null) {
+            _dateOfBirth = iso;
+            changed = true;
+          }
+        }
+      }
+    }
+
+    final apiFleetCode = cleanStr(profile['fleetCode']);
+    if (_fleetCode.trim().isEmpty && apiFleetCode != null) {
+      _fleetCode = apiFleetCode.toUpperCase();
+      _validatedFleetId = cleanStr(profile['fleetId']);
+      _validatedFleetName = cleanStr(profile['fleetName']);
+      _isFleetCodeValidated = _validatedFleetId != null;
+      changed = true;
+    }
+
+    final apiVType = cleanStr(profile['vehicleType']);
+    if (_vehicleType.trim().isEmpty && apiVType != null) {
+      _vehicleType = apiVType.toUpperCase();
+      changed = true;
+    }
+    final apiVModel = cleanStr(profile['vehicleModel']);
+    if (_carModel.trim().isEmpty && apiVModel != null && apiVModel != 'Commercial Fleet') {
+      _carModel = apiVModel;
+      changed = true;
+    }
+    final apiPlate = cleanStr(profile['vehiclePlate']) ?? cleanStr(profile['rcNumber']);
+    if (_registrationNumber.trim().isEmpty && apiPlate != null) {
+      _registrationNumber = apiPlate.toUpperCase();
+      if (_rcNumber.trim().isEmpty) _rcNumber = apiPlate.toUpperCase();
+      changed = true;
+    }
+    final apiColor = cleanStr(profile['vehicleColor']);
+    if (_color.trim().isEmpty && apiColor != null) {
+      _color = apiColor;
+      changed = true;
+    }
+    final apiYear = cleanStr(profile['modelYear']);
+    if (_modelYear.trim().isEmpty && apiYear != null) {
+      _modelYear = apiYear;
+      changed = true;
+    }
+    final apiDlNum = cleanStr(profile['dlNumber']);
+    if (_dlNumber.trim().isEmpty && apiDlNum != null) {
+      _dlNumber = apiDlNum.toUpperCase();
+      changed = true;
+    }
+    final apiPanNum = cleanStr(profile['panNumber']);
+    if (_panNumber.trim().isEmpty && apiPanNum != null) {
+      _panNumber = apiPanNum.toUpperCase();
+      changed = true;
+    }
+
+    void fillUrl(String? current, dynamic incoming, void Function(String) assign) {
+      final s = cleanStr(incoming);
+      if ((current == null || current.isEmpty) && s != null) {
+        assign(s);
+        changed = true;
+      }
+    }
+
+    final vehiclePhoto = cleanStr(profile['vehiclePhotoUrl']);
+    final profPhoto = cleanStr(profile['profilePhotoUrl']);
+    if (profPhoto != null && profPhoto != vehiclePhoto) {
+      fillUrl(_profilePhotoUrl, profPhoto, (u) {
+        _profilePhotoUrl = u;
+        _selfieUrl = u;
+      });
+    }
+    fillUrl(_drivingLicenseUrl, profile['dlFrontUrl'], (u) => _drivingLicenseUrl = u);
+    fillUrl(_aadharFrontUrl, profile['aadharFrontUrl'], (u) => _aadharFrontUrl = u);
+    fillUrl(_aadharBackUrl, profile['aadharBackUrl'], (u) => _aadharBackUrl = u);
+    fillUrl(_panCardUrl, profile['panDocUrl'], (u) => _panCardUrl = u);
+    fillUrl(_rcFrontUrl, profile['rcFrontUrl'] ?? profile['rcDocUrl'], (u) {
+      _rcFrontUrl = u;
+      _rcBookUrl ??= u;
+    });
+    fillUrl(_rcBackUrl, profile['rcBackUrl'], (u) => _rcBackUrl = u);
+    fillUrl(_insuranceUrl, profile['insuranceDocUrl'], (u) => _insuranceUrl = u);
+    fillUrl(_vehiclePhotoUrl, profile['vehiclePhotoUrl'], (u) => _vehiclePhotoUrl = u);
+
+    if (changed && notify) {
+      notifyListeners();
+    }
+  }
+
+  /// Strictly validates all 4 required verification pillars before final submission.
+  DriverOnboardingValidationResult validateAllForSubmission({
+    Map<String, bool> digioVerifiedDocs = const {},
+  }) {
+    final basicMissing = <String>[];
+    final identityMissing = <String>[];
+    final vehicleMissing = <String>[];
+    final faceMissing = <String>[];
+
+    // 1. Basic Details
+    if (_fullName.trim().length < 3 || isPlaceholderName(_fullName)) {
+      basicMissing.add('Full Legal Name');
+    }
+    final phoneDigits = _phoneNumber.replaceAll(RegExp(r'\D'), '');
+    if (phoneDigits.length < 10) {
+      basicMissing.add('Mobile Phone Number');
+    }
+    if (_dateOfBirth == null) {
+      basicMissing.add('Date of Birth');
+    } else {
+      final age = DateTime.now().difference(_dateOfBirth!).inDays ~/ 365;
+      if (age < 18) {
+        basicMissing.add('Date of Birth (18+ required)');
+      }
+    }
+    if (_gender.trim().isEmpty) {
+      basicMissing.add('Gender');
+    }
+    if (_address.trim().length < 3) {
+      basicMissing.add('Residential Address');
+    }
+    if (_emergencyContactName.trim().length < 2) {
+      basicMissing.add('Emergency Contact Name');
+    }
+    final emergencyDigits = _emergencyContactPhone.replaceAll(RegExp(r'\D'), '');
+    if (emergencyDigits.length < 10) {
+      basicMissing.add('Emergency Contact Phone');
+    }
+
+    // 2. Identity Documents
+    if (!isDlSatisfied && digioVerifiedDocs['dl'] != true) {
+      identityMissing.add('Driving License');
+    }
+    if (!isAadhaarFrontSatisfied && digioVerifiedDocs['aadhaar'] != true) {
+      identityMissing.add('Aadhaar Card (Front)');
+    }
+    if (!isAadhaarBackSatisfied && digioVerifiedDocs['aadhaar'] != true) {
+      identityMissing.add('Aadhaar Card (Back)');
+    }
+    if (!isPanSatisfied && digioVerifiedDocs['pan'] != true) {
+      identityMissing.add('PAN Card');
+    }
+
+    // 3. Vehicle Details & Documents
+    if (_vehicleType.trim().isEmpty) {
+      vehicleMissing.add('Vehicle Category');
+    }
+    final effectiveReg = _registrationNumber.trim().isNotEmpty
+        ? _registrationNumber.trim()
+        : _rcNumber.trim();
+    if (effectiveReg.length < 6) {
+      vehicleMissing.add('Registration Plate Number');
+    }
+    if (_carModel.trim().length < 2) {
+      vehicleMissing.add('Vehicle Model Name');
+    }
+    if (!RegExp(r'^\d{4}$').hasMatch(_modelYear.trim())) {
+      vehicleMissing.add('Model Year');
+    }
+    if (_color.trim().length < 2) {
+      vehicleMissing.add('Vehicle Color');
+    }
+    if (!isRcFrontSatisfied && digioVerifiedDocs['rc'] != true) {
+      vehicleMissing.add('Vehicle RC (Front)');
+    }
+    if (!isRcBackSatisfied && digioVerifiedDocs['rc'] != true) {
+      vehicleMissing.add('Vehicle RC (Back) / Commercial Permit');
+    }
+    if (!isInsuranceSatisfied && digioVerifiedDocs['insurance'] != true) {
+      vehicleMissing.add('Commercial Insurance Certificate');
+    }
+
+    // 4. Face Verification
+    if (profilePhotoUrl == null || profilePhotoUrl!.trim().isEmpty) {
+      faceMissing.add('Live Face Verification Selfie');
+    }
+
+    final allMissing = <String>[
+      ...basicMissing,
+      ...identityMissing,
+      ...faceMissing,
+      ...vehicleMissing,
+    ];
+
+    OnboardingStepTarget? firstMissing;
+    if (basicMissing.isNotEmpty) {
+      firstMissing = OnboardingStepTarget.basicDetails;
+    } else if (identityMissing.isNotEmpty) {
+      firstMissing = OnboardingStepTarget.identityDocs;
+    } else if (faceMissing.isNotEmpty) {
+      firstMissing = OnboardingStepTarget.faceVerification;
+    } else if (vehicleMissing.isNotEmpty) {
+      firstMissing = OnboardingStepTarget.vehicleDetails;
+    }
+
+    return DriverOnboardingValidationResult(
+      basicDetailsComplete: basicMissing.isEmpty,
+      identityDocsComplete: identityMissing.isEmpty,
+      vehicleComplete: vehicleMissing.isEmpty,
+      faceVerified: faceMissing.isEmpty,
+      basicDetailsMissing: basicMissing,
+      identityDocsMissing: identityMissing,
+      vehicleMissing: vehicleMissing,
+      faceMissing: faceMissing,
+      missingItems: allMissing,
+      firstMissingStep: firstMissing,
+    );
   }
 
   void reset() {

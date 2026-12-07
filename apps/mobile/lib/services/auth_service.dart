@@ -121,12 +121,10 @@ class UserModel {
     final bool hasDriverSubmission = driverProf != null &&
         (dStatus == 'UNDER_REVIEW' ||
          dStatus == 'VERIFIED' ||
-         dStatus == 'REJECTED' ||
-         (driverProf['vehiclePlate'] != null && driverProf['vehiclePlate'].toString().trim().isNotEmpty) ||
-         driverProf['dlFrontUrl'] != null);
+         dStatus == 'REJECTED');
 
     final bool isOb = (data['isOnboarded'] == true || root['isOnboarded'] == true) &&
-        (data['role'] == 'DRIVER' || root['role'] == 'DRIVER'
+        ((roleStr == 'DRIVER' || roleStr == 'FLEET_DRIVER')
             ? (hasDriverSubmission || dStatus == 'UNDER_REVIEW' || dStatus == 'VERIFIED')
             : (hasVendorSubmission || vStatus == 'UNDER_REVIEW' || vStatus == 'VERIFIED')) ||
         hasVendorSubmission ||

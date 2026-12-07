@@ -245,6 +245,11 @@ export class DriverProfileDto {
   currentLocation?: GeoLocationDto;
   dlFrontUrl?: string;
   dlBackUrl?: string;
+  dlNumber?: string;
+  panNumber?: string;
+  rcNumber?: string;
+  modelYear?: string;
+  vehicleColor?: string;
   rcDocUrl?: string;
   rcFrontUrl?: string;
   rcBackUrl?: string;
@@ -353,6 +358,18 @@ export class UpdateDriverProfileDto {
   @IsOptional()
   @IsString()
   vehiclePlate?: string;
+
+  @IsOptional()
+  @IsString()
+  dlNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  panNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  rcNumber?: string;
 
   @IsOptional()
   @IsString()

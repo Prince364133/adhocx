@@ -191,11 +191,29 @@ describe('DriversService Unit Tests', () => {
     db.driver.update.mockResolvedValue({ id: 'drv-1' });
 
     const result = await service.submitKyc('usr-1', {
+      fullName: 'John Driver',
+      phone: '+919876543210',
+      dateOfBirth: '15/05/1992',
+      gender: 'Male',
+      address: 'Sector 18, Gurugram',
+      emergencyContactName: 'Mary Driver',
+      emergencyContactPhone: '+919876543219',
       vehicleType: 'CUSTOM_VAN',
+      vehicleModel: 'Force Traveller',
+      color: 'White',
+      modelYear: '2022',
       idNumber: '123456789012',
       dlNumber: 'DL-12345',
       panNumber: 'ABCDE1234F',
       rcNumber: 'DL01AB1234',
+      profilePhotoUrl: '/uploads/selfie.jpg',
+      dlFrontUrl: '/uploads/dl-front.jpg',
+      aadharFrontUrl: '/uploads/aadhaar-front.jpg',
+      aadharBackUrl: '/uploads/aadhaar-back.jpg',
+      panDocUrl: '/uploads/pan.jpg',
+      rcFrontUrl: '/uploads/rc-front.jpg',
+      rcBackUrl: '/uploads/rc-back.jpg',
+      insuranceDocUrl: '/uploads/insurance.jpg',
     });
 
     expect(result.verificationStatus).toBe(VerificationStatus.UNDER_REVIEW);
@@ -205,6 +223,43 @@ describe('DriversService Unit Tests', () => {
         action: 'DRIVER_KYC_SUBMITTED',
       }),
     );
+  });
+
+  it('should reject incomplete submitKyc when basic details, docs, vehicle or selfie are missing', async () => {
+    db.driver.findUnique.mockResolvedValueOnce({
+      id: 'drv-incomplete',
+      userId: 'usr-incomplete',
+      fullName: 'Partial Driver',
+      phone: '+919876500001',
+      verificationStatus: VerificationStatus.PENDING,
+      dlFrontUrl: '/uploads/dl-only.jpg',
+      kycDocuments: {},
+    });
+    db.user.findUnique.mockResolvedValueOnce({
+      id: 'usr-incomplete',
+      fullName: 'Partial Driver',
+      phone: '+919876500001',
+    });
+
+    await expect(
+      service.submitKyc('usr-incomplete', {
+        vehicleType: 'SEDAN',
+      } as any),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'KYC_INCOMPLETE',
+        missingFields: expect.arrayContaining([
+          'Date of Birth',
+          'Residential Address',
+          'Emergency Contact Name',
+          'Aadhaar Card (Front)',
+          'PAN Card',
+          'Vehicle Registration Plate',
+          'Live Face Verification Selfie',
+        ]),
+      }),
+    });
+    expect(db.driver.update).not.toHaveBeenCalled();
   });
 
   it('should upload document via storage service and log audit', async () => {

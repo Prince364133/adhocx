@@ -16,6 +16,7 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/common/app_primary_button.dart';
+import '../../widgets/common/app_stepper_header.dart';
 
 /// Pure representation of a detected face frame for alignment evaluation & unit testing.
 class FacePoseObservation {
@@ -171,6 +172,8 @@ class _OnboardingFaceVerificationScreenState
   String _guidance = 'Align your face inside the oval to auto-capture';
 
   File? _capturedFile;
+  String? _existingSelfieUrl;
+  String? _uploadedUrlForCapturedFile;
 
   @override
   void initState() {
@@ -184,7 +187,17 @@ class _OnboardingFaceVerificationScreenState
         minFaceSize: 0.22,
       ),
     );
-    _initCameraFlow();
+    String? savedPhoto;
+    try {
+      savedPhoto = context.read<OnboardingProvider>().profilePhotoUrl?.trim();
+    } catch (_) {}
+    if (savedPhoto != null && savedPhoto.isNotEmpty && savedPhoto != 'null') {
+      _existingSelfieUrl = savedPhoto;
+      _isInitializing = false;
+      _guidance = 'Face verification selfie saved. Continue or retake below.';
+    } else {
+      _initCameraFlow();
+    }
   }
 
   @override
@@ -196,6 +209,7 @@ class _OnboardingFaceVerificationScreenState
       unawaited(_disposeCameraController());
     } else if (state == AppLifecycleState.resumed &&
         _capturedFile == null &&
+        (_existingSelfieUrl == null || _existingSelfieUrl!.isEmpty) &&
         _cameraController == null) {
       _initCameraFlow();
     }
@@ -502,6 +516,8 @@ class _OnboardingFaceVerificationScreenState
   Future<void> _retake() async {
     setState(() {
       _capturedFile = null;
+      _existingSelfieUrl = null;
+      _uploadedUrlForCapturedFile = null;
       _steadyFrameCount = 0;
       _isAligned = false;
       _guidance = 'Position your face inside the oval';
@@ -525,9 +541,17 @@ class _OnboardingFaceVerificationScreenState
     final file = _capturedFile;
     if (file == null || _isUploading) return;
 
+    final onboarding = context.read<OnboardingProvider>();
+    if (_uploadedUrlForCapturedFile != null &&
+        onboarding.profilePhotoUrl == _uploadedUrlForCapturedFile) {
+      await _disposeCameraController();
+      if (!mounted) return;
+      context.push(AppRoutes.onboardingVehicleScreen);
+      return;
+    }
+
     setState(() => _isUploading = true);
     try {
-      final onboarding = context.read<OnboardingProvider>();
       final bytes = await file.readAsBytes();
       final fileName = 'driver_face_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final res = await DriverService.instance.uploadProfilePhoto(
@@ -543,6 +567,8 @@ class _OnboardingFaceVerificationScreenState
         throw Exception('Upload succeeded but no URL returned from server');
       }
       onboarding.setDocumentUrl('PROFILE_PHOTO', uploadedUrl);
+      _uploadedUrlForCapturedFile = uploadedUrl;
+      _existingSelfieUrl = uploadedUrl;
 
       // Run passive liveness verification in the background without blocking progression.
       unawaited(
@@ -583,43 +609,40 @@ class _OnboardingFaceVerificationScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // ── 5-Step Progress Header ───────────────────────────────
+              AppStepperHeader(
+                currentStep: 3,
+                totalSteps: 5,
+                onBack: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(AppRoutes.onboardingDocumentsScreen);
+                  }
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+
               // ── Header ───────────────────────────────────────────────
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go(AppRoutes.onboardingDocumentsScreen);
-                      }
-                    },
+                  Text(
+                    'Face Verification',
+                    style: AppTypography.h2(
+                      color: isDark
+                          ? AppColors.textPrimaryDark
+                          : AppColors.textPrimaryLight,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Face Verification',
-                          style: AppTypography.h2(
-                            color: isDark
-                                ? AppColors.textPrimaryDark
-                                : AppColors.textPrimaryLight,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Center your face in the oval for automatic capture',
-                          style: AppTypography.caption(
-                            color: isDark
-                                ? AppColors.textSecondaryDark
-                                : AppColors.textSecondaryLight,
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 2),
+                  Text(
+                    'Step 3 of 5: Center your face in the oval for automatic capture',
+                    style: AppTypography.caption(
+                      color: isDark
+                          ? AppColors.textSecondaryDark
+                          : AppColors.textSecondaryLight,
                     ),
                   ),
                 ],
@@ -634,13 +657,19 @@ class _OnboardingFaceVerificationScreenState
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: (_capturedFile != null || _isAligned
+                  color: (_capturedFile != null ||
+                              (_existingSelfieUrl != null &&
+                                  _existingSelfieUrl!.isNotEmpty) ||
+                              _isAligned
                           ? AppColors.accentGreen
                           : AppColors.primary)
                       .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
-                    color: (_capturedFile != null || _isAligned
+                    color: (_capturedFile != null ||
+                                (_existingSelfieUrl != null &&
+                                    _existingSelfieUrl!.isNotEmpty) ||
+                                _isAligned
                             ? AppColors.accentGreen
                             : AppColors.primary)
                         .withValues(alpha: 0.4),
@@ -649,13 +678,18 @@ class _OnboardingFaceVerificationScreenState
                 child: Row(
                   children: [
                     Icon(
-                      _capturedFile != null
+                      (_capturedFile != null ||
+                              (_existingSelfieUrl != null &&
+                                  _existingSelfieUrl!.isNotEmpty))
                           ? Icons.check_circle_rounded
                           : (_isAligned
                               ? Icons.verified_user_rounded
                               : Icons.face_retouching_natural_rounded),
                       size: 20,
-                      color: _capturedFile != null || _isAligned
+                      color: (_capturedFile != null ||
+                                  (_existingSelfieUrl != null &&
+                                      _existingSelfieUrl!.isNotEmpty) ||
+                                  _isAligned)
                           ? AppColors.accentGreenDark
                           : AppColors.primary,
                     ),
@@ -664,7 +698,10 @@ class _OnboardingFaceVerificationScreenState
                       child: Text(
                         _capturedFile != null
                             ? 'Photo captured cleanly. Confirm below to continue.'
-                            : _guidance,
+                            : (_existingSelfieUrl != null &&
+                                    _existingSelfieUrl!.isNotEmpty)
+                                ? 'Face verification selfie already captured. Continue or retake below.'
+                                : _guidance,
                         style: AppTypography.body(
                           color: isDark
                               ? AppColors.textPrimaryDark
@@ -706,6 +743,23 @@ class _OnboardingFaceVerificationScreenState
                     label: const Text('Retake Face Photo'),
                   ),
                 ),
+              ] else if (_existingSelfieUrl != null &&
+                  _existingSelfieUrl!.isNotEmpty) ...[
+                AppPrimaryButton(
+                  text: 'CONTINUE TO VEHICLE DETAILS',
+                  onPressed: () {
+                    context.push(AppRoutes.onboardingVehicleScreen);
+                  },
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _retake,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Retake Face Photo'),
+                  ),
+                ),
               ] else if (_cameraController != null &&
                   _cameraController!.value.isInitialized) ...[
                 AppPrimaryButton(
@@ -742,6 +796,60 @@ class _OnboardingFaceVerificationScreenState
               ),
               child: const Text(
                 'Check that your full face is well-lit and clearly visible.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (_existingSelfieUrl != null && _existingSelfieUrl!.isNotEmpty) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.network(
+            _existingSelfieUrl!,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.verified_user_rounded,
+                    color: Colors.white70,
+                    size: 64,
+                  ),
+                  SizedBox(height: 12),
+                  Text(
+                    'Verified selfie uploaded',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: AppSpacing.md,
+            left: AppSpacing.md,
+            right: AppSpacing.md,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: const Text(
+                'Face verification photo saved. Continue below or retake your selfie.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white,

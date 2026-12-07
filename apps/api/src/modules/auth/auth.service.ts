@@ -1800,6 +1800,67 @@ export class AuthService implements OnModuleInit {
     return claims;
   }
 
+  /**
+   * Computes onboarding & approval flags authoritatively from verificationStatus.
+   * Draft DRIVER profiles (verificationStatus === "PENDING") must NEVER report isOnboarded=true
+   * merely because partial draft documents (e.g. dlFrontUrl) or vehicle details were saved.
+   */
+  private resolveOnboardingFlags(user: any): {
+    isOnboarded: boolean;
+    isApproved: boolean;
+  } {
+    let isOnboarded = false;
+    let isApproved = false;
+
+    const hasVendorSubmission = Boolean(
+      user?.vendor &&
+      (user.vendor.verificationStatus === "VERIFIED" ||
+        user.vendor.verificationStatus === "UNDER_REVIEW" ||
+        (user.vendor.verificationStatus === "REJECTED" &&
+          Boolean(user.vendor.address?.trim())) ||
+        (Boolean(user.vendor.address?.trim()) &&
+          Boolean(user.vendor.organizationName?.trim()) &&
+          !isPlaceholderName(user.vendor.organizationName))),
+    );
+
+    const hasDriverSubmission = Boolean(
+      user?.driver &&
+      (user.driver.verificationStatus === "VERIFIED" ||
+        user.driver.verificationStatus === "UNDER_REVIEW" ||
+        user.driver.verificationStatus === "REJECTED"),
+    );
+
+    if (user?.role === UserRole.DRIVER) {
+      isApproved = user.driver?.verificationStatus === "VERIFIED";
+      isOnboarded = hasDriverSubmission;
+    } else if (user?.role === UserRole.VENDOR) {
+      isApproved = user.vendor?.verificationStatus === "VERIFIED";
+      isOnboarded = hasVendorSubmission;
+    } else if (
+      user?.role === UserRole.ADMIN ||
+      user?.role === UserRole.OPS ||
+      user?.role === UserRole.CORPORATE_ADMIN ||
+      user?.role === UserRole.CORPORATE_MANAGER ||
+      user?.role === UserRole.EMPLOYEE
+    ) {
+      isApproved = true;
+      isOnboarded = true;
+    }
+
+    if (hasVendorSubmission || hasDriverSubmission) {
+      isOnboarded = true;
+    }
+    if (
+      user?.driver?.verificationStatus === "VERIFIED" ||
+      user?.vendor?.verificationStatus === "VERIFIED"
+    ) {
+      isOnboarded = true;
+      isApproved = true;
+    }
+
+    return { isOnboarded, isApproved };
+  }
+
   private async generateAuthResponse(user: any): Promise<AuthResponseDto> {
     const corporateClaims = await this.buildCorporateClaims(user);
     const tokenPayload = {
@@ -1831,55 +1892,7 @@ export class AuthService implements OnModuleInit {
     });
 
     const hasPassword = Boolean(user.passwordHash);
-    let isOnboarded = false;
-    let isApproved = false;
-
-    const hasVendorSubmission = Boolean(
-      user.vendor &&
-      (user.vendor.verificationStatus === "VERIFIED" ||
-        user.vendor.verificationStatus === "UNDER_REVIEW" ||
-        (user.vendor.verificationStatus === "REJECTED" &&
-          Boolean(user.vendor.address?.trim())) ||
-        (Boolean(user.vendor.address?.trim()) &&
-          Boolean(user.vendor.organizationName?.trim()) &&
-          !isPlaceholderName(user.vendor.organizationName))),
-    );
-
-    const hasDriverSubmission = Boolean(
-      user.driver &&
-      (user.driver.verificationStatus === "VERIFIED" ||
-        user.driver.verificationStatus === "UNDER_REVIEW" ||
-        user.driver.verificationStatus === "REJECTED" ||
-        user.driver.dlFrontUrl ||
-        (user.driver.vehiclePlate && user.driver.vehicleType)),
-    );
-
-    if (user.role === UserRole.DRIVER) {
-      isApproved = user.driver?.verificationStatus === "VERIFIED";
-      isOnboarded = hasDriverSubmission;
-    } else if (user.role === UserRole.VENDOR) {
-      isApproved = user.vendor?.verificationStatus === "VERIFIED";
-      isOnboarded = hasVendorSubmission;
-    } else if (
-      user.role === UserRole.ADMIN ||
-      user.role === UserRole.OPS ||
-      user.role === UserRole.CORPORATE_ADMIN ||
-      user.role === UserRole.CORPORATE_MANAGER ||
-      user.role === UserRole.EMPLOYEE
-    ) {
-      isApproved = true;
-      isOnboarded = true;
-    }
-
-    if (hasVendorSubmission || hasDriverSubmission) {
-      isOnboarded = true;
-    }
-    if (
-      user.driver?.verificationStatus === "VERIFIED" ||
-      user.vendor?.verificationStatus === "VERIFIED"
-    ) {
-      isApproved = true;
-    }
+    const { isOnboarded, isApproved } = this.resolveOnboardingFlags(user);
 
     const driverFleetId = (user.driver as any)?.fleetId || undefined;
     if (user.driver && driverFleetId && (this.db as any).fleetNotification?.create) {
@@ -2239,53 +2252,7 @@ export class AuthService implements OnModuleInit {
         () => undefined,
       );
 
-      const hasVendorSubmission = Boolean(
-        user.vendor &&
-        (user.vendor.verificationStatus === "VERIFIED" ||
-          user.vendor.verificationStatus === "UNDER_REVIEW" ||
-          (user.vendor.verificationStatus === "REJECTED" &&
-            Boolean(user.vendor.address?.trim())) ||
-          (Boolean(user.vendor.address?.trim()) &&
-            Boolean(user.vendor.organizationName?.trim()) &&
-            !isPlaceholderName(user.vendor.organizationName))),
-      );
-
-      const hasDriverSubmission = Boolean(
-        user.driver &&
-        (user.driver.verificationStatus === "VERIFIED" ||
-          user.driver.verificationStatus === "UNDER_REVIEW" ||
-          user.driver.verificationStatus === "REJECTED" ||
-          user.driver.dlFrontUrl ||
-          (user.driver.vehiclePlate && user.driver.vehicleType)),
-      );
-
-      if (user.role === UserRole.DRIVER) {
-        isApproved = user.driver?.verificationStatus === "VERIFIED";
-        isOnboarded = hasDriverSubmission;
-      } else if (user.role === UserRole.VENDOR) {
-        isApproved = user.vendor?.verificationStatus === "VERIFIED";
-        isOnboarded = hasVendorSubmission;
-      } else if (
-        user.role === UserRole.ADMIN ||
-        user.role === UserRole.OPS ||
-        user.role === UserRole.CORPORATE_ADMIN ||
-        user.role === UserRole.CORPORATE_MANAGER ||
-        user.role === UserRole.EMPLOYEE
-      ) {
-        isApproved = true;
-        isOnboarded = true;
-      }
-
-      if (hasVendorSubmission || hasDriverSubmission) {
-        isOnboarded = true;
-      }
-      if (
-        user.driver?.verificationStatus === "VERIFIED" ||
-        user.vendor?.verificationStatus === "VERIFIED"
-      ) {
-        isOnboarded = true;
-        isApproved = true;
-      }
+      ({ isOnboarded, isApproved } = this.resolveOnboardingFlags(user));
     }
 
     const profilePhoto = (user?.driver?.kycDocuments as any)?.profilePhotoUrl || (user?.vendor?.kycDocuments as any)?.logoUrl || undefined;
@@ -2382,53 +2349,9 @@ export class AuthService implements OnModuleInit {
     }
 
     const hasPassword = Boolean(user.passwordHash);
-    let isOnboarded = false;
-
-    const hasVendorSubmission = Boolean(
-      user.vendor &&
-      (user.vendor.verificationStatus === "VERIFIED" ||
-        user.vendor.verificationStatus === "UNDER_REVIEW" ||
-        (user.vendor.verificationStatus === "REJECTED" &&
-          Boolean(user.vendor.address?.trim())) ||
-        (Boolean(user.vendor.address?.trim()) &&
-          Boolean(user.vendor.organizationName?.trim()) &&
-          !isPlaceholderName(user.vendor.organizationName))),
-    );
-
-    const hasDriverSubmission = Boolean(
-      user.driver &&
-      (user.driver.verificationStatus === "VERIFIED" ||
-        user.driver.verificationStatus === "UNDER_REVIEW" ||
-        user.driver.verificationStatus === "REJECTED" ||
-        user.driver.dlFrontUrl ||
-        (user.driver.vehiclePlate && user.driver.vehicleType)),
-    );
-
-    if (user.role === UserRole.DRIVER) {
-      isOnboarded = hasDriverSubmission;
-    } else if (user.role === UserRole.VENDOR) {
-      isOnboarded = hasVendorSubmission;
-    } else if (
-      user.role === UserRole.ADMIN ||
-      user.role === UserRole.OPS ||
-      user.role === UserRole.CORPORATE_ADMIN ||
-      user.role === UserRole.CORPORATE_MANAGER ||
-      user.role === UserRole.EMPLOYEE
-    ) {
-      isOnboarded = true;
-    }
+    const { isOnboarded } = this.resolveOnboardingFlags(user);
 
     const corporateClaims = await this.buildCorporateClaims(user);
-
-    if (hasVendorSubmission || hasDriverSubmission) {
-      isOnboarded = true;
-    }
-    if (
-      user.driver?.verificationStatus === "VERIFIED" ||
-      user.vendor?.verificationStatus === "VERIFIED"
-    ) {
-      isOnboarded = true;
-    }
 
     const effectivePhone =
       user.phone || user.driver?.phone || user.vendor?.phone || undefined;

@@ -699,15 +699,15 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // ── 3-Step Progress Header ───────────────────────────
+                        // ── 5-Step Progress Header ───────────────────────────
                         AppStepperHeader(
                           currentStep: 2,
-                          totalSteps: 3,
+                          totalSteps: 5,
                           onBack: () {
                             if (context.canPop()) {
                               context.pop();
                             } else {
-                              context.go(AppRoutes.waitlistGateScreen);
+                              context.go(AppRoutes.onboardingPersonalScreen);
                             }
                           },
                         ),
@@ -723,7 +723,7 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          'Step 2 of 3: Verify or upload your government documents ($uploadedCount/4 ready)',
+                          'Step 2 of 5: Verify or upload your government documents ($uploadedCount/4 ready)',
                           style: AppTypography.body(
                             color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                           ),

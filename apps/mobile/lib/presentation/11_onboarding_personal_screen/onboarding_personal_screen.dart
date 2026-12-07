@@ -269,6 +269,47 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
     _cityController = TextEditingController(text: onboarding.city);
     _stateController = TextEditingController(text: onboarding.stateName);
     _pincodeController = TextEditingController(text: onboarding.pincode);
+
+    if (onboarding.isDriver) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _hydrateDriverDraft();
+      });
+    }
+  }
+
+  Future<void> _hydrateDriverDraft() async {
+    try {
+      final profile = await DriverService.instance.getProfile();
+      if (!mounted || profile is! Map) return;
+      final map = Map<String, dynamic>.from(profile);
+      final onboarding = context.read<OnboardingProvider>();
+      onboarding.hydrateFromDriverProfile(map);
+
+      setState(() {
+        if (_nameController.text.trim().isEmpty && !isPlaceholderName(onboarding.fullName)) {
+          _nameController.text = onboarding.fullName.trim();
+        }
+        if (_phoneController.text.trim().isEmpty && onboarding.phoneNumber.isNotEmpty) {
+          _phoneController.text = clean10Digits(onboarding.phoneNumber);
+        }
+        if (_emailController.text.trim().isEmpty && onboarding.email.isNotEmpty) {
+          _emailController.text = onboarding.email;
+        }
+        if (_addressController.text.trim().isEmpty && onboarding.address.isNotEmpty) {
+          _addressController.text = onboarding.address;
+        }
+        if (_emergencyNameController.text.trim().isEmpty && onboarding.emergencyContactName.isNotEmpty) {
+          _emergencyNameController.text = onboarding.emergencyContactName;
+        }
+        if (_emergencyPhoneController.text.trim().isEmpty && onboarding.emergencyContactPhone.isNotEmpty) {
+          _emergencyPhoneController.text = clean10Digits(onboarding.emergencyContactPhone);
+        }
+        _selectedDate ??= onboarding.dateOfBirth;
+        if (onboarding.gender.isNotEmpty) {
+          _selectedGender = onboarding.gender;
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -509,6 +550,13 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
         return;
       }
 
+      if (enteredEmergencyName.length < 2 || clean10Digits(enteredEmergencyPhone).length != 10) {
+        const msg = 'Please enter a valid emergency contact name and 10-digit phone number.';
+        setState(() => _inlineErrorMessage = msg);
+        AppToast.showError(msg, context: context);
+        return;
+      }
+
       final authUser = AuthService.instance.currentUser;
       final currentAuthPhone = formatIndiaPhone(authUser?.phone ?? onboarding.phoneNumber);
       final isSameAsCurrentPhone = enteredPhone.isNotEmpty &&
@@ -630,12 +678,12 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                     if (isDriver)
                       AppStepperHeader(
                         currentStep: 1,
-                        totalSteps: 3,
+                        totalSteps: 5,
                         onBack: () {
                           if (context.canPop()) {
                             context.pop();
                           } else {
-                            context.go(AppRoutes.signInScreen);
+                            context.go(AppRoutes.chooseRoleScreen);
                           }
                         },
                       )
@@ -1185,25 +1233,29 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                             const SizedBox(height: AppSpacing.sm),
                             AppTextField(
                               controller: _emergencyNameController,
-                              label: 'Contact Name & Relation',
+                              label: 'Contact Name & Relation *',
                               hintText: 'e.g. Priya Sharma (Wife)',
                               prefixIcon:
                                   const Icon(Icons.person_outline, size: 18),
+                              validator: (val) {
+                                if (val == null || val.trim().length < 2) {
+                                  return 'Please enter emergency contact name';
+                                }
+                                return null;
+                              },
                             ),
                             const SizedBox(height: AppSpacing.md),
                             AppTextField(
                               controller: _emergencyPhoneController,
-                              label: 'Emergency Phone Number',
+                              label: 'Emergency Phone Number *',
                               hintText: '98765 43210',
                               prefixIcon:
                                   const Icon(Icons.phone_outlined, size: 18),
                               keyboardType: TextInputType.phone,
                               validator: (val) {
-                                if (val != null && val.trim().isNotEmpty) {
-                                  final d = val.replaceAll(RegExp(r'\D'), '');
-                                  if (d.length != 10) {
-                                    return 'Enter valid 10-digit emergency number';
-                                  }
+                                final d = (val ?? '').replaceAll(RegExp(r'\D'), '');
+                                if (d.length != 10) {
+                                  return 'Enter valid 10-digit emergency number';
                                 }
                                 return null;
                               },

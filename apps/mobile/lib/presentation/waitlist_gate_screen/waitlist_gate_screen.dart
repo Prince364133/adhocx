@@ -112,6 +112,12 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
 
       context.read<AuthProvider>().setUser(user);
 
+      if (!user.isOnboarded && !user.isUnderReview && !user.isVerified && !user.isRejected) {
+        _statusPoller?.cancel();
+        context.go(AppRoutes.onboardingPersonalScreen);
+        return;
+      }
+
       bool isDriverApproved = false;
       if (user.isDriver) {
         try {

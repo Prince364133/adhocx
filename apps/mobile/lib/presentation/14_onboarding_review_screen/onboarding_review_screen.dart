@@ -16,7 +16,7 @@ import '../../widgets/common/app_card.dart';
 import '../../widgets/common/app_primary_button.dart';
 import '../../widgets/common/app_stepper_header.dart';
 
-/// Screen 14: Step 4 of 4: Review & Confirm matching exact design mockup.
+/// Screen 14: Step 5 of 5: Strict 4-Pillar Review Checklist & Submit for Verification.
 class OnboardingReviewScreen extends StatefulWidget {
   const OnboardingReviewScreen({super.key});
 
@@ -29,59 +29,86 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
   bool _isSubmitting = false;
   String? _inlineErrorMessage;
 
-  Future<void> _handleSubmit() async {
-    if (!_isConfirmed) {
-      const msg = 'Please confirm that the information provided is genuine.';
-      setState(() => _inlineErrorMessage = msg);
-      AppToast.showWarning(msg, context: context);
-      return;
-    }
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _hydrateDraftState();
+      }
+    });
+  }
 
+  Future<void> _hydrateDraftState() async {
+    try {
+      final onboarding = context.read<OnboardingProvider>();
+      final driverService = context.read<DriverService>();
+      onboarding.syncFromDigioLatest(
+        DigioService.instance.latestByTypeNotifier.value,
+      );
+      try {
+        final profile = await driverService.getProfile();
+        if (!mounted) return;
+        if (profile is Map) {
+          onboarding.hydrateFromDriverProfile(Map<String, dynamic>.from(profile));
+        }
+      } catch (_) {}
+      try {
+        final latest = await DigioService.instance.getMyVerifications();
+        if (!mounted) return;
+        onboarding.syncFromDigioLatest(latest);
+      } catch (_) {}
+    } catch (_) {}
+  }
+
+  String _routeForStep(OnboardingStepTarget target) {
+    switch (target) {
+      case OnboardingStepTarget.basicDetails:
+        return AppRoutes.onboardingPersonalScreen;
+      case OnboardingStepTarget.identityDocs:
+        return AppRoutes.onboardingDocumentsScreen;
+      case OnboardingStepTarget.faceVerification:
+        return AppRoutes.onboardingFaceVerificationScreen;
+      case OnboardingStepTarget.vehicleDetails:
+        return AppRoutes.onboardingVehicleScreen;
+    }
+  }
+
+  void _navigateToStep(OnboardingStepTarget target) {
+    final route = _routeForStep(target);
+    if (GoRouter.maybeOf(context) != null) {
+      context.go(route);
+    }
+  }
+
+  Future<void> _handleSubmit() async {
     final onboarding = context.read<OnboardingProvider>();
     final driverService = context.read<DriverService>();
+    final authService = context.read<AuthService>();
     final vDocs = DigioService.verifiedDocsFromMap(
       DigioService.instance.latestByTypeNotifier.value,
     );
 
-    // Validate all required documents are uploaded or verified via DigiLocker/Govt KYC
-    final missingDocs = <String>[];
-    if (onboarding.profilePhotoUrl == null || onboarding.profilePhotoUrl!.isEmpty) {
-      missingDocs.add('Driver Profile Photo');
-    }
-    if (!onboarding.isDlSatisfied && vDocs['dl'] != true) {
-      missingDocs.add('Driving License');
-    }
-    if (!onboarding.isRcFrontSatisfied && vDocs['rc'] != true) {
-      missingDocs.add('RC Front');
-    }
-    if (!onboarding.isRcBackSatisfied && vDocs['rc'] != true) {
-      missingDocs.add('Commercial Vehicle Permit');
-    }
-    if (!onboarding.isInsuranceSatisfied && vDocs['insurance'] != true) {
-      missingDocs.add('Insurance');
-    }
-    if (!onboarding.isAadhaarFrontSatisfied && vDocs['aadhaar'] != true) {
-      missingDocs.add('Aadhaar Front');
-    }
-    if (!onboarding.isAadhaarBackSatisfied && vDocs['aadhaar'] != true) {
-      missingDocs.add('Aadhaar Back');
-    }
-    if (!onboarding.isPanSatisfied && vDocs['pan'] != true) {
-      missingDocs.add('PAN Card');
-    }
-
-    if (missingDocs.isNotEmpty) {
-      final msg = 'Please upload missing documents: ${missingDocs.join(", ")}';
+    // Strictly validate all 4 mandatory pillars before permitting KYC submission.
+    final validation = onboarding.validateAllForSubmission(
+      digioVerifiedDocs: vDocs,
+    );
+    if (!validation.isAllComplete) {
+      final msg =
+          'Complete all required sections before submitting: ${validation.missingItems.join(", ")}';
       setState(() => _inlineErrorMessage = msg);
       AppToast.showError(msg, context: context);
+      final target = validation.firstMissingStep;
+      if (target != null) {
+        _navigateToStep(target);
+      }
       return;
     }
 
-    // Validate vehicle details
-    if (onboarding.carModel.isEmpty || onboarding.registrationNumber.isEmpty) {
-      const msg = 'Please provide vehicle model and registration number.';
+    if (!_isConfirmed) {
+      const msg = 'Please confirm that the information provided is genuine.';
       setState(() => _inlineErrorMessage = msg);
-      AppToast.showError(msg, context: context);
+      AppToast.showWarning(msg, context: context);
       return;
     }
 
@@ -161,6 +188,7 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
           'model': onboarding.carModel,
           'color': onboarding.color,
           'registrationNumber': onboarding.registrationNumber,
+          if (onboarding.modelYear.isNotEmpty) 'year': onboarding.modelYear,
         },
       );
 
@@ -182,7 +210,10 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
       } catch (_) {}
 
       // Refresh live authenticated session
-      final updatedUser = await AuthService.instance.fetchCurrentUser(forceRefresh: true);
+      UserModel? updatedUser;
+      try {
+        updatedUser = await authService.fetchCurrentUser(forceRefresh: true);
+      } catch (_) {}
       if (updatedUser != null && mounted) {
         context.read<AuthProvider>().setUser(updatedUser);
       }
@@ -204,6 +235,81 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  Widget _buildChecklistRow({
+    required String stepLabel,
+    required String subtitle,
+    required bool isComplete,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    final accent = isComplete
+        ? (isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark)
+        : AppColors.error;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(color: accent.withValues(alpha: 0.32)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isComplete ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+              size: 20,
+              color: accent,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    stepLabel,
+                    style: AppTypography.body(
+                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTypography.caption(
+                      color: isComplete
+                          ? (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight)
+                          : (isDark ? AppColors.errorContainer : AppColors.error),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              isComplete ? 'Edit' : 'Complete',
+              style: AppTypography.caption(
+                color: isComplete
+                    ? (isDark ? AppColors.primaryLight : AppColors.primary)
+                    : AppColors.error,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: isComplete
+                  ? (isDark ? AppColors.primaryLight : AppColors.primary)
+                  : AppColors.error,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildDocThumbnail(String label, IconData icon, bool isUploaded, bool isDark) {
@@ -267,10 +373,10 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── 4-Step Progress Header ───────────────────────────────
+                  // ── 5-Step Progress Header ───────────────────────────────
                   AppStepperHeader(
-                    currentStep: 4,
-                    totalSteps: 4,
+                    currentStep: 5,
+                    totalSteps: 5,
                     onBack: () {
                       if (context.canPop()) {
                         context.pop();
@@ -291,7 +397,7 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Please verify your details',
+                    'Step 5 of 5: Complete all 4 checklist sections to submit for verification',
                     style: AppTypography.body(
                       color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                     ),
@@ -328,6 +434,110 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                     const SizedBox(height: AppSpacing.md),
                   ],
 
+                  // ── Section 0: 4-Pillar Verification Checklist ───────────
+                  ValueListenableBuilder<Map<String, dynamic>>(
+                    valueListenable: DigioService.instance.latestByTypeNotifier,
+                    builder: (context, latest, _) {
+                      final vDocs = DigioService.verifiedDocsFromMap(latest);
+                      final validation = onboarding.validateAllForSubmission(
+                        digioVerifiedDocs: vDocs,
+                      );
+                      final completedCount =
+                          (validation.basicDetailsComplete ? 1 : 0) +
+                              (validation.identityDocsComplete ? 1 : 0) +
+                              (validation.faceVerified ? 1 : 0) +
+                              (validation.vehicleComplete ? 1 : 0);
+
+                      return AppCard(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                        borderColor: validation.isAllComplete
+                            ? (isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark)
+                            : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Verification Checklist',
+                                    style: AppTypography.caption(
+                                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: (validation.isAllComplete
+                                            ? AppColors.accentGreenDark
+                                            : AppColors.primary)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(AppRadius.full),
+                                  ),
+                                  child: Text(
+                                    '$completedCount / 4 Complete',
+                                    style: AppTypography.caption(
+                                      color: validation.isAllComplete
+                                          ? (isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark)
+                                          : (isDark ? AppColors.primaryLight : AppColors.primary),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            _buildChecklistRow(
+                              stepLabel: '1. Basic Details',
+                              subtitle: validation.basicDetailsComplete
+                                  ? 'Full name, phone, DOB, address & emergency contact filled'
+                                  : 'Missing: ${validation.basicDetailsMissing.join(", ")}',
+                              isComplete: validation.basicDetailsComplete,
+                              isDark: isDark,
+                              onTap: () => _navigateToStep(OnboardingStepTarget.basicDetails),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            _buildChecklistRow(
+                              stepLabel: '2. Identity Documents',
+                              subtitle: validation.identityDocsComplete
+                                  ? 'Driving License, Aadhaar (Front & Back) & PAN ready'
+                                  : 'Missing: ${validation.identityDocsMissing.join(", ")}',
+                              isComplete: validation.identityDocsComplete,
+                              isDark: isDark,
+                              onTap: () => _navigateToStep(OnboardingStepTarget.identityDocs),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            _buildChecklistRow(
+                              stepLabel: '3. Face Verification',
+                              subtitle: validation.faceVerified
+                                  ? 'Live face verification selfie captured'
+                                  : 'Missing: ${validation.faceMissing.join(", ")}',
+                              isComplete: validation.faceVerified,
+                              isDark: isDark,
+                              onTap: () => _navigateToStep(OnboardingStepTarget.faceVerification),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            _buildChecklistRow(
+                              stepLabel: '4. Vehicle Details & Documents',
+                              subtitle: validation.vehicleComplete
+                                  ? 'Vehicle details, RC (Front & Back) & Insurance ready'
+                                  : 'Missing: ${validation.vehicleMissing.join(", ")}',
+                              isComplete: validation.vehicleComplete,
+                              isDark: isDark,
+                              onTap: () => _navigateToStep(OnboardingStepTarget.vehicleDetails),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+
                   // ── Section 1: Personal Details Card ─────────────────────
                   AppCard(
                     padding: const EdgeInsets.all(AppSpacing.lg),
@@ -353,6 +563,16 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                        if (onboarding.isJoiningFleet && onboarding.fleetCode.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Fleet Code: ${onboarding.fleetCode}',
+                            style: AppTypography.caption(
+                              color: isDark ? AppColors.primaryLight : AppColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         if (onboarding.companyName.isNotEmpty) ...[
                           const SizedBox(height: 2),
                           Text(
@@ -403,7 +623,7 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          '${onboarding.carModel.isNotEmpty ? onboarding.carModel : '—'} • ${onboarding.vehicleType} • ${onboarding.color.isNotEmpty ? onboarding.color : '—'}',
+                          '${onboarding.carModel.isNotEmpty ? onboarding.carModel : '—'} • ${onboarding.vehicleType.isNotEmpty ? onboarding.vehicleType : '—'} • ${onboarding.color.isNotEmpty ? onboarding.color : '—'}${onboarding.modelYear.isNotEmpty ? ' • ${onboarding.modelYear}' : ''}',
                           style: AppTypography.body(
                             color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
                             fontWeight: FontWeight.w600,
@@ -466,13 +686,16 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'KYC Documents',
-                                  style: AppTypography.caption(
-                                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                    fontWeight: FontWeight.w600,
+                                Expanded(
+                                  child: Text(
+                                    'KYC Documents',
+                                    style: AppTypography.caption(
+                                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   '$readyCount/${hasVeh ? 8 : 7} Ready',
                                   style: AppTypography.caption(
@@ -561,9 +784,9 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
 
                   // ── Submit Action ────────────────────────────────────────
                   AppPrimaryButton(
-                    text: 'Submit',
+                    text: 'SUBMIT FOR VERIFICATION',
                     isLoading: _isSubmitting,
-                    onPressed: _handleSubmit,
+                    onPressed: _isSubmitting ? null : _handleSubmit,
                   ),
                 ],
               ),

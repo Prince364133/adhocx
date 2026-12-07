@@ -417,6 +417,11 @@ export class DriversService {
         } : undefined,
         dlFrontUrl: driver.dlFrontUrl || undefined,
         dlBackUrl: driver.dlBackUrl || undefined,
+        dlNumber: kyc.dlNumber || undefined,
+        panNumber: kyc.panNumber || undefined,
+        rcNumber: kyc.rcNumber || driver.vehiclePlate || undefined,
+        modelYear: kyc.modelYear || undefined,
+        vehicleColor: kyc.vehicleColor || undefined,
         rcDocUrl: driver.rcDocUrl || rcFrontUrl,
         rcFrontUrl,
         rcBackUrl,
@@ -554,6 +559,12 @@ export class DriversService {
     }
 
     const currentKyc = (driver.kycDocuments as Record<string, any>) || {};
+    const draftColor = (dto.vehicleColor ?? dto.color)?.trim();
+    const draftYear = (dto.modelYear ?? dto.vehicleYear)?.trim();
+    const draftDlNumber = dto.dlNumber?.trim().toUpperCase();
+    const draftPanNumber = dto.panNumber?.trim().toUpperCase();
+    const draftRcNumber = (dto.rcNumber?.trim() || rawPlate)?.toUpperCase();
+
     const updatedKyc = {
       ...currentKyc,
       ...(dto.dateOfBirth !== undefined ? { dateOfBirth: dto.dateOfBirth } : {}),
@@ -564,6 +575,14 @@ export class DriversService {
       ...(dto.profilePhotoUrl !== undefined ? { profilePhotoUrl: dto.profilePhotoUrl } : {}),
       ...(dto.rcFrontUrl !== undefined ? { rcFrontUrl: dto.rcFrontUrl } : {}),
       ...(dto.rcBackUrl !== undefined ? { rcBackUrl: dto.rcBackUrl } : {}),
+      ...(draftColor ? { vehicleColor: draftColor } : {}),
+      ...(draftYear ? { modelYear: draftYear } : {}),
+      ...(draftDlNumber ? { dlNumber: draftDlNumber } : {}),
+      ...(draftPanNumber ? { panNumber: draftPanNumber } : {}),
+      ...(draftRcNumber ? { rcNumber: draftRcNumber } : {}),
+      ...(dto.insurancePolicyNumber ? { insurancePolicyNumber: dto.insurancePolicyNumber.trim().toUpperCase() } : {}),
+      ...(dto.insuranceCompany ? { insuranceCompany: dto.insuranceCompany.trim() } : {}),
+      ...(dto.insuranceExpiry ? { insuranceExpiry: dto.insuranceExpiry.trim() } : {}),
       ...(dto.bankAccountName !== undefined ? { bankAccountName: dto.bankAccountName.trim() } : {}),
       ...(dto.bankAccountNumber !== undefined ? { bankAccountNumber: dto.bankAccountNumber.trim() } : {}),
       ...(dto.bankIfsc !== undefined ? { bankIfsc: dto.bankIfsc.trim().toUpperCase() } : {}),
@@ -716,17 +735,143 @@ export class DriversService {
     return this.getProfile(updated.userId);
   }
 
+  /**
+   * Ensures all four onboarding pillars (Basic Details, Identity Documents,
+   * Vehicle Details & Documents, and Face Verification Selfie) are complete
+   * before transitioning a driver from PENDING/REJECTED into UNDER_REVIEW.
+   */
+  private validateKycCompleteness(params: {
+    fullName?: string;
+    phone?: string;
+    dateOfBirth?: string;
+    gender?: string;
+    address?: string;
+    emergencyContactName?: string;
+    emergencyContactPhone?: string;
+    dlFrontUrl?: string;
+    aadharFrontUrl?: string;
+    aadharBackUrl?: string;
+    panDocUrl?: string;
+    vehicleType?: string;
+    plate?: string;
+    vehicleModel?: string;
+    modelYear?: string;
+    vehicleColor?: string;
+    rcFrontUrl?: string;
+    rcBackUrl?: string;
+    insuranceDocUrl?: string;
+    profilePhotoUrl?: string;
+    digilockerVerifiedDocs?: Record<string, any>;
+  }): void {
+    const dlkr = params.digilockerVerifiedDocs || {};
+    const missing: string[] = [];
+
+    // 1. Basic Details
+    if (!params.fullName || params.fullName.trim().length < 3 || !sanitizeRealName(params.fullName)) {
+      missing.push('Full Legal Name');
+    }
+    const phoneDigits = (params.phone || '').replace(/\D/g, '');
+    if (phoneDigits.length < 10) {
+      missing.push('Mobile Phone Number');
+    }
+    if (!params.dateOfBirth || !params.dateOfBirth.trim()) {
+      missing.push('Date of Birth');
+    }
+    if (!params.gender || !params.gender.trim()) {
+      missing.push('Gender');
+    }
+    if (!params.address || params.address.trim().length < 3) {
+      missing.push('Residential Address');
+    }
+    if (!params.emergencyContactName || params.emergencyContactName.trim().length < 2) {
+      missing.push('Emergency Contact Name');
+    }
+    const emergencyDigits = (params.emergencyContactPhone || '').replace(/\D/g, '');
+    if (emergencyDigits.length < 10) {
+      missing.push('Emergency Contact Phone');
+    }
+
+    // 2. Identity Documents (or DigiLocker verified equivalent)
+    if (!params.dlFrontUrl && dlkr.dl !== true) {
+      missing.push('Driving License');
+    }
+    if (!params.aadharFrontUrl && dlkr.aadhaar !== true) {
+      missing.push('Aadhaar Card (Front)');
+    }
+    if (!params.aadharBackUrl && dlkr.aadhaar !== true) {
+      missing.push('Aadhaar Card (Back)');
+    }
+    if (!params.panDocUrl && dlkr.pan !== true) {
+      missing.push('PAN Card');
+    }
+
+    // 3. Vehicle Details & Documents
+    if (!params.vehicleType || !params.vehicleType.trim()) {
+      missing.push('Vehicle Category');
+    }
+    if (!params.plate || params.plate.trim().length < 6) {
+      missing.push('Vehicle Registration Plate');
+    }
+    if (!params.vehicleModel || params.vehicleModel.trim().length < 2 || params.vehicleModel === 'Commercial Fleet') {
+      missing.push('Vehicle Model Name');
+    }
+    if (!params.modelYear || !/^\d{4}$/.test(params.modelYear.trim())) {
+      missing.push('Vehicle Model Year');
+    }
+    if (!params.vehicleColor || params.vehicleColor.trim().length < 2) {
+      missing.push('Vehicle Color');
+    }
+    if (!params.rcFrontUrl && dlkr.rc !== true) {
+      missing.push('Vehicle RC (Front)');
+    }
+    if (!params.rcBackUrl && dlkr.rc !== true) {
+      missing.push('Vehicle RC (Back) / Commercial Permit');
+    }
+    if (!params.insuranceDocUrl && dlkr.insurance !== true) {
+      missing.push('Commercial Vehicle Insurance');
+    }
+
+    // 4. Face Verification
+    if (!params.profilePhotoUrl || !params.profilePhotoUrl.trim()) {
+      missing.push('Live Face Verification Selfie');
+    }
+
+    if (missing.length > 0) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: 'KYC_INCOMPLETE',
+        message: `Please complete all required onboarding sections before submitting for verification. Missing: ${missing.join(', ')}.`,
+        missingFields: missing,
+      });
+    }
+  }
+
   async submitKyc(userId: string, dto: KycSubmissionDto): Promise<DriverProfileDto> {
-    const profilePhotoUrl = dto.profilePhotoUrl || undefined;
-    const dlFrontUrl = dto.dlFrontUrl || undefined;
-    const rcFrontUrl = dto.rcFrontUrl || dto.rcDocUrl || undefined;
-    const rcBackUrl = dto.rcBackUrl || undefined;
-    const rcDocUrl = rcFrontUrl || dto.rcDocUrl || undefined;
-    const insuranceDocUrl = dto.insuranceDocUrl || undefined;
-    const vehiclePhotoUrl = dto.vehiclePhotoUrl || undefined;
-    const aadharFrontUrl = dto.aadharFrontUrl || undefined;
-    const aadharBackUrl = dto.aadharBackUrl || undefined;
-    const panDocUrl = dto.panDocUrl || undefined;
+    const existingDriver = await this.db.driver.findUnique({ where: { userId } });
+    const userForKyc = await this.db.user.findUnique({ where: { id: userId } });
+    const existingKyc = (existingDriver?.kycDocuments as Record<string, any>) || {};
+    const dlkrDocs: Record<string, any> = {
+      ...((existingKyc.digioVerifications as Record<string, any>)?.DIGILOCKER?.summary?.verifiedDocs || {}),
+      ...(existingKyc.digilockerVerifiedDocs || {}),
+    };
+
+    const profilePhotoUrl = dto.profilePhotoUrl || existingKyc.profilePhotoUrl || undefined;
+    const dlFrontUrl = dto.dlFrontUrl || existingDriver?.dlFrontUrl || existingKyc.dlFrontUrl || undefined;
+    const rcFrontUrl =
+      dto.rcFrontUrl || dto.rcDocUrl || existingKyc.rcFrontUrl || existingDriver?.rcDocUrl || existingKyc.rcDocUrl || undefined;
+    const rcBackUrl = dto.rcBackUrl || existingKyc.rcBackUrl || undefined;
+    const rcDocUrl = rcFrontUrl || dto.rcDocUrl || existingDriver?.rcDocUrl || undefined;
+    const insuranceDocUrl =
+      dto.insuranceDocUrl || existingDriver?.insuranceDocUrl || existingKyc.insuranceDocUrl || undefined;
+    const vehiclePhotoUrl =
+      dto.vehiclePhotoUrl || existingDriver?.vehiclePhotoUrl || existingKyc.vehiclePhotoUrl || undefined;
+    const aadharFrontUrl =
+      dto.aadharFrontUrl || existingDriver?.aadharFrontUrl || existingKyc.aadharFrontUrl || undefined;
+    const aadharBackUrl =
+      dto.aadharBackUrl || existingDriver?.aadharBackUrl || existingKyc.aadharBackUrl || undefined;
+    const panDocUrl =
+      dto.panDocUrl || existingDriver?.panDocUrl || existingKyc.panDocUrl || undefined;
 
     const docsList = [
       ...(profilePhotoUrl ? [{ id: 'doc_profile', documentType: 'PROFILE_PHOTO', title: 'Driver Profile Photo', fileUrl: profilePhotoUrl, verified: false, uploadedAt: new Date().toISOString() }] : []),
@@ -740,7 +885,10 @@ export class DriversService {
       ...(panDocUrl ? [{ id: 'doc_pan', documentType: 'PAN_CARD', title: 'PAN Card', fileUrl: panDocUrl, verified: false, uploadedAt: new Date().toISOString() }] : []),
     ];
 
-    const plate = (dto.rcNumber || dto.vehicle?.registrationNumber || dto.vehiclePlate)?.trim().toUpperCase() || undefined;
+    const plate =
+      (dto.rcNumber || dto.vehicle?.registrationNumber || dto.vehiclePlate || existingDriver?.vehiclePlate)
+        ?.trim()
+        .toUpperCase() || undefined;
     const rawLicense = dto.licenseNumber?.trim().toUpperCase();
     const isSyntheticLicense =
       !rawLicense ||
@@ -748,25 +896,24 @@ export class DriversService {
       (plate && rawLicense === `DL-${plate}`);
     const cleanDlNumber =
       dto.dlNumber?.trim().toUpperCase() ||
-      (!isSyntheticLicense ? rawLicense : undefined);
-    const cleanPanNumber = dto.panNumber?.trim().toUpperCase() || undefined;
+      (!isSyntheticLicense ? rawLicense : undefined) ||
+      existingKyc.dlNumber;
+    const cleanPanNumber = dto.panNumber?.trim().toUpperCase() || existingKyc.panNumber || undefined;
     const cleanRcNumber = dto.rcNumber?.trim().toUpperCase() || plate;
-    const rawVehicleType = dto.vehicle?.type || dto.vehicleType;
-    if (!rawVehicleType) {
-      throw new BadRequestException('Select a vehicle category from the active pricing catalogue before submitting KYC.');
-    }
-    const vehicleType = await this.getActiveVehicleCategory(rawVehicleType);
-    const vehicleModel = dto.vehicle?.model || dto.vehicleModel || 'Commercial Fleet';
+    const rawVehicleType = dto.vehicle?.type || dto.vehicleType || existingDriver?.vehicleType;
+    const rawVehicleModel = (dto.vehicle?.model || dto.vehicleModel || existingDriver?.vehicleModel || '').trim();
     const cleanVehicleColor =
-      (dto.vehicleColor || dto.color || dto.vehicle?.color || '').trim() || undefined;
+      (dto.vehicleColor || dto.color || dto.vehicle?.color || existingKyc.vehicleColor || '').trim() || undefined;
     const cleanModelYear =
-      (dto.modelYear || dto.vehicleYear || dto.vehicle?.modelYear || dto.vehicle?.year || '').trim() || undefined;
+      (dto.modelYear || dto.vehicleYear || dto.vehicle?.modelYear || dto.vehicle?.year || existingKyc.modelYear || '')
+        .toString()
+        .trim() || undefined;
     const cleanInsurancePolicy =
-      (dto.insurancePolicyNumber || dto.vehicle?.insurancePolicyNumber || '').trim().toUpperCase() || undefined;
+      (dto.insurancePolicyNumber || dto.vehicle?.insurancePolicyNumber || existingKyc.insurancePolicyNumber || '').trim().toUpperCase() || undefined;
     const cleanInsuranceCompany =
-      (dto.insuranceCompany || dto.vehicle?.insuranceCompany || '').trim() || undefined;
+      (dto.insuranceCompany || dto.vehicle?.insuranceCompany || existingKyc.insuranceCompany || '').trim() || undefined;
     const cleanInsuranceExpiry =
-      (dto.insuranceExpiry || dto.vehicle?.insuranceExpiry || '').trim() || undefined;
+      (dto.insuranceExpiry || dto.vehicle?.insuranceExpiry || existingKyc.insuranceExpiry || '').trim() || undefined;
     const parsedInsuranceExpiry = cleanInsuranceExpiry ? new Date(cleanInsuranceExpiry) : null;
     const validInsuranceExpiry =
       parsedInsuranceExpiry && !Number.isNaN(parsedInsuranceExpiry.getTime())
@@ -775,16 +922,45 @@ export class DriversService {
 
     const cleanPhone = dto.phone ? dto.phone.trim().replace(/\s+/g, '') : undefined;
     const cleanEmail = dto.email ? dto.email.trim().toLowerCase() : undefined;
-    const existingDriver = await this.db.driver.findUnique({ where: { userId } });
-    const userForKyc = await this.db.user.findUnique({ where: { id: userId } });
     const cleanName = sanitizeRealName(dto.fullName) || sanitizeRealName(existingDriver?.fullName) || sanitizeRealName(userForKyc?.fullName);
-    const cleanDob = dto.dateOfBirth?.trim() || undefined;
-    const cleanGender = dto.gender?.trim() || undefined;
-    const cleanAddress = dto.address?.trim() || undefined;
-    const cleanEmergencyName = dto.emergencyContactName?.trim() || undefined;
-    const cleanEmergencyPhone = dto.emergencyContactPhone?.trim().replace(/\s+/g, '') || undefined;
+    const cleanDob = (dto.dateOfBirth?.trim() || existingKyc.dateOfBirth || undefined) as string | undefined;
+    const cleanGender = (dto.gender?.trim() || existingKyc.gender || undefined) as string | undefined;
+    const cleanAddress = (dto.address?.trim() || existingKyc.address || undefined) as string | undefined;
+    const cleanEmergencyName = (dto.emergencyContactName?.trim() || existingKyc.emergencyContactName || undefined) as string | undefined;
+    const cleanEmergencyPhone =
+      (dto.emergencyContactPhone?.trim().replace(/\s+/g, '') || existingKyc.emergencyContactPhone || undefined) as string | undefined;
 
     const effectivePhoneToSave = cleanPhone || existingDriver?.phone || userForKyc?.phone || undefined;
+
+    this.validateKycCompleteness({
+      fullName: cleanName,
+      phone: effectivePhoneToSave,
+      dateOfBirth: cleanDob,
+      gender: cleanGender,
+      address: cleanAddress,
+      emergencyContactName: cleanEmergencyName,
+      emergencyContactPhone: cleanEmergencyPhone,
+      dlFrontUrl,
+      aadharFrontUrl,
+      aadharBackUrl,
+      panDocUrl,
+      vehicleType: rawVehicleType,
+      plate,
+      vehicleModel: rawVehicleModel,
+      modelYear: cleanModelYear,
+      vehicleColor: cleanVehicleColor,
+      rcFrontUrl,
+      rcBackUrl,
+      insuranceDocUrl,
+      profilePhotoUrl,
+      digilockerVerifiedDocs: dlkrDocs,
+    });
+
+    if (!rawVehicleType) {
+      throw new BadRequestException('Select a vehicle category from the active pricing catalogue before submitting KYC.');
+    }
+    const vehicleType = await this.getActiveVehicleCategory(rawVehicleType);
+    const vehicleModel = rawVehicleModel || 'Commercial Fleet';
 
     if (cleanEmail && cleanEmail !== userForKyc?.email?.toLowerCase()) {
       const existing = await this.db.user.findUnique({
@@ -855,7 +1031,6 @@ export class DriversService {
           });
         }
       }
-      const existingKyc = (existingDriver.kycDocuments as Record<string, any>) || {};
       const updatedKyc = {
         ...existingKyc,
         ...(profilePhotoUrl ? { profilePhotoUrl } : {}),
