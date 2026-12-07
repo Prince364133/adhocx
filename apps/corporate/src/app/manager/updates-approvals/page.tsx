@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
+import { MetricCard } from '../../../components/common/MetricCard';
 import { managerRequestsApi, noShowReactivationApi } from '../../../lib/api/corporate';
 import type { CorporateManagerRequest, NoShowReactivationRequest } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';
@@ -279,12 +280,34 @@ export default function ManagerUpdatesApprovalsPage() {
     }
   };
 
-  const summaryCards = [
-    { label: 'Pending Requests', value: summary.pending, icon: <Clock3 size={19} />, color: '#B7791F', background: '#FFF7E6' },
-    { label: 'Approved Requests', value: summary.approved, icon: <CheckCircle2 size={19} />, color: '#15803D', background: '#ECFDF3' },
-    { label: 'Rejected Requests', value: summary.rejected, icon: <XCircle size={19} />, color: '#B91C1C', background: '#FEF2F2' },
-    { label: 'No-Show Reactivations', value: summary.noShowReactivations, icon: <ShieldAlert size={19} />, color: '#6D28D9', background: '#F3E8FF' },
+  const summaryCards: Array<{
+    key: 'pending' | 'approved' | 'rejected' | 'noShow';
+    label: string;
+    value: number;
+    icon: React.ReactNode;
+    color: string;
+    background: string;
+    category: RequestCategory;
+    status: RequestStatus;
+  }> = [
+    { key: 'pending', label: 'Pending Requests', value: summary.pending, icon: <Clock3 size={19} />, color: '#B7791F', background: '#FFF7E6', category: 'ALL', status: 'PENDING' },
+    { key: 'approved', label: 'Approved Requests', value: summary.approved, icon: <CheckCircle2 size={19} />, color: '#15803D', background: '#ECFDF3', category: 'ALL', status: 'APPROVED' },
+    { key: 'rejected', label: 'Rejected Requests', value: summary.rejected, icon: <XCircle size={19} />, color: '#B91C1C', background: '#FEF2F2', category: 'ALL', status: 'REJECTED' },
+    { key: 'noShow', label: 'No-Show Reactivations', value: summary.noShowReactivations, icon: <ShieldAlert size={19} />, color: '#6D28D9', background: '#F3E8FF', category: 'NO_SHOW_REACTIVATION', status: 'PENDING' },
   ];
+
+  const isCardActive = (card: (typeof summaryCards)[number]) =>
+    category === card.category && statusFilter === card.status;
+
+  const selectCard = (card: (typeof summaryCards)[number]) => {
+    if (isCardActive(card)) {
+      setCategory('ALL');
+      setStatusFilter('ALL');
+    } else {
+      setCategory(card.category);
+      setStatusFilter(card.status);
+    }
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22, minWidth: 0 }}>
@@ -297,17 +320,17 @@ export default function ManagerUpdatesApprovalsPage() {
         </p>
       </header>
 
-      <section aria-label="Request summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
+      <section aria-label="Request summary" className="metric-grid">
         {summaryCards.map((card) => (
-          <article key={card.label} className="surface-card" style={{ padding: '17px 19px', display: 'flex', alignItems: 'center', gap: 14 }}>
-            <span style={{ display: 'grid', placeItems: 'center', width: 42, height: 42, borderRadius: 12, color: card.color, background: card.background }}>
-              {card.icon}
-            </span>
-            <div>
-              <div style={{ color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600 }}>{card.label}</div>
-              <div style={{ marginTop: 3, color: 'var(--text-primary)', fontSize: 24, fontWeight: 800 }}>{card.value}</div>
-            </div>
-          </article>
+          <MetricCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            icon={card.icon}
+            highlightColor={card.color}
+            onClick={() => selectCard(card)}
+            active={isCardActive(card)}
+          />
         ))}
       </section>
 

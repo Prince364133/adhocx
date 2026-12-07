@@ -1402,8 +1402,11 @@ export class TripsService {
     const isPostOtp = trip.status === TripStatus.IN_PROGRESS;
     const isVendorOrAdmin = role === UserRole.VENDOR || role === UserRole.ADMIN;
     const vendorAction = dto?.action ?? (wasPreStart ? 'REDISPATCH_DRIVER' : 'CANCEL_AND_REFUND');
-    const shouldRefundVendor = isPostOtp || (isVendorOrAdmin && vendorAction === 'CANCEL_AND_REFUND');
-    const shouldRedispatch = wasPreStart && !shouldRefundVendor;
+    const isCorporatePostpaid = Boolean(trip.requirement?.corporateTenantId);
+    const shouldRefundVendor =
+      !isCorporatePostpaid && (isPostOtp || (isVendorOrAdmin && vendorAction === 'CANCEL_AND_REFUND'));
+    const shouldRedispatch =
+      wasPreStart && (isCorporatePostpaid || !shouldRefundVendor);
 
     const radiusM = TripGeofenceConfig.radiusMeters;
     const effectiveCoords = resolveEffectiveTripCoordinates(trip);
@@ -1817,15 +1820,18 @@ export class TripsService {
       ? Number(existingSnapshot.driverPayoutPaise)
       : Math.round(Number(trip.driverRate || 0) * 100);
 
+    const isCorporatePostpaid = Boolean(trip.requirement?.corporateTenantId);
     const newVendorPriceRupees = Number((amendedQuote.vendorPricePaise / 100).toFixed(2));
     const prevVendorPriceRupees = Number((oldVendorPricePaise / 100).toFixed(2));
-    const walletDeltaRupees = Number(((amendedQuote.vendorPricePaise - oldVendorPricePaise) / 100).toFixed(2));
+    const walletDeltaRupees = isCorporatePostpaid
+      ? 0
+      : Number(((amendedQuote.vendorPricePaise - oldVendorPricePaise) / 100).toFixed(2));
     const newDriverPayoutRupees = Number((amendedQuote.driverPayoutPaise / 100).toFixed(2));
     const prevDriverPayoutRupees = Number((oldDriverPayoutPaise / 100).toFixed(2));
 
     const vendorRecord = await this.db.vendor.findUnique({ where: { id: trip.vendorId } });
     const walletBalanceRupees = Number(vendorRecord?.escrowBalance ?? 0);
-    const hasSufficientBalance = walletDeltaRupees <= 0 || walletBalanceRupees >= walletDeltaRupees;
+    const hasSufficientBalance = isCorporatePostpaid || walletDeltaRupees <= 0 || walletBalanceRupees >= walletDeltaRupees;
     const shortfallRupees = hasSufficientBalance
       ? 0
       : Number((walletDeltaRupees - walletBalanceRupees).toFixed(2));
@@ -2271,6 +2277,8 @@ export class TripsService {
       sanitizeRealName(vendorRecord?.organizationName);
     const vendorPhoneNumber = vendorRecord?.phone || vendorRecord?.user?.phone;
     const vendorOrgName = sanitizeRealName(vendorRecord?.organizationName);
+    const customRouteStops = Array.isArray(t.customRouteStops) ? t.customRouteStops : [];
+    const finalCustomStop = customRouteStops[customRouteStops.length - 1];
 
     const coords = resolveEffectiveTripCoordinates(t);
     const driverPos =
@@ -2299,10 +2307,17 @@ export class TripsService {
         address: t.pickupAddress,
       },
       dropLocation: {
-        latitude: coords.dropLat ?? (t.requirement ? Number(t.requirement.dropLat) : 0),
-        longitude: coords.dropLng ?? (t.requirement ? Number(t.requirement.dropLng) : 0),
-        address: t.dropAddress,
+        latitude: coords.dropLat ?? (finalCustomStop ? Number(finalCustomStop.latitude) : t.requirement ? Number(t.requirement.dropLat) : 0),
+        longitude: coords.dropLng ?? (finalCustomStop ? Number(finalCustomStop.longitude) : t.requirement ? Number(t.requirement.dropLng) : 0),
+        address: t.dropLat != null ? t.dropAddress : (finalCustomStop?.address ?? t.dropAddress),
       },
+      ...(Array.isArray(t.customPassengerDetails) && t.customPassengerDetails.length
+        ? { customPassengers: t.customPassengerDetails }
+        : {}),
+      ...(t.customGuestCount > 0 ? { customGuestCount: t.customGuestCount } : {}),
+      ...(customRouteStops.length
+        ? { customRouteStops }
+        : {}),
       reportingTime: t.reportingTime?.toISOString(),
       startedAt: t.startedAt?.toISOString(),
       completedAt: t.completedAt?.toISOString(),

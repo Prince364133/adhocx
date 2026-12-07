@@ -171,12 +171,19 @@ describe('Permanent Database Deletion Operations', () => {
 
     it('CorporateTenantUsersService.deleteUser blocks self-delete, hard-deletes pure user, and detaches dual-role user', async () => {
       const db: any = {
+        corporateEmployee: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
+        corporateShiftTemplate: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
         user: {
           findFirst: jest.fn(),
           delete: jest.fn().mockResolvedValue({}),
           update: jest.fn().mockResolvedValue({}),
           count: jest.fn().mockResolvedValue(1),
         },
+        $transaction: jest.fn((ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops(db))),
       };
       const audit: any = { log: jest.fn().mockResolvedValue(undefined) };
       const redis: any = { revokeUserSessions: jest.fn().mockResolvedValue(undefined) };
@@ -308,6 +315,10 @@ describe('Permanent Database Deletion Operations', () => {
         corporateRosterEntry: {
           count: jest.fn().mockResolvedValue(1),
           deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        corporateShiftTemplate: {
+          findMany: jest.fn().mockResolvedValue([]),
+          update: jest.fn().mockResolvedValue({}),
         },
         corporateNoShowReactivationRequest: makeDel(),
         corporateAddressRequest: makeDel(),

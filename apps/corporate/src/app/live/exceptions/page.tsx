@@ -119,6 +119,7 @@ export default function TrackingExceptionsPage() {
           icon={<Clock size={18} />}
           highlightColor="#D97706"
           onClick={() => setSelectedType(selectedType === 'DELAYED' ? 'ALL' : 'DELAYED')}
+          active={selectedType === 'DELAYED'}
         />
         <MetricCard
           label="Unassigned Trips"
@@ -127,6 +128,7 @@ export default function TrackingExceptionsPage() {
           icon={<UserX size={18} />}
           highlightColor="#EA580C"
           onClick={() => setSelectedType(selectedType === 'UNASSIGNED' ? 'ALL' : 'UNASSIGNED')}
+          active={selectedType === 'UNASSIGNED'}
         />
         <MetricCard
           label="GPS Stale"
@@ -136,6 +138,7 @@ export default function TrackingExceptionsPage() {
           icon={<Radio size={18} />}
           highlightColor="#CA8A04"
           onClick={() => setSelectedType(selectedType === 'GPS' ? 'ALL' : 'GPS')}
+          active={selectedType === 'GPS'}
         />
         <MetricCard
           label="Route Deviations"
@@ -144,6 +147,7 @@ export default function TrackingExceptionsPage() {
           icon={<Navigation size={18} />}
           highlightColor="#7C3AED"
           onClick={() => setSelectedType(selectedType === 'DEVIATION' ? 'ALL' : 'DEVIATION')}
+          active={selectedType === 'DEVIATION'}
         />
         <MetricCard
           label="Safety Alerts"
@@ -152,6 +156,7 @@ export default function TrackingExceptionsPage() {
           icon={<ShieldAlert size={18} />}
           highlightColor="#DC2626"
           onClick={() => setSelectedType(selectedType === 'SAFETY' ? 'ALL' : 'SAFETY')}
+          active={selectedType === 'SAFETY'}
         />
       </div>
 

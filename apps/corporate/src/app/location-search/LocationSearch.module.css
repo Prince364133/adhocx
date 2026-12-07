@@ -1,0 +1,211 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(15 23 42 / 42%);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(50vw, 760px);
+  min-width: min(420px, calc(100vw - 32px));
+  height: 80vh;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: 0 24px 80px rgb(15 23 42 / 28%);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+}
+
+.header h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.header p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.closeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.searchBar {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.searchBar form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchInput {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.searchInput svg {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+}
+
+.searchInput input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 38px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  outline: none;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.searchInput input:focus {
+  border-color: var(--border-focus);
+}
+
+.mapFrame {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  overflow: hidden;
+  background: var(--bg-surface-muted);
+}
+
+.mapCanvas {
+  position: absolute;
+  inset: 0;
+}
+
+.mapMessage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 20px;
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.mapHint {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 12%);
+  pointer-events: none;
+}
+
+.errorMessage,
+.warningMessage {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.errorMessage {
+  color: #b91c1c;
+}
+
+.warningMessage {
+  padding: 8px 18px 0;
+  color: #a16207;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.selectedLocation {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--brand-primary);
+}
+
+.selectedLocation > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.selectedLocation strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.selectedLocation span {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+@media (max-width: 640px) {
+  .overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .sheet {
+    width: 100%;
+    min-width: 0;
+    height: 80vh;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

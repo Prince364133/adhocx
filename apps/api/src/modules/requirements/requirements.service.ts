@@ -34,6 +34,7 @@ import { DistancePricingService } from '../pricing/distance-pricing.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { assertNoPendingReview } from '../reviews/pending-review';
+import type { CorporateBookingItinerary } from '../../domains/corporate/bookings/corporate-custom-bookings.types';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,8 +54,22 @@ export class RequirementsService {
   /**
    * Create and post a new vehicle requirement.
    * Mode: DIRECT_DISPATCH (Corporate bulk bookings, fixed rate, timed offer waves)
+   *
+   * `corporate` marks portal-raised bookings: the tenant's provisioned Vendor profile is billed
+   * postpaid (no wallet escrow, payment or ledger entries) and the booking carries tenant /
+   * rider / batch metadata for the corporate portal.
    */
-  async createRequirement(vendorUserId: string, dto: CreateRequirementDto): Promise<RequirementResponseDto> {
+  async createRequirement(
+    vendorUserId: string,
+    dto: CreateRequirementDto,
+    corporate?: {
+      tenantId: string;
+      riderEmployeeId?: string;
+      customBookingItinerary?: CorporateBookingItinerary;
+      bookedByUserId?: string;
+      batchId?: string;
+    },
+  ): Promise<RequirementResponseDto> {
     let vendor = await this.db.vendor.findUnique({
       where: { userId: vendorUserId },
     });
@@ -78,13 +93,22 @@ export class RequirementsService {
 
     const vendorId = vendor?.id || `vnd_${vendorUserId}`;
 
-    // Mandatory review gate: customer must rate their previous ride before booking another
-    await assertNoPendingReview(this.db, vendorId, vendorUserId);
+    // Mandatory review gate: customer must rate their previous ride before booking another.
+    // Corporate portal bookings are B2B and exempt — the booking user never rates rides.
+    if (!corporate) {
+      await assertNoPendingReview(this.db, vendorId, vendorUserId);
+    }
 
     const mode = dto.fulfillmentMode || FulfillmentMode.DIRECT_DISPATCH;
 
     let pricingSnapshotData: any;
     const quoteId = dto.quoteId || dto.zonalQuoteId; // zonalQuoteId: field name sent by older app builds
+    const itineraryStops = corporate?.customBookingItinerary?.dropoffLocations ?? [];
+    const quoteWaypoints = itineraryStops.slice(0, -1).map((stop) => ({
+      latitude: stop.latitude,
+      longitude: stop.longitude,
+      address: stop.address,
+    }));
     if (quoteId) {
       // Idempotent replay of a booking already made from this quote: return it, never a second trip.
       const bookedRequirementId = await this.distancePricing.findBookingForQuote(quoteId, vendorUserId);
@@ -95,6 +119,7 @@ export class RequirementsService {
       pricingSnapshotData = await this.distancePricing.lockPricingSnapshotForBooking(quoteId, vendorUserId, {
         pickup: dto.pickupLocation,
         drop: dto.dropLocation,
+        ...(corporate ? { waypoints: quoteWaypoints } : {}),
         vehicleCategory: dto.vehicleType,
         ...(dto.hasEscort !== undefined ? { hasEscort: dto.hasEscort } : {}),
         ...(dto.reportingTime ? { reportingTime: dto.reportingTime as any } : {}),
@@ -104,6 +129,7 @@ export class RequirementsService {
         {
           pickup: dto.pickupLocation,
           drop: dto.dropLocation,
+          ...(corporate ? { waypoints: quoteWaypoints } : {}),
           vehicleCategory: dto.vehicleType,
           ...(dto.hasEscort !== undefined ? { hasEscort: dto.hasEscort } : {}),
           // Price for the trip's own reporting time (peak vs non-peak), not the moment of booking.
@@ -131,10 +157,10 @@ export class RequirementsService {
     let totalAmount = (dto.quantity || 1) * ratePerVehicle;
     void distanceKm;
 
-    // Check if coupon promo is applied
+    // Check if coupon promo is applied (vendor-app wallet bookings only; corporate bookings are invoiced)
     let couponToRedeem: any = null;
     let discountAmount = 0;
-    if (dto.couponCode) {
+    if (!corporate && dto.couponCode) {
       const code = dto.couponCode.trim().toUpperCase();
       const coupon = await this.db.coupon.findUnique({ where: { code } });
       const now = new Date();
@@ -162,8 +188,8 @@ export class RequirementsService {
       }
     }
 
-    // Enforce Wallet-Only payment deduction rule
-    if (Number(vendor.escrowBalance) < totalAmount) {
+    // Enforce Wallet-Only payment deduction rule (skipped for postpaid corporate bookings)
+    if (!corporate && Number(vendor.escrowBalance) < totalAmount) {
       if (process.env.NODE_ENV === 'test' || process.env.ALLOW_TEST_OTP === 'true' || process.env.NODE_ENV !== 'production') {
         vendor = await this.db.vendor.update({
           where: { id: vendor.id },
@@ -205,18 +231,21 @@ export class RequirementsService {
       : (isExplicitlyScheduled || (reportingTimeMs - nowMs > 5 * 60 * 1000));
 
     const { requirement, updatedVendor } = await this.db.$transaction(async (tx) => {
-      // 1. Deduct totalAmount from vendor wallet balance
-      const v = await tx.vendor.update({
-        where: { id: vendor.id },
-        data: {
-          escrowBalance: { decrement: totalAmount },
-        },
-      });
-      // The balance was checked before the transaction; a concurrent booking may have spent it since.
-      if (Number(v.escrowBalance) < 0) {
-        throw new BadRequestException(
-          `Insufficient AdhocX Wallet balance: required ₹${totalAmount}. Please top up your wallet and try again.`,
-        );
+      let v = vendor;
+      if (!corporate) {
+        // 1. Deduct totalAmount from vendor wallet balance
+        v = await tx.vendor.update({
+          where: { id: vendor.id },
+          data: {
+            escrowBalance: { decrement: totalAmount },
+          },
+        });
+        // The balance was checked before the transaction; a concurrent booking may have spent it since.
+        if (Number(v.escrowBalance) < 0) {
+          throw new BadRequestException(
+            `Insufficient AdhocX Wallet balance: required ₹${totalAmount}. Please top up your wallet and try again.`,
+          );
+        }
       }
 
       // 2. Create requirement
@@ -239,6 +268,15 @@ export class RequirementsService {
           totalAmount,
           status: RequirementStatus.POSTED,
           notes: dto.notes,
+          ...(corporate
+            ? {
+                corporateTenantId: corporate.tenantId,
+                batchId: corporate.batchId,
+                riderEmployeeId: corporate.riderEmployeeId,
+                customBookingItinerary: corporate.customBookingItinerary,
+                bookedByUserId: corporate.bookedByUserId,
+              }
+            : {}),
         },
       });
 
@@ -263,59 +301,63 @@ export class RequirementsService {
         });
       }
 
-      // 3. Create immutable ledger debit entry
-      await tx.ledgerEntry.create({
-        data: {
-          accountType: 'VENDOR',
-          accountId: vendor.id,
-          entryType: 'DEBIT',
-          amount: totalAmount,
-          balanceAfter: v.escrowBalance,
-          referenceType: 'REQUIREMENT_HOLD',
-          referenceId: req.id,
-          description: `Escrow hold for ${req.quantity}x ${req.vehicleType} requirement (${req.id.slice(-6)})${couponToRedeem ? ` [Promo: ${couponToRedeem.code}]` : ''}`,
-        },
-      });
-
-      // 4. Create captured Payment record
-      await tx.payment.create({
-        data: {
-          requirementId: req.id,
-          vendorId: vendor.id,
-          amount: totalAmount,
-          paymentMethod: 'WALLET',
-          transactionRef: `pay_wallet_${req.id.slice(-8)}_${Date.now()}`,
-          status: PaymentStatus.CAPTURED,
-        },
-      });
-
-      // 5. Coupon redemption
-      if (couponToRedeem) {
-        await tx.couponRedemption.create({
+      if (!corporate) {
+        // 3. Create immutable ledger debit entry
+        await tx.ledgerEntry.create({
           data: {
-            couponId: couponToRedeem.id,
-            userId: vendorUserId,
-            referenceType: 'REQUIREMENT_BOOKING',
+            accountType: 'VENDOR',
+            accountId: vendor.id,
+            entryType: 'DEBIT',
+            amount: totalAmount,
+            balanceAfter: v.escrowBalance,
+            referenceType: 'REQUIREMENT_HOLD',
             referenceId: req.id,
-            orderAmount: totalAmount + discountAmount,
-            discountAmount,
-            finalAmount: totalAmount,
+            description: `Escrow hold for ${req.quantity}x ${req.vehicleType} requirement (${req.id.slice(-6)})${couponToRedeem ? ` [Promo: ${couponToRedeem.code}]` : ''}`,
           },
         });
-        await tx.coupon.update({
-          where: { id: couponToRedeem.id },
-          data: { usedCount: { increment: 1 } },
+
+        // 4. Create captured Payment record
+        await tx.payment.create({
+          data: {
+            requirementId: req.id,
+            vendorId: vendor.id,
+            amount: totalAmount,
+            paymentMethod: 'WALLET',
+            transactionRef: `pay_wallet_${req.id.slice(-8)}_${Date.now()}`,
+            status: PaymentStatus.CAPTURED,
+          },
         });
+
+        // 5. Coupon redemption
+        if (couponToRedeem) {
+          await tx.couponRedemption.create({
+            data: {
+              couponId: couponToRedeem.id,
+              userId: vendorUserId,
+              referenceType: 'REQUIREMENT_BOOKING',
+              referenceId: req.id,
+              orderAmount: totalAmount + discountAmount,
+              discountAmount,
+              finalAmount: totalAmount,
+            },
+          });
+          await tx.coupon.update({
+            where: { id: couponToRedeem.id },
+            data: { usedCount: { increment: 1 } },
+          });
+        }
       }
 
       return { requirement: req, updatedVendor: v };
     }, { timeout: 30000, maxWait: 10000 });
 
-    this.notifications.emitEvent(`vendor:${vendor.id}`, 'WALLET_DEBITED', {
-      requirementId: requirement.id,
-      amount: totalAmount,
-      newBalance: Number(updatedVendor.escrowBalance),
-    });
+    if (!corporate) {
+      this.notifications.emitEvent(`vendor:${vendor.id}`, 'WALLET_DEBITED', {
+        requirementId: requirement.id,
+        amount: totalAmount,
+        newBalance: Number(updatedVendor.escrowBalance),
+      });
+    }
 
     {
       const reportingTimeMs = requirement.reportingTime.getTime();
@@ -818,11 +860,12 @@ export class RequirementsService {
     const prevTotalInr = Number(requirement.totalAmount ?? prevPerVehicleInr * qty);
     const newPerVehicleInr = Number((amendedQuote.vendorPricePaise / 100).toFixed(2));
     const newTotalInr = Number((newPerVehicleInr * qty).toFixed(2));
-    const walletDeltaRupees = Number((newTotalInr - prevTotalInr).toFixed(2));
+    const isCorporatePostpaid = Boolean((requirement as any).corporateTenantId);
+    const walletDeltaRupees = isCorporatePostpaid ? 0 : Number((newTotalInr - prevTotalInr).toFixed(2));
 
     const vendorAccount = await this.db.vendor.findUnique({ where: { id: requirement.vendorId } });
     const walletBalanceRupees = Number(vendorAccount?.escrowBalance ?? 0);
-    const hasSufficientBalance = walletDeltaRupees <= 0 || walletBalanceRupees >= walletDeltaRupees;
+    const hasSufficientBalance = isCorporatePostpaid || walletDeltaRupees <= 0 || walletBalanceRupees >= walletDeltaRupees;
     const shortfallRupees = hasSufficientBalance
       ? 0
       : Number((walletDeltaRupees - walletBalanceRupees).toFixed(2));
@@ -1026,10 +1069,10 @@ export class RequirementsService {
         throw new NotFoundException('Requirement not found');
       }
 
-      // Refund unfulfilled capacity from the authoritative post-lock count.
-      // Use ratePerVehicle * unassigned first so per-trip price amendments on sibling cabs never distort unfulfilled refunds.
+      // Corporate portal bookings are postpaid (no escrow was held), so there is nothing to refund.
+      // Otherwise use ratePerVehicle * unassigned first so per-trip price amendments on sibling cabs never distort unfulfilled refunds.
       unassigned = fresh.quantity - fresh.assignedQuantity;
-      if (unassigned > 0) {
+      if (!fresh.corporateTenantId && unassigned > 0) {
         const perVehicle = Number(fresh.ratePerVehicle ?? 0);
         if (perVehicle > 0) {
           refundAmount = Math.round(unassigned * perVehicle);

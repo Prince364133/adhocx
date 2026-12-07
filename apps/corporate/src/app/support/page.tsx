@@ -27,8 +27,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
-import { supportApi } from '../../lib/api/corporate';
-import type { CorporateTicketMessage, SupportTicket } from '../../lib/api/types';
+import { employeeApi, supportApi } from '../../lib/api/corporate';
+import type { CorporateTicketMessage, Employee, SupportTicket } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
 import styles from './SupportTicketModal.module.css';
@@ -231,7 +231,8 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function SupportOverviewPage() {
-  const { tenantId } = useSession();
+  const { tenantId, user } = useSession();
+  const isEmployee = String(user?.role ?? '').toUpperCase() === 'EMPLOYEE';
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -253,6 +254,9 @@ export default function SupportOverviewPage() {
   const [createClosing, setCreateClosing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeeLoadError, setEmployeeLoadError] = useState('');
   const [description, setDescription] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState('');
@@ -379,7 +383,29 @@ export default function SupportOverviewPage() {
   }, [showCreate, saving]);
 
   useEffect(() => {
+    if (!showCreate || !tenantId || isEmployee) return;
+    let active = true;
+    setEmployeeLoadError('');
+    void employeeApi
+      .list(tenantId, { isActive: 'true', limit: 100 })
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res) ? res : res?.items ?? [];
+        setEmployees(list);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setEmployees([]);
+        setEmployeeLoadError(error instanceof Error ? error.message : 'Unable to load employees.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [showCreate, tenantId, isEmployee]);
+
+  useEffect(() => {
     if (!showCreate) {
+      setEmployeeId('');
       setTitle('');
       setDescription('');
       setFiles([]);
@@ -466,6 +492,7 @@ export default function SupportOverviewPage() {
       }, files);
       setNotice({ kind: 'success', message: 'Your support ticket was created.' });
       setCreateClosing(true);
+      setEmployeeId('');
       setTitle('');
       setDescription('');
       setFiles([]);

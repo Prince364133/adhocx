@@ -128,7 +128,8 @@ export function computeTripGeofenceStatus(
     pickupDistanceMeters <= radiusM;
 
   let estimatedRefundInr: number | undefined;
-  if (isVendorOrAdmin) {
+  const isCorporatePostpaid = Boolean(trip?.requirement?.corporateTenantId);
+  if (isVendorOrAdmin && !isCorporatePostpaid) {
     const vendorCharge = resolvePerTripVendorChargeInr(trip);
     if (status === TripStatus.ASSIGNED || status === TripStatus.ARRIVED) {
       estimatedRefundInr = vendorCharge > 0 ? vendorCharge : undefined;

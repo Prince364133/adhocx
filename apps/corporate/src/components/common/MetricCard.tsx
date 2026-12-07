@@ -17,6 +17,8 @@ export interface MetricCardProps {
   };
   highlightColor?: string;
   onClick?: () => void;
+  /** Visual "selected/filter active" state, typically paired with onClick. */
+  active?: boolean;
   delta?: string;
   deltaType?: 'positive' | 'negative' | 'neutral' | 'warning';
   category?: 'primary' | 'success' | 'warning' | 'danger' | 'info';
@@ -31,6 +33,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   trend,
   highlightColor,
   onClick,
+  active = false,
   delta,
   deltaType,
   category,
@@ -48,22 +51,37 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     category === 'danger' ? '#DC2626' :
     category === 'info' ? '#0284C7' : highlightColor;
 
+  const accentColor = categoryColor || highlightColor || 'var(--brand-primary)';
+
   return (
     <div
       onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-pressed={onClick ? active : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
       style={{
         backgroundColor: 'var(--bg-surface, #FFFFFF)',
-        border: '1px solid var(--border-subtle)',
+        border: active ? `1px solid ${accentColor}` : '1px solid var(--border-subtle)',
         borderRadius: 'var(--radius-xl)',
-        padding: '16px 20px',
+        padding: '12px 16px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
         position: 'relative',
         overflow: 'hidden',
-        boxShadow: 'var(--shadow-card)',
+        boxShadow: active ? `0 0 0 1px ${accentColor}` : 'var(--shadow-card)',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+        transition: 'transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease',
       }}
       className={onClick ? 'hover:shadow-md' : ''}
     >
@@ -80,15 +98,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         />
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {icon && (
             <div
               style={{
-                width: 32,
-                height: 32,
+                width: 28,
+                height: 28,
                 borderRadius: 'var(--radius-md)',
-                backgroundColor: highlightColor ? `${highlightColor}18` : 'var(--brand-blue-50)',
+                backgroundColor: highlightColor ? `color-mix(in srgb, ${highlightColor} 9%, transparent)` : 'var(--brand-blue-50)',
                 color: highlightColor || 'var(--brand-blue-500)',
                 display: 'flex',
                 alignItems: 'center',
@@ -101,7 +119,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           )}
           <span
             style={{
-              fontSize: '12px',
+              fontSize: '11px',
               fontWeight: 600,
               color: 'var(--text-secondary)',
               letterSpacing: '0.02em',
@@ -119,9 +137,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
-                  padding: '3px 8px',
+                  padding: '2px 7px',
                   borderRadius: 'var(--radius-pill)',
-                  fontSize: '11px',
+                  fontSize: '10px',
                   fontWeight: 700,
                   backgroundColor: 'var(--color-success-bg)',
                   color: 'var(--color-success)',
@@ -136,9 +154,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  padding: '3px 8px',
+                  padding: '2px 7px',
                   borderRadius: 'var(--radius-pill)',
-                  fontSize: '11px',
+                  fontSize: '10px',
                   fontWeight: 700,
                   backgroundColor: 'var(--color-danger-bg)',
                   color: 'var(--color-danger)',
@@ -152,9 +170,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  padding: '3px 8px',
+                  padding: '2px 7px',
                   borderRadius: 'var(--radius-pill)',
-                  fontSize: '11px',
+                  fontSize: '10px',
                   fontWeight: 700,
                   backgroundColor: effectiveTrend.isPositive ? 'var(--color-success-bg)' : 'var(--color-danger-bg)',
                   color: effectiveTrend.isPositive ? 'var(--color-success)' : 'var(--color-danger)',
@@ -170,14 +188,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
         {loading ? (
-          <SkeletonBone style={{ width: '58%', height: 28, marginTop: 4 }} />
+          <SkeletonBone style={{ width: '58%', height: 24, marginTop: 2 }} />
         ) : (
           <span
             style={{
-              fontSize: '28px',
+              fontSize: '24px',
               fontWeight: 800,
               color: 'var(--text-primary)',
               letterSpacing: '-0.02em',
+              lineHeight: 1.15,
             }}
           >
             {value}
@@ -186,13 +205,13 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       </div>
 
       {loading ? (
-        subtext !== undefined && <SkeletonBone style={{ width: '70%', height: 12, marginTop: 8 }} />
+        subtext !== undefined && <SkeletonBone style={{ width: '70%', height: 11, marginTop: 6 }} />
       ) : subtext ? (
         <div
           style={{
-            fontSize: '12px',
+            fontSize: '11px',
             color: 'var(--text-muted)',
-            marginTop: '6px',
+            marginTop: '4px',
             fontWeight: 500,
           }}
         >

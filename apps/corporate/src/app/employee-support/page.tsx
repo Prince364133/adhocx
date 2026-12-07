@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Activity,
   CalendarDays,
@@ -24,10 +25,11 @@ import {
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { ContentLoadingSkeleton, LazyMount, SkeletonBone } from '@adhocx/ui/page-loading';
+import { ContentLoadingSkeleton, LazyMount, PageLoadingSkeleton } from '@adhocx/ui/page-loading';
 import type { DonutSegment } from '../../components/charts/DonutChart';
 import { LazyDonutChart } from '../../components/charts/LazyCharts';
 import LazyScrollSentinel from '../../components/common/LazyScrollSentinel';
+import { MetricCard } from '../../components/common/MetricCard';
 import TableSkeletonRows from '../../components/common/TableSkeletonRows';
 import { supportApi } from '../../lib/api/corporate';
 import type { CorporateTicketActivity, CorporateTicketMessage, SupportTicket } from '../../lib/api/types';
@@ -260,8 +262,12 @@ function employeeInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export default function EmployeeSupportPage() {
+function EmployeeSupportPageContent() {
   const { tenantId, status: sessionStatus, claims } = useSession();
+  const searchParams = useSearchParams();
+  const deepLinkTicketId = searchParams.get('ticket');
+  const deepLinkMessageId = searchParams.get('message');
+  const deepLinkActivityId = searchParams.get('activity');
 
   const [complaints, setComplaints] = useState<NormalizedComplaint[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -292,6 +298,8 @@ export default function EmployeeSupportPage() {
   const [reopenReason, setReopenReason] = useState('');
   const [reopening, setReopening] = useState(false);
   const [drawerFeedback, setDrawerFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+  const [highlightedEntryKey, setHighlightedEntryKey] = useState<string | null>(null);
+  const deepLinkHandledRef = useRef<string | null>(null);
   const canSelfAssign = ['ADMIN', 'OPS'].includes(claims?.role?.toUpperCase() || '');
   const currentUserId = claims?.id;
 
@@ -423,6 +431,58 @@ export default function EmployeeSupportPage() {
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [selectedComplaint]);
+
+  // Notification deep link: ?ticket=<id>&message=<id>&activity=<id>
+  // Opens the ticket drawer, fetching the ticket directly when it is not in
+  // the loaded employee-ticket list (company-wide tickets, older pages).
+  useEffect(() => {
+    if (!deepLinkTicketId || sessionStatus === 'loading') return;
+    const handleKey = `${deepLinkTicketId}:${deepLinkMessageId ?? ''}:${deepLinkActivityId ?? ''}`;
+    if (deepLinkHandledRef.current === handleKey) return;
+    if (selectedComplaint?.id === deepLinkTicketId) {
+      deepLinkHandledRef.current = handleKey;
+      return;
+    }
+    if (complaints === null) return;
+    deepLinkHandledRef.current = handleKey;
+
+    const found = complaints.find((item) => item.id === deepLinkTicketId);
+    if (found) {
+      void openComplaintDrawer(found);
+      return;
+    }
+    void (async () => {
+      try {
+        const ticket = await supportApi.get(deepLinkTicketId);
+        void openComplaintDrawer(normalizeTicket(ticket));
+      } catch {
+        setLoadError(`Linked ticket ${deepLinkTicketId} could not be loaded.`);
+      }
+    })();
+  }, [
+    deepLinkTicketId,
+    deepLinkMessageId,
+    deepLinkActivityId,
+    complaints,
+    selectedComplaint?.id,
+    sessionStatus,
+    openComplaintDrawer,
+  ]);
+
+  // Once the drawer finishes loading, scroll to and highlight the exact
+  // conversation message or activity entry referenced by the deep link.
+  const deepLinkEntryKey = deepLinkMessageId
+    ? `msg-${deepLinkMessageId}`
+    : deepLinkActivityId
+      ? `act-${deepLinkActivityId}`
+      : null;
+
+  useEffect(() => {
+    if (!deepLinkEntryKey || !selectedComplaint || drawerLoading) return;
+    setHighlightedEntryKey(deepLinkEntryKey);
+    const node = document.querySelector(`[data-timeline-key="${deepLinkEntryKey}"]`);
+    node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [deepLinkEntryKey, selectedComplaint, drawerLoading, messages, activities]);
 
   const handleSendReply = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -736,34 +796,10 @@ export default function EmployeeSupportPage() {
       )}
 
       <section className={styles.summaryGrid} aria-label="Complaint summary">
-        <button type="button" className={styles.summaryCard} aria-pressed={!statusFilter} onClick={() => setCardStatus('')}>
-          <span className={`${styles.summaryIcon} ${styles.iconPurple}`}><MessageCircle size={18} /></span>
-          <span className={styles.summaryText}>
-            <span>Total Tickets</span>
-            <strong>{complaints === null ? <SkeletonBone style={{ width: 32, height: 22, borderRadius: 6 }} /> : counts.total}</strong>
-          </span>
-        </button>
-        <button type="button" className={styles.summaryCard} aria-pressed={statusFilter === 'Open'} onClick={() => setCardStatus('Open')}>
-          <span className={`${styles.summaryIcon} ${styles.iconAmber}`}><CircleAlert size={18} /></span>
-          <span className={styles.summaryText}>
-            <span>Open</span>
-            <strong>{complaints === null ? <SkeletonBone style={{ width: 32, height: 22, borderRadius: 6 }} /> : counts.open}</strong>
-          </span>
-        </button>
-        <button type="button" className={styles.summaryCard} aria-pressed={statusFilter === 'In Progress'} onClick={() => setCardStatus('In Progress')}>
-          <span className={`${styles.summaryIcon} ${styles.iconBlue}`}><Clock3 size={18} /></span>
-          <span className={styles.summaryText}>
-            <span>In Progress</span>
-            <strong>{complaints === null ? <SkeletonBone style={{ width: 32, height: 22, borderRadius: 6 }} /> : counts.inProgress}</strong>
-          </span>
-        </button>
-        <button type="button" className={styles.summaryCard} aria-pressed={statusFilter === 'Resolved'} onClick={() => setCardStatus('Resolved')}>
-          <span className={`${styles.summaryIcon} ${styles.iconGreen}`}><CheckCircle2 size={18} /></span>
-          <span className={styles.summaryText}>
-            <span>Resolved</span>
-            <strong>{complaints === null ? <SkeletonBone style={{ width: 32, height: 22, borderRadius: 6 }} /> : counts.resolved}</strong>
-          </span>
-        </button>
+        <MetricCard label="Total Tickets" value={counts.total} loading={complaints === null} icon={<MessageCircle size={18} />} highlightColor="var(--brand-primary)" onClick={() => setCardStatus('')} active={!statusFilter} />
+        <MetricCard label="Open" value={counts.open} loading={complaints === null} icon={<CircleAlert size={18} />} highlightColor="var(--color-warning)" onClick={() => setCardStatus('Open')} active={statusFilter === 'Open'} />
+        <MetricCard label="In Progress" value={counts.inProgress} loading={complaints === null} icon={<Clock3 size={18} />} highlightColor="var(--color-blue-text, #0284C7)" onClick={() => setCardStatus('In Progress')} active={statusFilter === 'In Progress'} />
+        <MetricCard label="Resolved" value={counts.resolved} loading={complaints === null} icon={<CheckCircle2 size={18} />} highlightColor="var(--color-success)" onClick={() => setCardStatus('Resolved')} active={statusFilter === 'Resolved'} />
       </section>
 
       <section className={styles.panel} aria-labelledby="recent-complaints-heading">
@@ -1146,8 +1182,22 @@ export default function EmployeeSupportPage() {
                       const meta = timelineEntryMeta(entry);
                       const TimelineIcon = meta.icon;
                       const isLast = index === conversationTimeline.length - 1;
+                      const isHighlighted = highlightedEntryKey === entry.key;
                       return (
-                        <li key={entry.key} style={{ display: 'flex', gap: 10 }}>
+                        <li
+                          key={entry.key}
+                          data-timeline-key={entry.key}
+                          style={{
+                            display: 'flex',
+                            gap: 10,
+                            borderRadius: 8,
+                            padding: isHighlighted ? '6px 8px' : 0,
+                            margin: isHighlighted ? '-6px -8px' : 0,
+                            background: isHighlighted ? '#fff7e0' : 'transparent',
+                            boxShadow: isHighlighted ? '0 0 0 2px #f5c86b' : 'none',
+                            transition: 'background 0.3s ease, box-shadow 0.3s ease',
+                          }}
+                        >
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 26, flexShrink: 0 }}>
                             <span style={{ width: 26, height: 26, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: meta.bg, color: meta.fg, flexShrink: 0 }}>
                               <TimelineIcon size={13} />
@@ -1257,5 +1307,13 @@ export default function EmployeeSupportPage() {
         </div>
       )}
     </main>
+  );
+}
+
+export default function EmployeeSupportPage() {
+  return (
+    <Suspense fallback={<PageLoadingSkeleton variant="detail" />}>
+      <EmployeeSupportPageContent />
+    </Suspense>
   );
 }

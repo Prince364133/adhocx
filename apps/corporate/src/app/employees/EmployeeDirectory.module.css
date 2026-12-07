@@ -97,41 +97,9 @@
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
 }
-
-.metric {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 9px;
-  padding: 15px 16px;
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-xs);
-}
-
-.metricIcon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
-  place-items: center;
-  border: 1px solid var(--color-info-border);
-  border-radius: 8px;
-  color: var(--brand-primary);
-  background: var(--color-info-bg);
-}
-
-.metricGreen { color: var(--color-success); background: var(--color-success-bg); border-color: var(--color-success-border); }
-.metricGray { color: var(--text-muted); background: var(--bg-surface-muted); border-color: var(--border-subtle); }
-.metricLavender { color: var(--color-purple-muted); background: var(--color-purple-muted-bg); border-color: var(--color-purple-muted-border); }
-.metric > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
-.metricLabel { overflow: hidden; color: var(--text-muted); font-size: 11px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.metric strong { color: var(--text-primary); font-size: 20px; font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
-.metricAside { margin-left: auto; color: var(--color-success); font-size: 11px; font-weight: 600; }
 
 .directory {
   overflow: visible;
@@ -453,10 +421,6 @@
   .headerActions { width: 100%; flex-wrap: wrap; }
   .headerActions > button { flex: 1; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .metric { gap: 9px; padding: 12px 10px; }
-  .metricIcon { width: 30px; height: 30px; flex-basis: 30px; }
-  .metricLabel { font-size: 10px; }
-  .metric strong { font-size: 18px; }
   .toolbar { gap: 8px; padding: 12px; }
   .searchBox { min-width: 100%; flex-basis: 100%; }
   .filterSelect { min-width: calc(50% - 4px); flex: 1 1 calc(50% - 4px); }

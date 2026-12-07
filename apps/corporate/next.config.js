@@ -3,6 +3,11 @@ const { loadEnvConfig } = require('@next/env');
 
 loadEnvConfig(path.resolve(__dirname, '../..'));
 
+const googleMapsBrowserKey =
+  [process.env.GOOGLE_MAPS_BROWSER_API_KEY, process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY]
+    .map((value) => value?.trim())
+    .find(Boolean) || '';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
@@ -11,10 +16,7 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   env: {
-    NEXT_PUBLIC_GOOGLE_MAPS_KEY:
-      process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ||
-      process.env.GOOGLE_MAPS_BROWSER_API_KEY ||
-      '',
+    NEXT_PUBLIC_GOOGLE_MAPS_KEY: googleMapsBrowserKey,
   },
   async headers() {
     return [

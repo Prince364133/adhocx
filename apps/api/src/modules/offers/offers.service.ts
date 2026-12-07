@@ -365,6 +365,43 @@ export class OffersService {
       // Generate cryptographically secure 4-digit start OTP (CSPRNG)
       const startOtp = crypto.randomInt(1000, 10000).toString();
 
+      const itinerary = requirement.customBookingItinerary as {
+        passengers?: Array<{ id: string; fullName: string; employeeCode: string }>;
+        passengerGroups?: string[][];
+        guestGroups?: number[];
+        dropoffLocations?: Array<{
+          address: string;
+          latitude: number;
+          longitude: number;
+          riderEmployeeIds: string[];
+          guestCount: number;
+        }>;
+      } | null;
+      const customPassengerIds = itinerary?.passengerGroups?.[newAssigned - 1] ?? [];
+      const customGuestCount = itinerary?.guestGroups?.[newAssigned - 1] ?? 0;
+      const customPassengerDetails = itinerary?.passengers?.filter((passenger) =>
+        customPassengerIds.includes(passenger.id),
+      ) ?? [];
+      const customRouteStops = itinerary?.dropoffLocations
+        ?.filter((stop) =>
+          stop.riderEmployeeIds.some((id) => customPassengerIds.includes(id)) ||
+          (customGuestCount > 0 && stop.guestCount > 0),
+        )
+        .map((stop) => ({
+          address: stop.address,
+          latitude: stop.latitude,
+          longitude: stop.longitude,
+          passengerIds: stop.riderEmployeeIds.filter((id) => customPassengerIds.includes(id)),
+          guestCount: customGuestCount > 0 ? Math.min(stop.guestCount, customGuestCount) : 0,
+        })) ?? [];
+      if (!customPassengerIds.length && customGuestCount > 0 && customRouteStops.length === 0 && itinerary?.dropoffLocations?.length) {
+        customRouteStops.push({
+          ...itinerary.dropoffLocations[0],
+          passengerIds: [],
+          guestCount: customGuestCount,
+        });
+      }
+
       // Create Trip record
       const trip = await tx.trip.create({
         data: {
@@ -374,11 +411,17 @@ export class OffersService {
           driverId: driver.id,
           vehicleType: requirement.vehicleType,
           pickupAddress: requirement.pickupAddress,
-          dropAddress: requirement.dropAddress,
+          dropAddress: customRouteStops.length
+            ? customRouteStops[customRouteStops.length - 1].address
+            : requirement.dropAddress,
           reportingTime: requirement.reportingTime,
           status: TripStatus.ASSIGNED,
           otp: startOtp,
           driverRate: offer.offeredRate,
+          customPassengerIds,
+          customGuestCount,
+          customPassengerDetails,
+          customRouteStops,
         },
       });
 

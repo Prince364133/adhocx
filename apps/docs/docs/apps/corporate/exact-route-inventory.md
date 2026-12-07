@@ -27,6 +27,7 @@ signatures are in the [frontend API reference](./api-reference.md).
 | `/bookings/overview` | **Blocked by bookings layout.** Source booking totals and status chart. | `analyticsApi.dashboard` | `apps/corporate/src/app/bookings/overview/page.tsx` |
 | `/bookings` | **Blocked by bookings layout.** Source tenant booking/request queue. | `tripsApi.requests`, tenant office reads | `apps/corporate/src/app/bookings/page.tsx` |
 | `/cancellations` | Cancelled request history with local search and pagination. | `tripsApi.requests` filtered to cancelled | `apps/corporate/src/app/cancellations/page.tsx` |
+| `/custom-bookings` | Reachable custom cab booking wizard, multi-stop itineraries, quotes, and postpaid batch management. | `customBookingsApi`, `employeeApi` | `apps/corporate/src/app/custom-bookings/page.tsx` |
 | `/company-profile` | Tenant profile, legal details, office/department/zone, and user access administration. | `tenantApi`, `usersApi` | `apps/corporate/src/app/company-profile/page.tsx` |
 | `/dashboard/analytics` | Recent-period transport and trip analytics; checks report completeness. | `analyticsApi.dashboard`, `analyticsApi.tripsReport` | `apps/corporate/src/app/dashboard/analytics/page.tsx` |
 | `/dashboard/exceptions` | Redirects to `/dashboard`; not an independent exception view. | None | `apps/corporate/src/app/dashboard/exceptions/page.tsx` |
@@ -40,6 +41,7 @@ signatures are in the [frontend API reference](./api-reference.md).
 | `/live` | **Blocked by live layout.** Source live route overview with periodic tracking refresh. | `routesApi`, `analyticsApi`, tracking helpers | `apps/corporate/src/app/live/page.tsx` |
 | `/live/trips/:id` | **Blocked by live layout.** Re-exports live trip board and selected-route implementation. | Route list and tracking helpers | `apps/corporate/src/app/live/trips/[id]/page.tsx` |
 | `/live/trips` | **Blocked by live layout.** Source in-transit trip board, map, and tracking. | `routesApi`, tracking helpers | `apps/corporate/src/app/live/trips/page.tsx` |
+| `/location-search` | Interactive Google Maps location search and pin-drag selector storing selection into `sessionStorage`. | Google Maps JS Geocoder (`NEXT_PUBLIC_GOOGLE_MAPS_KEY`) | `apps/corporate/src/app/location-search/page.tsx` |
 | `/login` | Password/OTP sign-in for existing corporate accounts. | `authApi` | `apps/corporate/src/app/login/page.tsx` |
 | `/manager` | Redirects to `/manager/overview`. | None | `apps/corporate/src/app/manager/page.tsx` |
 | `/manager/cancellations-no-show` | Manager view of cancelled requests and no-shows (renders shared cancellation requests view). | `tripsApi.requests` | `apps/corporate/src/app/manager/cancellations-no-show/page.tsx` |

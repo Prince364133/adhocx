@@ -377,6 +377,49 @@ describe('quotes and booking', () => {
     expect(db.quotes.get(quote.quoteId)).toMatchObject({ routeSource: 'GOOGLE_ROUTES', routingPreference: 'TRAFFIC_UNAWARE', routeDistanceM: 22400 });
   });
 
+  it('prices all ordered route legs and locks the same waypoint sequence', async () => {
+    const { svc, db, maps } = build();
+    await publishPlan(svc, 'ALL');
+    const waypoints = [
+      { latitude: 17.42, longitude: 78.40, address: 'Stop one' },
+      { latitude: 17.39, longitude: 78.44, address: 'Stop two' },
+    ];
+    const distances = [10000, 10000, 10000];
+    maps.computeVerifiedRoadDistance.mockImplementation(async () => ({
+      distanceMeters: distances.shift()!,
+      durationSeconds: 600,
+      routeDescription: 'Via road',
+      routingPreference: 'TRAFFIC_UNAWARE',
+      source: 'GOOGLE_ROUTES',
+    }));
+
+    const quote = await svc.createVendorQuote(
+      { pickup: PICKUP, drop: DROP, waypoints, vehicleCategory: 'SEDAN' } as any,
+      'vendor-1',
+    );
+
+    expect(quote.routeDistanceM).toBe(30000);
+    expect(quote.vendorPricePaise).toBe(110000);
+    expect(maps.computeVerifiedRoadDistance).toHaveBeenCalledTimes(3);
+    expect(db.quotes.get(quote.quoteId)?.routeWaypoints).toEqual(waypoints.map(({ latitude, longitude, address }) => ({
+      latitude,
+      longitude,
+      address,
+    })));
+    await expect(svc.lockPricingSnapshotForBooking(quote.quoteId, 'vendor-1', {
+      pickup: PICKUP,
+      drop: DROP,
+      waypoints,
+      vehicleCategory: 'SEDAN',
+    })).resolves.toMatchObject({ distanceM: 30000 });
+    await expect(svc.lockPricingSnapshotForBooking(quote.quoteId, 'vendor-1', {
+      pickup: PICKUP,
+      drop: DROP,
+      waypoints: [...waypoints].reverse(),
+      vehicleCategory: 'SEDAN',
+    })).rejects.toMatchObject({ status: HttpStatus.CONFLICT });
+  });
+
   it('a quote books once: the second consume is refused', async () => {
     const { svc, db, quote } = await quoted();
     await svc.consumeQuote(db, quote.quoteId, 'req-1');

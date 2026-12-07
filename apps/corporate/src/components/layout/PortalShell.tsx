@@ -27,6 +27,7 @@ import {
   CalendarClock,
   ClipboardCheck,
   Settings,
+  CarFront,
 } from 'lucide-react';
 import { SessionProvider, useSession } from '../../lib/auth/SessionContext';
 import { CorporatePermission } from '../../lib/auth/permissions';
@@ -53,6 +54,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Overview', icon: <LayoutDashboard size={18} /> },
   { href: '/routes', label: 'Routes', icon: <Route size={18} /> },
+  { href: '/custom-bookings', label: 'Custom Bookings', icon: <CarFront size={18} /> },
   { href: '/employees', label: 'Employees', icon: <Users size={18} /> },
   { href: '/cancellations', label: 'Cancellations & No-Show', icon: <CalendarX size={18} /> },
   { href: '/manager/schedule-management', label: 'Schedule Managements', icon: <CalendarClock size={18} /> },

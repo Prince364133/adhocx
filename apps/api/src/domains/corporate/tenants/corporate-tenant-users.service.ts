@@ -265,6 +265,7 @@ export class CorporateTenantUsersService {
     return updated;
   }
 
+  /** Permanently deletes (or detaches if driver/vendor linked) a tenant corporate user row; employees/managers keep working with managerUserId SetNull. */
   async deleteUser(tenantId: string, userId: string, actor: CorporateActor) {
     const existing: any = await this.db.user.findFirst({
       where: { id: userId, corporateTenantId: tenantId, role: { in: CORPORATE_USER_ROLES as any } },
@@ -317,9 +318,17 @@ export class CorporateTenantUsersService {
         },
       });
     } else {
-      await this.db.user.delete({
-        where: { id: userId },
-      });
+      await this.db.$transaction([
+        this.db.corporateEmployee.updateMany({
+          where: { managerUserId: userId },
+          data: { managerUserId: null },
+        }),
+        this.db.corporateShiftTemplate.updateMany({
+          where: { managerUserId: userId },
+          data: { managerUserId: null },
+        }),
+        this.db.user.delete({ where: { id: userId } }),
+      ]);
     }
 
     if (typeof this.redis?.revokeUserSessions === 'function') {
@@ -338,8 +347,9 @@ export class CorporateTenantUsersService {
         email: existing.email,
         phone: existing.phone,
         corporateRole: existing.corporateRole,
+        officeIds: existing.corporateOfficeIds,
         detachedOnly,
-      },
+      } as any,
     });
 
     this.logger.log(

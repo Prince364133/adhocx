@@ -13,6 +13,7 @@ Use the [endpoint index](../exact-controller-endpoints.md) to compare method and
 - [UploadsController](./uploads-controller.md) — 2 method decorators; source `apps/api/src/common/storage/uploads.controller.ts`.
 - [CorporateAnalyticsController](./corporate-analytics-controller.md) — 5 method decorators; source `apps/api/src/domains/corporate/analytics/corporate-analytics.controller.ts`.
 - [CorporateBillingController](./corporate-billing-controller.md) — 18 method decorators; source `apps/api/src/domains/corporate/billing/corporate-billing.controller.ts`.
+- [CorporateCustomBookingsController](./corporate-custom-bookings-controller.md) — 10 method decorators; source `apps/api/src/domains/corporate/bookings/corporate-custom-bookings.controller.ts`.
 - [CorporatePayoutWebhookController](./corporate-payout-webhook-controller.md) — 1 method decorators; source `apps/api/src/domains/corporate/billing/corporate-payout-webhook.controller.ts`.
 - [CorporateRateCardController](./corporate-rate-card-controller.md) — 6 method decorators; source `apps/api/src/domains/corporate/billing/corporate-rate-card.controller.ts`.
 - [CorporateDispatchController](./corporate-dispatch-controller.md) — 8 method decorators; source `apps/api/src/domains/corporate/dispatch/corporate-dispatch.controller.ts`.
