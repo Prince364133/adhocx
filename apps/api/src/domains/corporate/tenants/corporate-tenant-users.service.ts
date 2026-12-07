@@ -5,9 +5,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { UserRole } from '@adhocx/contracts';
 import { DatabaseService } from '../../../database/database.service';
+import { RedisService } from '../../../redis/redis.service';
 import { AuditService } from '../../../modules/audit/audit.service';
 import { assertPhoneAvailable } from '../../../common/utils/uniqueness.util';
 import { sanitizeRealName } from '../../../common/utils/name.util';
@@ -78,6 +80,7 @@ export class CorporateTenantUsersService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   async listUsers(tenantId: string) {
@@ -260,6 +263,96 @@ export class CorporateTenantUsersService {
       } as any,
     });
     return updated;
+  }
+
+  async deleteUser(tenantId: string, userId: string, actor: CorporateActor) {
+    const existing: any = await this.db.user.findFirst({
+      where: { id: userId, corporateTenantId: tenantId, role: { in: CORPORATE_USER_ROLES as any } },
+      select: {
+        ...PUBLIC_USER_SELECT,
+        driver: { select: { id: true } },
+        vendor: { select: { id: true } },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Corporate user ${userId} not found in tenant ${tenantId}`);
+    }
+    if (userId === actor.id) {
+      throw new ForbiddenException('You cannot delete your own corporate account');
+    }
+    if (String(existing.role).toUpperCase() === UserRole.ADMIN) {
+      throw new BadRequestException('Cannot delete an administrator account');
+    }
+
+    this.assertActorMayGrant(
+      actor,
+      effectiveCorporateRole(existing) as CorporateRole,
+      existing.corporateOfficeIds ?? [],
+    );
+
+    const actorRole = String(actor.role).toUpperCase();
+    const isPlatformOperator = actorRole === UserRole.ADMIN || actorRole === UserRole.OPS;
+    if (!isPlatformOperator && effectiveCorporateRole(existing) === CorporateRole.CORP_SUPER_ADMIN) {
+      const remainingAdmins = await this.db.user.count({
+        where: {
+          id: { not: userId },
+          corporateTenantId: tenantId,
+          corporateRole: CorporateRole.CORP_SUPER_ADMIN as any,
+          status: 'ACTIVE',
+        },
+      });
+      if (remainingAdmins < 1) {
+        throw new BadRequestException('The tenant must keep at least one active Corporate Super Admin');
+      }
+    }
+
+    const detachedOnly = Boolean(existing.driver || existing.vendor);
+    if (detachedOnly) {
+      await this.db.user.update({
+        where: { id: userId },
+        data: {
+          corporateTenantId: null,
+          corporateRole: null,
+          corporateOfficeIds: [],
+        },
+      });
+    } else {
+      await this.db.user.delete({
+        where: { id: userId },
+      });
+    }
+
+    if (typeof this.redis?.revokeUserSessions === 'function') {
+      await this.redis.revokeUserSessions(userId).catch(() => undefined);
+    }
+
+    await this.audit.log({
+      action: detachedOnly ? 'CORPORATE_USER_DETACHED' : 'CORPORATE_USER_DELETED',
+      userId: actor.id,
+      actorRole: actor.role,
+      entityId: userId,
+      entityType: 'USER',
+      metadata: {
+        tenantId,
+        fullName: existing.fullName,
+        email: existing.email,
+        phone: existing.phone,
+        corporateRole: existing.corporateRole,
+        detachedOnly,
+      },
+    });
+
+    this.logger.log(
+      `Corporate user ${userId} (${existing.fullName}) ${detachedOnly ? 'detached from' : 'deleted from'} tenant ${tenantId} by ${actor.id}`,
+    );
+    return {
+      success: true,
+      id: userId,
+      detachedOnly,
+      message: detachedOnly
+        ? `Corporate access removed for "${existing.fullName}" (existing driver/vendor profile preserved).`
+        : `User "${existing.fullName}" permanently deleted from database.`,
+    };
   }
 
   private parseRole(value: unknown): CorporateRole {

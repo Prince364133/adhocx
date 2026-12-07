@@ -4337,9 +4337,16 @@ export class AdminService {
    * Clear non-cascading foreign key references to a Driver record before deletion.
    */
   private async cleanupDriverRelations(tx: any, driverId: string) {
+    if (tx.corporatePayout?.count) {
+      const payoutCount = await tx.corporatePayout.count({ where: { driverId } });
+      if (payoutCount > 0) {
+        throw new ConflictException(
+          'Cannot permanently delete account with immutable corporate payout history. Suspend or deactivate it instead.',
+        );
+      }
+    }
     await tx.corporateDriverOffer.deleteMany({ where: { driverId } });
     await tx.corporateDriverEarning.deleteMany({ where: { driverId } });
-    await tx.corporatePayout.deleteMany({ where: { driverId } });
     await tx.corporateRoute.updateMany({
       where: { driverId },
       data: { driverId: null },

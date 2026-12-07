@@ -429,6 +429,89 @@ export class FleetService {
   }
 
   /**
+   * Permanently deletes a fleet and associated portal users/records from the database.
+   * Any assigned drivers are detached cleanly so they return to the independent pool.
+   */
+  public async deleteFleet(id: string, adminId?: string) {
+    const fleet = await this.db.fleet.findUnique({
+      where: { id },
+      select: { id: true, name: true, code: true, ownerName: true, phone: true },
+    });
+    if (!fleet) {
+      throw new NotFoundException(`Fleet with ID "${id}" was not found.`);
+    }
+
+    const detachedDriverCount = await this.db.$transaction(async (tx) => {
+      const fleetDrivers = tx.driver?.findMany
+        ? await tx.driver.findMany({
+            where: { fleetId: id },
+            select: { userId: true },
+          })
+        : [];
+      const driverUserIds = fleetDrivers
+        .map((d: any) => d.userId)
+        .filter((uid: unknown): uid is string => typeof uid === 'string' && uid.length > 0);
+
+      const detached = await tx.driver.updateMany({
+        where: { fleetId: id },
+        data: {
+          fleetId: null,
+          fleetAssignedAt: null,
+        },
+      });
+
+      if (driverUserIds.length > 0 && (tx.user as any)?.updateMany) {
+        await (tx.user as any).updateMany({
+          where: { id: { in: driverUserIds } },
+          data: { tokenVersion: { increment: 1 } },
+        });
+      }
+
+      // Clear Restrict FKs referencing FleetAdminUser before cascading Fleet deletion
+      if (tx.fleetPayoutRequest?.deleteMany) {
+        await tx.fleetPayoutRequest.deleteMany({ where: { fleetId: id } });
+      }
+      if (tx.fleetSupportTicket?.deleteMany) {
+        await tx.fleetSupportTicket.deleteMany({ where: { fleetId: id } });
+      }
+
+      await tx.fleet.delete({ where: { id } });
+      return detached.count;
+    });
+
+    if ((this.db as any).auditLog?.create) {
+      await (this.db as any).auditLog
+        .create({
+          data: {
+            actorId: adminId || null,
+            actorRole: 'ADMIN',
+            action: 'ADMIN_FLEET_DELETED',
+            entityName: 'Fleet',
+            entityId: id,
+            payload: {
+              name: fleet.name,
+              code: fleet.code,
+              ownerName: fleet.ownerName,
+              phone: fleet.phone,
+              detachedDrivers: detachedDriverCount,
+            },
+          },
+        })
+        .catch(() => null);
+    }
+
+    this.logger.log(
+      `Fleet "${fleet.name}" (${fleet.code}) permanently deleted from database by Admin ${adminId || 'SYSTEM'} (${detachedDriverCount} drivers detached)`,
+    );
+    return {
+      success: true,
+      id,
+      detachedDrivers: detachedDriverCount,
+      message: `Fleet "${fleet.name}" permanently deleted from database.`,
+    };
+  }
+
+  /**
    * Regenerates a unique Fleet Code, invalidating the previous one with audit confirmation.
    */
   public async regenerateFleetCode(id: string, adminId?: string) {

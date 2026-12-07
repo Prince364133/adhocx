@@ -22,6 +22,7 @@ import {
   Shield,
   Star,
   ExternalLink,
+  Trash2,
 } from "lucide-react";
 import { FleetPortalAccessTab } from "../../components/fleet/FleetPortalAccessTab";
 import { FleetShortfallsTab } from "../../components/fleet/FleetShortfallsTab";
@@ -131,6 +132,10 @@ export default function FleetListPage() {
   // Regenerate Code Dialog
   const [regenTargetFleet, setRegenTargetFleet] = useState<FleetListItem | null>(null);
   const [regenSubmitting, setRegenSubmitting] = useState(false);
+
+  // Delete Fleet Dialog
+  const [deleteTargetFleet, setDeleteTargetFleet] = useState<FleetListItem | null>(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [transferTargetByDriver, setTransferTargetByDriver] = useState<Record<string, string>>({});
 
   const fetchFleets = useCallback(async (isSilent = false) => {
@@ -353,6 +358,35 @@ export default function FleetListPage() {
     }
   };
 
+  // Permanent Delete Confirmation
+  const handleConfirmDeleteFleet = async () => {
+    if (!deleteTargetFleet) return;
+    setDeleteSubmitting(true);
+    try {
+      const target = deleteTargetFleet;
+      const res = await adminApi.deleteFleet(target.id);
+      setDeleteTargetFleet(null);
+      if (selectedFleetId === target.id) {
+        setSelectedFleetId(null);
+        setFleetDetail(null);
+      }
+      setFeedback({
+        type: "success",
+        message:
+          res?.message ||
+          `Fleet "${target.name}" and its portal accounts were permanently deleted from the database.`,
+      });
+      await fetchFleets(true);
+    } catch (err: any) {
+      setFeedback({
+        type: "error",
+        message: err?.message || "Failed to delete fleet from database.",
+      });
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
   // Table Columns
   const columns: Column<FleetListItem>[] = useMemo(
     () => [
@@ -480,6 +514,15 @@ export default function FleetListPage() {
               }}
             >
               <Power size={13} />
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setDeleteTargetFleet(f)}
+              title="Permanently delete fleet and portal accounts from database"
+            >
+              <Trash2 size={13} style={{ marginRight: "4px" }} />
+              Delete
             </Button>
           </div>
         ),
@@ -743,15 +786,26 @@ export default function FleetListPage() {
                   </button>
                 </div>
               </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, marginBottom: "4px" }}>
-                  OPERATIONAL STATUS
+              <div style={{ textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
+                <div>
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, marginBottom: "4px" }}>
+                    OPERATIONAL STATUS
+                  </div>
+                  <StatusBadge
+                    status={fleetDetail.fleet.status}
+                    label={fleetDetail.fleet.status === "ACTIVE" ? "Active" : "Inactive"}
+                    size="md"
+                  />
                 </div>
-                <StatusBadge
-                  status={fleetDetail.fleet.status}
-                  label={fleetDetail.fleet.status === "ACTIVE" ? "Active" : "Inactive"}
-                  size="md"
-                />
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setDeleteTargetFleet(fleetDetail.fleet)}
+                  title="Permanently delete this fleet from database"
+                >
+                  <Trash2 size={13} style={{ marginRight: "4px" }} />
+                  Delete Fleet
+                </Button>
               </div>
             </div>
 
@@ -1778,6 +1832,21 @@ export default function FleetListPage() {
         confirmLabel="Regenerate Code"
         variant="warning"
         isLoading={regenSubmitting}
+      />
+
+      {/* Dialog: Permanently Delete Fleet */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteTargetFleet)}
+        onClose={() => {
+          if (!deleteSubmitting) setDeleteTargetFleet(null);
+        }}
+        onConfirm={handleConfirmDeleteFleet}
+        title={`Permanently Delete Fleet "${deleteTargetFleet?.name}"?`}
+        subtitle="Irreversible database removal"
+        description={`Are you sure you want to permanently delete "${deleteTargetFleet?.name}" (${deleteTargetFleet?.code || ""}) from the database? All associated Fleet Portal login accounts, schedules, incentives, shortfall records, and support tickets will be permanently removed. Linked drivers will return to the independent pool.`}
+        confirmLabel="Permanently Delete"
+        variant="danger"
+        isLoading={deleteSubmitting}
       />
     </div>
   );

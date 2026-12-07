@@ -265,6 +265,57 @@ export class FleetAdminOperationsService {
     return this.mapPortalUser(updated);
   }
 
+  async deleteFleetUser(
+    fleetId: string,
+    userId: string,
+    admin?: AuthUserDto,
+  ) {
+    const existing = await this.db.fleetAdminUser.findFirst({
+      where: { id: userId, fleetId },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        errorCode: 'FLEET_USER_NOT_FOUND',
+        message: 'Fleet Portal user not found for this fleet.',
+      });
+    }
+
+    const [payoutCount, ticketCount] = await Promise.all([
+      this.db.fleetPayoutRequest?.count
+        ? this.db.fleetPayoutRequest.count({ where: { requestedById: userId } })
+        : Promise.resolve(0),
+      this.db.fleetSupportTicket?.count
+        ? this.db.fleetSupportTicket.count({ where: { createdById: userId } })
+        : Promise.resolve(0),
+    ]);
+
+    if (payoutCount > 0 || ticketCount > 0) {
+      throw new ConflictException({
+        errorCode: 'FLEET_USER_HAS_HISTORY',
+        message:
+          'Cannot permanently delete this portal user because payout requests or support tickets are linked to them. Deactivate access instead, or delete the entire fleet.',
+      });
+    }
+
+    await this.db.fleetAdminUser.delete({
+      where: { id: existing.id },
+    });
+
+    await this.writeAudit(admin, 'FLEET_PORTAL_USER_DELETED', 'FleetAdminUser', existing.id, {
+      fleetId,
+      fullName: existing.fullName,
+      phone: existing.phone,
+      email: existing.email,
+      role: existing.role,
+    });
+
+    return {
+      success: true,
+      id: existing.id,
+      message: `Portal user "${existing.fullName}" permanently deleted.`,
+    };
+  }
+
   // ── Fleet Payout Requests (FleetPayoutRequest) ───────────────────────────────
 
   private mapAdminPayout(

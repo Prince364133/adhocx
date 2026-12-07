@@ -3,14 +3,16 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, Plus, Search } from "lucide-react";
+import { ArrowRight, Building2, Plus, Search, Trash2 } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import { CorporateTenantListItem } from "../../lib/api/types";
 import {
   Button,
   Card,
+  ConfirmDialog,
   DataTable,
   ErrorState,
+  FeedbackBanner,
   Input,
   PageHeader,
   Select,
@@ -38,6 +40,12 @@ export default function CompaniesPage() {
   const [loadError, setLoadError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [deleteTarget, setDeleteTarget] = useState<CorporateTenantListItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,21 +149,35 @@ export default function CompaniesPage() {
         header: "",
         align: "right",
         render: (company) => (
-          <Link
-            href={`/companies/${company.id}`}
-            onClick={(event) => event.stopPropagation()}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              color: "var(--text-brand)",
-              textDecoration: "none",
-              fontSize: "0.8125rem",
-              fontWeight: 700,
-            }}
-          >
-            View profile <ArrowRight size={14} />
-          </Link>
+          <div className="flex items-center justify-end gap-2">
+            <Link
+              href={`/companies/${company.id}`}
+              onClick={(event) => event.stopPropagation()}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                color: "var(--text-brand)",
+                textDecoration: "none",
+                fontSize: "0.8125rem",
+                fontWeight: 700,
+              }}
+            >
+              View profile <ArrowRight size={14} />
+            </Link>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={(event) => {
+                event.stopPropagation();
+                setDeleteTarget(company);
+              }}
+              title="Permanently delete company and users from database"
+            >
+              <Trash2 size={13} style={{ marginRight: 4 }} />
+              Delete
+            </Button>
+          </div>
         ),
       },
     ],
@@ -182,6 +204,33 @@ export default function CompaniesPage() {
     router.push(`/companies/${result.companyId}?${params.toString()}`);
   }
 
+  async function handleConfirmDeleteCompany() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const target = deleteTarget;
+      const res = await adminApi.deleteCorporateTenant(target.id);
+      setDeleteTarget(null);
+      setFeedback({
+        type: "success",
+        message:
+          res?.message ||
+          `Company "${target.name}" permanently deleted from database.`,
+      });
+      setRefreshKey((current) => current + 1);
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Could not delete company from database.",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -197,6 +246,16 @@ export default function CompaniesPage() {
           </Button>
         }
       />
+
+      {feedback && (
+        <div style={{ marginBottom: "1rem" }}>
+          <FeedbackBanner
+            type={feedback.type}
+            message={feedback.message}
+            onDismiss={() => setFeedback(null)}
+          />
+        </div>
+      )}
 
       <Card padding="md" style={{ marginBottom: "1rem" }}>
         <div className="flex items-center gap-3 flex-wrap">
@@ -266,6 +325,20 @@ export default function CompaniesPage() {
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onCreated={handleCreated}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        onConfirm={handleConfirmDeleteCompany}
+        variant="danger"
+        title={`Permanently Delete "${deleteTarget?.name}"?`}
+        subtitle="Irreversible database removal"
+        description={`Are you sure you want to permanently delete "${deleteTarget?.name}" (${deleteTarget?.code || ""}) from the database? All offices, employees, rosters, routes, invoices, and company manager accounts will be permanently removed.`}
+        confirmLabel="Permanently Delete"
+        isLoading={deleting}
       />
     </>
   );

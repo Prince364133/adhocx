@@ -1625,6 +1625,13 @@ export const adminApi = {
         body: input,
       },
     ),
+  deleteCorporateTenant: (id: string) =>
+    apiClient<{ success: boolean; id: string; deletedUsers?: number; message: string }>(
+      `/corporate/tenants/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      },
+    ),
   uploadCorporateTenantLogo: (id: string, file: File) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -1729,6 +1736,11 @@ export const adminApi = {
     apiClient<CorporateCompanyUser>(
       `/corporate/tenants/${encodeURIComponent(id)}/users/${encodeURIComponent(userId)}`,
       { method: "PATCH", body: input },
+    ),
+  deleteCorporateCompanyUser: (id: string, userId: string) =>
+    apiClient<{ success: boolean; id: string; detachedOnly?: boolean; message: string }>(
+      `/corporate/tenants/${encodeURIComponent(id)}/users/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
     ),
 
   getCorporateRoutes: (params: {
@@ -2426,6 +2438,12 @@ export const adminApi = {
       body: { status, reason },
     }),
 
+  deleteFleet: (id: string) =>
+    apiClient<{ success: boolean; id: string; detachedDrivers?: number; message: string }>(
+      `/admin/fleets/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
+
   regenerateFleetCode: (id: string) =>
     apiClient<FleetListItem>(`/admin/fleets/${id}/regenerate-code`, {
       method: "POST",
@@ -2512,6 +2530,12 @@ export const adminApi = {
         method: "PATCH",
         body: payload,
       },
+    ),
+
+  deleteFleetPortalUser: (fleetId: string, userId: string) =>
+    apiClient<{ success: boolean; id: string; message: string }>(
+      `/admin/fleets/${encodeURIComponent(fleetId)}/users/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
     ),
 
   listFleetPayouts: (params?: {

@@ -18,6 +18,7 @@ import {
   Pencil,
   Plus,
   Shield,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -41,6 +42,7 @@ import {
 import {
   Button,
   Card,
+  ConfirmDialog,
   Drawer,
   Form,
   PageHeader,
@@ -391,6 +393,9 @@ export default function CompanyProfilePage() {
     billingSameAsRegistered: true,
     billingAddress: "",
   });
+  const [deleteCompanyOpen, setDeleteCompanyOpen] = useState(false);
+  const [deleteUserTarget, setDeleteUserTarget] = useState<CorporateCompanyUser | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -975,6 +980,55 @@ export default function CompanyProfilePage() {
     }
   }
 
+  async function confirmDeleteCompany() {
+    if (!company) return;
+    setDeleting(true);
+    setNotice(null);
+    try {
+      await adminApi.deleteCorporateTenant(company.id);
+      setDeleteCompanyOpen(false);
+      router.push("/companies");
+    } catch (error) {
+      setDeleteCompanyOpen(false);
+      setNotice({
+        kind: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Could not delete company from database.",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function confirmDeleteCompanyUser() {
+    if (!deleteUserTarget) return;
+    setDeleting(true);
+    setNotice(null);
+    try {
+      const target = deleteUserTarget;
+      const res = await adminApi.deleteCorporateCompanyUser(companyId, target.id);
+      setDeleteUserTarget(null);
+      if (!(await loadData())) return;
+      setNotice({
+        kind: "success",
+        text: res?.message || `User "${target.fullName}" deleted from database.`,
+      });
+    } catch (error) {
+      setDeleteUserTarget(null);
+      setNotice({
+        kind: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Could not delete corporate user.",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function changeOfficeIds(officeId: string, checked: boolean) {
     setUserDraft((current) => ({
       ...current,
@@ -1446,6 +1500,28 @@ export default function CompanyProfilePage() {
                       </small>
                     </div>
                   </div>
+                  <div
+                    className="mt-5 pt-4 flex items-center justify-between gap-4 flex-wrap"
+                    style={{ borderTop: "1px solid var(--border-light)" }}
+                  >
+                    <div>
+                      <div className="text-body font-bold text-primary">
+                        Delete company permanently
+                      </div>
+                      <small className="block text-muted mt-tight">
+                        Permanently remove this company, its offices, employees, routes, and manager accounts from the database.
+                      </small>
+                    </div>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      leftIcon={<Trash2 size={14} />}
+                      disabled={saving || deleting}
+                      onClick={() => setDeleteCompanyOpen(true)}
+                    >
+                      Delete company
+                    </Button>
+                  </div>
                 </>
               )}
             </SectionCard>
@@ -1876,6 +1952,7 @@ export default function CompanyProfilePage() {
                               user.status === "ACTIVE",
                             )
                           }
+                          onDelete={() => setDeleteUserTarget(user)}
                           active={user.status === "ACTIVE"}
                         />
                       </TableCell>
@@ -2392,6 +2469,34 @@ export default function CompanyProfilePage() {
           </Form>
         )}
       </Drawer>
+
+      <ConfirmDialog
+        isOpen={deleteCompanyOpen}
+        onClose={() => {
+          if (!deleting) setDeleteCompanyOpen(false);
+        }}
+        onConfirm={confirmDeleteCompany}
+        variant="danger"
+        title={`Permanently delete "${company.name}"?`}
+        subtitle="Irreversible database removal"
+        description={`Are you sure you want to permanently delete "${company.name}" (${company.code}) from the database? All associated offices, employees, rosters, routes, drafts, and corporate manager accounts will be permanently removed.`}
+        confirmLabel="Permanently Delete"
+        isLoading={deleting}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteUserTarget)}
+        onClose={() => {
+          if (!deleting) setDeleteUserTarget(null);
+        }}
+        onConfirm={confirmDeleteCompanyUser}
+        variant="danger"
+        title={`Permanently delete "${deleteUserTarget?.fullName}"?`}
+        subtitle="Irreversible database removal"
+        description={`Are you sure you want to permanently delete manager account "${deleteUserTarget?.fullName}" (${deleteUserTarget?.email || deleteUserTarget?.phone || ""}) from the database?`}
+        confirmLabel="Permanently Delete"
+        isLoading={deleting}
+      />
     </>
   );
 }
@@ -2477,10 +2582,12 @@ function FormActions({
 function RowActions({
   onEdit,
   onToggle,
+  onDelete,
   active,
 }: {
   onEdit: () => void;
   onToggle: () => void;
+  onDelete?: () => void;
   active: boolean;
 }) {
   return (
@@ -2503,6 +2610,17 @@ function RowActions({
       >
         {active ? <X size={14} /> : <Check size={14} />}
       </Button>
+      {onDelete && (
+        <Button
+          size="sm"
+          variant="danger"
+          onClick={onDelete}
+          aria-label="Delete"
+          title="Permanently delete user from database"
+        >
+          <Trash2 size={14} />
+        </Button>
+      )}
     </div>
   );
 }

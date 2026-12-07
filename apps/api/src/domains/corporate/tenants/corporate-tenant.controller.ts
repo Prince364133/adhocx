@@ -150,6 +150,18 @@ export class CorporateTenantController {
     return this.tenantService.updateTenant(id, dto, req.user?.id);
   }
 
+  @Delete(':id')
+  @Roles(UserRole.ADMIN)
+  @CorporateResource('tenant', 'id')
+  @ApiOperation({ summary: 'Permanently delete a corporate tenant and associated records from database' })
+  @ApiResponse({ status: 200, description: 'Tenant permanently deleted from database' })
+  public async deleteTenant(
+    @Param('id') id: string,
+    @Req() req: any,
+  ) {
+    return this.tenantService.deleteTenant(id, req.user?.id);
+  }
+
   @Post(':id/logo')
   @Roles(...CORPORATE_PORTAL_ROLES)
   @CorporateResource('tenant', 'id')
@@ -227,6 +239,20 @@ export class CorporateTenantController {
     @Req() req: any,
   ) {
     return this.usersService.updateUser(tenantId, userId, body, req.user);
+  }
+
+  @Delete(':id/users/:userId')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('users:invite')
+  @ApiOperation({ summary: 'Permanently delete a corporate user account from database' })
+  @ApiResponse({ status: 200, description: 'Corporate user deleted permanently' })
+  public async deleteUser(
+    @Param('id') tenantId: string,
+    @Param('userId') userId: string,
+    @Req() req: any,
+  ) {
+    return this.usersService.deleteUser(tenantId, userId, req.user);
   }
 
   // ---------------------------------------------------------------------------

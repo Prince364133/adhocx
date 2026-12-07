@@ -42,8 +42,8 @@ const HeaderTitleText: React.FC<{ title?: string }> = ({ title }) => {
     if (pathname.startsWith("/drivers")) return "Drivers Directory";
     if (pathname.startsWith("/fleets")) return "Fleet Management";
     if (pathname.startsWith("/companies")) return "Corporate Clients";
-    if (pathname.startsWith("/users") || pathname.startsWith("/vendors"))
-      return "Corporate Vendors";
+    if (pathname.startsWith("/users")) return "Platform Users";
+    if (pathname.startsWith("/vendors")) return "Corporate Vendors";
     if (pathname.startsWith("/safety/sos")) return "Emergency SOS";
     if (pathname.startsWith("/requirements")) return "Requirements & Sourcing";
     if (pathname.startsWith("/assignments")) return "Assignment Operations";

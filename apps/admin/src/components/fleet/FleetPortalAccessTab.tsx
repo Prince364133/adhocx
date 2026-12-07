@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { KeyRound, Shield, UserPlus } from "lucide-react";
+import { KeyRound, Shield, Trash2, UserPlus } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import type { AdminFleetPortalUserItem } from "../../lib/api/types";
-import { Button, StatusBadge } from "../common";
+import { Button, ConfirmDialog, StatusBadge } from "../common";
 
 interface Props {
   fleetId: string;
@@ -40,6 +40,8 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
   const [resetTargetId, setResetTargetId] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState("");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deleteTargetUser, setDeleteTargetUser] = useState<AdminFleetPortalUserItem | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -107,6 +109,28 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
       );
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleConfirmDeleteUser = async () => {
+    if (!deleteTargetUser) return;
+    setDeletingUser(true);
+    try {
+      const target = deleteTargetUser;
+      const res = await adminApi.deleteFleetPortalUser(fleetId, target.id);
+      setDeleteTargetUser(null);
+      onNotify(
+        "success",
+        res?.message || `Portal user "${target.fullName}" permanently deleted from database.`,
+      );
+      await loadUsers();
+    } catch (err: unknown) {
+      onNotify(
+        "error",
+        err instanceof Error ? err.message : "Failed to delete portal user from database.",
+      );
+    } finally {
+      setDeletingUser(false);
     }
   };
 
@@ -361,6 +385,15 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                   <KeyRound size={12} style={{ marginRight: "4px" }} />
                   Reset Password
                 </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => setDeleteTargetUser(u)}
+                  title="Permanently delete Fleet Portal user from database"
+                >
+                  <Trash2 size={12} style={{ marginRight: "4px" }} />
+                  Delete
+                </Button>
               </div>
 
               {editTargetId === u.id && (
@@ -475,6 +508,20 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTargetUser)}
+        onClose={() => {
+          if (!deletingUser) setDeleteTargetUser(null);
+        }}
+        onConfirm={handleConfirmDeleteUser}
+        variant="danger"
+        title={`Permanently Delete Portal User "${deleteTargetUser?.fullName}"?`}
+        subtitle="Irreversible database removal"
+        description={`Are you sure you want to permanently remove "${deleteTargetUser?.fullName}" (${deleteTargetUser?.phone}) from the database? They will immediately lose all Fleet Portal access.`}
+        confirmLabel="Permanently Delete"
+        isLoading={deletingUser}
+      />
     </div>
   );
 };

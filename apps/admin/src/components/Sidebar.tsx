@@ -29,6 +29,7 @@ import {
   Wrench,
   ChevronRight,
   List,
+  Users,
 } from "lucide-react";
 import { AdhocxBrandLogo } from "./AdhocxBrandLogo";
 import { ConfirmDialog } from "./common/ConfirmDialog";
@@ -245,6 +246,7 @@ const NAV_ITEMS: NavGroupItem[] = [
       { href: "/coupons", label: "Coupons", icon: Ticket, matchPath: "/coupons" },
       { href: "/blogs", label: "Blogs", icon: Newspaper, matchPath: "/blogs" },
       { href: "/feature-flags", label: "Feature Flags", icon: Sliders, matchPath: "/feature-flags" },
+      { href: "/users", label: "Platform Users", icon: Users, matchPath: "/users" },
       { href: "/audit", label: "Audit Logs", icon: FileText, matchPath: "/audit" },
     ],
   },
@@ -260,8 +262,7 @@ function isChildActive(
 ): boolean {
   const pathMatch =
     pathname === child.matchPath ||
-    pathname.startsWith(`${child.matchPath}/`) ||
-    (child.matchPath === "/vendors" && pathname.startsWith("/users"));
+    pathname.startsWith(`${child.matchPath}/`);
 
   if (!pathMatch) return false;
   if (child.matchContext) {

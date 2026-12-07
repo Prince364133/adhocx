@@ -3,5 +3,5 @@
 import UsersAndVendorsView from "./UsersAndVendorsView";
 
 export default function UsersAndVendorsPage() {
-  return <UsersAndVendorsView initialSection="VENDORS" />;
+  return <UsersAndVendorsView initialSection="USERS" />;
 }

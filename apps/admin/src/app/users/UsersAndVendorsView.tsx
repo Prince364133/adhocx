@@ -30,6 +30,7 @@ import {
   VendorListItem,
   CorporateVendorDetail,
   VendorOrderItem,
+  UserListItem,
 } from "../../lib/api/types";
 import {
   PageHeader,
@@ -55,12 +56,23 @@ const VENDOR_STATUS_TABS = [
   { id: "SUSPENDED", label: "Suspended" },
 ];
 
+const USER_ROLE_TABS = [
+  { id: "ALL", label: "All Roles" },
+  { id: "EMPLOYEE", label: "Employees" },
+  { id: "CUSTOMER", label: "Customers" },
+  { id: "DRIVER", label: "Drivers" },
+  { id: "VENDOR", label: "Vendors" },
+  { id: "CORPORATE_ADMIN", label: "Corp Admins" },
+  { id: "CORPORATE_MANAGER", label: "Corp Managers" },
+];
+
 export default function UsersAndVendorsView({
-  initialSection: _initialSection = "VENDORS",
+  initialSection = "VENDORS",
 }: {
   initialSection?: "VENDORS" | "USERS";
 } = {}) {
   const router = useRouter();
+  const [activeSection, setActiveSection] = useState<"VENDORS" | "USERS">(initialSection);
 
   // Manual Vendor Onboarding Modal State
   const [isOnboardVendorOpen, setIsOnboardVendorOpen] = useState(false);
@@ -81,6 +93,12 @@ export default function UsersAndVendorsView({
   const [vendorSearch, setVendorSearch] = useState("");
   const [vendors, setVendors] = useState<VendorListItem[]>([]);
   const [vendorsLoading, setVendorsLoading] = useState(true);
+
+  // Platform users listing state
+  const [userRoleTab, setUserRoleTab] = useState("ALL");
+  const [userSearch, setUserSearch] = useState("");
+  const [platformUsers, setPlatformUsers] = useState<UserListItem[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
 
   // Dedicated Full-Page Selection States
   const [selectedVendor, setSelectedVendor] =
@@ -104,6 +122,8 @@ export default function UsersAndVendorsView({
     id: string;
     name: string;
     phone?: string;
+    kind: "VENDOR" | "USER";
+    role?: string;
   } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -131,8 +151,16 @@ export default function UsersAndVendorsView({
 
   // Initial Data Load
   useEffect(() => {
-    loadVendors(vendorTab);
-  }, [vendorTab]);
+    if (activeSection === "VENDORS") {
+      loadVendors(vendorTab);
+    }
+  }, [activeSection, vendorTab]);
+
+  useEffect(() => {
+    if (activeSection === "USERS") {
+      loadUsers(userRoleTab);
+    }
+  }, [activeSection, userRoleTab]);
 
   useEffect(() => {
     const vendorId = new URLSearchParams(window.location.search).get("vendorId");
@@ -176,6 +204,45 @@ export default function UsersAndVendorsView({
       setVendorsLoading(false);
     }
   }
+
+  async function loadUsers(role: string) {
+    setUsersLoading(true);
+    try {
+      const all: UserListItem[] = [];
+      const seen = new Set<string>();
+      for (let page = 1; page <= 20; page += 1) {
+        const chunk = await adminApi
+          .getUsers({ role, page, limit: 100 })
+          .catch(() => [] as UserListItem[]);
+        let added = 0;
+        for (const item of chunk) {
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            all.push(item);
+            added += 1;
+          }
+        }
+        if (chunk.length < 100 || added === 0) break;
+      }
+      setPlatformUsers(all);
+    } finally {
+      setUsersLoading(false);
+    }
+  }
+
+  // Filtered Platform Users List
+  const filteredUsers = useMemo(() => {
+    if (!userSearch) return platformUsers;
+    const q = userSearch.toLowerCase().trim();
+    return platformUsers.filter(
+      (u) =>
+        (u.fullName && u.fullName.toLowerCase().includes(q)) ||
+        (u.phone && u.phone.toLowerCase().includes(q)) ||
+        (u.email && u.email.toLowerCase().includes(q)) ||
+        (u.companyName && u.companyName.toLowerCase().includes(q)) ||
+        (u.role && u.role.toLowerCase().includes(q)),
+    );
+  }, [platformUsers, userSearch]);
 
   // Filtered Vendor List
   const filteredVendors = useMemo(() => {
@@ -365,13 +432,22 @@ export default function UsersAndVendorsView({
     if (!deleteTarget) return;
     setDeleteLoading(true);
     try {
-      await adminApi.deleteVendor(deleteTarget.id);
-      setAlert({
-        type: "success",
-        message: `Corporate vendor "${deleteTarget.name}" permanently deleted from database.`,
-      });
-      if (selectedVendor?.id === deleteTarget.id) setSelectedVendor(null);
-      loadVendors(vendorTab);
+      if (deleteTarget.kind === "USER") {
+        await adminApi.deleteUser(deleteTarget.id);
+        setAlert({
+          type: "success",
+          message: `User "${deleteTarget.name}" permanently deleted from database.`,
+        });
+        loadUsers(userRoleTab);
+      } else {
+        await adminApi.deleteVendor(deleteTarget.id);
+        setAlert({
+          type: "success",
+          message: `Corporate vendor "${deleteTarget.name}" permanently deleted from database.`,
+        });
+        if (selectedVendor?.id === deleteTarget.id) setSelectedVendor(null);
+        loadVendors(vendorTab);
+      }
       setDeleteTarget(null);
     } catch (err: unknown) {
       setAlert({
@@ -695,7 +771,11 @@ export default function UsersAndVendorsView({
         onConfirm={handleExecuteDelete}
         variant="danger"
         title={
-          deleteTarget ? "Permanently Delete Corporate Vendor?" : "Permanently Delete Record?"
+          deleteTarget
+            ? deleteTarget.kind === "USER"
+              ? "Permanently Delete User From Database?"
+              : "Permanently Delete Corporate Vendor?"
+            : "Permanently Delete Record?"
         }
         subtitle="Irreversible database removal"
         description={
@@ -706,9 +786,10 @@ export default function UsersAndVendorsView({
                 {deleteTarget.name}{" "}
                 {deleteTarget.phone ? `(${deleteTarget.phone})` : ""}
               </strong>{" "}
-              from the AdhocX database? All associated vendor records,
-              requirements, trips, and authentication sessions will be
-              permanently purged.
+              from the AdhocX database?{" "}
+              {deleteTarget.kind === "USER"
+                ? "All linked user profile data and active authentication sessions will be permanently removed."
+                : "All associated vendor records, requirements, trips, and authentication sessions will be permanently purged."}
             </>
           ) : (
             ""
@@ -835,6 +916,7 @@ export default function UsersAndVendorsView({
                 setDeleteTarget({ id: selectedVendor.id,
                   name: selectedVendor.companyName,
                   phone: selectedVendor.phone,
+                  kind: "VENDOR",
                 })
               }
               leftIcon={<Trash2 size={14} />}
@@ -1751,6 +1833,7 @@ export default function UsersAndVendorsView({
               setDeleteTarget({ id: u.id,
                 name: u.companyName || u.contactPerson,
                 phone: u.phone,
+                kind: "VENDOR",
               });
             }}
             title="Permanently Delete Vendor from Database"
@@ -1763,6 +1846,164 @@ export default function UsersAndVendorsView({
     },
   ];
 
+  const userColumns: Column<UserListItem>[] = [
+    {
+      key: "fullName",
+      label: "User & Contact",
+      sortable: true,
+      render: (u) => (
+        <div className="flex items-center gap-3">
+          <div
+            className="rounded-md bg-brand-subtle flex items-center justify-center text-brand flex-shrink-0"
+            style={{
+              width: "38px",
+              height: "38px",
+              border: "1px solid rgba(var(--brand-primary-rgb), 0.25)",
+            }}
+          >
+            <Users size={18} />
+          </div>
+          <div>
+            <div className="font-bold text-primary text-value">{u.fullName}</div>
+            <div className="text-sm text-secondary mt-snug">
+              {u.phone && u.phone !== "Not Available" ? u.phone : u.email}
+            </div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "role",
+      label: "Role",
+      sortable: true,
+      render: (u) => <StatusBadge status={u.role} size="sm" />,
+    },
+    {
+      key: "companyName",
+      label: "Organization / Email",
+      render: (u) => (
+        <div>
+          <div className="text-sm font-medium text-primary">{u.companyName || "Platform User"}</div>
+          <div className="text-xs text-muted">{u.email}</div>
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      label: "Status",
+      sortable: true,
+      render: (u) => <StatusBadge status={u.status} size="sm" />,
+    },
+    {
+      key: "createdAt",
+      label: "Registered",
+      sortable: true,
+      render: (u) => (
+        <span className="text-sm text-muted">
+          {new Date(u.createdAt).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      label: "Action",
+      align: "right",
+      render: (u) => {
+        const isAdminRole = String(u.role).toUpperCase() === "ADMIN";
+        return (
+          <div className="flex justify-end items-center gap-snug">
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={isAdminRole}
+              onClick={() =>
+                setDeleteTarget({
+                  id: u.id,
+                  name: u.fullName,
+                  phone: u.phone !== "Not Available" ? u.phone : u.email,
+                  kind: "USER",
+                  role: u.role,
+                })
+              }
+              title={
+                isAdminRole
+                  ? "Administrator accounts cannot be deleted"
+                  : "Permanently Delete User from Database"
+              }
+              style={{ padding: "0.35rem 0.65rem" }}
+            >
+              <Trash2 size={13} style={{ marginRight: "0.25rem" }} /> Delete
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
+
+  const sectionSwitcher = (
+    <div className="flex items-center gap-2">
+      <Button
+        variant={activeSection === "VENDORS" ? "primary" : "outline"}
+        size="sm"
+        onClick={() => setActiveSection("VENDORS")}
+      >
+        Corporate Vendors
+      </Button>
+      <Button
+        variant={activeSection === "USERS" ? "primary" : "outline"}
+        size="sm"
+        onClick={() => setActiveSection("USERS")}
+      >
+        All Platform Users
+      </Button>
+    </div>
+  );
+
+  if (activeSection === "USERS") {
+    return (
+      <div className="admin-page">
+        <PageHeader
+          title="Platform Users"
+          subtitle="Browse all database user accounts across roles and permanently remove test or obsolete accounts"
+          liveStatus={`${platformUsers.length} Users Loaded`}
+          actions={sectionSwitcher}
+        />
+
+        {alert && (
+          <FeedbackBanner
+            type={alert.type}
+            message={alert.message}
+            onDismiss={() => setAlert(null)}
+          />
+        )}
+
+        <FilterBar
+          tabs={USER_ROLE_TABS}
+          activeTab={userRoleTab}
+          onTabChange={setUserRoleTab}
+          search={userSearch}
+          onSearchChange={setUserSearch}
+          searchPlaceholder="Search by user name, phone, email, organization, or role..."
+        />
+
+        <DataTable
+          columns={userColumns}
+          data={filteredUsers}
+          keyExtractor={(u) => u.id}
+          loading={usersLoading}
+          emptyTitle="No platform users found"
+          emptySubtitle={`No user accounts match the role filter "${userRoleTab}".`}
+        />
+
+        {sharedDialogs}
+      </div>
+    );
+  }
+
   return (
     <div className="admin-page">
       <PageHeader
@@ -1770,14 +2011,17 @@ export default function UsersAndVendorsView({
         subtitle="Lifecycle oversight of corporate vendor organizations, enterprise fleet partners, and transport providers across the AdhocX platform"
         liveStatus="Accounts Active"
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsOnboardVendorOpen(true)}
-            leftIcon={<Plus size={15} />}
-          >
-            Onboard Vendor
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {sectionSwitcher}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsOnboardVendorOpen(true)}
+              leftIcon={<Plus size={15} />}
+            >
+              Onboard Vendor
+            </Button>
+          </div>
         }
       />
 

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -139,6 +140,18 @@ export class FleetAdminOperationsController {
     @CurrentUser() user: AuthUserDto,
   ) {
     return this.ops.updateFleetUser(fleetId, userId, dto, user);
+  }
+
+  @Delete(':fleetId/users/:userId')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Permanently delete a Fleet Portal user from the database' })
+  @SwaggerResponse({ status: 200, description: 'Fleet portal user deleted permanently' })
+  async deleteFleetUser(
+    @Param('fleetId') fleetId: string,
+    @Param('userId') userId: string,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.ops.deleteFleetUser(fleetId, userId, user);
   }
 
   // ── Fleet Shortfall Claims (FleetShortfallRecord) ────────────────────────────

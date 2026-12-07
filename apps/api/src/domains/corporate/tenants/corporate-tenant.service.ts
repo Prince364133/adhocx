@@ -574,6 +574,142 @@ export class CorporateTenantService {
     return updated;
   }
 
+  /**
+   * Permanently delete a corporate tenant and all operational child records + tenant-only
+   * user accounts from the database. Preserves immutable billing integrity by blocking
+   * deletion when issued credit notes or batched driver payouts already exist.
+   */
+  async deleteTenant(tenantId: string, actorUserId?: string) {
+    const tenant: any = await this.db.corporateTenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, name: true, code: true },
+    });
+    if (!tenant) {
+      throw new NotFoundException(`Corporate tenant ${tenantId} not found`);
+    }
+
+    const dbAny = this.db as any;
+    const [creditNoteCount, batchedEarningCount] = await Promise.all([
+      dbAny.corporateCreditNote?.count
+        ? dbAny.corporateCreditNote.count({ where: { tenantId } })
+        : Promise.resolve(0),
+      dbAny.corporateDriverEarning?.count
+        ? dbAny.corporateDriverEarning.count({
+            where: {
+              route: { tenantId },
+              payoutBatchId: { not: null },
+            },
+          })
+        : Promise.resolve(0),
+    ]);
+
+    if (creditNoteCount > 0 || batchedEarningCount > 0) {
+      throw new ConflictException(
+        'Cannot permanently delete company because immutable credit notes or settled driver payout batches exist. Change company status to Terminated instead.',
+      );
+    }
+
+    const result = await this.db.$transaction(async (tx: any) => {
+      const del = async (model: string, where: Record<string, unknown>) => {
+        if (tx[model]?.deleteMany) {
+          await tx[model].deleteMany({ where });
+        }
+      };
+
+      await del('corporateInvoiceDispute', { tenantId });
+      await del('corporateInvoiceLine', { invoice: { tenantId } });
+      await del('corporateInvoice', { tenantId });
+      await del('corporateDriverEarning', { route: { tenantId } });
+      await del('corporateDriverOffer', { tenantId });
+      await del('corporateTripFeedback', { tenantId });
+      await del('corporateSosAlert', { tenantId });
+      await del('corporateRouteStop', { route: { tenantId } });
+      await del('corporateTransportRequest', { tenantId });
+      await del('corporateRosterEntry', { roster: { tenantId } });
+      await del('corporateRoster', { tenantId });
+      await del('corporateRoute', { tenantId });
+      await del('corporateSupportTicket', { tenantId });
+      await del('corporateEmployee', { tenantId });
+      await del('corporateTransportZone', { tenantId });
+      await del('corporateOffice', { tenantId });
+
+      const tenantUsers: any[] = tx.user?.findMany
+        ? await tx.user.findMany({
+            where: { corporateTenantId: tenantId },
+            select: {
+              id: true,
+              role: true,
+              driver: { select: { id: true } },
+              vendor: { select: { id: true } },
+            },
+          })
+        : [];
+
+      const pureUserIds = tenantUsers
+        .filter((u) => String(u.role).toUpperCase() !== UserRole.ADMIN && !u.driver && !u.vendor)
+        .map((u) => u.id);
+      const detachedUserIds = tenantUsers
+        .filter((u) => !pureUserIds.includes(u.id))
+        .map((u) => u.id);
+
+      if (detachedUserIds.length > 0 && tx.user?.updateMany) {
+        await tx.user.updateMany({
+          where: { id: { in: detachedUserIds } },
+          data: {
+            corporateTenantId: null,
+            corporateRole: null,
+            corporateOfficeIds: [],
+          },
+        });
+      }
+
+      if (pureUserIds.length > 0 && tx.user?.deleteMany) {
+        await tx.user.deleteMany({
+          where: { id: { in: pureUserIds } },
+        });
+      }
+
+      await tx.corporateTenant.delete({ where: { id: tenantId } });
+
+      return {
+        allUserIds: tenantUsers.map((u) => u.id),
+        deletedUsersCount: pureUserIds.length,
+        detachedUsersCount: detachedUserIds.length,
+      };
+    });
+
+    if (typeof this.redis?.revokeUserSessions === 'function') {
+      await Promise.all(
+        result.allUserIds.map((uid: string) =>
+          this.redis!.revokeUserSessions(uid).catch(() => undefined),
+        ),
+      );
+    }
+
+    await this.audit.log({
+      action: 'CORPORATE_TENANT_DELETED',
+      userId: actorUserId,
+      entityId: tenantId,
+      entityType: 'CORPORATE_TENANT',
+      metadata: {
+        code: tenant.code,
+        name: tenant.name,
+        deletedUsersCount: result.deletedUsersCount,
+        detachedUsersCount: result.detachedUsersCount,
+      },
+    });
+
+    this.logger.log(
+      `Corporate tenant "${tenant.name}" (${tenant.code}) permanently deleted from DB by ${actorUserId || 'SYSTEM'} (${result.deletedUsersCount} users deleted)`,
+    );
+    return {
+      success: true,
+      id: tenantId,
+      deletedUsers: result.deletedUsersCount,
+      message: `Company "${tenant.name}" permanently deleted from database.`,
+    };
+  }
+
   async updateTenantProfile(
     tenantId: string,
     dto: UpdateCorporateTenantProfileDto,

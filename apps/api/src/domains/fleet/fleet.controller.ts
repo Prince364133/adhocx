@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -98,6 +99,17 @@ export class FleetController {
     @CurrentUser() user: AuthUserDto,
   ) {
     return this.fleetService.updateFleetStatus(id, dto, user?.id);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Permanently delete a fleet and associated portal users from database' })
+  @SwaggerResponse({ status: 200, description: 'Fleet deleted permanently' })
+  async deleteFleet(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.fleetService.deleteFleet(id, user?.id);
   }
 
   @Post(':id/regenerate-code')
