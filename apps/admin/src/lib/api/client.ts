@@ -82,6 +82,7 @@ import {
   CorporateOfficeInput,
   CorporateDepartmentItem,
   CorporateDepartmentInput,
+  CorporateEmployeeItem,
   CorporateTransportZoneItem,
   CorporateTransportZoneInput,
   CorporateCompanyUser,
@@ -1740,6 +1741,51 @@ export const adminApi = {
   deleteCorporateCompanyUser: (id: string, userId: string) =>
     apiClient<{ success: boolean; id: string; detachedOnly?: boolean; message: string }>(
       `/corporate/tenants/${encodeURIComponent(id)}/users/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
+    ),
+  getCorporateEmployees: async (
+    id: string,
+    params?: { search?: string; isActive?: boolean },
+  ): Promise<CorporateEmployeeItem[]> => {
+    const all: CorporateEmployeeItem[] = [];
+    const seen = new Set<string>();
+    for (let page = 1; page <= 20; page += 1) {
+      const q = new URLSearchParams({ page: String(page), limit: "100" });
+      if (params?.search) q.set("search", params.search);
+      if (params?.isActive !== undefined) q.set("isActive", String(params.isActive));
+      const res = await apiClient<{ items?: CorporateEmployeeItem[] } | CorporateEmployeeItem[]>(
+        `/corporate/tenants/${encodeURIComponent(id)}/employees?${q.toString()}`,
+      );
+      const chunk = Array.isArray(res) ? res : res?.items || [];
+      let added = 0;
+      for (const emp of chunk) {
+        if (!seen.has(emp.id)) {
+          seen.add(emp.id);
+          all.push(emp);
+          added += 1;
+        }
+      }
+      if (chunk.length < 100 || added === 0) break;
+    }
+    return all;
+  },
+  updateCorporateEmployee: (
+    id: string,
+    employeeId: string,
+    input: { isActive?: boolean; fullName?: string; department?: string },
+  ) =>
+    apiClient<CorporateEmployeeItem>(
+      `/corporate/tenants/${encodeURIComponent(id)}/employees/${encodeURIComponent(employeeId)}`,
+      { method: "PATCH", body: input },
+    ),
+  deleteCorporateEmployee: (id: string, employeeId: string, force = true) =>
+    apiClient<{
+      id: string;
+      deleted: boolean;
+      deactivated: boolean;
+      message: string;
+    }>(
+      `/corporate/tenants/${encodeURIComponent(id)}/employees/${encodeURIComponent(employeeId)}${force ? "?force=true" : ""}`,
       { method: "DELETE" },
     ),
 

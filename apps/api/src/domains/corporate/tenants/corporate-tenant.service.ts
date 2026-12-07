@@ -1693,6 +1693,7 @@ export class CorporateTenantService {
     actorUserId?: string,
     officeScope?: string[] | null,
     managerUserId?: string,
+    forceHardDelete = false,
   ) {
     const existing = await this.getEmployeeById(tenantId, employeeId, officeScope, managerUserId);
 
@@ -1733,11 +1734,12 @@ export class CorporateTenantService {
     ]);
 
     if (
-      historicalStopsCount > 0 ||
-      ticketsCount > 0 ||
-      completedReqsCount > 0 ||
-      feedbackCount > 0 ||
-      rosterEntriesCount > 0
+      !forceHardDelete &&
+      (historicalStopsCount > 0 ||
+        ticketsCount > 0 ||
+        completedReqsCount > 0 ||
+        feedbackCount > 0 ||
+        rosterEntriesCount > 0)
     ) {
       await this.db.$transaction(async (tx) => {
         // Re-verify IN_TRANSIT inside transaction to avoid TOCTOU race while boarding
@@ -1862,6 +1864,21 @@ export class CorporateTenantService {
       });
       const affectedRouteIds = Array.from(new Set(pendingStops.map((s) => s.routeId)));
 
+      if (forceHardDelete) {
+        const delByEmp = async (model: string) => {
+          if ((tx as any)[model]?.deleteMany) {
+            await (tx as any)[model].deleteMany({ where: { employeeId } });
+          }
+        };
+        await delByEmp('corporateTripFeedback');
+        await delByEmp('corporateSupportTicket');
+        await delByEmp('corporateNoShowReactivationRequest');
+        await delByEmp('corporateAddressRequest');
+        await delByEmp('corporateManagerRequest');
+        await delByEmp('corporateEmployeeEmergencyContact');
+        await delByEmp('corporateRosterEntry');
+      }
+
       await tx.corporateRouteStop.deleteMany({ where: { employeeId } });
       await tx.corporateTransportRequest.deleteMany({ where: { employeeId } });
       await tx.corporateEmployeeLocation.deleteMany({ where: { employeeId } });
@@ -1913,7 +1930,11 @@ export class CorporateTenantService {
       userId: actorUserId,
       entityId: employeeId,
       entityType: 'CORPORATE_EMPLOYEE',
-      metadata: { tenantId, employeeCode: existing.employeeCode },
+      metadata: {
+        tenantId,
+        employeeCode: existing.employeeCode,
+        forcedHardDelete: forceHardDelete,
+      },
     });
 
     return {

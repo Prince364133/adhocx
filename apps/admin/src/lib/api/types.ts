@@ -214,6 +214,25 @@ export interface CorporateCompanyUser {
   createdAt: string;
 }
 
+export interface CorporateEmployeeItem {
+  id: string;
+  tenantId: string;
+  officeId: string;
+  employeeCode: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  gender: string;
+  department?: string | null;
+  costCenter?: string | null;
+  isActive: boolean;
+  noShowAccessBlocked?: boolean;
+  userId?: string | null;
+  createdAt: string;
+  office?: { id: string; name: string; code: string } | null;
+  locations?: Array<{ id: string; addressText: string; isDefault: boolean }>;
+}
+
 export interface InviteCorporateCompanyUserInput {
   fullName: string;
   email?: string;

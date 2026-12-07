@@ -627,14 +627,24 @@ export class CorporateTenantController {
   @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
   @CorporateResource('tenant', 'id')
   @CorporatePermission('employees:write')
-  @ApiOperation({ summary: 'Delete an employee (or soft-deactivate if historical trips/tickets exist)' })
+  @ApiOperation({ summary: 'Delete an employee (soft-deactivates if history exists unless ADMIN passes force=true)' })
   @ApiResponse({ status: 200, description: 'Employee deleted or deactivated' })
   public async deleteEmployee(
     @Param('id') tenantId: string,
     @Param('employeeId') employeeId: string,
     @Req() req: any,
+    @Query('force') force?: string,
   ) {
-    return this.tenantService.deleteEmployee(tenantId, employeeId, req.user?.id, scopeOf(req), managerOf(req));
+    const forceHardDelete =
+      force === 'true' && String(req?.user?.role || '').toUpperCase() === UserRole.ADMIN;
+    return this.tenantService.deleteEmployee(
+      tenantId,
+      employeeId,
+      req.user?.id,
+      scopeOf(req),
+      managerOf(req),
+      forceHardDelete,
+    );
   }
 
   @Post(':id/employees/:employeeId/locations')

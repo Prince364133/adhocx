@@ -258,4 +258,81 @@ describe('Permanent Database Deletion Operations', () => {
       expect(db.user.delete).not.toHaveBeenCalled();
     });
   });
+
+  describe('CorporateTenantService.deleteEmployee force hard delete', () => {
+    it('hard-deletes employee with history and linked login when forceHardDelete is true', async () => {
+      const makeDel = () => ({ deleteMany: jest.fn().mockResolvedValue({ count: 1 }) });
+      const empRecord = {
+        id: 'emp-1',
+        tenantId: 'ten-1',
+        officeId: 'off-1',
+        employeeCode: 'E001',
+        fullName: 'Test Employee',
+        userId: 'u-emp-1',
+        office: { id: 'off-1', name: 'HQ' },
+        locations: [],
+      };
+      const db: any = {
+        corporateEmployee: {
+          findFirst: jest.fn().mockResolvedValue(empRecord),
+          update: jest.fn().mockResolvedValue(empRecord),
+          delete: jest.fn().mockResolvedValue(empRecord),
+        },
+        corporateRouteStop: {
+          count: jest.fn()
+            .mockResolvedValueOnce(0) // outer activeInTransitStops
+            .mockResolvedValueOnce(2) // historicalStopsCount
+            .mockResolvedValueOnce(0), // txInTransit
+          findMany: jest.fn()
+            .mockResolvedValueOnce([{ routeId: 'rte-1' }])
+            .mockResolvedValueOnce([]),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        corporateRoute: {
+          update: jest.fn().mockResolvedValue({}),
+        },
+        corporateSupportTicket: {
+          count: jest.fn().mockResolvedValue(1),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        corporateTransportRequest: {
+          count: jest.fn().mockResolvedValue(1),
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        corporateTripFeedback: {
+          count: jest.fn().mockResolvedValue(1),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        corporateRosterEntry: {
+          count: jest.fn().mockResolvedValue(1),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        corporateNoShowReactivationRequest: makeDel(),
+        corporateAddressRequest: makeDel(),
+        corporateManagerRequest: makeDel(),
+        corporateEmployeeEmergencyContact: makeDel(),
+        corporateEmployeeLocation: makeDel(),
+        user: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'u-emp-1', role: UserRole.EMPLOYEE }),
+          delete: jest.fn().mockResolvedValue({ id: 'u-emp-1' }),
+          update: jest.fn(),
+        },
+        $transaction: jest.fn((cb: any) => cb(db)),
+      };
+      const audit: any = { log: jest.fn().mockResolvedValue(undefined) };
+      const redis: any = { revokeUserSessions: jest.fn().mockResolvedValue(undefined) };
+
+      const service = new CorporateTenantService(db, audit, {} as any, undefined, redis);
+      const res = await service.deleteEmployee('ten-1', 'emp-1', 'admin-1', null, undefined, true);
+
+      expect(res).toMatchObject({ id: 'emp-1', deleted: true, deactivated: false });
+      expect(db.corporateTripFeedback.deleteMany).toHaveBeenCalledWith({ where: { employeeId: 'emp-1' } });
+      expect(db.corporateRosterEntry.deleteMany).toHaveBeenCalledWith({ where: { employeeId: 'emp-1' } });
+      expect(db.corporateEmployee.delete).toHaveBeenCalledWith({ where: { id: 'emp-1' } });
+      expect(db.user.delete).toHaveBeenCalledWith({ where: { id: 'u-emp-1' } });
+      expect(redis.revokeUserSessions).toHaveBeenCalledWith('u-emp-1');
+    });
+  });
 });

@@ -19,6 +19,7 @@ import {
   Plus,
   Shield,
   Trash2,
+  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import {
   CorporateCompanyUser,
   CorporateDepartmentInput,
   CorporateDepartmentItem,
+  CorporateEmployeeItem,
   CorporateOfficeInput,
   CorporateOfficeItem,
   CorporateTenantProfile,
@@ -50,7 +52,7 @@ import {
 } from "../../../components/common";
 
 type Section =
-  "organization" | "legal" | "offices" | "departments" | "zones" | "users";
+  "organization" | "legal" | "offices" | "departments" | "zones" | "users" | "employees";
 type Notice = { kind: "success" | "error"; text: string } | null;
 type OfficeDraft = CorporateOfficeInput;
 type DepartmentDraft = CorporateDepartmentInput;
@@ -61,6 +63,7 @@ const sectionItems: { id: Section; label: string; icon: React.ReactNode }[] = [
   { id: "organization", label: "Organization", icon: <Building2 size={17} /> },
   { id: "legal", label: "Legal & tax", icon: <FileText size={17} /> },
   { id: "users", label: "Manager", icon: <Users size={17} /> },
+  { id: "employees", label: "Employees", icon: <UserCheck size={17} /> },
 ];
 
 const roleOptions = [
@@ -342,17 +345,19 @@ export default function CompanyProfilePage() {
   const [departments, setDepartments] = useState<CorporateDepartmentItem[]>([]);
   const [zones, setZones] = useState<CorporateTransportZoneItem[]>([]);
   const [users, setUsers] = useState<CorporateCompanyUser[]>([]);
+  const [employees, setEmployees] = useState<CorporateEmployeeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<Notice>(null);
   const [hqOfficeWarning, setHqOfficeWarning] = useState<string | null>(null);
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [search, setSearch] = useState<
-    Record<"offices" | "departments" | "zones" | "users", string>
+    Record<"offices" | "departments" | "zones" | "users" | "employees", string>
   >({
     offices: "",
     departments: "",
     zones: "",
     users: "",
+    employees: "",
   });
   const [drawer, setDrawer] = useState<
     "office" | "department" | "zone" | "user" | null
@@ -395,19 +400,21 @@ export default function CompanyProfilePage() {
   });
   const [deleteCompanyOpen, setDeleteCompanyOpen] = useState(false);
   const [deleteUserTarget, setDeleteUserTarget] = useState<CorporateCompanyUser | null>(null);
+  const [deleteEmployeeTarget, setDeleteEmployeeTarget] = useState<CorporateEmployeeItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setNotice(null);
     try {
-      const [profile, officeItems, departmentItems, zoneItems, userItems] =
+      const [profile, officeItems, departmentItems, zoneItems, userItems, employeeItems] =
         await Promise.all([
           adminApi.getCorporateTenant(companyId),
           adminApi.getCorporateOffices(companyId),
           adminApi.getCorporateDepartments(companyId),
           adminApi.getCorporateTransportZones(companyId),
           adminApi.getCorporateCompanyUsers(companyId),
+          adminApi.getCorporateEmployees(companyId).catch(() => [] as CorporateEmployeeItem[]),
         ]);
       setCompany(profile);
       setOffices(officeItems);
@@ -417,6 +424,7 @@ export default function CompanyProfilePage() {
      setUsers(
   userItems.filter((user) => user.corporateRole === "CORP_SUPER_ADMIN"),
 );
+      setEmployees(employeeItems);
      
       setOrganizationDraft({
         name: profile.name || "",
@@ -537,9 +545,25 @@ export default function CompanyProfilePage() {
         ),
     );
   }, [users, search.users]);
+  const filteredEmployees = useMemo(() => {
+    const query = search.employees.trim().toLowerCase();
+    return employees.filter(
+      (emp) =>
+        !query ||
+        [
+          emp.fullName,
+          emp.employeeCode,
+          emp.email,
+          emp.phoneNumber,
+          emp.department,
+          emp.costCenter,
+          emp.office?.name,
+        ].some((value) => value?.toLowerCase().includes(query)),
+    );
+  }, [employees, search.employees]);
 
   function setSearchFor(
-    key: "offices" | "departments" | "zones" | "users",
+    key: "offices" | "departments" | "zones" | "users" | "employees",
     value: string,
   ) {
     setSearch((current) => ({ ...current, [key]: value }));
@@ -932,7 +956,7 @@ export default function CompanyProfilePage() {
   }
 
   async function toggleActive(
-    kind: "office" | "department" | "zone" | "user",
+    kind: "office" | "department" | "zone" | "user" | "employee",
     id: string,
     isActive: boolean,
   ) {
@@ -943,7 +967,9 @@ export default function CompanyProfilePage() {
           ? "department"
           : kind === "zone"
             ? "transport zone"
-            : "user";
+            : kind === "employee"
+              ? "employee"
+              : "user";
     const verb = isActive ? "Deactivate" : "Reactivate";
     if (!window.confirm(`${verb} this ${subject}?`)) return;
     setNotice(null);
@@ -962,6 +988,10 @@ export default function CompanyProfilePage() {
         });
       if (kind === "user")
         await adminApi.updateCorporateCompanyUser(companyId, id, {
+          isActive: !isActive,
+        });
+      if (kind === "employee")
+        await adminApi.updateCorporateEmployee(companyId, id, {
           isActive: !isActive,
         });
       if (!(await loadData())) return;
@@ -1023,6 +1053,35 @@ export default function CompanyProfilePage() {
           error instanceof Error
             ? error.message
             : "Could not delete corporate user.",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function confirmDeleteEmployee() {
+    if (!deleteEmployeeTarget) return;
+    setDeleting(true);
+    setNotice(null);
+    try {
+      const target = deleteEmployeeTarget;
+      const res = await adminApi.deleteCorporateEmployee(companyId, target.id, true);
+      setDeleteEmployeeTarget(null);
+      if (!(await loadData())) return;
+      setNotice({
+        kind: "success",
+        text:
+          res?.message ||
+          `Employee "${target.fullName}" permanently deleted from database.`,
+      });
+    } catch (error) {
+      setDeleteEmployeeTarget(null);
+      setNotice({
+        kind: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Could not delete employee from database.",
       });
     } finally {
       setDeleting(false);
@@ -1969,6 +2028,94 @@ export default function CompanyProfilePage() {
               </p>
             </SectionCard>
           )}
+
+          {section === "employees" && (
+            <SectionCard
+              title={`Employees (${employees.length})`}
+              description="View corporate employees registered under this company and permanently remove employee records from the database."
+            >
+              <SearchBox
+                value={search.employees}
+                onChange={(value) => setSearchFor("employees", value)}
+                label="Search employees"
+              />
+              <DataTable
+                headers={[
+                  "Employee",
+                  "Office",
+                  "Department",
+                  "Status",
+                  "Created",
+                  "",
+                ]}
+              >
+                {filteredEmployees.length === 0 ? (
+                  <EmptyRow colSpan={6} text="No matching employees." />
+                ) : (
+                  filteredEmployees.map((emp) => (
+                    <tr key={emp.id}>
+                      <TableCell>
+                        <strong>{emp.fullName}</strong>{" "}
+                        <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+                          ({emp.employeeCode})
+                        </span>
+                        <div className="text-muted" style={{ marginTop: 3 }}>
+                          {emp.phoneNumber || emp.email || "No contact"}
+                          {emp.email && emp.phoneNumber ? ` · ${emp.email}` : ""}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {emp.office ? `${emp.office.name} (${emp.office.code})` : "—"}
+                      </TableCell>
+                      <TableCell>
+                        {emp.department || "—"}
+                        {emp.costCenter ? ` · ${emp.costCenter}` : ""}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <StatusBadge
+                            status={emp.isActive ? "ACTIVE" : "INACTIVE"}
+                            size="sm"
+                          />
+                          {emp.noShowAccessBlocked && (
+                            <StatusBadge status="SUSPENDED" label="No-Show Blocked" size="sm" />
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {new Date(emp.createdAt).toLocaleDateString()}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-compact">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              void toggleActive("employee", emp.id, emp.isActive)
+                            }
+                            aria-label={emp.isActive ? "Deactivate" : "Reactivate"}
+                            title={emp.isActive ? "Deactivate" : "Reactivate"}
+                          >
+                            {emp.isActive ? <X size={14} /> : <Check size={14} />}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() => setDeleteEmployeeTarget(emp)}
+                            aria-label="Delete employee"
+                            title="Permanently delete employee and login account from database"
+                          >
+                            <Trash2 size={14} style={{ marginRight: 4 }} />
+                            Delete
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </tr>
+                  ))
+                )}
+              </DataTable>
+            </SectionCard>
+          )}
         </div>
       </div>
 
@@ -2494,6 +2641,20 @@ export default function CompanyProfilePage() {
         title={`Permanently delete "${deleteUserTarget?.fullName}"?`}
         subtitle="Irreversible database removal"
         description={`Are you sure you want to permanently delete manager account "${deleteUserTarget?.fullName}" (${deleteUserTarget?.email || deleteUserTarget?.phone || ""}) from the database?`}
+        confirmLabel="Permanently Delete"
+        isLoading={deleting}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteEmployeeTarget)}
+        onClose={() => {
+          if (!deleting) setDeleteEmployeeTarget(null);
+        }}
+        onConfirm={confirmDeleteEmployee}
+        variant="danger"
+        title={`Permanently delete employee "${deleteEmployeeTarget?.fullName}"?`}
+        subtitle="Irreversible database removal"
+        description={`Are you sure you want to permanently delete employee "${deleteEmployeeTarget?.fullName}" (${deleteEmployeeTarget?.employeeCode || ""}${deleteEmployeeTarget?.phoneNumber ? ` · ${deleteEmployeeTarget.phoneNumber}` : ""}) from the database? All saved locations, transport requests, route stops, support tickets, and linked employee login credentials will be permanently removed.`}
         confirmLabel="Permanently Delete"
         isLoading={deleting}
       />
