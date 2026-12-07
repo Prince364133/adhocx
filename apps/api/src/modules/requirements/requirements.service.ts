@@ -16,6 +16,8 @@ import {
   RequirementSummaryDto,
   RequirementQueryDto,
   CancelRequirementDto,
+  UpdateTripAddressesDto,
+  TripAddressUpdateQuoteDto,
   RequirementStatus,
   AssignmentStatus,
   VerificationStatus,
@@ -726,6 +728,254 @@ export class RequirementsService {
   }
 
   /**
+   * Update pickup and/or destination address on an unfulfilled requirement before driver assignment,
+   * re-calculating distance rate cards, settling wallet delta, and re-dispatching waves cleanly.
+   */
+  async updateRequirementAddresses(
+    id: string,
+    vendorUserId: string,
+    role: string | undefined,
+    dto: UpdateTripAddressesDto,
+  ): Promise<RequirementResponseDto | TripAddressUpdateQuoteDto> {
+    if (!UUID_REGEX.test(id)) {
+      throw new NotFoundException(`Requirement '${id}' not found`);
+    }
+    const vendor = await this.db.vendor.findUnique({ where: { userId: vendorUserId } });
+    const requirement = await this.db.requirement.findUnique({
+      where: { id },
+      include: {
+        pricingSnapshot: true,
+        offers: { where: { status: OfferStatus.SENT } },
+      },
+    });
+    if (!requirement) {
+      throw new NotFoundException('Requirement not found');
+    }
+    if (role !== UserRole.ADMIN && (!vendor || requirement.vendorId !== vendor.id)) {
+      throw new ForbiddenException('Not authorized to edit addresses on this requirement');
+    }
+
+    const preAssignmentStatuses: RequirementStatus[] = [
+      RequirementStatus.POSTED,
+      RequirementStatus.DISPATCHING,
+      RequirementStatus.NO_DRIVER_AVAILABLE,
+    ];
+    if (!preAssignmentStatuses.includes(requirement.status as RequirementStatus) || requirement.assignedQuantity > 0) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'REQUIREMENT_ALREADY_ASSIGNED',
+        message: 'A driver is already assigned. Update pickup/destination directly on the active trip.',
+      });
+    }
+    if (!dto.pickupLocation && !dto.dropLocation) {
+      throw new BadRequestException('Provide pickupLocation and/or dropLocation to update.');
+    }
+
+    const nextPickup = dto.pickupLocation
+      ? {
+          latitude: dto.pickupLocation.latitude,
+          longitude: dto.pickupLocation.longitude,
+          address: dto.pickupLocation.address || requirement.pickupAddress,
+        }
+      : {
+          latitude: Number(requirement.pickupLat),
+          longitude: Number(requirement.pickupLng),
+          address: requirement.pickupAddress,
+        };
+
+    const nextDrop = dto.dropLocation
+      ? {
+          latitude: dto.dropLocation.latitude,
+          longitude: dto.dropLocation.longitude,
+          address: dto.dropLocation.address || requirement.dropAddress,
+        }
+      : {
+          latitude: Number(requirement.dropLat),
+          longitude: Number(requirement.dropLng),
+          address: requirement.dropAddress,
+        };
+
+    const snap = (requirement as any).pricingSnapshot ?? null;
+    const hasEscort = Boolean(
+      snap?.hasEscort ||
+        (typeof requirement.notes === 'string' && requirement.notes.includes('Security Escort: Required')),
+    );
+
+    const amendedQuote = await this.distancePricing.quoteTripRouteAmendment({
+      pickup: nextPickup,
+      drop: nextDrop,
+      vehicleCategory: requirement.vehicleType,
+      hasEscort,
+      pickupTime: requirement.reportingTime,
+      selectedRouteDistanceMeters: dto.selectedRouteDistanceMeters,
+      selectedRouteSummary: dto.selectedRouteSummary,
+    });
+
+    const qty = Math.max(1, Number(requirement.quantity || 1));
+    const prevPerVehicleInr = snap?.vendorPricePaise
+      ? Number((snap.vendorPricePaise / 100).toFixed(2))
+      : Number(requirement.ratePerVehicle ?? Number(requirement.totalAmount) / qty);
+    const prevTotalInr = Number(requirement.totalAmount ?? prevPerVehicleInr * qty);
+    const newPerVehicleInr = Number((amendedQuote.vendorPricePaise / 100).toFixed(2));
+    const newTotalInr = Number((newPerVehicleInr * qty).toFixed(2));
+    const walletDeltaRupees = Number((newTotalInr - prevTotalInr).toFixed(2));
+
+    const vendorAccount = await this.db.vendor.findUnique({ where: { id: requirement.vendorId } });
+    const walletBalanceRupees = Number(vendorAccount?.escrowBalance ?? 0);
+    const hasSufficientBalance = walletDeltaRupees <= 0 || walletBalanceRupees >= walletDeltaRupees;
+    const shortfallRupees = hasSufficientBalance
+      ? 0
+      : Number((walletDeltaRupees - walletBalanceRupees).toFixed(2));
+
+    if (dto.previewOnly) {
+      return {
+        tripId: id,
+        previousVendorPriceRupees: prevTotalInr,
+        newVendorPriceRupees: newTotalInr,
+        walletDeltaRupees,
+        distanceMeters: amendedQuote.distanceM,
+        displayedKm: amendedQuote.displayedKm,
+        routeSummary: amendedQuote.routeSummary,
+        walletBalanceRupees,
+        hasSufficientBalance,
+        shortfallRupees,
+      };
+    }
+
+    const updatedReq = await this.db.$transaction(async (tx) => {
+      if (walletDeltaRupees > 0) {
+        const debited = await tx.vendor.updateMany({
+          where: { id: requirement.vendorId, escrowBalance: { gte: walletDeltaRupees } },
+          data: { escrowBalance: { decrement: walletDeltaRupees } },
+        });
+        if (debited.count !== 1) {
+          const freshVendor = await tx.vendor.findUnique({ where: { id: requirement.vendorId } });
+          const available = Number(freshVendor?.escrowBalance ?? 0);
+          throw new BadRequestException({
+            statusCode: 400,
+            code: 'INSUFFICIENT_WALLET_BALANCE',
+            requiredAdditionalAmount: walletDeltaRupees,
+            availableBalance: available,
+            shortfallRupees: Math.max(0, Number((walletDeltaRupees - available).toFixed(2))),
+            message: `Insufficient AdhocX Wallet balance: extra ₹${walletDeltaRupees} required (available ₹${available}). Please top up your wallet.`,
+          });
+        }
+        const afterVendor = await tx.vendor.findUniqueOrThrow({ where: { id: requirement.vendorId } });
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: 'VENDOR',
+            accountId: requirement.vendorId,
+            entryType: 'DEBIT',
+            amount: walletDeltaRupees,
+            balanceAfter: afterVendor.escrowBalance,
+            referenceType: 'REQUIREMENT_ROUTE_AMENDMENT_DEBIT',
+            referenceId: requirement.id,
+            description: `Additional escrow for ${qty}x requirement ${requirement.id.slice(-6)} route update (${amendedQuote.displayedKm} km, ₹${prevTotalInr} -> ₹${newTotalInr})`,
+          },
+        });
+      } else if (walletDeltaRupees < 0) {
+        const refundDelta = Math.abs(walletDeltaRupees);
+        const afterVendor = await tx.vendor.update({
+          where: { id: requirement.vendorId },
+          data: { escrowBalance: { increment: refundDelta } },
+        });
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: 'VENDOR',
+            accountId: requirement.vendorId,
+            entryType: 'CREDIT',
+            amount: refundDelta,
+            balanceAfter: afterVendor.escrowBalance,
+            referenceType: 'REQUIREMENT_ROUTE_AMENDMENT_REFUND',
+            referenceId: requirement.id,
+            description: `Escrow refund for shorter ${qty}x requirement ${requirement.id.slice(-6)} route update (${amendedQuote.displayedKm} km, ₹${prevTotalInr} -> ₹${newTotalInr})`,
+          },
+        });
+      }
+
+      if (tx.tripPricingSnapshot?.upsert) {
+        await tx.tripPricingSnapshot.upsert({
+          where: { requirementId: requirement.id },
+          create: {
+            requirementId: requirement.id,
+            planId: amendedQuote.planId,
+            planVersion: amendedQuote.planVersion,
+            distanceM: amendedQuote.distanceM,
+            slabId: amendedQuote.slabId,
+            vendorPricePaise: amendedQuote.vendorPricePaise,
+            driverPayoutPaise: amendedQuote.driverPayoutPaise,
+            grossSpreadPaise: amendedQuote.grossSpreadPaise,
+            hasEscort: amendedQuote.hasEscort,
+            escortFarePaise: amendedQuote.escortFarePaise,
+            overrideReason: 'VENDOR_REQUIREMENT_ADDRESS_AMENDMENT',
+          },
+          update: {
+            planId: amendedQuote.planId,
+            planVersion: amendedQuote.planVersion,
+            distanceM: amendedQuote.distanceM,
+            slabId: amendedQuote.slabId,
+            vendorPricePaise: amendedQuote.vendorPricePaise,
+            driverPayoutPaise: amendedQuote.driverPayoutPaise,
+            grossSpreadPaise: amendedQuote.grossSpreadPaise,
+            hasEscort: amendedQuote.hasEscort,
+            escortFarePaise: amendedQuote.escortFarePaise,
+            overrideReason: 'VENDOR_REQUIREMENT_ADDRESS_AMENDMENT',
+          },
+        });
+      }
+
+      const saved = await tx.requirement.update({
+        where: { id: requirement.id },
+        data: {
+          pickupAddress: nextPickup.address,
+          pickupLat: nextPickup.latitude,
+          pickupLng: nextPickup.longitude,
+          dropAddress: nextDrop.address,
+          dropLat: nextDrop.latitude,
+          dropLng: nextDrop.longitude,
+          ratePerVehicle: newPerVehicleInr,
+          totalAmount: newTotalInr,
+        },
+        include: { pricingSnapshot: true },
+      });
+
+      if (requirement.offers?.length > 0) {
+        await tx.offer.updateMany({
+          where: { requirementId: id, status: OfferStatus.SENT },
+          data: { status: OfferStatus.CANCELLED },
+        });
+      }
+
+      return saved;
+    }, { timeout: 30000, maxWait: 10000 });
+
+    if (requirement.offers?.length > 0) {
+      for (const offer of requirement.offers) {
+        this.notifications.emitEvent(`driver:${offer.driverId}`, 'OFFER_CANCELLED', {
+          offerId: offer.id,
+          requirementId: id,
+          reason: 'Requirement route updated by customer',
+        });
+      }
+      if (requirement.status === RequirementStatus.DISPATCHING) {
+        this.dispatchService.dispatchRequirement(id, true).catch((err) =>
+          this.logger.warn(`Re-dispatch after requirement address edit failed: ${err?.message}`),
+        );
+      }
+    }
+
+    await this.audit.log({
+      userId: vendorUserId,
+      action: 'REQUIREMENT_ADDRESSES_UPDATED',
+      entityType: 'REQUIREMENT',
+      entityId: id,
+      metadata: { distanceM: amendedQuote.distanceM, walletDeltaRupees, newTotalInr },
+    });
+
+    return this.mapToDto(updatedReq);
+  }
+
+  /**
    * Cancel requirement with state machine validation and active offer invalidation.
    */
   async cancelRequirement(
@@ -776,10 +1026,16 @@ export class RequirementsService {
         throw new NotFoundException('Requirement not found');
       }
 
-      // Refund unfulfilled capacity from the authoritative post-lock count
+      // Refund unfulfilled capacity from the authoritative post-lock count.
+      // Use ratePerVehicle * unassigned first so per-trip price amendments on sibling cabs never distort unfulfilled refunds.
       unassigned = fresh.quantity - fresh.assignedQuantity;
-      if (unassigned > 0 && Number(fresh.totalAmount) > 0 && fresh.quantity > 0) {
-        refundAmount = Math.round((unassigned / fresh.quantity) * Number(fresh.totalAmount));
+      if (unassigned > 0) {
+        const perVehicle = Number(fresh.ratePerVehicle ?? 0);
+        if (perVehicle > 0) {
+          refundAmount = Math.round(unassigned * perVehicle);
+        } else if (Number(fresh.totalAmount) > 0 && fresh.quantity > 0) {
+          refundAmount = Math.round((unassigned / fresh.quantity) * Number(fresh.totalAmount));
+        }
       }
 
       if (refundAmount > 0) {

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../routes/app_routes.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/user_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_radius.dart';
@@ -10,6 +12,9 @@ import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_typography.dart';
 import '../../shared/widgets/app_primary_button.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
+import '../../shared/widgets/trip_address_editor_sheet.dart';
+import '../../shared/widgets/trip_cancellation_sheet.dart';
+import '../../utils/geofence_utils.dart';
 
 enum TripStatusState {
   upcoming,
@@ -41,6 +46,7 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
   late TripStatusState _currentStatus;
   Map<String, dynamic>? _trip;
   bool _isLoading = true;
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
 
   @override
   void initState() {
@@ -53,6 +59,47 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
     } else {
       _loadTrip();
     }
+    _tripRealtimeSub = GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
+      if (!mounted) return;
+      final activeId = (_trip?['id'] ?? _trip?['tripId'])?.toString();
+      if (activeId != null && evt['tripId']?.toString() == activeId) {
+        if ((evt['event'] == 'TRIP_GEOFENCE_UPDATE' || evt['event'] == 'POST_OTP_CANCEL_LOCKED') && _trip != null) {
+          setState(() {
+            _trip = {
+              ..._trip!,
+              if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
+              if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
+              if (evt['canVendorCancelPostOtp'] != null) 'canVendorCancelPostOtp': evt['canVendorCancelPostOtp'],
+            };
+          });
+        } else {
+          _refreshCurrentTrip();
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _tripRealtimeSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshCurrentTrip() async {
+    final tripId = (_trip?['id'] ?? _trip?['tripId'])?.toString();
+    if (tripId == null || tripId.isEmpty) {
+      await _loadTrip();
+      return;
+    }
+    try {
+      final res = await UserService.instance.getTrip(tripId);
+      if (res is Map && mounted) {
+        setState(() {
+          _trip = Map<String, dynamic>.from(res);
+          _deriveStateFromTrip();
+        });
+      }
+    } catch (_) {}
   }
 
   void _deriveStateFromTrip() {
@@ -248,6 +295,30 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
                                     ),
                                   ],
                                 ),
+                                if (_trip != null &&
+                                    _currentStatus != TripStatusState.completed &&
+                                    _currentStatus != TripStatusState.cancelled &&
+                                    _currentStatus != TripStatusState.noShow) ...[
+                                  const SizedBox(height: 8),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton.icon(
+                                      onPressed: () async {
+                                        final updated = await TripAddressEditorSheet.show(context, trip: _trip!);
+                                        if (updated != null && mounted) {
+                                          await _refreshCurrentTrip();
+                                        }
+                                      },
+                                      icon: const Icon(Icons.edit_location_alt_outlined, size: 16),
+                                      label: Text(
+                                        _currentStatus == TripStatusState.inProgress || _currentStatus == TripStatusState.started
+                                            ? 'Update Destination'
+                                            : 'Update Pickup / Destination',
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -307,6 +378,57 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
                             text: 'Live Map Tracking',
                             onPressed: () => context.push(AppRoutes.userActiveTripScreen, extra: trip),
                           ),
+                          if (_trip != null &&
+                              _currentStatus != TripStatusState.completed &&
+                              _currentStatus != TripStatusState.cancelled &&
+                              _currentStatus != TripStatusState.noShow) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            if (TripGeofenceHelper.canVendorCancelTrip(_trip!))
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: () async {
+                                    final didCancel = await TripCancellationSheet.show(context, trip: _trip!);
+                                    if (didCancel == true && mounted) {
+                                      await _refreshCurrentTrip();
+                                    }
+                                  },
+                                  icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.error),
+                                  label: Text(
+                                    (_currentStatus == TripStatusState.inProgress || _currentStatus == TripStatusState.started)
+                                        ? 'Cancel Ride (₹100 Fine • Within 100m)'
+                                        : 'Cancel Ride / Change Driver',
+                                    style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size.fromHeight(48),
+                                    side: BorderSide(color: AppColors.error.withValues(alpha: 0.6)),
+                                  ),
+                                ),
+                              )
+                            else if (_currentStatus == TripStatusState.inProgress || _currentStatus == TripStatusState.started)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(AppRadius.md),
+                                  border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.error),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Ride cannot be cancelled after moving >100m from pickup after OTP. Full fare applies.',
+                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.error),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ],
                       ),
                     ),

@@ -686,6 +686,61 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Computes fresh rate-card pricing for a vendor-initiated trip route amendment
+   * without consuming a standalone booking quote slot.
+   */
+  async quoteTripRouteAmendment(params: {
+    pickup: { latitude: number; longitude: number; address?: string };
+    drop: { latitude: number; longitude: number; address?: string };
+    vehicleCategory: string;
+    hasEscort?: boolean;
+    pickupTime?: Date | string;
+    selectedRouteDistanceMeters?: number;
+    selectedRouteSummary?: string;
+  }) {
+    const vehicleCategory = this.normalizeCategory(params.vehicleCategory);
+    await this.assertActiveCategory(vehicleCategory);
+
+    const routeSelection: VerifiedRouteSelection | undefined =
+      params.selectedRouteDistanceMeters !== undefined || params.selectedRouteSummary
+        ? {
+            distanceMeters: params.selectedRouteDistanceMeters,
+            summary: params.selectedRouteSummary,
+          }
+        : undefined;
+
+    const route = await this.verifiedDistance(
+      { latitude: params.pickup.latitude, longitude: params.pickup.longitude },
+      { latitude: params.drop.latitude, longitude: params.drop.longitude },
+      routeSelection,
+    );
+    const plan = await this.resolveActivePlan(vehicleCategory);
+    const pricedForTime = parsePickupTime(params.pickupTime);
+    const peakEval = this.pricingPeriod(plan, pricedForTime);
+    const slab = this.resolveSlab(plan, route.distanceMeters, peakEval.isPeak);
+    const hasEscort = Boolean(params.hasEscort);
+    const escortFarePaise = hasEscort ? await this.resolveEscortFeePaise(plan, route.distanceMeters) : 0;
+    const escortDriverPayoutPaise = hasEscort ? this.resolveEscortDriverPayoutPaise(plan, route.distanceMeters) : 0;
+    const vendorPricePaise = slab.vendorPricePaise + escortFarePaise;
+    const driverPayoutPaise = slab.driverPayoutPaise + escortDriverPayoutPaise;
+
+    return {
+      planId: plan.id,
+      planVersion: plan.version,
+      slabId: slab.id,
+      distanceM: route.distanceMeters,
+      displayedKm: Number((route.distanceMeters / 1000).toFixed(1)),
+      routeSummary: route.routeDescription || params.selectedRouteSummary || undefined,
+      vendorPricePaise,
+      driverPayoutPaise,
+      escortFarePaise,
+      grossSpreadPaise: vendorPricePaise - escortFarePaise - driverPayoutPaise,
+      hasEscort,
+      isPeak: peakEval.isPeak,
+    };
+  }
+
+  /**
    * Validates a quote for booking: belongs to this vendor, unexpired, unused, and (when the booking
    * carries route details) for the same pickup, drop and vehicle category. Does not consume it;
    * consumeQuote does that inside the booking transaction.

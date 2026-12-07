@@ -11,7 +11,20 @@ import 'dispatch_sound_player_stub.dart'
 class DispatchSoundPlayer {
   DispatchSoundPlayer._();
 
-  static AudioPlayer? _audioPlayer;
+  static AudioPlayer? _offerAudioPlayer;
+  static AudioPlayer? _chimeAudioPlayer;
+
+  @visibleForTesting
+  static void setPlayersForTest({AudioPlayer? offerPlayer, AudioPlayer? chimePlayer}) {
+    _offerAudioPlayer = offerPlayer;
+    _chimeAudioPlayer = chimePlayer;
+  }
+
+  @visibleForTesting
+  static AudioPlayer? get offerAudioPlayerForTest => _offerAudioPlayer;
+
+  @visibleForTesting
+  static AudioPlayer? get chimeAudioPlayerForTest => _chimeAudioPlayer;
 
   /// Play the incoming trip dispatch alert sound and continuous attention vibration
   static Future<void> playIncomingOfferAlert() async {
@@ -36,14 +49,14 @@ class DispatchSoundPlayer {
       }
     }
 
-    // 2. Audio Chime Continuous Playback
+    // 2. Audio Chime Continuous Playback (isolated looping offer player)
     if (!kIsWeb) {
       try {
-        _audioPlayer ??= AudioPlayer();
-        await _audioPlayer?.stop();
-        await _audioPlayer?.setReleaseMode(ReleaseMode.loop);
-        await _audioPlayer?.setVolume(1.0);
-        await _audioPlayer?.play(AssetSource('sounds/dispatch_alert.wav'));
+        _offerAudioPlayer ??= AudioPlayer();
+        await _offerAudioPlayer?.stop();
+        await _offerAudioPlayer?.setReleaseMode(ReleaseMode.loop);
+        await _offerAudioPlayer?.setVolume(1.0);
+        await _offerAudioPlayer?.play(AssetSource('sounds/dispatch_alert.wav'));
       } catch (e) {
         debugPrint('⚠️ [AUDIO PLAYER NOTICE] $e');
         try {
@@ -60,23 +73,23 @@ class DispatchSoundPlayer {
     }
   }
 
-  /// Play in-app messaging & push notification voice chime and music alert.
-  /// Features a harmonic ascending musical chime, subtle haptic pulse, and
-  /// vocalized voice announcement.
+  /// Play a single-shot notification chime for chat messages, proximity alerts, and status updates.
+  /// Always enforces ReleaseMode.release so non-offer notifications NEVER loop continuously.
   static Future<void> playNotificationChime({
     String? title,
     String? body,
-    bool withVoice = true,
+    bool withVoice = false,
   }) async {
-    // 1. Play musical notification chime
+    // 1. Play musical notification chime ONCE
     if (kIsWeb) {
       web_audio.playWebMusicalNotificationChime();
     } else {
       try {
-        _audioPlayer ??= AudioPlayer();
-        await _audioPlayer?.stop();
-        await _audioPlayer?.setVolume(0.85);
-        await _audioPlayer?.play(AssetSource('sounds/dispatch_alert.wav'));
+        _chimeAudioPlayer ??= AudioPlayer();
+        await _chimeAudioPlayer?.stop();
+        await _chimeAudioPlayer?.setReleaseMode(ReleaseMode.release);
+        await _chimeAudioPlayer?.setVolume(0.85);
+        await _chimeAudioPlayer?.play(AssetSource('sounds/dispatch_alert.wav'));
       } catch (e) {
         debugPrint('⚠️ [AUDIO PLAYER NOTICE] $e');
         try {
@@ -92,7 +105,7 @@ class DispatchSoundPlayer {
       } catch (_) {}
     }
 
-    // 3. Spoken voice announcement
+    // 3. Spoken voice announcement (only if requested)
     if (withVoice && title != null && title.trim().isNotEmpty) {
       final voicePrompt = 'AdhocX notification: $title';
       if (kIsWeb) {
@@ -110,7 +123,10 @@ class DispatchSoundPlayer {
         await Vibration.cancel();
       } catch (_) {}
       try {
-        await _audioPlayer?.stop();
+        await _offerAudioPlayer?.stop();
+      } catch (_) {}
+      try {
+        await _chimeAudioPlayer?.stop();
       } catch (_) {}
     }
   }

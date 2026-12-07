@@ -10,6 +10,7 @@ import '../../shared/theme/app_radius.dart';
 import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_typography.dart';
 import '../../shared/widgets/app_primary_button.dart';
+import '../../shared/widgets/trip_address_editor_sheet.dart';
 import '../../shared/widgets/trip_rating_bottom_sheet.dart';
 import '../../core/utils/app_toast.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
@@ -1061,6 +1062,28 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                   ),
                                 ],
                               ),
+                              if (assignedQty == 0 && !isCancelled && !isExpired && !isFulfilled) ...[
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: () async {
+                                      final updated = await TripAddressEditorSheet.show(
+                                        context,
+                                        requirement: req,
+                                      );
+                                      if (updated != null && mounted) {
+                                        await _loadRequirement(silent: false);
+                                      }
+                                    },
+                                    icon: const Icon(Icons.edit_location_alt_outlined, size: 16),
+                                    label: const Text(
+                                      'Update Pickup / Destination',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

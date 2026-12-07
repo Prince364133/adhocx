@@ -8,7 +8,10 @@ import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/global_dispatch_overlay_service.dart';
 import '../../core/utils/name_utils.dart';
+import '../../core/utils/app_toast.dart';
 import '../../core/networking/api_client.dart';
+import '../../shared/widgets/app_cancellation_dialog.dart';
+import '../../utils/geofence_utils.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -22,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/edge_case_manager.dart';
 import '../../services/permission_service.dart';
 import '../../services/location_monitor_service.dart';
+import '../../services/dispatch_location.dart';
 import '../../services/driver_location_heartbeat_service.dart';
 import '../../utils/vehicle_utils.dart';
 import '../../services/language_service.dart';
@@ -59,6 +63,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Map<String, dynamic>? _liveTrip;
   Timer? _autoRefreshTimer;
   StreamSubscription<Map<String, dynamic>>? _tripEventsSubscription;
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
+  StreamSubscription<DispatchFix>? _liveLocSub;
+  double? _liveDriverLat;
+  double? _liveDriverLng;
   final TextEditingController _otpController = TextEditingController();
 
   @override
@@ -68,6 +76,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _loadLiveDriverData();
     _startAutoRefresh();
     _listenToTripLifecycleEvents();
+    _liveLocSub = tripLocationFixes.listen((fix) {
+      if (!mounted) return;
+      setState(() {
+        _liveDriverLat = fix.position.latitude;
+        _liveDriverLng = fix.position.longitude;
+      });
+    });
+    _tripRealtimeSub = GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
+      if (!mounted) return;
+      final tripId = _liveTrip?['id']?.toString();
+      if (tripId != null && evt['tripId']?.toString() == tripId) {
+        if (evt['event'] == 'TRIP_GEOFENCE_UPDATE' && _liveTrip != null) {
+          setState(() {
+            _liveTrip = {
+              ..._liveTrip!,
+              if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
+              if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
+              if (evt['canMarkArrived'] != null) 'canMarkArrived': evt['canMarkArrived'],
+              if (evt['canCompleteTrip'] != null) 'canCompleteTrip': evt['canCompleteTrip'],
+            };
+          });
+        } else {
+          _loadLiveDriverData(silent: true, force: true);
+        }
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkStartupPermissionStatus();
       AppRoutes.checkAndHandlePendingNotification(context);
@@ -105,6 +139,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _autoRefreshTimer?.cancel();
     _tripEventsSubscription?.cancel();
+    _tripRealtimeSub?.cancel();
+    _liveLocSub?.cancel();
     _otpController.dispose();
     GlobalDispatchOverlayService.instance.stopRealtimeListener();
     LocationMonitorService.instance.stopMonitoring();
@@ -1338,6 +1374,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final reqObj = offer?['requirement'] as Map<String, dynamic>?;
     final vehicle = (offer?['vehicleType'] ?? reqObj?['vehicleType'] ?? 'Vehicle category unavailable').toString();
     final pickup = (offer?['pickupLocation']?['address'] ?? offer?['pickup'] ?? reqObj?['pickupAddress'] ?? 'Pickup Location').toString();
+    final drop = (offer?['dropLocation']?['address'] ?? offer?['drop'] ?? offer?['dropAddress'] ?? reqObj?['dropLocation']?['address'] ?? reqObj?['dropAddress'] ?? 'Drop Location').toString();
 
     final num rate = DriverService.resolveDriverPayout(offer);
     final rateStr = rate > 0 ? '₹ ${rate.toStringAsFixed(0)} Net' : '₹ Net';
@@ -1459,18 +1496,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 8),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lock_outline_rounded, size: 12, color: isDark ? AppColors.textMutedDark : AppColors.slate500),
+                  const Icon(Icons.location_on_rounded, size: 14, color: AppColors.error),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'Drop location unlocks after pickup OTP verification',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
-                        color: isDark ? AppColors.textMutedDark : AppColors.slate500,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Drop',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: isDark ? AppColors.textMutedDark : AppColors.slate500,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          drop,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -1587,7 +1637,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final trip = _liveTrip;
     final tripId = trip?['id'] as String? ?? 'LIVE';
     final pickup = (trip?['pickupLocation']?['address'] ?? trip?['pickupAddress'] ?? 'Pickup Point').toString();
+    final drop = (trip?['dropLocation']?['address'] ?? trip?['dropAddress'] ?? trip?['requirement']?['dropAddress'] ?? 'Drop Point').toString();
     final vehicle = (trip?['vehicleType'] ?? 'Vehicle category unavailable').toString();
+    final tripMap = trip ?? const <String, dynamic>{};
+    final canArrive = TripGeofenceHelper.canDriverMarkArrived(
+      tripMap,
+      liveLat: _liveDriverLat,
+      liveLng: _liveDriverLng,
+    );
+    final pickupDistM = TripGeofenceHelper.pickupDistanceMeters(
+      tripMap,
+      liveLat: _liveDriverLat,
+      liveLng: _liveDriverLng,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1659,17 +1721,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 6),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.lock_outline_rounded, size: 13, color: isDark ? AppColors.textMutedDark : AppColors.slate500),
+                  const Icon(Icons.location_on_rounded, size: 14, color: AppColors.error),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Drop location unlocks after pickup OTP verification',
+                      drop,
                       style: TextStyle(
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
-                        color: isDark ? AppColors.textMutedDark : AppColors.slate500,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
                       ),
                     ),
                   ),
@@ -1696,36 +1757,80 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
+              if (canArrive)
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      try {
+                        await DriverService.instance.markArrived(
+                          tripId,
+                          lat: _liveDriverLat,
+                          lng: _liveDriverLng,
+                        );
+                        Fluttertoast.showToast(msg: 'Marked arrived! Ask passenger for OTP.', backgroundColor: AppColors.primary);
+                        await _loadLiveDriverData(silent: false, force: true);
+                      } catch (e) {
+                        DriverService.instance.notifyTripChanged(tripId: tripId);
+                        await _loadLiveDriverData(silent: true, force: true);
+                        if (!mounted) return;
+                        if (_liveTrip == null || _currentState != DriverHomeState.assignedTrip) {
+                          Fluttertoast.showToast(
+                            msg: 'Trip is already completed or cancelled. State updated.',
+                            backgroundColor: AppColors.accentGreenDark,
+                          );
+                        } else {
+                          AppToast.showError(e, context: context);
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.pin_drop_rounded, color: Colors.white),
+                    label: const Text('ARRIVED AT PICKUP LOCATION', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.near_me_outlined, size: 18, color: AppColors.warning),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          pickupDistM != null
+                              ? 'Move within 100m of pickup to mark Arrived ($pickupDistM m away)'
+                              : 'Arrived button unlocks automatically within 100m of pickup.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.amber.shade200 : AppColors.warning,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: () async {
-                    try {
-                      await DriverService.instance.markArrived(tripId);
-                      Fluttertoast.showToast(msg: 'Marked arrived! Ask passenger for OTP.', backgroundColor: AppColors.primary);
-                      await _loadLiveDriverData(silent: false, force: true);
-                    } catch (e) {
-                      // Stale trip or already completed/cancelled: force re-sync
-                      DriverService.instance.notifyTripChanged(tripId: tripId);
-                      await _loadLiveDriverData(silent: true, force: true);
-                      if (!mounted) return;
-                      if (_liveTrip == null || _currentState != DriverHomeState.assignedTrip) {
-                        Fluttertoast.showToast(
-                          msg: 'Trip is already completed or cancelled. State updated.',
-                          backgroundColor: AppColors.accentGreenDark,
-                        );
-                      } else {
-                        Fluttertoast.showToast(msg: '$e', backgroundColor: AppColors.error);
-                      }
-                    }
-                  },
-                  icon: const Icon(Icons.pin_drop_rounded, color: Colors.white),
-                  label: const Text('ARRIVED AT PICKUP LOCATION', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                child: TextButton.icon(
+                  onPressed: () => _handleDriverPreOtpCancel(tripId),
+                  icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.error),
+                  label: const Text(
+                    'Cancel Ride (Before OTP)',
+                    style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -1809,31 +1914,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(height: 6),
-              if (status == 'IN_PROGRESS' || status == 'STARTED' || status == 'COMPLETED')
-                Text(
-                  'Drop: $drop',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                  ),
-                )
-              else
-                Row(
-                  children: [
-                    Icon(Icons.lock_outline_rounded, size: 14, color: isDark ? AppColors.textMutedDark : AppColors.slate500),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Drop location unlocks after pickup OTP verification',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic,
-                          color: isDark ? AppColors.textMutedDark : AppColors.slate500,
-                        ),
-                      ),
-                    ),
-                  ],
+              Text(
+                'Drop: $drop',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
                 ),
+              ),
               const SizedBox(height: 6),
               Text(
                 'Passenger: $passengerName',
@@ -1936,6 +2023,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 SizedBox(
                   width: double.infinity,
                   child: TextButton.icon(
+                    onPressed: () => _handleDriverPreOtpCancel(tripId),
+                    icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.error),
+                    label: const Text(
+                      'Cancel Ride (Before OTP)',
+                      style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
                     onPressed: () async {
                       await context.push(AppRoutes.tripDetailsScreen, extra: trip);
                       if (mounted) {
@@ -1955,19 +2054,61 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _showCompleteTripModal(context, tripId, drop, payout),
-                    icon: const Icon(Icons.check_circle_rounded, color: Colors.white),
-                    label: const Text('COMPLETE TRIP', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentGreenDark,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                Builder(builder: (context) {
+                  final tripMap = trip ?? const <String, dynamic>{};
+                  final canComplete = TripGeofenceHelper.canDriverCompleteTrip(
+                    tripMap,
+                    liveLat: _liveDriverLat,
+                    liveLng: _liveDriverLng,
+                  );
+                  final dropDistM = TripGeofenceHelper.dropDistanceMeters(
+                    tripMap,
+                    liveLat: _liveDriverLat,
+                    liveLng: _liveDriverLng,
+                  );
+                  if (canComplete) {
+                    return SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _showCompleteTripModal(context, tripId, drop, payout),
+                        icon: const Icon(Icons.check_circle_rounded, color: Colors.white),
+                        label: const Text('DESTINATION REACHED • COMPLETE TRIP', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.accentGreenDark,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                        ),
+                      ),
+                    );
+                  }
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentGreenDark.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.accentGreenDark.withValues(alpha: 0.35)),
                     ),
-                  ),
-                ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.flag_outlined, size: 18, color: AppColors.accentGreenDark),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            dropDistM != null
+                                ? 'Drive within 100m of destination to Complete Trip ($dropDistM m away)'
+                                : 'Complete Trip unlocks automatically within 100m of destination.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.accentGreenDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
                 const SizedBox(height: AppSpacing.xs),
                 SizedBox(
                   width: double.infinity,
@@ -2265,6 +2406,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _handleDriverPreOtpCancel(String tripId) async {
+    await AppCancellationDialog.show(
+      context,
+      title: 'Cancel Assigned Ride?',
+      reasons: const [
+        'Vehicle breakdown / flat tyre',
+        'Traffic / route emergency',
+        'Passenger unresponsive at pickup',
+        'Other',
+      ],
+      onCancelConfirmed: (reason, notes) async {
+        final fullReason = (notes != null && notes.trim().isNotEmpty) ? '$reason: ${notes.trim()}' : reason;
+        try {
+          await DriverService.instance.cancelTrip(tripId, reason: fullReason);
+          if (!mounted) return;
+          Fluttertoast.showToast(
+            msg: 'Ride cancelled before OTP verification.',
+            backgroundColor: AppColors.primary,
+          );
+          await _loadLiveDriverData(silent: false, force: true);
+        } catch (e) {
+          if (mounted) {
+            AppToast.showError(e, context: context);
+            await _loadLiveDriverData(silent: true, force: true);
+          }
+        }
+      },
     );
   }
 

@@ -1,14 +1,29 @@
 import {
+  IsBoolean,
+  IsIn,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   Length,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { TripStatus } from '../enums';
+import { TripStatus, UserRole } from '../enums';
 import { GeoLocationDto } from './common.dto';
+
+export class ArriveTripDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeoLocationDto)
+  currentLocation?: GeoLocationDto;
+
+  @IsOptional()
+  @IsNumber()
+  accuracyM?: number;
+}
 
 export class StartTripDto {
   @IsNotEmpty({ message: 'OTP is required' })
@@ -43,6 +58,36 @@ export class CancelTripDto {
   @IsNotEmpty({ message: 'Cancellation reason is required' })
   @IsString()
   reason!: string;
+
+  /** Pre-OTP vendor choice: refund full prepaid fare to wallet or cancel driver & redispatch another cab. */
+  @IsOptional()
+  @IsIn(['CANCEL_AND_REFUND', 'REDISPATCH_DRIVER'])
+  action?: 'CANCEL_AND_REFUND' | 'REDISPATCH_DRIVER';
+}
+
+export class UpdateTripAddressesDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeoLocationDto)
+  pickupLocation?: GeoLocationDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeoLocationDto)
+  dropLocation?: GeoLocationDto;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  selectedRouteDistanceMeters?: number;
+
+  @IsOptional()
+  @IsString()
+  selectedRouteSummary?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  previewOnly?: boolean;
 }
 
 export class TripLocationUpdateDto {
@@ -58,6 +103,11 @@ export class TripLocationUpdateDto {
   @IsOptional()
   @IsNumber()
   speed?: number;
+
+  /** Horizontal GPS accuracy radius in metres. */
+  @IsOptional()
+  @IsNumber()
+  accuracyM?: number;
 }
 
 export class TripResponseDto {
@@ -92,8 +142,38 @@ export class TripResponseDto {
   vendorOrganizationName?: string;
   requesterName?: string;
   vendor?: any;
+  vendorCharge?: number;
+  selectedRouteSummary?: string;
+  selectedRouteDistanceM?: number;
+  pickupDistanceMeters?: number;
+  dropDistanceMeters?: number;
+  geofenceRadiusMeters?: number;
+  canMarkArrived?: boolean;
+  canCompleteTrip?: boolean;
+  canCancelPreOtp?: boolean;
+  canVendorCancelPostOtp?: boolean;
+  postOtpCancellationFineInr?: number;
+  estimatedRefundInr?: number;
+  cancellationFineAmount?: number;
+  cancellationRefundAmount?: number;
+  cancelledByRole?: UserRole | string;
   createdAt!: string;
   updatedAt!: string;
+}
+
+export class TripAddressUpdateQuoteDto {
+  tripId!: string;
+  previousVendorPriceRupees!: number;
+  newVendorPriceRupees!: number;
+  walletDeltaRupees!: number;
+  previousDriverPayoutRupees?: number;
+  newDriverPayoutRupees?: number;
+  distanceMeters!: number;
+  displayedKm!: number;
+  routeSummary?: string;
+  walletBalanceRupees!: number;
+  hasSufficientBalance!: boolean;
+  shortfallRupees!: number;
 }
 
 export class TripQueryDto {

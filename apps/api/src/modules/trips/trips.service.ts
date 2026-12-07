@@ -8,6 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import {
+  ArriveTripDto,
   TripResponseDto,
   TripDetailResponseDto,
   TripQueryDto,
@@ -15,6 +16,8 @@ import {
   StartTripDto,
   CompleteTripDto,
   CancelTripDto,
+  UpdateTripAddressesDto,
+  TripAddressUpdateQuoteDto,
   TripLocationUpdateDto,
   TripStatus,
   RequirementStatus,
@@ -23,12 +26,14 @@ import {
   UserRole,
   NotificationType,
   validateTripTransition,
+  canCancelTripForRole,
 } from '@adhocx/contracts';
 import { DatabaseService } from '../../database/database.service';
 import { DispatchService } from '../dispatch/dispatch.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { LocationsService } from '../locations/locations.service';
+import { DistancePricingService } from '../pricing/distance-pricing.service';
 import { ReferralsService } from '../drivers/referrals/referrals.service';
 import { findPendingReviewTrip } from '../reviews/pending-review';
 import { DispatchConfig } from '../dispatch/dispatch.config';
@@ -37,6 +42,14 @@ import { RedisPubSubService } from '../../redis/redis-pubsub.service';
 import { RedisService } from '../../redis/redis.service';
 import { TelemetryChannels, TripTelemetryKeys, TRIP_LATEST_TTL_SEC } from '../../domains/corporate/tracking/tracking.types';
 import { LiveVehicleTelemetryPayload } from '@adhocx/contracts';
+import { TripGeofenceMonitorService } from './trip-geofence-monitor.service';
+import {
+  TripGeofenceConfig,
+  computeTripGeofenceStatus,
+  haversineMeters,
+  resolveEffectiveTripCoordinates,
+  resolvePerTripVendorChargeInr,
+} from './trip-geofence.util';
 
 @Injectable()
 export class TripsService {
@@ -51,6 +64,8 @@ export class TripsService {
     @Optional() private readonly pubsub?: RedisPubSubService,
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly referralsService?: ReferralsService,
+    @Optional() private readonly distancePricing?: DistancePricingService,
+    @Optional() private readonly geofenceMonitor?: TripGeofenceMonitorService,
   ) {}
 
   /**
@@ -74,8 +89,10 @@ export class TripsService {
     const trips = await this.db.trip.findMany({
       where,
       include: {
+        pricingSnapshot: true,
         requirement: {
           include: {
+            pricingSnapshot: true,
             vendor: {
               include: { user: true },
             },
@@ -92,7 +109,7 @@ export class TripsService {
     });
 
     return trips.map((t) => {
-      const dto = this.mapToDto(t);
+      const dto = this.mapToDto(t, undefined, UserRole.DRIVER);
       return driver.fleetId ? redactForFleetDriver(dto) : dto;
     });
   }
@@ -118,8 +135,10 @@ export class TripsService {
     const trips = await this.db.trip.findMany({
       where,
       include: {
+        pricingSnapshot: true,
         requirement: {
           include: {
+            pricingSnapshot: true,
             vendor: {
               include: { user: true },
             },
@@ -135,7 +154,7 @@ export class TripsService {
       orderBy: { createdAt: 'desc' },
     });
 
-    return trips.map((t) => redactForVendor(this.mapToDto(t), t));
+    return trips.map((t) => redactForVendor(this.mapToDto(t, undefined, UserRole.VENDOR), t));
   }
 
   /**
@@ -318,7 +337,7 @@ export class TripsService {
       orderBy: { createdAt: 'desc' },
     });
 
-    return trips.map((trip) => this.mapToDto(trip));
+    return trips.map((trip) => this.mapToDto(trip, undefined, UserRole.ADMIN));
   }
 
   /**
@@ -364,7 +383,13 @@ export class TripsService {
     const trip = await this.db.trip.findUnique({
       where: { id },
       include: {
-        requirement: { include: { vendor: { include: { user: true } } } },
+        pricingSnapshot: true,
+        requirement: {
+          include: {
+            pricingSnapshot: true,
+            vendor: { include: { user: true } },
+          },
+        },
         vendor: { include: { user: true } },
         driver: { include: { user: true } },
         events: { orderBy: { createdAt: 'asc' } },
@@ -383,7 +408,9 @@ export class TripsService {
       throw new ForbiddenException('Not authorized to access this trip');
     }
 
-    const baseDto = this.mapToDto(trip);
+    const freshPos = await this.resolveTripPosition(trip);
+    const effectiveCoords = resolveEffectiveTripCoordinates(trip);
+    const baseDto = this.mapToDto(trip, freshPos, role);
 
     const driverFullName =
       sanitizeRealName(trip.driver?.fullName) ||
@@ -438,20 +465,22 @@ export class TripsService {
             requirement: {
               id: trip.requirement.id,
               vehicleType: trip.requirement.vehicleType,
-              pickupAddress: trip.requirement.pickupAddress,
-              dropAddress: trip.requirement.dropAddress,
+              pickupAddress: trip.pickupAddress || trip.requirement.pickupAddress,
+              dropAddress: trip.dropAddress || trip.requirement.dropAddress,
               reportingTime: trip.requirement.reportingTime?.toISOString(),
-              distanceKm: (trip.requirement as any)?.distanceKm ? Number((trip.requirement as any).distanceKm) : undefined,
+              distanceKm: trip.selectedRouteDistanceM
+                ? Number((Number(trip.selectedRouteDistanceM) / 1000).toFixed(1))
+                : ((trip.requirement as any)?.distanceKm ? Number((trip.requirement as any).distanceKm) : undefined),
               durationMinutes: (trip.requirement as any)?.durationMinutes ? Number((trip.requirement as any).durationMinutes) : undefined,
-              pickupLat: trip.requirement.pickupLat ? Number(trip.requirement.pickupLat) : undefined,
-              pickupLng: trip.requirement.pickupLng ? Number(trip.requirement.pickupLng) : undefined,
-              dropLat: trip.requirement.dropLat ? Number(trip.requirement.dropLat) : undefined,
-              dropLng: trip.requirement.dropLng ? Number(trip.requirement.dropLng) : undefined,
+              pickupLat: effectiveCoords.pickupLat ?? undefined,
+              pickupLng: effectiveCoords.pickupLng ?? undefined,
+              dropLat: effectiveCoords.dropLat ?? undefined,
+              dropLng: effectiveCoords.dropLng ?? undefined,
               // Drivers see their payout here; vendors see their own charge; never the other side's amount.
               ...(role === UserRole.VENDOR
                 ? {
-                    ratePerVehicle: Number(trip.requirement.ratePerVehicle ?? 0),
-                    totalAmount: Number(trip.requirement.totalAmount ?? 0),
+                    ratePerVehicle: resolvePerTripVendorChargeInr(trip),
+                    totalAmount: Number(trip.requirement.totalAmount ?? resolvePerTripVendorChargeInr(trip)),
                   }
                 : {
                     ratePerVehicle: Number(baseDto.driverRate || baseDto.driverEarnings),
@@ -468,7 +497,7 @@ export class TripsService {
             },
           }
         : {}),
-      events: trip.events.map((e) => ({
+      events: (trip.events || []).map((e) => ({
         id: e.id,
         tripId: e.tripId,
         eventType: e.eventType,
@@ -594,25 +623,38 @@ export class TripsService {
       createdAt: event.createdAt.toISOString(),
     };
 
-    // Emit real-time socket event on trip channel
+    // Emit real-time events across trip, driver/vendor, and recipient user SSE channels
     this.notifications.emitEvent(`trip:${tripId}`, 'CHAT_MESSAGE', messagePayload);
+    this.notifications.emitEvent(`trip:${tripId}`, 'TRIP_CHAT_MESSAGE', messagePayload);
 
-    // Notify the other party via push notification
     const recipientUserId = role === UserRole.DRIVER
       ? trip.requirement?.vendor?.userId
       : trip.driver?.userId;
 
+    if (role === UserRole.DRIVER) {
+      this.notifications.emitEvent(`vendor:${trip.vendorId}`, 'TRIP_CHAT_MESSAGE', messagePayload);
+    } else {
+      this.notifications.emitEvent(`driver:${trip.driverId}`, 'TRIP_CHAT_MESSAGE', messagePayload);
+    }
+
     if (recipientUserId) {
+      this.notifications.emitEvent(`user:${recipientUserId}`, 'TRIP_CHAT_MESSAGE', messagePayload);
       this.notifications.sendPushToUser(recipientUserId, {
-        title: `Message from ${senderName}`,
+        title: `New message from ${senderName}`,
         body: cleanText,
+        type: NotificationType.TRIP_STATUS,
         data: {
           type: 'TRIP_CHAT_MESSAGE',
           tripId,
+          messageId: event.id,
           senderId: userId,
+          senderName,
+          otherPartyName: senderName,
+          text: cleanText,
           route: `/trips/${tripId}/chat`,
         },
         actionUrl: `/trips/${tripId}/chat`,
+        saveInApp: true,
       }).catch(() => {});
     }
 
@@ -621,10 +663,10 @@ export class TripsService {
 
   /**
    * Mark driver ARRIVED at pickup location.
-   * State Transition: ASSIGNED -> ARRIVED per docs/12_STATE_MACHINES.md.
+   * Enforces strict <= 100m pickup geofence when pickup coordinates exist.
    * Triggers OTP notification to the vendor.
    */
-  async markArrived(id: string, driverUserId: string): Promise<TripResponseDto> {
+  async markArrived(id: string, driverUserId: string, dto?: ArriveTripDto): Promise<TripResponseDto> {
     const trip = await this.findAndVerifyDriverTrip(id, driverUserId);
 
     if (trip.status === TripStatus.COMPLETED || trip.status === TripStatus.CANCELLED) {
@@ -638,11 +680,60 @@ export class TripsService {
 
     validateTripTransition(trip.status as TripStatus, TripStatus.ARRIVED);
 
+    const effectiveCoords = resolveEffectiveTripCoordinates(trip);
+    const livePos = await this.resolveTripPosition(trip, dto?.currentLocation);
+    const radiusM = TripGeofenceConfig.radiusMeters;
+
+    if (effectiveCoords.pickupLat !== null && effectiveCoords.pickupLng !== null) {
+      if (!livePos) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'LOCATION_REQUIRED',
+          message: `Cannot verify arrival: live GPS location within ${radiusM}m of pickup is required.`,
+        });
+      }
+      const distMeters = haversineMeters(
+        livePos.latitude,
+        livePos.longitude,
+        effectiveCoords.pickupLat,
+        effectiveCoords.pickupLng,
+      );
+      if (distMeters > radiusM) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'OUTSIDE_100M_GEOFENCE',
+          distanceMeters: distMeters,
+          maxRadiusMeters: radiusM,
+          message: `Arrival blocked: you are ${distMeters}m away from the pickup location (must be within ${radiusM}m).`,
+        });
+      }
+    }
+
+    const now = new Date();
+    if (dto?.currentLocation) {
+      try {
+        await this.db.driver.update({
+          where: { id: trip.driverId },
+          data: {
+            currentLat: dto.currentLocation.latitude,
+            currentLng: dto.currentLocation.longitude,
+            lastLocationAt: now,
+          },
+        });
+      } catch {
+        // Non-fatal: driver position cache update best-effort
+      }
+    }
+
     const updated = await this.db.trip.update({
       where: { id },
-      data: { status: TripStatus.ARRIVED },
+      data: {
+        status: TripStatus.ARRIVED,
+        ...(trip.pickupProximityNotifiedAt ? {} : { pickupProximityNotifiedAt: now }),
+      },
       include: {
-        requirement: { include: { vendor: { include: { user: true } } } },
+        pricingSnapshot: true,
+        requirement: { include: { pricingSnapshot: true, vendor: { include: { user: true } } } },
         driver: true,
       },
     });
@@ -652,8 +743,21 @@ export class TripsService {
       data: {
         tripId: id,
         eventType: 'DRIVER_ARRIVED',
-        latitude: trip.driver.currentLat,
-        longitude: trip.driver.currentLng,
+        latitude: livePos?.latitude ?? trip.driver.currentLat,
+        longitude: livePos?.longitude ?? trip.driver.currentLng,
+        ...(effectiveCoords.pickupLat !== null && effectiveCoords.pickupLng !== null && livePos
+          ? {
+              metadata: {
+                distanceMeters: haversineMeters(
+                  livePos.latitude,
+                  livePos.longitude,
+                  effectiveCoords.pickupLat,
+                  effectiveCoords.pickupLng,
+                ),
+                accuracyM: dto?.accuracyM,
+              },
+            }
+          : {}),
       },
     });
 
@@ -860,6 +964,13 @@ export class TripsService {
       timestamp: now.toISOString(),
     });
 
+    // 3b. Immediate 100m geofence proximity evaluation (so pickup/drop alerts & post-OTP lock fire without delay)
+    if (this.geofenceMonitor) {
+      await this.geofenceMonitor
+        .evaluateTripPosition(trip, latitude, longitude, dto.accuracyM, now.getTime())
+        .catch((err) => this.logger.warn(`Inline geofence check failed: ${err?.message ?? err}`));
+    }
+
     // 4. Postgres, throttled per trip.
     if (!(await this.shouldPersistLocation(id))) return;
 
@@ -915,6 +1026,35 @@ export class TripsService {
       return this.mapToDto(trip);
     }
     validateTripTransition(trip.status as TripStatus, TripStatus.COMPLETED);
+
+    const effectiveCoords = resolveEffectiveTripCoordinates(trip);
+    const livePos = await this.resolveTripPosition(trip, dto?.currentLocation);
+    const radiusM = TripGeofenceConfig.radiusMeters;
+
+    if (effectiveCoords.dropLat !== null && effectiveCoords.dropLng !== null) {
+      if (!livePos) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'LOCATION_REQUIRED',
+          message: `Cannot complete trip: live GPS location within ${radiusM}m of destination is required.`,
+        });
+      }
+      const distMeters = haversineMeters(
+        livePos.latitude,
+        livePos.longitude,
+        effectiveCoords.dropLat,
+        effectiveCoords.dropLng,
+      );
+      if (distMeters > radiusM) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'OUTSIDE_100M_GEOFENCE',
+          distanceMeters: distMeters,
+          maxRadiusMeters: radiusM,
+          message: `Completion blocked: you are ${distMeters}m away from destination (must be within ${radiusM}m).`,
+        });
+      }
+    }
 
     const pricingSnapshot = (trip as any)?.pricingSnapshot ?? (trip.requirement as any)?.pricingSnapshot ?? null;
     const zonalQuote = (trip.requirement as any)?.zonalQuote ?? null;
@@ -972,7 +1112,7 @@ export class TripsService {
           // concurrent acceptance-rate penalties/rewards); clamped below.
           trustScore: { increment: 0.5 },
           currentLat: dto?.currentLocation?.latitude ? dto.currentLocation.latitude : undefined,
-          currentLng: dto?.currentLocation.longitude ? dto.currentLocation.longitude : undefined,
+          currentLng: dto?.currentLocation?.longitude ? dto.currentLocation.longitude : undefined,
           lastLocationAt: now,
         },
       });
@@ -1211,8 +1351,13 @@ export class TripsService {
   }
 
   /**
-   * Cancel trip with operational cleanup and automated supply replacement.
-   * State Transition: ASSIGNED/ARRIVED/IN_PROGRESS -> CANCELLED.
+   * Cancel trip with role-aware OTP & 100m geofence enforcement.
+   *
+   * Rules:
+   * - DRIVER: allowed pre-OTP only (ASSIGNED / ARRIVED). Blocked once IN_PROGRESS (post-OTP).
+   * - VENDOR pre-OTP: free (₹0 fine). Supports 'CANCEL_AND_REFUND' or 'REDISPATCH_DRIVER' (default).
+   * - VENDOR post-OTP (IN_PROGRESS): allowed ONLY within <=100m of pickup. Deducts ₹100 fine,
+   *   refunds remaining prepaid fare to Vendor Wallet, and credits driver/fleet compensation.
    */
   async cancelTrip(
     id: string,
@@ -1223,8 +1368,9 @@ export class TripsService {
     const trip = await this.db.trip.findUnique({
       where: { id },
       include: {
-        requirement: { include: { vendor: true } },
-        driver: true,
+        pricingSnapshot: true,
+        requirement: { include: { pricingSnapshot: true, vendor: { include: { user: true } } } },
+        driver: { include: { user: true } },
       },
     });
 
@@ -1232,10 +1378,89 @@ export class TripsService {
       throw new NotFoundException('Trip not found');
     }
 
+    if (role === UserRole.DRIVER && trip.driver?.userId !== userId) {
+      throw new ForbiddenException('Not authorized to cancel this trip');
+    }
+    if (role === UserRole.VENDOR && trip.requirement?.vendor?.userId !== userId) {
+      throw new ForbiddenException('Not authorized to cancel this trip');
+    }
+
+    if (!canCancelTripForRole(trip.status as TripStatus, role)) {
+      if (role === UserRole.DRIVER && trip.status === TripStatus.IN_PROGRESS) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'DRIVER_POST_OTP_CANCEL_FORBIDDEN',
+          message: 'Drivers cannot cancel a ride after OTP verification.',
+        });
+      }
+      validateTripTransition(trip.status as TripStatus, TripStatus.CANCELLED);
+    }
     validateTripTransition(trip.status as TripStatus, TripStatus.CANCELLED);
 
     const now = new Date();
     const wasPreStart = trip.status === TripStatus.ASSIGNED || trip.status === TripStatus.ARRIVED;
+    const isPostOtp = trip.status === TripStatus.IN_PROGRESS;
+    const isVendorOrAdmin = role === UserRole.VENDOR || role === UserRole.ADMIN;
+    const vendorAction = dto?.action ?? (wasPreStart ? 'REDISPATCH_DRIVER' : 'CANCEL_AND_REFUND');
+    const shouldRefundVendor = isPostOtp || (isVendorOrAdmin && vendorAction === 'CANCEL_AND_REFUND');
+    const shouldRedispatch = wasPreStart && !shouldRefundVendor;
+
+    const radiusM = TripGeofenceConfig.radiusMeters;
+    const effectiveCoords = resolveEffectiveTripCoordinates(trip);
+    let pickupDistanceAtCancelM: number | undefined;
+
+    if (isPostOtp && role === UserRole.VENDOR) {
+      if ((trip as any).postOtpLeftPickupRadiusAt) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'POST_OTP_OUTSIDE_100M_RADIUS',
+          maxRadiusMeters: radiusM,
+          message: `Cannot cancel ride: cab has already moved outside the ${radiusM}m pickup radius. Full ride fare applies.`,
+        });
+      }
+      if (effectiveCoords.pickupLat !== null && effectiveCoords.pickupLng !== null) {
+        const livePos = await this.resolveTripPosition(trip);
+        if (!livePos) {
+          throw new BadRequestException({
+            statusCode: 400,
+            code: 'LOCATION_REQUIRED',
+            message: `Cannot verify cab proximity to pickup. Live GPS within ${radiusM}m is required for post-OTP cancellation.`,
+          });
+        }
+        pickupDistanceAtCancelM = haversineMeters(
+          livePos.latitude,
+          livePos.longitude,
+          effectiveCoords.pickupLat,
+          effectiveCoords.pickupLng,
+        );
+        if (pickupDistanceAtCancelM > radiusM) {
+          await this.db.trip
+            .updateMany({
+              where: { id, postOtpLeftPickupRadiusAt: null },
+              data: { postOtpLeftPickupRadiusAt: now },
+            })
+            .catch(() => undefined);
+          throw new BadRequestException({
+            statusCode: 400,
+            code: 'POST_OTP_OUTSIDE_100M_RADIUS',
+            distanceMeters: pickupDistanceAtCancelM,
+            maxRadiusMeters: radiusM,
+            message: `Cannot cancel ride: cab is ${pickupDistanceAtCancelM}m from pickup (must be within ${radiusM}m after OTP). Full ride fare applies.`,
+          });
+        }
+      }
+    }
+
+    const perTripVendorChargeInr = resolvePerTripVendorChargeInr(trip);
+    const fineInr = isPostOtp && role === UserRole.VENDOR
+      ? Math.min(TripGeofenceConfig.postOtpVendorCancelFineInr, perTripVendorChargeInr || TripGeofenceConfig.postOtpVendorCancelFineInr)
+      : 0;
+    const refundInr = shouldRefundVendor
+      ? Math.max(0, Number((perTripVendorChargeInr - fineInr).toFixed(2)))
+      : 0;
+    const driverCompInr = isPostOtp && role === UserRole.VENDOR
+      ? Math.min(TripGeofenceConfig.postOtpDriverCompensationInr, fineInr)
+      : 0;
 
     const updated = await this.db.$transaction(async (tx) => {
       // 1. Claim the cancellation atomically: loses cleanly to a concurrent complete/cancel
@@ -1244,6 +1469,9 @@ export class TripsService {
         data: {
           status: TripStatus.CANCELLED,
           cancelledAt: now,
+          ...(fineInr > 0 ? { cancellationFineAmount: fineInr } : {}),
+          ...(refundInr > 0 ? { cancellationRefundAmount: refundInr } : {}),
+          cancelledByRole: role,
         },
       });
       if (claimed.count !== 1) {
@@ -1251,7 +1479,11 @@ export class TripsService {
       }
       const cancelledTrip = await tx.trip.findUnique({
         where: { id },
-        include: { requirement: true },
+        include: {
+          pricingSnapshot: true,
+          requirement: { include: { pricingSnapshot: true, vendor: { include: { user: true } } } },
+          driver: { include: { user: true } },
+        },
       });
       if (!cancelledTrip) {
         throw new NotFoundException('Trip not found');
@@ -1263,13 +1495,15 @@ export class TripsService {
         data: { status: AssignmentStatus.CANCELLED },
       });
 
-      // 3. Free driver back to AVAILABLE (penalize trust score if driver cancelled, clamped at 0.0 minimum)
+      // 3. Free driver back to AVAILABLE (penalize trust score if driver cancelled pre-OTP; compensate if vendor cancelled post-OTP)
       const isDriverCancel = role === UserRole.DRIVER;
-      await tx.driver.update({
+      const isFleetDriver = Boolean(trip.driver?.fleetId);
+      const updatedDriver = await tx.driver.update({
         where: { id: trip.driverId },
         data: {
           availabilityStatus: DriverAvailability.AVAILABLE,
           ...(isDriverCancel ? { trustScore: { decrement: 5.0 } } : {}),
+          ...(driverCompInr > 0 && !isFleetDriver ? { walletBalance: { increment: driverCompInr } } : {}),
         },
       });
       if (isDriverCancel) {
@@ -1279,10 +1513,45 @@ export class TripsService {
         });
       }
 
-      // 5. QA-08: If cancelled before start, reopen capacity on the requirement
-      if (wasPreStart) {
-        // Atomic decrement + read-back: never write a stale absolute count (that would erase a
-        // concurrent accept's increment and allow overbooking).
+      // 4. Financial refund + compensation ledgers
+      if (shouldRefundVendor && refundInr > 0 && trip.vendorId) {
+        const updatedVendor = await tx.vendor.update({
+          where: { id: trip.vendorId },
+          data: { escrowBalance: { increment: refundInr } },
+        });
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: 'VENDOR',
+            accountId: trip.vendorId,
+            entryType: 'CREDIT',
+            amount: refundInr,
+            balanceAfter: updatedVendor.escrowBalance,
+            referenceType: isPostOtp ? 'TRIP_POST_OTP_CANCEL_REFUND' : 'TRIP_PRE_OTP_CANCEL_REFUND',
+            referenceId: trip.id,
+            description: isPostOtp
+              ? `Post-OTP cancellation refund for trip ${trip.id.slice(-6)} (Fare ₹${perTripVendorChargeInr}, Fine ₹${fineInr}, Refund ₹${refundInr})`
+              : `Full pre-OTP cancellation refund for trip ${trip.id.slice(-6)} (₹${refundInr})`,
+          },
+        });
+      }
+
+      if (driverCompInr > 0) {
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: isFleetDriver ? 'FLEET' : 'DRIVER',
+            accountId: isFleetDriver ? trip.driver!.fleetId! : trip.driverId,
+            entryType: 'CREDIT',
+            amount: driverCompInr,
+            balanceAfter: isFleetDriver ? driverCompInr : updatedDriver.walletBalance,
+            referenceType: 'DRIVER_CANCEL_COMPENSATION',
+            referenceId: trip.id,
+            description: `Arrival compensation from post-OTP vendor cancellation for trip ${trip.id.slice(-6)} (₹${driverCompInr})`,
+          },
+        });
+      }
+
+      // 5. Parent requirement capacity accounting
+      if (shouldRedispatch) {
         await tx.requirement.updateMany({
           where: { id: trip.requirementId, assignedQuantity: { gt: 0 } },
           data: { assignedQuantity: { decrement: 1 } },
@@ -1294,6 +1563,33 @@ export class TripsService {
             where: { id: trip.requirementId },
             data: {
               status: newAssigned > 0 ? RequirementStatus.PARTIALLY_FULFILLED : RequirementStatus.DISPATCHING,
+            },
+          });
+        }
+      } else if (shouldRefundVendor) {
+        // Reduce active slot/requirement state cleanly without re-dispatching
+        await tx.requirement.updateMany({
+          where: { id: trip.requirementId, assignedQuantity: { gt: 0 } },
+          data: { assignedQuantity: { decrement: 1 } },
+        });
+        const reqAfter = await tx.requirement.findUnique({ where: { id: trip.requirementId } });
+        if (reqAfter && reqAfter.status !== RequirementStatus.CANCELLED) {
+          const remainingQty = Math.max(0, reqAfter.quantity - 1);
+          const remainingActive = await tx.trip.count({
+            where: {
+              requirementId: trip.requirementId,
+              status: { in: [TripStatus.ASSIGNED, TripStatus.ARRIVED, TripStatus.IN_PROGRESS] },
+            },
+          });
+          await tx.requirement.update({
+            where: { id: trip.requirementId },
+            data: {
+              quantity: remainingQty,
+              ...(remainingQty <= 0 && remainingActive === 0
+                ? { status: RequirementStatus.CANCELLED }
+                : remainingActive > 0 && reqAfter.assignedQuantity >= remainingQty
+                  ? { status: RequirementStatus.FULFILLED }
+                  : {}),
             },
           });
         }
@@ -1311,41 +1607,66 @@ export class TripsService {
           cancelledByRole: role,
           cancelledByUserId: userId,
           reason: dto.reason,
+          action: vendorAction,
+          fineAmountInr: fineInr,
+          refundAmountInr: refundInr,
+          driverCompensationInr: driverCompInr,
+          pickupDistanceAtCancelM,
         },
       },
     });
 
-    // QA-08: If pre-start cancellation, auto-trigger supply recovery
-    if (wasPreStart) {
-      // Replacement after a cancellation gets a fresh wave budget (isRetry); the cancelled
-      // driver's ACCEPTED offer still excludes them from the replacement wave.
+    // If pre-start redispatch, trigger supply recovery
+    if (shouldRedispatch) {
       this.dispatchService.dispatchRequirement(trip.requirementId, true).catch((err) => {
         this.logger.warn(`Redispatch after trip cancellation failed: ${err.message}`);
       });
     }
 
-    // Notifications
-    this.notifications.emitEvent(`vendor:${updated.vendorId}`, 'TRIP_CANCELLED', {
+    // Notifications (SSE + Push)
+    const cancelEventPayload = {
       tripId: id,
       requirementId: updated.requirementId,
       reason: dto.reason,
-    });
+      cancelledByRole: role,
+      fineAmountInr: fineInr,
+      refundAmountInr: refundInr,
+    };
+
+    this.notifications.emitEvent(`vendor:${updated.vendorId}`, 'TRIP_CANCELLED', cancelEventPayload);
     if (trip.requirement?.vendor?.userId) {
-      this.notifications.emitEvent(`user:${trip.requirement.vendor.userId}`, 'TRIP_CANCELLED', {
-        tripId: id,
-        requirementId: updated.requirementId,
-        reason: dto.reason,
-      });
+      this.notifications.emitEvent(`user:${trip.requirement.vendor.userId}`, 'TRIP_CANCELLED', cancelEventPayload);
+      this.notifications
+        .sendPushToUser(trip.requirement.vendor.userId, {
+          title: 'Trip Cancelled',
+          body: isPostOtp && fineInr > 0
+            ? `Trip cancelled after OTP within pickup radius. Fine ₹${fineInr} applied; ₹${refundInr} refunded to your wallet.`
+            : refundInr > 0
+              ? `Trip cancelled. ₹${refundInr} refunded to your wallet.`
+              : `Trip cancelled. Reason: ${dto.reason}`,
+          type: NotificationType.TRIP_STATUS,
+          data: { type: 'TRIP_CANCELLED', tripId: id, route: `/trips/${id}` },
+          actionUrl: `/trips/${id}`,
+          saveInApp: true,
+        })
+        .catch(() => undefined);
     }
-    this.notifications.emitEvent(`driver:${updated.driverId}`, 'TRIP_CANCELLED', {
-      tripId: id,
-      reason: dto.reason,
-    });
+
+    this.notifications.emitEvent(`driver:${updated.driverId}`, 'TRIP_CANCELLED', cancelEventPayload);
     if (trip.driver?.userId) {
-      this.notifications.emitEvent(`user:${trip.driver.userId}`, 'TRIP_CANCELLED', {
-        tripId: id,
-        reason: dto.reason,
-      });
+      this.notifications.emitEvent(`user:${trip.driver.userId}`, 'TRIP_CANCELLED', cancelEventPayload);
+      this.notifications
+        .sendPushToUser(trip.driver.userId, {
+          title: 'Ride Cancelled by Vendor',
+          body: driverCompInr > 0
+            ? `Ride #${id.slice(-6)} cancelled after OTP at pickup. ₹${driverCompInr} arrival compensation credited.`
+            : `Ride #${id.slice(-6)} has been cancelled (${dto.reason}).`,
+          type: NotificationType.TRIP_STATUS,
+          data: { type: 'TRIP_CANCELLED', tripId: id, route: `/trips/${id}` },
+          actionUrl: `/trips/${id}`,
+          saveInApp: true,
+        })
+        .catch(() => undefined);
     }
 
     await this.audit.log({
@@ -1353,11 +1674,389 @@ export class TripsService {
       action: 'TRIP_CANCELLED',
       entityType: 'TRIP',
       entityId: id,
-      metadata: { reason: dto.reason, cancelledByRole: role },
+      metadata: {
+        reason: dto.reason,
+        cancelledByRole: role,
+        action: vendorAction,
+        fineInr,
+        refundInr,
+        driverCompInr,
+      },
     });
 
-    const result = this.mapToDto(updated);
-    return role === UserRole.VENDOR ? redactForVendor(result, trip) : result;
+    const result = this.mapToDto(updated, undefined, role);
+    return role === UserRole.VENDOR ? redactForVendor(result, updated) : result;
+  }
+
+  /**
+   * Vendor updates current (pickup, pre-OTP only) and/or destination address in Trip Details.
+   * Re-calculates distance & rate-card pricing and atomically adjusts Vendor Wallet balance.
+   */
+  async updateTripAddresses(
+    id: string,
+    userId: string,
+    role: UserRole | undefined,
+    dto: UpdateTripAddressesDto,
+  ): Promise<TripResponseDto | TripAddressUpdateQuoteDto> {
+    if (!this.distancePricing) {
+      throw new BadRequestException('Distance pricing service is unavailable');
+    }
+
+    const trip = await this.db.trip.findUnique({
+      where: { id },
+      include: {
+        pricingSnapshot: true,
+        requirement: {
+          include: {
+            pricingSnapshot: true,
+            vendor: { include: { user: true } },
+          },
+        },
+        driver: { include: { user: true } },
+      },
+    });
+
+    if (!trip) {
+      throw new NotFoundException('Trip not found');
+    }
+
+    if (role === UserRole.VENDOR && trip.requirement?.vendor?.userId !== userId) {
+      throw new ForbiddenException('Not authorized to edit addresses on this trip');
+    }
+
+    const editableStatuses: TripStatus[] = [TripStatus.ASSIGNED, TripStatus.ARRIVED, TripStatus.IN_PROGRESS];
+    if (!editableStatuses.includes(trip.status as TripStatus)) {
+      throw new BadRequestException(`Addresses cannot be changed when trip is ${trip.status.toLowerCase()}.`);
+    }
+
+    if (!dto.pickupLocation && !dto.dropLocation) {
+      throw new BadRequestException('Provide pickupLocation and/or dropLocation to update.');
+    }
+
+    const currentCoords = resolveEffectiveTripCoordinates(trip);
+    const hasPickupInput = Boolean(dto.pickupLocation);
+    const hasDropInput = Boolean(dto.dropLocation);
+
+    const pickupMovedMeters =
+      hasPickupInput && currentCoords.pickupLat !== null && currentCoords.pickupLng !== null
+        ? haversineMeters(
+            dto.pickupLocation!.latitude,
+            dto.pickupLocation!.longitude,
+            currentCoords.pickupLat,
+            currentCoords.pickupLng,
+          )
+        : 0;
+    const pickupTextChanged =
+      hasPickupInput &&
+      Boolean(dto.pickupLocation?.address?.trim()) &&
+      dto.pickupLocation!.address!.trim() !== (trip.pickupAddress || '').trim();
+    const isPickupModified = hasPickupInput && (pickupMovedMeters > 15 || pickupTextChanged);
+
+    if (isPickupModified && trip.status === TripStatus.IN_PROGRESS) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'PICKUP_LOCKED_AFTER_OTP',
+        message: 'Pickup address cannot be changed after OTP verification. You can still update the destination address.',
+      });
+    }
+
+    const dropMovedMeters =
+      hasDropInput && currentCoords.dropLat !== null && currentCoords.dropLng !== null
+        ? haversineMeters(
+            dto.dropLocation!.latitude,
+            dto.dropLocation!.longitude,
+            currentCoords.dropLat,
+            currentCoords.dropLng,
+          )
+        : 0;
+
+    const nextPickup = isPickupModified && dto.pickupLocation
+      ? {
+          latitude: dto.pickupLocation.latitude,
+          longitude: dto.pickupLocation.longitude,
+          address: dto.pickupLocation.address || trip.pickupAddress,
+        }
+      : {
+          latitude: currentCoords.pickupLat ?? dto.pickupLocation?.latitude ?? 0,
+          longitude: currentCoords.pickupLng ?? dto.pickupLocation?.longitude ?? 0,
+          address: trip.pickupAddress,
+        };
+
+    const nextDrop = dto.dropLocation
+      ? {
+          latitude: dto.dropLocation.latitude,
+          longitude: dto.dropLocation.longitude,
+          address: dto.dropLocation.address || trip.dropAddress,
+        }
+      : {
+          latitude: currentCoords.dropLat ?? 0,
+          longitude: currentCoords.dropLng ?? 0,
+          address: trip.dropAddress,
+        };
+
+    const existingSnapshot = (trip as any).pricingSnapshot ?? (trip.requirement as any)?.pricingSnapshot ?? null;
+    const hasEscort = Boolean(
+      existingSnapshot?.hasEscort ||
+        (typeof trip.requirement?.notes === 'string' && trip.requirement.notes.includes('Security Escort: Required')),
+    );
+
+    const amendedQuote = await this.distancePricing.quoteTripRouteAmendment({
+      pickup: nextPickup,
+      drop: nextDrop,
+      vehicleCategory: trip.vehicleType,
+      hasEscort,
+      pickupTime: trip.reportingTime,
+      selectedRouteDistanceMeters: dto.selectedRouteDistanceMeters,
+      selectedRouteSummary: dto.selectedRouteSummary,
+    });
+
+    const oldVendorPricePaise = existingSnapshot?.vendorPricePaise
+      ? Number(existingSnapshot.vendorPricePaise)
+      : Math.round(resolvePerTripVendorChargeInr(trip) * 100);
+    const oldDriverPayoutPaise = existingSnapshot?.driverPayoutPaise
+      ? Number(existingSnapshot.driverPayoutPaise)
+      : Math.round(Number(trip.driverRate || 0) * 100);
+
+    const newVendorPriceRupees = Number((amendedQuote.vendorPricePaise / 100).toFixed(2));
+    const prevVendorPriceRupees = Number((oldVendorPricePaise / 100).toFixed(2));
+    const walletDeltaRupees = Number(((amendedQuote.vendorPricePaise - oldVendorPricePaise) / 100).toFixed(2));
+    const newDriverPayoutRupees = Number((amendedQuote.driverPayoutPaise / 100).toFixed(2));
+    const prevDriverPayoutRupees = Number((oldDriverPayoutPaise / 100).toFixed(2));
+
+    const vendorRecord = await this.db.vendor.findUnique({ where: { id: trip.vendorId } });
+    const walletBalanceRupees = Number(vendorRecord?.escrowBalance ?? 0);
+    const hasSufficientBalance = walletDeltaRupees <= 0 || walletBalanceRupees >= walletDeltaRupees;
+    const shortfallRupees = hasSufficientBalance
+      ? 0
+      : Number((walletDeltaRupees - walletBalanceRupees).toFixed(2));
+
+    if (dto.previewOnly) {
+      return {
+        tripId: id,
+        previousVendorPriceRupees: prevVendorPriceRupees,
+        newVendorPriceRupees,
+        walletDeltaRupees,
+        ...(role !== UserRole.VENDOR
+          ? {
+              previousDriverPayoutRupees: prevDriverPayoutRupees,
+              newDriverPayoutRupees,
+            }
+          : {}),
+        distanceMeters: amendedQuote.distanceM,
+        displayedKm: amendedQuote.displayedKm,
+        routeSummary: amendedQuote.routeSummary,
+        walletBalanceRupees,
+        hasSufficientBalance,
+        shortfallRupees,
+      };
+    }
+
+    const updatedTrip = await this.db.$transaction(async (tx) => {
+      if (walletDeltaRupees > 0) {
+        const debited = await tx.vendor.updateMany({
+          where: { id: trip.vendorId, escrowBalance: { gte: walletDeltaRupees } },
+          data: { escrowBalance: { decrement: walletDeltaRupees } },
+        });
+        if (debited.count !== 1) {
+          const freshVendor = await tx.vendor.findUnique({ where: { id: trip.vendorId } });
+          const available = Number(freshVendor?.escrowBalance ?? 0);
+          throw new BadRequestException({
+            statusCode: 400,
+            code: 'INSUFFICIENT_WALLET_BALANCE',
+            requiredAdditionalAmount: walletDeltaRupees,
+            availableBalance: available,
+            shortfallRupees: Math.max(0, Number((walletDeltaRupees - available).toFixed(2))),
+            message: `Insufficient AdhocX Wallet balance: extra ₹${walletDeltaRupees} required (available ₹${available}). Please top up your wallet.`,
+          });
+        }
+        const afterVendor = await tx.vendor.findUniqueOrThrow({ where: { id: trip.vendorId } });
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: 'VENDOR',
+            accountId: trip.vendorId,
+            entryType: 'DEBIT',
+            amount: walletDeltaRupees,
+            balanceAfter: afterVendor.escrowBalance,
+            referenceType: 'TRIP_ROUTE_AMENDMENT_DEBIT',
+            referenceId: trip.id,
+            description: `Additional prepaid hold for trip ${trip.id.slice(-6)} route update (${amendedQuote.displayedKm} km, ₹${prevVendorPriceRupees} -> ₹${newVendorPriceRupees})`,
+          },
+        });
+      } else if (walletDeltaRupees < 0) {
+        const refundDelta = Math.abs(walletDeltaRupees);
+        const afterVendor = await tx.vendor.update({
+          where: { id: trip.vendorId },
+          data: { escrowBalance: { increment: refundDelta } },
+        });
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: 'VENDOR',
+            accountId: trip.vendorId,
+            entryType: 'CREDIT',
+            amount: refundDelta,
+            balanceAfter: afterVendor.escrowBalance,
+            referenceType: 'TRIP_ROUTE_AMENDMENT_REFUND',
+            referenceId: trip.id,
+            description: `Prepaid refund for shorter trip ${trip.id.slice(-6)} route update (${amendedQuote.displayedKm} km, ₹${prevVendorPriceRupees} -> ₹${newVendorPriceRupees})`,
+          },
+        });
+      }
+
+      const resetArrivedToAssigned =
+        isPickupModified &&
+        pickupMovedMeters > TripGeofenceConfig.radiusMeters &&
+        trip.status === TripStatus.ARRIVED;
+
+      const clearPickupProximity = isPickupModified && pickupMovedMeters > 25;
+      const clearDropProximity = hasDropInput && dropMovedMeters > 25;
+
+      // Upsert per-trip snapshot cleanly (using unique tripId only so multi-cab requirements stay isolated)
+      await tx.tripPricingSnapshot.upsert({
+        where: { tripId: trip.id },
+        create: {
+          tripId: trip.id,
+          planId: amendedQuote.planId,
+          planVersion: amendedQuote.planVersion,
+          distanceM: amendedQuote.distanceM,
+          slabId: amendedQuote.slabId,
+          vendorPricePaise: amendedQuote.vendorPricePaise,
+          driverPayoutPaise: amendedQuote.driverPayoutPaise,
+          grossSpreadPaise: amendedQuote.grossSpreadPaise,
+          hasEscort: amendedQuote.hasEscort,
+          escortFarePaise: amendedQuote.escortFarePaise,
+          overrideReason: 'VENDOR_ADDRESS_AMENDMENT',
+        },
+        update: {
+          planId: amendedQuote.planId,
+          planVersion: amendedQuote.planVersion,
+          distanceM: amendedQuote.distanceM,
+          slabId: amendedQuote.slabId,
+          vendorPricePaise: amendedQuote.vendorPricePaise,
+          driverPayoutPaise: amendedQuote.driverPayoutPaise,
+          grossSpreadPaise: amendedQuote.grossSpreadPaise,
+          hasEscort: amendedQuote.hasEscort,
+          escortFarePaise: amendedQuote.escortFarePaise,
+          overrideReason: 'VENDOR_ADDRESS_AMENDMENT',
+        },
+      });
+
+      const savedTrip = await tx.trip.update({
+        where: { id: trip.id },
+        data: {
+          pickupAddress: nextPickup.address,
+          dropAddress: nextDrop.address,
+          pickupLat: nextPickup.latitude,
+          pickupLng: nextPickup.longitude,
+          dropLat: nextDrop.latitude,
+          dropLng: nextDrop.longitude,
+          selectedRouteDistanceM: amendedQuote.distanceM,
+          selectedRouteSummary: amendedQuote.routeSummary ?? null,
+          driverRate: newDriverPayoutRupees,
+          ...(resetArrivedToAssigned ? { status: TripStatus.ASSIGNED } : {}),
+          ...(clearPickupProximity ? { pickupProximityNotifiedAt: null } : {}),
+          ...(clearDropProximity ? { dropProximityNotifiedAt: null } : {}),
+        },
+        include: {
+          pricingSnapshot: true,
+          requirement: { include: { pricingSnapshot: true, vendor: { include: { user: true } } } },
+          driver: { include: { user: true } },
+        },
+      });
+
+      // Keep single-vehicle requirements in sync, and keep multi-cab totalAmount balanced without warping per-slot ratePerVehicle
+      if (trip.requirement && trip.requirement.quantity === 1) {
+        await tx.requirement.update({
+          where: { id: trip.requirementId },
+          data: {
+            pickupAddress: nextPickup.address,
+            pickupLat: nextPickup.latitude,
+            pickupLng: nextPickup.longitude,
+            dropAddress: nextDrop.address,
+            dropLat: nextDrop.latitude,
+            dropLng: nextDrop.longitude,
+            ratePerVehicle: newVendorPriceRupees,
+            totalAmount: newVendorPriceRupees,
+          },
+        });
+      } else if (trip.requirement && walletDeltaRupees !== 0) {
+        await tx.requirement.update({
+          where: { id: trip.requirementId },
+          data: {
+            totalAmount:
+              walletDeltaRupees > 0
+                ? { increment: walletDeltaRupees }
+                : { decrement: Math.abs(walletDeltaRupees) },
+          },
+        });
+      }
+
+      return savedTrip;
+    }, { timeout: 30000, maxWait: 10000 });
+
+    await this.db.tripEvent.create({
+      data: {
+        tripId: id,
+        eventType: 'TRIP_ADDRESSES_UPDATED',
+        latitude: nextDrop.latitude,
+        longitude: nextDrop.longitude,
+        metadata: {
+          updatedByUserId: userId,
+          oldPickupAddress: trip.pickupAddress,
+          newPickupAddress: nextPickup.address,
+          oldDropAddress: trip.dropAddress,
+          newDropAddress: nextDrop.address,
+          distanceM: amendedQuote.distanceM,
+          previousVendorPriceRupees: prevVendorPriceRupees,
+          newVendorPriceRupees,
+          walletDeltaRupees,
+        },
+      },
+    });
+
+    const routePayload = {
+      tripId: id,
+      pickupLocation: { ...nextPickup },
+      dropLocation: { ...nextDrop },
+      distanceKm: amendedQuote.displayedKm,
+      selectedRouteSummary: amendedQuote.routeSummary,
+    };
+
+    this.notifications.emitEvent(`driver:${trip.driverId}`, 'TRIP_ROUTE_UPDATED', routePayload);
+    if (trip.driver?.userId) {
+      this.notifications.emitEvent(`user:${trip.driver.userId}`, 'TRIP_ROUTE_UPDATED', routePayload);
+      this.notifications
+        .sendPushToUser(trip.driver.userId, {
+          title: 'Trip Route Updated by Customer',
+          body: `Updated destination: ${nextDrop.address} (${amendedQuote.displayedKm} km).`,
+          type: NotificationType.TRIP_STATUS,
+          data: { type: 'TRIP_ROUTE_UPDATED', tripId: id, route: `/trips/${id}` },
+          actionUrl: `/trips/${id}`,
+          saveInApp: true,
+        })
+        .catch(() => undefined);
+    }
+
+    this.notifications.emitEvent(`vendor:${trip.vendorId}`, 'TRIP_ROUTE_UPDATED', routePayload);
+    if (trip.requirement?.vendor?.userId) {
+      this.notifications.emitEvent(`user:${trip.requirement.vendor.userId}`, 'TRIP_ROUTE_UPDATED', routePayload);
+    }
+
+    await this.audit.log({
+      userId,
+      action: 'TRIP_ADDRESSES_UPDATED',
+      entityType: 'TRIP',
+      entityId: id,
+      metadata: {
+        distanceM: amendedQuote.distanceM,
+        walletDeltaRupees,
+        newVendorPriceRupees,
+      },
+    });
+
+    const freshPos = await this.resolveTripPosition(updatedTrip);
+    const dtoOut = this.mapToDto(updatedTrip, freshPos, role);
+    if (role === UserRole.VENDOR) return redactForVendor(dtoOut, updatedTrip);
+    return dtoOut;
   }
 
   /**
@@ -1509,9 +2208,15 @@ export class TripsService {
     const trip = await this.db.trip.findUnique({
       where: { id: tripId },
       include: {
-        driver: true,
+        driver: { include: { user: true } },
         pricingSnapshot: true,
-        requirement: { include: { pricingSnapshot: true, zonalQuote: true } },
+        requirement: {
+          include: {
+            pricingSnapshot: true,
+            zonalQuote: true,
+            vendor: { include: { user: true } },
+          },
+        },
       },
     });
     if (!trip) {
@@ -1526,7 +2231,34 @@ export class TripsService {
     return trip;
   }
 
-  private mapToDto(t: any): TripResponseDto {
+  private async resolveTripPosition(
+    trip: any,
+    explicitPos?: { latitude?: number; longitude?: number },
+  ): Promise<{ latitude: number; longitude: number } | null> {
+    const exLat = explicitPos?.latitude;
+    const exLng = explicitPos?.longitude;
+    if (exLat !== undefined && exLng !== undefined && Number.isFinite(Number(exLat)) && Number.isFinite(Number(exLng))) {
+      return { latitude: Number(exLat), longitude: Number(exLng) };
+    }
+    if (this.geofenceMonitor) {
+      const fresh = await this.geofenceMonitor.resolveFreshPositionForTrip(trip);
+      if (fresh) return { latitude: fresh.latitude, longitude: fresh.longitude };
+    }
+    const dbLat = trip?.driver?.currentLat !== undefined && trip?.driver?.currentLat !== null ? Number(trip.driver.currentLat) : NaN;
+    const dbLng = trip?.driver?.currentLng !== undefined && trip?.driver?.currentLng !== null ? Number(trip.driver.currentLng) : NaN;
+    if (!Number.isFinite(dbLat) || !Number.isFinite(dbLng)) return null;
+    if (trip?.driver?.lastLocationAt) {
+      const ageMs = Date.now() - new Date(trip.driver.lastLocationAt).getTime();
+      if (ageMs > TripGeofenceConfig.maxLocationAgeSec * 1000) return null;
+    }
+    return { latitude: dbLat, longitude: dbLng };
+  }
+
+  private mapToDto(
+    t: any,
+    overrideDriverPos?: { latitude: number; longitude: number } | null,
+    role?: UserRole,
+  ): TripResponseDto {
     const driverFullName = sanitizeRealName(t.driver?.fullName) || sanitizeRealName(t.driver?.user?.fullName);
     const driverPhoneNumber = t.driver?.phone || t.driver?.user?.phone;
     const vehiclePlateNumber = t.driver?.vehiclePlate;
@@ -1539,6 +2271,15 @@ export class TripsService {
       sanitizeRealName(vendorRecord?.organizationName);
     const vendorPhoneNumber = vendorRecord?.phone || vendorRecord?.user?.phone;
     const vendorOrgName = sanitizeRealName(vendorRecord?.organizationName);
+
+    const coords = resolveEffectiveTripCoordinates(t);
+    const driverPos =
+      overrideDriverPos !== undefined
+        ? overrideDriverPos
+        : (t.driver?.currentLat != null && t.driver?.currentLng != null
+            ? { latitude: Number(t.driver.currentLat), longitude: Number(t.driver.currentLng) }
+            : null);
+    const geofence = computeTripGeofenceStatus(t, driverPos, role);
 
     return {
       id: t.id,
@@ -1553,13 +2294,13 @@ export class TripsService {
       vehicleId: t.vehicleId || undefined,
       vehicleType: t.vehicleType,
       pickupLocation: {
-        latitude: t.requirement ? Number(t.requirement.pickupLat) : 0,
-        longitude: t.requirement ? Number(t.requirement.pickupLng) : 0,
+        latitude: coords.pickupLat ?? (t.requirement ? Number(t.requirement.pickupLat) : 0),
+        longitude: coords.pickupLng ?? (t.requirement ? Number(t.requirement.pickupLng) : 0),
         address: t.pickupAddress,
       },
       dropLocation: {
-        latitude: t.requirement ? Number(t.requirement.dropLat) : 0,
-        longitude: t.requirement ? Number(t.requirement.dropLng) : 0,
+        latitude: coords.dropLat ?? (t.requirement ? Number(t.requirement.dropLat) : 0),
+        longitude: coords.dropLng ?? (t.requirement ? Number(t.requirement.dropLng) : 0),
         address: t.dropAddress,
       },
       reportingTime: t.reportingTime?.toISOString(),
@@ -1574,12 +2315,33 @@ export class TripsService {
       tollCharges: t.tollCharges ? Number(t.tollCharges) : undefined,
       parkingCharges: t.parkingCharges ? Number(t.parkingCharges) : undefined,
       totalDriverEarnings: Number(t.totalDriverEarnings || 0) || driverPayoutOf(t),
+      selectedRouteSummary: t.selectedRouteSummary || undefined,
+      selectedRouteDistanceM: t.selectedRouteDistanceM ?? t.pricingSnapshot?.distanceM ?? undefined,
+      pickupDistanceMeters: geofence.pickupDistanceMeters,
+      dropDistanceMeters: geofence.dropDistanceMeters,
+      geofenceRadiusMeters: geofence.geofenceRadiusMeters,
+      canMarkArrived: geofence.canMarkArrived,
+      canCompleteTrip: geofence.canCompleteTrip,
+      canCancelPreOtp: geofence.canCancelPreOtp,
+      canVendorCancelPostOtp: geofence.canVendorCancelPostOtp,
+      postOtpCancellationFineInr: geofence.postOtpCancellationFineInr,
+      estimatedRefundInr: geofence.estimatedRefundInr,
+      cancellationFineAmount:
+        role === UserRole.VENDOR || role === UserRole.ADMIN
+          ? (t.cancellationFineAmount ? Number(t.cancellationFineAmount) : undefined)
+          : undefined,
+      cancellationRefundAmount:
+        role === UserRole.VENDOR || role === UserRole.ADMIN
+          ? (t.cancellationRefundAmount ? Number(t.cancellationRefundAmount) : undefined)
+          : undefined,
+      cancelledByRole: t.cancelledByRole || undefined,
       createdAt: t.createdAt.toISOString(),
       updatedAt: t.updatedAt.toISOString(),
       vendorName: vendorFullName,
       vendorPhone: vendorPhoneNumber,
       vendorOrganizationName: vendorOrgName,
       requesterName: vendorFullName,
+      ...(driverPos ? { currentLocation: { latitude: driverPos.latitude, longitude: driverPos.longitude } } : {}),
       ...(vendorRecord
         ? {
             vendor: {
@@ -1631,7 +2393,17 @@ function redactForVendor<T extends Record<string, any>>(dto: T, trip: any): T {
   for (const key of ['driverRate', 'fare', 'driverEarnings', 'totalDriverEarnings', 'netEarnings']) {
     delete out[key];
   }
-  const vendorRate = Number(trip?.requirement?.ratePerVehicle ?? 0);
+  const tripSnapPaise = Number(trip?.pricingSnapshot?.vendorPricePaise ?? 0);
+  const reqRate = Number(trip?.requirement?.ratePerVehicle ?? 0);
+  const reqSnapPaise = Number(trip?.requirement?.pricingSnapshot?.vendorPricePaise ?? 0);
+  const vendorRate =
+    tripSnapPaise > 0
+      ? Number((tripSnapPaise / 100).toFixed(2))
+      : reqRate > 0
+        ? Number(reqRate.toFixed(2))
+        : reqSnapPaise > 0
+          ? Number((reqSnapPaise / 100).toFixed(2))
+          : 0;
   if (vendorRate > 0) out.vendorCharge = vendorRate;
   return out as T;
 }

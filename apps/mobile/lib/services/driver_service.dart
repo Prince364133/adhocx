@@ -468,10 +468,29 @@ class DriverService {
     return _cachedTripsByStatus[key] ?? [];
   }
 
-  Future<dynamic> markArrived(String tripId) async {
+  Future<dynamic> markArrived(String tripId, {double? lat, double? lng}) async {
     await _ensureDriverSession();
-    final res = await _api.post('/trips/$tripId/arrive');
+    final loc = await _requireTripLocation(lat, lng);
+    final res = await _api.post(
+      '/trips/$tripId/arrive',
+      body: {
+        'currentLocation': {
+          'latitude': loc.$1,
+          'longitude': loc.$2,
+        },
+      },
+    );
     notifyTripChanged(tripId: tripId, status: 'ARRIVED');
+    return res;
+  }
+
+  Future<dynamic> cancelTrip(String tripId, {required String reason}) async {
+    await _ensureDriverSession();
+    final res = await _api.post(
+      '/trips/$tripId/cancel',
+      body: {'reason': reason},
+    );
+    notifyTripChanged(tripId: tripId, status: 'CANCELLED');
     return res;
   }
 

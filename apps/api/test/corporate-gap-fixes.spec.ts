@@ -582,10 +582,10 @@ describe('GET corporate/routes paging', () => {
 
   it('honours limit/offset but never returns more than 1000 rows', async () => {
     const { db, ctrl } = build();
-    await ctrl.listRoutes('t1', undefined, undefined, undefined, undefined, '50', '100');
+    await ctrl.listRoutes('t1', undefined, undefined, undefined, undefined, undefined, '50', '100');
     expect(args(db)).toMatchObject({ take: 50, skip: 100 });
     const b = build();
-    await b.ctrl.listRoutes('t1', undefined, undefined, undefined, undefined, '999999', '-5');
+    await b.ctrl.listRoutes('t1', undefined, undefined, undefined, undefined, undefined, '999999', '-5');
     expect(args(b.db)).toMatchObject({ take: 1000, skip: 0 });
   });
 });

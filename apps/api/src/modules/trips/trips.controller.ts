@@ -1,14 +1,17 @@
 import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse as SwaggerResponse } from '@nestjs/swagger';
 import {
+  ArriveTripDto,
   StartTripDto,
   CompleteTripDto,
   CancelTripDto,
+  UpdateTripAddressesDto,
   TripLocationUpdateDto,
   TripQueryDto,
   TripResponseDto,
   TripDetailResponseDto,
   TripEventResponseDto,
+  TripAddressUpdateQuoteDto,
   AuthUserDto,
   UserRole,
 } from '@adhocx/contracts';
@@ -91,13 +94,38 @@ export class TripsController {
 
   @Post([':id/arrive', ':id/arrived'])
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: 'Mark driver arrival at pickup location' })
+  @ApiOperation({ summary: 'Mark driver arrival at pickup location (enforces <=100m geofence)' })
   @SwaggerResponse({ status: 200, type: TripResponseDto })
   async markArrived(
     @Param('id') id: string,
     @CurrentUser() user: AuthUserDto,
+    @Body() dto?: ArriveTripDto,
   ) {
-    return this.tripsService.markArrived(id, user.id);
+    return this.tripsService.markArrived(id, user.id, dto);
+  }
+
+  @Post(':id/addresses/preview')
+  @Roles(UserRole.VENDOR, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Preview route distance and wallet delta for updating pickup/drop addresses' })
+  @SwaggerResponse({ status: 200, type: TripAddressUpdateQuoteDto })
+  async previewAddressUpdate(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: UpdateTripAddressesDto,
+  ) {
+    return this.tripsService.updateTripAddresses(id, user.id, user.role, { ...dto, previewOnly: true });
+  }
+
+  @Patch(':id/addresses')
+  @Roles(UserRole.VENDOR, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Update trip pickup/drop addresses, re-price distance fare, and settle wallet delta' })
+  @SwaggerResponse({ status: 200, type: TripResponseDto })
+  async updateTripAddresses(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: UpdateTripAddressesDto,
+  ) {
+    return this.tripsService.updateTripAddresses(id, user.id, user.role, dto);
   }
 
   @Post(':id/start')

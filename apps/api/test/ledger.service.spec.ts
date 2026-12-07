@@ -21,6 +21,9 @@ describe('LedgerService Unit Tests', () => {
       settlement: {
         findMany: jest.fn(),
       },
+      trip: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       $transaction: jest.fn(),
     };
 
@@ -38,6 +41,7 @@ describe('LedgerService Unit Tests', () => {
     db.$transaction.mockImplementation(async (callback: any) => {
       const tx = {
         driver: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'drv-1', fleetId: null, walletBalance: 0 }),
           update: jest.fn().mockResolvedValue({ id: 'drv-1', walletBalance: 1500 }),
         },
         ledgerEntry: {

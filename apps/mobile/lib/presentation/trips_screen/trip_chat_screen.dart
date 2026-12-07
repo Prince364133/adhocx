@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/user_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -27,6 +28,7 @@ class _TripChatScreenState extends State<TripChatScreen> {
   final ScrollController _scrollController = ScrollController();
   final List<Map<String, dynamic>> _messages = [];
   Timer? _pollingTimer;
+  StreamSubscription<Map<String, dynamic>>? _chatSub;
   bool _isLoading = true;
   bool _isSending = false;
 
@@ -41,15 +43,37 @@ class _TripChatScreenState extends State<TripChatScreen> {
   void initState() {
     super.initState();
     _initParams();
+    if (_tripId.isNotEmpty) {
+      GlobalDispatchOverlayService.instance.activeChatTripId = _tripId;
+      if (_otherPartyPhone.isEmpty || _otherPartyName == 'User' || _otherPartyName == 'Driver') {
+        unawaited(_hydrateCounterpartIfNeeded());
+      }
+    }
+    _chatSub = GlobalDispatchOverlayService.instance.tripChatStream.listen((msg) {
+      if (!mounted) return;
+      if (msg['tripId']?.toString() != _tripId) return;
+      final incomingId = msg['id']?.toString() ?? msg['messageId']?.toString();
+      final alreadyPresent = incomingId != null && _messages.any((m) => m['id']?.toString() == incomingId);
+      if (!alreadyPresent) {
+        setState(() {
+          _messages.add(Map<String, dynamic>.from(msg));
+        });
+        _scrollToBottom();
+      }
+    });
     _fetchMessages();
-    // Poll for new messages every 3 seconds while chat is active
-    _pollingTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    // Poll as fallback every 5 seconds while chat is open
+    _pollingTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (mounted) _fetchMessages(silent: true);
     });
   }
 
   @override
   void dispose() {
+    if (GlobalDispatchOverlayService.instance.activeChatTripId == _tripId) {
+      GlobalDispatchOverlayService.instance.activeChatTripId = null;
+    }
+    _chatSub?.cancel();
     _pollingTimer?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
@@ -80,7 +104,76 @@ class _TripChatScreenState extends State<TripChatScreen> {
           p['avatarUrl']?.toString();
     } else if (widget.params is String) {
       _tripId = widget.params as String;
+      _otherPartyName = _isDriver ? 'User' : 'Driver';
     }
+  }
+
+  Future<void> _hydrateCounterpartIfNeeded() async {
+    if (_tripId.isEmpty) return;
+    try {
+      final raw = _isDriver
+          ? await DriverService.instance.getTrip(_tripId, force: true)
+          : await UserService.instance.getTrip(_tripId, force: true);
+      if (raw is! Map || !mounted) return;
+      final trip = Map<String, dynamic>.from(raw);
+      String? resolvedName;
+      String? resolvedPhone;
+      String? resolvedPhoto;
+
+      if (_isDriver) {
+        final vendor = trip['vendor'] is Map
+            ? Map<String, dynamic>.from(trip['vendor'] as Map)
+            : (trip['requirement'] is Map && (trip['requirement'] as Map)['vendor'] is Map
+                ? Map<String, dynamic>.from((trip['requirement'] as Map)['vendor'] as Map)
+                : null);
+        final vendorUser = vendor?['user'] is Map
+            ? Map<String, dynamic>.from(vendor!['user'] as Map)
+            : null;
+        resolvedName = (vendor?['businessName'] ??
+                vendor?['contactName'] ??
+                vendorUser?['fullName'] ??
+                trip['vendorName'])
+            ?.toString();
+        resolvedPhone = (vendor?['contactPhone'] ??
+                vendorUser?['phone'] ??
+                trip['vendorPhone'])
+            ?.toString();
+        resolvedPhoto = (vendorUser?['photoUrl'] ?? trip['vendorPhoto'])?.toString();
+      } else {
+        final driver = trip['driver'] is Map
+            ? Map<String, dynamic>.from(trip['driver'] as Map)
+            : null;
+        final driverUser = driver?['user'] is Map
+            ? Map<String, dynamic>.from(driver!['user'] as Map)
+            : null;
+        resolvedName = (driverUser?['fullName'] ??
+                driver?['fullName'] ??
+                trip['driverName'])
+            ?.toString();
+        resolvedPhone = (driverUser?['phone'] ??
+                driver?['phone'] ??
+                trip['driverPhone'])
+            ?.toString();
+        resolvedPhoto = (driver?['photoUrl'] ??
+                driverUser?['photoUrl'] ??
+                trip['driverPhoto'])
+            ?.toString();
+      }
+
+      if (mounted) {
+        setState(() {
+          if (resolvedName != null && resolvedName.trim().isNotEmpty) {
+            _otherPartyName = resolvedName.trim();
+          }
+          if (resolvedPhone != null && resolvedPhone.trim().isNotEmpty) {
+            _otherPartyPhone = resolvedPhone.trim();
+          }
+          if (resolvedPhoto != null && resolvedPhoto.trim().isNotEmpty) {
+            _otherPartyPhoto = resolvedPhoto.trim();
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _fetchMessages({bool silent = false}) async {

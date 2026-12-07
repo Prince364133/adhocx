@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:vibration/vibration.dart';
 import './local_notification_service.dart';
+import './global_dispatch_overlay_service.dart';
 import '../routes/app_routes.dart';
 import '../utils/dispatch_sound_player.dart';
 
@@ -121,25 +122,57 @@ class FcmService {
           }
         });
 
-        // 4. Foreground message listener -> show heads-up local notification + in-app voice/music banner
+        // 4. Foreground message listener -> route urgent offers to alarm sheet/channel and normal/chat alerts to single-chime operational channel
         FirebaseMessaging.onMessage.listen((RemoteMessage message) {
           debugPrint('📬 [FCM FOREGROUND MESSAGE] ${message.notification?.title}: ${message.notification?.body}');
           final title = message.notification?.title ?? message.data['title'] ?? 'AdhocX Notification';
           final body = message.notification?.body ?? message.data['body'] ?? 'You have a new update';
           final type = message.data['type']?.toString();
+          final isUrgentOffer = LocalNotificationService.isUrgentOfferNotification(type, message.data);
 
-          if (type == 'TRIP_OFFER' || type == 'NEW_OFFER') {
+          if (isUrgentOffer) {
             DispatchSoundPlayer.playIncomingOfferAlert();
-          } else {
-            // Play in-app voice and musical chime alert
-            DispatchSoundPlayer.playNotificationChime(title: title, body: body);
+            LocalNotificationService.instance.showIncomingRideNotification(
+              title: title,
+              body: body,
+              payload: jsonEncode(message.data),
+            );
+            return;
           }
 
-          LocalNotificationService.instance.showIncomingRideNotification(
-            title: title,
-            body: body,
-            payload: jsonEncode(message.data),
-          );
+          if (type == 'TRIP_CHAT_MESSAGE' || type == 'CHAT_MESSAGE') {
+            GlobalDispatchOverlayService.instance.handleRealtimeDispatchEvent('TRIP_CHAT_MESSAGE', {
+              ...message.data,
+              'id': message.data['messageId'] ?? message.messageId ?? DateTime.now().millisecondsSinceEpoch.toString(),
+              'title': title,
+              'body': body,
+              'text': message.data['text'] ?? body,
+              'source': 'FCM',
+            });
+            return;
+          }
+
+          if (type == 'PICKUP_NEARBY_100M' ||
+              type == 'DROP_NEARBY_100M' ||
+              type == 'TRIP_DRIVER_ARRIVED' ||
+              type == 'TRIP_ROUTE_UPDATED' ||
+              type == 'TRIP_CANCELLED') {
+            GlobalDispatchOverlayService.instance.emitTripRealtimeEvent(type ?? 'TRIP_UPDATE', message.data);
+          }
+
+          final dedupKey = (message.data['notificationKey'] ??
+                  message.data['messageId'] ??
+                  message.messageId ??
+                  '${type ?? 'NOTIF'}:${message.data['tripId'] ?? ''}:$title:$body')
+              .toString();
+          if (GlobalDispatchOverlayService.instance.markNotificationHandled(dedupKey)) {
+            DispatchSoundPlayer.playNotificationChime(title: title, body: body, withVoice: false);
+            LocalNotificationService.instance.showOperationalNotification(
+              title: title,
+              body: body,
+              payload: jsonEncode(message.data),
+            );
+          }
         });
 
         // 5. App opened from notification in system tray (while backgrounded)

@@ -71,8 +71,10 @@ class _OpportunityDetailsScreenState extends State<OpportunityDetailsScreen> {
     final offer = _offer ?? {};
     final vehicleType = (offer['vehicleType'] ?? 'Vehicle category unavailable').toString();
     final pickup = offer['pickupLocation'] as Map<String, dynamic>?;
-    final pickupAddr = (pickup?['address'] ?? offer['pickup'] ?? 'Pickup Location').toString();
+    final dropMap = offer['dropLocation'] as Map<String, dynamic>?;
+    final pickupAddr = (pickup?['address'] ?? offer['pickup'] ?? offer['pickupAddress'] ?? 'Pickup Location').toString();
     final requirement = offer['requirement'] as Map<String, dynamic>?;
+    final dropAddr = (dropMap?['address'] ?? offer['drop'] ?? offer['dropAddress'] ?? requirement?['dropAddress'] ?? 'Drop Location').toString();
     final payout = DriverService.resolveDriverPayout(offer);
     final rawId = (requirement?['id'] ?? offer['id'] ?? offer['requirementId'] ?? '').toString();
     final reqCode = rawId.length > 8 ? 'REQ-${rawId.substring(0, 8).toUpperCase()}' : rawId;
@@ -84,6 +86,16 @@ class _OpportunityDetailsScreenState extends State<OpportunityDetailsScreen> {
         (pickup?['lng'] as num?)?.toDouble() ??
         (requirement?['pickupLng'] as num?)?.toDouble() ??
         78.4867;
+    final dLat = (dropMap?['latitude'] as num?)?.toDouble() ??
+        (dropMap?['lat'] as num?)?.toDouble() ??
+        (offer['dropLat'] as num?)?.toDouble() ??
+        (requirement?['dropLat'] as num?)?.toDouble() ??
+        0.0;
+    final dLng = (dropMap?['longitude'] as num?)?.toDouble() ??
+        (dropMap?['lng'] as num?)?.toDouble() ??
+        (offer['dropLng'] as num?)?.toDouble() ??
+        (requirement?['dropLng'] as num?)?.toDouble() ??
+        0.0;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,
@@ -209,16 +221,16 @@ class _OpportunityDetailsScreenState extends State<OpportunityDetailsScreen> {
                             ),
                             const SizedBox(height: AppSpacing.lg),
 
-                            // ── Live Interactive Google Route Map Preview (Pickup only until OTP verified) ──
+                            // ── Live Interactive Google Route Map Preview (Pickup & Drop visible) ──
                             ClipRRect(
                               borderRadius: BorderRadius.circular(AppRadius.lg),
                               child: GoogleRouteMapWidget(
                                 pickupLat: pLat,
                                 pickupLng: pLng,
-                                dropLat: 0.0,
-                                dropLng: 0.0,
+                                dropLat: dLat,
+                                dropLng: dLng,
                                 pickupAddress: pickupAddr,
-                                dropAddress: 'Drop location unlocks after pickup OTP verification',
+                                dropAddress: dropAddr,
                                 height: 180,
                               ),
                             ),
@@ -267,20 +279,29 @@ class _OpportunityDetailsScreenState extends State<OpportunityDetailsScreen> {
                                   ),
                                   const SizedBox(height: AppSpacing.md),
                                   Row(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Icon(
-                                        Icons.lock_outline_rounded,
-                                        size: 14,
-                                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                      ),
+                                      const Icon(Icons.location_on_rounded, size: 14, color: AppColors.error),
                                       const SizedBox(width: 10),
                                       Expanded(
-                                        child: Text(
-                                          'Drop location unlocks after pickup OTP verification',
-                                          style: AppTypography.caption(
-                                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                          ).copyWith(fontStyle: FontStyle.italic),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Drop',
+                                              style: AppTypography.body(
+                                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              dropAddr,
+                                              style: AppTypography.caption(
+                                                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],

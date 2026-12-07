@@ -1144,4 +1144,82 @@ describe("NotificationsService", () => {
       where: { userId: "usr-1" },
     });
   });
+
+  it("routes chat/status pushes to adhocx_operational_alerts (default sound) and reserves adhocx_trip_dispatch_urgent (dispatch_alert) for TRIP_OFFER", async () => {
+    const sendEachForMulticast = jest.fn().mockResolvedValue({
+      successCount: 1,
+      failureCount: 0,
+      responses: [{ success: true, messageId: "msg-chan-1" }],
+    });
+    jest.spyOn(firebaseApp, "getApps").mockReturnValue([{ name: "[DEFAULT]" } as firebaseApp.App]);
+    jest.spyOn(firebaseMessaging, "getMessaging").mockReturnValue({
+      sendEachForMulticast,
+    } as unknown as firebaseMessaging.Messaging);
+    service["fcmInitialized"] = true;
+
+    try {
+      await service.sendPushToUser("usr-1", {
+        title: "New message from Vendor",
+        body: "Please come to gate 2",
+        type: NotificationType.TRIP_STATUS,
+        data: { type: "TRIP_CHAT_MESSAGE", tripId: "trp-1" },
+        saveInApp: true,
+      });
+
+      const chatMsg = sendEachForMulticast.mock.calls[0][0];
+      expect(chatMsg.android.notification.channelId).toBe("adhocx_operational_alerts");
+      expect(chatMsg.android.notification.sound).toBe("default");
+
+      await service.sendPushToUser("usr-1", {
+        title: "New Trip Offer",
+        body: "Accept within 30s",
+        type: NotificationType.TRIP_OFFER,
+        data: { type: "TRIP_OFFER", offerId: "off-1" },
+      });
+
+      const offerMsg = sendEachForMulticast.mock.calls[1][0];
+      expect(offerMsg.android.notification.channelId).toBe("adhocx_trip_dispatch_urgent");
+      expect(offerMsg.android.notification.sound).toBe("dispatch_alert");
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it("attaches matching notificationKey to both SSE NEW_NOTIFICATION payload and FCM push data for foreground deduplication", async () => {
+    const sendEachForMulticast = jest.fn().mockResolvedValue({
+      successCount: 1,
+      failureCount: 0,
+      responses: [{ success: true, messageId: "msg-dedup-1" }],
+    });
+    jest.spyOn(firebaseApp, "getApps").mockReturnValue([{ name: "[DEFAULT]" } as firebaseApp.App]);
+    jest.spyOn(firebaseMessaging, "getMessaging").mockReturnValue({
+      sendEachForMulticast,
+    } as unknown as firebaseMessaging.Messaging);
+    const emitSpy = jest.spyOn(service, "emitEvent");
+    service["fcmInitialized"] = true;
+
+    try {
+      await service.sendPushToUser("usr-1", {
+        title: "Approaching Destination",
+        body: "Within 100m of drop location",
+        type: NotificationType.TRIP_STATUS,
+        data: { type: "DROP_NEARBY_100M", tripId: "trp-dedup-1" },
+        saveInApp: true,
+      });
+
+      const sseCall = emitSpy.mock.calls.find(
+        ([channel, event]) => channel === "user:usr-1" && event === "NEW_NOTIFICATION",
+      );
+      expect(sseCall).toBeDefined();
+      const ssePayload = sseCall![2] as Record<string, any>;
+      const fcmMsg = sendEachForMulticast.mock.calls[0][0];
+
+      expect(typeof ssePayload.notificationKey).toBe("string");
+      expect(ssePayload.notificationKey.length).toBeGreaterThan(0);
+      expect(ssePayload.data.notificationKey).toBe(ssePayload.notificationKey);
+      expect(fcmMsg.data.notificationKey).toBe(ssePayload.notificationKey);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
 });

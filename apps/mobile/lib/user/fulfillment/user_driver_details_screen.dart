@@ -9,6 +9,8 @@ import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_typography.dart';
 import '../../shared/widgets/app_primary_button.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
+import '../../shared/widgets/trip_cancellation_sheet.dart';
+import '../../utils/geofence_utils.dart';
 
 class UserDriverDetailsScreen extends StatefulWidget {
   final Map<String, dynamic>? trip;
@@ -224,15 +226,54 @@ class _UserDriverDetailsScreenState extends State<UserDriverDetailsScreen> {
                       onPressed: () => context.push(AppRoutes.userActiveTripScreen, extra: trip),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () => context.push(AppRoutes.userCancelAssignmentScreen, extra: trip),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        foregroundColor: AppColors.error,
-                        side: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
-                      ),
-                      child: const Text('Cancel Assignment', style: TextStyle(fontWeight: FontWeight.bold)),
+                    Builder(
+                      builder: (context) {
+                        final rawStatus = (trip['status'] ?? 'ASSIGNED').toString().toUpperCase();
+                        final isFinished = rawStatus == 'COMPLETED' || rawStatus == 'CANCELLED';
+                        if (isFinished) return const SizedBox.shrink();
+                        final isPostOtp = rawStatus == 'IN_PROGRESS' || rawStatus == 'STARTED';
+                        final canCancel = !isPostOtp || TripGeofenceHelper.canVendorCancelTrip(trip);
+                        if (!canCancel) {
+                          return Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.error),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Trip is >100m past pickup after OTP verification. Cancellation is locked and full fare applies.',
+                                    style: TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                        return OutlinedButton(
+                          onPressed: () async {
+                            final cancelled = await TripCancellationSheet.show(context, trip: trip);
+                            if (cancelled == true && context.mounted) {
+                              context.pop(true);
+                            }
+                          },
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(48),
+                            foregroundColor: AppColors.error,
+                            side: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                          ),
+                          child: Text(
+                            isPostOtp ? 'Cancel Ride (₹100 Fine)' : 'Cancel / Change Cab',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),

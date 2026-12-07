@@ -323,7 +323,8 @@ describe('TripsService Unit Tests', () => {
       assignmentId: 'asg-1',
       requirementId: 'req-1',
       status: TripStatus.ASSIGNED,
-      requirement: { assignedQuantity: 1 },
+      driver: { id: 'drv-1', userId: 'usr-drv-1' },
+      requirement: { assignedQuantity: 1, vendor: { userId: 'usr-vnd-1' } },
     });
 
     let tx: any;
@@ -489,7 +490,11 @@ describe('TripsService Unit Tests', () => {
     it('Simulation 2 / D AT03: credits the fixed driver quote and books escort payable separately', async () => {
       db.trip.findUnique.mockResolvedValue(zonalTrip(TripStatus.IN_PROGRESS));
 
-      await service.completeTrip('trip-z1', 'usr-drv-1', { tollCharges: 150, parkingCharges: 40 } as any);
+      await service.completeTrip('trip-z1', 'usr-drv-1', {
+        tollCharges: 150,
+        parkingCharges: 40,
+        currentLocation: { latitude: 17.604, longitude: 78.5714 },
+      } as any);
 
       expect(tx.driver.update).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ walletBalance: { increment: 1275 } }) }),
@@ -524,7 +529,9 @@ describe('TripsService Unit Tests', () => {
         .mockResolvedValueOnce({ ...zonalTrip(TripStatus.COMPLETED), completedAt: now });
       tx.trip.updateMany.mockResolvedValue({ count: 0 });
 
-      const result = await service.completeTrip('trip-z1', 'usr-drv-1', {} as any);
+      const result = await service.completeTrip('trip-z1', 'usr-drv-1', {
+        currentLocation: { latitude: 17.604, longitude: 78.5714 },
+      } as any);
 
       expect(result.status).toBe(TripStatus.COMPLETED);
       expect(tx.driver.update).not.toHaveBeenCalled();
@@ -590,6 +597,217 @@ describe('TripsService Unit Tests', () => {
           expect.objectContaining({ accountType: 'PLATFORM', referenceType: 'DISTANCE_PLATFORM_SPREAD', amount: 300 }),
           expect.objectContaining({ accountType: 'ESCORT_PAYABLE', referenceType: 'DISTANCE_ESCORT_PAYABLE', amount: 300 }),
         ]),
+      );
+    });
+  });
+
+  describe('100m geofence, post-OTP cancel rules & chat push', () => {
+    it('blocks markArrived when driver is > 100m away from pickup and succeeds within <= 100m', async () => {
+      db.trip.findUnique.mockResolvedValue({
+        id: 'trip-geo-1',
+        driverId: 'drv-1',
+        vendorId: 'vnd-1',
+        status: TripStatus.ASSIGNED,
+        otp: '4321',
+        reportingTime: new Date(),
+        driver: { id: 'drv-1', userId: 'usr-drv-1', fullName: 'Driver Ram', currentLat: 28.6139, currentLng: 77.209 },
+        requirement: {
+          pickupLat: 28.6139,
+          pickupLng: 77.209,
+          dropLat: 28.5355,
+          dropLng: 77.391,
+          vendor: { userId: 'usr-vnd-1' },
+        },
+      });
+      db.driver.findUnique.mockResolvedValue({ id: 'drv-1', userId: 'usr-drv-1' });
+
+      // ~222m north of pickup -> rejected
+      await expect(
+        service.markArrived('trip-geo-1', 'usr-drv-1', {
+          currentLocation: { latitude: 28.6159, longitude: 77.209 },
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      db.trip.update.mockResolvedValue({
+        id: 'trip-geo-1',
+        requirementId: 'req-1',
+        assignmentId: 'asg-1',
+        vendorId: 'vnd-1',
+        driverId: 'drv-1',
+        vehicleType: 'SEDAN',
+        pickupAddress: 'CP',
+        dropAddress: 'Noida',
+        reportingTime: new Date(),
+        status: TripStatus.ARRIVED,
+        otp: '4321',
+        driverRate: 1000,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        driver: { id: 'drv-1', fullName: 'Driver Ram', vehiclePlate: 'DL01AB1234' },
+        requirement: { pickupLat: 28.6139, pickupLng: 77.209, dropLat: 28.5355, dropLng: 77.391, vendor: { userId: 'usr-vnd-1' } },
+      });
+
+      // ~55m north of pickup -> accepted
+      const res = await service.markArrived('trip-geo-1', 'usr-drv-1', {
+        currentLocation: { latitude: 28.6144, longitude: 77.209 },
+      });
+      expect(res.status).toBe(TripStatus.ARRIVED);
+      expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+        'usr-vnd-1',
+        expect.objectContaining({ title: expect.stringContaining('Arrived') }),
+      );
+    });
+
+    it('blocks completeTrip when driver is > 100m away from destination', async () => {
+      db.trip.findUnique.mockResolvedValue({
+        id: 'trip-geo-2',
+        driverId: 'drv-1',
+        status: TripStatus.IN_PROGRESS,
+        driver: { id: 'drv-1', userId: 'usr-drv-1' },
+        requirement: { pickupLat: 28.6139, pickupLng: 77.209, dropLat: 28.5355, dropLng: 77.391 },
+      });
+      db.driver.findUnique.mockResolvedValue({ id: 'drv-1', userId: 'usr-drv-1' });
+
+      await expect(
+        service.completeTrip('trip-geo-2', 'usr-drv-1', {
+          currentLocation: { latitude: 28.5385, longitude: 77.391 },
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('strictly forbids DRIVER cancellation after OTP verification (IN_PROGRESS)', async () => {
+      db.trip.findUnique.mockResolvedValue({
+        id: 'trip-post-1',
+        driverId: 'drv-1',
+        status: TripStatus.IN_PROGRESS,
+        driver: { id: 'drv-1', userId: 'usr-drv-1' },
+        requirement: { vendor: { userId: 'usr-vnd-1' } },
+      });
+
+      await expect(
+        service.cancelTrip('trip-post-1', 'usr-drv-1', UserRole.DRIVER, { reason: 'Changed mind' }),
+      ).rejects.toThrow('Drivers cannot cancel a ride after OTP verification.');
+    });
+
+    it('allows VENDOR post-OTP cancellation <= 100m of pickup with ₹100 fine + ₹900 wallet refund, and blocks > 100m', async () => {
+      const baseTrip = {
+        id: 'trip-post-2',
+        requirementId: 'req-2',
+        assignmentId: 'asg-2',
+        vendorId: 'vnd-1',
+        driverId: 'drv-1',
+        vehicleType: 'SEDAN',
+        pickupAddress: 'Pickup',
+        dropAddress: 'Drop',
+        reportingTime: new Date(),
+        status: TripStatus.IN_PROGRESS,
+        driverRate: 750,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        pricingSnapshot: { vendorPricePaise: 100000, driverPayoutPaise: 75000 },
+        requirement: {
+          id: 'req-2',
+          quantity: 1,
+          assignedQuantity: 1,
+          ratePerVehicle: 1000,
+          pickupLat: 17.44,
+          pickupLng: 78.38,
+          dropLat: 17.36,
+          dropLng: 78.47,
+          status: RequirementStatus.IN_PROGRESS,
+          vendor: { id: 'vnd-1', userId: 'usr-vnd-1' },
+        },
+        driver: {
+          id: 'drv-1',
+          userId: 'usr-drv-1',
+          fleetId: null,
+          currentLat: 17.4404, // ~44m from pickup
+          currentLng: 78.38,
+          lastLocationAt: new Date(),
+        },
+      };
+
+      // Case 1: > 100m away -> rejected
+      db.trip.findUnique.mockResolvedValueOnce({
+        ...baseTrip,
+        driver: { ...baseTrip.driver, currentLat: 17.442, currentLng: 78.38 }, // ~222m away
+      });
+      db.trip.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      await expect(
+        service.cancelTrip('trip-post-2', 'usr-vnd-1', UserRole.VENDOR, { reason: 'Cancel test' }),
+      ).rejects.toThrow(BadRequestException);
+
+      // Case 2: <= 100m away -> ₹100 fine + ₹900 vendor refund + ₹100 driver compensation
+      db.trip.findUnique.mockResolvedValueOnce(baseTrip);
+      let tx: any;
+      db.$transaction.mockImplementation(async (cb: any) => {
+        tx = {
+          trip: {
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findUnique: jest.fn().mockResolvedValue({
+              ...baseTrip,
+              status: TripStatus.CANCELLED,
+              cancellationFineAmount: 100,
+              cancellationRefundAmount: 900,
+              cancelledByRole: UserRole.VENDOR,
+            }),
+            count: jest.fn().mockResolvedValue(0),
+          },
+          assignment: { update: jest.fn() },
+          driver: { update: jest.fn().mockResolvedValue({ id: 'drv-1', walletBalance: 100 }), updateMany: jest.fn() },
+          vendor: { update: jest.fn().mockResolvedValue({ id: 'vnd-1', escrowBalance: 900 }) },
+          ledgerEntry: { create: jest.fn() },
+          requirement: {
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findUnique: jest.fn().mockResolvedValue({ id: 'req-2', quantity: 1, assignedQuantity: 0, status: RequirementStatus.IN_PROGRESS }),
+            update: jest.fn(),
+          },
+        };
+        return cb(tx);
+      });
+
+      const res = await service.cancelTrip('trip-post-2', 'usr-vnd-1', UserRole.VENDOR, { reason: 'No longer needed' });
+      expect(res.status).toBe(TripStatus.CANCELLED);
+      expect(tx.vendor.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { escrowBalance: { increment: 900 } } }),
+      );
+      expect(tx.driver.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ walletBalance: { increment: 100 } }) }),
+      );
+      const ledgerRefs = tx.ledgerEntry.create.mock.calls.map((c: any) => c[0].data);
+      expect(ledgerRefs).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ accountType: 'VENDOR', amount: 900, referenceType: 'TRIP_POST_OTP_CANCEL_REFUND' }),
+          expect.objectContaining({ accountType: 'DRIVER', amount: 100, referenceType: 'DRIVER_CANCEL_COMPENSATION' }),
+        ]),
+      );
+    });
+
+    it('emits TRIP_CHAT_MESSAGE directly on user recipient SSE channel and triggers push', async () => {
+      db.trip.findUnique.mockResolvedValue({
+        id: 'trip-chat-1',
+        vendorId: 'vnd-1',
+        driverId: 'drv-1',
+        driver: { userId: 'usr-drv-1', fullName: 'Driver Ram' },
+        requirement: { vendor: { userId: 'usr-vnd-1', fullName: 'Acme Admin' } },
+      });
+      db.user = { findUnique: jest.fn().mockResolvedValue({ fullName: 'Acme Admin' }) };
+      db.tripEvent.create.mockResolvedValueOnce({ id: 'evt-chat-1', createdAt: new Date() });
+
+      await service.sendTripMessage('trip-chat-1', 'usr-vnd-1', UserRole.VENDOR, 'I am at Gate 2');
+
+      expect(notifications.emitEvent).toHaveBeenCalledWith(
+        'user:usr-drv-1',
+        'TRIP_CHAT_MESSAGE',
+        expect.objectContaining({ tripId: 'trip-chat-1', text: 'I am at Gate 2' }),
+      );
+      expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+        'usr-drv-1',
+        expect.objectContaining({
+          saveInApp: true,
+          actionUrl: '/trips/trip-chat-1/chat',
+          data: expect.objectContaining({ type: 'TRIP_CHAT_MESSAGE', tripId: 'trip-chat-1' }),
+        }),
       );
     });
   });

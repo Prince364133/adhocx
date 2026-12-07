@@ -1,8 +1,10 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse as SwaggerResponse } from '@nestjs/swagger';
 import {
   CreateRequirementDto,
   CancelRequirementDto,
+  UpdateTripAddressesDto,
+  TripAddressUpdateQuoteDto,
   RequirementQueryDto,
   RequirementResponseDto,
   RequirementDetailResponseDto,
@@ -85,5 +87,29 @@ export class RequirementsController {
     @CurrentUser() user: AuthUserDto,
   ) {
     return this.requirementsService.retryRequirement(id, user.id);
+  }
+
+  @Post(':id/addresses/preview')
+  @Roles(UserRole.VENDOR, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Preview route distance & wallet delta for updating requirement addresses pre-assignment' })
+  @SwaggerResponse({ status: 200, type: TripAddressUpdateQuoteDto })
+  async previewAddressUpdate(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: UpdateTripAddressesDto,
+  ) {
+    return this.requirementsService.updateRequirementAddresses(id, user.id, user.role, { ...dto, previewOnly: true });
+  }
+
+  @Patch(':id/addresses')
+  @Roles(UserRole.VENDOR, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Update requirement pickup/drop addresses before assignment, re-price fare, and settle wallet delta' })
+  @SwaggerResponse({ status: 200, type: RequirementResponseDto })
+  async updateRequirementAddresses(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: UpdateTripAddressesDto,
+  ) {
+    return this.requirementsService.updateRequirementAddresses(id, user.id, user.role, dto);
   }
 }

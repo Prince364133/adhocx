@@ -72,7 +72,14 @@ function fixture() {
   req('b1', 'CANCELLED', 'tB');
 
   // SOS alerts around the IST midnight boundaries of 2026-11-03.
-  const sos = (id: string, routeId: string, at: string, status = 'RESOLVED') => db.insert('corporateSosAlert', { id, routeId, createdAt: new Date(at), status });
+  const sos = (id: string, routeId: string, at: string, status = 'RESOLVED') =>
+    db.insert('corporateSosAlert', {
+      id,
+      tenantId: routeId === 'rb' ? 'tB' : 'tA',
+      routeId,
+      createdAt: new Date(at),
+      status,
+    });
   sos('sos-before', 'r1', '2026-11-02T18:29:59.999Z'); // 23:59:59 IST on 11-02
   sos('sos-start', 'r1', '2026-11-02T18:30:00.000Z'); // 00:00 IST on 11-03
   sos('sos-end', 'r2', '2026-11-03T18:29:59.999Z', 'FALSE_ALARM'); // 23:59:59 IST on 11-03

@@ -433,6 +433,7 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
     final num rate = DriverService.resolveDriverPayout(offer);
     final vehicle = (offer['vehicleType'] ?? req?['vehicleType'] ?? 'Vehicle category unavailable').toString();
     final pickup = (offer['pickupLocation']?['address'] ?? offer['pickup'] ?? offer['pickupAddress'] ?? req?['pickupAddress'] ?? 'Pickup Location').toString();
+    final drop = (offer['dropLocation']?['address'] ?? offer['drop'] ?? offer['dropAddress'] ?? req?['dropLocation']?['address'] ?? req?['dropAddress'] ?? 'Drop Location').toString();
 
     final rawDistance = offer['tripDistanceKm'] ?? offer['distanceKm'] ?? req?['tripDistanceKm'] ?? req?['distanceKm'];
     final double? parsedDist = rawDistance != null ? ((rawDistance is num) ? rawDistance.toDouble() : double.tryParse(rawDistance.toString())) : null;
@@ -740,24 +741,39 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
                   ),
                   const SizedBox(height: 10),
 
-                  // Dropoff locked until pickup OTP verification
+                  // Route: Dropoff (visible before OTP verification)
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.lock_outline_rounded,
-                        size: 15,
-                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.location_on_rounded, size: 16, color: AppColors.error),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(
-                          'Drop location unlocks after pickup OTP verification',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontStyle: FontStyle.italic,
-                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'DROP LOCATION',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                                color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              drop,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.body(
+                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

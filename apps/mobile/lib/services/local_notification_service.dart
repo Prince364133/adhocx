@@ -196,6 +196,68 @@ class LocalNotificationService {
     }
   }
 
+  static bool isUrgentOfferNotification(String? type, [Map<String, dynamic>? data]) {
+    final upper = (type ?? '').toUpperCase();
+    return upper == 'TRIP_OFFER' ||
+        upper == 'NEW_OFFER' ||
+        upper == 'URGENT_DISPATCH' ||
+        (data != null && data.containsKey('offerId') && data['offerId'] != null);
+  }
+
+  /// Display a standard heads-up operational/chat notification using calm single-chime channel.
+  Future<void> showOperationalNotification({
+    required String title,
+    required String body,
+    String? payload,
+    int? id,
+  }) async {
+    if (kIsWeb) return;
+    try {
+      if (!_isInitialized) {
+        await initialize();
+      }
+
+      const androidDetails = AndroidNotificationDetails(
+        _operationalChannelId,
+        _operationalChannelName,
+        channelDescription: _operationalChannelDesc,
+        icon: 'adhocx_notification_mark',
+        largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        color: Color(0xFF5728B2),
+        importance: Importance.high,
+        priority: Priority.high,
+        enableVibration: true,
+        playSound: true,
+        visibility: NotificationVisibility.public,
+        autoCancel: true,
+      );
+
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+        interruptionLevel: InterruptionLevel.active,
+      );
+
+      const notificationDetails = NotificationDetails(
+        android: androidDetails,
+        iOS: darwinDetails,
+      );
+
+      final notificationId = id ?? (DateTime.now().millisecondsSinceEpoch % 100000);
+      await _plugin.show(
+        id: notificationId,
+        title: title,
+        body: body,
+        notificationDetails: notificationDetails,
+        payload: payload,
+      );
+      debugPrint('🔔 [OPERATIONAL NOTIFICATION DISPLAYED] $title - $body');
+    } catch (e) {
+      debugPrint('⚠️ [OPERATIONAL NOTIFICATION ERROR] Could not show notification: $e');
+    }
+  }
+
   /// Display a high-priority heads-up banner notification with sound and vibration
   Future<void> showIncomingRideNotification({
     required String title,

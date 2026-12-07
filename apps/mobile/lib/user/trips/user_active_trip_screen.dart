@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/networking/api_client.dart';
 import '../../routes/app_routes.dart';
+import '../../services/auth_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/user_service.dart';
 import '../../shared/animations/app_bouncing_wrapper.dart';
 import '../../shared/theme/app_colors.dart';
@@ -11,8 +14,11 @@ import '../../shared/theme/app_radius.dart';
 import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_typography.dart';
 import '../../shared/widgets/trip_rating_bottom_sheet.dart';
+import '../../shared/widgets/trip_address_editor_sheet.dart';
+import '../../shared/widgets/trip_cancellation_sheet.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
 import '../../core/utils/app_toast.dart';
+import '../../utils/geofence_utils.dart';
 import '../../utils/vehicle_utils.dart';
 
 /// Unified Active Trip Tracking Screen
@@ -47,6 +53,7 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
   String? _errorMessage;
   late AnimationController _pulseController;
   Timer? _refreshTimer;
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
   bool _hasPromptedRating = false;
 
   String? _seedTripId;
@@ -79,8 +86,49 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
 
     // Always block display on initial load until live backend state arrives
     _isLoading = true;
+    unawaited(_ensureVendorRealtimeConnected());
     _loadData();
     _startPeriodicRefresh();
+    _tripRealtimeSub = GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
+      if (!mounted) return;
+      final activeId = (_trip?['id'] ?? _seedTripId)?.toString();
+      if (activeId != null && evt['tripId']?.toString() == activeId) {
+        if (evt['event'] == 'TRIP_GEOFENCE_UPDATE' && _trip != null) {
+          setState(() {
+            _trip = {
+              ..._trip!,
+              if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
+              if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
+              if (evt['canVendorCancelPostOtp'] != null) 'canVendorCancelPostOtp': evt['canVendorCancelPostOtp'],
+            };
+          });
+        } else if (evt['event'] == 'POST_OTP_CANCEL_LOCKED' && _trip != null) {
+          setState(() {
+            _trip = {
+              ..._trip!,
+              'canVendorCancelPostOtp': false,
+              if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
+            };
+          });
+        } else {
+          _loadData(silent: true);
+        }
+      }
+    });
+  }
+
+  Future<void> _ensureVendorRealtimeConnected() async {
+    try {
+      final token = await ApiClient.instance.getToken();
+      final user = AuthService.instance.currentUser;
+      if (token != null && user != null) {
+        GlobalDispatchOverlayService.instance.startRealtimeListener(
+          apiBaseUrl: ApiClient.instance.baseUrl,
+          authToken: token,
+          channel: 'user:${user.id}',
+        );
+      }
+    } catch (_) {}
   }
 
   @override
@@ -93,6 +141,7 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _tripRealtimeSub?.cancel();
     _refreshTimer?.cancel();
     _pulseController.dispose();
     super.dispose();
@@ -212,20 +261,32 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
             final safeIndex = _selectedVehicleIndex.clamp(0, assignedDrivers.length - 1);
             final d = assignedDrivers[safeIndex];
             if (d is Map) {
-              freshTrip = {
-                'id': d['tripId'] ?? d['id'],
-                'status': d['status'] ?? 'ASSIGNED',
-                'startOtp': d['startOtp'] ?? d['otp'],
-                'driver': d['driver'] ?? d,
-                'driverName': d['driverName'] ?? d['fullName'],
-                'driverPhone': d['driverPhone'] ?? d['phone'],
-                'vehiclePlate': d['vehiclePlate'] ?? d['plate'],
-                'vehicleModel': d['vehicleModel'] ?? d['vehicleType'],
-                'pickupLocation': freshReq['pickupLocation'] ?? freshReq['pickupAddress'],
-                'dropLocation': freshReq['dropLocation'] ?? freshReq['dropAddress'],
-                'agreedRate': freshReq['ratePerVehicle'],
-              };
-              tripLoaded = true;
+              final selTripId = (d['tripId'] ?? d['id'])?.toString();
+              if (selTripId != null && selTripId.isNotEmpty) {
+                try {
+                  final fullTrip = await UserService.instance.getTrip(selTripId, force: true);
+                  if (fullTrip is Map) {
+                    freshTrip = Map<String, dynamic>.from(fullTrip);
+                    tripLoaded = true;
+                  }
+                } catch (_) {}
+              }
+              if (!tripLoaded) {
+                freshTrip = {
+                  'id': selTripId,
+                  'status': d['status'] ?? 'ASSIGNED',
+                  'startOtp': d['startOtp'] ?? d['otp'],
+                  'driver': d['driver'] ?? d,
+                  'driverName': d['driverName'] ?? d['fullName'],
+                  'driverPhone': d['driverPhone'] ?? d['phone'],
+                  'vehiclePlate': d['vehiclePlate'] ?? d['plate'],
+                  'vehicleModel': d['vehicleModel'] ?? d['vehicleType'],
+                  'pickupLocation': freshReq['pickupLocation'] ?? freshReq['pickupAddress'],
+                  'dropLocation': freshReq['dropLocation'] ?? freshReq['dropAddress'],
+                  'agreedRate': freshReq['ratePerVehicle'],
+                };
+                tripLoaded = true;
+              }
             }
           }
         }
@@ -1904,10 +1965,11 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                                     selected: isSelected,
                                     onSelected: (selected) {
                                       if (selected) {
+                                        final selTripId = (d['tripId'] ?? d['id'])?.toString();
                                         setState(() {
                                           _selectedVehicleIndex = idx;
                                           _trip = {
-                                            'id': d['tripId'] ?? d['id'],
+                                            'id': selTripId,
                                             'status': d['status'] ?? 'ASSIGNED',
                                             'startOtp': d['startOtp'] ?? d['otp'],
                                             'driver': d['driver'] ?? d,
@@ -1920,6 +1982,9 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                                             'agreedRate': req['ratePerVehicle'],
                                           };
                                         });
+                                        if (selTripId != null && selTripId.isNotEmpty) {
+                                          unawaited(_loadData(silent: true));
+                                        }
                                       }
                                     },
                                     selectedColor: AppColors.primary,
@@ -2185,6 +2250,32 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                                   ),
                                 ],
                               ),
+                              if ((_trip != null && !isCompleted && !isCancelled) ||
+                                  (_trip == null &&
+                                      _requirement != null &&
+                                      ((_requirement!['assignedQuantity'] as num?)?.toInt() ?? 0) == 0 &&
+                                      const {'POSTED', 'DISPATCHING', 'OPEN', 'NO_DRIVER_AVAILABLE', 'SCHEDULED'}
+                                          .contains((_requirement!['status'] ?? '').toString().toUpperCase()))) ...[
+                                const SizedBox(height: 10),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: () async {
+                                      final updated = _trip != null
+                                          ? await TripAddressEditorSheet.show(context, trip: _trip!)
+                                          : await TripAddressEditorSheet.show(context, requirement: _requirement);
+                                      if (updated != null && mounted) {
+                                        await _loadData(silent: false);
+                                      }
+                                    },
+                                    icon: const Icon(Icons.edit_location_alt_outlined, size: 16),
+                                    label: Text(
+                                      isStarted ? 'Update Destination Address' : 'Update Pickup / Destination',
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -2286,6 +2377,71 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                         ],
 
                         const SizedBox(height: AppSpacing.lg),
+
+                        if (hasAssignedDriver && !isCompleted && !isCancelled && _trip != null) ...[
+                          Builder(builder: (context) {
+                            final tripMap = _trip!;
+                            final canCancelNow = TripGeofenceHelper.canVendorCancelTrip(tripMap);
+                            final pickupDistM = TripGeofenceHelper.pickupDistanceMeters(tripMap);
+                            if (canCancelNow) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () async {
+                                      final didCancel = await TripCancellationSheet.show(context, trip: tripMap);
+                                      if (didCancel == true && mounted) {
+                                        await _loadData(silent: false);
+                                      }
+                                    },
+                                    icon: const Icon(Icons.cancel_outlined, size: 16, color: AppColors.error),
+                                    label: Text(
+                                      isStarted
+                                          ? 'Cancel Ride (₹100 Fine • Within 100m)'
+                                          : 'Cancel Ride / Change Driver',
+                                      style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 12),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      side: BorderSide(color: AppColors.error.withValues(alpha: 0.6)),
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            if (isStarted) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.error.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(AppRadius.md),
+                                    border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.error),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          pickupDistM != null
+                                              ? 'Cab is $pickupDistM m past pickup (>100m). Post-OTP cancellation is locked; full fare applies.'
+                                              : 'Cab has left the 100m pickup radius after OTP. Cancellation is locked; full fare applies.',
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.error),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+                            return const SizedBox.shrink();
+                          }),
+                        ],
 
                         // ── Minimalist Bottom Actions (Details BottomSheet & Support) ──
                         Row(

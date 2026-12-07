@@ -18,13 +18,13 @@ class InAppMessageService {
     VoidCallback? onTap,
     bool playSound = true,
   }) {
-    // 1. Play musical chime and spoken voice announcement
+    // 1. Play single-shot chime cleanly
     if (playSound) {
-      DispatchSoundPlayer.playNotificationChime(title: title, body: body);
+      DispatchSoundPlayer.playNotificationChime(title: title, body: body, withVoice: false);
     }
 
-    // 2. Delegate to native system notification (custom overlay banner disabled)
-    LocalNotificationService.instance.showIncomingRideNotification(
+    // 2. Delegate to standard operational notification channel (single chime, no looping alarm)
+    LocalNotificationService.instance.showOperationalNotification(
       title: title,
       body: body,
       payload: data != null ? jsonEncode(data) : null,

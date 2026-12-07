@@ -921,7 +921,12 @@ export class NotificationsService implements OnModuleInit {
     for (let i = 0; i < realTokens.length; i += chunkSize) {
       const chunk = realTokens.slice(i, i + chunkSize);
 
-      const isUrgentDispatch = priority === 'high' || stringData['type'] === 'TRIP_OFFER' || stringData['offerId'] != null;
+      const msgType = String(stringData['type'] || '').toUpperCase();
+      const isUrgentDispatch =
+        msgType === 'TRIP_OFFER' ||
+        msgType === 'NEW_OFFER' ||
+        msgType === 'URGENT_DISPATCH' ||
+        Boolean(stringData['offerId']);
 
       const message: MulticastMessage = {
         tokens: chunk,
@@ -932,14 +937,14 @@ export class NotificationsService implements OnModuleInit {
         },
         data: stringData,
         android: {
-          priority: isUrgentDispatch ? 'high' : 'normal',
+          priority: priority === 'high' || isUrgentDispatch ? 'high' : 'normal',
           ttl: isUrgentDispatch ? 30 * 1000 : 86400 * 1000,
           notification: {
             title,
             body,
             icon: 'adhocx_notification_mark',
             color: '#5728b2',
-            sound: isUrgentDispatch ? 'adhocx_dispatch_alert' : 'default',
+            sound: isUrgentDispatch ? 'dispatch_alert' : 'default',
             channelId: isUrgentDispatch ? 'adhocx_trip_dispatch_urgent' : 'adhocx_operational_alerts',
             clickAction: 'FLUTTER_NOTIFICATION_CLICK',
             ...(imageUrl ? { imageUrl } : {}),
@@ -947,7 +952,7 @@ export class NotificationsService implements OnModuleInit {
         },
         apns: {
           headers: {
-            'apns-priority': isUrgentDispatch ? '10' : '5',
+            'apns-priority': priority === 'high' || isUrgentDispatch ? '10' : '5',
             'apns-push-type': 'alert',
             ...(isUrgentDispatch
               ? {
@@ -959,7 +964,7 @@ export class NotificationsService implements OnModuleInit {
             aps: {
               alert: { title, body },
               badge: 1,
-              sound: isUrgentDispatch ? 'adhocx_dispatch_alert.wav' : 'default',
+              sound: isUrgentDispatch ? 'dispatch_alert.wav' : 'default',
               category: isUrgentDispatch ? 'TRIP_DISPATCH_CATEGORY' : 'ADHOCX_ALERT',
               'interruption-level': isUrgentDispatch ? 'time-sensitive' : 'active',
               'mutable-content': 1,
@@ -1174,6 +1179,8 @@ export class NotificationsService implements OnModuleInit {
       }
     }
 
+    const notificationKey = idempotencyKey || randomUUID();
+
     // 1. Save in-app notification in DB if requested
     if (saveInApp && this.db) {
       try {
@@ -1185,6 +1192,7 @@ export class NotificationsService implements OnModuleInit {
             type: (type as unknown as NotificationType) || NotificationType.SYSTEM,
             data: {
               ...(data ? JSON.parse(JSON.stringify(data)) : {}),
+              notificationKey,
               actionUrl: effectiveActionUrl || '',
               route: effectiveActionUrl || '',
             },
@@ -1199,10 +1207,15 @@ export class NotificationsService implements OnModuleInit {
 
     // 2. Emit Real-time SSE event for instant in-app toast / update
     this.emitEvent(`user:${userId}`, 'NEW_NOTIFICATION', {
+      id: notificationKey,
+      notificationKey,
       title,
       body,
       type,
-      data,
+      data: {
+        ...data,
+        notificationKey,
+      },
       imageUrl,
       actionUrl,
       timestamp: new Date().toISOString(),
@@ -1244,6 +1257,7 @@ export class NotificationsService implements OnModuleInit {
     for (const [k, v] of Object.entries(data)) {
       stringData[k] = typeof v === 'string' ? v : JSON.stringify(v);
     }
+    stringData.notificationKey = notificationKey;
     if (effectiveActionUrl) {
       if (!stringData.actionUrl) stringData.actionUrl = effectiveActionUrl;
       if (!stringData.route) stringData.route = effectiveActionUrl;

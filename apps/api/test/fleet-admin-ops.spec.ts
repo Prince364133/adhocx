@@ -21,6 +21,7 @@ import { FleetAdminOperationsController } from '../src/domains/fleet/fleet-admin
 import { FleetAdminOperationsService } from '../src/domains/fleet/fleet-admin-ops.service';
 import { FleetController } from '../src/domains/fleet/fleet.controller';
 import { FleetService } from '../src/domains/fleet/fleet.service';
+import { FleetFinanceService } from '../src/domains/fleet/portal/earnings-payouts/fleet-finance.service';
 import { FleetNotificationsService } from '../src/domains/fleet/portal/notifications/fleet-notifications.service';
 import { FleetSupportService } from '../src/domains/fleet/portal/support/fleet-support.service';
 
@@ -326,6 +327,7 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
         RolesGuard,
         FleetAdminOperationsService,
         FleetService,
+        FleetFinanceService,
         FleetNotificationsService,
         FleetSupportService,
         { provide: DatabaseService, useValue: db },
@@ -360,7 +362,9 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
   });
 
   afterEach(async () => {
-    await app.close();
+    if (app) {
+      await app.close();
+    }
   });
 
   it('enforces RBAC (401/403) and resolves static /payouts and /support/tickets ahead of :id', async () => {

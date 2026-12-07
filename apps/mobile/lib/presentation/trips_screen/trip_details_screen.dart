@@ -9,8 +9,11 @@ import '../../services/auth_service.dart';
 import '../../services/dispatch_location.dart';
 import '../../services/driver_service.dart';
 import '../../services/driver_location_heartbeat_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/location_service.dart';
 import '../../shared/widgets/google_route_map_widget.dart';
+import '../../shared/widgets/app_cancellation_dialog.dart';
+import '../../utils/geofence_utils.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -35,6 +38,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   dynamic _trip;
   bool _isActionInProgress = false;
   StreamSubscription<DispatchFix>? _driverLocationSubscription;
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSubscription;
   Timer? _driverLocationExpiryTimer;
   double? _driverLat;
   double? _driverLng;
@@ -47,6 +51,25 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     super.initState();
     _trip = widget.initialTrip;
     _syncDriverLocationUpdates();
+    _tripRealtimeSubscription = GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
+      if (!mounted) return;
+      final currentId = (_trip is Map ? _trip['id'] : null)?.toString();
+      if (currentId != null && evt['tripId']?.toString() == currentId) {
+        if (evt['event'] == 'TRIP_GEOFENCE_UPDATE' && _trip is Map) {
+          setState(() {
+            _trip = {
+              ...Map<String, dynamic>.from(_trip as Map),
+              if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
+              if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
+              if (evt['canMarkArrived'] != null) 'canMarkArrived': evt['canMarkArrived'],
+              if (evt['canCompleteTrip'] != null) 'canCompleteTrip': evt['canCompleteTrip'],
+            };
+          });
+        } else {
+          _fetchTripDetails();
+        }
+      }
+    });
     _fetchTripDetails();
   }
 
@@ -294,7 +317,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   Future<void> _handleMarkArrived(String tripId) async {
     setState(() => _isActionInProgress = true);
     try {
-      await DriverService.instance.markArrived(tripId);
+      await DriverService.instance.markArrived(tripId, lat: _driverLat, lng: _driverLng);
       Fluttertoast.showToast(
         msg: 'Marked arrived at pickup location!',
         backgroundColor: AppColors.accentGreenDark,
@@ -309,6 +332,41 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     } finally {
       if (mounted) setState(() => _isActionInProgress = false);
     }
+  }
+
+  Future<void> _handleDriverCancelPreOtp(String tripId) async {
+    await AppCancellationDialog.show(
+      context,
+      title: 'Cancel Assigned Ride?',
+      reasons: const [
+        'Vehicle breakdown / flat tyre',
+        'Traffic / route emergency',
+        'Passenger unresponsive at pickup',
+        'Other',
+      ],
+      onCancelConfirmed: (reason, notes) async {
+        final fullReason = (notes != null && notes.trim().isNotEmpty) ? '$reason: ${notes.trim()}' : reason;
+        setState(() => _isActionInProgress = true);
+        try {
+          await DriverService.instance.cancelTrip(tripId, reason: fullReason);
+          if (mounted) {
+            Fluttertoast.showToast(msg: 'Ride cancelled before OTP.', backgroundColor: AppColors.primary);
+            if (context.canPop()) {
+              context.pop(true);
+            } else {
+              context.go(AppRoutes.homeScreen);
+            }
+          }
+        } catch (e) {
+          if (mounted) {
+            AppToast.showError(e, context: context);
+            await _fetchTripDetails();
+          }
+        } finally {
+          if (mounted) setState(() => _isActionInProgress = false);
+        }
+      },
+    );
   }
 
   Future<void> _handleStartTrip(String tripId, {String? passengerName}) async {
@@ -354,6 +412,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   @override
   void dispose() {
+    _tripRealtimeSubscription?.cancel();
     _driverLocationSubscription?.cancel();
     _driverLocationExpiryTimer?.cancel();
     _expandedMapSetState = null;
@@ -372,19 +431,29 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     final isArrived = status == 'ARRIVED';
     final isInProgress = status == 'IN_PROGRESS' || status == 'STARTED';
     final isCompleted = status == 'COMPLETED';
-    final isDropUnlocked = isInProgress || isCompleted;
 
-    final pickup = trip['pickupLocation']?['address'] ?? req['pickupLocation']?['address'] ?? '—';
-    final drop = isDropUnlocked
-        ? (trip['dropLocation']?['address'] ?? req['dropLocation']?['address'] ?? '—')
-        : 'Drop location unlocks after pickup OTP verification';
+    final pickup = trip['pickupLocation']?['address'] ?? req['pickupLocation']?['address'] ?? req['pickupAddress'] ?? '—';
+    final drop = trip['dropLocation']?['address'] ?? req['dropLocation']?['address'] ?? req['dropAddress'] ?? '—';
 
     final pLat = (trip['pickupLocation']?['latitude'] as num?)?.toDouble() ?? (req['pickupLat'] as num?)?.toDouble() ?? 0.0;
     final pLng = (trip['pickupLocation']?['longitude'] as num?)?.toDouble() ?? (req['pickupLng'] as num?)?.toDouble() ?? 0.0;
     final dLat = (trip['dropLocation']?['latitude'] as num?)?.toDouble() ?? (req['dropLat'] as num?)?.toDouble() ?? 0.0;
     final dLng = (trip['dropLocation']?['longitude'] as num?)?.toDouble() ?? (req['dropLng'] as num?)?.toDouble() ?? 0.0;
-    final visibleDropLat = isDropUnlocked ? dLat : 0.0;
-    final visibleDropLng = isDropUnlocked ? dLng : 0.0;
+    final visibleDropLat = dLat;
+    final visibleDropLng = dLng;
+
+    final canMarkArrivedNow = TripGeofenceHelper.canDriverMarkArrived(
+      trip,
+      liveLat: _driverLat,
+      liveLng: _driverLng,
+    );
+    final canCompleteTripNow = TripGeofenceHelper.canDriverCompleteTrip(
+      trip,
+      liveLat: _driverLat,
+      liveLng: _driverLng,
+    );
+    final pickupDistM = TripGeofenceHelper.pickupDistanceMeters(trip, liveLat: _driverLat, liveLng: _driverLng);
+    final dropDistM = TripGeofenceHelper.dropDistanceMeters(trip, liveLat: _driverLat, liveLng: _driverLng);
 
     final num? rawDist = trip['distanceKm'] ?? trip['tripDistanceKm'] ?? req['distanceKm'];
     double computedDistance = rawDist != null ? rawDist.toDouble() : 0.0;
@@ -661,64 +730,43 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                               ),
                               const SizedBox(height: AppSpacing.md),
 
-                              // Drop Row (Unlocked only after Start Trip OTP verification)
-                              if (isDropUnlocked)
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 10,
-                                      height: 10,
-                                      margin: const EdgeInsets.only(top: 4),
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.error,
-                                        shape: BoxShape.circle,
-                                      ),
+                              // Drop Row (always visible before & after OTP)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    margin: const EdgeInsets.only(top: 4),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.error,
+                                      shape: BoxShape.circle,
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Drop',
-                                            style: AppTypography.body(
-                                              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Drop',
+                                          style: AppTypography.body(
+                                            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                            fontWeight: FontWeight.bold,
                                           ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            drop,
-                                            style: AppTypography.caption(
-                                              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                            ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          drop,
+                                          style: AppTypography.caption(
+                                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                )
-                              else
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.lock_outline_rounded,
-                                      size: 14,
-                                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Drop location unlocks after pickup OTP verification',
-                                        style: AppTypography.caption(
-                                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                        ).copyWith(fontStyle: FontStyle.italic),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -869,15 +917,59 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                child: AppPrimaryButton(
-                                  text: context.tr('MARK ARRIVED'),
-                                  isLoading: _isActionInProgress,
-                                  onPressed: () => _handleMarkArrived(tripId),
+                              if (canMarkArrivedNow) ...[
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: AppPrimaryButton(
+                                    text: context.tr('MARK ARRIVED'),
+                                    isLoading: _isActionInProgress,
+                                    onPressed: () => _handleMarkArrived(tripId),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
+                          ),
+                          if (!canMarkArrivedNow) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.warning.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.near_me_outlined, size: 18, color: AppColors.warning),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      pickupDistM != null
+                                          ? 'Mark Arrived unlocks within 100m of pickup ($pickupDistM m away)'
+                                          : 'Move within 100m of pickup location to unlock Mark Arrived.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark ? Colors.amber.shade200 : AppColors.warning,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.sm),
+                          SizedBox(
+                            width: double.infinity,
+                            child: TextButton.icon(
+                              onPressed: _isActionInProgress ? null : () => _handleDriverCancelPreOtp(tripId),
+                              icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.error),
+                              label: const Text(
+                                'Cancel Ride (Before OTP)',
+                                style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                              ),
+                            ),
                           ),
                         ] else if (isArrived) ...[
                           Row(
@@ -909,6 +1001,18 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: AppSpacing.sm),
+                          SizedBox(
+                            width: double.infinity,
+                            child: TextButton.icon(
+                              onPressed: _isActionInProgress ? null : () => _handleDriverCancelPreOtp(tripId),
+                              icon: const Icon(Icons.cancel_outlined, size: 18, color: AppColors.error),
+                              label: const Text(
+                                'Cancel Ride (Before OTP)',
+                                style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
                         ] else if (isInProgress) ...[
                           Row(
                             children: [
@@ -929,16 +1033,48 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                child: AppPrimaryButton(
-                                  text: context.tr('COMPLETE TRIP'),
-                                  isLoading: _isActionInProgress,
-                                  onPressed: () => _handleCompleteTrip(tripId, payout),
+                              if (canCompleteTripNow) ...[
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: AppPrimaryButton(
+                                    text: 'DESTINATION REACHED • ${context.tr('COMPLETE TRIP')}',
+                                    isLoading: _isActionInProgress,
+                                    onPressed: () => _handleCompleteTrip(tripId, payout),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
+                          if (!canCompleteTripNow) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.accentGreenDark.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                border: Border.all(color: AppColors.accentGreenDark.withValues(alpha: 0.35)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.flag_outlined, size: 18, color: AppColors.accentGreenDark),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      dropDistM != null
+                                          ? 'Complete Trip unlocks within 100m of destination ($dropDistM m away)'
+                                          : 'Drive within 100m of destination to unlock Complete Trip.',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.accentGreenDark,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ] else if (isCompleted) ...[
                           Container(
                             padding: const EdgeInsets.all(AppSpacing.md),

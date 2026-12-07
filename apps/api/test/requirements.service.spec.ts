@@ -533,4 +533,152 @@ describe('RequirementsService Unit Tests', () => {
       expect(response.pricing).not.toHaveProperty('grossSpreadPaise');
     });
   });
+
+  describe('pre-assignment address amendment and mixed-rate refunds', () => {
+    it('previews and commits pre-assignment requirement address update, settles wallet delta, cancels stale offers, and re-dispatches', async () => {
+      const now = new Date();
+      const reqId = 'b0000000-0000-0000-0000-000000000002';
+      const reqState: any = {
+        id: reqId,
+        vendorId: 'vnd-1',
+        fulfillmentMode: 'DIRECT_DISPATCH',
+        vehicleType: 'SEDAN',
+        quantity: 2,
+        assignedQuantity: 0,
+        pickupLat: 17.4435,
+        pickupLng: 78.3772,
+        pickupAddress: 'Mindspace Gate 1',
+        dropLat: 17.4156,
+        dropLng: 78.4347,
+        dropAddress: 'Banjara Hills',
+        reportingTime: now,
+        ratePerVehicle: 1000,
+        totalAmount: 2000,
+        status: RequirementStatus.DISPATCHING,
+        notes: null,
+        createdAt: now,
+        updatedAt: now,
+        pricingSnapshot: {
+          planId: 'plan-1',
+          planVersion: '1',
+          distanceM: 9000,
+          slabId: 'slab-10km',
+          vendorPricePaise: 100000,
+          driverPayoutPaise: 80000,
+          grossSpreadPaise: 20000,
+          hasEscort: false,
+          escortFarePaise: 0,
+        },
+        offers: [{ id: 'off-stale-1', driverId: 'drv-1', status: OfferStatus.SENT }],
+      };
+      const vendorState = { id: 'vnd-1', userId: 'usr-vnd-1', escrowBalance: 5000 };
+
+      db.vendor.findUnique.mockImplementation(async () => vendorState);
+      db.vendor.findUniqueOrThrow = jest.fn(async () => vendorState);
+      db.vendor.updateMany = jest.fn(async ({ where, data }: any) => {
+        if (where.escrowBalance?.gte !== undefined && vendorState.escrowBalance < where.escrowBalance.gte) {
+          return { count: 0 };
+        }
+        if (data.escrowBalance?.decrement) vendorState.escrowBalance -= data.escrowBalance.decrement;
+        return { count: 1 };
+      });
+      db.requirement.findUnique.mockImplementation(async () => reqState);
+      db.requirement.update.mockImplementation(async ({ data }: any) => {
+        Object.assign(reqState, data, { updatedAt: new Date() });
+        return reqState;
+      });
+      db.tripPricingSnapshot.upsert = jest.fn().mockResolvedValue({ id: 'snap-req-1' });
+      db.offer.updateMany.mockResolvedValue({ count: 1 });
+      distancePricing.quoteTripRouteAmendment = jest.fn().mockResolvedValue({
+        planId: 'plan-1',
+        planVersion: '1',
+        slabId: 'slab-15km',
+        distanceM: 14200,
+        displayedKm: 14.2,
+        routeSummary: 'via ORR Exit 1',
+        vendorPricePaise: 125000, // ₹1250/cab -> ₹2500 total (+₹500 delta)
+        driverPayoutPaise: 100000,
+        grossSpreadPaise: 25000,
+        hasEscort: false,
+        escortFarePaise: 0,
+        isPeak: false,
+      });
+
+      const quote: any = await service.updateRequirementAddresses(reqId, 'usr-vnd-1', 'VENDOR', {
+        dropLocation: { latitude: 17.2403, longitude: 78.4294, address: 'Airport Cargo Terminal' },
+        previewOnly: true,
+      });
+      expect(quote.previousVendorPriceRupees).toBe(2000);
+      expect(quote.newVendorPriceRupees).toBe(2500);
+      expect(quote.walletDeltaRupees).toBe(500);
+      expect(quote.hasSufficientBalance).toBe(true);
+      expect(vendorState.escrowBalance).toBe(5000);
+
+      const updated: any = await service.updateRequirementAddresses(reqId, 'usr-vnd-1', 'VENDOR', {
+        dropLocation: { latitude: 17.2403, longitude: 78.4294, address: 'Airport Cargo Terminal' },
+      });
+      expect(vendorState.escrowBalance).toBe(4500);
+      expect(updated.ratePerVehicle).toBe(1250);
+      expect(updated.totalAmount).toBe(2500);
+      expect(db.ledgerEntry.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            referenceType: 'REQUIREMENT_ROUTE_AMENDMENT_DEBIT',
+            amount: 500,
+          }),
+        }),
+      );
+      expect(db.offer.updateMany).toHaveBeenCalledWith({
+        where: { requirementId: reqId, status: OfferStatus.SENT },
+        data: { status: OfferStatus.CANCELLED },
+      });
+      expect(notifications.emitEvent).toHaveBeenCalledWith(
+        'driver:drv-1',
+        'OFFER_CANCELLED',
+        expect.objectContaining({ requirementId: reqId }),
+      );
+      expect(dispatchService.dispatchRequirement).toHaveBeenCalledWith(reqId, true);
+    });
+
+    it('cancels partially fulfilled multi-cab requirement using ratePerVehicle for unassigned slot instead of skewed totalAmount', async () => {
+      const now = new Date();
+      const reqId = 'b0000000-0000-0000-0000-000000000003';
+      db.vendor.findUnique.mockResolvedValue({ id: 'vnd-1', userId: 'usr-vnd-1' });
+      db.requirement.findUnique
+        .mockResolvedValueOnce({
+          id: reqId,
+          vendorId: 'vnd-1',
+          status: RequirementStatus.PARTIALLY_FULFILLED,
+          offers: [],
+        })
+        .mockResolvedValueOnce({
+          id: reqId,
+          vendorId: 'vnd-1',
+          vehicleType: 'SEDAN',
+          quantity: 2,
+          assignedQuantity: 1,
+          pickupLat: 17.4435,
+          pickupLng: 78.3772,
+          pickupAddress: 'Mindspace Gate 1',
+          dropLat: 17.4156,
+          dropLng: 78.4347,
+          dropAddress: 'Banjara Hills',
+          reportingTime: now,
+          ratePerVehicle: 1000,
+          // Sibling trip #1 was amended by +₹400 (1400) while unassigned slot 2 remains ₹1000 -> totalAmount 2400
+          totalAmount: 2400,
+          status: RequirementStatus.CANCELLED,
+          createdAt: now,
+          updatedAt: now,
+        });
+      db.requirement.updateMany = jest.fn().mockResolvedValue({ count: 1 });
+      db.vendor.update.mockResolvedValue({ id: 'vnd-1', escrowBalance: 3000 });
+
+      await service.cancelRequirement(reqId, 'usr-vnd-1', { reason: 'Second cab not needed' });
+
+      expect(db.vendor.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { escrowBalance: { increment: 1000 } } }),
+      );
+    });
+  });
 });

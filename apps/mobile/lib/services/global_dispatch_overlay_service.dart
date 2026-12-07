@@ -52,6 +52,29 @@ class GlobalDispatchOverlayService {
   Map<String, dynamic>? _lastActiveTrip;
   List<Map<String, dynamic>> _lastOffers = [];
 
+  String? activeChatTripId;
+  final Map<String, DateTime> _recentNotificationKeys = {};
+  final StreamController<Map<String, dynamic>> _tripChatController = StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _tripRealtimeController = StreamController<Map<String, dynamic>>.broadcast();
+
+  Stream<Map<String, dynamic>> get tripChatStream => _tripChatController.stream;
+  Stream<Map<String, dynamic>> get tripRealtimeStream => _tripRealtimeController.stream;
+
+  void emitTripRealtimeEvent(String event, Map<String, dynamic> payload) {
+    if (!_tripRealtimeController.isClosed) {
+      _tripRealtimeController.add({'event': event, ...payload});
+    }
+  }
+
+  /// Returns true the first time a notification key is seen within a 15s window (prevents FCM+SSE double-chime).
+  bool markNotificationHandled(String key) {
+    final now = DateTime.now();
+    _recentNotificationKeys.removeWhere((_, ts) => now.difference(ts).inSeconds > 15);
+    if (_recentNotificationKeys.containsKey(key)) return false;
+    _recentNotificationKeys[key] = now;
+    return true;
+  }
+
   bool get isShowingOffer => _isShowingOffer;
   String? get activeOfferId => _activeOfferId;
   bool get isListening => _isListening;
@@ -81,9 +104,19 @@ class GlobalDispatchOverlayService {
     required String authToken,
     String? channel,
   }) {
+    final normalizedChannel = channel ?? 'events';
+    final currentChannel = _lastChannel ?? 'events';
+    if (_isListening &&
+        _lastBaseUrl == apiBaseUrl &&
+        _lastToken == authToken &&
+        currentChannel == normalizedChannel &&
+        _sseSubscription != null) {
+      return;
+    }
     _lastBaseUrl = apiBaseUrl;
     _lastToken = authToken;
     _lastChannel = channel;
+    _reconnectAttempts = 0;
     _isListening = true;
     _connectSseStream();
   }
@@ -617,6 +650,46 @@ class GlobalDispatchOverlayService {
     LocalNotificationService.instance.cancelAll();
   }
 
+  void _handleTripChatEvent(Map<String, dynamic> payload) {
+    final tripId = payload['tripId']?.toString() ?? '';
+    final senderId = payload['senderId']?.toString() ?? '';
+    final myUserId = AuthService.instance.currentUser?.id ?? '';
+    final messageId = payload['id']?.toString() ?? payload['messageId']?.toString() ?? '${tripId}_${payload['createdAt'] ?? payload['text']}';
+
+    if (!_tripChatController.isClosed) {
+      _tripChatController.add(payload);
+    }
+
+    // Never chime/banner for our own messages or when already looking at this exact chat room
+    if (senderId.isNotEmpty && myUserId.isNotEmpty && senderId == myUserId) {
+      return;
+    }
+    if (tripId.isNotEmpty && activeChatTripId == tripId) {
+      return;
+    }
+
+    final dedupKey = 'chat:$messageId';
+    if (!markNotificationHandled(dedupKey)) {
+      return;
+    }
+
+    final senderName = payload['senderName']?.toString() ?? payload['otherPartyName']?.toString() ?? 'Trip Message';
+    final text = payload['text']?.toString() ?? payload['body']?.toString() ?? 'New message';
+    final title = payload['title']?.toString() ?? 'New message from $senderName';
+
+    DispatchSoundPlayer.playNotificationChime(title: title, body: text, withVoice: false);
+    LocalNotificationService.instance.showOperationalNotification(
+      title: title,
+      body: text,
+      payload: jsonEncode({
+        ...payload,
+        'type': 'TRIP_CHAT_MESSAGE',
+        'tripId': tripId,
+        'route': tripId.isNotEmpty ? '/trips/$tripId/chat' : '/trips/chat',
+      }),
+    );
+  }
+
   /// Dispatches real-time SSE / WebSocket event to overlay service
   void handleRealtimeDispatchEvent(String event, Map<String, dynamic> payload) {
     debugPrint('🔔 [REALTIME DISPATCH EVENT] Event: "$event" | Payload ID: ${payload['id'] ?? payload['offerId']}');
@@ -624,42 +697,113 @@ class GlobalDispatchOverlayService {
       case 'OFFER_RECEIVED':
         showIncomingOffer(payload);
         break;
+      case 'CHAT_MESSAGE':
+      case 'TRIP_CHAT_MESSAGE':
+        _handleTripChatEvent(payload);
+        break;
       case 'TRIP_COMPLETED':
       case 'TRIP_CANCELLED':
         DriverService.instance.notifyTripChanged(
           tripId: payload['tripId']?.toString(),
           status: event.replaceFirst('TRIP_', ''),
         );
+        emitTripRealtimeEvent(event, payload);
         syncActiveTripToBubble(null);
         break;
       case 'TRIP_STARTED':
       case 'TRIP_ARRIVED':
+      case 'TRIP_DRIVER_ARRIVED':
       case 'TRIP_ASSIGNED':
         DriverService.instance.notifyTripChanged(
           tripId: payload['tripId']?.toString(),
-          status: event.replaceFirst('TRIP_', ''),
+          status: event == 'TRIP_DRIVER_ARRIVED' ? 'ARRIVED' : event.replaceFirst('TRIP_', ''),
         );
-        syncActiveTripToBubble(payload);
+        emitTripRealtimeEvent(event, payload);
+        if (event != 'TRIP_DRIVER_ARRIVED') {
+          syncActiveTripToBubble(payload);
+        }
+        break;
+      case 'TRIP_GEOFENCE_UPDATE':
+      case 'PICKUP_NEARBY_100M':
+      case 'DROP_NEARBY_100M':
+      case 'POST_OTP_CANCEL_LOCKED':
+      case 'TRIP_ROUTE_UPDATED':
+        emitTripRealtimeEvent(event, payload);
+        if (event == 'TRIP_ROUTE_UPDATED') {
+          final updatedTripId = payload['tripId']?.toString();
+          DriverService.instance.notifyTripChanged(tripId: updatedTripId);
+          if (_lastActiveTrip != null &&
+              updatedTripId != null &&
+              (_lastActiveTrip!['id']?.toString() == updatedTripId ||
+                  _lastActiveTrip!['tripId']?.toString() == updatedTripId)) {
+            final patchedTrip = Map<String, dynamic>.from(_lastActiveTrip!);
+            if (payload['pickupLocation'] != null) patchedTrip['pickupLocation'] = payload['pickupLocation'];
+            if (payload['dropLocation'] != null) patchedTrip['dropLocation'] = payload['dropLocation'];
+            if (payload['pickupAddress'] != null) patchedTrip['pickupAddress'] = payload['pickupAddress'];
+            if (payload['dropAddress'] != null) patchedTrip['dropAddress'] = payload['dropAddress'];
+            if (payload['agreedRate'] != null) patchedTrip['agreedRate'] = payload['agreedRate'];
+            if (payload['selectedRouteDistanceMeters'] != null) {
+              patchedTrip['selectedRouteDistanceMeters'] = payload['selectedRouteDistanceMeters'];
+            }
+            if (payload['selectedRouteSummary'] != null) {
+              patchedTrip['selectedRouteSummary'] = payload['selectedRouteSummary'];
+            }
+            syncActiveTripToBubble(patchedTrip);
+          }
+        }
         break;
       case 'NEW_NOTIFICATION':
-        final type = payload['type'];
+        final type = payload['type']?.toString();
         final data = payload['data'] as Map<String, dynamic>?;
-        if (type == 'TRIP_STATUS' || type == 'WALLET_UPDATE') {
+        final dataType = data?['type']?.toString() ?? type;
+        if (dataType == 'TRIP_CHAT_MESSAGE' || dataType == 'CHAT_MESSAGE') {
+          _handleTripChatEvent({
+            ...(data ?? const {}),
+            'title': payload['title'],
+            'body': payload['body'],
+            'text': data?['text'] ?? payload['body'],
+            'id': data?['messageId'] ?? payload['id'],
+          });
+          break;
+        }
+        const realtimeTripTypes = {
+          'TRIP_STATUS',
+          'WALLET_UPDATE',
+          'PICKUP_NEARBY_100M',
+          'DROP_NEARBY_100M',
+          'TRIP_ROUTE_UPDATED',
+          'TRIP_DRIVER_ARRIVED',
+          'TRIP_CANCELLED',
+          'POST_OTP_CANCEL_LOCKED',
+        };
+        if (realtimeTripTypes.contains(dataType) || realtimeTripTypes.contains(type)) {
           DriverService.instance.notifyTripChanged(
             tripId: data?['tripId']?.toString() ?? payload['tripId']?.toString(),
             status: data?['status']?.toString(),
           );
+          if (dataType != null || type != null) {
+            emitTripRealtimeEvent(dataType ?? type!, data ?? payload);
+          }
         }
-        if (type == 'TRIP_OFFER' && data != null) {
+        if (LocalNotificationService.isUrgentOfferNotification(type, data) && data != null) {
           showIncomingOffer(data);
         } else {
           final title = payload['title']?.toString() ?? 'AdhocX Notification';
           final body = payload['body']?.toString() ?? payload['message']?.toString() ?? 'You have a new update';
-          LocalNotificationService.instance.showIncomingRideNotification(
-            title: title,
-            body: body,
-            payload: jsonEncode(payload),
-          );
+          final dedupKey = (data?['notificationKey'] ??
+                  payload['notificationKey'] ??
+                  data?['messageId'] ??
+                  payload['id'] ??
+                  '${dataType ?? type ?? 'SSE'}:${data?['tripId'] ?? ''}:$title:$body')
+              .toString();
+          if (markNotificationHandled(dedupKey)) {
+            DispatchSoundPlayer.playNotificationChime(title: title, body: body, withVoice: false);
+            LocalNotificationService.instance.showOperationalNotification(
+              title: title,
+              body: body,
+              payload: jsonEncode(data ?? payload),
+            );
+          }
         }
         break;
       case 'OFFER_EXPIRED':
@@ -669,17 +813,23 @@ class GlobalDispatchOverlayService {
         break;
       case 'DRIVER_COOLDOWN':
         final minutes = payload['cooldownMinutes']?.toString() ?? '3';
-        LocalNotificationService.instance.showIncomingRideNotification(
-          title: 'Offers paused for $minutes min',
-          body: payload['message']?.toString() ??
-              'You skipped several nearby trips in a row. New offers resume automatically.',
+        final cooldownTitle = 'Offers paused for $minutes min';
+        final cooldownBody = payload['message']?.toString() ??
+            'You skipped several nearby trips in a row. New offers resume automatically.';
+        DispatchSoundPlayer.playNotificationChime(title: cooldownTitle, body: cooldownBody, withVoice: false);
+        LocalNotificationService.instance.showOperationalNotification(
+          title: cooldownTitle,
+          body: cooldownBody,
           payload: jsonEncode(payload),
         );
         break;
       case 'DRIVER_COOLDOWN_CLEARED':
-        LocalNotificationService.instance.showIncomingRideNotification(
-          title: 'Offers resumed',
-          body: payload['message']?.toString() ?? 'You can receive new trip offers again.',
+        const resumedTitle = 'Offers resumed';
+        final resumedBody = payload['message']?.toString() ?? 'You can receive new trip offers again.';
+        DispatchSoundPlayer.playNotificationChime(title: resumedTitle, body: resumedBody, withVoice: false);
+        LocalNotificationService.instance.showOperationalNotification(
+          title: resumedTitle,
+          body: resumedBody,
           payload: jsonEncode(payload),
         );
         break;

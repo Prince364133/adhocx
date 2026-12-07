@@ -205,13 +205,29 @@ describeSim('Dispatch simulation: 50 rides on real Postgres', () => {
     prisma.trip.findFirstOrThrow({ where: { requirementId, driverId, status: { not: TripStatus.CANCELLED } } });
 
   const completeTrip = async (tripId: string) => {
-    const trip = await prisma.trip.findUniqueOrThrow({ where: { id: tripId } });
+    const trip = await prisma.trip.findUniqueOrThrow({
+      where: { id: tripId },
+      include: { requirement: true },
+    });
     const userId = D(keyOf(trip.driverId)).userId;
     const back = D(keyOf(trip.driverId));
-    await trips.markArrived(tripId, userId);
-    await trips.startTrip(tripId, userId, { otp: trip.otp!, currentLocation: { latitude: back.lat, longitude: back.lng } } as any);
-    // Driver finishes and heads back to their usual zone (keeps the simulated supply local)
-    await trips.completeTrip(tripId, userId, { currentLocation: { latitude: back.lat, longitude: back.lng } } as any);
+    const pickupLoc = {
+      latitude: Number(trip.pickupLat ?? trip.requirement.pickupLat),
+      longitude: Number(trip.pickupLng ?? trip.requirement.pickupLng),
+    };
+    const dropLoc = {
+      latitude: Number(trip.dropLat ?? trip.requirement.dropLat),
+      longitude: Number(trip.dropLng ?? trip.requirement.dropLng),
+    };
+    await trips.markArrived(tripId, userId, { currentLocation: pickupLoc } as any);
+    await trips.startTrip(tripId, userId, { otp: trip.otp!, currentLocation: pickupLoc } as any);
+    await trips.completeTrip(tripId, userId, { currentLocation: dropLoc } as any);
+    // Return simulated driver back to their base supply zone for subsequent waves
+    await prisma.driver.update({
+      where: { id: trip.driverId },
+      data: { currentLat: back.lat, currentLng: back.lng, lastLocationAt: new Date() },
+    });
+    await locations.indexDriverLocation(trip.driverId, back.lat, back.lng, trip.vehicleType);
   };
 
   const review = (vendorIdx: number, tripId: string, rating: number) =>

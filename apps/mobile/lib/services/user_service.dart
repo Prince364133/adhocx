@@ -388,11 +388,92 @@ class UserService {
     return await _api.post('/trips/$tripId/messages', body: {'text': text});
   }
 
-  Future<dynamic> cancelTrip(String tripId, {String? reason}) async {
+  Future<dynamic> cancelTrip(String tripId, {String? reason, String? action}) async {
     await _ensureSession();
     return await _api.post(
       '/trips/$tripId/cancel',
-      body: reason != null ? {'reason': reason} : null,
+      body: {
+        'reason': (reason != null && reason.trim().isNotEmpty) ? reason.trim() : 'Cancelled by requester',
+        if (action != null) 'action': action,
+      },
+    );
+  }
+
+  Future<dynamic> previewTripAddressUpdate(
+    String tripId, {
+    Map<String, dynamic>? pickupLocation,
+    Map<String, dynamic>? dropLocation,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
+  }) async {
+    await _ensureSession();
+    return await _api.post(
+      '/trips/$tripId/addresses/preview',
+      body: {
+        if (pickupLocation != null) 'pickupLocation': pickupLocation,
+        if (dropLocation != null) 'dropLocation': dropLocation,
+        if (selectedRouteDistanceMeters != null) 'selectedRouteDistanceMeters': selectedRouteDistanceMeters,
+        if (selectedRouteSummary != null) 'selectedRouteSummary': selectedRouteSummary,
+        'previewOnly': true,
+      },
+    );
+  }
+
+  Future<dynamic> updateTripAddresses(
+    String tripId, {
+    Map<String, dynamic>? pickupLocation,
+    Map<String, dynamic>? dropLocation,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
+  }) async {
+    await _ensureSession();
+    return await _api.patch(
+      '/trips/$tripId/addresses',
+      body: {
+        if (pickupLocation != null) 'pickupLocation': pickupLocation,
+        if (dropLocation != null) 'dropLocation': dropLocation,
+        if (selectedRouteDistanceMeters != null) 'selectedRouteDistanceMeters': selectedRouteDistanceMeters,
+        if (selectedRouteSummary != null) 'selectedRouteSummary': selectedRouteSummary,
+      },
+    );
+  }
+
+  Future<dynamic> previewRequirementAddressUpdate(
+    String requirementId, {
+    Map<String, dynamic>? pickupLocation,
+    Map<String, dynamic>? dropLocation,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
+  }) async {
+    await _ensureSession();
+    return await _api.post(
+      '/requirements/$requirementId/addresses/preview',
+      body: {
+        if (pickupLocation != null) 'pickupLocation': pickupLocation,
+        if (dropLocation != null) 'dropLocation': dropLocation,
+        if (selectedRouteDistanceMeters != null) 'selectedRouteDistanceMeters': selectedRouteDistanceMeters,
+        if (selectedRouteSummary != null) 'selectedRouteSummary': selectedRouteSummary,
+        'previewOnly': true,
+      },
+    );
+  }
+
+  Future<dynamic> updateRequirementAddresses(
+    String requirementId, {
+    Map<String, dynamic>? pickupLocation,
+    Map<String, dynamic>? dropLocation,
+    int? selectedRouteDistanceMeters,
+    String? selectedRouteSummary,
+  }) async {
+    await _ensureSession();
+    return await _api.patch(
+      '/requirements/$requirementId/addresses',
+      body: {
+        if (pickupLocation != null) 'pickupLocation': pickupLocation,
+        if (dropLocation != null) 'dropLocation': dropLocation,
+        if (selectedRouteDistanceMeters != null) 'selectedRouteDistanceMeters': selectedRouteDistanceMeters,
+        if (selectedRouteSummary != null) 'selectedRouteSummary': selectedRouteSummary,
+      },
     );
   }
 

@@ -5,6 +5,7 @@ import {
   TripStatus,
   DriverAvailability,
   VerificationStatus,
+  UserRole,
 } from '../enums';
 
 export class InvalidStateTransitionError extends Error {
@@ -121,6 +122,17 @@ export function validateTripTransition(from: TripStatus, to: TripStatus): void {
   if (!canTransitionTrip(from, to)) {
     throw new InvalidStateTransitionError('Trip', from, to);
   }
+}
+
+export function canCancelTripForRole(status: TripStatus, role: UserRole): boolean {
+  if (status === TripStatus.ASSIGNED || status === TripStatus.ARRIVED) {
+    return role === UserRole.DRIVER || role === UserRole.VENDOR || role === UserRole.ADMIN;
+  }
+  if (status === TripStatus.IN_PROGRESS) {
+    // Drivers can NEVER cancel after OTP verification (IN_PROGRESS). Vendors require <= 100m pickup geofence (checked in service).
+    return role === UserRole.VENDOR || role === UserRole.ADMIN;
+  }
+  return false;
 }
 
 export function canTransitionAvailability(from: DriverAvailability, to: DriverAvailability): boolean {

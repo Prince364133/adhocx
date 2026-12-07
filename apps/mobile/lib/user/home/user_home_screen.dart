@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
+import '../../core/networking/api_client.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/language_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/onboarding_provider.dart';
@@ -50,6 +52,22 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
         unawaited(AppUpdateService.instance.checkForUpdateAndPrompt(context));
       }
     });
+    unawaited(_ensureVendorRealtimeConnected());
+  }
+
+  Future<void> _ensureVendorRealtimeConnected() async {
+    if (GlobalDispatchOverlayService.instance.isListening) return;
+    try {
+      final token = await ApiClient.instance.getToken();
+      final user = AuthService.instance.currentUser;
+      if (token != null && user != null) {
+        GlobalDispatchOverlayService.instance.startRealtimeListener(
+          apiBaseUrl: ApiClient.instance.baseUrl,
+          authToken: token,
+          channel: 'user:${user.id}',
+        );
+      }
+    } catch (_) {}
   }
 
   @override

@@ -275,6 +275,12 @@ async function runVerification() {
   const arrivedTrip = await request(`/trips/${activeTrip.id}/arrive`, {
     method: 'POST',
     headers: driverHeaders,
+    body: JSON.stringify({
+      currentLocation: {
+        latitude: 28.4950,
+        longitude: 77.0895,
+      },
+    }),
   });
   console.log(`✓ Driver arrived. Trip Status: ${arrivedTrip.status}`);
 

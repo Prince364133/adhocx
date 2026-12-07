@@ -111,6 +111,12 @@ describe('Fleet Portal Performance, Concurrency & Upload Benchmarks (Phase 6)', 
       fleetPayoutRequest: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      digioVerification: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      fleetShortfallRecord: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       fleetNotification: {
         findMany: jest.fn().mockImplementation(async ({ where, skip = 0, take = 20 }: any) =>
           notifRows.filter((n) => n.fleetId === where.fleetId).slice(skip, skip + take),
@@ -241,6 +247,7 @@ describe('Fleet Portal Performance, Concurrency & Upload Benchmarks (Phase 6)', 
 
     const db: any = {
       auditLog: { create: jest.fn().mockResolvedValue({}) },
+      digioVerification: { findFirst: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn().mockImplementation(async (cb: any) => {
         const exec = txLock.then(() =>
           cb({

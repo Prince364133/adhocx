@@ -43,6 +43,10 @@ describe('Fleet Portal Cross-Tenant Penetration & Security Audit (Phase 6)', () 
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
       },
+      digioVerification: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'dv-1' }),
+      },
       fleetShortfallRecord: { findMany: jest.fn().mockResolvedValue([]) },
       fleetIncentive: {
         findFirst: jest.fn().mockResolvedValue(null),
