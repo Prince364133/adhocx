@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:adhocx/presentation/11_onboarding_personal_screen/onboarding_personal_screen.dart';
+import 'package:adhocx/presentation/12_onboarding_vehicle_screen/onboarding_vehicle_screen.dart';
+import 'package:adhocx/presentation/13_onboarding_documents_screen/onboarding_documents_screen.dart';
 import 'package:adhocx/presentation/14_onboarding_review_screen/onboarding_review_screen.dart';
 import 'package:adhocx/routes/app_routes.dart';
 import 'package:adhocx/services/auth_provider.dart';
@@ -222,6 +225,15 @@ void main() {
         expect(AppRoutes.resolveRedirect(user, stepRoute), isNull,
             reason: 'PENDING driver must not bounce to waitlistGate from $stepRoute');
       }
+
+      expect(
+        AppRoutes.resolveRedirect(user, AppRoutes.waitlistGateScreen),
+        AppRoutes.onboardingPersonalScreen,
+      );
+      expect(
+        AppRoutes.resolveRedirect(user, AppRoutes.kycUploadScreen),
+        AppRoutes.onboardingPersonalScreen,
+      );
     });
 
     test('PENDING fleet driver with partial draft stays isOnboarded == false and navigates freely', () {
@@ -298,22 +310,36 @@ void main() {
       expect(res.faceVerified, isTrue);
       expect(res.firstMissingStep, OnboardingStepTarget.vehicleDetails);
 
-      // Partial Vehicle (missing year & permit & insurance) stays blocked
+      // Partial Vehicle (out-of-range year & missing permit/insurance) stays blocked
       p.setVehicleDetails(
         vehicleType: 'SEDAN',
         carModel: 'Maruti Dzire',
         color: 'White',
         registrationNumber: 'TS09AB1234',
-        modelYear: '',
+        modelYear: '1850',
       );
       res = p.validateAllForSubmission();
       expect(res.vehicleComplete, isFalse);
+      expect(
+        res.vehicleMissing.any((m) => m.startsWith('Model Year')),
+        isTrue,
+      );
       expect(res.vehicleMissing, containsAll([
-        'Model Year',
         'Vehicle RC (Front)',
         'Vehicle RC (Back) / Commercial Permit',
         'Commercial Insurance Certificate',
       ]));
+
+      p.setVehicleDetails(
+        vehicleType: 'SEDAN',
+        carModel: 'Maruti Dzire',
+        color: 'White',
+        registrationNumber: 'TS09AB1234',
+        modelYear: '2099',
+      );
+      res = p.validateAllForSubmission();
+      expect(res.vehicleComplete, isFalse);
+      expect(res.vehicleMissing.any((m) => m.startsWith('Model Year')), isTrue);
 
       // Complete Vehicle -> All 4 complete!
       _fillVehicleDetailsAndDocs(p);
@@ -463,6 +489,119 @@ void main() {
       expect(fakeDriver.lastModelYear, '2024');
       expect(fakeDriver.lastColor, 'White');
       expect(find.text('TARGET_SUCCESS_SCREEN'), findsOneWidget);
+    });
+  });
+
+  group('v2 target-screen missing prompt banner & draft preservation', () {
+    testWidgets('auto-navigates from OnboardingReviewScreen to real OnboardingDocumentsScreen and renders inline missing-fields banner',
+        (WidgetTester tester) async {
+      final onboarding = OnboardingProvider()..setRole('DRIVER');
+      _fillBasicDetails(onboarding);
+      final fakeDriver = _FakeDriverService();
+
+      final router = GoRouter(
+        initialLocation: AppRoutes.onboardingReviewScreen,
+        routes: [
+          GoRoute(
+            path: AppRoutes.onboardingReviewScreen,
+            builder: (_, __) => const OnboardingReviewScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.onboardingDocumentsScreen,
+            builder: (_, __) => const OnboardingDocumentsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.onboardingPersonalScreen,
+            builder: (_, __) => const OnboardingPersonalScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.onboardingVehicleScreen,
+            builder: (_, __) => const OnboardingVehicleScreen(),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
+            ChangeNotifierProvider<OnboardingProvider>.value(value: onboarding),
+            Provider<AuthService>(create: (_) => _FakeAuthService()),
+            Provider<DriverService>.value(value: fakeDriver),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.lightTheme,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final submitBtn = find.text('SUBMIT FOR VERIFICATION');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      // Should land cleanly on real OnboardingDocumentsScreen with BOTH toast and inline alert banner displayed
+      expect(find.text('Verify Identity'), findsOneWidget);
+      expect(
+        find.textContaining('Complete all required sections before submitting:'),
+        findsAtLeastNWidgets(2),
+      );
+    });
+
+    testWidgets('OnboardingVehicleScreen preserves typed fields across back navigation without category fallback',
+        (WidgetTester tester) async {
+      final onboarding = OnboardingProvider()..setRole('DRIVER');
+      final router = GoRouter(
+        initialLocation: AppRoutes.onboardingVehicleScreen,
+        routes: [
+          GoRoute(
+            path: AppRoutes.onboardingVehicleScreen,
+            builder: (_, __) => const OnboardingVehicleScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.onboardingFaceVerificationScreen,
+            builder: (_, __) => const Scaffold(
+              body: Center(child: Text('FACE_STEP_BACK_TARGET')),
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
+            ChangeNotifierProvider<OnboardingProvider>.value(value: onboarding),
+            Provider<AuthService>(create: (_) => _FakeAuthService()),
+            Provider<DriverService>(create: (_) => _FakeDriverService()),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.lightTheme,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Without typing carModel, carModel must remain empty (never silently prefilled with category)
+      expect(onboarding.carModel, isEmpty);
+
+      // Type Plate & Model Name then navigate Back
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'TS09CD5678');
+      await tester.enterText(fields.at(1), 'Kia Carens');
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(onboarding.registrationNumber, 'TS09CD5678');
+      expect(onboarding.carModel, 'Kia Carens');
+      expect(find.text('FACE_STEP_BACK_TARGET'), findsOneWidget);
     });
   });
 }

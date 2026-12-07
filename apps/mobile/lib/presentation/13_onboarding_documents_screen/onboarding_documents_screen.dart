@@ -35,6 +35,9 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _inlineErrorMessage = context
+        .read<OnboardingProvider>()
+        .consumeMissingPromptFor(OnboardingStepTarget.identityDocs);
     _loadExistingDocuments();
   }
 
@@ -81,6 +84,10 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
         setState(() {});
         return;
       }
+      onboarding.hydrateFromDriverProfile(
+        Map<String, dynamic>.from(profile),
+        notify: false,
+      );
 
       final vehiclePhoto = profile['vehiclePhotoUrl']?.toString();
       final profilePhoto = profile['profilePhotoUrl']?.toString();

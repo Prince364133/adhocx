@@ -142,9 +142,9 @@ async function runTests() {
     if (!data.url) throw new Error(`Missing document URL: ${JSON.stringify(body)}`);
   });
 
-  // 8. Driver KYC Submission
-  await test('POST /drivers/kyc - Driver Complete KYC Submission', async () => {
-    const res = await fetch(`${BASE_URL}/drivers/kyc`, {
+  // 8. Driver KYC Strict Validation & Complete Submission
+  await test('POST /drivers/kyc - Blocks partial payload & accepts complete 4-pillar KYC', async () => {
+    const partialRes = await fetch(`${BASE_URL}/drivers/kyc`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -153,8 +153,42 @@ async function runTests() {
       body: JSON.stringify({
         idNumber: '123456789012',
         dlNumber: 'DL-0420110012345',
+      }),
+    });
+    if (partialRes.status !== 400) {
+      throw new Error(`Expected 400 on incomplete KYC, got HTTP ${partialRes.status}`);
+    }
+
+    const res = await fetch(`${BASE_URL}/drivers/kyc`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${driverToken}`,
+      },
+      body: JSON.stringify({
+        fullName: 'Rahul Test Driver',
+        phone: '+919876543210',
+        dateOfBirth: '15/05/1992',
+        gender: 'Male',
+        address: 'Gachibowli, Hyderabad',
+        emergencyContactName: 'Priya Sharma',
+        emergencyContactPhone: '+919876500001',
+        dlNumber: 'DL-0420110012345',
         panNumber: 'ABCDE1234F',
         rcNumber: 'TS09EA1234',
+        vehicleType: 'SEDAN',
+        vehicleModel: 'Maruti Dzire',
+        vehiclePlate: 'TS09EA1234',
+        modelYear: '2023',
+        vehicleColor: 'White',
+        dlFrontUrl: 'https://cdn.adhocx.com/dl_front.jpg',
+        aadharFrontUrl: 'https://cdn.adhocx.com/aadhar_f.jpg',
+        aadharBackUrl: 'https://cdn.adhocx.com/aadhar_b.jpg',
+        panDocUrl: 'https://cdn.adhocx.com/pan.jpg',
+        profilePhotoUrl: 'https://cdn.adhocx.com/selfie.jpg',
+        rcFrontUrl: 'https://cdn.adhocx.com/rc_front.jpg',
+        rcBackUrl: 'https://cdn.adhocx.com/rc_back.jpg',
+        insuranceDocUrl: 'https://cdn.adhocx.com/insurance.jpg',
       }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);

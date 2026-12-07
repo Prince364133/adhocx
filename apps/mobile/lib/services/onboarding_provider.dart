@@ -99,6 +99,23 @@ class OnboardingProvider extends ChangeNotifier {
   bool _dlVerifiedDigitally = false;
   bool _rcVerifiedDigitally = false;
   bool _insuranceVerifiedDigitally = false;
+  OnboardingStepTarget? _pendingMissingTarget;
+  String? _pendingMissingBanner;
+
+  void setPendingMissingPrompt(OnboardingStepTarget target, String message) {
+    _pendingMissingTarget = target;
+    _pendingMissingBanner = message;
+  }
+
+  String? consumeMissingPromptFor(OnboardingStepTarget target) {
+    if (_pendingMissingTarget == target && _pendingMissingBanner != null) {
+      final msg = _pendingMissingBanner;
+      _pendingMissingTarget = null;
+      _pendingMissingBanner = null;
+      return msg;
+    }
+    return null;
+  }
 
   // Getters
   String get role => _role;
@@ -304,6 +321,7 @@ class OnboardingProvider extends ChangeNotifier {
     required String color,
     required String registrationNumber,
     String? modelYear,
+    bool notify = true,
   }) {
     _vehicleType = vehicleType;
     _carModel = carModel;
@@ -313,7 +331,9 @@ class OnboardingProvider extends ChangeNotifier {
       _rcNumber = registrationNumber;
     }
     if (modelYear != null) _modelYear = modelYear;
-    notifyListeners();
+    if (notify) {
+      notifyListeners();
+    }
   }
 
   void setInsuranceDetails({
@@ -591,7 +611,13 @@ class OnboardingProvider extends ChangeNotifier {
       _fleetCode = apiFleetCode.toUpperCase();
       _validatedFleetId = cleanStr(profile['fleetId']);
       _validatedFleetName = cleanStr(profile['fleetName']);
-      _isFleetCodeValidated = _validatedFleetId != null;
+      _isFleetCodeValidated =
+          _validatedFleetId != null || _validatedFleetName != null;
+      changed = true;
+    }
+    final apiRefCode = cleanStr(profile['referralCode']);
+    if (_referralCode.trim().isEmpty && apiRefCode != null && !isJoiningFleet) {
+      _referralCode = apiRefCode.toUpperCase();
       changed = true;
     }
 
@@ -731,8 +757,11 @@ class OnboardingProvider extends ChangeNotifier {
     if (_carModel.trim().length < 2) {
       vehicleMissing.add('Vehicle Model Name');
     }
-    if (!RegExp(r'^\d{4}$').hasMatch(_modelYear.trim())) {
-      vehicleMissing.add('Model Year');
+    final yearTrim = _modelYear.trim();
+    final parsedYear = RegExp(r'^\d{4}$').hasMatch(yearTrim) ? int.tryParse(yearTrim) : null;
+    final maxAllowedYear = DateTime.now().year + 1;
+    if (parsedYear == null || parsedYear < 1990 || parsedYear > maxAllowedYear) {
+      vehicleMissing.add('Model Year (1990-$maxAllowedYear)');
     }
     if (_color.trim().length < 2) {
       vehicleMissing.add('Vehicle Color');
@@ -824,6 +853,8 @@ class OnboardingProvider extends ChangeNotifier {
     _insurancePolicyNumber = '';
     _insuranceCompany = '';
     _insuranceExpiry = '';
+    _pendingMissingTarget = null;
+    _pendingMissingBanner = null;
     notifyListeners();
   }
 }

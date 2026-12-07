@@ -218,11 +218,23 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
     _emergencyPhoneController.text = clean10Digits(onboarding.emergencyContactPhone);
     _selectedGender = onboarding.gender.isNotEmpty ? onboarding.gender : 'Male';
     _selectedDate = onboarding.dateOfBirth;
+    _inlineErrorMessage =
+        onboarding.consumeMissingPromptFor(OnboardingStepTarget.basicDetails);
 
-    final initialReferral = onboarding.referralCode.trim();
-    if (initialReferral.isNotEmpty) {
-      _referralCodeController.text = initialReferral;
-      _onReferralChanged(initialReferral);
+    final initialCode = onboarding.isJoiningFleet
+        ? onboarding.fleetCode.trim()
+        : onboarding.referralCode.trim();
+    if (initialCode.isNotEmpty) {
+      _referralCodeController.text = initialCode;
+      if (!onboarding.isJoiningFleet) {
+        _onReferralChanged(initialCode);
+      } else {
+        _isReferralValid = onboarding.isFleetCodeValidated;
+        if (onboarding.validatedFleetName != null) {
+          _referrerValidationMessage =
+              '✓ Fleet verified: ${onboarding.validatedFleetName}';
+        }
+      }
     }
 
     // Vendor specific initialization
@@ -307,6 +319,18 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
         _selectedDate ??= onboarding.dateOfBirth;
         if (onboarding.gender.isNotEmpty) {
           _selectedGender = onboarding.gender;
+        }
+        if (_referralCodeController.text.trim().isEmpty) {
+          if (onboarding.isJoiningFleet && onboarding.fleetCode.isNotEmpty) {
+            _referralCodeController.text = onboarding.fleetCode;
+            _isReferralValid = onboarding.isFleetCodeValidated;
+            if (onboarding.validatedFleetName != null) {
+              _referrerValidationMessage =
+                  '✓ Fleet verified: ${onboarding.validatedFleetName}';
+            }
+          } else if (onboarding.referralCode.isNotEmpty) {
+            _referralCodeController.text = onboarding.referralCode;
+          }
         }
       });
     } catch (_) {}
@@ -591,10 +615,68 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
           dateOfBirth: _selectedDate,
           gender: _selectedGender,
         );
-        final effectiveReferral = _referralCodeController.text.trim().isNotEmpty
-            ? _referralCodeController.text.trim()
-            : onboarding.referralCode.trim();
-        if (effectiveReferral.isNotEmpty) {
+        final rawCodeInput = _referralCodeController.text.trim().toUpperCase();
+        final looksLikeFleet = rawCodeInput.startsWith('FLT-') ||
+            (rawCodeInput.startsWith('FLT') && rawCodeInput.length >= 4);
+
+        String effectiveReferral = '';
+        if (looksLikeFleet) {
+          final needsValidation = !onboarding.isFleetCodeValidated ||
+              onboarding.fleetCode != rawCodeInput;
+          if (needsValidation) {
+            if (rawCodeInput.length < 6) {
+              if (mounted) {
+                const msg = 'Enter full Fleet Code (e.g. FLT-XXXXXX)';
+                setState(() => _inlineErrorMessage = msg);
+                AppToast.showError(msg, context: context);
+              }
+              return;
+            }
+            try {
+              final res = await DriverService.instance.checkFleetCode(rawCodeInput);
+              if (res['valid'] == true) {
+                onboarding.setFleetCode(
+                  rawCodeInput,
+                  fleetId: res['fleetId']?.toString(),
+                  fleetName: res['fleetName']?.toString(),
+                  validated: true,
+                );
+              } else {
+                if (mounted) {
+                  const msg = 'Invalid Fleet Code. Please check the code provided by your Fleet Owner.';
+                  setState(() => _inlineErrorMessage = msg);
+                  AppToast.showError(msg, context: context);
+                }
+                return;
+              }
+            } catch (e) {
+              final msg = AppToast.cleanErrorMessage(e);
+              final isMissingEndpoint = msg.contains('Cannot POST') || msg.contains('404');
+              if (isMissingEndpoint) {
+                onboarding.setFleetCode(rawCodeInput);
+              } else {
+                if (mounted) {
+                  setState(() => _inlineErrorMessage = msg);
+                  AppToast.showError(msg, context: context);
+                }
+                return;
+              }
+            }
+          } else {
+            onboarding.setFleetCode(
+              rawCodeInput,
+              fleetId: onboarding.validatedFleetId,
+              fleetName: onboarding.validatedFleetName,
+              validated: onboarding.isFleetCodeValidated,
+            );
+          }
+        } else if (onboarding.isJoiningFleet && rawCodeInput.isEmpty) {
+          // Preserve pre-linked fleet code from sign-up banner
+        } else {
+          onboarding.clearFleetCode();
+          effectiveReferral = rawCodeInput.isNotEmpty
+              ? rawCodeInput
+              : onboarding.referralCode.trim();
           onboarding.setReferralCode(effectiveReferral);
         }
 
@@ -609,7 +691,9 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
           if (enteredName.isNotEmpty) 'fullName': enteredName,
           if (enteredPhone.isNotEmpty) 'phone': enteredPhone,
           if (enteredEmail.isNotEmpty) 'email': enteredEmail,
-          if (effectiveReferral.isNotEmpty)
+          if (onboarding.isJoiningFleet && onboarding.fleetCode.isNotEmpty)
+            'fleetCode': onboarding.fleetCode
+          else if (effectiveReferral.isNotEmpty)
             'referralCode': effectiveReferral,
           if (enteredAddress.isNotEmpty) 'address': enteredAddress,
           if (enteredEmergencyName.isNotEmpty)
@@ -680,6 +764,20 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                         currentStep: 1,
                         totalSteps: 5,
                         onBack: () {
+                          onboarding.setPersonalDetails(
+                            fullName: _nameController.text.trim(),
+                            phone: _phoneController.text.trim().isNotEmpty
+                                ? formatIndiaPhone(_phoneController.text.trim())
+                                : null,
+                            email: _emailController.text.trim(),
+                            address: _addressController.text.trim(),
+                            emergencyContactName: _emergencyNameController.text.trim(),
+                            emergencyContactPhone: _emergencyPhoneController.text.trim().isNotEmpty
+                                ? formatIndiaPhone(_emergencyPhoneController.text.trim())
+                                : null,
+                            dateOfBirth: _selectedDate,
+                            gender: _selectedGender,
+                          );
                           if (context.canPop()) {
                             context.pop();
                           } else {

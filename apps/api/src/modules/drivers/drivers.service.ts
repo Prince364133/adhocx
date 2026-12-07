@@ -400,7 +400,15 @@ export class DriversService {
               fleetName: driver.fleet?.name || undefined,
               fleetCode: driver.fleet?.code || undefined,
             }
-          : { walletBalance: Number(driver.walletBalance) }),
+          : {
+              walletBalance: Number(driver.walletBalance),
+              ...(kyc.draftFleetCode
+                ? {
+                    fleetCode: kyc.draftFleetCode,
+                    fleetName: kyc.draftFleetName || undefined,
+                  }
+                : {}),
+            }),
         trustScore: driver.trustScore !== undefined ? Number(driver.trustScore) : 100.0,
         averageRating: driver.averageRating !== undefined ? Number(driver.averageRating) : 5.0,
         ratingCount: driver.ratingCount || 0,
@@ -565,8 +573,29 @@ export class DriversService {
     const draftPanNumber = dto.panNumber?.trim().toUpperCase();
     const draftRcNumber = (dto.rcNumber?.trim() || rawPlate)?.toUpperCase();
 
+    let draftFleetPatch: { draftFleetCode?: string; draftFleetName?: string } | undefined;
+    if (dto.fleetCode !== undefined) {
+      const cleanFleet = dto.fleetCode.trim().toUpperCase();
+      if (!cleanFleet) {
+        draftFleetPatch = { draftFleetCode: undefined, draftFleetName: undefined };
+      } else if (typeof this.db.fleet?.findUnique === 'function') {
+        const { fleet, normalizedCode } = await this.resolveValidFleetByCode(cleanFleet);
+        if (driver.fleetId && driver.fleetId !== fleet.id) {
+          throw new ConflictException({
+            errorCode: 'ALREADY_IN_FLEET',
+            message:
+              'You are already associated with an active fleet. Remove or leave your current fleet before joining another.',
+          });
+        }
+        draftFleetPatch = { draftFleetCode: normalizedCode, draftFleetName: fleet.name };
+      } else {
+        draftFleetPatch = { draftFleetCode: cleanFleet };
+      }
+    }
+
     const updatedKyc = {
       ...currentKyc,
+      ...(draftFleetPatch !== undefined ? draftFleetPatch : {}),
       ...(dto.dateOfBirth !== undefined ? { dateOfBirth: dto.dateOfBirth } : {}),
       ...(dto.gender !== undefined ? { gender: dto.gender } : {}),
       ...(dto.address !== undefined ? { address: dto.address } : {}),
@@ -735,6 +764,63 @@ export class DriversService {
     return this.getProfile(updated.userId);
   }
 
+  private parseDobAndValidateAdult(rawDob?: string): { valid: boolean; reason?: string } {
+    const trimmed = (rawDob || '').trim();
+    if (!trimmed) {
+      return { valid: false, reason: 'Date of Birth' };
+    }
+    let parsed: Date | null = null;
+    const dmy = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (dmy) {
+      const day = Number(dmy[1]);
+      const month = Number(dmy[2]);
+      const year = Number(dmy[3]);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        const candidate = new Date(Date.UTC(year, month - 1, day));
+        if (
+          candidate.getUTCFullYear() === year &&
+          candidate.getUTCMonth() === month - 1 &&
+          candidate.getUTCDate() === day
+        ) {
+          parsed = candidate;
+        }
+      }
+    } else {
+      const ymd = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (ymd) {
+        const year = Number(ymd[1]);
+        const month = Number(ymd[2]);
+        const day = Number(ymd[3]);
+        const candidate = new Date(Date.UTC(year, month - 1, day));
+        if (
+          candidate.getUTCFullYear() === year &&
+          candidate.getUTCMonth() === month - 1 &&
+          candidate.getUTCDate() === day
+        ) {
+          parsed = candidate;
+        }
+      } else {
+        const candidate = new Date(trimmed);
+        if (!Number.isNaN(candidate.getTime())) {
+          parsed = candidate;
+        }
+      }
+    }
+    if (!parsed) {
+      return { valid: false, reason: 'Date of Birth (valid date required)' };
+    }
+    const now = new Date();
+    let age = now.getUTCFullYear() - parsed.getUTCFullYear();
+    const mDiff = now.getUTCMonth() - parsed.getUTCMonth();
+    if (mDiff < 0 || (mDiff === 0 && now.getUTCDate() < parsed.getUTCDate())) {
+      age--;
+    }
+    if (age < 18 || age > 100) {
+      return { valid: false, reason: 'Date of Birth (18+ required)' };
+    }
+    return { valid: true };
+  }
+
   /**
    * Ensures all four onboarding pillars (Basic Details, Identity Documents,
    * Vehicle Details & Documents, and Face Verification Selfie) are complete
@@ -774,8 +860,9 @@ export class DriversService {
     if (phoneDigits.length < 10) {
       missing.push('Mobile Phone Number');
     }
-    if (!params.dateOfBirth || !params.dateOfBirth.trim()) {
-      missing.push('Date of Birth');
+    const dobCheck = this.parseDobAndValidateAdult(params.dateOfBirth);
+    if (!dobCheck.valid) {
+      missing.push(dobCheck.reason || 'Date of Birth (18+ required)');
     }
     if (!params.gender || !params.gender.trim()) {
       missing.push('Gender');
@@ -815,8 +902,11 @@ export class DriversService {
     if (!params.vehicleModel || params.vehicleModel.trim().length < 2 || params.vehicleModel === 'Commercial Fleet') {
       missing.push('Vehicle Model Name');
     }
-    if (!params.modelYear || !/^\d{4}$/.test(params.modelYear.trim())) {
-      missing.push('Vehicle Model Year');
+    const yearTrimmed = (params.modelYear || '').trim();
+    const parsedYear = /^\d{4}$/.test(yearTrimmed) ? Number(yearTrimmed) : NaN;
+    const maxAllowedYear = new Date().getFullYear() + 1;
+    if (!Number.isInteger(parsedYear) || parsedYear < 1990 || parsedYear > maxAllowedYear) {
+      missing.push(`Vehicle Model Year (1990-${maxAllowedYear})`);
     }
     if (!params.vehicleColor || params.vehicleColor.trim().length < 2) {
       missing.push('Vehicle Color');
@@ -1016,7 +1106,7 @@ export class DriversService {
       }
     }
 
-    const fleetCodeInput = dto.fleetCode?.trim();
+    const fleetCodeInput = dto.fleetCode?.trim() || existingKyc.draftFleetCode?.trim();
     const resolvedFleet = fleetCodeInput
       ? await this.resolveValidFleetByCode(fleetCodeInput)
       : null;

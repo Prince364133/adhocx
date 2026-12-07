@@ -223,11 +223,12 @@ class _KycUploadScreenState extends State<KycUploadScreen> {
       context.go(AppRoutes.waitlistGateScreen);
     } catch (e) {
       if (!mounted) return;
+      final clean = e.toString().replaceFirst('Exception: ', '').trim();
       setState(() {
         _isSubmitting = false;
-        _submitError = e.toString().contains('Failed to upload')
-            ? e.toString()
-            : 'Submission failed. Please try again.';
+        _submitError = clean.isNotEmpty
+            ? clean
+            : 'Please complete all required verification steps in onboarding before submitting.';
       });
       debugPrint('KYC submit error: $e');
     }

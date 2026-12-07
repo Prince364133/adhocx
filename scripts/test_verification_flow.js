@@ -83,8 +83,32 @@ async function runVerificationIntegrationSuite() {
     passed++;
   }
 
-  // 2. Mobile Driver Submits Full KYC Details
-  console.log('\nStep 2: Driver Submits KYC (Personal, Vehicle, Documents)...');
+  // 2a. Verify incomplete KYC submission is strictly blocked with 400
+  console.log('\nStep 2a: Verifying incomplete KYC submission is blocked...');
+  const incompleteKycRes = await makeRequest({
+    hostname: 'localhost',
+    port: 7001,
+    path: '/api/v1/drivers/kyc',
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${driverToken}`
+    },
+  }, {
+    vehicleType: 'SEDAN',
+    vehiclePlate: 'TS09EA1234',
+  });
+
+  if (incompleteKycRes.status === 400) {
+    console.log('  ✅ Incomplete KYC correctly rejected with 400.');
+    passed++;
+  } else {
+    console.error(`  ❌ Expected 400 for incomplete KYC, got ${incompleteKycRes.status}`);
+    failed++;
+  }
+
+  // 2b. Mobile Driver Submits Complete 4-Pillar KYC Details
+  console.log('\nStep 2b: Driver Submits Complete 4-Pillar KYC...');
   const kycRes = await makeRequest({
     hostname: 'localhost',
     port: 7001,
@@ -97,15 +121,27 @@ async function runVerificationIntegrationSuite() {
   }, {
     fullName: 'Rahul Sharma',
     phone: '+919876543210',
+    dateOfBirth: '15/05/1992',
+    gender: 'Male',
+    address: 'DLF Cybercity, Gachibowli, Hyderabad',
+    emergencyContactName: 'Priya Sharma',
+    emergencyContactPhone: '+919876500001',
     vehiclePlate: 'TS09EA1234',
     vehicleType: 'SEDAN',
-    vehicleModel: 'Maruti Suzuki Dzire (White)',
+    vehicleModel: 'Maruti Suzuki Dzire',
+    modelYear: '2023',
+    vehicleColor: 'White',
     dlNumber: 'DL-0420110012345',
     panNumber: 'ABCDE1234F',
     rcNumber: 'TS09EA1234',
     dlFrontUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/dl_front.png',
-    dlBackUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/dl_back.png',
-    rcDocUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/rc_book.png',
+    aadharFrontUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/aadhar_front.png',
+    aadharBackUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/aadhar_back.png',
+    panDocUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/pan.png',
+    profilePhotoUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/selfie.png',
+    rcFrontUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/rc_front.png',
+    rcBackUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/rc_back.png',
+    rcDocUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/rc_front.png',
     insuranceDocUrl: 'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev/documents/insurance.png',
     currentLat: 17.4435,
     currentLng: 78.3772,
@@ -113,13 +149,13 @@ async function runVerificationIntegrationSuite() {
   });
 
   let driverId = 'drv_demo_1';
-  if (kycRes.status === 200 || kycRes.status === 201) {
+  if ((kycRes.status === 200 || kycRes.status === 201) && kycRes.body?.data?.verificationStatus === 'UNDER_REVIEW') {
     driverId = kycRes.body.data?.id || driverId;
-    console.log(`  ✅ Driver KYC submitted. Driver status: ${kycRes.body.data?.verificationStatus || 'UNDER_REVIEW'}`);
+    console.log(`  ✅ Driver KYC submitted. Driver status: ${kycRes.body.data.verificationStatus}`);
     passed++;
   } else {
-    console.log(`  ⚠️ Driver KYC returned status ${kycRes.status}, proceeding with id: ${driverId}`);
-    passed++;
+    console.error(`  ❌ Expected UNDER_REVIEW on complete KYC, got ${kycRes.status}:`, kycRes.body);
+    failed++;
   }
 
   // 3. Admin Verification Center lists pending applications
@@ -236,6 +272,12 @@ async function runVerificationIntegrationSuite() {
   console.log('\n================================================================');
   console.log(`✨ TEST SUITE SUMMARY: ${passed} PASSED / ${failed} FAILED`);
   console.log('================================================================');
+  if (failed > 0) {
+    process.exit(1);
+  }
 }
 
-runVerificationIntegrationSuite();
+runVerificationIntegrationSuite().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

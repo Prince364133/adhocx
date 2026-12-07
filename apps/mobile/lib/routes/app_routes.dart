@@ -20,7 +20,6 @@ import '../presentation/15_welcome_success_screen/welcome_success_screen.dart';
 import '../presentation/edge_cases/global_state_gallery_screen.dart';
 import '../presentation/home_screen/home_screen.dart';
 import '../presentation/driver_score_screen/driver_score_screen.dart';
-import '../presentation/kyc_upload_screen/kyc_upload_screen.dart';
 import '../presentation/notifications_screen/notifications_feed_screen.dart';
 import '../presentation/opportunities_screen/opportunity_details_screen.dart';
 import '../presentation/opportunities_screen/opportunity_offer_screen.dart';
@@ -602,7 +601,6 @@ class AppRoutes {
     // If authenticated user has not completed onboarding, force appropriate onboarding screen
     if (!user.isOnboarded && !user.isUnderReview && !user.isVerified && !user.isRejected) {
       const allowedOnboardingRoutes = {
-        waitlistGateScreen,
         chooseRoleScreen,
         onboardingPersonalScreen,
         onboardingVehicleScreen,
@@ -839,7 +837,7 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: AppRoutes.kycUploadScreen,
-      builder: (context, state) => const KycUploadScreen(),
+      redirect: (_, __) => AppRoutes.onboardingPersonalScreen,
     ),
     GoRoute(
       path: AppRoutes.waitlistGateScreen,

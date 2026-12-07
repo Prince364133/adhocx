@@ -100,6 +100,7 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
       AppToast.showError(msg, context: context);
       final target = validation.firstMissingStep;
       if (target != null) {
+        onboarding.setPendingMissingPrompt(target, msg);
         _navigateToStep(target);
       }
       return;

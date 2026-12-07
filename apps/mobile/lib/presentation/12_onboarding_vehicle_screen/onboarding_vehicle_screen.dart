@@ -59,6 +59,8 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
     }
     _yearController.text = onboarding.modelYear;
     _colorController.text = onboarding.color;
+    _inlineErrorMessage =
+        onboarding.consumeMissingPromptFor(OnboardingStepTarget.vehicleDetails);
 
     _plateController.addListener(_clearErrorOnType);
     _modelNameController.addListener(_clearErrorOnType);
@@ -83,6 +85,16 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
   }
 
   void _clearErrorOnType() {
+    if (mounted) {
+      context.read<OnboardingProvider>().setVehicleDetails(
+            vehicleType: _category,
+            carModel: _modelNameController.text.trim(),
+            color: _colorController.text.trim(),
+            registrationNumber: _plateController.text.trim().toUpperCase(),
+            modelYear: _yearController.text.trim(),
+            notify: false,
+          );
+    }
     if (_inlineErrorMessage != null && mounted) {
       setState(() {
         _inlineErrorMessage = null;
@@ -90,22 +102,13 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
     }
   }
 
-  String _getCategoryLabel(String categoryId) {
-    final opt = _vehicleOptions.firstWhere(
-      (v) => (v['id'] as String? ?? '').toUpperCase() == categoryId.toUpperCase(),
-      orElse: () => _vehicleOptions.isNotEmpty ? _vehicleOptions.first : {'label': categoryId},
-    );
-    return opt['label'] as String? ?? categoryId;
-  }
-
   void _syncCategoryToProvider(String catId) {
     final modelText = _modelNameController.text.trim();
-    final modelLabel = modelText.isNotEmpty ? modelText : _getCategoryLabel(catId);
     context.read<OnboardingProvider>().setVehicleDetails(
       vehicleType: catId,
-      carModel: modelLabel,
+      carModel: modelText,
       color: _colorController.text.trim(),
-      registrationNumber: _plateController.text.trim(),
+      registrationNumber: _plateController.text.trim().toUpperCase(),
       modelYear: _yearController.text.trim(),
     );
   }
@@ -567,9 +570,7 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
     final plate = _plateController.text.trim().toUpperCase();
     final year = _yearController.text.trim();
     final color = _colorController.text.trim();
-    final makeModel = _modelNameController.text.trim().isNotEmpty
-        ? _modelNameController.text.trim()
-        : _getCategoryLabel(_category);
+    final makeModel = _modelNameController.text.trim();
 
     onboarding.setVehicleDetails(
       vehicleType: _category,
@@ -666,6 +667,13 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                             currentStep: 4,
                             totalSteps: 5,
                             onBack: () {
+                              onboarding.setVehicleDetails(
+                                vehicleType: _category,
+                                carModel: _modelNameController.text.trim(),
+                                color: _colorController.text.trim(),
+                                registrationNumber: _plateController.text.trim().toUpperCase(),
+                                modelYear: _yearController.text.trim(),
+                              );
                               if (context.canPop()) {
                                 context.pop();
                               } else {
@@ -917,8 +925,13 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                   hint: 'e.g. 2022',
                                   isDark: isDark,
                                   validator: (val) {
-                                    if (val == null || val.trim().length < 4) {
-                                      return 'Enter 4-digit year';
+                                    final trim = (val ?? '').trim();
+                                    final parsed = RegExp(r'^\d{4}$').hasMatch(trim)
+                                        ? int.tryParse(trim)
+                                        : null;
+                                    final maxY = DateTime.now().year + 1;
+                                    if (parsed == null || parsed < 1990 || parsed > maxY) {
+                                      return 'Enter year (1990-$maxY)';
                                     }
                                     return null;
                                   },

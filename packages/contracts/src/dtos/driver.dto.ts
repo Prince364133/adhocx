@@ -281,6 +281,10 @@ export class DriverProfileDto {
 export class UpdateDriverProfileDto {
   @IsOptional()
   @IsString()
+  fleetCode?: string;
+
+  @IsOptional()
+  @IsString()
   referralCode?: string;
 
   @IsOptional()

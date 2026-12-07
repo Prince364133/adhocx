@@ -174,6 +174,7 @@ class _OnboardingFaceVerificationScreenState
   File? _capturedFile;
   String? _existingSelfieUrl;
   String? _uploadedUrlForCapturedFile;
+  String? _inlineErrorMessage;
 
   @override
   void initState() {
@@ -189,7 +190,10 @@ class _OnboardingFaceVerificationScreenState
     );
     String? savedPhoto;
     try {
-      savedPhoto = context.read<OnboardingProvider>().profilePhotoUrl?.trim();
+      final onboarding = context.read<OnboardingProvider>();
+      _inlineErrorMessage = onboarding
+          .consumeMissingPromptFor(OnboardingStepTarget.faceVerification);
+      savedPhoto = onboarding.profilePhotoUrl?.trim();
     } catch (_) {}
     if (savedPhoto != null && savedPhoto.isNotEmpty && savedPhoto != 'null') {
       _existingSelfieUrl = savedPhoto;
@@ -648,6 +652,33 @@ class _OnboardingFaceVerificationScreenState
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
+
+              if (_inlineErrorMessage != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _inlineErrorMessage!,
+                          style: AppTypography.caption(
+                            color: isDark ? AppColors.errorContainer : AppColors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
 
               // ── Live Guidance Banner ─────────────────────────────────
               AnimatedContainer(
