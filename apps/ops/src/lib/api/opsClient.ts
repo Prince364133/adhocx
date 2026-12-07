@@ -368,7 +368,7 @@ export const opsApi = {
   getRouteDetail: async (routeId: string): Promise<CorporateRouteItem> => {
     const detail = await request<{
       route: CorporateRouteItem;
-      livePosition: NonNullable<CorporateRouteItem['gps']>;
+      livePosition: CorporateRouteItem['gps'];
     }>(`/corporate/ops/routes/${routeId}/detail`);
     return { ...detail.route, gps: detail.livePosition };
   },
