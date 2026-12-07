@@ -464,6 +464,23 @@ export default function DriversPage() {
     });
   }, [drivers, search, fleetFilter, onlyPendingWithDocs]);
 
+  const statusTabsWithCounts = useMemo(
+    () =>
+      STATUS_TABS.map((tab) => {
+        if (!driverSummary) return tab;
+        const countMap: Record<string, number> = {
+          ALL: driverSummary.total,
+          UNDER_REVIEW: driverSummary.underReview,
+          PENDING: driverSummary.pending,
+          VERIFIED: driverSummary.verified,
+          REJECTED: driverSummary.rejected,
+          SUSPENDED: driverSummary.suspended,
+        };
+        return { ...tab, count: countMap[tab.id] };
+      }),
+    [driverSummary],
+  );
+
   async function handleOpenDetails(driver: DriverListItem) {
     try {
       const detail: any = await adminApi.getDriverDetails(driver.id).catch(
@@ -2509,23 +2526,6 @@ export default function DriversPage() {
       </div>
     );
   }
-
-  const statusTabsWithCounts = useMemo(
-    () =>
-      STATUS_TABS.map((tab) => {
-        if (!driverSummary) return tab;
-        const countMap: Record<string, number> = {
-          ALL: driverSummary.total,
-          UNDER_REVIEW: driverSummary.underReview,
-          PENDING: driverSummary.pending,
-          VERIFIED: driverSummary.verified,
-          REJECTED: driverSummary.rejected,
-          SUSPENDED: driverSummary.suspended,
-        };
-        return { ...tab, count: countMap[tab.id] };
-      }),
-    [driverSummary],
-  );
 
   // =========================================================================
   // VIEW: FLEET MANAGEMENT LIST TABLE (DEFAULT)
