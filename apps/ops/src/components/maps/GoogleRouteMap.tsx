@@ -3,6 +3,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, MapPin, Navigation } from 'lucide-react';
 import { escapeHtml } from '../../lib/opsHelpers';
+import {
+  bearingBetweenFixes,
+  createLiveVehicleOverlay,
+  LiveVehicleOverlay,
+  VehicleMapFix,
+} from './liveVehicleOverlay';
 
 export interface GoogleRouteMapStop {
   id?: string;
@@ -31,6 +37,22 @@ interface GoogleRouteMapProps {
   decodedPath?: Array<{ lat: number; lng: number }>;
   highlightedStopSequence?: number | null;
   onSelectStop?: (stopSequence: number) => void;
+  vehicleCategory?: string | null;
+  vehicleModel?: string | null;
+  vehicleRegistration?: string | null;
+  vehicleAssigned?: boolean;
+  tripStarted?: boolean;
+  tripStartedAt?: string | null;
+  tripStatus?: 'PLANNED' | 'DISPATCHING' | 'ASSIGNED' | 'IN_TRANSIT' | 'COMPLETED' | 'CANCELLED';
+  gps?: {
+    latitude?: number;
+    longitude?: number;
+    heading?: number;
+    lastSeenAt: string | null;
+    ageSeconds: number | null;
+    freshness: 'LIVE' | 'STALE' | 'OFFLINE';
+  } | null;
+  trackingError?: string | null;
   height?: number | string;
 }
 
@@ -46,19 +68,45 @@ function formatIstTime(iso?: string | null): string {
   }).format(parsed);
 }
 
+function parseMapCoordinate(value: unknown, min: number, max: number): number | null {
+  if (
+    (typeof value !== 'number' && typeof value !== 'string') ||
+    (typeof value === 'string' && value.trim() === '')
+  ) {
+    return null;
+  }
+  const coordinate = Number(value);
+  return Number.isFinite(coordinate) && coordinate >= min && coordinate <= max
+    ? coordinate
+    : null;
+}
+
 export function GoogleRouteMap({
   office,
   stops,
   decodedPath,
   highlightedStopSequence,
   onSelectStop,
+  vehicleCategory,
+  vehicleModel,
+  vehicleRegistration,
+  vehicleAssigned = false,
+  tripStarted = false,
+  tripStartedAt,
+  tripStatus = 'PLANNED',
+  gps,
+  trackingError,
   height = 540,
 }: GoogleRouteMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
+  const vehicleOverlayRef = useRef<LiveVehicleOverlay | null>(null);
   const markersRef = useRef<any[]>([]);
+  const stopMarkersRef = useRef<Array<{ marker: any; stop: GoogleRouteMapStop }>>([]);
   const polylineRef = useRef<any>(null);
   const infoWindowRef = useRef<any>(null);
+  const [mapInstanceReady, setMapInstanceReady] = useState(false);
+  const [vehicleOverlayError, setVehicleOverlayError] = useState<string | null>(null);
 
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
   const [mapReady, setMapReady] = useState(false);
@@ -69,14 +117,44 @@ export function GoogleRouteMap({
   const validStops = useMemo(
     () =>
       [...stops]
-        .filter((s) => Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng)))
+        .flatMap((stop) => {
+          const lat = parseMapCoordinate(stop.lat, -90, 90);
+          const lng = parseMapCoordinate(stop.lng, -180, 180);
+          return lat === null || lng === null ? [] : [{ ...stop, lat, lng }];
+        })
         .sort((a, b) => a.stopSequence - b.stopSequence),
     [stops],
   );
 
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development' && stops.length !== validStops.length) {
+      console.warn('[GoogleRouteMap] Ignored route stops with invalid coordinates.', {
+        receivedCount: stops.length,
+        renderedCount: validStops.length,
+      });
+    }
+  }, [stops.length, validStops.length]);
+
+  const firstPickup = validStops.find((stop) => stop.stopType === 'PICKUP') ?? null;
+
   const pathPoints = useMemo(() => {
     if (decodedPath && decodedPath.length >= 2) {
-      return decodedPath.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+      const decodedPoints = decodedPath.flatMap((point) => {
+        const lat = parseMapCoordinate(point.lat, -90, 90);
+        const lng = parseMapCoordinate(point.lng, -180, 180);
+        return lat === null || lng === null ? [] : [{ lat, lng }];
+      });
+      if (decodedPoints.length >= 2) {
+        const routeStart = decodedPoints[0];
+        if (
+          firstPickup &&
+          (routeStart.lat !== firstPickup.lat || routeStart.lng !== firstPickup.lng)
+        ) {
+          // Road geometry may start at a snapped point; connect it to the raw pickup coordinate.
+          return [{ lat: firstPickup.lat, lng: firstPickup.lng }, ...decodedPoints];
+        }
+        return decodedPoints;
+      }
     }
     const pts = validStops.map((s) => ({ lat: Number(s.lat), lng: Number(s.lng) }));
     if (office && Number.isFinite(Number(office.lat)) && Number.isFinite(Number(office.lng))) {
@@ -86,7 +164,41 @@ export function GoogleRouteMap({
       }
     }
     return pts;
-  }, [decodedPath, validStops, office]);
+  }, [decodedPath, validStops, office, firstPickup]);
+
+  const initialPickupHeading = useMemo(() => {
+    if (!firstPickup) return null;
+    const from: VehicleMapFix = {
+      latitude: firstPickup.lat,
+      longitude: firstPickup.lng,
+      lastSeenAt: null,
+    };
+    const firstPickupIndex = validStops.indexOf(firstPickup);
+    for (const stop of validStops.slice(firstPickupIndex + 1)) {
+      const heading = bearingBetweenFixes(from, {
+        latitude: stop.lat,
+        longitude: stop.lng,
+        lastSeenAt: null,
+      });
+      if (heading !== null) return heading;
+    }
+    if (office && Number.isFinite(office.lat) && Number.isFinite(office.lng)) {
+      return bearingBetweenFixes(from, {
+        latitude: office.lat,
+        longitude: office.lng,
+        lastSeenAt: null,
+      });
+    }
+    return null;
+  }, [firstPickup, validStops, office]);
+  const canDisplayRouteVehicle =
+    vehicleAssigned || firstPickup !== null || Boolean(vehicleCategory || vehicleModel || gps);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'development' && canDisplayRouteVehicle && !vehicleAssigned) {
+      console.info('[GoogleRouteMap] Showing a planned vehicle marker; no vehicle is assigned to this route.');
+    }
+  }, [canDisplayRouteVehicle, vehicleAssigned]);
 
   useEffect(() => {
     if (!apiKey) return;
@@ -161,13 +273,16 @@ export function GoogleRouteMap({
           zoom: 12,
           mapTypeControl: false,
           streetViewControl: false,
+          clickableIcons: false,
           fullscreenControl: true,
         });
       }
+      setMapInstanceReady(true);
 
       // Clear previous markers & polyline
       for (const m of markersRef.current) m.setMap(null);
       markersRef.current = [];
+      stopMarkersRef.current = [];
       if (polylineRef.current) {
         polylineRef.current.setMap(null);
         polylineRef.current = null;
@@ -198,7 +313,6 @@ export function GoogleRouteMap({
 
         const pos = { lat: Number(stop.lat), lng: Number(stop.lng) };
         bounds.extend(pos);
-        const isHighlighted = highlightedStopSequence === stop.stopSequence;
         const isBoarded = stop.status === 'BOARDED' || stop.status === 'COMPLETED';
 
         const marker = new google.maps.Marker({
@@ -212,14 +326,14 @@ export function GoogleRouteMap({
           },
           icon: {
             path: google.maps.SymbolPath.CIRCLE,
-            scale: isHighlighted ? 14 : 11,
-            fillColor: isBoarded ? '#10B981' : isHighlighted ? '#F59E0B' : '#4F46E5',
+            scale: 11,
+            fillColor: isBoarded ? '#10B981' : '#4F46E5',
             fillOpacity: 1,
             strokeColor: '#FFFFFF',
             strokeWeight: 2,
           },
           title: `${stop.stopSequence}. ${stop.employeeName || 'Pickup Stop'}`,
-          zIndex: isHighlighted ? 200 : 100 + stop.stopSequence,
+          zIndex: 100 + stop.stopSequence,
         });
 
         marker.addListener('click', () => {
@@ -239,6 +353,7 @@ export function GoogleRouteMap({
         });
 
         markersRef.current.push(marker);
+        stopMarkersRef.current.push({ marker, stop });
       }
 
       // Office Hub marker
@@ -289,7 +404,165 @@ export function GoogleRouteMap({
     return () => {
       cancelled = true;
     };
-  }, [mapReady, pathPoints, validStops, office, highlightedStopSequence, onSelectStop]);
+  }, [mapReady, pathPoints, validStops, office, onSelectStop]);
+
+  useEffect(() => {
+    const google = (window as any).google;
+    if (!google?.maps?.SymbolPath) return;
+    for (const { marker, stop } of stopMarkersRef.current) {
+      const isHighlighted = highlightedStopSequence === stop.stopSequence;
+      const isBoarded = stop.status === 'BOARDED' || stop.status === 'COMPLETED';
+      marker.setIcon({
+        path: google.maps.SymbolPath.CIRCLE,
+        scale: isHighlighted ? 14 : 11,
+        fillColor: isBoarded ? '#10B981' : isHighlighted ? '#F59E0B' : '#4F46E5',
+        fillOpacity: 1,
+        strokeColor: '#FFFFFF',
+        strokeWeight: 2,
+      });
+      marker.setZIndex(isHighlighted ? 200 : 100 + stop.stopSequence);
+    }
+  }, [highlightedStopSequence, mapReady]);
+
+  useEffect(() => {
+    if (!mapInstanceReady || !mapRef.current || !canDisplayRouteVehicle) return;
+    const google = (window as any).google;
+    if (!google?.maps?.Marker) {
+      setVehicleOverlayError('Google Maps Marker is unavailable.');
+      return;
+    }
+    let overlay: LiveVehicleOverlay;
+    try {
+      overlay = createLiveVehicleOverlay(google, mapRef.current);
+      vehicleOverlayRef.current = overlay;
+      setVehicleOverlayError(null);
+    } catch (error) {
+      setVehicleOverlayError(
+        error instanceof Error ? error.message : 'Unable to initialize the vehicle marker.',
+      );
+      return;
+    }
+    return () => {
+      overlay.destroy();
+      if (vehicleOverlayRef.current === overlay) vehicleOverlayRef.current = null;
+    };
+  }, [mapInstanceReady, canDisplayRouteVehicle]);
+
+  const gpsFix = useMemo<VehicleMapFix | null>(() => {
+    if (
+      !gps ||
+      typeof gps.latitude !== 'number' ||
+      typeof gps.longitude !== 'number' ||
+      !Number.isFinite(gps.latitude) ||
+      !Number.isFinite(gps.longitude) ||
+      Math.abs(gps.latitude) > 90 ||
+      Math.abs(gps.longitude) > 180
+    ) {
+      return null;
+    }
+    return {
+      latitude: gps.latitude,
+      longitude: gps.longitude,
+      heading: typeof gps.heading === 'number' && Number.isFinite(gps.heading) ? gps.heading : undefined,
+      lastSeenAt: gps.lastSeenAt,
+    };
+  }, [gps]);
+
+  const isTripEnded = tripStatus === 'COMPLETED' || tripStatus === 'CANCELLED';
+  const startedAtMillis = tripStartedAt ? Date.parse(tripStartedAt) : NaN;
+  const gpsFixIsAfterStart =
+    !Number.isFinite(startedAtMillis) ||
+    (gpsFix?.lastSeenAt !== null &&
+      gpsFix?.lastSeenAt !== undefined &&
+      Number.isFinite(Date.parse(gpsFix.lastSeenAt)) &&
+      Date.parse(gpsFix.lastSeenAt) >= startedAtMillis);
+  const selectedGpsFix = (tripStarted || isTripEnded) && gpsFixIsAfterStart ? gpsFix : null;
+  const positionSource: 'GPS' | 'PICKUP' | null = !canDisplayRouteVehicle
+    ? null
+    : selectedGpsFix
+      ? 'GPS'
+      : !isTripEnded && firstPickup
+        ? 'PICKUP'
+        : null;
+  const selectedFix = useMemo<VehicleMapFix | null>(() => {
+    if (positionSource === 'GPS') return selectedGpsFix;
+    if (positionSource === 'PICKUP' && firstPickup) {
+      return {
+        latitude: firstPickup.lat,
+        longitude: firstPickup.lng,
+        heading: initialPickupHeading ?? undefined,
+        lastSeenAt: null,
+      };
+    }
+    return null;
+  }, [positionSource, selectedGpsFix, firstPickup, initialPickupHeading]);
+  const fixKey =
+    selectedFix && positionSource === 'GPS'
+      ? `GPS|${selectedFix.lastSeenAt ?? ''}|${selectedFix.latitude}|${selectedFix.longitude}|${selectedFix.heading ?? ''}`
+      : selectedFix && positionSource === 'PICKUP' && firstPickup
+        ? `PICKUP|${firstPickup.id ?? firstPickup.stopSequence}|${selectedFix.latitude}|${selectedFix.longitude}|${selectedFix.heading ?? ''}`
+        : null;
+
+  useEffect(() => {
+    if (!canDisplayRouteVehicle) return;
+    vehicleOverlayRef.current?.update({
+      fix: selectedFix,
+      fixKey,
+      source: positionSource,
+      fallbackHeading: initialPickupHeading,
+      category: vehicleCategory,
+      model: vehicleModel,
+    });
+  }, [
+    selectedFix,
+    fixKey,
+    positionSource,
+    vehicleCategory,
+    vehicleModel,
+    mapInstanceReady,
+    canDisplayRouteVehicle,
+    initialPickupHeading,
+  ]);
+
+  const hasGpsCoordinates = selectedGpsFix !== null;
+  const trackingStatus = isTripEnded
+    ? hasGpsCoordinates
+      ? `${tripStatus} · FINAL POSITION`
+      : `${tripStatus} · TRACKING ENDED`
+    : !tripStarted
+      ? 'TRIP NOT STARTED · FIRST PICKUP'
+      : trackingError
+        ? 'FEED UNAVAILABLE'
+        : !hasGpsCoordinates
+          ? 'WAITING FOR GPS'
+          : gps?.freshness ?? 'WAITING FOR GPS';
+  const vehicleDisplayStatus = vehicleOverlayError
+    ? 'Vehicle marker unavailable'
+    : vehicleAssigned
+      ? isTripEnded
+        ? trackingStatus
+        : !tripStarted
+          ? 'First pickup · trip not started'
+          : positionSource === 'PICKUP'
+            ? trackingError
+              ? 'GPS feed unavailable · planned pickup shown'
+              : 'Waiting for first post-start GPS fix · pickup shown'
+            : trackingError
+              ? hasGpsCoordinates
+                ? 'Tracking feed unavailable · showing last known position'
+                : 'Tracking feed unavailable · waiting for a fix'
+              : `${trackingStatus}${hasGpsCoordinates && gps?.ageSeconds !== null && gps?.ageSeconds !== undefined ? ` · ${gps.ageSeconds}s ago` : ''}`
+      : isTripEnded
+        ? trackingStatus
+        : !firstPickup && !selectedGpsFix
+          ? 'Pickup coordinates unavailable'
+          : positionSource === 'GPS'
+            ? `${trackingStatus} · route vehicle unassigned`
+            : tripStarted
+              ? trackingError
+                ? 'Route unassigned · GPS unavailable · planned pickup shown'
+                : 'Route unassigned · waiting for GPS · planned pickup shown'
+              : 'Planned vehicle · awaiting assignment';
 
   if (mapError) {
     return (
@@ -341,6 +614,65 @@ export function GoogleRouteMap({
   return (
     <div style={{ position: 'relative', height, borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-subtle)' }}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      {canDisplayRouteVehicle && (vehicleCategory || vehicleModel || gps || trackingError || firstPickup) ? (
+        <div
+          title={
+            trackingError ||
+            vehicleOverlayError ||
+            (!firstPickup && !selectedGpsFix
+              ? 'No valid pickup coordinates are available for this route.'
+              : !vehicleAssigned
+                ? 'Planned vehicle marker; no vehicle is currently assigned.'
+                : undefined)
+          }
+          aria-live="polite"
+          style={{
+            position: 'absolute',
+            top: 12,
+            right: 12,
+            zIndex: 3,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 9,
+            padding: '9px 12px',
+            border: '1px solid rgba(255,255,255,0.22)',
+            borderRadius: 12,
+            color: '#FFFFFF',
+            background: 'rgba(15, 23, 42, 0.88)',
+            boxShadow: '0 8px 24px rgba(15,23,42,0.22)',
+            backdropFilter: 'blur(10px)',
+            fontSize: 11,
+            pointerEvents: 'auto',
+          }}
+        >
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              backgroundColor: trackingError || vehicleOverlayError
+                ? '#F59E0B'
+                : trackingStatus === 'LIVE'
+                  ? '#34D399'
+                  : trackingStatus === 'STALE'
+                    ? '#FBBF24'
+                    : '#94A3B8',
+              boxShadow:
+                trackingStatus === 'LIVE' && !trackingError && !vehicleOverlayError
+                  ? '0 0 0 4px rgba(52,211,153,0.15)'
+                  : undefined,
+            }}
+          />
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <strong style={{ fontSize: 11, letterSpacing: '0.02em' }}>
+              {vehicleRegistration || vehicleCategory || vehicleModel || 'Planned vehicle'}
+            </strong>
+            <span style={{ color: 'rgba(226,232,240,0.86)', fontSize: 10 }}>
+              {vehicleDisplayStatus}
+            </span>
+          </span>
+        </div>
+      ) : null}
       <div
         style={{
           position: 'absolute',

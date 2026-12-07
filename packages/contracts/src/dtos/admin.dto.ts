@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsNumber, MaxLength, IsEmail } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, IsNumber, MaxLength, IsEmail, Length } from 'class-validator';
 import { VerificationStatus, DriverAvailability } from '../enums';
 import { PaginationQueryDto } from './common.dto';
 
@@ -62,6 +62,11 @@ export class CreateVendorDto {
   @IsOptional()
   @IsEnum(VerificationStatus)
   verificationStatus?: VerificationStatus;
+
+  @IsOptional()
+  @IsString()
+  @Length(6, 100, { message: 'Password must be at least 6 characters' })
+  password?: string;
 }
 
 export class VerifyDriverKycDto {

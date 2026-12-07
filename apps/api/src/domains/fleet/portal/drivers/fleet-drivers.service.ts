@@ -253,16 +253,27 @@ export class FleetDriversService {
     let corpCount = 0;
     let corpCompletedEarnings = 0;
     if (includeCorporate && (this.db as any).corporateRoute?.findMany) {
-      const corpRoutes: any[] = await (this.db as any).corporateRoute.findMany({
-        where: {
-          driverId,
-          ...(dateRange ? { createdAt: dateRange } : {}),
-          ...(query.status && query.status !== 'ALL' ? { status: query.status } : {}),
-        },
+      const mappedCorpStatus =
+        query.status && query.status !== 'ALL'
+          ? query.status === 'IN_PROGRESS'
+            ? 'IN_TRANSIT'
+            : ['PLANNED', 'DISPATCHING', 'ASSIGNED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED'].includes(query.status)
+              ? query.status
+              : null
+          : undefined;
+      const corpRoutes: any[] =
+        mappedCorpStatus === null
+          ? []
+          : await (this.db as any).corporateRoute.findMany({
+              where: {
+                driverId,
+                ...(dateRange ? { createdAt: dateRange } : {}),
+                ...(mappedCorpStatus ? { status: mappedCorpStatus } : {}),
+              },
         orderBy: { createdAt: 'desc' },
         take: 100,
         include: {
-          office: { select: { name: true, address: true } },
+          office: { select: { name: true, addressText: true } },
           stops: { orderBy: { stopSequence: 'asc' }, take: 1 },
           driverEarnings: {
             where: { driverId, payoutStatus: { not: 'VOIDED' } },
@@ -293,7 +304,7 @@ export class FleetDriversService {
           source: 'CORPORATE_ETS',
           status: r.status === 'IN_TRANSIT' ? 'IN_PROGRESS' : r.status,
           pickupAddress: r.stops?.[0]?.addressText || r.stops?.[0]?.address || 'Corporate Pickup',
-          dropAddress: r.office?.name || r.office?.address || 'Corporate Office',
+          dropAddress: r.office?.name || r.office?.addressText || 'Corporate Office',
           distanceKm: r.estDistanceMeters
             ? Number((Number(r.estDistanceMeters) / 1000).toFixed(1))
             : undefined,
@@ -377,7 +388,7 @@ export class FleetDriversService {
             select: {
               id: true,
               estDistanceMeters: true,
-              office: { select: { name: true, address: true } },
+              office: { select: { name: true, addressText: true } },
               stops: { orderBy: { stopSequence: 'asc' }, take: 1, select: { addressText: true } },
             },
           },
@@ -415,7 +426,7 @@ export class FleetDriversService {
           respondedAt: o.respondedAt ? new Date(o.respondedAt).toISOString() : undefined,
           reason: o.rejectReason || undefined,
           pickupAddress: o.route?.stops?.[0]?.addressText || 'Corporate Pickup',
-          dropAddress: o.route?.office?.name || o.route?.office?.address || 'Corporate Office',
+          dropAddress: o.route?.office?.name || o.route?.office?.addressText || 'Corporate Office',
           distanceKm: o.route?.estDistanceMeters
             ? Number((Number(o.route.estDistanceMeters) / 1000).toFixed(1))
             : undefined,

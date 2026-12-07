@@ -1,18 +1,14 @@
 "use client";
 
-import React from "react";
-import { PageHeader } from "../../components/common";
-import { AnalyticsTrendsSection } from "../../components/dashboard/AnalyticsTrendsSection";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function AnalyticsPage() {
-  return (
-    <main className="admin-page">
-      <PageHeader
-        title="Platform Analytics"
-        subtitle="Company-wide growth trends, booking frequency, and operational performance"
-        liveStatus="Live Telemetry"
-      />
-      <AnalyticsTrendsSection />
-    </main>
-  );
+export default function AnalyticsRedirectPage() {
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace("/dashboard");
+  }, [router]);
+
+  return null;
 }

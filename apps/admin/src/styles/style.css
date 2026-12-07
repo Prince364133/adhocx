@@ -768,14 +768,14 @@ a {
 
 .admin-sidebar:hover,
 .admin-sidebar.is-expanded {
-  width: 240px;
+  width: 260px;
   box-shadow: var(--sidebar-glass-shadow-expanded);
 }
 
 /* 1. Brand Logo Header */
 .sidebar-brand-header {
-  height: 52px;
-  min-height: 52px;
+  height: 50px;
+  min-height: 50px;
   display: flex;
   align-items: center;
   box-sizing: border-box;
@@ -784,13 +784,21 @@ a {
   background: var(--sidebar-header-bg);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  padding: 0.85rem 1rem;
+  padding: 0.5rem 1.05rem;
   transition: padding 0.24s cubic-bezier(0.16, 1, 0.3, 1), background var(--transition-base), border-color var(--transition-base);
   flex-shrink: 0;
 }
 
-.admin-sidebar:not(.is-expanded) .sidebar-brand-header {
-  padding: 0.85rem 0;
+.admin-sidebar:hover .sidebar-brand-header,
+.admin-sidebar.is-expanded .sidebar-brand-header {
+  background: var(--bg-surface);
+  justify-content: flex-start;
+  padding: 0.5rem 1.05rem;
+  white-space: nowrap;
+}
+
+.admin-sidebar:not(.is-expanded):not(:hover) .sidebar-brand-header {
+  padding: 0.5rem 0;
   justify-content: center;
 }
 
@@ -1057,6 +1065,10 @@ a {
     background 0.18s ease,
     color 0.18s ease,
     border-color 0.18s ease;
+}
+
+.sidebar-subitem .sidebar-item-content {
+  gap: 0.6rem;
 }
 
 .sidebar-subitem:not(.is-active):hover {
@@ -1332,7 +1344,7 @@ a {
   }
   .admin-sidebar:hover,
   .admin-sidebar.is-expanded {
-    width: 224px;
+    width: 248px;
   }
   .admin-main {
     margin-left: 56px;

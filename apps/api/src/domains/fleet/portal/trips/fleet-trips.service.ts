@@ -105,7 +105,7 @@ export class FleetTripsService {
         take: 300,
         include: {
           tenant: { select: { name: true } },
-          office: { select: { name: true, address: true } },
+          office: { select: { name: true, addressText: true } },
           stops: { orderBy: { stopSequence: 'asc' }, take: 1, select: { addressText: true } },
           driverEarnings: {
             where: { payoutStatus: { not: 'VOIDED' } },
@@ -127,7 +127,7 @@ export class FleetTripsService {
           driverName: drv?.fullName || 'Fleet Driver',
           vehiclePlate: drv?.vehiclePlate || undefined,
           pickupAddress: r.stops?.[0]?.addressText || 'Corporate Pickup',
-          dropAddress: r.office?.name || r.office?.address || 'Corporate Office',
+          dropAddress: r.office?.name || r.office?.addressText || 'Corporate Office',
           distanceKm: r.estDistanceMeters ? Number((Number(r.estDistanceMeters) / 1000).toFixed(1)) : undefined,
           durationMinutes: r.estDurationSeconds ? Math.round(Number(r.estDurationSeconds) / 60) : undefined,
           earnings: r.status === 'COMPLETED' ? earned : 0,
@@ -340,7 +340,7 @@ export class FleetTripsService {
             },
           },
           tenant: { select: { name: true, code: true } },
-          office: { select: { name: true, address: true, latitude: true, longitude: true } },
+          office: { select: { name: true, addressText: true, latitude: true, longitude: true } },
           stops: { orderBy: { stopSequence: 'asc' } },
           driverEarnings: {
             where: { payoutStatus: { not: 'VOIDED' } },
@@ -393,7 +393,7 @@ export class FleetTripsService {
           },
           route: {
             pickupAddress: firstStop?.address || 'Corporate Pickup',
-            dropAddress: route.office?.name || route.office?.address || 'Corporate Office',
+            dropAddress: route.office?.name || route.office?.addressText || 'Corporate Office',
             pickupLat: firstStop?.latitude,
             pickupLng: firstStop?.longitude,
             dropLat: officeLat ?? stops[stops.length - 1]?.latitude,

@@ -24,6 +24,8 @@ import {
   Briefcase,
   Truck,
   Plus,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import {
@@ -77,6 +79,7 @@ export default function UsersAndVendorsView({
   // Manual Vendor Onboarding Modal State
   const [isOnboardVendorOpen, setIsOnboardVendorOpen] = useState(false);
   const [onboardLoading, setOnboardLoading] = useState(false);
+  const [showOnboardPassword, setShowOnboardPassword] = useState(false);
   const [onboardData, setOnboardData] = useState({
     organizationName: "",
     fullName: "",
@@ -86,6 +89,8 @@ export default function UsersAndVendorsView({
     city: "",
     address: "",
     verificationStatus: "VERIFIED",
+    password: "",
+    confirmPassword: "",
   });
 
   // Vendor listing state
@@ -358,6 +363,22 @@ export default function UsersAndVendorsView({
       return;
     }
 
+    const pwd = onboardData.password.trim();
+    if (pwd && pwd.length < 6) {
+      setAlert({
+        type: "error",
+        message: "Password must be at least 6 characters.",
+      });
+      return;
+    }
+    if (pwd && pwd !== onboardData.confirmPassword.trim()) {
+      setAlert({
+        type: "error",
+        message: "Password and Confirm Password do not match.",
+      });
+      return;
+    }
+
     setOnboardLoading(true);
     try {
       await adminApi.createVendor({
@@ -369,6 +390,7 @@ export default function UsersAndVendorsView({
         city: onboardData.city.trim() || undefined,
         address: onboardData.address.trim() || undefined,
         verificationStatus: onboardData.verificationStatus || "VERIFIED",
+        password: pwd || undefined,
       });
 
       setAlert({
@@ -376,6 +398,7 @@ export default function UsersAndVendorsView({
         message: `Vendor "${onboardData.organizationName}" onboarded successfully.`,
       });
       setIsOnboardVendorOpen(false);
+      setShowOnboardPassword(false);
       setOnboardData({
         organizationName: "",
         fullName: "",
@@ -385,6 +408,8 @@ export default function UsersAndVendorsView({
         city: "",
         address: "",
         verificationStatus: "VERIFIED",
+        password: "",
+        confirmPassword: "",
       });
       loadVendors(vendorTab);
     } catch (err: unknown) {
@@ -527,7 +552,10 @@ export default function UsersAndVendorsView({
       <Drawer
         isOpen={isOnboardVendorOpen}
         onClose={() => {
-          if (!onboardLoading) setIsOnboardVendorOpen(false);
+          if (!onboardLoading) {
+            setIsOnboardVendorOpen(false);
+            setShowOnboardPassword(false);
+          }
         }}
         width="min(92vw, 540px)"
         title="Onboard Corporate Vendor"
@@ -659,6 +687,64 @@ export default function UsersAndVendorsView({
             }
             rows={3}
           />
+
+          <div
+            className="grid gap-relaxed"
+            style={{ gridTemplateColumns: "repeat(2, 1fr)" }}
+          >
+            <div>
+              <label className="form-label">Portal Password (Optional)</label>
+              <div style={{ position: "relative" }}>
+                <input
+                  type={showOnboardPassword ? "text" : "password"}
+                  minLength={6}
+                  className="form-input"
+                  placeholder="Min 6 characters"
+                  value={onboardData.password}
+                  onChange={(e) =>
+                    setOnboardData({ ...onboardData, password: e.target.value })
+                  }
+                  style={{ paddingRight: "2.1rem" }}
+                />
+                <button
+                  type="button"
+                  aria-label={showOnboardPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowOnboardPassword((prev) => !prev)}
+                  style={{
+                    position: "absolute",
+                    right: "8px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    background: "transparent",
+                    border: "none",
+                    color: "var(--text-muted)",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                  }}
+                >
+                  {showOnboardPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="form-label">Confirm Password</label>
+              <input
+                type={showOnboardPassword ? "text" : "password"}
+                minLength={6}
+                className="form-input"
+                placeholder="Re-enter password"
+                value={onboardData.confirmPassword}
+                onChange={(e) =>
+                  setOnboardData({
+                    ...onboardData,
+                    confirmPassword: e.target.value,
+                  })
+                }
+              />
+            </div>
+          </div>
         </form>
       </Drawer>
 

@@ -334,7 +334,7 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
   }
 
   return (
-    <header className="admin-header relative" style={{ zIndex: 50 }}>
+    <header className="admin-header relative">
       <div className="flex items-center gap-3">
         <div>
           <h2

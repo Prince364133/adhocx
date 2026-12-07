@@ -23,7 +23,6 @@ import {
   Building2,
   Sliders,
   Truck,
-  TrendingUp,
   BarChart3,
   Store,
   Wrench,
@@ -65,12 +64,6 @@ const NAV_ITEMS: NavGroupItem[] = [
     label: "Finance",
     icon: WalletCards,
     href: "/finance",
-  },
-  {
-    id: "analytics",
-    label: "Analytics",
-    icon: TrendingUp,
-    href: "/analytics",
   },
   {
     id: "drivers",

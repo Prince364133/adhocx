@@ -17,6 +17,7 @@ import {
   MetricCard,
   PageHeader,
 } from "../../components/common";
+import { AnalyticsTrendsSection } from "../../components/dashboard/AnalyticsTrendsSection";
 import { adminApi } from "../../lib/api/client";
 import type {
   AdminMetrics,
@@ -480,22 +481,24 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      <AnalyticsTrendsSection />
+
       <section
         className="card flex items-center justify-between flex-wrap gap-3"
         style={{ padding: "1rem 1.25rem", marginTop: "0.5rem" }}
-        aria-label="Analytics & Business Insights shortcuts"
+        aria-label="Finance & Business Insights shortcuts"
       >
         <div>
           <h3 className="m-0 text-title-sm font-semibold text-primary">
-            Explore Detailed Growth & Financial Insights
+            Explore Consolidated Ledgers & Module Insights
           </h3>
           <p className="m-0 text-body-sm text-secondary" style={{ marginTop: "0.2rem" }}>
-            View company-wide trends in Analytics, consolidated ledgers in Finance, or module-level metrics in Business Insights.
+            View consolidated ledgers in Finance or module-level operational metrics in Business Insights.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Link href="/analytics" className="btn btn-secondary btn-sm">
-            Platform Analytics
+          <Link href="/finance" className="btn btn-secondary btn-sm">
+            Finance Ledgers
           </Link>
           <Link href="/business-insights" className="btn btn-primary btn-sm">
             Business Insights

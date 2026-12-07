@@ -107,6 +107,11 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dispatchBanner, setDispatchBanner] = useState<string | null>(null);
   const [highlightedStop, setHighlightedStop] = useState<number | null>(null);
+  const [routeGps, setRouteGps] = useState<CorporateRouteItem['gps']>(null);
+  const [trackingError, setTrackingError] = useState<string | null>(null);
+  const handleSelectStop = useCallback((sequence: number) => setHighlightedStop(sequence), []);
+  const routeLoaded = route !== null;
+  const routeStatus = route?.status;
 
   // Route-level Modals & Drawer
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -161,6 +166,104 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
   useEffect(() => {
     void loadRoute();
   }, [loadRoute]);
+
+  useEffect(() => {
+    if (!routeLoaded) {
+      setRouteGps(null);
+      setTrackingError(null);
+      return;
+    }
+    if (routeStatus === 'COMPLETED' || routeStatus === 'CANCELLED') {
+      setTrackingError(null);
+      return;
+    }
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    async function refreshRouteGps() {
+      let shouldContinue = true;
+      try {
+        const detail = await opsApi.getRouteDetail(routeId);
+        if (!cancelled) {
+          setRouteGps((current) => {
+            const incoming = detail.gps ?? null;
+            if (
+              incoming &&
+              typeof incoming.latitude === 'number' &&
+              typeof incoming.longitude === 'number' &&
+              Number.isFinite(incoming.latitude) &&
+              Number.isFinite(incoming.longitude) &&
+              Math.abs(incoming.latitude) <= 90 &&
+              Math.abs(incoming.longitude) <= 180
+            ) {
+              return incoming;
+            }
+            if (
+              !current ||
+              typeof current.latitude !== 'number' ||
+              typeof current.longitude !== 'number' ||
+              !Number.isFinite(current.latitude) ||
+              !Number.isFinite(current.longitude)
+            ) {
+              return incoming;
+            }
+            const timestamp = current.lastSeenAt ? Date.parse(current.lastSeenAt) : NaN;
+            const retainedAgeSeconds = Number.isFinite(timestamp)
+              ? Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
+              : current.ageSeconds;
+            return {
+              ...(incoming ?? current),
+              latitude: current.latitude,
+              longitude: current.longitude,
+              heading: current.heading,
+              lastSeenAt: current.lastSeenAt,
+              ageSeconds: incoming?.ageSeconds ?? retainedAgeSeconds,
+              freshness: incoming?.freshness ?? 'OFFLINE',
+            };
+          });
+          setTrackingError(null);
+          setRoute((current) => {
+            if (!current || current.id !== detail.id) return current;
+            const assignmentChanged =
+              current.status !== detail.status ||
+              current.startedAt !== detail.startedAt ||
+              current.driverId !== detail.driverId ||
+              current.vehicleId !== detail.vehicleId ||
+              current.vehicleCategory !== detail.vehicleCategory ||
+              current.driver?.id !== detail.driver?.id ||
+              current.vehicle?.id !== detail.vehicle?.id ||
+              current.vehicle?.model !== detail.vehicle?.model;
+            return assignmentChanged
+              ? {
+                  ...current,
+                  status: detail.status,
+                  startedAt: detail.startedAt,
+                  driverId: detail.driverId,
+                  vehicleId: detail.vehicleId,
+                  vehicleCategory: detail.vehicleCategory,
+                  driver: detail.driver,
+                  vehicle: detail.vehicle,
+                }
+              : current;
+          });
+          shouldContinue = detail.status !== 'COMPLETED' && detail.status !== 'CANCELLED';
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setTrackingError(error instanceof Error ? error.message : 'Unable to refresh vehicle GPS.');
+        }
+      } finally {
+        if (!cancelled && shouldContinue) timer = setTimeout(() => void refreshRouteGps(), 10_000);
+      }
+    }
+
+    void refreshRouteGps();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [routeLoaded, routeStatus, routeId]);
 
   async function handleRefreshTraffic() {
     if (!route) return;
@@ -301,8 +404,8 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
       employeeName: s.employeeName ?? s.employee?.fullName ?? null,
       employeePhone: s.employeePhone ?? s.employee?.phoneNumber ?? null,
       addressText: s.addressText,
-      lat: Number(s.latitude),
-      lng: Number(s.longitude),
+      lat: s.latitude,
+      lng: s.longitude,
       plannedEta: s.plannedEta,
       dwellBufferSeconds: s.dwellBufferSeconds,
       status: s.status,
@@ -748,7 +851,16 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
             stops={mapStops}
             decodedPath={directions?.decodedPath}
             highlightedStopSequence={highlightedStop}
-            onSelectStop={(seq) => setHighlightedStop(seq)}
+            onSelectStop={handleSelectStop}
+            vehicleCategory={route.vehicleCategory}
+            vehicleModel={route.vehicle?.model}
+            vehicleRegistration={route.vehicle?.registrationNumber}
+            vehicleAssigned={Boolean(route.vehicleId || route.vehicle?.id)}
+            gps={routeGps}
+            trackingError={trackingError}
+            tripStarted={route.status === 'IN_TRANSIT' || Boolean(route.startedAt)}
+            tripStartedAt={route.startedAt}
+            tripStatus={route.status}
             height={580}
           />
         </div>

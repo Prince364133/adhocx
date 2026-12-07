@@ -100,20 +100,26 @@ export class FleetLiveOpsService {
     if (driverIds.length > 0 && (this.db as any).corporateRoute?.findMany) {
       const corpStatuses =
         query.status && query.status !== 'ALL'
-          ? [query.status === 'IN_PROGRESS' ? 'IN_TRANSIT' : query.status]
-          : ['ASSIGNED', 'IN_TRANSIT', 'ARRIVED', 'IN_PROGRESS'];
-      const corpRoutes: any[] = await (this.db as any).corporateRoute.findMany({
-        where: {
-          driverId: { in: driverIds },
-          status: { in: corpStatuses },
-        },
-        orderBy: { updatedAt: 'desc' },
-        take: 100,
-        include: {
-          office: { select: { name: true, address: true } },
-          stops: { orderBy: { stopSequence: 'asc' }, take: 1 },
-        },
-      });
+          ? query.status === 'IN_PROGRESS'
+            ? ['IN_TRANSIT']
+            : query.status === 'ASSIGNED'
+              ? ['ASSIGNED']
+              : []
+          : ['ASSIGNED', 'IN_TRANSIT'];
+      const corpRoutes: any[] = corpStatuses.length
+        ? await (this.db as any).corporateRoute.findMany({
+            where: {
+              driverId: { in: driverIds },
+              status: { in: corpStatuses },
+            },
+            orderBy: { updatedAt: 'desc' },
+            take: 100,
+            include: {
+              office: { select: { name: true, addressText: true } },
+              stops: { orderBy: { stopSequence: 'asc' }, take: 1 },
+            },
+          })
+        : [];
       for (const r of corpRoutes) {
         if (!r.driverId) continue;
         const drv = driverMap.get(r.driverId);
@@ -132,8 +138,8 @@ export class FleetLiveOpsService {
           vehiclePlate: drv?.vehiclePlate || undefined,
           vehicleType: drv?.vehicleType || r.vehicleCategory || undefined,
           status: r.status === 'IN_TRANSIT' ? 'IN_PROGRESS' : r.status,
-          pickupAddress: r.stops?.[0]?.address || 'Corporate Pickup',
-          dropAddress: r.office?.name || r.office?.address || 'Corporate Office',
+          pickupAddress: r.stops?.[0]?.addressText || r.stops?.[0]?.address || 'Corporate Pickup',
+          dropAddress: r.office?.name || r.office?.addressText || 'Corporate Office',
           startedAt: r.startedAt ? new Date(r.startedAt).toISOString() : undefined,
           lastUpdatedAt: new Date(r.updatedAt).toISOString(),
           ...(hasLocation && drv?.lastLocationAt
