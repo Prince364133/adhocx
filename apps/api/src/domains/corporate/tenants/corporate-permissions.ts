@@ -48,6 +48,8 @@ export const CORPORATE_PERMISSIONS = [
   'policy:write',
   'invoices:read',
   'bookings:read',
+  /** Raise / cancel custom cab bookings billed to the tenant. */
+  'bookings:write',
   'billing:write',
   'reports:read',
 ] as const;
@@ -90,6 +92,7 @@ export const CORPORATE_ROLE_PERMISSIONS: Readonly<Record<CorporateRole, Readonly
     'costcenters:read',
     'policy:read',
     'bookings:read',
+    'bookings:write',
     'reports:read',
   ]),
   [CorporateRole.FINANCE]: new Set<CorporatePermission>([

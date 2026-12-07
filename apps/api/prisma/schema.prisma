@@ -190,6 +190,8 @@ model Vendor {
   rejectionReason    String?            @map("rejection_reason")
   kycDocuments       Json?              @map("kyc_documents")
   approvedAt         DateTime?          @map("approved_at")
+  /// Corporate tenant this vendor profile was auto-provisioned for (custom bookings). Null for regular vendors.
+  corporateTenantId  String?            @unique @map("corporate_tenant_id") @db.Uuid
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
 
@@ -347,6 +349,16 @@ model Requirement {
   status           RequirementStatus @default(POSTED)
   dispatchWaves    Int               @default(0) @map("dispatch_waves")
   notes            String?
+  /// Corporate tenant that raised this booking via the portal (null for vendor-app bookings).
+  corporateTenantId String?          @map("corporate_tenant_id") @db.Uuid
+  /// Groups multi-cab batch deploys from the corporate portal.
+  batchId          String?           @map("batch_id") @db.VarChar(64)
+  /// Corporate employee riding this cab (optional rider link).
+  riderEmployeeId  String?           @map("rider_employee_id") @db.Uuid
+  /// Structured passenger groups and drop-off assignments for corporate custom bookings.
+  customBookingItinerary Json?        @map("custom_booking_itinerary") @db.JsonB
+  /// Corporate portal user who submitted the booking.
+  bookedByUserId   String?           @map("booked_by_user_id") @db.Uuid
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")
 
@@ -358,9 +370,12 @@ model Requirement {
   zonalQuote      ZonalQuoteSnapshot?
   pricingSnapshot TripPricingSnapshot?
   tripQuote       TripQuote?
+  invoiceLines    CorporateInvoiceLine[]
 
   @@index([vendorId, createdAt])
   @@index([status, createdAt])
+  @@index([corporateTenantId, createdAt])
+  @@index([batchId])
   @@map("requirements")
 }
 
@@ -430,6 +445,10 @@ model Trip {
   driverId            String     @map("driver_id") @db.Uuid
   vehicleId           String?    @map("vehicle_id") @db.Uuid
   vehicleType         String     @map("vehicle_type") @db.VarChar(50)
+  customPassengerIds  String[]   @default([]) @map("custom_passenger_ids")
+  customGuestCount    Int        @default(0) @map("custom_guest_count")
+  customPassengerDetails Json?   @map("custom_passenger_details") @db.JsonB
+  customRouteStops    Json?      @map("custom_route_stops") @db.JsonB
   pickupAddress       String     @map("pickup_address")
   dropAddress         String     @map("drop_address")
   reportingTime       DateTime   @map("reporting_time")
@@ -1087,6 +1106,7 @@ model TripQuote {
   expiresAt         DateTime  @map("expires_at")
   status            String    @default("ACTIVE") // ACTIVE, CONFIRMED, EXPIRED
   routeSummary      String?   @map("route_summary")
+  routeWaypoints    Json      @default("[]") @map("route_waypoints") @db.JsonB
   /// Distance source and routing policy used (PRD 6 audit), e.g. GOOGLE_ROUTES / TRAFFIC_UNAWARE.
   routeSource       String?   @map("route_source") @db.VarChar(32)
   routingPreference String?   @map("routing_preference") @db.VarChar(32)
@@ -1738,19 +1758,21 @@ model CorporateInvoice {
 model CorporateInvoiceLine {
   id                     String   @id @default(uuid()) @db.Uuid
   invoiceId              String   @map("invoice_id") @db.Uuid
-  routeId                String   @map("route_id") @db.Uuid
+  routeId                String?  @map("route_id") @db.Uuid
+  requirementId          String?  @unique @map("requirement_id") @db.Uuid
   billableDistanceMeters Int      @map("billable_distance_meters")
   amountPaise            BigInt   @map("amount_paise")
   createdAt              DateTime @default(now()) @map("created_at")
   // wire/billing-payouts: pricing snapshot (which card version priced the line, and its terms).
-  lineType               String   @default("TRIP") @map("line_type") @db.VarChar(16) // TRIP | CANCELLATION
+  lineType               String   @default("TRIP") @map("line_type") @db.VarChar(16) // TRIP | CANCELLATION | CUSTOM_BOOKING
   rateCardId             String?  @map("rate_card_id") @db.Uuid
   rateCardVersion        Int?     @map("rate_card_version")
   noShowCount            Int      @default(0) @map("no_show_count")
   noShowPaise            BigInt   @default(0) @map("no_show_paise")
 
   invoice  CorporateInvoice          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  route    CorporateRoute            @relation(fields: [routeId], references: [id])
+  route    CorporateRoute?           @relation(fields: [routeId], references: [id])
+  requirement Requirement?           @relation(fields: [requirementId], references: [id], onDelete: SetNull)
   disputes CorporateInvoiceDispute[]
 
   @@index([invoiceId])

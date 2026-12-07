@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, Check, CheckCircle2, Clock3, Layers, Plus, Search, Users, X } from 'lucide-react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { employeeApi, schedulingApi } from '../../../lib/api/corporate';
-import type { Employee, ShiftAssignmentImportResult, ShiftTemplate } from '../../../lib/api/types';
+import type { Employee, ShiftTemplate } from '../../../lib/api/types';
 import styles from './ShiftManagement.module.css';
 import LazyScrollSentinel from '../../../components/common/LazyScrollSentinel';
+import { MetricCard } from '../../../components/common/MetricCard';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
 
@@ -53,12 +54,9 @@ export default function ShiftManagementPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ShiftField, string>>>({});
   const [employeeSearch, setEmployeeSearch] = useState('');
-  const [isImporting, setIsImporting] = useState(false);
-  const [importResult, setImportResult] = useState<ShiftAssignmentImportResult | null>(null);
-  const [importError, setImportError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<ShiftStatusFilter>('ALL');
+  const [assignedOnly, setAssignedOnly] = useState(false);
   const [baselineFormKey, setBaselineFormKey] = useState<string | null>(null);
-  const importFileRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: '',
     loginTime: '',
@@ -159,40 +157,6 @@ export default function ShiftManagementPage() {
     }
   };
 
-  const downloadImportTemplate = () => {
-    const blob = new Blob(
-      ['\uFEFFEmployee Name,Employee ID,Phone Number,Email ID,Address\r\n'],
-      { type: 'text/csv;charset=utf-8' },
-    );
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'employee-shift-assignment-template.csv';
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const importEmployees = async (file?: File) => {
-    if (!file || !tenantId || !editingId) return;
-    setIsImporting(true);
-    setImportError(null);
-    setImportResult(null);
-    try {
-      const result = await schedulingApi.importShiftEmployees(tenantId, editingId, file);
-      setImportResult(result);
-      setForm((current) => ({
-        ...current,
-        employeeIds: [...new Set([...current.employeeIds, ...result.addedEmployeeIds])],
-      }));
-      await loadShifts();
-    } catch (err) {
-      console.error('Failed to import shift employees:', err);
-      setImportError(err instanceof Error ? err.message : 'Unable to import this employee file.');
-    } finally {
-      setIsImporting(false);
-    }
-  };
-
   const clearFieldError = (field: ShiftField) => {
     setFieldErrors((current) => {
       if (!current[field]) return current;
@@ -238,11 +202,12 @@ export default function ShiftManagementPage() {
 
   const filteredShifts = shifts
     .filter((shift) => {
-      if (statusFilter === 'ALL') return true;
-      return statusFilter === 'ACTIVE' ? shift.isActive : !shift.isActive;
+      const matchesStatus = statusFilter === 'ALL' || (statusFilter === 'ACTIVE') === Boolean(shift.isActive);
+      const matchesAssigned = !assignedOnly || (shift.employeeIds?.length ?? 0) > 0;
+      return matchesStatus && matchesAssigned;
     })
     .sort((a, b) => Number(Boolean(b.isActive)) - Number(Boolean(a.isActive)));
-  const { visibleItems: visibleShifts, hasMore, sentinelRef } = useLazySlice(filteredShifts, `${statusFilter}:${filteredShifts.length}`, 20);
+  const { visibleItems: visibleShifts, hasMore, sentinelRef } = useLazySlice(filteredShifts, `${statusFilter}:${assignedOnly}:${filteredShifts.length}`, 20);
 
   const totalTemplates = shifts.length;
   const activeTemplates = shifts.filter((shift) => shift.isActive).length;
@@ -250,25 +215,34 @@ export default function ShiftManagementPage() {
 
   const summaryCards = [
     {
+      key: 'total',
       label: 'Total Shift Templates',
       value: totalTemplates,
       icon: <Layers size={17} />,
       accent: 'var(--brand-primary)',
-      tint: 'var(--brand-primary-subtle, rgba(87, 40, 178, .08))',
+      active: statusFilter === 'ALL' && !assignedOnly,
+      onClick: () => { setStatusFilter('ALL'); setAssignedOnly(false); },
     },
     {
+      key: 'active',
       label: 'Active Templates',
       value: activeTemplates,
       icon: <CheckCircle2 size={17} />,
       accent: '#16A34A',
-      tint: '#ECFDF5',
+      active: statusFilter === 'ACTIVE' && !assignedOnly,
+      onClick: () => {
+        setAssignedOnly(false);
+        setStatusFilter((current) => (current === 'ACTIVE' ? 'ALL' : 'ACTIVE'));
+      },
     },
     {
+      key: 'assigned',
       label: 'Assigned Employees',
       value: assignedEmployees,
       icon: <Users size={17} />,
       accent: '#7C3AED',
-      tint: 'rgba(124, 58, 237, .09)',
+      active: assignedOnly,
+      onClick: () => setAssignedOnly((current) => !current),
     },
   ];
 
@@ -293,8 +267,6 @@ export default function ShiftManagementPage() {
               setFormError(null);
               setFieldErrors({});
               setEmployeeSearch('');
-              setImportResult(null);
-              setImportError(null);
               setShowCreateForm((shown) => !shown);
             }}
             disabled={!tenantId}
@@ -325,46 +297,17 @@ export default function ShiftManagementPage() {
 
       {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+      <div className="metric-grid">
         {summaryCards.map((card) => (
-          <div
-            key={card.label}
-            className="surface-card"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 14,
-              padding: '16px 18px',
-              border: '1px solid var(--border-subtle, #E2E8F0)',
-              borderRadius: 12,
-              transition: 'transform .15s ease, box-shadow .15s ease',
-            }}
-            onMouseEnter={(event) => { event.currentTarget.style.transform = 'translateY(-2px)'; event.currentTarget.style.boxShadow = '0 8px 20px rgba(15, 23, 42, .07)'; }}
-            onMouseLeave={(event) => { event.currentTarget.style.transform = 'none'; event.currentTarget.style.boxShadow = 'none'; }}
-          >
-            <span
-              style={{
-                display: 'grid',
-                width: 40,
-                height: 40,
-                flex: '0 0 40px',
-                placeItems: 'center',
-                borderRadius: 11,
-                color: card.accent,
-                background: card.tint,
-              }}
-            >
-              {card.icon}
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-                {card.value}
-              </div>
-              <div style={{ marginTop: 3, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                {card.label}
-              </div>
-            </div>
-          </div>
+          <MetricCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            icon={card.icon}
+            highlightColor={card.accent}
+            onClick={card.onClick}
+            active={card.active}
+          />
         ))}
       </div>
 
@@ -519,45 +462,6 @@ export default function ShiftManagementPage() {
                     </div>
                     <span className={styles.selectedCount}>{form.employeeIds.length} selected</span>
                   </div>
-                  {editingId && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-                      <button type="button" className={styles.cancelButton} onClick={downloadImportTemplate}>
-                        Download CSV template
-                      </button>
-                      <input
-                        ref={importFileRef}
-                        type="file"
-                        accept=".csv,.xlsx"
-                        hidden
-                        onChange={(event) => {
-                          const file = event.currentTarget.files?.[0];
-                          event.currentTarget.value = '';
-                          void importEmployees(file);
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className={styles.saveButton}
-                        onClick={() => importFileRef.current?.click()}
-                        disabled={isImporting || isSaving}
-                      >
-                        {isImporting ? 'Importing…' : 'Import employee file'}
-                      </button>
-                    </div>
-                  )}
-                  {importError && <div role="alert" className={styles.formError}>{importError}</div>}
-                  {importResult && (
-                    <div role="status" style={{ marginBottom: 14, fontSize: 13 }}>
-                      <p>
-                        Added {importResult.addedCount} employee{importResult.addedCount === 1 ? '' : 's'}; processed {importResult.processedCount} valid row{importResult.processedCount === 1 ? '' : 's'} of {importResult.totalRows}.
-                      </p>
-                      {[...importResult.duplicateRows, ...importResult.invalidRows].map((issue) => (
-                        <p key={`${issue.row}-${issue.errors.join('|')}`} style={{ color: '#B91C1C', margin: '4px 0' }}>
-                          Row {issue.row}: {issue.errors.join('; ')}
-                        </p>
-                      ))}
-                    </div>
-                  )}
                   <label className={styles.searchField}>
                     <Search size={16} aria-hidden="true" />
                     <span className={styles.visuallyHidden}>Search employees</span>
@@ -768,8 +672,6 @@ export default function ShiftManagementPage() {
                               setFormError(null);
                               setFieldErrors({});
                               setEmployeeSearch('');
-                              setImportResult(null);
-                              setImportError(null);
                               const nextForm = {
                                 name: shift.name,
                                 loginTime: shift.loginTime,

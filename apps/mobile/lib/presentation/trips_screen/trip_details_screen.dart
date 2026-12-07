@@ -192,7 +192,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     });
   }
 
-  Future<void> _openNavigation() async {
+  Future<void> _openNavigation({Map<String, dynamic>? dropoff}) async {
     final trip = _trip is Map ? _trip as Map<String, dynamic> : <String, dynamic>{};
     final req = (trip['requirement'] as Map<String, dynamic>?) ?? {};
     final status = trip['status']?.toString() ?? 'ASSIGNED';
@@ -203,11 +203,15 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     final dLat = (trip['dropLocation']?['latitude'] as num?)?.toDouble() ?? (req['dropLat'] as num?)?.toDouble() ?? 0.0;
     final dLng = (trip['dropLocation']?['longitude'] as num?)?.toDouble() ?? (req['dropLng'] as num?)?.toDouble() ?? 0.0;
 
-    final targetLat = isDropTarget ? dLat : pLat;
-    final targetLng = isDropTarget ? dLng : pLng;
-    final targetAddress = isDropTarget
+    final targetLat = dropoff != null
+        ? (dropoff['latitude'] as num?)?.toDouble() ?? 0.0
+        : isDropTarget ? dLat : pLat;
+    final targetLng = dropoff != null
+        ? (dropoff['longitude'] as num?)?.toDouble() ?? 0.0
+        : isDropTarget ? dLng : pLng;
+    final targetAddress = dropoff?['address'] ?? (isDropTarget
         ? (trip['dropLocation']?['address'] ?? req['dropAddress'] ?? 'Drop Location')
-        : (trip['pickupLocation']?['address'] ?? req['pickupAddress'] ?? 'Pickup Location');
+        : (trip['pickupLocation']?['address'] ?? req['pickupAddress'] ?? 'Pickup Location'));
 
     if (targetLat == 0.0 || targetLng == 0.0) {
       // No pinned coordinate for this leg: don't send the driver to an invented point.
@@ -373,6 +377,16 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     final isInProgress = status == 'IN_PROGRESS' || status == 'STARTED';
     final isCompleted = status == 'COMPLETED';
     final isDropUnlocked = isInProgress || isCompleted;
+    final customRouteStops = (trip['customRouteStops'] as List?)
+            ?.whereType<Map>()
+            .map((stop) => Map<String, dynamic>.from(stop))
+            .toList() ??
+        <Map<String, dynamic>>[];
+    final customPassengers = (trip['customPassengers'] as List?)
+            ?.whereType<Map>()
+            .map((passenger) => Map<String, dynamic>.from(passenger))
+            .toList() ??
+        <Map<String, dynamic>>[];
 
     final pickup = trip['pickupLocation']?['address'] ?? req['pickupLocation']?['address'] ?? '—';
     final drop = isDropUnlocked
@@ -719,6 +733,78 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                     ),
                                   ],
                                 ),
+                              if (isDropUnlocked && customRouteStops.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.md),
+                                Divider(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                                Text(
+                                  'Assigned drop-offs',
+                                  style: AppTypography.body(
+                                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                ...customRouteStops.asMap().entries.map((entry) {
+                                  final stop = entry.value;
+                                  final passengerIds = (stop['passengerIds'] as List?)
+                                          ?.map((id) => id.toString())
+                                          .toSet() ??
+                                      <String>{};
+                                  final passengerNames = customPassengers
+                                      .where((passenger) => passengerIds.contains(passenger['id']?.toString()))
+                                      .map((passenger) => passenger['fullName']?.toString())
+                                      .whereType<String>()
+                                      .join(', ');
+                                  final stopGuestCount = (stop['guestCount'] as num?)?.toInt() ?? 0;
+                                  final stopRiders = [
+                                    if (passengerNames.isNotEmpty) passengerNames,
+                                    if (stopGuestCount > 0) '$stopGuestCount guest passenger${stopGuestCount == 1 ? '' : 's'}',
+                                  ].join(' · ');
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        SizedBox(
+                                          width: 25,
+                                          child: Text(
+                                            '${entry.key + 1}.',
+                                            style: AppTypography.caption(
+                                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                            ),
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                stop['address']?.toString() ?? 'Drop-off',
+                                                style: AppTypography.caption(
+                                                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              if (stopRiders.isNotEmpty)
+                                                Text(
+                                                  stopRiders,
+                                                  style: AppTypography.caption(
+                                                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        TextButton.icon(
+                                          onPressed: () => _openNavigation(dropoff: stop),
+                                          icon: const Icon(Icons.navigation_rounded, size: 15),
+                                          label: const Text('Navigate'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
+                              ],
                             ],
                           ),
                         ),

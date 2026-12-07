@@ -10,8 +10,8 @@ import {
   Receipt,
 } from 'lucide-react';
 import { ApiError } from '../../lib/api/client';
-import { billingApi } from '../../lib/api/corporate';
-import { Invoice, InvoiceDispute } from '../../lib/api/types';
+import { billingApi, customBookingsApi } from '../../lib/api/corporate';
+import { CustomBookingBillingSummary, Invoice, InvoiceDispute } from '../../lib/api/types';
 import { MetricCard } from '../../components/common/MetricCard';
 import { FilterBar } from '../../components/common/FilterBar';
 import { LazyAreaTrendChart } from '../../components/charts/LazyCharts';
@@ -23,7 +23,8 @@ function formatPaiseToRupees(paise: string | number | null | undefined): string 
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(rupees);
 }
 
@@ -33,12 +34,18 @@ export default function BillingOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [disputes, setDisputes] = useState<InvoiceDispute[]>([]);
+  const [pendingCustomBookings, setPendingCustomBookings] = useState<CustomBookingBillingSummary>({
+    pendingBookings: 0,
+    pendingCabs: 0,
+    pendingAmountPaise: '0',
+  });
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadBilling = useCallback(async () => {
     if (!activeTenantId) {
       setInvoices([]);
       setDisputes([]);
+      setPendingCustomBookings({ pendingBookings: 0, pendingCabs: 0, pendingAmountPaise: '0' });
       setLoadError(null);
       setLoading(false);
       return;
@@ -46,8 +53,9 @@ export default function BillingOverviewPage() {
     try {
       setLoading(true);
       setLoadError(null);
-      const [invRes, dispRes] = await Promise.all([
+      const [invRes, pendingRes, dispRes] = await Promise.all([
         billingApi.invoices(activeTenantId, { limit: 100 }),
+        customBookingsApi.billingSummary(),
         billingApi.disputes(activeTenantId).catch((err) => {
           if (err instanceof ApiError && err.status === 403) return [] as InvoiceDispute[];
           throw err;
@@ -55,10 +63,12 @@ export default function BillingOverviewPage() {
       ]);
       setInvoices(invRes.items || []);
       setDisputes(dispRes || []);
+      setPendingCustomBookings(pendingRes);
     } catch (err) {
       console.error('Failed to load corporate billing overview:', err);
       setInvoices([]);
       setDisputes([]);
+      setPendingCustomBookings({ pendingBookings: 0, pendingCabs: 0, pendingAmountPaise: '0' });
       setLoadError(err instanceof Error ? err.message : 'Failed to load billing data.');
     } finally {
       setLoading(false);
@@ -124,7 +134,7 @@ export default function BillingOverviewPage() {
 
       {loadError && <div role="alert" className="surface-card" style={{ padding: 16, color: '#B91C1C' }}>{loadError}</div>}
 
-      {/* 5 KPI Metric Cards */}
+      {/* Billing metrics */}
       <div className="metric-grid">
         <MetricCard
           label="Total Billed"
@@ -156,6 +166,14 @@ export default function BillingOverviewPage() {
           value={String(invoices.length)}
           subtext="From saved invoices"
           icon={<Receipt size={18} />}
+          highlightColor="var(--color-chart-purple)"
+          loading={loading}
+        />
+        <MetricCard
+          label="Custom trips pending invoice"
+          value={formatPaiseToRupees(pendingCustomBookings.pendingAmountPaise)}
+          subtext={`${pendingCustomBookings.pendingBookings} trips · ${pendingCustomBookings.pendingCabs} cabs · pre-tax, pending next invoice`}
+          icon={<IndianRupee size={18} />}
           highlightColor="var(--color-chart-purple)"
           loading={loading}
         />

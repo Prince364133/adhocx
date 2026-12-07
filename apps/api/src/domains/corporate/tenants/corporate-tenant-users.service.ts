@@ -262,6 +262,63 @@ export class CorporateTenantUsersService {
     return updated;
   }
 
+  /** Permanently deletes a tenant corporate user row (employees/managers keep working; their managerUserId is SetNull). */
+  async deleteUser(tenantId: string, userId: string, actor: CorporateActor) {
+    const existing: any = await this.db.user.findFirst({
+      where: { id: userId, corporateTenantId: tenantId, role: { in: CORPORATE_USER_ROLES as any } },
+      select: PUBLIC_USER_SELECT,
+    });
+    if (!existing) throw new NotFoundException(`Corporate user ${userId} not found in tenant ${tenantId}`);
+    if (userId === actor.id) throw new ForbiddenException('You cannot delete your own corporate account');
+    this.assertActorMayGrant(actor, effectiveCorporateRole(existing) as CorporateRole, existing.corporateOfficeIds ?? []);
+    if (effectiveCorporateRole(existing) === CorporateRole.CORP_SUPER_ADMIN) {
+      const activeAdmins = await this.db.user.count({
+        where: {
+          corporateTenantId: tenantId,
+          corporateRole: CorporateRole.CORP_SUPER_ADMIN as any,
+          status: 'ACTIVE',
+        },
+      });
+      if (activeAdmins <= 1) {
+        throw new BadRequestException('The tenant must have at least one active Corporate Super Admin');
+      }
+    }
+
+    // Unassign the manager from employees and shift templates first (employees are kept,
+    // only their managerUserId is cleared), then delete the user row. Everything runs in one
+    // transaction so a failure never leaves employees pointing at a deleted manager.
+    await this.db.$transaction([
+      this.db.corporateEmployee.updateMany({
+        where: { managerUserId: userId },
+        data: { managerUserId: null },
+      }),
+      this.db.corporateShiftTemplate.updateMany({
+        where: { managerUserId: userId },
+        data: { managerUserId: null },
+      }),
+      this.db.user.delete({ where: { id: userId } }),
+    ]);
+    await this.audit.log({
+      action: 'CORPORATE_USER_DELETED',
+      userId: actor.id,
+      actorRole: actor.role,
+      entityId: userId,
+      entityType: 'USER',
+      metadata: {
+        tenantId,
+        deleted: {
+          fullName: existing.fullName,
+          email: existing.email,
+          phone: existing.phone,
+          corporateRole: existing.corporateRole,
+          officeIds: existing.corporateOfficeIds,
+        },
+      } as any,
+    });
+    this.logger.log(`Corporate user ${userId} deleted from tenant ${tenantId}`);
+    return { success: true, id: userId };
+  }
+
   private parseRole(value: unknown): CorporateRole {
     const role = typeof value === 'string' ? value.trim().toUpperCase() : value;
     if (!isCorporateRole(role)) {

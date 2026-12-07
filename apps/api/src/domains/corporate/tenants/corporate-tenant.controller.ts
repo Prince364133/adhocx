@@ -229,6 +229,19 @@ export class CorporateTenantController {
     return this.usersService.updateUser(tenantId, userId, body, req.user);
   }
 
+  @Delete(':id/users/:userId')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('users:invite')
+  @ApiOperation({ summary: 'Permanently delete a corporate portal user from the tenant' })
+  public async deleteUser(
+    @Param('id') tenantId: string,
+    @Param('userId') userId: string,
+    @Req() req: any,
+  ) {
+    return this.usersService.deleteUser(tenantId, userId, req.user);
+  }
+
   // ---------------------------------------------------------------------------
   // DEPARTMENTS & COST CENTERS
   // ---------------------------------------------------------------------------

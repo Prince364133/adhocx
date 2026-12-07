@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { SkeletonBone } from '@adhocx/ui/page-loading';
 import {
   Scale,
   Plus,
@@ -15,6 +14,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { LazyScrollSentinel } from '../../../components/common/LazyScrollSentinel';
+import { MetricCard } from '../../../components/common/MetricCard';
 import { TableSkeletonRows } from '../../../components/common/TableSkeletonRows';
 import { billingApi } from '../../../lib/api/corporate';
 import { Invoice, InvoiceDispute } from '../../../lib/api/types';
@@ -34,7 +34,7 @@ function formatPaiseToRupees(paise: string | number | null | undefined): string 
 export default function BillingDisputesPage() {
   const { tenantId: activeTenantId, can } = useSession();
   const canRaiseDispute = can('billing:write');
-  const [activeTab, setActiveTab] = useState<'all' | 'open' | 'resolved'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'open' | 'resolved' | 'accepted'>('all');
   const [loading, setLoading] = useState(true);
   const [disputes, setDisputes] = useState<InvoiceDispute[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -72,10 +72,12 @@ export default function BillingDisputesPage() {
 
   const openDisputes = disputes.filter((d) => d.status === 'OPEN');
   const resolvedDisputes = disputes.filter((d) => d.status === 'ACCEPTED' || d.status === 'REJECTED');
+  const acceptedDisputes = disputes.filter((d) => d.status === 'ACCEPTED');
 
   const filteredDisputes = disputes.filter((item) => {
     if (activeTab === 'open' && item.status !== 'OPEN') return false;
     if (activeTab === 'resolved' && item.status !== 'ACCEPTED' && item.status !== 'REJECTED') return false;
+    if (activeTab === 'accepted' && item.status !== 'ACCEPTED') return false;
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -173,64 +175,50 @@ export default function BillingDisputesPage() {
         )}
       </div>
 
-      {/* Summary KPI Cards */}
+      {/* Summary KPI Cards — clickable filters */}
       <div
-        className="surface-card"
         style={{
-          padding: '16px 20px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: '14px',
-          backgroundColor: 'var(--bg-surface)',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gap: 'var(--space-4, 16px)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: 'var(--color-warning-bg)', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <AlertTriangle size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#D97706' }}>
-              {loading ? <SkeletonBone style={{ width: 48, height: 22, borderRadius: 6 }} /> : openDisputes.length}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Open Disputes</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <CheckCircle2 size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-success)' }}>
-              {loading ? <SkeletonBone style={{ width: 48, height: 22, borderRadius: 6 }} /> : resolvedDisputes.length}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Resolved</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: 'var(--color-blue-bg)', color: 'var(--brand-action)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <IndianRupee size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {loading ? <SkeletonBone style={{ width: 72, height: 22, borderRadius: 6 }} /> : formatPaiseToRupees(totalDisputedPaise)}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Disputed Claimed</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <CheckCircle2 size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--color-success)' }}>
-              {loading ? <SkeletonBone style={{ width: 72, height: 22, borderRadius: 6 }} /> : formatPaiseToRupees(totalApprovedPaise)}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Approved Credit</div>
-          </div>
-        </div>
+        <MetricCard
+          label="Open Disputes"
+          value={openDisputes.length}
+          loading={loading}
+          icon={<AlertTriangle size={18} />}
+          highlightColor="#D97706"
+          onClick={() => setActiveTab((tab) => (tab === 'open' ? 'all' : 'open'))}
+          active={activeTab === 'open'}
+        />
+        <MetricCard
+          label="Resolved"
+          value={resolvedDisputes.length}
+          loading={loading}
+          icon={<CheckCircle2 size={18} />}
+          highlightColor="var(--color-success)"
+          onClick={() => setActiveTab((tab) => (tab === 'resolved' ? 'all' : 'resolved'))}
+          active={activeTab === 'resolved'}
+        />
+        <MetricCard
+          label="Disputed Claimed"
+          value={formatPaiseToRupees(totalDisputedPaise)}
+          loading={loading}
+          icon={<IndianRupee size={18} />}
+          highlightColor="var(--brand-action)"
+          onClick={() => setActiveTab('all')}
+          active={activeTab === 'all'}
+        />
+        <MetricCard
+          label="Approved Credit"
+          value={formatPaiseToRupees(totalApprovedPaise)}
+          loading={loading}
+          icon={<CheckCircle2 size={18} />}
+          highlightColor="var(--color-success)"
+          onClick={() => setActiveTab((tab) => (tab === 'accepted' ? 'all' : 'accepted'))}
+          active={activeTab === 'accepted'}
+        />
       </div>
 
       {/* Main Table Card */}
@@ -282,6 +270,21 @@ export default function BillingDisputesPage() {
               }}
             >
               Resolved ({resolvedDisputes.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('accepted')}
+              style={{
+                padding: '6px 14px',
+                borderRadius: 6,
+                fontSize: '12px',
+                fontWeight: 700,
+                border: 'none',
+                backgroundColor: activeTab === 'accepted' ? 'var(--color-success)' : 'var(--color-success-bg)',
+                color: activeTab === 'accepted' ? '#FFFFFF' : 'var(--color-success)',
+                cursor: 'pointer',
+              }}
+            >
+              Accepted ({acceptedDisputes.length})
             </button>
           </div>
 

@@ -34,6 +34,8 @@ export default function FleetDriverAllocationPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [vehicleOnly, setVehicleOnly] = useState(false);
+  const [driverOnly, setDriverOnly] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!tenantId) {
@@ -72,13 +74,54 @@ export default function FleetDriverAllocationPage() {
       route.routeNumber,
     ].some((value) => value?.toLowerCase().includes(query));
     const matchesStatus = statusFilter === 'All' || route.status === statusFilter;
-    return matchesSearch && matchesStatus;
-  }), [routes, search, statusFilter]);
+    const matchesVehicle = !vehicleOnly || Boolean(route.vehicleId);
+    const matchesDriver = !driverOnly || Boolean(route.driverId);
+    return matchesSearch && matchesStatus && matchesVehicle && matchesDriver;
+  }), [routes, search, statusFilter, vehicleOnly, driverOnly]);
   const { visibleItems: visibleRoutes, hasMore, sentinelRef } = useLazySlice(
     filteredRoutes,
-    `${search}|${statusFilter}`,
+    `${search}|${statusFilter}|${vehicleOnly}|${driverOnly}`,
     20,
   );
+
+  const summaryCards = [
+    {
+      key: 'all',
+      label: 'Routes loaded',
+      value: routes.length,
+      icon: <Route size={20} />,
+      category: 'primary' as const,
+      active: statusFilter === 'All' && !vehicleOnly && !driverOnly,
+      onClick: () => { setStatusFilter('All'); setVehicleOnly(false); setDriverOnly(false); },
+    },
+    {
+      key: 'vehicle',
+      label: 'Vehicles assigned to routes',
+      value: vehicleCount,
+      icon: <Car size={20} />,
+      category: 'info' as const,
+      active: vehicleOnly,
+      onClick: () => setVehicleOnly((current) => !current),
+    },
+    {
+      key: 'driver',
+      label: 'Routes with driver assigned',
+      value: driverAssignedCount,
+      icon: <UserCheck size={20} />,
+      category: 'success' as const,
+      active: driverOnly,
+      onClick: () => setDriverOnly((current) => !current),
+    },
+    {
+      key: 'inProgress',
+      label: 'Routes in progress',
+      value: inProgressCount,
+      icon: <Route size={20} />,
+      category: 'warning' as const,
+      active: statusFilter === 'IN_TRANSIT',
+      onClick: () => setStatusFilter((current) => (current === 'IN_TRANSIT' ? 'All' : 'IN_TRANSIT')),
+    },
+  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -98,11 +141,19 @@ export default function FleetDriverAllocationPage() {
 
       {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
-        <MetricCard label="Routes loaded" value={routes.length.toLocaleString()} loading={loading} icon={<Route size={20} />} category="primary" />
-        <MetricCard label="Vehicles assigned to routes" value={vehicleCount.toLocaleString()} loading={loading} icon={<Car size={20} />} category="info" />
-        <MetricCard label="Routes with driver assigned" value={driverAssignedCount.toLocaleString()} loading={loading} icon={<UserCheck size={20} />} category="success" />
-        <MetricCard label="Routes in progress" value={inProgressCount.toLocaleString()} loading={loading} icon={<Route size={20} />} category="warning" />
+      <div className="metric-grid">
+        {summaryCards.map((card) => (
+          <MetricCard
+            key={card.key}
+            label={card.label}
+            value={card.value.toLocaleString()}
+            loading={loading}
+            icon={card.icon}
+            category={card.category}
+            onClick={card.onClick}
+            active={card.active}
+          />
+        ))}
       </div>
 
       <div className="surface-card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>

@@ -153,19 +153,19 @@ export default function LiveOperationsMapPage() {
       <div
         className="surface-card"
         style={{
-          padding: '14px 20px',
+          padding: '10px 16px',
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: '14px',
+          gap: '12px',
           backgroundColor: 'var(--bg-surface)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Car size={16} />
           </div>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
               {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : activeTripsCount}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Trips</div>
@@ -173,11 +173,11 @@ export default function LiveOperationsMapPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: 'var(--color-blue-bg)', color: 'var(--brand-action)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-blue-bg)', color: 'var(--brand-action)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Users size={16} />
           </div>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
               {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : employeesServed}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Employees</div>
@@ -185,11 +185,11 @@ export default function LiveOperationsMapPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: 'var(--brand-blue-100)', color: 'var(--color-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--brand-blue-100)', color: 'var(--color-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Car size={16} />
           </div>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
               {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : vehiclesCount}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Vehicles on active trips</div>
@@ -197,11 +197,11 @@ export default function LiveOperationsMapPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: 'var(--color-warning-bg)', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-warning-bg)', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Navigation size={16} />
           </div>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
               {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : routes.length}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Routes</div>
@@ -209,11 +209,11 @@ export default function LiveOperationsMapPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: 'var(--color-danger-bg)', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-danger-bg)', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Clock size={16} />
           </div>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: '#DC2626' }}>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: '#DC2626' }}>
               {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : delayedCount}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Delayed</div>
@@ -221,11 +221,11 @@ export default function LiveOperationsMapPage() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <CheckCircle2 size={16} />
           </div>
           <div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
               {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : completedToday}
             </div>
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Completed Today</div>

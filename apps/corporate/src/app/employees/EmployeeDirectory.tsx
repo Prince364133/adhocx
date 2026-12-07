@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, ChevronDown, Download, FilterX, Loader2, Mail, Phone, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
+import { Check, ChevronDown, Download, FilterX, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import styles from './EmployeeDirectory.module.css';
 import { employeeApi, usersApi } from '../../lib/api/corporate';
@@ -12,6 +12,7 @@ import { useSession } from '../../lib/auth/SessionContext';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
 import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
 import { TableSkeletonRows } from '../../components/common/TableSkeletonRows';
+import { MetricCard } from '../../components/common/MetricCard';
 
 const BATCH_SIZE = 20;
 
@@ -598,6 +599,7 @@ export default function EmployeeDirectory({
   const { tenantId, status: sessionStatus, offices, can } = useSession();
   const searchParams = useSearchParams();
   const initialSearchParam = searchParams.get('search') ?? '';
+  const deepLinkEmployeeId = searchParams.get('employee');
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [employeeStats, setEmployeeStats] = useState({ total: 0, active: 0, inactive: 0 });
@@ -631,6 +633,7 @@ export default function EmployeeDirectory({
   const [showImportModal, setShowImportModal] = useState(false);
   const requestSequence = useRef(0);
   const pageRef = useRef(1);
+  const employeeDeepLinkHandledRef = useRef<string | null>(null);
   const canWrite = can('employees:write');
   const canAssignManager = !managerAccess && can('users:invite');
 
@@ -640,6 +643,31 @@ export default function EmployeeDirectory({
       setSearch(paramSearch);
     }
   }, [searchParams]);
+
+  // Notification deep link: ?employee=<id> opens the employee profile drawer.
+  useEffect(() => {
+    if (!deepLinkEmployeeId || managerAccess || sessionStatus === 'loading' || !tenantId) return;
+    if (employeeDeepLinkHandledRef.current === deepLinkEmployeeId) return;
+    if (loading) return;
+    employeeDeepLinkHandledRef.current = deepLinkEmployeeId;
+
+    const openEmployee = (employee: EmployeeRecord) => {
+      setSelectedEmployee(employee);
+      setDrawerMode('view');
+    };
+
+    const found = employees.find((item) => item.id === deepLinkEmployeeId);
+    if (found) {
+      openEmployee(found);
+      return;
+    }
+    void employeeApi
+      .get(tenantId, deepLinkEmployeeId)
+      .then((employee) => openEmployee(mapEmployee(employee)))
+      .catch(() => {
+        setLoadError(`Linked employee ${deepLinkEmployeeId} could not be loaded.`);
+      });
+  }, [deepLinkEmployeeId, employees, loading, managerAccess, sessionStatus, tenantId]);
 
   useEffect(() => {
     if (!tenantId || !canAssignManager) {
@@ -929,6 +957,10 @@ export default function EmployeeDirectory({
 
   const filtersActive = Boolean(search || officeId || employmentStatus);
 
+  const selectStatusFilter = (value: 'true' | 'false') => {
+    setEmploymentStatus((current) => (current === value ? '' : value));
+  };
+
   const clearFilters = () => {
     setSearch('');
     setOfficeId('');
@@ -1176,9 +1208,9 @@ export default function EmployeeDirectory({
 
       {!managerAccess && (
         <section className={styles.metrics} aria-label="Employee summary">
-          <article className={styles.metric}><span className={styles.metricIcon}><Users size={17} /></span><div><span className={styles.metricLabel}>Total employees</span><strong>{employeeStats.total}</strong></div></article>
-          <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGreen}`}><Check size={17} /></span><div><span className={styles.metricLabel}>Active employees</span><strong>{employeeStats.active}</strong></div></article>
-          <article className={styles.metric}><span className={`${styles.metricIcon} ${styles.metricGray}`}><Users size={17} /></span><div><span className={styles.metricLabel}>Inactive employees</span><strong>{employeeStats.inactive}</strong></div></article>
+          <MetricCard label="Total employees" value={employeeStats.total} icon={<Users size={18} />} highlightColor="var(--brand-primary)" onClick={() => setEmploymentStatus('')} active={!employmentStatus} />
+          <MetricCard label="Active employees" value={employeeStats.active} icon={<Check size={18} />} highlightColor="var(--color-success)" onClick={() => selectStatusFilter('true')} active={employmentStatus === 'true'} />
+          <MetricCard label="Inactive employees" value={employeeStats.inactive} icon={<Users size={18} />} category="info" onClick={() => selectStatusFilter('false')} active={employmentStatus === 'false'} />
         </section>
       )}
 
@@ -1295,6 +1327,7 @@ export default function EmployeeDirectory({
                   <td className={styles.addressCell}>{employee.homeAddress || '-'}</td>
                   <td className={styles.cellCenter}>{manager?.fullName || manager?.email || '-'}</td>
                   {!managerAccess && <td><div className={styles.rowActions}>
+                    <button type="button" className={styles.actionButton} aria-label={`Edit ${employee.fullName}`} title="Edit employee" onClick={(e) => { e.stopPropagation(); openEditor(employee); }}><Pencil size={15} /></button>
                     <button type="button" className={styles.actionButton} aria-label={`Delete ${employee.fullName}`} title="Delete employee" onClick={(e) => { e.stopPropagation(); setDeleteTarget(employee); }}><Trash2 size={15} /></button>
                   </div></td>}
                 </tr>

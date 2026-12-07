@@ -329,6 +329,13 @@ export class VendorTripQuoteRequestDto {
   dropLocation?: GeoPointDto;
 
   @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => GeoPointDto)
+  waypoints?: GeoPointDto[];
+
+  @IsOptional()
   @IsString()
   vehicleCategory?: string = 'ALL';
 

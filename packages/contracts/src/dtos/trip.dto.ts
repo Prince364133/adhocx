@@ -70,6 +70,14 @@ export class TripResponseDto {
   vehicleType!: string;
   pickupLocation!: GeoLocationDto;
   dropLocation!: GeoLocationDto;
+  customPassengers?: Array<{ id: string; fullName: string; employeeCode: string }>;
+  customGuestCount?: number;
+  customRouteStops?: Array<{
+    address: string;
+    latitude: number;
+    longitude: number;
+    passengerIds: string[];
+  }>;
   reportingTime!: string;
   startedAt?: string;
   completedAt?: string;

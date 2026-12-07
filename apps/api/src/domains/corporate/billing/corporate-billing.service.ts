@@ -108,10 +108,11 @@ export class CorporateBillingService {
     const cancelCutoffHours = await this.loadCancelCutoffHours(dto.tenantId);
 
     const lineItemData: Array<{
-      routeId: string;
+      routeId: string | null;
+      requirementId: string | null;
       billableDistanceMeters: number;
       amountPaise: bigint;
-      lineType: 'TRIP' | 'CANCELLATION';
+      lineType: 'TRIP' | 'CANCELLATION' | 'CUSTOM_BOOKING';
       rateCardId: string | null;
       rateCardVersion: number | null;
       noShowCount: number;
@@ -136,6 +137,7 @@ export class CorporateBillingService {
         subtotalPaise += fee;
         lineItemData.push({
           routeId: route.id,
+          requirementId: null,
           billableDistanceMeters: 0,
           amountPaise: fee,
           lineType: 'CANCELLATION',
@@ -159,6 +161,7 @@ export class CorporateBillingService {
       subtotalPaise += fare.totalAmountPaise;
       lineItemData.push({
         routeId: route.id,
+        requirementId: null,
         billableDistanceMeters: route.estDistanceMeters,
         amountPaise: fare.totalAmountPaise,
         lineType: 'TRIP',
@@ -169,9 +172,40 @@ export class CorporateBillingService {
       });
     }
 
+    const candidateBookings = await this.db.requirement.findMany({
+      where: {
+        corporateTenantId: dto.tenantId,
+        status: 'COMPLETED',
+        reportingTime: { gte: startDate, lte: endDate },
+        invoiceLines: { none: {} },
+      },
+      select: {
+        id: true,
+        quantity: true,
+        totalAmount: true,
+        reportingTime: true,
+        pricingSnapshot: { select: { distanceM: true } },
+      },
+    });
+    for (const booking of candidateBookings) {
+      const amountPaise = BigInt(Math.round(Number(booking.totalAmount) * 100));
+      subtotalPaise += amountPaise;
+      lineItemData.push({
+        routeId: null,
+        requirementId: booking.id,
+        billableDistanceMeters: booking.pricingSnapshot?.distanceM ?? 0,
+        amountPaise,
+        lineType: 'CUSTOM_BOOKING',
+        rateCardId: null,
+        rateCardVersion: null,
+        noShowCount: 0,
+        noShowPaise: 0n,
+      });
+    }
+
     if (lineItemData.length === 0) {
       throw new BadRequestException(
-        `No unbilled completed routes found for tenant ${tenant.name} between ${dto.billingPeriodStart} and ${dto.billingPeriodEnd}`,
+        `No unbilled completed trips found for tenant ${tenant.name} between ${dto.billingPeriodStart} and ${dto.billingPeriodEnd}`,
       );
     }
 
@@ -184,7 +218,8 @@ export class CorporateBillingService {
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const invoiceNumber = `INV-${tenant.code}-${periodMonthStr}-${randomSuffix}`;
 
-    const billedRouteIds = lineItemData.map((l) => l.routeId);
+    const billedRouteIds = lineItemData.flatMap((line) => line.routeId ? [line.routeId] : []);
+    const billedRequirementIds = lineItemData.flatMap((line) => line.requirementId ? [line.requirementId] : []);
     const invoice = await this.db.$transaction(async (tx) => {
       // Re-check inside transaction to prevent concurrent double-billing race conditions
       if (billedRouteIds.length > 0 && typeof (tx as any).corporateInvoiceLine?.findMany === 'function') {
@@ -195,6 +230,17 @@ export class CorporateBillingService {
         if (concurrentLines && concurrentLines.length > 0) {
           throw new ConflictException(
             `One or more routes (${concurrentLines.length}) were already billed by a concurrent invoice generation request`,
+          );
+        }
+      }
+      if (billedRequirementIds.length > 0 && typeof (tx as any).corporateInvoiceLine?.findMany === 'function') {
+        const concurrentLines = await tx.corporateInvoiceLine.findMany({
+          where: { requirementId: { in: billedRequirementIds } },
+          select: { requirementId: true },
+        });
+        if (concurrentLines && concurrentLines.length > 0) {
+          throw new ConflictException(
+            `One or more custom bookings (${concurrentLines.length}) were already billed by a concurrent invoice generation request`,
           );
         }
       }
@@ -215,6 +261,7 @@ export class CorporateBillingService {
       const linePayloads = lineItemData.map((line) => ({
         invoiceId: createdInvoice.id,
         routeId: line.routeId,
+        requirementId: line.requirementId,
         billableDistanceMeters: line.billableDistanceMeters,
         amountPaise: line.amountPaise,
         lineType: line.lineType,
@@ -333,6 +380,13 @@ export class CorporateBillingService {
                 assignedPassengerCount: true,
               },
             },
+            requirement: {
+              select: {
+                id: true,
+                quantity: true,
+                reportingTime: true,
+              },
+            },
           },
         },
       },
@@ -379,6 +433,13 @@ export class CorporateBillingService {
                 direction: true,
                 estDistanceMeters: true,
                 assignedPassengerCount: true,
+              },
+            },
+            requirement: {
+              select: {
+                id: true,
+                quantity: true,
+                reportingTime: true,
               },
             },
           },
@@ -435,7 +496,7 @@ export class CorporateBillingService {
       
       doc.fillColor('#1E293B').fontSize(9)
         .text('#', 45, tableTop + 5, { width: 25 })
-        .text('Route ID / Shift', 75, tableTop + 5, { width: 200 })
+        .text('Route / Booking ID', 75, tableTop + 5, { width: 200 })
         .text('Shift Date & Time', 280, tableTop + 5, { width: 110 })
         .text('Distance', 395, tableTop + 5, { width: 60, align: 'right' })
         .text('Amount (INR)', 465, tableTop + 5, { width: 85, align: 'right' });
@@ -452,11 +513,14 @@ export class CorporateBillingService {
         const amountINR = (Number(line.amountPaise) / 100).toFixed(2);
         const shiftStr = line.route
           ? `${line.route.shiftDate.toISOString().slice(0, 10)} ${line.route.shiftTime} (${line.route.direction})`
-          : 'Corporate Shift';
+          : line.requirement
+            ? `${line.requirement.reportingTime.toISOString().slice(0, 10)} (${line.requirement.quantity} cab${line.requirement.quantity === 1 ? '' : 's'})`
+            : 'Corporate Shift';
+        const referenceId = line.routeId?.slice(0, 24) ?? line.requirementId?.slice(0, 24) ?? 'Custom booking';
 
         doc.fillColor('#334155').fontSize(8)
           .text(`${index + 1}`, 45, currentY, { width: 25 })
-          .text(line.routeId.slice(0, 24), 75, currentY, { width: 200 })
+          .text(referenceId, 75, currentY, { width: 200 })
           .text(shiftStr, 280, currentY, { width: 110 })
           .text(`${distanceKm} km`, 395, currentY, { width: 60, align: 'right' })
           .text(`Rs. ${amountINR}`, 465, currentY, { width: 85, align: 'right' });

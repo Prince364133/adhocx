@@ -101,6 +101,12 @@ import { CorporateAddressRequestService } from './address-requests/corporate-add
 import { CorporateEmergencyContactService } from './emergency-contacts/corporate-emergency-contact.service';
 import { CorporateNoShowService } from './no-shows/corporate-no-show.service';
 
+// Custom cab bookings — reuses the vendor requirement/quote/dispatch pipeline
+import { RequirementsModule } from '../../modules/requirements/requirements.module';
+import { PricingModule } from '../../modules/pricing/pricing.module';
+import { CorporateCustomBookingsService } from './bookings/corporate-custom-bookings.service';
+import { CorporateCustomBookingsController } from './bookings/corporate-custom-bookings.controller';
+
 /**
  * Corporate ETS Domain (Bounded Context: Corporate Managed Commute Transportation)
  * Encapsulates Excel roster ingestion, shift templates, capacitated route planning on road travel times (sweep + local search heuristic),
@@ -116,6 +122,8 @@ import { CorporateNoShowService } from './no-shows/corporate-no-show.service';
     AdminModule,
     LocationsModule,
     CorporateTrackingModule,
+    RequirementsModule,
+    PricingModule,
   ],
   providers: [
     DriverEligibilityService,
@@ -168,6 +176,7 @@ import { CorporateNoShowService } from './no-shows/corporate-no-show.service';
     CorporateAddressRequestService,
     CorporateEmergencyContactService,
     CorporateNoShowService,
+    CorporateCustomBookingsService,
   ],
   controllers: [
     CorporateTenantController,
@@ -189,6 +198,7 @@ import { CorporateNoShowService } from './no-shows/corporate-no-show.service';
     CorporateRiderController, // WS-C
     CorporateNoShowReactivationController,
     CorporateSchedulingController, // WS-F
+    CorporateCustomBookingsController,
   ],
   exports: [
     DriverEligibilityService,

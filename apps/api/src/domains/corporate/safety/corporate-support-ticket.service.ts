@@ -807,7 +807,7 @@ export class CorporateSupportTicketService {
               title,
               body,
               type: NotificationType.SYSTEM,
-              data: { ...data, actionUrl: '/employee-support' },
+              data: { ...data, actionUrl: this.supportNotificationUrl(data) },
               saveInApp: true,
             }),
           ).catch((err) => {
@@ -818,6 +818,20 @@ export class CorporateSupportTicketService {
       .catch((error) => {
         this.logger.warn(`Failed to load tenant users for support notification: ${error instanceof Error ? error.message : String(error)}`);
       });
+  }
+
+  /**
+   * Deep link into the corporate portal's Employee Support drawer for a ticket
+   * notification, including the exact conversation message or activity entry
+   * when the payload carries one. Falls back to the module root.
+   */
+  private supportNotificationUrl(data: Record<string, any>): string {
+    const ticketId = typeof data?.ticketId === 'string' ? data.ticketId : '';
+    if (!ticketId) return '/employee-support';
+    const params = new URLSearchParams({ ticket: ticketId });
+    if (typeof data?.messageId === 'string' && data.messageId) params.set('message', data.messageId);
+    if (typeof data?.activityId === 'string' && data.activityId) params.set('activity', data.activityId);
+    return `/employee-support?${params.toString()}`;
   }
 
   async addComment(
@@ -845,7 +859,7 @@ export class CorporateSupportTicketService {
       },
     });
     if (!ticket) throw new NotFoundException(`Support ticket ${id} not found`);
-    await this.db.$transaction([
+    const [, ticketActivity] = await this.db.$transaction([
       this.db.corporateSupportTicketComment.create({
         data: {
           ticketId: id,
@@ -894,7 +908,12 @@ export class CorporateSupportTicketService {
         ticket.tenantId,
         `New reply on ticket ${ticket.ticketNumber}`,
         preview,
-        { ticketId: id, ticketNumber: ticket.ticketNumber, kind: 'ticket_reply' },
+        {
+          ticketId: id,
+          ticketNumber: ticket.ticketNumber,
+          kind: 'ticket_reply',
+          activityId: ticketActivity?.id,
+        },
         actor.role,
       );
     }
@@ -1304,16 +1323,23 @@ export class CorporateSupportTicketService {
         this.logger.debug(`No ticket notification target for ${ticket.ticketNumber} (actor ${actor.role})`);
         return;
       }
+      const notificationData: Record<string, any> = {
+        ticketId: ticket.id,
+        ticketNumber: ticket.ticketNumber,
+        tenantId: ticket.tenantId,
+        ...(opts.data ?? {}),
+      };
+      // Employee actors notify their manager — a corporate portal user who
+      // needs a portal deep link. Employee recipients use the mobile app and
+      // must not receive portal paths.
+      if (actor.role === UserRole.EMPLOYEE) {
+        notificationData.actionUrl = this.supportNotificationUrl(notificationData);
+      }
       await this.notifications.sendPushToUser(targetUserId, {
         title: opts.title,
         body: opts.body,
         type: NotificationType.SUPPORT,
-        data: {
-          ticketId: ticket.id,
-          ticketNumber: ticket.ticketNumber,
-          tenantId: ticket.tenantId,
-          ...(opts.data ?? {}),
-        },
+        data: notificationData,
         idempotencyKey: opts.idempotencyKey,
       });
     } catch (err: any) {
@@ -1565,7 +1591,7 @@ export class CorporateSupportTicketService {
         ticket.tenantId,
         `New reply on ticket ${ticket.ticketNumber}`,
         `${senderName || 'Someone'}: ${preview}`,
-        { ticketId: ticket.id, ticketNumber: ticket.ticketNumber, kind: 'ticket_reply' },
+        { ticketId: ticket.id, ticketNumber: ticket.ticketNumber, kind: 'ticket_reply', messageId: created.id },
         actor.role,
       );
     }

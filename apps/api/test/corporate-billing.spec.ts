@@ -32,6 +32,9 @@ describe('CorporateBillingService - Invoicing, GST & 1% Driver TDS', () => {
       corporateRoute: {
         findMany: jest.fn(),
       },
+      requirement: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       // Tenant rate card equivalent to the legacy flat matrix (₹400 + ₹25 per km from km 0).
       corporateRateCard: {
         findMany: jest.fn().mockResolvedValue([
@@ -166,6 +169,57 @@ describe('CorporateBillingService - Invoicing, GST & 1% Driver TDS', () => {
           billingPeriodEnd: '2026-11-15',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('includes completed, unbilled custom bookings in the postpaid invoice once', async () => {
+      mockDb.corporateTenant.findUnique.mockResolvedValue({
+        id: 'tenant-acme',
+        code: 'ACME',
+        name: 'Acme Technologies',
+      });
+      mockDb.corporateRoute.findMany.mockResolvedValue([]);
+      mockDb.requirement.findMany.mockResolvedValue([{
+        id: 'custom-booking-1',
+        quantity: 2,
+        totalAmount: 1234.5,
+        reportingTime: new Date('2026-11-10T08:00:00Z'),
+        pricingSnapshot: { distanceM: 32000 },
+      }]);
+      mockDb.corporateInvoiceLine.findMany.mockResolvedValue([]);
+
+      const invoice = {
+        id: 'inv-custom',
+        subtotalPaise: 123450n,
+        gstPaise: 6172n,
+        totalAmountPaise: 129622n,
+        lines: [],
+      };
+      mockDb.corporateInvoice.create.mockResolvedValue(invoice);
+      mockDb.corporateInvoice.findUnique.mockResolvedValue(invoice);
+
+      await service.generateInvoiceBatch({
+        tenantId: 'tenant-acme',
+        billingPeriodStart: '2026-11-01',
+        billingPeriodEnd: '2026-11-15',
+        gstRatePct: 5,
+      });
+
+      expect(mockDb.corporateInvoice.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          subtotalPaise: 123450n,
+          gstPaise: 6172n,
+          totalAmountPaise: 129622n,
+        }),
+      });
+      expect(mockDb.corporateInvoiceLine.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          routeId: null,
+          requirementId: 'custom-booking-1',
+          lineType: 'CUSTOM_BOOKING',
+          billableDistanceMeters: 32000,
+          amountPaise: 123450n,
+        }),
+      });
     });
 
     it('should throw NotFoundException if tenant does not exist', async () => {

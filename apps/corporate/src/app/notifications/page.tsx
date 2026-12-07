@@ -21,6 +21,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { ContentLoadingSkeleton, SkeletonBone } from '@adhocx/ui/page-loading';
 import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
+import { MetricCard } from '../../components/common/MetricCard';
 import { notificationsApi } from '../../lib/api/corporate';
 import { resolveNotificationDestination } from '../../lib/notificationLinks';
 import type { InAppNotificationItem } from '../../lib/api/types';
@@ -356,20 +357,17 @@ export default function NotificationsPage() {
         </div>
       </header>
 
-      <section className={styles.summaryCard} aria-label="Notification summary">
-        <span className={styles.summaryIcon}><Bell size={19} /></span>
-        <span className={styles.summaryText}>
-          <strong>{isLoading ? <SkeletonBone style={{ width: 28, height: 20, borderRadius: 6 }} /> : unreadCount}</strong>
-          <span>Unread notifications</span>
-        </span>
-        <span className={styles.summaryDivider} />
-        <span className={styles.totalCount}>
-          {isLoading ? (
-            <SkeletonBone style={{ width: 120, height: 14, borderRadius: 6 }} />
-          ) : (
-            `${total} total notifications`
-          )}
-        </span>
+      <section aria-label="Notification summary">
+        <MetricCard
+          label="Unread notifications"
+          value={unreadCount}
+          subtext={isLoading ? undefined : `${total} total notifications`}
+          loading={isLoading}
+          icon={<Bell size={19} />}
+          highlightColor="var(--brand-primary)"
+          onClick={() => setActiveTab((current) => (current === 'Unread' ? 'All' : 'Unread'))}
+          active={activeTab === 'Unread'}
+        />
       </section>
 
       <section className={styles.listPanel} aria-label="Notifications list">

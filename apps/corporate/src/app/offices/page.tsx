@@ -30,6 +30,8 @@ export default function OfficesDirectoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [geofenceOnly, setGeofenceOnly] = useState(false);
+  const [withEmployeesOnly, setWithEmployeesOnly] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -96,18 +98,64 @@ export default function OfficesDirectoryPage() {
       (off.code || '').toLowerCase().includes(s) ||
       (off.addressText || off.address || '').toLowerCase().includes(s);
     const matchesStatus = statusFilter === 'All' || (off.isActive === true ? 'Active' : off.isActive === false ? 'Inactive' : 'Unknown') === statusFilter;
-    return matchesSearch && matchesStatus;
+    const matchesGeofence = !geofenceOnly || off.geofenceRadiusMeters !== undefined;
+    const matchesHeadcount = !withEmployeesOnly || (off._count?.employees ?? off.employeeCount ?? 0) > 0;
+    return matchesSearch && matchesStatus && matchesGeofence && matchesHeadcount;
   });
 
   const headcountOf = (office: Office) => office._count?.employees ?? office.employeeCount;
   const totalHeadcount = offices.reduce((sum, office) => sum + (headcountOf(office) ?? 0), 0);
   const geofencedOfficeCount = offices.filter((office) => office.geofenceRadiusMeters !== undefined).length;
   const activeOfficesCount = offices.filter((office) => office.isActive === true).length;
+  const staffedOfficeCount = offices.filter((office) => (headcountOf(office) ?? 0) > 0).length;
   const { visibleItems: visibleOffices, hasMore, sentinelRef } = useLazySlice(
     filteredOffices,
-    `${search}|${statusFilter}`,
+    `${search}|${statusFilter}|${geofenceOnly}|${withEmployeesOnly}`,
     12,
   );
+
+  const summaryCards = [
+    {
+      key: 'all',
+      label: 'Registered Campuses',
+      value: `${offices.length} Sites`,
+      subtext: `${activeOfficesCount} Operational`,
+      icon: <Building2 size={20} />,
+      category: 'primary' as const,
+      active: statusFilter === 'All' && !geofenceOnly && !withEmployeesOnly,
+      onClick: () => { setStatusFilter('All'); setGeofenceOnly(false); setWithEmployeesOnly(false); },
+    },
+    {
+      key: 'headcount',
+      label: 'Headcount Linked',
+      value: totalHeadcount.toLocaleString(),
+      subtext: `${staffedOfficeCount} offices with staff`,
+      icon: <Users size={20} />,
+      category: 'primary' as const,
+      active: withEmployeesOnly,
+      onClick: () => setWithEmployeesOnly((current) => !current),
+    },
+    {
+      key: 'geofence',
+      label: 'Offices with geofence radius',
+      value: geofencedOfficeCount.toLocaleString(),
+      subtext: 'Stored office settings',
+      icon: <Car size={20} />,
+      category: 'success' as const,
+      active: geofenceOnly,
+      onClick: () => setGeofenceOnly((current) => !current),
+    },
+    {
+      key: 'perimeter',
+      label: 'Access Perimeter',
+      value: '—',
+      subtext: 'Access hardware status is not in the API',
+      icon: <ShieldCheck size={20} />,
+      category: 'info' as const,
+      active: false,
+      onClick: undefined,
+    },
+  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -146,48 +194,20 @@ export default function OfficesDirectoryPage() {
       </div>
 
       {/* KPI Cards */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 16,
-        }}
-      >
-        <MetricCard
-          label="Registered Campuses"
-          value={`${offices.length} Sites`}
-          loading={loading}
-          delta={`${activeOfficesCount} Operational`}
-          deltaType="positive"
-          icon={<Building2 size={20} />}
-          category="primary"
-        />
-        <MetricCard
-          label="Headcount Linked"
-          value={totalHeadcount.toLocaleString()}
-          loading={loading}
-          delta="API-reported headcount"
-          deltaType="neutral"
-          icon={<Users size={20} />}
-          category="primary"
-        />
-        <MetricCard
-          label="Offices with geofence radius"
-          value={geofencedOfficeCount.toLocaleString()}
-          loading={loading}
-          delta="Stored office settings"
-          deltaType="neutral"
-          icon={<Car size={20} />}
-          category="success"
-        />
-        <MetricCard
-          label="Access Perimeter"
-          value="—"
-          delta="Access hardware status is not in the API"
-          deltaType="neutral"
-          icon={<ShieldCheck size={20} />}
-          category="info"
-        />
+      <div className="metric-grid">
+        {summaryCards.map((card) => (
+          <MetricCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            loading={loading}
+            subtext={card.subtext}
+            icon={card.icon}
+            category={card.category}
+            onClick={card.onClick}
+            active={card.active}
+          />
+        ))}
       </div>
 
       {/* Filter and Search Bar */}

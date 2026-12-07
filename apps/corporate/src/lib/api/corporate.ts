@@ -20,6 +20,7 @@ import type {
   CorporateManagerRequest,
   CorporateUser,
   CreditNote,
+  CustomBookingBillingSummary,
   Dashboard,
   Department,
   DeleteEmployeeResult,
@@ -56,6 +57,11 @@ import type {
   CorporateRoutePolicy,
   CorporateVehicleCategory,
   CreateCorporateRoutePolicyInput,
+  CustomBookingBatchResult,
+  CustomBookingItem,
+  CustomBookingQuote,
+  CustomBookingsPage,
+  CustomBookingSummary,
   Tenant,
   TenantIntegrations,
   TransportZone,
@@ -701,6 +707,8 @@ export const usersApi = {
     }),
   update: (tenantId: string, userId: string, body: { corporateRole?: string; officeIds?: string[]; password?: string }) =>
     apiRequest<CorporateUser>(`/corporate/tenants/${tenantId}/users/${userId}`, { method: 'PATCH', body }),
+  delete: (tenantId: string, userId: string) =>
+    apiRequest<{ success: boolean; id: string }>(`/corporate/tenants/${tenantId}/users/${userId}`, { method: 'DELETE' }),
 };
 
 export const policyApi = {
@@ -738,4 +746,53 @@ export const notificationsApi = {
       '/notifications/in-app',
       { method: 'DELETE' },
     ),
+};
+
+export const customBookingsApi = {
+  /** Active vehicle categories from the pricing catalogue (public endpoint, auth header harmless). */
+  vehicleCategories: () =>
+    apiRequest<Array<{ id: string; vehicleType: string; categoryLabel: string; seatingCapacity?: string; maxSeats?: number; description?: string; isActive?: boolean }>>('/pricing/tiers'),
+
+  /** Distance-based quote for one cab — same engine as the vendor app's trip-quotes. */
+  quote: (body: {
+    pickup?: { latitude: number; longitude: number; address?: string; isOffice?: boolean };
+    drop?: { latitude: number; longitude: number; address?: string; isOffice?: boolean };
+    waypoints?: Array<{ latitude: number; longitude: number; address?: string }>;
+    vehicleCategory?: string;
+    hasEscort?: boolean;
+    pickupTime?: string;
+  }) => apiRequest<CustomBookingQuote>('/corporate/custom-bookings/quotes', { method: 'POST', body }),
+
+  /** Vendor-visible distance rate card for price preview. */
+  rateCard: (vehicleCategory?: string) =>
+    apiRequest<Record<string, unknown>>(`/corporate/custom-bookings/rate-card${qs({ vehicleCategory })}`),
+
+  /** Resolve an address string to coordinates for the booking wizard. */
+  geocode: (address: string) =>
+    apiRequest<{ latitude: number; longitude: number; formattedAddress?: string }>(
+      '/corporate/custom-bookings/geocode',
+      { method: 'POST', body: { address } },
+    ),
+
+  /** Create one or many cab bookings (single, quantity, or bulk batch). */
+  create: (body: { bookings: CustomBookingItem[]; batchName?: string }) =>
+    apiRequest<CustomBookingBatchResult>('/corporate/custom-bookings/bookings', { method: 'POST', body }),
+
+  list: (p: { status?: string; batchId?: string; search?: string; page?: number; limit?: number }) =>
+    apiRequest<CustomBookingsPage>(`/corporate/custom-bookings/bookings${qs(p)}`),
+
+  summary: () => apiRequest<CustomBookingSummary>('/corporate/custom-bookings/bookings/summary'),
+
+  billingSummary: () => apiRequest<CustomBookingBillingSummary>('/corporate/custom-bookings/bookings/billing-summary'),
+
+  get: (id: string) => apiRequest<any>(`/corporate/custom-bookings/bookings/${encodeURIComponent(id)}`),
+
+  cancel: (id: string, reason?: string) =>
+    apiRequest<any>(`/corporate/custom-bookings/bookings/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+      body: { reason },
+    }),
+
+  retry: (id: string) =>
+    apiRequest<any>(`/corporate/custom-bookings/bookings/${encodeURIComponent(id)}/retry`, { method: 'POST' }),
 };

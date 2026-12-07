@@ -909,7 +909,8 @@ export interface Invoice {
 
 export interface InvoiceLine {
   id: string;
-  routeId: string;
+  routeId: string | null;
+  requirementId?: string | null;
   lineType: string;
   billableDistanceMeters: number;
   amountPaise: string;
@@ -1147,4 +1148,136 @@ export interface InAppNotificationsResponse {
   total: number;
   page?: number;
   limit?: number;
+}
+
+// ---------------------------------------------------------------------------
+// Corporate custom cab bookings (/corporate/custom-bookings)
+// ---------------------------------------------------------------------------
+
+export interface CustomBookingGeoPoint {
+  latitude: number;
+  longitude: number;
+  address?: string;
+  isOffice?: boolean;
+}
+
+export interface CustomBookingItem {
+  vehicleType: string;
+  quantity?: number;
+  pickupLocation: CustomBookingGeoPoint;
+  dropLocation: CustomBookingGeoPoint;
+  reportingTime: string;
+  isScheduled?: boolean;
+  scheduledTriggerTime?: string;
+  hasEscort?: boolean;
+  quoteId?: string;
+  notes?: string;
+  passengers?: number;
+  pickupInstructions?: string;
+  dropInstructions?: string;
+  additionalStops?: string[];
+  additionalInfo?: string;
+  riderEmployeeId?: string;
+  riderEmployeeIds?: string[];
+  dropoffLocations?: Array<CustomBookingGeoPoint & { riderEmployeeIds: string[]; guestCount?: number }>;
+}
+
+export interface CustomBookingQuote {
+  quoteId: string;
+  routeDistanceM: number;
+  displayedKm: number;
+  vendorPricePaise: number;
+  vendorPriceRupees: number;
+  baseVendorPriceRupees?: number;
+  hasEscort?: boolean;
+  escortFareRupees?: number;
+  baseVendorPricePaise?: number;
+  escortFarePaise?: number;
+  planVersion: string;
+  routeSummary?: string;
+  expiresAt: string;
+  pickupAddress?: string;
+  dropAddress?: string;
+  canAutoQuote: boolean;
+  errorMessage?: string;
+  isPeak?: boolean;
+  activeWindowLabel?: string;
+}
+
+export interface CustomBookingBillingSummary {
+  pendingBookings: number;
+  pendingCabs: number;
+  pendingAmountPaise: string;
+}
+
+export interface CustomBookingBatchResult {
+  batchId: string | null;
+  batchName: string | null;
+  total: number;
+  succeeded: number;
+  results: Array<{
+    index: number;
+    success: boolean;
+    requirement?: any;
+    error?: string;
+    code?: string;
+  }>;
+}
+
+export interface CustomBookingDriver {
+  driverName: string;
+  driverPhone: string | null;
+  vehiclePlate: string | null;
+  tripId: string | null;
+  tripStatus: string | null;
+}
+
+export interface CustomBookingListItem {
+  id: string;
+  batchId: string | null;
+  vehicleType: string;
+  quantity: number;
+  assignedQuantity: number;
+  status: string;
+  pickupAddress: string;
+  dropAddress: string;
+  reportingTime: string;
+  isScheduled: boolean;
+  hasEscort: boolean;
+  totalAmount: number;
+  ratePerVehicle: number | null;
+  distanceKm: number | null;
+  chargeRupees: number;
+  rider: { id: string; fullName: string; employeeCode: string } | null;
+  riders?: Array<{ id: string; fullName: string; employeeCode: string }>;
+  dropoffLocations?: Array<{
+    address: string;
+    latitude: number;
+    longitude: number;
+    riderEmployeeIds: string[];
+    guestCount?: number;
+  }>;
+  bookedBy: { id: string; fullName: string | null; email: string | null } | null;
+  drivers: CustomBookingDriver[];
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CustomBookingsPage {
+  items: CustomBookingListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface CustomBookingSummary {
+  totalBookings: number;
+  totalCabs: number;
+  assignedCabs: number;
+  searching: number;
+  inProgress: number;
+  completed: number;
+  cancelled: number;
+  estimatedSpend: number;
 }

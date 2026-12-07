@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ContentLoadingSkeleton, PageLoadingSkeleton, SkeletonBone } from '@adhocx/ui/page-loading';
+import { ContentLoadingSkeleton, PageLoadingSkeleton } from '@adhocx/ui/page-loading';
+import { MetricCard } from '../../components/common/MetricCard';
 import {
   AlertTriangle,
   ArrowRight,
@@ -183,50 +184,72 @@ export default function CorporateRoutesPage() {
         </Button>
       </div>
 
-      {/* KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
-        {[
-          { label: 'Company Routes', value: metrics.total, sub: `${metrics.totalPassengers} employees commuting`, icon: <RouteIcon size={18} />, accent: 'var(--brand-primary)' },
-          { label: 'Drivers Confirmed', value: metrics.assigned, sub: 'Cab & chauffeur allocated', icon: <Car size={18} />, accent: 'var(--color-success)' },
-          { label: 'Automated Search', value: metrics.searching, sub: '10km radius dispatch cron', icon: <Radio size={18} />, accent: '#D97706' },
-          { label: 'Drivers Not Found', value: metrics.noDrivers, sub: 'Escalated to Operations team', icon: <AlertTriangle size={18} />, accent: '#DC2626' },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            style={{
-              padding: '16px 18px',
-              borderRadius: 10,
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-subtle)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 10,
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{kpi.label}</div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', marginTop: 3 }}>
-                {loading ? <SkeletonBone style={{ width: 44, height: 26, borderRadius: 6, marginTop: 4 }} /> : kpi.value}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{kpi.sub}</div>
-            </div>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 10,
-                backgroundColor: `${kpi.accent}18`,
-                color: kpi.accent,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {kpi.icon}
-            </div>
-          </div>
-        ))}
+      {/* KPI Cards — clickable filters */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+        <MetricCard
+          label="Company Routes"
+          value={metrics.total}
+          loading={loading}
+          subtext={`${metrics.totalPassengers} employees commuting`}
+          icon={<RouteIcon size={18} />}
+          highlightColor="var(--brand-primary)"
+          active={statusFilter === 'ALL' && dispatchFilter === 'ALL'}
+          onClick={() => {
+            setStatusFilter('ALL');
+            setDispatchFilter('ALL');
+          }}
+        />
+        <MetricCard
+          label="Drivers Confirmed"
+          value={metrics.assigned}
+          loading={loading}
+          subtext="Cab & chauffeur allocated"
+          icon={<Car size={18} />}
+          highlightColor="var(--color-success)"
+          active={dispatchFilter === 'DRIVER_ASSIGNED' && statusFilter === 'ALL'}
+          onClick={() => {
+            if (dispatchFilter === 'DRIVER_ASSIGNED' && statusFilter === 'ALL') {
+              setDispatchFilter('ALL');
+            } else {
+              setStatusFilter('ALL');
+              setDispatchFilter('DRIVER_ASSIGNED');
+            }
+          }}
+        />
+        <MetricCard
+          label="Automated Search"
+          value={metrics.searching}
+          loading={loading}
+          subtext="10km radius dispatch cron"
+          icon={<Radio size={18} />}
+          highlightColor="#D97706"
+          active={dispatchFilter === 'SEARCHING' && statusFilter === 'ALL'}
+          onClick={() => {
+            if (dispatchFilter === 'SEARCHING' && statusFilter === 'ALL') {
+              setDispatchFilter('ALL');
+            } else {
+              setStatusFilter('ALL');
+              setDispatchFilter('SEARCHING');
+            }
+          }}
+        />
+        <MetricCard
+          label="Drivers Not Found"
+          value={metrics.noDrivers}
+          loading={loading}
+          subtext="Escalated to Operations team"
+          icon={<AlertTriangle size={18} />}
+          highlightColor="#DC2626"
+          active={dispatchFilter === 'NO_DRIVERS_FOUND' && statusFilter === 'ALL'}
+          onClick={() => {
+            if (dispatchFilter === 'NO_DRIVERS_FOUND' && statusFilter === 'ALL') {
+              setDispatchFilter('ALL');
+            } else {
+              setStatusFilter('ALL');
+              setDispatchFilter('NO_DRIVERS_FOUND');
+            }
+          }}
+        />
       </div>
 
       {/* Drivers Not Found Alert Banner */}

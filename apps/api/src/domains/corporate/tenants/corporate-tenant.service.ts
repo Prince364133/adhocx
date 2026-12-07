@@ -1625,6 +1625,8 @@ export class CorporateTenantService {
           data: { isActive: false },
         });
 
+        await this.removeEmployeeFromShiftTemplates(tx, tenantId, employeeId);
+
         const openStops =
           typeof (tx as any).corporateRouteStop?.findMany === 'function'
             ? await tx.corporateRouteStop.findMany({
@@ -1729,6 +1731,9 @@ export class CorporateTenantService {
       await tx.corporateRouteStop.deleteMany({ where: { employeeId } });
       await tx.corporateTransportRequest.deleteMany({ where: { employeeId } });
       await tx.corporateEmployeeLocation.deleteMany({ where: { employeeId } });
+
+      await this.removeEmployeeFromShiftTemplates(tx, tenantId, employeeId);
+
       await tx.corporateEmployee.delete({ where: { id: employeeId } });
 
       for (const rId of affectedRouteIds) {
@@ -1786,6 +1791,31 @@ export class CorporateTenantService {
       deactivated: false,
       message: 'Employee account permanently deleted.',
     };
+  }
+
+  /**
+   * Shift templates store employeeIds as a plain string array (no FK), so employee
+   * deletion/deactivation must strip the id explicitly — otherwise stale ids are
+   * resubmitted on the next shift edit and fail tenant validation.
+   */
+  private async removeEmployeeFromShiftTemplates(
+    tx: any,
+    tenantId: string,
+    employeeId: string,
+  ): Promise<void> {
+    const assignedTemplates = await tx.corporateShiftTemplate.findMany({
+      where: { tenantId, employeeIds: { has: employeeId } },
+      select: { id: true, employeeIds: true },
+    });
+    for (const template of assignedTemplates) {
+      await tx.corporateShiftTemplate.update({
+        where: { id: template.id },
+        data: {
+          employeeIds: (template.employeeIds ?? []).filter((id: string) => id !== employeeId),
+          demandGeneratedThrough: null,
+        },
+      });
+    }
   }
 
   async addEmployeeLocation(

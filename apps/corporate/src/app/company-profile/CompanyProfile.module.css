@@ -655,6 +655,18 @@
   color: var(--text-primary);
 }
 
+.actionButtonDanger {
+  border-color: var(--color-danger-border);
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.actionButtonDanger:hover:not(:disabled) {
+  background: var(--color-danger);
+  filter: brightness(0.92);
+  box-shadow: var(--shadow-sm);
+}
+
 .textAction {
   padding: 3px 0;
   border: 0;
@@ -673,6 +685,14 @@
 .textAction:disabled {
   color: var(--text-muted);
   cursor: not-allowed;
+}
+
+.textActionDanger {
+  color: var(--color-danger);
+}
+
+.textActionDanger:hover:not(:disabled) {
+  color: var(--color-danger);
 }
 
 .rowActions {

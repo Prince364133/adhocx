@@ -2,7 +2,7 @@
 
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { Building2, CircleAlert, Eye, EyeOff, FileText, KeyRound, Plus, Search, Shield, Users, X } from 'lucide-react';
+import { Building2, CircleAlert, Eye, EyeOff, FileText, KeyRound, Plus, Search, Shield, Trash2, Users, X } from 'lucide-react';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { ApiError } from '../../lib/api/client';
 import { authApi, tenantApi, usersApi } from '../../lib/api/corporate';
@@ -36,7 +36,7 @@ type OrganizationDraft = {
   primaryContactEmail: string;
   primaryContactPhone: string;
 };
-type ProfileDialog = 'manager' | 'change-password' | null;
+type ProfileDialog = 'manager' | 'change-password' | 'delete-manager' | null;
 
 const SECTIONS: Array<{ id: SectionId; label: string; icon: React.ReactNode }> = [
   {
@@ -109,12 +109,14 @@ function ActionButton({
   onClick,
   disabled = false,
   secondary = false,
+  danger = false,
   type = 'button',
 }: {
   children: React.ReactNode;
   onClick?: () => void;
   disabled?: boolean;
   secondary?: boolean;
+  danger?: boolean;
   type?: 'button' | 'submit';
 }) {
   return (
@@ -122,7 +124,7 @@ function ActionButton({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`${styles.actionButton}${secondary ? ` ${styles.actionButtonSecondary}` : ''}`}
+      className={`${styles.actionButton}${secondary ? ` ${styles.actionButtonSecondary}` : ''}${danger ? ` ${styles.actionButtonDanger}` : ''}`}
     >
       {children}
     </button>
@@ -304,6 +306,7 @@ export default function CompanyProfilePage() {
   const [managerDraft, setManagerDraft] = useState<ManagerDraft>(initialManagerDraft);
   const [showManagerPassword, setShowManagerPassword] = useState(false);
   const [passwordTarget, setPasswordTarget] = useState<CorporateUser | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CorporateUser | null>(null);
   const [passwordDraft, setPasswordDraft] = useState<PasswordDraft>(initialPasswordDraft);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [organizationDraft, setOrganizationDraft] = useState<OrganizationDraft>(emptyOrganizationDraft);
@@ -393,12 +396,19 @@ export default function CompanyProfilePage() {
     setDialog('change-password');
   }
 
+  function openDeleteManager(manager: CorporateUser) {
+    setDeleteTarget(manager);
+    setFeedback(null);
+    setDialog('delete-manager');
+  }
+
   function closeDialog() {
     if (submitting) return;
     setDialog(null);
     setManagerDraft(initialManagerDraft);
     setShowManagerPassword(false);
     setPasswordTarget(null);
+    setDeleteTarget(null);
     setPasswordDraft(initialPasswordDraft);
     setShowNewPassword(false);
     setFeedback(null);
@@ -575,6 +585,25 @@ export default function CompanyProfilePage() {
       setPasswordDraft(initialPasswordDraft);
       setShowNewPassword(false);
       setFeedback({ kind: 'success', text: 'Password updated.' });
+    } catch (error) {
+      setFeedback({ kind: 'error', text: errorText(error) });
+    } finally {
+      submissionInProgress.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  async function submitDeleteManager() {
+    if (!tenantId || !deleteTarget || submissionInProgress.current) return;
+    submissionInProgress.current = true;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      await usersApi.delete(tenantId, deleteTarget.id);
+      await loadManagers();
+      setDialog(null);
+      setDeleteTarget(null);
+      setFeedback({ kind: 'success', text: 'Manager deleted.' });
     } catch (error) {
       setFeedback({ kind: 'error', text: errorText(error) });
     } finally {
@@ -951,8 +980,9 @@ export default function CompanyProfilePage() {
                           </thead>
                           <tbody>
                             {visibleManagers.map((manager) => {
-                              const canChangePassword =
-                                canInviteManagers || (Boolean(user?.id) && manager.id === user?.id);
+                              const isSelf = Boolean(user?.id) && manager.id === user?.id;
+                              const canChangePassword = canInviteManagers || isSelf;
+                              const canDelete = canInviteManagers && !isSelf;
                               return (
                                 <tr key={manager.id}>
                                   <Td strong>
@@ -963,18 +993,30 @@ export default function CompanyProfilePage() {
                                     <StatusBadge status={manager.status} size="sm" />
                                   </Td>
                                   <Td>
-                                    {canChangePassword ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => openChangePassword(manager)}
-                                        className={styles.textAction}
-                                      >
-                                        <KeyRound size={13} aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />
-                                        Change password
-                                      </button>
-                                    ) : (
-                                      '—'
-                                    )}
+                                    <div className={styles.rowActions}>
+                                      {canChangePassword ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => openChangePassword(manager)}
+                                          className={styles.textAction}
+                                        >
+                                          <KeyRound size={13} aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                                          Change password
+                                        </button>
+                                      ) : (
+                                        '—'
+                                      )}
+                                      {canDelete ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => openDeleteManager(manager)}
+                                          className={`${styles.textAction} ${styles.textActionDanger}`}
+                                        >
+                                          <Trash2 size={13} aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                                          Delete
+                                        </button>
+                                      ) : null}
+                                    </div>
                                   </Td>
                                 </tr>
                               );
@@ -1110,6 +1152,35 @@ export default function CompanyProfilePage() {
             </ActionButton>
           </div>
         </form>
+      </ProfileDrawer>
+
+      <ProfileDrawer
+        isOpen={dialog === 'delete-manager'}
+        onClose={closeDialog}
+        title="Delete manager"
+        subtitle={
+          deleteTarget
+            ? `Permanently remove ${managerDisplayName(deleteTarget, profileTenant?.primaryContactName)}${deleteTarget.phone ? ` (${deleteTarget.phone})` : ''} from this organization.`
+            : undefined
+        }
+      >
+        <div className={styles.form}>
+          <Notice error>
+            This permanently deletes the manager account from the database. The manager will
+            immediately lose portal access and any employees assigned to them will be unassigned.
+            This action cannot be undone.
+          </Notice>
+          {feedback?.kind === 'error' && <Notice error>{feedback.text}</Notice>}
+          <div className={styles.formActions}>
+            <ActionButton secondary onClick={closeDialog} disabled={submitting}>
+              Cancel
+            </ActionButton>
+            <ActionButton onClick={() => void submitDeleteManager()} disabled={submitting} danger>
+              <Trash2 size={14} aria-hidden="true" />
+              {submitting ? 'Deleting…' : 'Delete manager'}
+            </ActionButton>
+          </div>
+        </div>
       </ProfileDrawer>
     </div>
   );

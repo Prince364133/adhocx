@@ -65,36 +65,6 @@
 .primaryButton:disabled,
 .secondaryButton:disabled { opacity: .5; cursor: not-allowed; }
 
-.summaryCard {
-  display: flex;
-  min-height: 74px;
-  align-items: center;
-  gap: 13px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  padding: 14px 17px;
-  background: var(--bg-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.summaryIcon {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  place-items: center;
-  border: 1px solid var(--color-info-border);
-  border-radius: 9px;
-  color: var(--brand-primary);
-  background: var(--color-info-bg);
-}
-
-.summaryText { display: grid; gap: 3px; }
-.summaryText strong { color: var(--text-primary); font-size: 22px; font-weight: 750; line-height: 1; }
-.summaryText span,
-.totalCount { color: var(--text-muted); font-size: 11px; }
-.summaryDivider { width: 1px; height: 29px; margin: 0 3px 0 8px; background: var(--border-subtle); }
-
 .listPanel {
   min-width: 0;
   overflow: hidden;
@@ -311,8 +281,6 @@
   .categoryIcon { width: 32px; height: 32px; }
   .rowActions { grid-column: 2; justify-self: end; margin-top: -3px; }
   .notificationHeading { flex-direction: column; gap: 3px; }
-  .summaryCard { padding: 12px; }
-  .summaryDivider { margin-left: 0; }
   .headerActions > button { flex: 1; }
 }
 

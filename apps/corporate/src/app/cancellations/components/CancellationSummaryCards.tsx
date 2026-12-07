@@ -1,6 +1,7 @@
 "use client";
 
 import { CarFront, UserRound, UserX } from "lucide-react";
+import { MetricCard } from "../../../components/common/MetricCard";
 
 export type CancellationMetric = "cancellations" | "noShow" | "employees";
 
@@ -50,79 +51,16 @@ export function CancellationSummaryCards({
         const active = activeMetric === metric.key;
 
         return (
-          <button
+          <MetricCard
             key={metric.key}
-            type="button"
-            aria-pressed={active}
+            label={metric.label}
+            value={counts[metric.key] ?? "—"}
+            loading={loading}
+            icon={metric.icon}
+            highlightColor={metric.color}
             onClick={() => onSelect(metric.key)}
-            className="surface-card"
-            style={{
-              minHeight: 116,
-              padding: "16px 18px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 12,
-              textAlign: "left",
-              color: "var(--text-primary)",
-              cursor: "pointer",
-              borderColor: active ? metric.color : "var(--border-subtle)",
-              boxShadow: active
-                ? "var(--shadow-elevated)"
-                : "var(--shadow-card)",
-              transition: "border-color 0.15s ease, box-shadow 0.15s ease",
-            }}
-          >
-            <span
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 9,
-                color: "var(--text-secondary)",
-                fontSize: 12,
-                fontWeight: 600,
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 32,
-                  height: 32,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: "var(--radius-md)",
-                  backgroundColor: `color-mix(in srgb, ${metric.color} 12%, transparent)`,
-                  color: metric.color,
-                  flexShrink: 0,
-                }}
-              >
-                {metric.icon}
-              </span>
-              {metric.label}
-            </span>
-            {loading ? (
-              <span
-                aria-label="Loading count"
-                style={{
-                  width: 72,
-                  height: 30,
-                  borderRadius: 6,
-                  backgroundColor: "var(--bg-surface-muted)",
-                }}
-              />
-            ) : (
-              <span
-                style={{
-                  fontSize: 28,
-                  lineHeight: 1,
-                  fontWeight: 800,
-                  letterSpacing: "-0.02em",
-                }}
-              >
-                {counts[metric.key] ?? "—"}
-              </span>
-            )}
-          </button>
+            active={active}
+          />
         );
       })}
     </div>

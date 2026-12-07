@@ -1539,6 +1539,8 @@ export class TripsService {
       sanitizeRealName(vendorRecord?.organizationName);
     const vendorPhoneNumber = vendorRecord?.phone || vendorRecord?.user?.phone;
     const vendorOrgName = sanitizeRealName(vendorRecord?.organizationName);
+    const customRouteStops = Array.isArray(t.customRouteStops) ? t.customRouteStops : [];
+    const finalCustomStop = customRouteStops[customRouteStops.length - 1];
 
     return {
       id: t.id,
@@ -1558,10 +1560,17 @@ export class TripsService {
         address: t.pickupAddress,
       },
       dropLocation: {
-        latitude: t.requirement ? Number(t.requirement.dropLat) : 0,
-        longitude: t.requirement ? Number(t.requirement.dropLng) : 0,
-        address: t.dropAddress,
+        latitude: finalCustomStop ? Number(finalCustomStop.latitude) : t.requirement ? Number(t.requirement.dropLat) : 0,
+        longitude: finalCustomStop ? Number(finalCustomStop.longitude) : t.requirement ? Number(t.requirement.dropLng) : 0,
+        address: finalCustomStop?.address ?? t.dropAddress,
       },
+      ...(Array.isArray(t.customPassengerDetails) && t.customPassengerDetails.length
+        ? { customPassengers: t.customPassengerDetails }
+        : {}),
+      ...(t.customGuestCount > 0 ? { customGuestCount: t.customGuestCount } : {}),
+      ...(customRouteStops.length
+        ? { customRouteStops }
+        : {}),
       reportingTime: t.reportingTime?.toISOString(),
       startedAt: t.startedAt?.toISOString(),
       completedAt: t.completedAt?.toISOString(),

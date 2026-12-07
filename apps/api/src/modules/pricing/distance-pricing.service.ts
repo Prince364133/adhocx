@@ -602,22 +602,41 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
     if (![pickupLat, pickupLng, dropLat, dropLng].every(Number.isFinite)) {
       throw new BadRequestException('Valid pickup and drop coordinates are required.');
     }
+    const waypoints = dto.waypoints ?? [];
+    if (waypoints.length > 20 || waypoints.some((point) =>
+      !Number.isFinite(Number(point.latitude)) || !Number.isFinite(Number(point.longitude)),
+    )) {
+      throw new BadRequestException('Route waypoints must contain valid coordinates (maximum 20).');
+    }
     const vehicleCategory = this.normalizeCategory(dto.vehicleCategory);
     await this.assertActiveCategory(vehicleCategory);
     await this.enforceQuoteRateLimit(vendorUserId);
 
     const started = Date.now();
-    const route = await this.verifiedDistance(
-      { latitude: pickupLat, longitude: pickupLng },
-      { latitude: dropLat, longitude: dropLng },
-    );
+    const routePoints = [
+      { latitude: pickupLat, longitude: pickupLng, address: pickup?.address },
+      ...waypoints.map((point) => ({
+        latitude: Number(point.latitude),
+        longitude: Number(point.longitude),
+        address: point.address,
+      })),
+      { latitude: dropLat, longitude: dropLng, address: drop?.address },
+    ];
+    const routeLegs = await Promise.all(routePoints.slice(1).map((point, index) =>
+      this.verifiedDistance(routePoints[index], point),
+    ));
+    const routeDistanceM = routeLegs.reduce((sum, leg) => sum + leg.distanceMeters, 0);
+    const routeSource = routeLegs.every((leg) => leg.source === routeLegs[0].source)
+      ? routeLegs[0].source
+      : 'MULTI_ROUTE';
+    const routeSummary = routePoints.map((point) => point.address).filter(Boolean).join(' → ');
     const plan = await this.resolveActivePlan(vehicleCategory);
     const pricedForTime = parsePickupTime(dto.pickupTime);
     const peakEval = this.pricingPeriod(plan, pricedForTime);
-    const slab = this.resolveSlab(plan, route.distanceMeters, peakEval.isPeak);
+    const slab = this.resolveSlab(plan, routeDistanceM, peakEval.isPeak);
     const hasEscort = Boolean(dto.hasEscort);
-    const escortFarePaise = hasEscort ? await this.resolveEscortFeePaise(plan, route.distanceMeters) : 0;
-    const escortDriverPayoutPaise = hasEscort ? this.resolveEscortDriverPayoutPaise(plan, route.distanceMeters) : 0;
+    const escortFarePaise = hasEscort ? await this.resolveEscortFeePaise(plan, routeDistanceM) : 0;
+    const escortDriverPayoutPaise = hasEscort ? this.resolveEscortDriverPayoutPaise(plan, routeDistanceM) : 0;
     const baseVendorPricePaise = slab.vendorPricePaise;
     const vendorPricePaise = baseVendorPricePaise + escortFarePaise;
     const driverPayoutPaise = slab.driverPayoutPaise + escortDriverPayoutPaise;
@@ -633,7 +652,12 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
         dropLat,
         dropLng,
         vehicleCategory,
-        routeDistanceM: route.distanceMeters,
+        routeDistanceM,
+        routeWaypoints: waypoints.map((point) => ({
+          latitude: Number(point.latitude),
+          longitude: Number(point.longitude),
+          address: point.address || null,
+        })),
         planId: plan.id,
         planVersion: plan.version,
         slabId: slab.id,
@@ -645,19 +669,21 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
         isPeak: peakEval.isPeak,
         expiresAt,
         status: 'ACTIVE',
-        routeSummary: route.routeDescription || null,
-        routeSource: route.source,
-        routingPreference: route.routingPreference,
+        routeSummary: routeSummary || null,
+        routeSource,
+        routingPreference: routeLegs.every((leg) => leg.routingPreference === routeLegs[0].routingPreference)
+          ? routeLegs[0].routingPreference
+          : 'MULTI_ROUTE',
       },
     });
     this.logger.log(
-      `[pricing] metric=quote_created quote=${quote.id} category=${vehicleCategory} plan=${plan.vehicleCategory}/v${plan.version} distance_m=${route.distanceMeters} is_peak=${peakEval.isPeak} has_escort=${hasEscort} escort_paise=${escortFarePaise} latency_ms=${Date.now() - started}`,
+      `[pricing] metric=quote_created quote=${quote.id} category=${vehicleCategory} plan=${plan.vehicleCategory}/v${plan.version} distance_m=${routeDistanceM} is_peak=${peakEval.isPeak} has_escort=${hasEscort} escort_paise=${escortFarePaise} latency_ms=${Date.now() - started}`,
     );
 
     return {
       quoteId: quote.id,
-      routeDistanceM: route.distanceMeters,
-      displayedKm: Number((route.distanceMeters / 1000).toFixed(1)),
+      routeDistanceM,
+      displayedKm: Number((routeDistanceM / 1000).toFixed(1)),
       vendorPricePaise,
       vendorPriceRupees: vendorPricePaise / 100,
       baseVendorPricePaise,
@@ -666,7 +692,7 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
       escortFarePaise,
       escortFareRupees: escortFarePaise / 100,
       planVersion: plan.version,
-      routeSummary: route.routeDescription,
+      routeSummary,
       expiresAt: expiresAt.toISOString(),
       pickupAddress: pickup?.address || undefined,
       dropAddress: drop?.address || undefined,
@@ -687,6 +713,7 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
     booking?: {
       pickup?: { latitude: number; longitude: number };
       drop?: { latitude: number; longitude: number };
+      waypoints?: Array<{ latitude: number; longitude: number }>;
       vehicleCategory?: string;
       hasEscort?: boolean;
       reportingTime?: Date | string;
@@ -1180,21 +1207,33 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
     booking: {
       pickup?: { latitude: number; longitude: number };
       drop?: { latitude: number; longitude: number };
+      waypoints?: Array<{ latitude: number; longitude: number }>;
       vehicleCategory?: string;
       hasEscort?: boolean;
     },
   ) {
-    const far = (a: { latitude: number; longitude: number } | undefined, lat: any, lng: any) =>
-      a && Number.isFinite(Number(a.latitude)) && haversineM(Number(a.latitude), Number(a.longitude), Number(lat), Number(lng)) > this.quoteMatchToleranceM;
+    const far = (a: { latitude: number; longitude: number } | undefined, lat: any, lng: any) => {
+      if (!a) return false;
+      const coordinates = [Number(a.latitude), Number(a.longitude), Number(lat), Number(lng)];
+      return !coordinates.every(Number.isFinite) ||
+        haversineM(coordinates[0], coordinates[1], coordinates[2], coordinates[3]) > this.quoteMatchToleranceM;
+    };
     const categoryChanged =
       booking.vehicleCategory && this.normalizeCategory(booking.vehicleCategory) !== quote.vehicleCategory && quote.vehicleCategory !== DEFAULT_PLAN_CATEGORY;
     const escortChanged =
       booking.hasEscort !== undefined && Boolean(booking.hasEscort) !== Boolean(quote.hasEscort);
-    if (far(booking.pickup, quote.pickupLat, quote.pickupLng) || far(booking.drop, quote.dropLat, quote.dropLng) || categoryChanged || escortChanged) {
+    const quoteWaypoints = Array.isArray(quote.routeWaypoints) ? quote.routeWaypoints : [];
+    const routeChanged = booking.waypoints !== undefined && (
+      booking.waypoints.length !== quoteWaypoints.length ||
+      booking.waypoints.some((point, index) =>
+        far(point, quoteWaypoints[index]?.latitude, quoteWaypoints[index]?.longitude),
+      )
+    );
+    if (far(booking.pickup, quote.pickupLat, quote.pickupLng) || far(booking.drop, quote.dropLat, quote.dropLng) || routeChanged || categoryChanged || escortChanged) {
       throw pricingError(
         HttpStatus.CONFLICT,
         PricingErrorCode.QUOTE_MISMATCH,
-        'Pickup, drop, escort option or vehicle type changed since this quote was made. Please get a fresh quote.',
+        'Pickup, route, escort option or vehicle type changed since this quote was made. Please get a fresh quote.',
       );
     }
   }
