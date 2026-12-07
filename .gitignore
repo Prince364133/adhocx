@@ -21,6 +21,10 @@ uploads/
 .flutter-plugins
 .flutter-plugins-dependencies
 apps/employee_app/web/maps-config.js
+apps/employee_app/android/local.properties
+apps/mobile/web/maps-config.js
+apps/mobile/android/local.properties
+apps/mobile/ios/Flutter/Maps.xcconfig
 .packages
 *.apk
 *.aab

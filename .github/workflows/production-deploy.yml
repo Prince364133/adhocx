@@ -118,6 +118,9 @@ jobs:
           MSG91_SENDER_ID: ${{ secrets.MSG91_SENDER_ID }}
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
           GOOGLE_MAPS_BROWSER_API_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
+          FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
           DIGIO_CLIENT_ID: ${{ secrets.DIGIO_CLIENT_ID }}
           DIGIO_CLIENT_SECRET: ${{ secrets.DIGIO_CLIENT_SECRET }}
           DIGIO_WEBHOOK_SECRET: ${{ secrets.DIGIO_WEBHOOK_SECRET }}
@@ -131,7 +134,8 @@ jobs:
             R2_SECRET_ACCESS_KEY R2_ENDPOINT R2_PUBLIC_URL SMTP_USER SMTP_PASS \
             SMTP_FROM_EMAIL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_PROJECT_ID \
             MSG91_AUTH_KEY MSG91_OTP_TEMPLATE_ID MSG91_SENDER_ID GOOGLE_MAPS_API_KEY \
-            GOOGLE_MAPS_BROWSER_API_KEY DIGIO_CLIENT_ID \
+            GOOGLE_MAPS_BROWSER_API_KEY FIREBASE_PROJECT_ID FIREBASE_CLIENT_EMAIL \
+            FIREBASE_PRIVATE_KEY DIGIO_CLIENT_ID \
             DIGIO_CLIENT_SECRET DIGIO_WEBHOOK_SECRET ADMIN_EMAIL ADMIN_PASSWORD; do
             if [ -z "${!name}" ]; then
               missing+=("$name")
@@ -216,10 +220,14 @@ jobs:
           GOOGLE_PROJECT_ID=${{ secrets.GOOGLE_PROJECT_ID }}
           MSG91_AUTH_KEY=${{ secrets.MSG91_AUTH_KEY }}
           MSG91_OTP_TEMPLATE_ID=${{ secrets.MSG91_OTP_TEMPLATE_ID }}
+          MSG91_SOS_TEMPLATE_ID=${{ secrets.MSG91_SOS_TEMPLATE_ID || secrets.MSG91_OTP_TEMPLATE_ID }}
           MSG91_SENDER_ID=${{ secrets.MSG91_SENDER_ID }}
           MSG91_ENABLED=${{ secrets.MSG91_ENABLED || 'true' }}
           GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_API_KEY }}
           GOOGLE_MAPS_BROWSER_API_KEY=${{ secrets.GOOGLE_MAPS_BROWSER_API_KEY }}
+          FIREBASE_PROJECT_ID=${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_CLIENT_EMAIL=${{ secrets.FIREBASE_CLIENT_EMAIL }}
+          FIREBASE_PRIVATE_KEY=${{ secrets.FIREBASE_PRIVATE_KEY }}
           DIGIO_ENV=${{ secrets.DIGIO_ENV || 'production' }}
           DIGIO_BASE_URL=${{ secrets.DIGIO_BASE_URL || 'https://api.digio.in' }}
           DIGIO_GATEWAY_URL=${{ secrets.DIGIO_GATEWAY_URL || 'https://app.digio.in' }}

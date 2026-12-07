@@ -25,10 +25,14 @@ describe('SMS OTP Dispatch & Verification Flow (MSG91 mocked)', () => {
   beforeAll(() => {
     process.env.MSG91_SEND_IN_TEST = 'true'; // network is mocked below
     process.env.MSG91_AUTH_KEY = TEST_AUTH_KEY; // fake key (test/setup.ts blanks the real one)
+    process.env.MSG91_OTP_TEMPLATE_ID = '6aec3196704f112ad8019976';
+    process.env.MSG91_SENDER_ID = 'ADHOCX';
   });
   afterAll(() => {
     delete process.env.MSG91_SEND_IN_TEST;
     process.env.MSG91_AUTH_KEY = '';
+    delete process.env.MSG91_OTP_TEMPLATE_ID;
+    delete process.env.MSG91_SENDER_ID;
   });
   beforeEach(() => {
     fetchSpy = jest.spyOn(global, 'fetch' as any).mockResolvedValue(msg91Ok());
@@ -87,6 +91,7 @@ describe('SMS OTP Dispatch & Verification Flow (MSG91 mocked)', () => {
       imports: [
         ConfigModule.forRoot({
           isGlobal: true,
+          ignoreEnvFile: true,
           load: [
             () => ({
               MSG91_AUTH_KEY: TEST_AUTH_KEY,
@@ -115,7 +120,7 @@ describe('SMS OTP Dispatch & Verification Flow (MSG91 mocked)', () => {
   describe('Step 1: Msg91Service dispatch', () => {
     it('is configured from config (no key in source)', () => {
       expect(msg91Service.isConfigured()).toBe(true);
-      expect(['6aecb09fbde8179f65068242', '6aec3196704f112ad8019976']).toContain(msg91Service.getOtpTemplateId());
+      expect(msg91Service.getOtpTemplateId()).toBe('6aec3196704f112ad8019976');
       expect(msg91Service.getAuthKey()).toBe(TEST_AUTH_KEY);
     });
 

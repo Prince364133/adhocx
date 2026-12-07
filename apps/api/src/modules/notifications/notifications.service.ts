@@ -21,7 +21,6 @@ import {
   TestPushDto,
   UpdateNotificationPreferenceDto,
 } from '@adhocx/contracts';
-import { defaultFirebaseServiceAccount } from './firebase.config';
 
 // ── Public Types ──────────────────────────────────────────────────────────────
 
@@ -624,12 +623,32 @@ export class NotificationsService implements OnModuleInit {
         return;
       }
 
-      const projectId = this.configService.get<string>('FIREBASE_PROJECT_ID', defaultFirebaseServiceAccount.project_id);
-      const clientEmail = this.configService.get<string>('FIREBASE_CLIENT_EMAIL', defaultFirebaseServiceAccount.client_email);
-      let privateKey = this.configService.get<string>('FIREBASE_PRIVATE_KEY', defaultFirebaseServiceAccount.private_key);
+      const projectId = (
+        this.configService.get<string>('FIREBASE_PROJECT_ID') ||
+        process.env.FIREBASE_PROJECT_ID ||
+        ''
+      ).trim();
+      const clientEmail = (
+        this.configService.get<string>('FIREBASE_CLIENT_EMAIL') ||
+        process.env.FIREBASE_CLIENT_EMAIL ||
+        ''
+      ).trim();
+      let privateKey = (
+        this.configService.get<string>('FIREBASE_PRIVATE_KEY') ||
+        process.env.FIREBASE_PRIVATE_KEY ||
+        ''
+      ).trim();
 
       if (privateKey) {
         privateKey = privateKey.replace(/\\n/g, '\n');
+      }
+
+      if (!projectId || !clientEmail || !privateKey) {
+        this.logger.warn(
+          '⚠️ Firebase Admin not initialized: set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY in .env. Push notifications will remain pending.',
+        );
+        this.fcmInitialized = false;
+        return;
       }
 
       const serviceAccount: ServiceAccount = {

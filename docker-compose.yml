@@ -7,9 +7,9 @@ services:
     container_name: adhocx_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-adhocx_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-adhocx_password}
-      POSTGRES_DB: ${POSTGRES_DB:-adhocx}
+      POSTGRES_USER: ${POSTGRES_USER:-${DB_USER:-adhocx_user}}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-${DB_PASSWORD:?Set POSTGRES_PASSWORD or DB_PASSWORD in .env}}
+      POSTGRES_DB: ${POSTGRES_DB:-${DB_NAME:-adhocx}}
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
@@ -55,13 +55,14 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-adhocx_user}:${POSTGRES_PASSWORD:-adhocx_password}@postgres:5432/${POSTGRES_DB:-adhocx}?schema=public}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       REDIS_HOST: ${REDIS_HOST:-redis}
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_TLS: ${REDIS_TLS:-false}
-      JWT_SECRET: ${JWT_SECRET:-adhocx_super_production_secret_key_32_chars!}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-adhocx_super_refresh_secret_key_32_chars!}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}
+      JWT_SECRET: ${JWT_SECRET:-${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:80,http://localhost:7003}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       SMTP_HOST: ${SMTP_HOST:-}

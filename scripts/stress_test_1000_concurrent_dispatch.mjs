@@ -10,13 +10,20 @@
  * ==============================================================================
  */
 
+import path from 'path';
+import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
 import Redis from 'ioredis';
 import { performance } from 'perf_hooks';
 
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+
 const API_BASE_URL = process.env.API_URL || 'http://localhost:7001/api/v1';
-const JWT_SECRET = process.env.JWT_ACCESS_SECRET || '743e797761e596e86c36430b92a410064e88ae5b6918a1bf5ce781ecf4aee98a';
+const JWT_SECRET = (process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || '').trim();
+if (!JWT_SECRET) {
+  throw new Error('JWT_ACCESS_SECRET (or JWT_SECRET) must be set in .env before running the stress test.');
+}
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
 
 const prisma = new PrismaClient();

@@ -25,8 +25,6 @@ export class Msg91Service {
 
   private readonly flowUrl = 'https://control.msg91.com/api/v5/flow/';
   private readonly otpUrl = 'https://control.msg91.com/api/v5/otp';
-  private readonly defaultOtpTemplateId = '6aecb09fbde8179f65068242';
-  private readonly defaultSenderId = 'ADHOCX';
 
   constructor(private readonly configService: ConfigService) {}
 
@@ -76,7 +74,7 @@ export class Msg91Service {
     return (
       this.configService.get<string>('MSG91_SENDER_ID') ||
       process.env.MSG91_SENDER_ID ||
-      this.defaultSenderId
+      ''
     ).trim();
   }
 
@@ -96,7 +94,7 @@ export class Msg91Service {
   }
 
   /**
-   * Get OTP Template ID (defaults to user's registered OTP_ADHOCX template: 6aec3196704f112ad8019976)
+   * Get OTP Template ID from environment/config (MSG91_OTP_TEMPLATE_ID / TEMPLATE_ID).
    */
   public getOtpTemplateId(): string {
     return (
@@ -104,7 +102,7 @@ export class Msg91Service {
       process.env.MSG91_OTP_TEMPLATE_ID ||
       this.configService.get<string>('TEMPLATE_ID') ||
       process.env.TEMPLATE_ID ||
-      this.defaultOtpTemplateId
+      ''
     ).trim();
   }
 
@@ -243,14 +241,16 @@ export class Msg91Service {
   /**
    * Get the DLT-approved MSG91 flow template ID used for SOS emergency
    * alerts to employee emergency contacts (MSG91_SOS_TEMPLATE_ID).
-   * Returns '' when not configured — callers should treat the send as simulated.
+   * Falls back to the configured SMS/OTP template (MSG91_OTP_TEMPLATE_ID)
+   * when no separate SOS template ID is configured so live sends stay active.
    */
   public getSosTemplateId(): string {
-    return (
+    const explicit = (
       this.configService.get<string>('MSG91_SOS_TEMPLATE_ID') ||
       process.env.MSG91_SOS_TEMPLATE_ID ||
       ''
     ).trim();
+    return explicit || this.getOtpTemplateId();
   }
 
   /**
@@ -375,14 +375,27 @@ export class Msg91Service {
       alertId: string;
     },
   ): Promise<Msg91SendOtpResult> {
-    return this.sendTemplateSms(rawPhone, this.getSosTemplateId(), {
+    const templateId = this.getSosTemplateId();
+    const otpTemplateId = this.getOtpTemplateId();
+    const templateVars: Record<string, string> = {
       name: vars.name,
       employee_name: vars.employeeName,
       employee_phone: vars.employeePhone,
       location: vars.location,
       time: vars.time,
       alert_id: vars.alertId,
-    });
+    };
+
+    // When reusing the existing SMS/OTP template, also populate its num/otp/code placeholders
+    // with a concise 30-char DLT-safe SOS summary so variable substitution never renders blank.
+    if (templateId && otpTemplateId && templateId === otpTemplateId) {
+      const sosSummary = `SOS ${vars.employeePhone || vars.alertId}`.trim().slice(0, 30);
+      templateVars.num = sosSummary;
+      templateVars.otp = sosSummary;
+      templateVars.code = sosSummary;
+    }
+
+    return this.sendTemplateSms(rawPhone, templateId, templateVars);
   }
 
 }

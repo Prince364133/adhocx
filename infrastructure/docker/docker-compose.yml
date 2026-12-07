@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-adhocx_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-adhocx_password}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: ${DB_NAME:-adhocx_db}
     ports:
       - "${DB_PORT:-5432}:5432"
@@ -47,10 +47,10 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      DATABASE_URL: postgresql://${DB_USER:-adhocx_user}:${DB_PASSWORD:-adhocx_password}@postgres:5432/${DB_NAME:-adhocx_db}?schema=public
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-adhocx_super_secret_jwt_key_32_chars_long!}
+      JWT_SECRET: ${JWT_SECRET:-${JWT_ACCESS_SECRET:?Set JWT_SECRET or JWT_ACCESS_SECRET in .env}}
     ports:
       - "${API_PORT:-3000}:3000"
     healthcheck:

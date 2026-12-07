@@ -1,9 +1,15 @@
 // scripts/test_google_maps_service.js
 // Tests live Google Maps Platform APIs for AdhocX
 
+const path = require('path');
 const https = require('https');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
-const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY || 'AIzaSyB8uEHtGy96QPbx3eIxG0s0_WYlWpB8QVI';
+const GOOGLE_MAPS_API_KEY = (process.env.GOOGLE_MAPS_API_KEY || '').trim();
+if (!GOOGLE_MAPS_API_KEY) {
+  console.error('GOOGLE_MAPS_API_KEY is missing. Set it in .env or environment.');
+  process.exit(1);
+}
 
 function postJson(hostname, path, body, headers = {}) {
   return new Promise((resolve, reject) => {

@@ -1097,7 +1097,6 @@ export default function EmployeeDirectory({
           officeId: offices[0]?.id || '',
           homeAddress: emp.homeAddress,
           managerUserId: managerUserId || undefined,
-          temporaryPassword: 'employee123',
         };
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
           try {

@@ -57,21 +57,31 @@ jobs:
         run: |
           flutter pub get
 
+      - name: Configure Google Maps API keys from secrets
+        working-directory: apps/mobile
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          GOOGLE_MAPS_BROWSER_API_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_API_KEY }}
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+        run: node scripts/configure-google-maps.js
+
       - name: Build Android APK (Release)
         working-directory: apps/mobile
         run: |
           flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation \
             --dart-define=API_URL=https://api.adhocx.com/api/v1 \
-            --dart-define=SUPABASE_URL=https://ybqxhawowjktupfizfod.supabase.co \
-            --dart-define=SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlicXhoYXdvd2prdHVwZml6Zm9kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc4NTQ5OTgsImV4cCI6MjEwMzQzMDk5OH0.grjHadhTvuvcyLsF7CNoY4U73cL1bI3vJOsBaV4Bj1Q
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --dart-define=GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_API_KEY }}
 
       - name: Build Android App Bundle (AAB for Play Store)
         working-directory: apps/mobile
         run: |
           flutter build appbundle --release --no-tree-shake-icons --android-skip-build-dependency-validation \
             --dart-define=API_URL=https://api.adhocx.com/api/v1 \
-            --dart-define=SUPABASE_URL=https://ybqxhawowjktupfizfod.supabase.co \
-            --dart-define=SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlicXhoYXdvd2prdHVwZml6Zm9kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc4NTQ5OTgsImV4cCI6MjEwMzQzMDk5OH0.grjHadhTvuvcyLsF7CNoY4U73cL1bI3vJOsBaV4Bj1Q
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --dart-define=GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_API_KEY }}
 
       - name: Prepare Android Release Artifacts
         run: |
@@ -128,13 +138,21 @@ jobs:
           flutter precache --ios
           flutter pub get
 
+      - name: Configure Google Maps API keys from secrets
+        working-directory: apps/mobile
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          GOOGLE_MAPS_IOS_API_KEY: ${{ secrets.GOOGLE_MAPS_IOS_API_KEY }}
+        run: node scripts/configure-google-maps.js
+
       - name: Build iOS App (Release Unsigned)
         working-directory: apps/mobile
         run: |
           flutter build ios --release --no-codesign \
             --dart-define=API_URL=https://api.adhocx.com/api/v1 \
-            --dart-define=SUPABASE_URL=https://ybqxhawowjktupfizfod.supabase.co \
-            --dart-define=SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlicXhoYXdvd2prdHVwZml6Zm9kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc4NTQ5OTgsImV4cCI6MjEwMzQzMDk5OH0.grjHadhTvuvcyLsF7CNoY4U73cL1bI3vJOsBaV4Bj1Q
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --dart-define=GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_API_KEY }}
 
       - name: Package iOS Distribution Archive
         run: |

@@ -69,8 +69,8 @@ class LocationService {
 
   LocationService._();
 
-  /// Google Maps Platform API Key
-  static const String googleMapsApiKey = 'AIzaSyB8uEHtGy96QPbx3eIxG0s0_WYlWpB8QVI';
+  /// Google Maps Platform API Key injected at build time via --dart-define=GOOGLE_MAPS_API_KEY=...
+  static const String googleMapsApiKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY');
 
   static const String _placesSearchTextBase = 'https://places.googleapis.com/v1/places:searchText';
   static const String _geocodeBase = 'https://maps.googleapis.com/maps/api/geocode/json';

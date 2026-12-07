@@ -160,3 +160,150 @@ describe('Msg91Service test-mode guard (never send real SMS from tests)', () => 
     }
   });
 });
+
+describe('Msg91Service SOS template fallback and env-only credentials', () => {
+  beforeAll(() => { process.env.MSG91_SEND_IN_TEST = 'true'; });
+  afterAll(() => { delete process.env.MSG91_SEND_IN_TEST; });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('falls back to existing MSG91_OTP_TEMPLATE_ID for SOS SMS when MSG91_SOS_TEMPLATE_ID is unset', async () => {
+    const savedSos = process.env.MSG91_SOS_TEMPLATE_ID;
+    delete process.env.MSG91_SOS_TEMPLATE_ID;
+    const mockFetch = jest.spyOn(global, 'fetch' as any).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ message: 'sos_fallback_req_1', type: 'success' }),
+    } as any);
+
+    try {
+      const svc = new Msg91Service({
+        get: (k: string, d?: any) => {
+          if (k === 'MSG91_AUTH_KEY') return 'test_msg91_auth_key_12345';
+          if (k === 'MSG91_OTP_TEMPLATE_ID') return '6aec3196704f112ad8019976';
+          if (k === 'MSG91_SENDER_ID') return 'ADHOCX';
+          if (k === 'MSG91_ENABLED') return 'true';
+          return d ?? '';
+        },
+      } as any);
+
+      expect(svc.getSosTemplateId()).toBe('6aec3196704f112ad8019976');
+
+      const result = await svc.sendSosAlertSms('+919876543210', {
+        name: 'Mother',
+        employeeName: 'Ananya Roy',
+        employeePhone: '+919812345678',
+        location: 'https://www.google.com/maps?q=17.45,78.38',
+        time: '2026-12-03T10:00:00.000Z',
+        alertId: 'alert-sms-1',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.simulated).toBe(false);
+      expect(result.messageId).toBe('sos_fallback_req_1');
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://control.msg91.com/api/v5/flow/',
+        expect.objectContaining({
+          body: JSON.stringify({
+            template_id: '6aec3196704f112ad8019976',
+            short_url: '0',
+            sender: 'ADHOCX',
+            recipients: [
+              {
+                mobiles: '919876543210',
+                name: 'Mother',
+                employee_name: 'Ananya Roy',
+                employee_phone: '+919812345678',
+                location: 'https://www.google.com/maps?q=17.45,78.38',
+                time: '2026-12-03T10:00:00.000Z',
+                alert_id: 'alert-sms-1',
+                num: 'SOS +919812345678',
+                otp: 'SOS +919812345678',
+                code: 'SOS +919812345678',
+              },
+            ],
+          }),
+        }),
+      );
+    } finally {
+      if (savedSos !== undefined) process.env.MSG91_SOS_TEMPLATE_ID = savedSos;
+    }
+  });
+
+  it('uses explicit MSG91_SOS_TEMPLATE_ID when configured', async () => {
+    const mockFetch = jest.spyOn(global, 'fetch' as any).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ message: 'sos_custom_req_1', type: 'success' }),
+    } as any);
+
+    const svc = new Msg91Service({
+      get: (k: string, d?: any) => {
+        if (k === 'MSG91_AUTH_KEY') return 'test_msg91_auth_key_12345';
+        if (k === 'MSG91_OTP_TEMPLATE_ID') return '6aec3196704f112ad8019976';
+        if (k === 'MSG91_SOS_TEMPLATE_ID') return 'custom_sos_tpl_999';
+        if (k === 'MSG91_SENDER_ID') return 'ADHOCX';
+        if (k === 'MSG91_ENABLED') return 'true';
+        return d ?? '';
+      },
+    } as any);
+
+    expect(svc.getSosTemplateId()).toBe('custom_sos_tpl_999');
+
+    const result = await svc.sendSosAlertSms('9876543210', {
+      name: 'Mother',
+      employeeName: 'Ananya Roy',
+      employeePhone: '+919812345678',
+      location: 'https://www.google.com/maps?q=17.45,78.38',
+      time: '2026-12-03T10:00:00.000Z',
+      alertId: 'alert-sms-2',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.simulated).toBe(false);
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://control.msg91.com/api/v5/flow/',
+      expect.objectContaining({
+        body: JSON.stringify({
+          template_id: 'custom_sos_tpl_999',
+          short_url: '0',
+          sender: 'ADHOCX',
+          recipients: [
+            {
+              mobiles: '919876543210',
+              name: 'Mother',
+              employee_name: 'Ananya Roy',
+              employee_phone: '+919812345678',
+              location: 'https://www.google.com/maps?q=17.45,78.38',
+              time: '2026-12-03T10:00:00.000Z',
+              alert_id: 'alert-sms-2',
+            },
+          ],
+        }),
+      }),
+    );
+  });
+
+  it('returns empty strings when template/sender env vars are not provided (no hardcoded defaults)', () => {
+    const saved = {
+      otp: process.env.MSG91_OTP_TEMPLATE_ID,
+      tpl: process.env.TEMPLATE_ID,
+      sos: process.env.MSG91_SOS_TEMPLATE_ID,
+      sender: process.env.MSG91_SENDER_ID,
+    };
+    delete process.env.MSG91_OTP_TEMPLATE_ID;
+    delete process.env.TEMPLATE_ID;
+    delete process.env.MSG91_SOS_TEMPLATE_ID;
+    delete process.env.MSG91_SENDER_ID;
+    try {
+      const emptySvc = new Msg91Service({ get: () => '' } as any);
+      expect(emptySvc.getOtpTemplateId()).toBe('');
+      expect(emptySvc.getSosTemplateId()).toBe('');
+      expect(emptySvc.getSenderId()).toBe('');
+    } finally {
+      if (saved.otp !== undefined) process.env.MSG91_OTP_TEMPLATE_ID = saved.otp;
+      if (saved.tpl !== undefined) process.env.TEMPLATE_ID = saved.tpl;
+      if (saved.sos !== undefined) process.env.MSG91_SOS_TEMPLATE_ID = saved.sos;
+      if (saved.sender !== undefined) process.env.MSG91_SENDER_ID = saved.sender;
+    }
+  });
+});
