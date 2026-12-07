@@ -547,7 +547,7 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
     }
 
     if (onboarding.rcBackUrl == null && !rcVerifiedDigitally) {
-      const msg = 'Please upload your Commercial Vehicle Permit document.';
+      const msg = 'Please upload your Vehicle RC (Back) or Commercial Permit document.';
       setState(() => _inlineErrorMessage = msg);
       AppToast.showError(msg, context: context);
       return;
@@ -1038,7 +1038,7 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                   ),
                                   const SizedBox(height: AppSpacing.md),
                                   _buildUploadTile(
-                                    title: 'Commercial Vehicle Permit *',
+                                    title: 'Vehicle RC (Back) / Commercial Permit *',
                                     isDark: isDark,
                                     isUploaded: onboarding.rcBackUrl != null,
                                     isVerifiedDigitally: rcDigitallyVerified,
@@ -1047,7 +1047,7 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                         'Verified via DigiLocker — already uploaded',
                                     isUploading: _uploadingState['RC_BACK'] ?? false,
                                     onTap: () => _showDocumentSourcePicker(
-                                        'RC_BACK', 'Commercial Vehicle Permit'),
+                                        'RC_BACK', 'Vehicle RC (Back) / Permit'),
                                   ),
                                   const SizedBox(height: AppSpacing.md),
                                   _buildUploadTile(

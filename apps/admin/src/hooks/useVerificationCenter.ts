@@ -52,8 +52,8 @@ export function useVerificationCenter(initialContext?: string | null) {
           console.warn('[VerificationCenter] Failed to fetch vendors:', err?.message || err);
           return [] as VendorListItem[];
         }),
-        adminApi.listFleets({ limit: 200 }).catch(() => ({ items: [] as any[] })),
-        adminApi.getCorporateTenants({ limit: 200 }).catch(() => ({ items: [] as any[] })),
+        adminApi.listFleets({ limit: 100 }).catch(() => ({ items: [] as any[] })),
+        adminApi.getCorporateTenants({ limit: 100 }).catch(() => ({ items: [] as any[] })),
       ]);
 
       const normalizedDrivers: VerificationItem[] = (drivers || []).map((d: any) => {
@@ -192,8 +192,14 @@ export function useVerificationCenter(initialContext?: string | null) {
         updatedAt: c.updatedAt,
       }));
 
+      const sortedDrivers = [...normalizedDrivers].sort((a, b) => {
+        const aTime = new Date(a.updatedAt || a.submittedAt).getTime() || 0;
+        const bTime = new Date(b.updatedAt || b.submittedAt).getTime() || 0;
+        return bTime - aTime;
+      });
+
       const combined = [
-        ...normalizedDrivers,
+        ...sortedDrivers,
         ...normalizedFleets,
         ...normalizedVendors,
         ...normalizedCorporates,

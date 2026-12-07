@@ -11,6 +11,31 @@ export interface AdminMetrics {
   pendingSettlements: number;
 }
 
+export interface DriverRoleBreakdown {
+  total: number;
+  verified: number;
+  underReview: number;
+  pending: number;
+  rejected: number;
+  suspended: number;
+}
+
+export interface DriverSummaryStats {
+  total: number;
+  registeredLast3Days: number;
+  submittedLast3Days: number;
+  verified: number;
+  underReview: number;
+  pending: number;
+  pendingWithDocs: number;
+  rejected: number;
+  suspended: number;
+  fleetDrivers: number;
+  independentDrivers: number;
+  fleet: DriverRoleBreakdown;
+  independent: DriverRoleBreakdown;
+}
+
 export type CorporateTenantStatus = "ACTIVE" | "SUSPENDED" | "TERMINATED";
 
 export interface CorporateTenantListItem {

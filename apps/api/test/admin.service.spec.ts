@@ -28,6 +28,7 @@ describe('AdminService Unit Tests', () => {
         update: jest.fn(),
         findMany: jest.fn(),
         count: jest.fn().mockResolvedValue(10),
+        groupBy: jest.fn().mockResolvedValue([]),
       },
       vendor: {
         findUnique: jest.fn(),
@@ -889,6 +890,84 @@ describe('AdminService Unit Tests', () => {
       await expect(
         service.createVendor('admin-1', validDto),
       ).rejects.toThrow(/is already registered under role CORPORATE_ADMIN/);
+    });
+  });
+
+  describe('getDriverSummary & listDrivers ordering', () => {
+    it('should aggregate total, status counts, and fleet vs independent buckets', async () => {
+      db.driver.groupBy.mockResolvedValueOnce([
+        { verificationStatus: VerificationStatus.VERIFIED, fleetId: null, _count: { _all: 23 } },
+        { verificationStatus: VerificationStatus.VERIFIED, fleetId: 'flt-1', _count: { _all: 1 } },
+        { verificationStatus: VerificationStatus.UNDER_REVIEW, fleetId: null, _count: { _all: 48 } },
+        { verificationStatus: VerificationStatus.PENDING, fleetId: null, _count: { _all: 103 } },
+        { verificationStatus: VerificationStatus.REJECTED, fleetId: null, _count: { _all: 2 } },
+        { verificationStatus: VerificationStatus.SUSPENDED, fleetId: null, _count: { _all: 1 } },
+      ]);
+      db.driver.count
+        .mockResolvedValueOnce(53) // pendingWithDocs
+        .mockResolvedValueOnce(114) // registeredLast3Days
+        .mockResolvedValueOnce(64); // submittedLast3Days
+
+      const summary = await service.getDriverSummary();
+
+      expect(summary).toEqual({
+        total: 178,
+        registeredLast3Days: 114,
+        submittedLast3Days: 64,
+        verified: 24,
+        underReview: 48,
+        pending: 103,
+        pendingWithDocs: 53,
+        rejected: 2,
+        suspended: 1,
+        fleetDrivers: 1,
+        independentDrivers: 177,
+        fleet: {
+          total: 1,
+          verified: 1,
+          underReview: 0,
+          pending: 0,
+          rejected: 0,
+          suspended: 0,
+        },
+        independent: {
+          total: 177,
+          verified: 23,
+          underReview: 48,
+          pending: 103,
+          rejected: 2,
+          suspended: 1,
+        },
+      });
+    });
+
+    it('should sort UNDER_REVIEW drivers by updatedAt desc then createdAt desc', async () => {
+      db.driver.findMany.mockResolvedValueOnce([]);
+      db.driver.count.mockResolvedValueOnce(0);
+
+      await service.listDrivers({ verificationStatus: VerificationStatus.UNDER_REVIEW, page: 1, limit: 100 });
+
+      expect(db.driver.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ verificationStatus: VerificationStatus.UNDER_REVIEW }),
+          orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+          take: 100,
+        }),
+      );
+    });
+
+    it('should sort unfiltered driver listing by createdAt desc', async () => {
+      db.driver.findMany.mockResolvedValueOnce([]);
+      db.driver.count.mockResolvedValueOnce(0);
+
+      await service.listDrivers({ page: 1, limit: 50 });
+
+      expect(db.driver.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+        }),
+      );
     });
   });
 });

@@ -1189,30 +1189,30 @@ export class DriversService {
 
         if (docType === 'PROFILE_PHOTO' || docType === 'SELFIE' || docType.includes('PROFILE')) {
           updatedKyc.profilePhotoUrl = stored.url;
+        } else if (docType === 'DL_BACK' || docType === 'DRIVING_LICENSE_BACK') {
+          updateData.dlBackUrl = stored.url;
+          updatedKyc.dlBackUrl = stored.url;
         } else if (docType === 'DRIVING_LICENSE' || docType === 'DL_FRONT' || docType.includes('DL')) {
           updateData.dlFrontUrl = stored.url;
           updatedKyc.dlFrontUrl = stored.url;
-        } else if (docType === 'DL_BACK') {
-          updateData.dlBackUrl = stored.url;
-          updatedKyc.dlBackUrl = stored.url;
+        } else if (docType === 'RC_BACK' || docType.includes('PERMIT')) {
+          updatedKyc.rcBackUrl = stored.url;
         } else if (docType === 'RC_BOOK' || docType === 'RC_FRONT' || docType.includes('RC')) {
           updateData.rcDocUrl = stored.url;
           updatedKyc.rcDocUrl = stored.url;
           updatedKyc.rcFrontUrl = stored.url;
-        } else if (docType === 'RC_BACK') {
-          updatedKyc.rcBackUrl = stored.url;
         } else if (docType === 'INSURANCE' || docType.includes('INSUR')) {
           updateData.insuranceDocUrl = stored.url;
           updatedKyc.insuranceDocUrl = stored.url;
         } else if (docType === 'VEHICLE_PHOTO' || docType.includes('VEHICLE')) {
           updateData.vehiclePhotoUrl = stored.url;
           updatedKyc.vehiclePhotoUrl = stored.url;
+        } else if (docType === 'AADHAR_BACK' || docType === 'AADHAAR_BACK') {
+          updateData.aadharBackUrl = stored.url;
+          updatedKyc.aadharBackUrl = stored.url;
         } else if (docType === 'AADHAR_FRONT' || docType === 'AADHAR' || docType === 'AADHAAR' || docType.includes('AADHA')) {
           updateData.aadharFrontUrl = stored.url;
           updatedKyc.aadharFrontUrl = stored.url;
-        } else if (docType === 'AADHAR_BACK') {
-          updateData.aadharBackUrl = stored.url;
-          updatedKyc.aadharBackUrl = stored.url;
         } else if (docType === 'PAN_CARD' || docType === 'PAN' || docType.includes('PAN')) {
           updateData.panDocUrl = stored.url;
           updatedKyc.panDocUrl = stored.url;

@@ -39,6 +39,13 @@ export class AdminController {
 
   // --- Driver Verification Workflows ---
 
+  @Get('drivers/summary')
+  @ApiOperation({ summary: 'Get authoritative driver counts by KYC status and fleet role' })
+  @SwaggerResponse({ status: 200, description: 'Driver summary statistics retrieved' })
+  async getDriverSummary() {
+    return this.adminService.getDriverSummary();
+  }
+
   @Get('drivers')
   @ApiOperation({ summary: 'List drivers for verification and operational review' })
   @SwaggerResponse({ status: 200, description: 'Paginated list of drivers' })

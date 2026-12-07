@@ -71,6 +71,97 @@ export class AdminService {
   }
 
   /**
+   * Authoritative aggregate counts of registered drivers across KYC statuses,
+   * fleet vs independent role, recent 3-day signups, and draft uploads.
+   */
+  async getDriverSummary() {
+    const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    const hasUploadedDocsWhere = {
+      verificationStatus: VerificationStatus.PENDING,
+      OR: [
+        { dlFrontUrl: { not: null } },
+        { rcDocUrl: { not: null } },
+        { aadharFrontUrl: { not: null } },
+        { panDocUrl: { not: null } },
+        { insuranceDocUrl: { not: null } },
+        { vehiclePhotoUrl: { not: null } },
+      ],
+    };
+
+    const [grouped, pendingWithDocs, registeredLast3Days, submittedLast3Days] = await Promise.all([
+      this.db.driver.groupBy({
+        by: ['verificationStatus', 'fleetId'],
+        _count: { _all: true },
+      }),
+      this.db.driver.count({ where: hasUploadedDocsWhere }),
+      this.db.driver.count({ where: { createdAt: { gte: threeDaysAgo } } }),
+      this.db.driver.count({
+        where: {
+          updatedAt: { gte: threeDaysAgo },
+          verificationStatus: {
+            in: [
+              VerificationStatus.UNDER_REVIEW,
+              VerificationStatus.VERIFIED,
+              VerificationStatus.REJECTED,
+            ],
+          },
+        },
+      }),
+    ]);
+
+    const emptyBucket = () => ({
+      total: 0,
+      verified: 0,
+      underReview: 0,
+      pending: 0,
+      rejected: 0,
+      suspended: 0,
+    });
+
+    const fleet = emptyBucket();
+    const independent = emptyBucket();
+
+    for (const row of grouped) {
+      const count = row._count?._all ?? 0;
+      const bucket = row.fleetId ? fleet : independent;
+      bucket.total += count;
+      switch (row.verificationStatus) {
+        case VerificationStatus.VERIFIED:
+          bucket.verified += count;
+          break;
+        case VerificationStatus.UNDER_REVIEW:
+          bucket.underReview += count;
+          break;
+        case VerificationStatus.PENDING:
+          bucket.pending += count;
+          break;
+        case VerificationStatus.REJECTED:
+          bucket.rejected += count;
+          break;
+        case VerificationStatus.SUSPENDED:
+          bucket.suspended += count;
+          break;
+      }
+    }
+
+    return {
+      total: fleet.total + independent.total,
+      registeredLast3Days,
+      submittedLast3Days,
+      verified: fleet.verified + independent.verified,
+      underReview: fleet.underReview + independent.underReview,
+      pending: fleet.pending + independent.pending,
+      pendingWithDocs,
+      rejected: fleet.rejected + independent.rejected,
+      suspended: fleet.suspended + independent.suspended,
+      fleetDrivers: fleet.total,
+      independentDrivers: independent.total,
+      fleet,
+      independent,
+    };
+  }
+
+  /**
    * List drivers with filtering and pagination for admin review.
    */
   async listDrivers(query: AdminDriverQueryDto) {
@@ -102,6 +193,11 @@ export class AdminService {
       ];
     }
 
+    const orderBy =
+      query.verificationStatus === VerificationStatus.UNDER_REVIEW
+        ? [{ updatedAt: 'desc' as const }, { createdAt: 'desc' as const }]
+        : { createdAt: 'desc' as const };
+
     const [items, total] = await Promise.all([
       this.db.driver.findMany({
         where,
@@ -111,7 +207,7 @@ export class AdminService {
           user: true,
           fleet: { select: { id: true, name: true, code: true, status: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy,
       }),
       this.db.driver.count({ where }),
     ]);

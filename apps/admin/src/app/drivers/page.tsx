@@ -28,6 +28,7 @@ import {
 import {
   DriverListItem,
   DriverDetail,
+  DriverSummaryStats,
   VehicleCategory,
 } from "../../lib/api/types";
 import {
@@ -316,6 +317,8 @@ export default function DriversPage() {
   });
   const [fleetFilter, setFleetFilter] = useState<string>("ALL");
   const [fleetsList, setFleetsList] = useState<Array<{ id: string; name: string; code: string; status: string }>>([]);
+  const [driverSummary, setDriverSummary] = useState<DriverSummaryStats | null>(null);
+  const [onlyPendingWithDocs, setOnlyPendingWithDocs] = useState(false);
   const [selectedFleetToAssign, setSelectedFleetToAssign] = useState<string>("");
   const [fleetAssigning, setFleetAssigning] = useState(false);
   const [showFleetAssignConfirm, setShowFleetAssignConfirm] = useState(false);
@@ -357,18 +360,83 @@ export default function DriversPage() {
     };
   }, []);
 
+  const computeFallbackSummary = (allDrivers: DriverListItem[]): DriverSummaryStats => {
+    const emptyBucket = () => ({ total: 0, verified: 0, underReview: 0, pending: 0, rejected: 0, suspended: 0 });
+    const fleet = emptyBucket();
+    const independent = emptyBucket();
+    const cutoff = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    let registeredLast3Days = 0;
+    let submittedLast3Days = 0;
+    let pendingWithDocs = 0;
+    for (const d of allDrivers as any[]) {
+      const bucket = d.fleetId ? fleet : independent;
+      bucket.total += 1;
+      if (d.verificationStatus === "VERIFIED") bucket.verified += 1;
+      else if (d.verificationStatus === "UNDER_REVIEW") bucket.underReview += 1;
+      else if (d.verificationStatus === "PENDING") {
+        bucket.pending += 1;
+        if (d.dlFrontUrl || d.rcDocUrl || d.aadharFrontUrl || d.panDocUrl || d.insuranceDocUrl || d.vehiclePhotoUrl) {
+          pendingWithDocs += 1;
+        }
+      } else if (d.verificationStatus === "REJECTED") bucket.rejected += 1;
+      else if (d.verificationStatus === "SUSPENDED") bucket.suspended += 1;
+
+      const createdMs = d.createdAt ? new Date(d.createdAt).getTime() : 0;
+      const updatedMs = d.updatedAt ? new Date(d.updatedAt).getTime() : createdMs;
+      if (createdMs >= cutoff) registeredLast3Days += 1;
+      if (updatedMs >= cutoff && ["UNDER_REVIEW", "VERIFIED", "REJECTED"].includes(d.verificationStatus)) {
+        submittedLast3Days += 1;
+      }
+    }
+    return {
+      total: fleet.total + independent.total,
+      registeredLast3Days,
+      submittedLast3Days,
+      verified: fleet.verified + independent.verified,
+      underReview: fleet.underReview + independent.underReview,
+      pending: fleet.pending + independent.pending,
+      pendingWithDocs,
+      rejected: fleet.rejected + independent.rejected,
+      suspended: fleet.suspended + independent.suspended,
+      fleetDrivers: fleet.total,
+      independentDrivers: independent.total,
+      fleet,
+      independent,
+    };
+  };
+
   async function loadDrivers(status: string) {
     setLoading(true);
     try {
-      const data = await adminApi
-        .getDrivers(status)
-        .catch(() => [] as DriverListItem[]);
+      const [data, summaryData] = await Promise.all([
+        adminApi.getDrivers(status).catch(() => [] as DriverListItem[]),
+        adminApi.getDriverSummary().catch(() => null),
+      ]);
       const list = Array.isArray(data) ? data : (data as any)?.items || [];
       setDrivers(list);
+      if (summaryData) {
+        setDriverSummary(summaryData);
+      } else if (status === "ALL") {
+        setDriverSummary(computeFallbackSummary(list));
+      }
     } finally {
       setLoading(false);
     }
   }
+
+  const hasAnyUploadedDoc = (d: any) =>
+    Boolean(
+      d.dlFrontUrl ||
+        d.dlBackUrl ||
+        d.rcDocUrl ||
+        d.rcFrontUrl ||
+        d.rcBackUrl ||
+        d.insuranceDocUrl ||
+        d.vehiclePhotoUrl ||
+        d.aadharFrontUrl ||
+        d.aadharBackUrl ||
+        d.panDocUrl,
+    );
 
   const filteredDrivers = useMemo(() => {
     return drivers.filter((d: any) => {
@@ -382,6 +450,9 @@ export default function DriversPage() {
       ) {
         return false;
       }
+      if (onlyPendingWithDocs && !(d.verificationStatus === "PENDING" && hasAnyUploadedDoc(d))) {
+        return false;
+      }
       if (!search) return true;
       const q = search.toLowerCase();
       return (
@@ -391,7 +462,7 @@ export default function DriversPage() {
         (d.vehiclePlate && d.vehiclePlate.toLowerCase().includes(q))
       );
     });
-  }, [drivers, search, fleetFilter]);
+  }, [drivers, search, fleetFilter, onlyPendingWithDocs]);
 
   async function handleOpenDetails(driver: DriverListItem) {
     try {
@@ -2439,6 +2510,23 @@ export default function DriversPage() {
     );
   }
 
+  const statusTabsWithCounts = useMemo(
+    () =>
+      STATUS_TABS.map((tab) => {
+        if (!driverSummary) return tab;
+        const countMap: Record<string, number> = {
+          ALL: driverSummary.total,
+          UNDER_REVIEW: driverSummary.underReview,
+          PENDING: driverSummary.pending,
+          VERIFIED: driverSummary.verified,
+          REJECTED: driverSummary.rejected,
+          SUSPENDED: driverSummary.suspended,
+        };
+        return { ...tab, count: countMap[tab.id] };
+      }),
+    [driverSummary],
+  );
+
   // =========================================================================
   // VIEW: FLEET MANAGEMENT LIST TABLE (DEFAULT)
   // =========================================================================
@@ -2447,7 +2535,7 @@ export default function DriversPage() {
       <PageHeader
         title="Drivers Directory"
         subtitle="Operational oversight of commercial drivers, compliance documents, fleet associations, and availability"
-        liveStatus="Directory Active"
+        liveStatus={driverSummary ? `${driverSummary.total.toLocaleString("en-IN")} Registered Drivers` : "Directory Active"}
       />
 
       {alert && (
@@ -2458,32 +2546,166 @@ export default function DriversPage() {
         />
       )}
 
+      {driverSummary && (
+        <>
+          <KpiStrip
+            columns={5}
+            style={{ marginBottom: "0.75rem" }}
+            items={[
+              {
+                id: "total-drivers",
+                label: "Total Registered Drivers",
+                value: driverSummary.total.toLocaleString("en-IN"),
+                subtext: `+${driverSummary.registeredLast3Days} registered (3d) • ${driverSummary.independentDrivers} Normal / ${driverSummary.fleetDrivers} Fleet`,
+                tone: "primary",
+                active: activeTab === "ALL" && fleetFilter === "ALL" && !onlyPendingWithDocs,
+                onClick: () => {
+                  setOnlyPendingWithDocs(false);
+                  setFleetFilter("ALL");
+                  setActiveTab("ALL");
+                },
+              },
+              {
+                id: "verified-drivers",
+                label: "Accepted / Verified",
+                value: driverSummary.verified.toLocaleString("en-IN"),
+                subtext: `Normal: ${driverSummary.independent.verified} • Fleet: ${driverSummary.fleet.verified}`,
+                tone: "success",
+                active: activeTab === "VERIFIED",
+                onClick: () => {
+                  setOnlyPendingWithDocs(false);
+                  setActiveTab("VERIFIED");
+                },
+              },
+              {
+                id: "under-review-drivers",
+                label: "Pending Verification",
+                value: driverSummary.underReview.toLocaleString("en-IN"),
+                subtext: `${driverSummary.submittedLast3Days} KYC reviewed/submitted (3d)`,
+                tone: "warning",
+                active: activeTab === "UNDER_REVIEW",
+                onClick: () => {
+                  setOnlyPendingWithDocs(false);
+                  setActiveTab("UNDER_REVIEW");
+                },
+              },
+              {
+                id: "pending-draft-drivers",
+                label: "Incomplete (Draft)",
+                value: driverSummary.pending.toLocaleString("en-IN"),
+                subtext: `${driverSummary.pendingWithDocs} uploaded docs, awaiting final submit`,
+                tone: "info",
+                active: activeTab === "PENDING",
+                onClick: () => {
+                  setOnlyPendingWithDocs(false);
+                  setActiveTab("PENDING");
+                },
+              },
+              {
+                id: "rejected-suspended-drivers",
+                label: "Rejected & Suspended",
+                value: (driverSummary.rejected + driverSummary.suspended).toLocaleString("en-IN"),
+                subtext: `${driverSummary.rejected} Rejected • ${driverSummary.suspended} Suspended`,
+                tone: "danger",
+                active: activeTab === "REJECTED" || activeTab === "SUSPENDED",
+                onClick: () => {
+                  setOnlyPendingWithDocs(false);
+                  setActiveTab("REJECTED");
+                },
+              },
+            ]}
+          />
+
+          <KpiStrip
+            columns={3}
+            style={{ marginBottom: "1rem" }}
+            items={[
+              {
+                id: "normal-driver-role",
+                label: "Normal Drivers (Independent Role)",
+                value: driverSummary.independent.total.toLocaleString("en-IN"),
+                subtext: `Accepted: ${driverSummary.independent.verified} • Review: ${driverSummary.independent.underReview} • Draft: ${driverSummary.independent.pending} • Rejected: ${driverSummary.independent.rejected}`,
+                tone: "neutral",
+                active: fleetFilter === "INDEPENDENT",
+                onClick: () =>
+                  setFleetFilter((prev) => (prev === "INDEPENDENT" ? "ALL" : "INDEPENDENT")),
+              },
+              {
+                id: "fleet-driver-role",
+                label: "Fleet Drivers Role",
+                value: driverSummary.fleet.total.toLocaleString("en-IN"),
+                subtext: `Accepted: ${driverSummary.fleet.verified} • Review: ${driverSummary.fleet.underReview} • Draft: ${driverSummary.fleet.pending} • Rejected: ${driverSummary.fleet.rejected}`,
+                tone: "violet",
+                active: fleetFilter === "FLEET",
+                onClick: () =>
+                  setFleetFilter((prev) => (prev === "FLEET" ? "ALL" : "FLEET")),
+              },
+              {
+                id: "draft-with-docs",
+                label: "Drafts With Uploaded KYC Docs",
+                value: driverSummary.pendingWithDocs.toLocaleString("en-IN"),
+                subtext: "Uploaded DL/Aadhaar/PAN/RC, stalled before final submit",
+                tone: "warning",
+                active: onlyPendingWithDocs,
+                onClick: () => {
+                  if (!onlyPendingWithDocs) {
+                    setActiveTab("PENDING");
+                    setOnlyPendingWithDocs(true);
+                  } else {
+                    setOnlyPendingWithDocs(false);
+                  }
+                },
+              },
+            ]}
+          />
+        </>
+      )}
+
       <FilterBar
-        tabs={STATUS_TABS}
+        tabs={statusTabsWithCounts}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={(tab) => {
+          setOnlyPendingWithDocs(false);
+          setActiveTab(tab);
+        }}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder="Search by driver name, phone, email, plate..."
       />
 
-      <div className="flex flex-wrap items-center gap-3 mb-3">
-        <label className="text-xs font-semibold text-secondary">Fleet Filter:</label>
-        <select
-          value={fleetFilter}
-          onChange={(e) => setFleetFilter(e.target.value)}
-          className="form-input text-xs"
-          style={{ maxWidth: "240px" }}
-        >
-          <option value="ALL">All Drivers (Independent + Fleet)</option>
-          <option value="INDEPENDENT">Independent Drivers Only</option>
-          <option value="FLEET">Fleet Drivers Only</option>
-          {fleetsList.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name} ({f.code})
-            </option>
-          ))}
-        </select>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="text-xs font-semibold text-secondary">Fleet Filter:</label>
+          <select
+            value={fleetFilter}
+            onChange={(e) => setFleetFilter(e.target.value)}
+            className="form-input text-xs"
+            style={{ maxWidth: "240px" }}
+          >
+            <option value="ALL">All Drivers (Independent + Fleet)</option>
+            <option value="INDEPENDENT">Independent Drivers Only</option>
+            <option value="FLEET">Fleet Drivers Only</option>
+            {fleetsList.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name} ({f.code})
+              </option>
+            ))}
+          </select>
+          {onlyPendingWithDocs && (
+            <button
+              type="button"
+              onClick={() => setOnlyPendingWithDocs(false)}
+              className="text-xs font-semibold text-brand underline cursor-pointer border-0 bg-transparent p-0"
+            >
+              Clear &ldquo;Uploaded Docs Only&rdquo; Filter
+            </button>
+          )}
+        </div>
+        <span className="text-xs font-medium text-secondary">
+          Showing <strong>{filteredDrivers.length.toLocaleString("en-IN")}</strong> of{" "}
+          <strong>{drivers.length.toLocaleString("en-IN")}</strong> drivers in view
+          {driverSummary ? ` (${driverSummary.total.toLocaleString("en-IN")} total registered)` : ""}
+        </span>
       </div>
 
       <DataTable

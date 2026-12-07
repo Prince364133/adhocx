@@ -289,5 +289,92 @@ describe('DriversService Unit Tests', () => {
     expect(tripEntry?.delta).toBe('+0.5 pts');
     expect(tripEntry?.title).toContain('Connaught Place → Gurgaon Cyber City');
   });
+
+  it('should persist RC_BACK, DL_BACK, and AADHAR_BACK without overwriting front URLs', async () => {
+    const existingKyc = {
+      rcDocUrl: '/uploads/rc-front.jpg',
+      rcFrontUrl: '/uploads/rc-front.jpg',
+      dlFrontUrl: '/uploads/dl-front.jpg',
+      aadharFrontUrl: '/uploads/aadhar-front.jpg',
+    };
+    db.driver.findUnique.mockResolvedValue({
+      id: 'drv-back',
+      userId: 'usr-back',
+      kycDocuments: existingKyc,
+    });
+    db.driver.update.mockResolvedValue({});
+
+    storage.saveFile.mockResolvedValueOnce({
+      url: '/uploads/rc-back.jpg',
+      filename: 'rc-back.jpg',
+      size: 512,
+      checksum: 'chk-1',
+    });
+    await service.uploadDocument('usr-back', {
+      documentType: 'RC_BACK',
+      filename: 'rc_back.jpg',
+      mimeType: 'image/jpeg',
+      contentBase64: Buffer.from('rc-back').toString('base64'),
+    });
+    expect(db.driver.update).toHaveBeenLastCalledWith({
+      where: { id: 'drv-back' },
+      data: expect.objectContaining({
+        kycDocuments: expect.objectContaining({
+          rcFrontUrl: '/uploads/rc-front.jpg',
+          rcDocUrl: '/uploads/rc-front.jpg',
+          rcBackUrl: '/uploads/rc-back.jpg',
+        }),
+      }),
+    });
+    expect(db.driver.update.mock.calls[0][0].data.rcDocUrl).toBeUndefined();
+
+    storage.saveFile.mockResolvedValueOnce({
+      url: '/uploads/dl-back.jpg',
+      filename: 'dl-back.jpg',
+      size: 512,
+      checksum: 'chk-2',
+    });
+    await service.uploadDocument('usr-back', {
+      documentType: 'DL_BACK',
+      filename: 'dl_back.jpg',
+      mimeType: 'image/jpeg',
+      contentBase64: Buffer.from('dl-back').toString('base64'),
+    });
+    expect(db.driver.update).toHaveBeenLastCalledWith({
+      where: { id: 'drv-back' },
+      data: expect.objectContaining({
+        dlBackUrl: '/uploads/dl-back.jpg',
+        kycDocuments: expect.objectContaining({
+          dlFrontUrl: '/uploads/dl-front.jpg',
+          dlBackUrl: '/uploads/dl-back.jpg',
+        }),
+      }),
+    });
+    expect(db.driver.update.mock.calls[1][0].data.dlFrontUrl).toBeUndefined();
+
+    storage.saveFile.mockResolvedValueOnce({
+      url: '/uploads/aadhar-back.jpg',
+      filename: 'aadhar-back.jpg',
+      size: 512,
+      checksum: 'chk-3',
+    });
+    await service.uploadDocument('usr-back', {
+      documentType: 'AADHAR_BACK',
+      filename: 'aadhar_back.jpg',
+      mimeType: 'image/jpeg',
+      contentBase64: Buffer.from('aadhar-back').toString('base64'),
+    });
+    expect(db.driver.update).toHaveBeenLastCalledWith({
+      where: { id: 'drv-back' },
+      data: expect.objectContaining({
+        aadharBackUrl: '/uploads/aadhar-back.jpg',
+        kycDocuments: expect.objectContaining({
+          aadharFrontUrl: '/uploads/aadhar-front.jpg',
+          aadharBackUrl: '/uploads/aadhar-back.jpg',
+        }),
+      }),
+    });
+    expect(db.driver.update.mock.calls[2][0].data.aadharFrontUrl).toBeUndefined();
+  });
 });
 

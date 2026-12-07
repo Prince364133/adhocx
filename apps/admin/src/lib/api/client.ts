@@ -468,14 +468,44 @@ export const adminApi = {
   getMetrics: () => apiClient<AdminMetrics>("/admin/metrics"),
 
   // Drivers & KYC
-  getDrivers: (status?: string) => {
-    const query =
-      status && status !== "ALL" ? `?verificationStatus=${status}` : "";
-    return apiClient<any>(`/admin/drivers${query}`).then((res) => {
-      if (Array.isArray(res)) return res as DriverListItem[];
-      if (res && Array.isArray(res.items)) return res.items as DriverListItem[];
-      return [] as DriverListItem[];
-    });
+  getDriverSummary: () =>
+    apiClient<import("./types").DriverSummaryStats>("/admin/drivers/summary"),
+
+  getDrivers: async (status?: string): Promise<DriverListItem[]> => {
+    const buildQuery = (page: number) => {
+      const params = new URLSearchParams();
+      if (status && status !== "ALL") params.set("verificationStatus", status);
+      params.set("page", String(page));
+      params.set("limit", "100");
+      return `?${params.toString()}`;
+    };
+
+    const first = await apiClient<any>(`/admin/drivers${buildQuery(1)}`);
+    if (Array.isArray(first)) return first as DriverListItem[];
+    if (!first || !Array.isArray(first.items)) return [] as DriverListItem[];
+
+    const allItems: DriverListItem[] = [...(first.items as DriverListItem[])];
+    const totalPages = Math.min(Number(first.totalPages || 1), 50);
+    if (totalPages <= 1) return allItems;
+
+    const restPages = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, idx) =>
+        apiClient<any>(`/admin/drivers${buildQuery(idx + 2)}`)
+          .then((res) => (res && Array.isArray(res.items) ? (res.items as DriverListItem[]) : []))
+          .catch(() => [] as DriverListItem[]),
+      ),
+    );
+
+    const seen = new Set(allItems.map((d) => d.id));
+    for (const chunk of restPages) {
+      for (const item of chunk) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          allItems.push(item);
+        }
+      }
+    }
+    return allItems;
   },
 
   getDriverDetails: (id: string) =>

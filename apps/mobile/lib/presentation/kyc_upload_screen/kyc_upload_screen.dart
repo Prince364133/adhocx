@@ -145,31 +145,26 @@ class _KycUploadScreenState extends State<KycUploadScreen> {
       final isFleet = (AuthService.instance.currentUser?.isFleetDriver ?? false) ||
           onboarding.isJoiningFleet;
 
-      // 3. Authoritative Backend Update via DriverService
-      await DriverService.instance.updateProfile({
-        'fullName': _formData['full_name'],
-        'phone': _formData['phone'],
-        'vehicleType': dynamicVehicleType,
-        'vehiclePlate': (_formData['vehicle_number'] as String?)?.toUpperCase(),
-        'rcNumber': (_formData['rc_number'] as String?)?.toUpperCase(),
-        'dlNumber': (_formData['dl_number'] as String?)?.toUpperCase(),
-        if ((_formData['pan'] as String?)?.trim().isNotEmpty == true)
-          'panNumber': (_formData['pan'] as String).trim().toUpperCase(),
-        'profilePhotoUrl': selfiePath ?? _selfieUrl,
-        'dlFrontUrl': dlFrontPath ?? _uploadedDocs['dl_front'],
-        'dlBackUrl': dlBackPath ?? _uploadedDocs['dl_back'],
-        'rcDocUrl': rcBookPath ?? _uploadedDocs['rc_book'],
-        'insuranceDocUrl': insurancePath ?? _uploadedDocs['insurance'],
-        'aadharFrontUrl': aadhaarPath ?? _uploadedDocs['aadhaar_doc'],
-        if (onboarding.isJoiningFleet && onboarding.fleetCode.isNotEmpty)
-          'fleetCode': onboarding.fleetCode,
-        if (!isFleet) ...{
-          if (bankAcc != null && bankAcc.isNotEmpty) 'bankAccountNumber': bankAcc,
-          if (bankIfsc != null && bankIfsc.isNotEmpty) 'bankIfsc': bankIfsc,
-          if (bankName != null && bankName.isNotEmpty) 'bankName': bankName,
-          if (bankHolder != null && bankHolder.isNotEmpty) 'bankAccountName': bankHolder,
-        },
-      });
+      final effectiveSelfie = selfiePath ?? _selfieUrl;
+      final effectiveDlFront = dlFrontPath ?? _uploadedDocs['dl_front'];
+      final effectiveDlBack = dlBackPath ?? _uploadedDocs['dl_back'];
+      final effectiveRcDoc = rcBookPath ?? _uploadedDocs['rc_book'];
+      final effectiveInsurance = insurancePath ?? _uploadedDocs['insurance'];
+      final effectiveAadhaar = aadhaarPath ?? _uploadedDocs['aadhaar_doc'];
+
+      final documentUrls = <String>[
+        if (effectiveSelfie != null && effectiveSelfie.isNotEmpty) effectiveSelfie,
+        if (effectiveDlFront != null && effectiveDlFront.isNotEmpty) effectiveDlFront,
+        if (effectiveDlBack != null && effectiveDlBack.isNotEmpty) effectiveDlBack,
+        if (effectiveRcDoc != null && effectiveRcDoc.isNotEmpty) effectiveRcDoc,
+        if (effectiveInsurance != null && effectiveInsurance.isNotEmpty) effectiveInsurance,
+        if (effectiveAadhaar != null && effectiveAadhaar.isNotEmpty) effectiveAadhaar,
+      ];
+
+      final vehiclePlate = (_formData['vehicle_number'] as String?)?.trim().toUpperCase();
+      final rcNumber = (_formData['rc_number'] as String?)?.trim().toUpperCase();
+      final dlNumber = (_formData['dl_number'] as String?)?.trim().toUpperCase();
+      final panNumber = (_formData['pan'] as String?)?.trim().toUpperCase();
 
       if (!isFleet &&
           bankAcc != null &&
@@ -184,8 +179,34 @@ class _KycUploadScreenState extends State<KycUploadScreen> {
         ).catchError((_) => null);
       }
 
+      // 3. Authoritative Backend Submission via DriverService (transitions status to UNDER_REVIEW)
+      await DriverService.instance.submitKyc(
+        fleetCode: onboarding.isJoiningFleet && onboarding.fleetCode.isNotEmpty
+            ? onboarding.fleetCode
+            : null,
+        fullName: (_formData['full_name'] as String?)?.trim(),
+        phone: (_formData['phone'] as String?)?.trim(),
+        dlNumber: dlNumber,
+        licenseNumber: dlNumber,
+        panNumber: (panNumber != null && panNumber.isNotEmpty) ? panNumber : null,
+        rcNumber: (rcNumber != null && rcNumber.isNotEmpty) ? rcNumber : null,
+        profilePhotoUrl: effectiveSelfie,
+        dlFrontUrl: effectiveDlFront,
+        dlBackUrl: effectiveDlBack,
+        rcDocUrl: effectiveRcDoc,
+        rcFrontUrl: effectiveRcDoc,
+        insuranceDocUrl: effectiveInsurance,
+        aadharFrontUrl: effectiveAadhaar,
+        documentUrls: documentUrls,
+        vehicleDetails: {
+          'vehicleType': dynamicVehicleType,
+          if (vehiclePlate != null && vehiclePlate.isNotEmpty) 'vehiclePlate': vehiclePlate,
+          if (vehiclePlate != null && vehiclePlate.isNotEmpty) 'plateNumber': vehiclePlate,
+          if (rcNumber != null && rcNumber.isNotEmpty) 'rcNumber': rcNumber,
+        },
+      );
+
       // Trigger non-blocking Digio automated verification checks
-      final effectiveSelfie = selfiePath ?? _selfieUrl;
       if (effectiveSelfie != null && effectiveSelfie.isNotEmpty) {
         DigioService.instance.checkStoredLiveness(imageUrl: effectiveSelfie).catchError((_) => <String, dynamic>{});
       }
