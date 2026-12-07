@@ -544,6 +544,7 @@ export const adminApi = {
     address?: string;
     city?: string;
     verificationStatus?: string;
+    password?: string;
   }) =>
     apiClient<any>("/admin/vendors", {
       method: "POST",

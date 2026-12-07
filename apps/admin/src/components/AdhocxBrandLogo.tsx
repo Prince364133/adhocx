@@ -53,6 +53,8 @@ export const AdhocxBrandLogo: React.FC<AdhocxBrandLogoProps> = ({
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
+        flexShrink: 0,
+        whiteSpace: "nowrap",
       }}
     >
       <div

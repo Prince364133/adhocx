@@ -27,6 +27,7 @@ import { DatabaseService } from '../../database/database.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { assertPhoneAvailable, assertVehiclePlateAvailable, sanitizeRealName } from '../../common';
+import { hashPassword } from '../../common/utils/password.util';
 import { RedisService } from '../../redis/redis.service';
 import { DigioService } from '../digio/digio.service';
 
@@ -730,6 +731,11 @@ export class AdminService {
     }
 
     const verificationStatus = dto.verificationStatus || VerificationStatus.VERIFIED;
+    const rawPassword = dto.password?.trim() || '';
+    if (rawPassword && rawPassword.length < 6) {
+      throw new BadRequestException('Vendor password must be at least 6 characters.');
+    }
+    const passwordHash = rawPassword ? await hashPassword(rawPassword) : undefined;
     const now = new Date();
 
     const result = await this.db.$transaction(
@@ -742,6 +748,7 @@ export class AdminService {
             fullName: dto.fullName.trim(),
             role: UserRole.VENDOR as any,
             status: 'ACTIVE',
+            ...(passwordHash ? { passwordHash, mustChangePassword: false } : {}),
           },
         });
 
@@ -775,6 +782,7 @@ export class AdminService {
         phone: phoneE164,
         email: effectiveEmail,
         verificationStatus,
+        passwordConfigured: Boolean(passwordHash),
       },
     });
 
