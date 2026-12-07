@@ -88,9 +88,18 @@ class UserModel {
     final roleStr = (data['role'] ?? root['role'] ?? 'DRIVER').toString().toUpperCase();
     final bool hasPass = data['hasPassword'] == true || data['passwordSet'] == true || root['hasPassword'] == true;
 
-    final driverProf = (data['driverProfile'] is Map)
+    final rawDriverProf = (data['driverProfile'] is Map)
         ? Map<String, dynamic>.from(data['driverProfile'])
         : (root['driverProfile'] is Map ? Map<String, dynamic>.from(root['driverProfile']) : null);
+    final rootFleetId = data['fleetId'] ?? root['fleetId'];
+    final rootIsFleet = data['isFleetDriver'] == true || root['isFleetDriver'] == true || roleStr == 'FLEET_DRIVER';
+    final driverProf = rawDriverProf != null || rootIsFleet || (rootFleetId != null && rootFleetId.toString().trim().isNotEmpty)
+        ? <String, dynamic>{
+            if (rawDriverProf != null) ...rawDriverProf,
+            if (rootIsFleet) 'isFleetDriver': true,
+            if (rootFleetId != null && rootFleetId.toString().trim().isNotEmpty) 'fleetId': rootFleetId,
+          }
+        : null;
     final vendorProf = (data['vendorProfile'] is Map)
         ? Map<String, dynamic>.from(data['vendorProfile'])
         : (root['vendorProfile'] is Map ? Map<String, dynamic>.from(root['vendorProfile']) : null);
@@ -195,8 +204,10 @@ class UserModel {
     return null;
   }
 
-  bool get isDriver => role == 'DRIVER';
+  bool get isDriver => role == 'DRIVER' || role == 'FLEET_DRIVER';
   bool get isFleetDriver =>
+      role == 'FLEET_DRIVER' ||
+      driverProfile?['role']?.toString().trim().toUpperCase() == 'FLEET_DRIVER' ||
       driverProfile?['isFleetDriver'] == true ||
       (driverProfile?['fleetId']?.toString().trim().isNotEmpty ?? false);
   String? get fleetId {

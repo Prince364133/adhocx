@@ -205,5 +205,35 @@ void main() {
       expect(find.byType(ChoiceChip), findsNothing);
       expect(find.textContaining('No vehicle category is registered'), findsOneWidget);
     });
+
+    testWidgets('blocks fleet drivers resolved from profile and does not fetch or show rate card', (tester) async {
+      var rateCardCalled = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RateCardModal(
+              loadDriverProfile: () async => <String, dynamic>{
+                'vehicleType': 'SUV',
+                'isFleetDriver': true,
+                'fleetId': 'fleet-1',
+              },
+              loadVehicleCategories: () async => [
+                {'vehicleType': 'SUV', 'categoryLabel': 'SUV', 'isActive': true},
+              ],
+              loadRateCard: (_) async {
+                rateCardCalled = true;
+                return null;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(rateCardCalled, isFalse);
+      expect(find.text('Rate cards are managed by your fleet.'), findsOneWidget);
+      expect(find.textContaining('credited to your wallet'), findsNothing);
+    });
   });
 }

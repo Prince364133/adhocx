@@ -306,6 +306,8 @@ class AppRoutes {
       path == '/wallet' ||
       path == '/earnings' ||
       path == '/coupons' ||
+      path == '/rate-card' ||
+      path == '/driver/pricing/rate-card' ||
       path == earningsTransactionsScreen ||
       path == earningsWithdrawScreen ||
       path == earningsWithdrawalDetailsScreen ||

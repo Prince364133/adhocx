@@ -7,8 +7,10 @@ import 'package:adhocx/presentation/corporate_ets/data/corporate_models.dart';
 import 'package:adhocx/presentation/corporate_ets/logic/corporate_ets_coordinator.dart';
 import 'package:adhocx/presentation/corporate_ets/widgets/corporate_offer_sheet.dart';
 import 'package:adhocx/presentation/fleet_incentives_screen/fleet_incentives_screen.dart';
+import 'package:adhocx/presentation/profile_screen/modals/rate_card_modal.dart';
 import 'package:adhocx/routes/app_routes.dart';
 import 'package:adhocx/services/auth_service.dart';
+import 'package:adhocx/services/driver_service.dart';
 import 'package:adhocx/services/onboarding_provider.dart';
 
 UserModel _fleetDriver() => UserModel(
@@ -73,19 +75,65 @@ void main() {
     final normalUser = _normalDriver();
     expect(normalUser.isFleetDriver, isFalse);
     expect(normalUser.canViewDriverPricing, isTrue);
+
+    final fleetRoleUser = UserModel.fromJson(const {
+      'id': 'user-fleet-role',
+      'role': 'FLEET_DRIVER',
+      'phone': '+919876543299',
+    });
+    expect(fleetRoleUser.isDriver, isTrue);
+    expect(fleetRoleUser.isFleetDriver, isTrue);
+    expect(fleetRoleUser.canViewDriverPricing, isFalse);
   });
 
-  test('AppRoutes redirects fleet drivers away from wallet, earnings, and referral routes', () {
+  test('AppRoutes redirects fleet drivers away from wallet, earnings, rate card, and referral routes', () {
     final fleetUser = _fleetDriver();
     expect(AppRoutes.resolveRedirect(fleetUser, AppRoutes.walletScreen), AppRoutes.homeScreen);
     expect(AppRoutes.resolveRedirect(fleetUser, AppRoutes.earningsWithdrawScreen), AppRoutes.homeScreen);
     expect(AppRoutes.resolveRedirect(fleetUser, AppRoutes.referralScreen), AppRoutes.homeScreen);
     expect(AppRoutes.resolveRedirect(fleetUser, '/wallet'), AppRoutes.homeScreen);
     expect(AppRoutes.resolveRedirect(fleetUser, '/earnings'), AppRoutes.homeScreen);
+    expect(AppRoutes.resolveRedirect(fleetUser, '/rate-card'), AppRoutes.homeScreen);
+    expect(AppRoutes.resolveRedirect(fleetUser, '/driver/pricing/rate-card'), AppRoutes.homeScreen);
 
     final normalUser = _normalDriver();
     expect(AppRoutes.resolveRedirect(normalUser, AppRoutes.walletScreen), isNull);
     expect(AppRoutes.resolveRedirect(normalUser, AppRoutes.referralScreen), isNull);
+  });
+
+  test('DriverService.getDriverDistanceRateCard returns null immediately for fleet drivers', () async {
+    AuthService.instance.setCurrentUser(_fleetDriver());
+    expect(await DriverService.instance.getDriverDistanceRateCard(vehicleCategory: 'SEDAN'), isNull);
+
+    AuthService.instance.setCurrentUser(UserModel.fromJson(const {
+      'id': 'user-fleet-role-2',
+      'role': 'FLEET_DRIVER',
+    }));
+    expect(await DriverService.instance.getDriverDistanceRateCard(vehicleCategory: 'SEDAN'), isNull);
+  });
+
+  testWidgets('RateCardModal blocks fleet drivers by session or profile and never calls loadRateCard', (tester) async {
+    var rateCardCalled = false;
+
+    AuthService.instance.setCurrentUser(_fleetDriver());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RateCardModal(
+            vehicleType: 'SEDAN',
+            loadRateCard: (_) async {
+              rateCardCalled = true;
+              return {'slabs': []};
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(rateCardCalled, isFalse);
+    expect(find.text('Rate cards are managed by your fleet.'), findsOneWidget);
+    expect(find.textContaining('credited to your wallet'), findsNothing);
   });
 
   testWidgets('CorporateOfferSheet hides GUARANTEED PAYOUT for fleet drivers', (tester) async {

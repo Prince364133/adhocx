@@ -25,8 +25,8 @@ export class DriverQuoteController {
     @CurrentUser() user: AuthUserDto,
     @Query('vehicleCategory') vehicleCategory?: string,
   ) {
-    if (user.role === UserRole.DRIVER) {
-      await this.distancePricing.assertDriverCanViewPricing(user.id);
+    if (user.role !== UserRole.ADMIN) {
+      await this.distancePricing.assertDriverCanViewPricing(user.id, user);
     }
     return this.distancePricing.getActiveDriverRateCard(vehicleCategory || 'ALL');
   }

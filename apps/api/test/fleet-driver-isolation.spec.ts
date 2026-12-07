@@ -4,6 +4,8 @@ import { LedgerService } from '../src/modules/ledger/ledger.service';
 import { SettlementsService } from '../src/modules/settlements/settlements.service';
 import { SubscriptionsService } from '../src/modules/subscriptions/subscriptions.service';
 import { ReferralsService } from '../src/modules/drivers/referrals/referrals.service';
+import { DistancePricingService } from '../src/modules/pricing/distance-pricing.service';
+import { DriverQuoteController } from '../src/modules/pricing/driver-quote.controller';
 
 describe('Driver Fleet Code Association & Earnings Redaction', () => {
   function createService(dbOverrides: any) {
@@ -278,5 +280,47 @@ describe('Driver Fleet Code Association & Earnings Redaction', () => {
         fleetCode: 'FLT-ABC123',
       }),
     );
+  });
+
+  it('blocks fleet drivers from rate cards in DistancePricingService and DriverQuoteController', async () => {
+    const mockDb: any = {
+      driver: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'd1', fleetId: 'f1' }),
+      },
+    };
+    const pricingSvc = new DistancePricingService(mockDb, {} as any);
+    await expect(pricingSvc.assertDriverCanViewPricing('u1')).rejects.toThrow(ForbiddenException);
+    await expect(
+      pricingSvc.assertDriverCanViewPricing('u-any', { role: 'FLEET_DRIVER' }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      pricingSvc.assertDriverCanViewPricing('u-any', { driverProfile: { isFleetDriver: true } }),
+    ).rejects.toThrow(ForbiddenException);
+
+    const mockPricingArg: any = {
+      assertDriverCanViewPricing: jest.fn(async (userId: string, caller?: any) =>
+        pricingSvc.assertDriverCanViewPricing(userId, caller),
+      ),
+      getActiveDriverRateCard: jest.fn().mockResolvedValue({ planId: 'p1', slabs: [] }),
+    };
+    const controller = new DriverQuoteController(mockPricingArg);
+
+    await expect(
+      controller.getDriverRateCard({ id: 'u1', role: 'DRIVER' as any, isApproved: true }, 'SEDAN'),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      controller.getDriverRateCard({ id: 'u2', role: 'FLEET_DRIVER' as any, isApproved: true }, 'SEDAN'),
+    ).rejects.toThrow(ForbiddenException);
+    expect(mockPricingArg.getActiveDriverRateCard).not.toHaveBeenCalled();
+
+    // Independent driver and admin are still allowed
+    mockDb.driver.findUnique.mockResolvedValueOnce({ id: 'd2', fleetId: null });
+    await expect(
+      controller.getDriverRateCard({ id: 'u-indep', role: 'DRIVER' as any, isApproved: true }, 'SEDAN'),
+    ).resolves.toMatchObject({ planId: 'p1' });
+
+    await expect(
+      controller.getDriverRateCard({ id: 'u-admin', role: 'ADMIN' as any, isApproved: true }, 'SEDAN'),
+    ).resolves.toMatchObject({ planId: 'p1' });
   });
 });

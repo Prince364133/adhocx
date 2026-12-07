@@ -120,6 +120,20 @@ class DriverService {
       if (pUrl != null && pUrl.toString().trim().isNotEmpty && pUrl.toString().trim() != 'null') {
         AuthService.instance.updateCurrentUserProfilePhoto(pUrl.toString().trim());
       }
+      final respFleetId = response['fleetId']?.toString().trim();
+      final respIsFleet = response['isFleetDriver'] == true ||
+          (respFleetId != null && respFleetId.isNotEmpty) ||
+          response['role']?.toString().trim().toUpperCase() == 'FLEET_DRIVER';
+      if (respIsFleet && AuthService.instance.currentUser?.isFleetDriver != true) {
+        AuthService.instance.updateCurrentUser(
+          driverProfile: {
+            'isFleetDriver': true,
+            if (respFleetId != null && respFleetId.isNotEmpty) 'fleetId': respFleetId,
+            if (response['fleetName'] != null) 'fleetName': response['fleetName'],
+            if (response['fleetCode'] != null) 'fleetCode': response['fleetCode'],
+          },
+        );
+      }
     }
     return response;
   }
@@ -703,8 +717,12 @@ class DriverService {
   }
 
   /// Driver rate card (payouts only) for a vehicle category, from the active distance plan.
-  /// Returns null when no plan is active or the request fails.
+  /// Returns null when no plan is active, the user is a fleet driver, or the request fails.
   Future<dynamic> getDriverDistanceRateCard({String? vehicleCategory, bool forceRefresh = false}) async {
+    final user = AuthService.instance.currentUser;
+    if (user?.isFleetDriver == true || user?.canViewDriverPricing == false) {
+      return null;
+    }
     final query = vehicleCategory != null ? {'vehicleCategory': vehicleCategory} : null;
     try {
       final res = await _api.get('/driver/pricing/rate-card', queryParameters: query, force: forceRefresh);

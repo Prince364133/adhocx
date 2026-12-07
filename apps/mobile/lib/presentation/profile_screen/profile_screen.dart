@@ -435,6 +435,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             if (!ctx.mounted) return;
                             Navigator.of(ctx).pop();
                             if (!mounted) return;
+                            await _fetchProfile();
+                            if (!mounted) return;
                             setState(() {});
                             final fleetName = res['fleetName']?.toString() ?? 'Fleet';
                             Fluttertoast.showToast(
@@ -572,61 +574,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: AppSpacing.xl),
 
                 // ── Section 2: Operations / Earnings & Rates ─────────
-                _buildSectionTitle(
-                  AuthService.instance.currentUser?.isFleetDriver == true
-                      ? 'FLEET & TRIPS'
-                      : 'EARNINGS & RATES',
-                  isDark,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _buildCardGroup(
-                  isDark: isDark,
-                  children: [
-                    if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
-                      ProfileMenuItemWidget(
-                        icon: Icons.account_balance_wallet_outlined,
-                        iconColor: AppColors.accentGreen,
-                        label: context.tr('Earnings'),
-                        subtitle: context.tr('Wallet balance, transactions & withdrawals'),
-                        onTap: () => context.push(AppRoutes.walletScreen),
-                      ),
-                      _divider(isDark),
-                      ProfileMenuItemWidget(
-                        icon: Icons.card_giftcard_rounded,
-                        iconColor: AppColors.primary,
-                        label: context.tr('Refer & Earn ₹500'),
-                        subtitle: context.tr('Invite drivers & unlock milestone cash rewards'),
-                        onTap: () => context.push(AppRoutes.referralScreen),
-                      ),
-                      _divider(isDark),
-                    ] else ...[
-                      ProfileMenuItemWidget(
-                        icon: Icons.flag_outlined,
-                        iconColor: AppColors.accentGreen,
-                        label: context.tr('Fleet Goals & Incentives'),
-                        subtitle: context.tr('Track trip targets & active fleet milestones'),
-                        onTap: () => context.push(AppRoutes.fleetIncentivesScreen),
-                      ),
-                      _divider(isDark),
-                    ],
-                    ProfileMenuItemWidget(
-                      icon: Icons.history_rounded,
-                      iconColor: AppColors.info,
-                      label: context.tr('Completed Trips'),
-                      subtitle: context.tr('Review your completed rides'),
-                      onTap: () => context.push(AppRoutes.tripsScreen),
-                    ),
-                    if (AuthService.instance.currentUser?.isFleetDriver != true) ...[
-                      _divider(isDark),
-                      ProfileMenuItemWidget(
-                        icon: Icons.receipt_long_outlined,
-                        iconColor: AppColors.primary,
-                        label: context.tr('Driver Rate Card'),
-                        subtitle: context.tr('Standard base fare & distance rates'),
-                        onTap: () => _openModal(const RateCardModal()),
-                      ),
-                    ],
-                  ],
+                Builder(
+                  builder: (context) {
+                    final currentUser = AuthService.instance.currentUser;
+                    final isFleetDriver = currentUser?.isFleetDriver == true ||
+                        _driverProfile['isFleetDriver'] == true ||
+                        (_driverProfile['fleetId']?.toString().trim().isNotEmpty == true);
+                    final canViewDriverPricing =
+                        (currentUser?.canViewDriverPricing ?? true) && !isFleetDriver;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildSectionTitle(
+                          isFleetDriver ? 'FLEET & TRIPS' : 'EARNINGS & RATES',
+                          isDark,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        _buildCardGroup(
+                          isDark: isDark,
+                          children: [
+                            if (!isFleetDriver) ...[
+                              ProfileMenuItemWidget(
+                                icon: Icons.account_balance_wallet_outlined,
+                                iconColor: AppColors.accentGreen,
+                                label: context.tr('Earnings'),
+                                subtitle: context.tr('Wallet balance, transactions & withdrawals'),
+                                onTap: () => context.push(AppRoutes.walletScreen),
+                              ),
+                              _divider(isDark),
+                              ProfileMenuItemWidget(
+                                icon: Icons.card_giftcard_rounded,
+                                iconColor: AppColors.primary,
+                                label: context.tr('Refer & Earn ₹500'),
+                                subtitle: context.tr('Invite drivers & unlock milestone cash rewards'),
+                                onTap: () => context.push(AppRoutes.referralScreen),
+                              ),
+                              _divider(isDark),
+                            ] else ...[
+                              ProfileMenuItemWidget(
+                                icon: Icons.flag_outlined,
+                                iconColor: AppColors.accentGreen,
+                                label: context.tr('Fleet Goals & Incentives'),
+                                subtitle: context.tr('Track trip targets & active fleet milestones'),
+                                onTap: () => context.push(AppRoutes.fleetIncentivesScreen),
+                              ),
+                              _divider(isDark),
+                            ],
+                            ProfileMenuItemWidget(
+                              icon: Icons.history_rounded,
+                              iconColor: AppColors.info,
+                              label: context.tr('Completed Trips'),
+                              subtitle: context.tr('Review your completed rides'),
+                              onTap: () => context.push(AppRoutes.tripsScreen),
+                            ),
+                            if (canViewDriverPricing) ...[
+                              _divider(isDark),
+                              ProfileMenuItemWidget(
+                                icon: Icons.receipt_long_outlined,
+                                iconColor: AppColors.primary,
+                                label: context.tr('Driver Rate Card'),
+                                subtitle: context.tr('Standard base fare & distance rates'),
+                                onTap: () => _openModal(const RateCardModal()),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.xl),
 
@@ -662,7 +678,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onTap: _showThemeSelector,
                     ),
                     if (AuthService.instance.currentUser?.isDriver == true &&
-                        AuthService.instance.currentUser?.isFleetDriver != true) ...[
+                        AuthService.instance.currentUser?.isFleetDriver != true &&
+                        _driverProfile['isFleetDriver'] != true &&
+                        (_driverProfile['fleetId']?.toString().trim().isEmpty ?? true)) ...[
                       _divider(isDark),
                       ProfileMenuItemWidget(
                         icon: Icons.domain_add_rounded,

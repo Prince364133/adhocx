@@ -782,7 +782,8 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Driver view: payout and route only (never the vendor charge or spread). */
-  async assertDriverCanViewPricing(driverUserId: string): Promise<void> {
+  async assertDriverCanViewPricing(driverUserId: string, callerContext?: any): Promise<void> {
+    assertNotFleetDriverFinanceRestricted(callerContext);
     const driver = await this.db.driver.findUnique({
       where: { userId: driverUserId },
       select: { id: true, fleetId: true },

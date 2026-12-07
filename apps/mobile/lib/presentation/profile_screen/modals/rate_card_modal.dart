@@ -188,6 +188,25 @@ class RateCardModal extends StatefulWidget {
         clean(onboardingVehicleType);
   }
 
+  /// Fleet drivers are managed and settled by their fleet partner and must never
+  /// access driver rate cards.
+  static bool isFleetDriverRestricted({
+    UserModel? currentUser,
+    dynamic profile,
+  }) {
+    if (currentUser != null && (currentUser.isFleetDriver || !currentUser.canViewDriverPricing)) {
+      return true;
+    }
+    if (profile is Map) {
+      if (profile['isFleetDriver'] == true) return true;
+      final fleetId = profile['fleetId']?.toString().trim();
+      if (fleetId != null && fleetId.isNotEmpty) return true;
+      final role = profile['role']?.toString().trim().toUpperCase();
+      if (role == 'FLEET_DRIVER') return true;
+    }
+    return false;
+  }
+
   /// Resolves a display label for [vehicleType] from pricing categories with a clean fallback.
   static String resolveVehicleLabel(
     String vehicleType,
@@ -219,6 +238,7 @@ class _RateCardModalState extends State<RateCardModal> {
   final ScrollController _scrollController = ScrollController();
 
   bool _isLoading = true;
+  bool _isFleetDriverRestricted = false;
   String? _driverVehicleType;
   String? _driverVehicleLabel;
   List<Map<String, dynamic>> _databaseSlabs = [];
@@ -247,8 +267,19 @@ class _RateCardModalState extends State<RateCardModal> {
   }
 
   Future<void> _loadDriverRateCard() async {
+    if (RateCardModal.isFleetDriverRestricted(currentUser: AuthService.instance.currentUser)) {
+      setState(() {
+        _isFleetDriverRestricted = true;
+        _isLoading = false;
+        _databaseSlabs = [];
+        _loadError = 'Rate cards are managed by your fleet.';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
+      _isFleetDriverRestricted = false;
       _databaseSlabs = [];
       _loadError = null;
     });
@@ -265,6 +296,19 @@ class _RateCardModalState extends State<RateCardModal> {
       }
 
       if (!mounted) return;
+
+      if (RateCardModal.isFleetDriverRestricted(
+        currentUser: AuthService.instance.currentUser,
+        profile: profile,
+      )) {
+        setState(() {
+          _isFleetDriverRestricted = true;
+          _isLoading = false;
+          _databaseSlabs = [];
+          _loadError = 'Rate cards are managed by your fleet.';
+        });
+        return;
+      }
 
       final vehicleType = RateCardModal.resolveDriverVehicleType(
         explicitVehicleType: widget.vehicleType,
@@ -491,30 +535,31 @@ class _RateCardModalState extends State<RateCardModal> {
           const SizedBox(height: 14),
 
           // Fixed Payout Guarantee Callout
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.success.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.check_circle_outline, color: AppColors.success, size: 18),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'The listed rate-card payout is credited to your wallet after verified OTP completion. Prices are loaded dynamically from the database.',
-                    style: TextStyle(
-                      color: AppColors.success,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+          if (!_isFleetDriverRestricted)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.check_circle_outline, color: AppColors.success, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'The listed rate-card payout is credited to your wallet after verified OTP completion. Prices are loaded dynamically from the database.',
+                      style: TextStyle(
+                        color: AppColors.success,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

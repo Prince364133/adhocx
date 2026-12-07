@@ -1,11 +1,29 @@
 import { ForbiddenException } from '@nestjs/common';
 
-export function isFleetDriverRecord(driver: { fleetId?: string | null } | null | undefined): boolean {
-  return Boolean(driver?.fleetId && String(driver.fleetId).trim().length > 0);
+export interface FleetDriverLike {
+  fleetId?: string | null;
+  isFleetDriver?: boolean | null;
+  role?: string | null;
+  driverProfile?: {
+    fleetId?: string | null;
+    isFleetDriver?: boolean | null;
+    role?: string | null;
+  } | null;
+}
+
+export function isFleetDriverRecord(driver: FleetDriverLike | null | undefined): boolean {
+  if (!driver) return false;
+  if (driver.isFleetDriver === true) return true;
+  if (driver.fleetId && String(driver.fleetId).trim().length > 0) return true;
+  if (String(driver.role ?? '').trim().toUpperCase() === 'FLEET_DRIVER') return true;
+  if (driver.driverProfile) {
+    return isFleetDriverRecord(driver.driverProfile);
+  }
+  return false;
 }
 
 export function assertNotFleetDriverFinanceRestricted(
-  driver: { fleetId?: string | null } | null | undefined,
+  driver: FleetDriverLike | null | undefined,
 ): void {
   if (isFleetDriverRecord(driver)) {
     throw new ForbiddenException({
