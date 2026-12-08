@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpException, Logger, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@adhocx/contracts';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -21,11 +21,27 @@ const requireTenant = (tenantId?: string): string => {
   return tenantId;
 };
 
+function progressErrorMessage(error: unknown, step: 'shift' | 'routes'): string {
+  if (error instanceof HttpException) {
+    const response = error.getResponse();
+    const message = typeof response === 'string'
+      ? response
+      : (response as { message?: string | string[] }).message;
+    if (typeof message === 'string') return message;
+    if (Array.isArray(message) && message.every((item) => typeof item === 'string')) return message.join(' ');
+  }
+  return step === 'routes'
+    ? 'Routes could not be created. Check assigned employee locations and try again.'
+    : 'The shift could not be saved. Check the shift details and try again.';
+}
+
 @ApiTags('Corporate ETS - Scheduling (shift templates, holidays, auto-planner)')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard, CorporateAccessGuard)
 @Controller('corporate/scheduling')
 export class CorporateSchedulingController {
+  private readonly logger = new Logger(CorporateSchedulingController.name);
+
   constructor(
     private readonly shifts: CorporateShiftTemplateService,
     private readonly autoPlanner: CorporateAutoPlannerService,
@@ -47,6 +63,62 @@ export class CorporateSchedulingController {
     return this.shifts.createShiftTemplate(requireTenant(body?.tenantId), body, req.user?.id, req.user?.role);
   }
 
+  @Post('shift-templates/progress')
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
+  @CorporateTenantScoped()
+  @ApiOperation({ summary: 'Create a shift template and stream actual shift and route-planning progress' })
+  public async createShiftTemplateWithProgress(
+    @Body() body: CreateShiftTemplateInput & { tenantId: string },
+    @Req() req: any,
+    @Res() response: any,
+  ) {
+    const tenantId = requireTenant(body?.tenantId);
+    response.status(200);
+    response.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    response.setHeader('Cache-Control', 'no-cache, no-transform');
+    response.setHeader('Connection', 'keep-alive');
+    response.setHeader('X-Accel-Buffering', 'no');
+    response.flushHeaders?.();
+
+    let activeStep: 'shift' | 'routes' = 'shift';
+    let failureProgressSent = false;
+    const send = (message: unknown) => {
+      if (response.writableEnded) return;
+      const event = message as { type?: string; progress?: { status?: string } };
+      if (event.type === 'progress' && event.progress?.status === 'failed') failureProgressSent = true;
+      response.write(`data: ${JSON.stringify(message)}\n\n`);
+      response.flush?.();
+    };
+
+    send({ type: 'progress', progress: { step: 'shift', status: 'in_progress' } });
+    try {
+      const shift = await this.shifts.createShiftTemplate(
+        tenantId,
+        body,
+        req.user?.id,
+        req.user?.role,
+        (progress) => {
+          activeStep = progress.step;
+          send({ type: 'progress', progress });
+        },
+      );
+      send({ type: 'result', result: shift });
+    } catch (error) {
+      this.logger.error(JSON.stringify({
+        event: 'corporate_shift_template.progress_request_failed',
+        step: activeStep,
+        error: error instanceof Error ? error.message : String(error),
+      }));
+      const message = progressErrorMessage(error, activeStep);
+      if (!failureProgressSent) {
+        send({ type: 'progress', progress: { step: activeStep, status: 'failed', message } });
+      }
+      send({ type: 'error', step: activeStep, message });
+    } finally {
+      response.end();
+    }
+  }
+
   @Patch('shift-templates/:shiftId')
   @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
   @CorporateTenantScoped()
@@ -60,6 +132,23 @@ export class CorporateSchedulingController {
       requireTenant(body?.tenantId),
       shiftId,
       body,
+      req.user?.id,
+      req.user?.role,
+    );
+  }
+
+  @Delete('shift-templates/:shiftId')
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
+  @CorporateTenantScoped()
+  @ApiOperation({ summary: 'Delete a shift template' })
+  public async deleteShiftTemplate(
+    @Param('shiftId') shiftId: string,
+    @Query('tenantId') tenantId: string,
+    @Req() req: any,
+  ) {
+    return this.shifts.deleteShiftTemplate(
+      requireTenant(tenantId),
+      shiftId,
       req.user?.id,
       req.user?.role,
     );

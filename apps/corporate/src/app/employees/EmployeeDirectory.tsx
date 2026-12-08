@@ -552,23 +552,24 @@ function EmployeeEditor({
 
 function EmployeeDetails({
   employee,
+  managerName,
   onClose,
 }: {
   employee: EmployeeRecord;
+  managerName: string | null;
   onClose: () => void;
 }) {
   return (
     <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="employee-detail-title">
         <header className={styles.drawerHeader}>
-          <div><h2 id="employee-detail-title">Employee profile</h2><p>Tenant employee record</p></div>
+          <div><h2 id="employee-detail-title">Employee details</h2></div>
           <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close"><X size={18} /></button>
         </header>
         <div className={styles.drawerBody}>
           <div className={styles.profile}>
             <EmployeeAvatar name={employee.fullName} />
             <h3>{employee.fullName}</h3>
-            <span className={`${styles.status} ${employee.status === 'Active' ? styles.statusActive : styles.statusInactive}`}><i />{employee.status}</span>
             <span className={styles.profileId}>{employee.employeeId}</span>
           </div>
           <section className={styles.detailSection}>
@@ -580,6 +581,12 @@ function EmployeeDetails({
             <h3>Address</h3>
             <div className={styles.detailItem}><span>Address</span><strong>{employee.homeAddress || 'Not provided'}</strong></div>
           </section>
+          {managerName && (
+            <section className={styles.detailSection}>
+              <h3>Manager</h3>
+              <div className={styles.detailItem}><span>Assigned manager</span><strong>{managerName}</strong></div>
+            </section>
+          )}
         </div>
         <footer className={styles.drawerFooter}>
           <button type="button" className={styles.secondaryButton} onClick={onClose}>Close</button>
@@ -1162,6 +1169,13 @@ export default function EmployeeDirectory({
     setImportStatus('');
   };
 
+  const selectedManager = selectedEmployee?.managerUserId
+    ? managers.find((manager) => manager.id === selectedEmployee.managerUserId)
+    : undefined;
+  const selectedManagerName = selectedEmployee?.managerUserId
+    ? selectedManager?.fullName || selectedManager?.email || selectedEmployee.managerUserId
+    : null;
+
   return (
     <main className={styles.page}>
       <div className={styles.heading}>
@@ -1370,6 +1384,7 @@ export default function EmployeeDirectory({
       {!managerAccess && drawerMode === 'view' && selectedEmployee && (
         <EmployeeDetails
           employee={selectedEmployee}
+          managerName={selectedManagerName}
           onClose={() => { setDrawerMode(null); setSelectedEmployee(null); }}
         />
       )}

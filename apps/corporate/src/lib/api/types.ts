@@ -503,6 +503,12 @@ export interface ShiftTemplate {
   status?: string;
 }
 
+export interface ShiftCreationProgressEvent {
+  step: 'shift' | 'routes' | 'complete';
+  status: 'in_progress' | 'completed' | 'failed';
+  message?: string;
+}
+
 export interface ShiftAssignmentImportIssue {
   row: number;
   employeeId?: string;
@@ -1275,6 +1281,8 @@ export interface CustomBookingSummary {
   totalBookings: number;
   totalCabs: number;
   assignedCabs: number;
+  assignedBookings: number;
+  unassignedBookings: number;
   searching: number;
   inProgress: number;
   completed: number;

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, MapPin, Navigation } from 'lucide-react';
+import { useGoogleMapsApiKey } from '../../lib/maps/useGoogleMapsApiKey';
 
 export interface GoogleRouteMapStop {
   id?: string;
@@ -104,12 +105,14 @@ export function GoogleRouteMap({
   const polylineRef = useRef<any>(null);
   const infoWindowRef = useRef<any>(null);
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
+  const { apiKey, error: apiKeyError } = useGoogleMapsApiKey();
   const [mapReady, setMapReady] = useState(false);
-  const [mapError, setMapError] = useState<string | null>(
-    apiKey ? null : 'Google Maps browser API key (NEXT_PUBLIC_GOOGLE_MAPS_KEY) is not configured.',
-  );
+  const [mapError, setMapError] = useState<string | null>(null);
   const [themeRevision, setThemeRevision] = useState(0);
+
+  useEffect(() => {
+    if (apiKeyError) setMapError(apiKeyError);
+  }, [apiKeyError]);
 
   useEffect(() => {
     const root = document.documentElement;

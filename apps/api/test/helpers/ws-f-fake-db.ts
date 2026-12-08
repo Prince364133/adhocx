@@ -2,7 +2,7 @@
  * Minimal in-memory Prisma stand-in for the WS-F specs. Supports the query shapes the WS-F code
  * and RouteSolverService use: equality, in / not / gt / gte / lt / lte / equals(+mode), OR,
  * relation filters (`employee: { officeId }`, `routeStop: { is: null }`), select / include,
- * orderBy, take, unique-key P2002 errors and createMany({ skipDuplicates }).
+ * orderBy, take, unique-key P2002 errors, and bulk create / delete operations.
  */
 import { randomUUID } from 'crypto';
 import * as ExcelJS from 'exceljs';
@@ -179,6 +179,19 @@ export class FakeTable {
     }
     return { count };
   });
+  createManyAndReturn = jest.fn(async (args: any) => {
+    const inserted: Row[] = [];
+    for (const data of args.data) {
+      const row: Row = { id: randomUUID(), createdAt: new Date(), updatedAt: new Date(), ...(this.def.defaults?.() ?? {}), ...data };
+      if (!this.checkUnique(row)) {
+        if (args.skipDuplicates) continue;
+        throw Object.assign(new Error(`Unique constraint failed on ${this.name}`), { code: 'P2002' });
+      }
+      this.rows.set(row.id, row);
+      inserted.push(this.project(row, args));
+    }
+    return inserted;
+  });
   update = jest.fn(async (args: any) => {
     const row = [...this.rows.values()].find((r) => this.matches(r, args.where));
     if (!row) throw Object.assign(new Error(`${this.name} not found`), { code: 'P2025' });
@@ -209,6 +222,15 @@ export class FakeTable {
     if (row) this.rows.delete(row.id);
     return row;
   });
+  deleteMany = jest.fn(async (args: any) => {
+    let count = 0;
+    for (const row of [...this.rows.values()]) {
+      if (!this.matches(row, args.where)) continue;
+      this.rows.delete(row.id);
+      count++;
+    }
+    return { count };
+  });
 }
 
 export class FakeDb {
@@ -238,7 +260,6 @@ export class FakeDb {
     def('corporateCostCenter', { uniques: [['tenantId', 'code']] });
     def('corporateTenantPolicy', { uniques: [['tenantId', 'version']] });
     def('corporateShiftTemplate', {
-      uniques: [['tenantId', 'name']],
       defaults: () => ({ isActive: true, demandGeneratedThrough: null }),
     });
     def('corporateHoliday');

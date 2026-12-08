@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { MapPin, Navigation, Search, X } from 'lucide-react';
 import { PageLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { Button } from '../../components/common/Button';
+import { useGoogleMapsApiKey } from '../../lib/maps/useGoogleMapsApiKey';
 import styles from './LocationSearch.module.css';
 
 interface SelectedLocation {
@@ -19,8 +20,9 @@ function LocationSearchInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const mode = searchParams.get('mode') || 'pickup';
+  const embedded = searchParams.get('embedded') === 'true';
   const initialQuery = searchParams.get('q') || '';
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
+  const { apiKey, error: apiKeyError } = useGoogleMapsApiKey();
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -34,12 +36,24 @@ function LocationSearchInner() {
   const [loading, setLoading] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [mapInitialized, setMapInitialized] = useState(false);
-  const [mapError, setMapError] = useState<string | null>(
-    apiKey ? null : 'Google Maps browser API key (NEXT_PUBLIC_GOOGLE_MAPS_KEY) is not configured.',
-  );
+  const [mapError, setMapError] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [reverseGeocoding, setReverseGeocoding] = useState(false);
   const [reverseGeocodeError, setReverseGeocodeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!embedded) return;
+
+    const previousBackgroundColor = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = 'transparent';
+    return () => {
+      document.body.style.backgroundColor = previousBackgroundColor;
+    };
+  }, [embedded]);
+
+  useEffect(() => {
+    if (apiKeyError) setMapError(apiKeyError);
+  }, [apiKeyError]);
 
   const placeMarker = useCallback((location: SelectedLocation) => {
     const maps = (window as any).google?.maps;
@@ -172,7 +186,7 @@ function LocationSearchInner() {
     if (!apiKey) return;
 
     const maps = (window as any).google?.maps;
-    if (typeof maps?.Map === 'function') {
+    if (typeof maps?.Map === 'function' || typeof maps?.importLibrary === 'function') {
       setMapReady(true);
       setMapError(null);
       return;
@@ -180,7 +194,8 @@ function LocationSearchInner() {
 
     const existingScript = document.getElementById('google-maps-script') as HTMLScriptElement | null;
     const handleLoad = () => {
-      if (typeof (window as any).google?.maps?.Map === 'function') {
+      const loadedMaps = (window as any).google?.maps;
+      if (typeof loadedMaps?.Map === 'function' || typeof loadedMaps?.importLibrary === 'function') {
         setMapReady(true);
         setMapError(null);
       } else {
@@ -218,30 +233,58 @@ function LocationSearchInner() {
   useEffect(() => {
     if (!mapReady || !mapContainerRef.current || mapRef.current) return;
 
-    const maps = (window as any).google?.maps;
-    if (typeof maps?.Map !== 'function') {
-      setMapError('Google Maps is not available in this browser session.');
-      return;
-    }
-
-    const map = new maps.Map(mapContainerRef.current, {
-      center: DEFAULT_MAP_CENTER,
-      zoom: 12,
-      mapTypeControl: false,
-      streetViewControl: false,
-      fullscreenControl: true,
-    });
-    mapRef.current = map;
-    geocoderRef.current = new maps.Geocoder();
-    setMapInitialized(true);
-    const clickListener = map.addListener('click', (event: any) => {
-      if (event.latLng) {
-        selectPointRef.current(event.latLng.lat(), event.latLng.lng());
+    const mapContainer = mapContainerRef.current;
+    let cancelled = false;
+    let clickListener: { remove: () => void } | null = null;
+    const initializeMap = async () => {
+      const maps = (window as any).google?.maps;
+      if (!maps) {
+        setMapError('Google Maps is not available in this browser session.');
+        return;
       }
-    });
 
+      let MapConstructor = maps.Map;
+      let GeocoderConstructor = maps.Geocoder;
+      if (typeof maps.importLibrary === 'function') {
+        try {
+          const [mapLibrary, geocodingLibrary] = await Promise.all([
+            typeof MapConstructor === 'function' ? Promise.resolve(null) : maps.importLibrary('maps'),
+            typeof GeocoderConstructor === 'function' ? Promise.resolve(null) : maps.importLibrary('geocoding'),
+          ]);
+          MapConstructor = MapConstructor ?? mapLibrary?.Map;
+          GeocoderConstructor = GeocoderConstructor ?? geocodingLibrary?.Geocoder;
+        } catch (error) {
+          if (!cancelled) {
+            setMapError(error instanceof Error ? error.message : 'Unable to initialize the Google Maps libraries.');
+          }
+          return;
+        }
+      }
+      if (cancelled || typeof MapConstructor !== 'function') {
+        if (!cancelled) setMapError('Google Maps could not initialize the map library.');
+        return;
+      }
+
+      const map = new MapConstructor(mapContainer, {
+        center: DEFAULT_MAP_CENTER,
+        zoom: 12,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: true,
+      });
+      mapRef.current = map;
+      geocoderRef.current = typeof GeocoderConstructor === 'function' ? new GeocoderConstructor() : null;
+      setMapInitialized(true);
+      clickListener = map.addListener('click', (event: any) => {
+        if (event.latLng) {
+          selectPointRef.current(event.latLng.lat(), event.latLng.lng());
+        }
+      });
+    };
+    void initializeMap();
     return () => {
-      clickListener.remove();
+      cancelled = true;
+      clickListener?.remove();
       markerRef.current?.setMap(null);
       markerRef.current = null;
       geocoderRef.current = null;
@@ -257,11 +300,22 @@ function LocationSearchInner() {
 
   const handleSelect = () => {
     if (!selectedLocation || reverseGeocoding) return;
+    if (embedded) {
+      window.parent.postMessage(
+        { type: 'location-picker-select', mode, location: selectedLocation },
+        window.location.origin,
+      );
+      return;
+    }
     sessionStorage.setItem('selectedLocation', JSON.stringify({ ...selectedLocation, mode }));
     router.push(searchParams.get('return') || '/custom-bookings');
   };
 
   const handleClose = () => {
+    if (embedded) {
+      window.parent.postMessage({ type: 'location-picker-close' }, window.location.origin);
+      return;
+    }
     router.push(searchParams.get('return') || '/custom-bookings');
   };
 

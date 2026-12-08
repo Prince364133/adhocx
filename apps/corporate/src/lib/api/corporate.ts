@@ -4,7 +4,7 @@
  * ADMIN-only. Tenant-scoped endpoints receive the tenant id from the token; CorporateAccessGuard
  * forces it server side anyway and rejects any other value.
  */
-import { apiDownload, apiRequest, qs } from './client';
+import { apiDownload, apiRequest, apiRequestWithProgress, qs } from './client';
 import type {
   CreateCorporateOfficeDto,
   CreateCorporateTransportZoneDto,
@@ -48,6 +48,7 @@ import type {
   RouteTimeline,
   RouteTracking,
   ShiftTemplate,
+  ShiftCreationProgressEvent,
   ShiftAssignmentImportResult,
   SosAlert,
   SafetyIncident,
@@ -412,6 +413,23 @@ export const schedulingApi = {
       method: 'POST',
       body: { ...body, tenantId },
     }),
+  createShiftTemplateWithProgress: (
+    tenantId: string,
+    body: {
+      name: string;
+      loginTime: string;
+      logoutTime: string;
+      weekdays: number[];
+      isActive?: boolean;
+      employeeIds?: string[];
+    },
+    onProgress: (progress: ShiftCreationProgressEvent) => void,
+  ) =>
+    apiRequestWithProgress<ShiftTemplate, ShiftCreationProgressEvent>(
+      '/corporate/scheduling/shift-templates/progress',
+      { method: 'POST', body: { ...body, tenantId } },
+      onProgress,
+    ),
   updateShiftTemplate: (
     tenantId: string,
     shiftId: string,
@@ -428,6 +446,11 @@ export const schedulingApi = {
       method: 'PATCH',
       body: { ...body, tenantId },
     }),
+  deleteShiftTemplate: (tenantId: string, shiftId: string) =>
+    apiRequest<{ id: string; deleted: boolean }>(
+      `/corporate/scheduling/shift-templates/${shiftId}${qs({ tenantId })}`,
+      { method: 'DELETE' },
+    ),
   importShiftEmployees: (tenantId: string, shiftId: string, file: File) => {
     const formData = new FormData();
     formData.append('file', file);

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, Check, CheckCircle2, Clock3, Layers, Plus, Search, Users, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, Check, CheckCircle2, Clock3, Layers, Loader2, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { employeeApi, schedulingApi } from '../../../lib/api/corporate';
-import type { Employee, ShiftTemplate } from '../../../lib/api/types';
+import type { Employee, ShiftCreationProgressEvent, ShiftTemplate } from '../../../lib/api/types';
 import styles from './ShiftManagement.module.css';
 import LazyScrollSentinel from '../../../components/common/LazyScrollSentinel';
 import { MetricCard } from '../../../components/common/MetricCard';
@@ -23,6 +23,24 @@ const weekdays = [
 
 type ShiftField = 'name' | 'loginTime' | 'logoutTime' | 'weekdays';
 type ShiftStatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
+type ShiftSortKey = 'loginTime' | 'logoutTime' | 'employeeCount';
+type SortDirection = 'asc' | 'desc';
+type ProgressStepKey = 'shift' | 'routes' | 'complete';
+type ProgressStepStatus = 'pending' | 'in_progress' | 'completed' | 'failed';
+
+interface ShiftProgressStep {
+  key: ProgressStepKey;
+  label: string;
+  status: ProgressStepStatus;
+  message?: string;
+}
+
+interface ShiftProgressModal {
+  status: 'processing' | 'success' | 'failed';
+  steps: ShiftProgressStep[];
+  shiftCreated: boolean;
+  error?: string;
+}
 
 const shiftFormKey = (value: {
   name: string;
@@ -51,12 +69,22 @@ export default function ShiftManagementPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [deletingShiftId, setDeletingShiftId] = useState<string | null>(null);
+  const [deleteConfirmShift, setDeleteConfirmShift] = useState<ShiftTemplate | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [selectedShift, setSelectedShift] = useState<ShiftTemplate | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [progressModal, setProgressModal] = useState<ShiftProgressModal | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ShiftField, string>>>({});
   const [employeeSearch, setEmployeeSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<ShiftStatusFilter>('ALL');
+  const [templateSearch, setTemplateSearch] = useState('');
+  const [sortBy, setSortBy] = useState<ShiftSortKey>('loginTime');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [assignedOnly, setAssignedOnly] = useState(false);
   const [baselineFormKey, setBaselineFormKey] = useState<string | null>(null);
+  const savingRef = useRef(false);
   const [form, setForm] = useState({
     name: '',
     loginTime: '',
@@ -66,14 +94,14 @@ export default function ShiftManagementPage() {
     employeeIds: [] as string[],
   });
 
-  const loadShifts = useCallback(async () => {
+  const loadShifts = useCallback(async (background = false) => {
     if (!tenantId) {
       setShifts([]);
       setIsLoading(false);
       return;
     }
 
-    setIsLoading(true);
+    if (!background) setIsLoading(true);
     setError(null);
     try {
       const [shiftTemplates, employeePage] = await Promise.all([
@@ -86,23 +114,50 @@ export default function ShiftManagementPage() {
       console.error('Failed to load shift templates:', err);
       setError('Unable to load tenant shift templates. Please try again.');
     } finally {
-      setIsLoading(false);
+      if (!background) setIsLoading(false);
     }
   }, [tenantId]);
+
+  const deleteShift = async () => {
+    if (!tenantId || !deleteConfirmShift || deletingShiftId) return;
+    const shift = deleteConfirmShift;
+    setDeletingShiftId(shift.id);
+    setDeleteError(null);
+    try {
+      await schedulingApi.deleteShiftTemplate(tenantId, shift.id);
+      setDeleteConfirmShift(null);
+      if (selectedShift?.id === shift.id) setSelectedShift(null);
+      setToastMessage('Shift deleted successfully');
+      await loadShifts(true);
+    } catch (err) {
+      console.error('Failed to delete shift template:', err);
+      setDeleteError(err instanceof Error ? err.message : 'Unable to delete the shift template. Please try again.');
+    } finally {
+      setDeletingShiftId(null);
+    }
+  };
 
   useEffect(() => {
     void loadShifts();
   }, [loadShifts]);
 
-  useEffect(() => {
-    if (!showCreateForm) return;
+  const isProgressModalOpen = progressModal !== null;
 
+  useEffect(() => {
+    if (!showCreateForm && !isProgressModalOpen && !selectedShift && !deleteConfirmShift) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isSaving) {
-        setShowCreateForm(false);
-        setEditingId(null);
+      if (event.key === 'Escape' && !isSaving && !isProgressModalOpen) {
+        if (deleteConfirmShift) {
+          setDeleteConfirmShift(null);
+          setDeleteError(null);
+        } else if (selectedShift) {
+          setSelectedShift(null);
+        } else {
+          setShowCreateForm(false);
+          setEditingId(null);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -111,11 +166,23 @@ export default function ShiftManagementPage() {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showCreateForm, isSaving]);
+  }, [showCreateForm, isSaving, isProgressModalOpen, selectedShift, deleteConfirmShift]);
+
+  useEffect(() => {
+    if (progressModal?.status !== 'success') return;
+    const timeoutId = window.setTimeout(() => setProgressModal(null), 1800);
+    return () => window.clearTimeout(timeoutId);
+  }, [progressModal?.status]);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timeoutId = window.setTimeout(() => setToastMessage(null), 3200);
+    return () => window.clearTimeout(timeoutId);
+  }, [toastMessage]);
 
   const createShift = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!tenantId) return;
+    if (!tenantId || savingRef.current) return;
 
     const nextFieldErrors: Partial<Record<ShiftField, string>> = {};
     if (!form.name.trim()) nextFieldErrors.name = 'Enter a shift template name.';
@@ -128,22 +195,85 @@ export default function ShiftManagementPage() {
       return;
     }
 
+    const shiftBody = {
+      name: form.name.trim(),
+      loginTime: form.loginTime,
+      logoutTime: form.logoutTime,
+      weekdays: form.weekdays,
+      isActive: form.isActive,
+      employeeIds: form.employeeIds,
+    };
+    savingRef.current = true;
     setIsSaving(true);
     setFormError(null);
-    try {
-      const shiftBody = {
-        name: form.name.trim(),
-        loginTime: form.loginTime,
-        logoutTime: form.logoutTime,
-        weekdays: form.weekdays,
-        isActive: form.isActive,
-        employeeIds: form.employeeIds,
-      };
-      if (editingId) {
+
+    if (editingId) {
+      try {
         await schedulingApi.updateShiftTemplate(tenantId, editingId, shiftBody);
-      } else {
-        await schedulingApi.createShiftTemplate(tenantId, shiftBody);
+        setShowCreateForm(false);
+        setEditingId(null);
+        setBaselineFormKey(null);
+        setForm({ name: '', loginTime: '', logoutTime: '', isActive: true, weekdays: [], employeeIds: [] });
+        setToastMessage('Shift updated successfully');
+        void loadShifts(true);
+      } catch (err) {
+        console.error('Failed to update shift template:', err);
+        setFormError(err instanceof Error ? err.message : 'Unable to update the shift template. Check the details and try again.');
+      } finally {
+        savingRef.current = false;
+        setIsSaving(false);
       }
+      return;
+    }
+
+    const shiftCreatedSteps: ShiftProgressStep[] = [
+      { key: 'shift', label: 'Creating Shift', status: 'in_progress' },
+      ...(form.isActive && form.employeeIds.length > 0
+        ? [{ key: 'routes' as const, label: 'Creating Routes', status: 'pending' as const }]
+        : []),
+      { key: 'complete', label: 'Shift Creation Completed', status: 'pending' },
+    ];
+    let shiftCreated = false;
+    let routesFailed = false;
+    setProgressModal({ status: 'processing', steps: shiftCreatedSteps, shiftCreated: false });
+
+    try {
+      await schedulingApi.createShiftTemplateWithProgress(tenantId, shiftBody, (progress: ShiftCreationProgressEvent) => {
+        if (progress.step === 'shift' && progress.status === 'completed') shiftCreated = true;
+        if (progress.step === 'shift' && progress.status === 'failed') shiftCreated = false;
+        if (progress.step === 'routes' && progress.status === 'failed') routesFailed = true;
+        setProgressModal((current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            shiftCreated: progress.step === 'shift' && progress.status === 'failed'
+              ? false
+              : current.shiftCreated || (progress.step === 'shift' && progress.status === 'completed'),
+            steps: current.steps.map((step) =>
+              step.key === progress.step
+                ? { ...step, status: progress.status, message: progress.message }
+                : step,
+            ),
+          };
+        });
+      });
+
+      setProgressModal((current) => current && ({
+        ...current,
+        status: 'success',
+        shiftCreated: true,
+        steps: current.steps.map((step) =>
+          step.key === 'complete'
+            ? {
+                ...step,
+                status: 'completed',
+                message: routesFailed
+                  ? 'The shift was saved. Route planning did not complete.'
+                  : 'The shift and route-planning workflow completed.',
+              }
+            : step,
+        ),
+      }));
       setShowCreateForm(false);
       setEditingId(null);
       setBaselineFormKey(null);
@@ -151,8 +281,36 @@ export default function ShiftManagementPage() {
       await loadShifts();
     } catch (err) {
       console.error('Failed to create shift template:', err);
-      setFormError(err instanceof Error ? err.message : 'Unable to create the shift template. Check the details and try again.');
+      const message = err instanceof Error ? err.message : 'Unable to create the shift template.';
+      setProgressModal((current) => {
+        if (!current) return current;
+        const alreadyFailed = current.steps.some((step) => step.status === 'failed');
+        const failureKey = current.steps.find((step) => step.status === 'in_progress')?.key
+          ?? current.steps.find((step) => step.status === 'pending')?.key
+          ?? 'complete';
+        return {
+          ...current,
+          status: 'failed',
+          shiftCreated: current.shiftCreated || shiftCreated,
+          error: message,
+          steps: current.steps.map((step) => {
+            if (step.key === 'complete') {
+              return { ...step, status: 'failed', message: 'The workflow stopped because an earlier step failed.' };
+            }
+            if (alreadyFailed || step.key !== failureKey) return step;
+            return { ...step, status: 'failed', message };
+          }),
+        };
+      });
+      if (shiftCreated) {
+        setShowCreateForm(false);
+        setEditingId(null);
+        setBaselineFormKey(null);
+        setForm({ name: '', loginTime: '', logoutTime: '', isActive: true, weekdays: [], employeeIds: [] });
+        await loadShifts();
+      }
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -185,11 +343,16 @@ export default function ShiftManagementPage() {
     }));
   };
 
-  const searchTerm = employeeSearch.trim().toLowerCase();
+  const completedProgressSteps = progressModal?.steps.filter((step) => step.status === 'completed').length ?? 0;
+  const progressPercent = progressModal
+    ? Math.round((completedProgressSteps / progressModal.steps.length) * 100)
+    : 0;
+
+  const employeeSearchTerm = employeeSearch.trim().toLowerCase();
   const availableEmployees = employees.filter((employee) => {
-    const matchesSearch = !searchTerm
-      || employee.fullName.toLowerCase().includes(searchTerm)
-      || employee.employeeCode.toLowerCase().includes(searchTerm);
+    const matchesSearch = !employeeSearchTerm
+      || employee.fullName.toLowerCase().includes(employeeSearchTerm)
+      || employee.employeeCode.toLowerCase().includes(employeeSearchTerm);
     return matchesSearch;
   });
   const assignedToOtherShifts = new Set(
@@ -200,17 +363,35 @@ export default function ShiftManagementPage() {
   const currentFormKey = shiftFormKey(form);
   const isEditUnchanged = Boolean(editingId) && baselineFormKey !== null && currentFormKey === baselineFormKey;
 
+  const templateSearchTerm = templateSearch.trim().toLowerCase();
   const filteredShifts = shifts
     .filter((shift) => {
       const matchesStatus = statusFilter === 'ALL' || (statusFilter === 'ACTIVE') === Boolean(shift.isActive);
       const matchesAssigned = !assignedOnly || (shift.employeeIds?.length ?? 0) > 0;
-      return matchesStatus && matchesAssigned;
+      const matchesName = !templateSearchTerm || shift.name.toLowerCase().includes(templateSearchTerm);
+      return matchesStatus && matchesAssigned && matchesName;
     })
-    .sort((a, b) => Number(Boolean(b.isActive)) - Number(Boolean(a.isActive)));
-  const { visibleItems: visibleShifts, hasMore, sentinelRef } = useLazySlice(filteredShifts, `${statusFilter}:${assignedOnly}:${filteredShifts.length}`, 20);
+    .sort((a, b) => {
+      const valueA = sortBy === 'employeeCount'
+        ? a.employeeIds?.length ?? 0
+        : a[sortBy];
+      const valueB = sortBy === 'employeeCount'
+        ? b.employeeIds?.length ?? 0
+        : b[sortBy];
+      const comparison = typeof valueA === 'number' && typeof valueB === 'number'
+        ? valueA - valueB
+        : String(valueA).localeCompare(String(valueB));
+      return comparison * (sortDirection === 'asc' ? 1 : -1) || a.name.localeCompare(b.name);
+    });
+  const { visibleItems: visibleShifts, hasMore, sentinelRef } = useLazySlice(
+    filteredShifts,
+    `${statusFilter}:${assignedOnly}:${templateSearchTerm}:${sortBy}:${sortDirection}:${filteredShifts.length}`,
+    20,
+  );
 
   const totalTemplates = shifts.length;
   const activeTemplates = shifts.filter((shift) => shift.isActive).length;
+  const inactiveTemplates = totalTemplates - activeTemplates;
   const assignedEmployees = new Set(shifts.flatMap((shift) => shift.employeeIds ?? [])).size;
 
   const summaryCards = [
@@ -518,12 +699,279 @@ export default function ShiftManagementPage() {
               </div>
               <footer className={styles.drawerFooter}>
                 <button type="button" className={styles.cancelButton} onClick={() => { setShowCreateForm(false); setEditingId(null); }} disabled={isSaving}>Cancel</button>
-                <button type="submit" className={styles.saveButton} disabled={isSaving || isEditUnchanged} title={isEditUnchanged ? 'Make a change to update this shift' : undefined}>
-                  {isSaving ? 'Saving…' : editingId ? 'Update shift' : 'Save shift'}
+                <button type="submit" className={styles.saveButton} disabled={isSaving || isEditUnchanged} aria-busy={isSaving} title={isEditUnchanged ? 'Make a change to update this shift' : undefined}>
+                  {isSaving
+                    ? <><Loader2 size={14} className={styles.progressSpinner} aria-hidden="true" /> Saving...</>
+                    : editingId ? 'Update shift' : 'Save shift'}
                 </button>
               </footer>
             </form>
           </aside>
+        </div>
+      )}
+
+      {selectedShift && (
+        <div className={styles.drawerOverlay}>
+          <button
+            type="button"
+            className={styles.drawerBackdrop}
+            aria-label="Close shift details"
+            onClick={() => setSelectedShift(null)}
+            tabIndex={-1}
+          />
+          <aside className={`${styles.drawer} ${styles.detailsDrawer}`} role="dialog" aria-modal="true" aria-labelledby="shift-details-title">
+            <header className={styles.drawerHeader}>
+              <div className={styles.drawerHeading}>
+                <span className={styles.drawerIcon}><CalendarClock size={19} /></span>
+                <div>
+                  <h2 id="shift-details-title">{selectedShift.name}</h2>
+                  <p>Shift template details</p>
+                </div>
+              </div>
+              <button type="button" className={styles.closeButton} aria-label="Close shift details" onClick={() => setSelectedShift(null)}>
+                <X size={18} />
+              </button>
+            </header>
+            <div className={styles.detailsBody}>
+              <section className={styles.formSection} aria-labelledby="shift-details-schedule">
+                <div className={styles.sectionHeading}>
+                  <span className={styles.sectionNumber}>01</span>
+                  <div>
+                    <h3 id="shift-details-schedule">Schedule</h3>
+                    <p>Configured hours and recurring working days.</p>
+                  </div>
+                </div>
+                <div className={styles.detailsGrid}>
+                  <div className={styles.detailItem}>
+                    <span>Login</span>
+                    <strong>{selectedShift.loginTime}</strong>
+                  </div>
+                  <div className={styles.detailItem}>
+                    <span>Logout</span>
+                    <strong>{selectedShift.logoutTime}</strong>
+                  </div>
+                  <div className={styles.detailItem}>
+                    <span>Status</span>
+                    <strong className={selectedShift.isActive ? styles.detailActive : styles.detailInactive}>
+                      {selectedShift.isActive ? 'Active' : 'Inactive'}
+                    </strong>
+                  </div>
+                  <div className={styles.detailItem}>
+                    <span>Shift type</span>
+                    <strong>{selectedShift.isOvernight ? 'Overnight' : 'Same day'}</strong>
+                  </div>
+                  <div className={`${styles.detailItem} ${styles.detailFullWidth}`}>
+                    <span>Working days</span>
+                    <div className={styles.workingDayBadges}>
+                      {(selectedShift.weekdays ?? []).length > 0
+                        ? selectedShift.weekdays?.map((day) => (
+                          <span className={styles.workingDayBadge} key={day}>
+                            {weekdays.find((item) => item.day === day)?.label ?? day}
+                          </span>
+                        ))
+                        : <span className={styles.detailMuted}>No working days set</span>}
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section className={styles.formSection} aria-labelledby="shift-details-employees">
+                <div className={styles.sectionHeading}>
+                  <span className={styles.sectionNumber}>02</span>
+                  <div>
+                    <h3 id="shift-details-employees">Assigned employees</h3>
+                    <p>{selectedShift.employeeIds?.length ?? 0} assigned</p>
+                  </div>
+                </div>
+                {(selectedShift.employeeIds?.length ?? 0) > 0 ? (
+                  <ul className={styles.detailEmployeeList}>
+                    {selectedShift.employeeIds?.map((employeeId) => {
+                      const employee = employees.find((item) => item.id === employeeId);
+                      return (
+                        <li key={employeeId}>
+                          <span className={styles.employeeAvatar}>{employee?.fullName.trim().charAt(0).toUpperCase() ?? '?'}</span>
+                          <span className={styles.employeeInfo}>
+                            <span>{employee?.fullName ?? 'Employee'}</span>
+                            <small>{employee?.employeeCode ?? employeeId}</small>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div className={styles.selectionEmpty}>
+                    <Users size={18} />
+                    <span>No employees assigned to this shift.</span>
+                  </div>
+                )}
+              </section>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {deleteConfirmShift && (
+        <div className={styles.deleteConfirmOverlay}>
+          <button
+            type="button"
+            className={styles.deleteConfirmBackdrop}
+            aria-label="Cancel shift deletion"
+            onClick={() => {
+              if (!deletingShiftId) {
+                setDeleteConfirmShift(null);
+                setDeleteError(null);
+              }
+            }}
+            disabled={deletingShiftId !== null}
+            tabIndex={-1}
+          />
+          <section className={styles.deleteConfirmDialog} role="alertdialog" aria-modal="true" aria-labelledby="delete-shift-title" aria-describedby="delete-shift-description">
+            <header className={styles.deleteConfirmHeader}>
+              <span className={styles.deleteConfirmIcon}><Trash2 size={18} /></span>
+              <div>
+                <h2 id="delete-shift-title">Delete shift template?</h2>
+                <p id="delete-shift-description">
+                  Delete <strong>{deleteConfirmShift.name}</strong>? This removes the shift template. Existing trips and routes will not be affected.
+                </p>
+              </div>
+            </header>
+            {deleteError && <p className={styles.deleteConfirmError} role="alert">{deleteError}</p>}
+            <footer className={styles.deleteConfirmFooter}>
+              <button
+                type="button"
+                className={styles.cancelButton}
+                onClick={() => {
+                  setDeleteConfirmShift(null);
+                  setDeleteError(null);
+                }}
+                disabled={deletingShiftId !== null}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.confirmDeleteButton}
+                onClick={() => void deleteShift()}
+                disabled={deletingShiftId !== null}
+              >
+                {deletingShiftId
+                  ? <><Loader2 size={14} className={styles.progressSpinner} aria-hidden="true" /> Deleting...</>
+                  : <><Trash2 size={14} aria-hidden="true" /> Delete shift</>}
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {progressModal && (
+        <div className={styles.progressOverlay}>
+          <section
+            className={styles.progressModal}
+            data-status={progressModal.status}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="shift-progress-title"
+          >
+            <header className={styles.progressHeader}>
+              <span className={styles.progressHeaderIcon} data-status={progressModal.status}>
+                {progressModal.status === 'success'
+                  ? <CheckCircle2 size={20} />
+                  : progressModal.status === 'failed'
+                    ? <AlertCircle size={20} />
+                    : <Loader2 size={20} className={styles.progressSpinner} />}
+              </span>
+              <div>
+                <h2 id="shift-progress-title">
+                  {progressModal.status === 'success'
+                    ? 'Shift created successfully'
+                    : progressModal.status === 'failed'
+                      ? 'Shift creation could not be completed'
+                      : 'Creating shift'}
+                </h2>
+                <p>
+                  {progressModal.status === 'success'
+                    ? progressModal.steps.some((step) => step.key === 'routes' && step.status === 'failed')
+                      ? 'The shift was saved successfully, but routes could not be created.'
+                      : 'The shift workflow has finished.'
+                    : progressModal.status === 'failed'
+                      ? progressModal.shiftCreated
+                        ? 'The shift was saved, but a later operation failed.'
+                        : 'Review the failed step and try again.'
+                      : 'Progress updates are coming from the shift and route services.'}
+                </p>
+              </div>
+            </header>
+
+            <div className={styles.progressSummary} aria-live="polite">
+              <div className={styles.progressSummaryLabels}>
+                <span>
+                  {progressModal.status === 'success'
+                    ? 'Workflow complete'
+                    : progressModal.status === 'failed'
+                      ? 'Workflow stopped'
+                      : 'Workflow progress'}
+                </span>
+                <span>{completedProgressSteps} of {progressModal.steps.length} steps complete</span>
+              </div>
+              <div
+                className={styles.progressTrack}
+                role="progressbar"
+                aria-label="Shift creation progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progressPercent}
+              >
+                <span className={styles.progressTrackFill} style={{ width: `${progressPercent}%` }} />
+              </div>
+            </div>
+
+            <ol className={styles.progressSteps} aria-live="polite">
+              {progressModal.steps.map((step) => (
+                <li key={step.key} className={styles.progressStep} data-status={step.status}>
+                  <span className={styles.progressIndicator} aria-label={step.status.replace('_', ' ')}>
+                    {step.status === 'completed'
+                      ? <CheckCircle2 size={18} />
+                      : step.status === 'failed'
+                        ? <AlertCircle size={18} />
+                        : step.status === 'in_progress'
+                          ? <Loader2 size={18} className={styles.progressSpinner} />
+                          : <Clock3 size={18} />}
+                  </span>
+                  <span className={styles.progressStepContent}>
+                    <strong>{step.key === 'shift' && step.status === 'completed' ? 'Shift Created' : step.label}</strong>
+                    <span className={styles.progressStepStatus}>
+                      {step.status === 'in_progress' ? 'In Progress' : step.status.charAt(0).toUpperCase() + step.status.slice(1)}
+                    </span>
+                    {step.message && <span className={styles.progressStepMessage}>{step.message}</span>}
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            {progressModal.error && !progressModal.steps.some(
+              (step) => step.status === 'failed' && step.message === progressModal.error,
+            ) && (
+              <p className={styles.progressError} role="alert">{progressModal.error}</p>
+            )}
+
+            <footer className={styles.progressFooter}>
+              {progressModal.status === 'processing' ? (
+                <span>Updates reflect the current backend operation.</span>
+              ) : progressModal.status === 'success' ? (
+                <span>Closing automatically…</span>
+              ) : (
+                <button type="button" className={styles.progressCloseButton} onClick={() => setProgressModal(null)}>
+                  Close
+                </button>
+              )}
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {toastMessage && (
+        <div className={styles.successToast} role="status">
+          <CheckCircle2 size={17} aria-hidden="true" />
+          <span>{toastMessage}</span>
         </div>
       )}
 
@@ -536,37 +984,56 @@ export default function ShiftManagementPage() {
             {filteredShifts.length} of {shifts.length}
           </span>
         </div>
-        <div role="group" aria-label="Filter shifts by status" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-          {([['ALL', 'All'], ['ACTIVE', 'Active'], ['INACTIVE', 'Inactive']] as const).map(([value, label]) => {
-            const selected = statusFilter === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setStatusFilter(value)}
-                style={{
-                  padding: '7px 13px',
-                  borderRadius: 999,
-                  border: `1px solid ${selected ? 'var(--brand-primary, #5728B2)' : 'var(--border-subtle, #E2E8F0)'}`,
-                  background: selected ? 'var(--brand-primary-subtle, rgba(87, 40, 178, .08))' : 'var(--bg-surface, #fff)',
-                  color: selected ? 'var(--brand-primary, #5728B2)' : 'var(--text-secondary, #475569)',
-                  fontSize: 12,
-                  fontWeight: 650,
-                  cursor: 'pointer',
-                }}
-              >
-                {label}
+        <div className={styles.tableToolbar}>
+          <label className={`${styles.searchField} ${styles.templateSearch}`} aria-label="Search shift templates">
+            <Search size={15} aria-hidden="true" />
+            <input
+              value={templateSearch}
+              onChange={(event) => setTemplateSearch(event.target.value)}
+              placeholder="Search templates by name"
+            />
+            {templateSearch && (
+              <button type="button" className={styles.clearSearch} onClick={() => setTemplateSearch('')} aria-label="Clear template search">
+                <X size={14} />
               </button>
-            );
-          })}
+            )}
+          </label>
+          <div className={styles.tableToolbarControls}>
+            <div role="group" aria-label="Filter shifts by status" className={styles.filterTabs}>
+              {([
+                ['ALL', 'All', totalTemplates],
+                ['ACTIVE', 'Active', activeTemplates],
+                ['INACTIVE', 'Inactive', inactiveTemplates],
+              ] as const).map(([value, label, count]) => {
+                const selected = statusFilter === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setStatusFilter(value)}
+                    className={`${styles.filterTab} ${selected ? styles.filterTabSelected : ''}`}
+                  >
+                    {label}
+                    <span className={styles.filterCount}>{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
         {isLoading ? (
           <ContentLoadingSkeleton kind="table" count={5} label="Loading tenant shift templates…" />
         ) : filteredShifts.length === 0 ? (
           <div style={{ textAlign: 'center', padding: 48, color: 'var(--text-secondary)' }}>
             <CalendarClock size={36} style={{ marginBottom: 10, color: 'var(--brand-primary)', opacity: 0.5 }} />
-            <p style={{ margin: 0, fontSize: 14 }}>{shifts.length === 0 ? 'No shift templates are configured for this tenant.' : `No ${statusFilter.toLowerCase()} shift templates found.`}</p>
+            <p style={{ margin: 0, fontSize: 14 }}>
+              {shifts.length === 0
+                ? 'No shift templates are configured for this tenant.'
+                : templateSearchTerm
+                  ? `No shift templates match "${templateSearch.trim()}".`
+                  : `No ${statusFilter.toLowerCase()} shift templates found.`}
+            </p>
           </div>
         ) : (
           <>
@@ -574,63 +1041,96 @@ export default function ShiftManagementPage() {
               <table className="data-table" style={{ borderCollapse: 'collapse', width: '100%' }}>
                 <thead>
                   <tr style={{ background: 'var(--bg-surface-muted, #F8FAFC)' }}>
-                    {['Template', 'Login', 'Logout', 'Working days', 'Employees', 'Status', 'Action'].map((heading) => (
+                    {[
+                      { label: 'Template' },
+                      { label: 'Login', sortKey: 'loginTime' as const },
+                      { label: 'Logout', sortKey: 'logoutTime' as const },
+                      { label: 'Working days' },
+                      { label: 'Employee count', sortKey: 'employeeCount' as const },
+                      { label: 'Status' },
+                      { label: 'Action' },
+                    ].map(({ label, sortKey }) => (
                       <th
-                        key={heading}
+                        key={label}
+                        aria-sort={sortKey && sortBy === sortKey
+                          ? sortDirection === 'asc' ? 'ascending' : 'descending'
+                          : undefined}
                         style={{
-                          padding: '12px 16px',
+                          padding: '10px 14px',
                           fontSize: 11,
                           fontWeight: 700,
                           letterSpacing: '0.06em',
                           textTransform: 'uppercase',
                           color: 'var(--text-secondary)',
-                          textAlign: heading === 'Action' ? 'right' : 'left',
+                          textAlign: label === 'Action' ? 'right' : 'left',
                           borderBottom: '1px solid var(--border-subtle, #E2E8F0)',
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {heading}
+                        {sortKey ? (
+                          <button
+                            type="button"
+                            className={styles.sortButton}
+                            onClick={() => {
+                              if (sortBy === sortKey) {
+                                setSortDirection((direction) => direction === 'asc' ? 'desc' : 'asc');
+                              } else {
+                                setSortBy(sortKey);
+                                setSortDirection('asc');
+                              }
+                            }}
+                          >
+                            {label}
+                            {sortBy === sortKey
+                              ? sortDirection === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />
+                              : <ArrowUpDown size={13} />}
+                          </button>
+                        ) : label}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {visibleShifts.map((shift) => (
-                    <tr key={shift.id} style={{ borderBottom: '1px solid var(--border-subtle, #F1F4F8)' }}>
-                      <td style={{ padding: '14px 16px' }}>
+                    <tr
+                      key={shift.id}
+                      className={styles.shiftRow}
+                      tabIndex={0}
+                      aria-label={`View ${shift.name} shift details`}
+                      onClick={() => setSelectedShift(shift)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedShift(shift);
+                        }
+                      }}
+                      style={{ borderBottom: '1px solid var(--border-subtle, #F1F4F8)' }}
+                    >
+                      <td style={{ padding: '11px 14px' }}>
                         <span style={{ fontSize: 13, fontWeight: 650, color: 'var(--text-primary)' }}>{shift.name}</span>
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={{ padding: '11px 14px' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>
                           <Clock3 size={13} style={{ color: 'var(--text-muted)' }} />
                           {shift.loginTime}
                         </span>
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={{ padding: '11px 14px' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>
                           <Clock3 size={13} style={{ color: 'var(--text-muted)' }} />
                           {shift.logoutTime}
                         </span>
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                      <td style={{ padding: '11px 14px' }}>
+                        <div className={styles.workingDayBadges}>
                           {(shift.weekdays ?? []).length === 0 ? (
                             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>—</span>
                           ) : (
                             (shift.weekdays ?? []).map((day) => (
                               <span
                                 key={day}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  padding: '3px 9px',
-                                  borderRadius: 999,
-                                  fontSize: 11,
-                                  fontWeight: 650,
-                                  color: 'var(--brand-primary, #5728B2)',
-                                  background: 'var(--brand-primary-subtle, rgba(87, 40, 178, .08))',
-                                  border: '1px solid rgba(87, 40, 178, .14)',
-                                }}
+                                className={styles.workingDayBadge}
                               >
                                 {weekdays.find((item) => item.day === day)?.label ?? day}
                               </span>
@@ -638,13 +1138,13 @@ export default function ShiftManagementPage() {
                           )}
                         </div>
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={{ padding: '11px 14px' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)' }}>
                           <Users size={13} style={{ color: 'var(--text-muted)' }} />
                           {shift.employeeIds?.length ?? 0}
                         </span>
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
+                      <td style={{ padding: '11px 14px' }}>
                         <span
                           style={{
                             display: 'inline-flex',
@@ -663,11 +1163,14 @@ export default function ShiftManagementPage() {
                           {shift.isActive ? 'Active' : 'Inactive'}
                         </span>
                       </td>
-                      <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                      <td style={{ padding: '9px 14px', textAlign: 'right' }}>
                         {canCreateShifts && (
+                          <div className={styles.rowActions}>
                           <button
                             type="button"
-                            onClick={() => {
+                            className={styles.rowActionButton}
+                            onClick={(event) => {
+                              event.stopPropagation();
                               setEditingId(shift.id);
                               setFormError(null);
                               setFieldErrors({});
@@ -684,25 +1187,24 @@ export default function ShiftManagementPage() {
                               setBaselineFormKey(shiftFormKey(nextForm));
                               setShowCreateForm(true);
                             }}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              padding: '7px 14px',
-                              border: '1px solid rgba(87, 40, 178, .25)',
-                              borderRadius: 8,
-                              background: 'var(--brand-primary-subtle, rgba(87, 40, 178, .06))',
-                              color: 'var(--brand-primary, #5728B2)',
-                              fontSize: 12,
-                              fontWeight: 650,
-                              cursor: 'pointer',
-                              transition: 'background .15s ease, border-color .15s ease',
-                            }}
-                            onMouseEnter={(event) => { event.currentTarget.style.background = 'rgba(87, 40, 178, .12)'; event.currentTarget.style.borderColor = 'rgba(87, 40, 178, .4)'; }}
-                            onMouseLeave={(event) => { event.currentTarget.style.background = 'var(--brand-primary-subtle, rgba(87, 40, 178, .06))'; event.currentTarget.style.borderColor = 'rgba(87, 40, 178, .25)'; }}
                           >
-                            Edit
+                            <Pencil size={15} aria-hidden="true" />
                           </button>
+                          <button
+                            type="button"
+                            className={styles.rowActionButton}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setDeleteError(null);
+                              setDeleteConfirmShift(shift);
+                            }}
+                            disabled={deletingShiftId !== null}
+                            aria-label={`Delete ${shift.name} shift`}
+                            title="Delete shift"
+                          >
+                            <Trash2 size={15} aria-hidden="true" />
+                          </button>
+                          </div>
                         )}
                       </td>
                     </tr>

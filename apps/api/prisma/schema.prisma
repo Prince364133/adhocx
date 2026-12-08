@@ -2502,7 +2502,6 @@ model CorporateShiftTemplate {
   tenant  CorporateTenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   manager User?           @relation("CorporateShiftTemplateManager", fields: [managerUserId], references: [id], onDelete: SetNull)
 
-  @@unique([tenantId, name])
   @@index([tenantId])
   @@index([managerUserId])
   @@map("corporate_shift_templates")
