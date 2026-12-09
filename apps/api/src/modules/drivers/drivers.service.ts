@@ -24,6 +24,7 @@ import { assertPhoneAvailable, assertVehiclePlateAvailable, getPhoneVariants, sa
 import { AuditService } from '../audit/audit.service';
 import { LocationsService } from '../locations/locations.service';
 import { ReferralsService } from './referrals/referrals.service';
+import { recordDriverAvailabilityChange, runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
 
 @Injectable()
 export class DriversService {
@@ -307,6 +308,26 @@ export class DriversService {
         where: { id: driver.id },
         data: { currentLat: dto.latitude, currentLng: dto.longitude, lastLocationAt: at },
       });
+      const motionDto = dto as any;
+      const heading = typeof motionDto.heading === 'number' ? motionDto.heading : undefined;
+      const speedKph = typeof motionDto.speedKph === 'number'
+        ? motionDto.speedKph
+        : typeof motionDto.speed === 'number'
+          ? Math.round(motionDto.speed * 3.6 * 10) / 10
+          : undefined;
+      const gpsAccuracyM = typeof dto.accuracyM === 'number' ? dto.accuracyM : undefined;
+      if (heading !== undefined || speedKph !== undefined || gpsAccuracyM !== undefined) {
+        await runSafeTelemetry(this.logger, `Driver.motion(${driver.id})`, () =>
+          (this.db.driver as any).update({
+            where: { id: driver.id },
+            data: {
+              ...(heading !== undefined ? { heading } : {}),
+              ...(speedKph !== undefined ? { speedKph } : {}),
+              ...(gpsAccuracyM !== undefined ? { gpsAccuracyM } : {}),
+            },
+          }),
+        );
+      }
     }
     return { indexed: true };
   }
@@ -752,6 +773,14 @@ export class DriversService {
 
     // Keep the Redis GEO / H3 dispatch index in sync with availability.
     await this.syncSpatialIndex(updated);
+
+    // Record availability duration & transition history cleanly.
+    await recordDriverAvailabilityChange(this.db, this.logger, {
+      driverId: driver.id,
+      previousStatus: driver.availabilityStatus,
+      newStatus: dto.status,
+      source: 'DRIVER_APP',
+    });
 
     // If driver went OFFLINE, cancel any pending SENT offers so dispatch is not blocked
     if (dto.status === DriverAvailability.OFFLINE) {

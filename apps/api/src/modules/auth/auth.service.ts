@@ -51,6 +51,46 @@ import {
   isPlaceholderName,
 } from "../../common";
 import { isLocalTestOtpEnabled } from "./test-otp.policy";
+import { runSafeTelemetry } from "../../common/utils/telemetry-safe.util";
+
+const CORE_USER_SELECT = {
+  id: true,
+  phone: true,
+  email: true,
+  fullName: true,
+  role: true,
+  status: true,
+  passwordHash: true,
+  mustChangePassword: true,
+  corporateTenantId: true,
+  corporateRole: true,
+  corporateOfficeIds: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+const CORE_USER_WITH_PROFILES_SELECT = {
+  ...CORE_USER_SELECT,
+  vendor: true,
+  driver: {
+    select: {
+      id: true,
+      fullName: true,
+      phone: true,
+      verificationStatus: true,
+      availabilityStatus: true,
+      vehicleType: true,
+      vehicleModel: true,
+      vehiclePlate: true,
+      walletBalance: true,
+      dlFrontUrl: true,
+      kycDocuments: true,
+      createdAt: true,
+      fleetId: true,
+      fleet: { select: { id: true, name: true, code: true } },
+    },
+  },
+} as const;
 
 @Injectable()
 export class AuthService implements OnModuleInit {
@@ -292,12 +332,14 @@ export class AuthService implements OnModuleInit {
       if (isEmail) {
         user = await this.db.user.findFirst({
           where: { email: { equals: value, mode: "insensitive" } },
+          select: CORE_USER_SELECT,
         });
       } else {
         user = await this.db.user.findFirst({
           where: {
             phone: { in: phoneVariants || [value] },
           },
+          select: CORE_USER_SELECT,
         });
       }
     } catch (dbErr: any) {
@@ -313,6 +355,7 @@ export class AuthService implements OnModuleInit {
       this.logger.warn(
         `Admin login failed: administrative user ${value} not found`,
       );
+      await this.recordLoginAttempt(value, undefined, "ADMIN_PASSWORD", false, "USER_NOT_FOUND");
       throw new UnauthorizedException("Invalid administrative ID or password");
     }
 
@@ -320,6 +363,7 @@ export class AuthService implements OnModuleInit {
       this.logger.warn(
         `Admin login failed: user ${value} has not set a password`,
       );
+      await this.recordLoginAttempt(value, user.id, "ADMIN_PASSWORD", false, "NO_PASSWORD_SET");
       throw new UnauthorizedException(
         "Invalid administrative credentials. Administrative password not configured.",
       );
@@ -333,6 +377,7 @@ export class AuthService implements OnModuleInit {
       this.logger.warn(
         `Admin login failed: invalid password for user ${value}`,
       );
+      await this.recordLoginAttempt(value, user.id, "ADMIN_PASSWORD", false, "INVALID_PASSWORD");
       throw new UnauthorizedException("Invalid administrative ID or password");
     }
     await this.upgradePasswordHashIfNeeded(
@@ -361,6 +406,7 @@ export class AuthService implements OnModuleInit {
     this.logger.log(
       `✅ [ADMIN LOGIN SUCCESS] Admin authenticated directly: ${user.id} (${user.email || user.phone})`,
     );
+    await this.recordLoginAttempt(value, user.id, "ADMIN_PASSWORD", true);
     return this.generateAuthResponse(user);
   }
 
@@ -409,6 +455,7 @@ export class AuthService implements OnModuleInit {
 
     const user = await this.db.user.findUnique({
       where: { id: session.userId },
+      select: CORE_USER_SELECT,
     });
 
     if (
@@ -431,6 +478,7 @@ export class AuthService implements OnModuleInit {
   async verifyAdminSession(userId: string): Promise<any> {
     const user = await this.db.user.findUnique({
       where: { id: userId },
+      select: CORE_USER_SELECT,
     });
 
     if (
@@ -499,11 +547,13 @@ export class AuthService implements OnModuleInit {
 
     if (!user) {
       this.logger.warn(`Login failed: user with identifier ${value} not found`);
+      await this.recordLoginAttempt(value, undefined, "PASSWORD", false, "USER_NOT_FOUND");
       throw invalidCredentials();
     }
 
     if (!user.passwordHash) {
       this.logger.warn(`Login failed: user ${value} has not set a password yet`);
+      await this.recordLoginAttempt(value, user.id, "PASSWORD", false, "PASSWORD_NOT_SET");
       throw invalidCredentials();
     }
 
@@ -513,6 +563,7 @@ export class AuthService implements OnModuleInit {
     );
     if (!isValidPassword) {
       this.logger.warn(`Login failed: invalid password for user ${value}`);
+      await this.recordLoginAttempt(value, user.id, "PASSWORD", false, "INVALID_PASSWORD");
       throw invalidCredentials();
     }
     await this.upgradePasswordHashIfNeeded(
@@ -535,7 +586,28 @@ export class AuthService implements OnModuleInit {
     this.logger.log(
       `✅ [LOGIN SUCCESS] User authenticated: ${user.id} (${user.fullName || user.phone}) as ${user.role}`,
     );
+    await this.recordLoginAttempt(value, user.id, "PASSWORD", true);
     return this.generateAuthResponse(user);
+  }
+
+  private async recordLoginAttempt(
+    identifier: string,
+    userId: string | undefined,
+    channel: string,
+    success: boolean,
+    failureReason?: string,
+  ): Promise<void> {
+    await runSafeTelemetry(this.logger, `LoginAttempt(${identifier})`, () =>
+      (this.db as any).loginAttempt?.create({
+        data: {
+          identifier: identifier.slice(0, 160),
+          ...(userId ? { userId } : {}),
+          channel,
+          success,
+          ...(failureReason ? { failureReason } : {}),
+        },
+      }),
+    );
   }
 
   /**
@@ -991,6 +1063,7 @@ export class AuthService implements OnModuleInit {
       isMasterOtp || (Boolean(cachedOtp) && this.otpEquals(cachedOtp!, otp));
 
     if (!isMatch) {
+      await this.recordLoginAttempt(value, undefined, "OTP", false, "INVALID_OTP");
       throw new UnauthorizedException('Invalid or expired OTP code');
     }
 
@@ -1862,6 +1935,13 @@ export class AuthService implements OnModuleInit {
   }
 
   private async generateAuthResponse(user: any): Promise<AuthResponseDto> {
+    const now = new Date();
+    await runSafeTelemetry(this.logger, `User.lastLoginAt(${user.id})`, () =>
+      (this.db.user as any).update({
+        where: { id: user.id },
+        data: { lastLoginAt: now, lastActiveAt: now },
+      }),
+    );
     const corporateClaims = await this.buildCorporateClaims(user);
     const tokenPayload = {
       jti: crypto.randomUUID(),
@@ -2202,10 +2282,7 @@ export class AuthService implements OnModuleInit {
 
     const user = await this.db.user.findUnique({
       where: { id: userId },
-      include: {
-        vendor: true,
-        driver: { include: { fleet: { select: { id: true, name: true, code: true } } } },
-      },
+      select: CORE_USER_WITH_PROFILES_SELECT,
     });
 
     if (!user) {
@@ -2250,6 +2327,12 @@ export class AuthService implements OnModuleInit {
     if (user) {
       await this.verifyAccountActiveAndClearStaleRevocation(user).catch(
         () => undefined,
+      );
+      await runSafeTelemetry(this.logger, 'User.refreshActiveAt', () =>
+        (this.db as any).user?.update({
+          where: { id: user.id },
+          data: { lastActiveAt: new Date() },
+        }),
       );
 
       ({ isOnboarded, isApproved } = this.resolveOnboardingFlags(user));
@@ -2338,10 +2421,7 @@ export class AuthService implements OnModuleInit {
   async getCurrentUser(userId: string): Promise<UserMeResponseDto> {
     const user = await this.db.user.findUnique({
       where: { id: userId },
-      include: {
-        vendor: true,
-        driver: { include: { fleet: { select: { id: true, name: true, code: true } } } },
-      },
+      select: CORE_USER_WITH_PROFILES_SELECT,
     });
 
     if (!user) {

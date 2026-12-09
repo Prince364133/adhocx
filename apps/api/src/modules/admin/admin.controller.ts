@@ -2,15 +2,19 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Delete,
   Body,
   Param,
   Query,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse as SwaggerResponse } from '@nestjs/swagger';
 import {
   AdminDriverQueryDto,
@@ -127,6 +131,39 @@ export class AdminController {
     return this.adminService.clearDriverCooldown(id, admin.id);
   }
 
+  @Post('drivers/:id/documents')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('document', {
+      limits: {
+        fileSize: 10 * 1024 * 1024, // 10MB
+        files: 1,
+      },
+    }),
+  )
+  @ApiOperation({ summary: 'Admin manually uploads or replaces a driver KYC document to R2' })
+  @SwaggerResponse({ status: 200, description: 'Driver document uploaded successfully' })
+  async uploadDriverDocument(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string; size: number },
+    @Body() dto: { documentType?: string; notes?: string },
+  ) {
+    return this.adminService.uploadDriverDocument(id, admin.id, dto?.documentType || '', file, dto?.notes);
+  }
+
+  @Delete('drivers/:id/documents/:documentType')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin removes a manually uploaded driver KYC document slot' })
+  @SwaggerResponse({ status: 200, description: 'Driver document slot cleared' })
+  async removeDriverDocument(
+    @Param('id') id: string,
+    @Param('documentType') documentType: string,
+    @CurrentUser() admin: AuthUserDto,
+  ) {
+    return this.adminService.removeDriverDocument(id, admin.id, documentType);
+  }
+
   // --- Vendor Verification Workflows ---
 
   @Post('vendors')
@@ -159,6 +196,20 @@ export class AdminController {
   @SwaggerResponse({ status: 200, description: 'Vendor fulfillment details retrieved' })
   async getVendorFulfillment(@Param('id') id: string) {
     return this.adminService.getVendorFulfillment(id);
+  }
+
+  @Get('vendors/:id/intelligence')
+  @ApiOperation({ summary: 'Get vendor booking cadence, escrow timeline & corporate proxy linkage' })
+  @SwaggerResponse({ status: 200, description: 'Vendor intelligence retrieved' })
+  async getVendorIntelligence(@Param('id') id: string) {
+    return this.adminService.getVendorIntelligence(id);
+  }
+
+  @Get('companies/:id/intelligence')
+  @ApiOperation({ summary: 'Get corporate ETS route telemetry, safety feedback, request queues & policy audit' })
+  @SwaggerResponse({ status: 200, description: 'Corporate ETS intelligence retrieved' })
+  async getCorporateIntelligence(@Param('id') id: string) {
+    return this.adminService.getCorporateIntelligence(id);
   }
 
   @Patch('vendors/:id')
@@ -301,11 +352,93 @@ export class AdminController {
     return this.adminService.getOperationalMetrics();
   }
 
+  @Get('dashboard/business')
+  @ApiOperation({ summary: 'Get comprehensive 6-section Document 1 Business Dashboard metrics & alerts' })
+  @SwaggerResponse({ status: 200, description: '6-section business dashboard retrieved' })
+  async getBusinessDashboard(
+    @Query('range') range?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.adminService.getBusinessDashboard(range, startDate, endDate);
+  }
+
   @Get('audit-logs')
-  @ApiOperation({ summary: 'Get platform audit logs' })
+  @ApiOperation({ summary: 'Get platform audit logs with optional filters and before/after diffs' })
   @SwaggerResponse({ status: 200, description: 'Audit logs retrieved' })
-  async getAuditLogs(@Query('limit') limit?: number) {
-    return this.adminService.getAuditLogs(limit ? Number(limit) : 50);
+  async getAuditLogs(
+    @Query('limit') limit?: number,
+    @Query('entityName') entityName?: string,
+    @Query('actorRole') actorRole?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.adminService.getAuditLogs({
+      limit: limit ? Number(limit) : 50,
+      entityName,
+      actorRole,
+      from,
+      to,
+      search,
+    });
+  }
+
+  @Get('app-version')
+  @ApiOperation({ summary: 'List mobile app version and force-update configurations' })
+  async listAppVersionConfigs() {
+    return this.adminService.listAppVersionConfigs();
+  }
+
+  @Put('app-version')
+  @ApiOperation({ summary: 'Create or update mobile app version and force-update release gate' })
+  async upsertAppVersionConfig(
+    @CurrentUser() admin: AuthUserDto,
+    @Body()
+    dto: {
+      platform: string;
+      latestVersionName: string;
+      latestVersionCode: number;
+      minSupportedVersionCode: number;
+      forceUpdate?: boolean;
+      releaseNotes?: string[];
+      apkUrl?: string;
+      playStoreUrl?: string;
+      isActive?: boolean;
+    },
+  ) {
+    return this.adminService.upsertAppVersionConfig(admin.id, dto);
+  }
+
+  @Get('safety/trip-sos')
+  @ApiOperation({ summary: 'List marketplace TripSosAlert emergencies for Admin SOS Command Centre' })
+  async listTripSosAlerts(
+    @Query('status') status?: string,
+    @Query('limit') limit?: number,
+  ) {
+    return this.adminService.listTripSosAlerts(status, limit ? Number(limit) : 100);
+  }
+
+  @Post('safety/trip-sos/:id/acknowledge')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Acknowledge a marketplace TripSosAlert incident' })
+  async acknowledgeTripSosAlert(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @Body() dto?: { notes?: string },
+  ) {
+    return this.adminService.acknowledgeTripSosAlert(id, admin.id, dto?.notes);
+  }
+
+  @Post('safety/trip-sos/:id/resolve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resolve or mark false alarm for a marketplace TripSosAlert incident' })
+  async resolveTripSosAlert(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @Body() dto?: { notes?: string; outcome?: 'RESOLVED' | 'FALSE_ALARM' },
+  ) {
+    return this.adminService.resolveTripSosAlert(id, admin.id, dto?.notes, dto?.outcome);
   }
 
   // --- Platform Finance & Accounting Workflows ---
@@ -348,6 +481,29 @@ export class AdminController {
     return this.adminService.getDriverFinancialHistory(id);
   }
 
+  @Get('finance/sync-status')
+  @ApiOperation({ summary: 'Get authoritative last sync timestamp, failed transactions, and retry history' })
+  async getFinanceSyncStatus() {
+    return this.adminService.getFinanceSyncStatus();
+  }
+
+  @Get('finance/enterprise-summary')
+  @ApiOperation({ summary: 'Get Driver Subscription revenue, Quote-to-Trip conversion funnel & unified Bank Verification Ledger' })
+  async getFinanceEnterpriseSummary() {
+    return this.adminService.getFinanceEnterpriseSummary();
+  }
+
+  @Post('finance/transactions/:type/:id/retry')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Retry or re-reconcile a failed settlement, payout, payment, or provider sync event' })
+  async retryFailedTransaction(
+    @Param('type') type: string,
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+  ) {
+    return this.adminService.retryFailedTransaction(type, id, admin.id);
+  }
+
   // --- Reports & Operational SLA Telemetry ---
 
   @Get('reports/corridors')
@@ -374,6 +530,54 @@ export class AdminController {
     @Query('day') day?: string,
   ) {
     return this.adminService.getWeeklyTripFrequencyReport(weekStart, day);
+  }
+
+  @Get('reports/frequency-cohorts')
+  @ApiOperation({ summary: 'Get customer & vendor booking frequency cohorts (Daily, Weekly, Monthly, Dormant)' })
+  async getFrequencyCohorts() {
+    return this.adminService.getFrequencyCohorts();
+  }
+
+  @Get('trips/lifecycle')
+  @ApiOperation({ summary: 'List trips with end-to-end lifecycle duration & unit economics' })
+  async getTripsLifecycle(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.listTripsLifecycle({
+      status,
+      search,
+      fromDate,
+      toDate,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 50,
+    });
+  }
+
+  @Get('trips/:id/lifecycle')
+  @ApiOperation({ summary: 'Get complete end-to-end lifecycle timeline, waves, offers & economics for a trip' })
+  async getTripLifecycleDetail(@Param('id') id: string) {
+    return this.adminService.getTripLifecycleDetail(id);
+  }
+
+  @Get('requirements/overview')
+  @ApiOperation({ summary: 'List requirements with sourcing status, dispatch waves & linked trips' })
+  async getRequirementsOverview(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.getRequirementsOverview({
+      status,
+      search,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 50,
+    });
   }
 
   @Get('reports/financial-companies')
@@ -417,8 +621,20 @@ export class AdminController {
   async getSupportTickets(
     @Query('status') status?: string,
     @Query('search') search?: string,
+    @Query('category') category?: string,
   ) {
-    return this.adminService.getSupportTickets(status, search);
+    return this.adminService.getSupportTickets(status, search, category);
+  }
+
+  @Post('support/tickets/:id/assign')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Assign a support ticket across On-Demand, Corporate, or Fleet desks to a handler' })
+  async assignSupportTicket(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @Body() dto: { desk?: 'ondemand' | 'corporate' | 'fleet'; assigneeId?: string; assigneeName?: string },
+  ) {
+    return this.adminService.assignSupportTicket(id, admin.id, dto);
   }
 
   @Post('support/tickets/:id/resolve')

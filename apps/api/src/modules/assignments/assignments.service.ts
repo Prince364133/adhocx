@@ -83,20 +83,29 @@ export class AssignmentsService {
         driver: true,
         vehicle: true,
         requirement: true,
+        trip: { select: { id: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: query?.limit ? Number(query.limit) : 50,
       skip: query?.page && query?.limit ? (Number(query.page) - 1) * Number(query.limit) : 0,
     });
 
-    return assignments.map((asg) => ({
+    return assignments.map((asg: any) => ({
       id: asg.id,
       requirementId: asg.requirementId,
+      tripId: asg.trip?.id || null,
       driverId: asg.driverId,
       driverName: asg.driver?.fullName || 'Assigned Driver',
       driverPhone: asg.driver?.phone || '',
       vehiclePlate: asg.vehicle?.registrationNumber || asg.driver?.vehiclePlate || 'N/A',
       vehicleType: asg.vehicle?.vehicleType || asg.driver?.vehicleType || asg.requirement?.vehicleType || '',
+      vehicleModel: asg.vehicle?.model || asg.driver?.vehicleModel || null,
+      pickupAddress: asg.requirement?.pickupAddress || null,
+      dropAddress: asg.requirement?.dropAddress || null,
+      assignedRate:
+        asg.requirement?.ratePerVehicle != null
+          ? Number(asg.requirement.ratePerVehicle)
+          : null,
       status: asg.status,
       assignedAt: asg.assignedAt ? asg.assignedAt.toISOString() : asg.createdAt.toISOString(),
       createdAt: asg.createdAt.toISOString(),

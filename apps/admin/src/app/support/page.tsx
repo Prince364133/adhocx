@@ -15,6 +15,7 @@ import {
   Send,
   RefreshCw,
   RotateCcw,
+  UserCheck,
 } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import {
@@ -27,7 +28,6 @@ import {
   PageHeader,
   KpiStrip,
   SegmentedTabs,
-  FilterBar,
   DataTable,
   StatusBadge,
   Button,
@@ -102,14 +102,17 @@ function SupportPageContent() {
   const [corpTickets, setCorpTickets] = useState<CorporateSupportTicket[]>([]);
   const [corpLoading, setCorpLoading] = useState(true);
   const [corpActiveTab, setCorpActiveTab] = useState("ALL");
+  const [corpCategoryFilter, setCorpCategoryFilter] = useState("ALL");
   const [corpSearchQuery, setCorpSearchQuery] = useState("");
   const [selectedCorpTicket, setSelectedCorpTicket] =
     useState<CorporateSupportTicket | null>(null);
 
-  // Corporate message thread state
+  // Corporate message thread & activity/attachment telemetry
   const [corpMessages, setCorpMessages] = useState<CorporateTicketMessage[]>(
     [],
   );
+  const [corpActivities, setCorpActivities] = useState<any[]>([]);
+  const [corpAttachments, setCorpAttachments] = useState<any[]>([]);
   const [corpMessagesLoading, setCorpMessagesLoading] = useState(false);
   const [replyMessage, setReplyMessage] = useState("");
   const [isInternalReply, setIsInternalReply] = useState(false);
@@ -129,6 +132,7 @@ function SupportPageContent() {
   );
   const [onDemandLoading, setOnDemandLoading] = useState(false);
   const [onDemandActiveTab, setOnDemandActiveTab] = useState("ALL");
+  const [onDemandCategoryFilter, setOnDemandCategoryFilter] = useState("ALL");
   const [onDemandSearchQuery, setOnDemandSearchQuery] = useState("");
   const [selectedOnDemandTicket, setSelectedOnDemandTicket] =
     useState<SupportTicketItem | null>(null);
@@ -167,10 +171,14 @@ function SupportPageContent() {
   const loadCorpMessages = useCallback(async (ticketId: string) => {
     setCorpMessagesLoading(true);
     try {
-      const msgs = await adminApi
-        .listCorporateTicketMessages(ticketId)
-        .catch(() => [] as CorporateTicketMessage[]);
+      const [msgs, detail, acts] = await Promise.all([
+        adminApi.listCorporateTicketMessages(ticketId).catch(() => [] as CorporateTicketMessage[]),
+        adminApi.getCorporateSupportTicket(ticketId).catch(() => null),
+        adminApi.getCorporateTicketActivity(ticketId).catch(() => []),
+      ]);
       setCorpMessages(Array.isArray(msgs) ? msgs : []);
+      setCorpAttachments(Array.isArray((detail as any)?.attachments) ? (detail as any).attachments : []);
+      setCorpActivities(Array.isArray(acts) ? acts : []);
       void adminApi.markCorporateTicketMessagesRead(ticketId)
         .then(() => setCorpTickets((current) => current.map((ticket) => ticket.id === ticketId ? { ...ticket, unreadForAdmin: false } : ticket)))
         .catch(() => {});
@@ -267,11 +275,50 @@ function SupportPageContent() {
     }
   };
 
+  const handleAssignCorpTicket = async (ticketId: string) => {
+    try {
+      const res = await adminApi.assignSupportTicket(ticketId, { desk: "corporate" });
+      setAlert({
+        type: "success",
+        message: `Ticket assigned to ${res.assignedToName}.`,
+      });
+      await loadCorpTickets(corpActiveTab);
+    } catch (err: any) {
+      setAlert({
+        type: "error",
+        message: err?.message || "Failed to assign support ticket.",
+      });
+    }
+  };
+
+  const corpCategoryOptions = useMemo(() => {
+    const defaults = [
+      "PICKUP_DELAY",
+      "DRIVER_BEHAVIOR",
+      "ROUTE_CHANGE",
+      "SAFETY",
+      "BILLING",
+      "NO_SHOW",
+      "GENERAL",
+    ];
+    const seen = new Set<string>(defaults);
+    corpTickets.forEach((t) => {
+      if (t.category) seen.add(t.category);
+    });
+    return Array.from(seen).sort();
+  }, [corpTickets]);
+
   // Filtered Corporate Tickets
   const filteredCorp = useMemo(() => {
-    if (!corpSearchQuery.trim()) return corpTickets;
-    const q = corpSearchQuery.toLowerCase().trim();
     return corpTickets.filter((t) => {
+      if (
+        corpCategoryFilter !== "ALL" &&
+        (t.category || "").toUpperCase() !== corpCategoryFilter.toUpperCase()
+      ) {
+        return false;
+      }
+      if (!corpSearchQuery.trim()) return true;
+      const q = corpSearchQuery.toLowerCase().trim();
       return (
         t.id.toLowerCase().includes(q) ||
         (t.ticketNumber && t.ticketNumber.toLowerCase().includes(q)) ||
@@ -292,7 +339,7 @@ function SupportPageContent() {
         (t.routeId && t.routeId.toLowerCase().includes(q))
       );
     });
-  }, [corpTickets, corpSearchQuery]);
+  }, [corpTickets, corpSearchQuery, corpCategoryFilter]);
 
   // Corporate Metrics
   const corpMetrics = useMemo(() => {
@@ -337,19 +384,60 @@ function SupportPageContent() {
     });
   }, [onDemandTickets, contextParam]);
 
+  const onDemandCategoryOptions = useMemo(() => {
+    const seen = new Set<string>();
+    contextScopedOnDemand.forEach((t) => {
+      const cat = (t.category || t.issueType || "").trim();
+      if (cat) seen.add(cat);
+    });
+    return Array.from(seen).sort();
+  }, [contextScopedOnDemand]);
+
+  const handleAssignOnDemandTicket = async (ticketId: string) => {
+    try {
+      const res = await adminApi.assignSupportTicket(ticketId, { desk: "ondemand" });
+      setAlert({
+        type: "success",
+        message: `Ticket assigned to ${res.assignedToName}.`,
+      });
+      if (selectedOnDemandTicket?.id === ticketId) {
+        setSelectedOnDemandTicket({
+          ...selectedOnDemandTicket,
+          assignedToUserId: res.assignedToUserId,
+          assignedToName: res.assignedToName,
+          lastUpdatedByName: res.assignedToName,
+          lastUpdatedAt: res.assignedAt,
+        });
+      }
+      await loadOnDemandTickets(onDemandActiveTab);
+    } catch (err: any) {
+      setAlert({
+        type: "error",
+        message: err?.message || "Failed to assign support ticket.",
+      });
+    }
+  };
+
   const filteredOnDemand = useMemo(() => {
-    if (!onDemandSearchQuery.trim()) return contextScopedOnDemand;
-    const q = onDemandSearchQuery.toLowerCase().trim();
     return contextScopedOnDemand.filter((t) => {
+      if (onDemandCategoryFilter !== "ALL") {
+        const cat = (t.category || t.issueType || "").trim();
+        if (cat.toLowerCase() !== onDemandCategoryFilter.toLowerCase()) {
+          return false;
+        }
+      }
+      if (!onDemandSearchQuery.trim()) return true;
+      const q = onDemandSearchQuery.toLowerCase().trim();
       return (
         t.id.toLowerCase().includes(q) ||
         (t.reporterName && t.reporterName.toLowerCase().includes(q)) ||
         (t.issueType && t.issueType.toLowerCase().includes(q)) ||
         (t.description && t.description.toLowerCase().includes(q)) ||
-        (t.reporterPhone && t.reporterPhone.toLowerCase().includes(q))
+        (t.reporterPhone && t.reporterPhone.toLowerCase().includes(q)) ||
+        (t.assignedToName && t.assignedToName.toLowerCase().includes(q))
       );
     });
-  }, [contextScopedOnDemand, onDemandSearchQuery]);
+  }, [contextScopedOnDemand, onDemandSearchQuery, onDemandCategoryFilter]);
 
   const onDemandMetrics = useMemo(() => {
     const pending = contextScopedOnDemand.filter(
@@ -398,7 +486,7 @@ function SupportPageContent() {
   }
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       {/* Alert Banner */}
       {alert && (
         <FeedbackBanner
@@ -469,18 +557,76 @@ function SupportPageContent() {
             ]}
           />
 
-          {/* Corporate ETS Filter Bar */}
-          <FilterBar
-            tabs={CORP_STATUS_TABS.map((t) => ({
-              id: t.id,
-              label: t.label,
-            }))}
-            activeTab={corpActiveTab}
-            onTabChange={setCorpActiveTab}
-            search={corpSearchQuery}
-            onSearchChange={setCorpSearchQuery}
-            searchPlaceholder="Search by ticket #, company, employee, driver, category..."
-          />
+          {/* Corporate ETS Aligned Filter Row (Doc 2 §3: Search Ticket | All Categories | Filter by Status) */}
+          <div className="bg-card border rounded-xl p-3 flex flex-wrap items-center gap-2.5">
+            <div className="relative" style={{ flex: "1 1 240px", minWidth: "220px" }}>
+              <Search
+                size={14}
+                style={{
+                  position: "absolute",
+                  left: "0.7rem",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "var(--text-muted)",
+                  pointerEvents: "none",
+                }}
+              />
+              <input
+                type="text"
+                value={corpSearchQuery}
+                onChange={(e) => setCorpSearchQuery(e.target.value)}
+                placeholder="Search Ticket #, company, employee, driver, route..."
+                aria-label="Search Corporate Tickets"
+                className="form-input text-xs"
+                style={{ paddingLeft: "2rem", height: "34px" }}
+              />
+            </div>
+
+            <select
+              value={corpCategoryFilter}
+              aria-label="Filter Corporate Tickets by Category"
+              onChange={(e) => setCorpCategoryFilter(e.target.value)}
+              className="form-select text-xs"
+              style={{ width: "auto", minWidth: "175px", height: "34px" }}
+            >
+              <option value="ALL">All Categories</option>
+              {corpCategoryOptions.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat.replace(/_/g, " ")}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={corpActiveTab}
+              aria-label="Filter Corporate Tickets by Status"
+              onChange={(e) => setCorpActiveTab(e.target.value)}
+              className="form-select text-xs"
+              style={{ width: "auto", minWidth: "165px", height: "34px" }}
+            >
+              {CORP_STATUS_TABS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+
+            {(corpSearchQuery || corpCategoryFilter !== "ALL" || corpActiveTab !== "ALL") && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setCorpSearchQuery("");
+                  setCorpCategoryFilter("ALL");
+                  setCorpActiveTab("ALL");
+                }}
+                leftIcon={<RotateCcw size={13} />}
+              >
+                Reset
+              </Button>
+            )}
+          </div>
 
           {/* Corporate ETS DataTable */}
           <DataTable
@@ -609,7 +755,7 @@ function SupportPageContent() {
                     <div className="mb-1">
                       <span
                         className="rounded-sm bg-card-elevated border border-subtle text-xs font-bold uppercase"
-                        style={{ padding: "0.15rem 0.5rem", color: "#475569" }}
+                        style={{ padding: "0.15rem 0.5rem", color: "var(--text-secondary)" }}
                       >
                         {t.category.replace(/_/g, " ")}
                       </span>
@@ -638,15 +784,29 @@ function SupportPageContent() {
                       style={{
                         padding: "0.2rem 0.5rem",
                         borderRadius: 4,
-                        backgroundColor: isHigh ? "#FEE2E2" : "var(--support-blue-soft)",
-                        color: isHigh ? "#DC2626" : "var(--support-accent)",
-                        border: `1px solid ${isHigh ? "#FECACA" : "var(--support-accent-border)"}`,
+                        backgroundColor: isHigh ? "var(--danger-bg)" : "var(--support-blue-soft)",
+                        color: isHigh ? "var(--color-danger)" : "var(--support-accent)",
+                        border: `1px solid ${isHigh ? "var(--danger-border)" : "var(--support-accent-border)"}`,
                       }}
                     >
                       {p}
                     </span>
                   );
                 },
+              },
+              {
+                key: "assignedTo",
+                label: "ASSIGNED HANDLER",
+                render: (t: CorporateSupportTicket) => (
+                  <div className="text-xs">
+                    <div className="font-semibold text-primary">
+                      {t.assignedToUser?.fullName || t.assignedTeam || "Unassigned"}
+                    </div>
+                    <div className="text-muted mt-0.5">
+                      Updated: {new Date(t.updatedAt).toLocaleDateString("en-IN")}
+                    </div>
+                  </div>
+                ),
               },
               {
                 key: "status",
@@ -660,33 +820,46 @@ function SupportPageContent() {
                 label: "ACTIONS",
                 align: "right",
                 render: (t: CorporateSupportTicket) => (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => handleSelectCorpTicket(t)}
-                    leftIcon={
-                      <span style={{ position: "relative", display: "inline-flex" }}>
-                        <Eye size={13} />
-                        {t.unreadForAdmin && (
-                          <span
-                            role="status"
-                            aria-label="Unread ticket updates"
-                            style={{
-                              position: "absolute",
-                              top: -4,
-                              right: -7,
-                              width: 7,
-                              height: 7,
-                              borderRadius: "50%",
-                              background: "#dc2626",
-                            }}
-                          />
-                        )}
-                      </span>
-                    }
-                  >
-                    Manage & Chat
-                  </Button>
+                  <div className="flex items-center justify-end gap-2">
+                    {!t.assignedToUser && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleAssignCorpTicket(t.id)}
+                        title="Claim and assign ticket to you"
+                        leftIcon={<UserCheck size={13} />}
+                      >
+                        Claim
+                      </Button>
+                    )}
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => handleSelectCorpTicket(t)}
+                      leftIcon={
+                        <span style={{ position: "relative", display: "inline-flex" }}>
+                          <Eye size={13} />
+                          {t.unreadForAdmin && (
+                            <span
+                              role="status"
+                              aria-label="Unread ticket updates"
+                              style={{
+                                position: "absolute",
+                                top: -4,
+                                right: -7,
+                                width: 7,
+                                height: 7,
+                                borderRadius: "50%",
+                                background: "var(--color-danger)",
+                              }}
+                            />
+                          )}
+                        </span>
+                      }
+                    >
+                      Manage &amp; Chat
+                    </Button>
+                  </div>
                 ),
               },
             ]}
@@ -927,7 +1100,7 @@ function SupportPageContent() {
                   <div className="p-4 rounded-md bg-surface-elevated border border-subtle">
                     <div
                       className="flex items-center text-sm font-bold mb-2"
-                      style={{ gap: 6, color: "#047857" }}
+                      style={{ gap: 6, color: "var(--color-success)" }}
                     >
                       <Car size={14} /> Driver & Vehicle Telemetry
                     </div>
@@ -982,33 +1155,81 @@ function SupportPageContent() {
                   <div
                     className="p-4 rounded-md flex flex-col"
                     style={{
-                      backgroundColor: "#F0FDF4",
-                      border: "1px solid #BBF7D0",
+                      backgroundColor: "var(--color-success-bg)",
+                      border: "1px solid var(--color-success-border)",
                       gap: 4,
                     }}
                   >
                     <div
                       className="flex items-center text-sm font-bold"
-                      style={{ gap: 6, color: "#166534" }}
+                      style={{ gap: 6, color: "var(--color-success)" }}
                     >
-                      <CheckCircle2 size={15} color="#16A34A" /> Official
+                      <CheckCircle2 size={15} color="var(--color-success)" /> Official
                       Resolution Notes
                     </div>
                     <div
-                      className="text-base"
-                      style={{ color: "#14532D", lineHeight: 1.5 }}
+                      className="text-base text-primary"
+                      style={{ lineHeight: 1.5 }}
                     >
                       {selectedCorpTicket.resolutionNotes}
                     </div>
                     {selectedCorpTicket.resolvedAt && (
                       <div
                         className="text-sm"
-                        style={{ color: "#16A34A", marginTop: 4 }}
+                        style={{ color: "var(--color-success)", marginTop: 4 }}
                       >
                         Resolved at:{" "}
                         {new Date(
                           selectedCorpTicket.resolvedAt,
                         ).toLocaleString()}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Attachments & SLA / Activity Audit Timeline */}
+                {(corpAttachments.length > 0 || corpActivities.length > 0 || (selectedCorpTicket as any).slaMinutes) && (
+                  <div className="p-4 rounded-md bg-surface-elevated border border-subtle flex flex-col gap-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-muted uppercase">
+                        Ticket Attachments &amp; SLA Timeline
+                      </span>
+                      {(selectedCorpTicket as any).slaMinutes != null && (
+                        <StatusBadge
+                          status="INFO"
+                          label={`SLA: ${(selectedCorpTicket as any).slaMinutes} min`}
+                          size="sm"
+                        />
+                      )}
+                    </div>
+                    {corpAttachments.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {corpAttachments.map((att: any, idx: number) => (
+                          <a
+                            key={att.id || idx}
+                            href={att.url || att.downloadUrl || "#"}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1 rounded-sm bg-card border border-subtle text-brand font-semibold"
+                          >
+                            {att.fileName || att.name || `Attachment ${idx + 1}`}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {corpActivities.length > 0 && (
+                      <div className="flex flex-col gap-1 max-h-32 overflow-y-auto pt-1 border-t border-subtle">
+                        {corpActivities.slice(0, 8).map((act: any, idx: number) => (
+                          <div key={act.id || idx} className="flex justify-between gap-2 text-secondary">
+                            <span>
+                              <strong className="text-primary">{act.action || act.eventType}</strong>
+                              {act.actorName ? ` · ${act.actorName}` : ""}
+                            </span>
+                            <span className="text-muted tabular-nums">
+                              {act.createdAt ? new Date(act.createdAt).toLocaleString("en-IN") : ""}
+                            </span>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -1070,13 +1291,13 @@ function SupportPageContent() {
                             style={{
                               padding: "0.625rem 0.875rem",
                               backgroundColor: isInternal
-                                ? "#FEF3C7"
+                                ? "var(--warning-bg)"
                                 : isPlatformStaff
                                   ? "var(--support-accent-soft)"
                                   : "var(--bg-surface-elevated)",
                               border: `1px solid ${
                                 isInternal
-                                  ? "#FCD34D"
+                                  ? "var(--warning-border)"
                                   : isPlatformStaff
                                     ? "var(--support-accent-border-strong)"
                                     : "var(--border-subtle)"
@@ -1110,8 +1331,8 @@ function SupportPageContent() {
                                     style={{
                                       marginLeft: 6,
                                       padding: "1px 5px",
-                                      backgroundColor: "#F59E0B",
-                                      color: "#FFFFFF",
+                                      backgroundColor: "var(--color-warning)",
+                                      color: "var(--text-inverse, #ffffff)",
                                       borderRadius: 3,
                                     }}
                                   >
@@ -1225,18 +1446,78 @@ function SupportPageContent() {
             ]}
           />
 
-          {/* On-Demand Filter Bar */}
-          <FilterBar
-            tabs={ON_DEMAND_STATUS_TABS.map((t) => ({
-              id: t.id,
-              label: t.label,
-            }))}
-            activeTab={onDemandActiveTab}
-            onTabChange={setOnDemandActiveTab}
-            search={onDemandSearchQuery}
-            onSearchChange={setOnDemandSearchQuery}
-            searchPlaceholder="Search by user, phone, issue, description, ID..."
-          />
+          {/* On-Demand Aligned Filter Row (Doc 2 §3: Search Ticket | All Categories | Filter by Status) */}
+          <div className="bg-card border rounded-xl p-3 flex flex-wrap items-center gap-2.5">
+            <div className="relative" style={{ flex: "1 1 240px", minWidth: "220px" }}>
+              <Search
+                size={14}
+                style={{
+                  position: "absolute",
+                  left: "0.7rem",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "var(--text-muted)",
+                  pointerEvents: "none",
+                }}
+              />
+              <input
+                type="text"
+                value={onDemandSearchQuery}
+                onChange={(e) => setOnDemandSearchQuery(e.target.value)}
+                placeholder="Search Ticket #, reporter, phone, handler, description..."
+                aria-label="Search On-Demand Tickets"
+                className="form-input text-xs"
+                style={{ paddingLeft: "2rem", height: "34px" }}
+              />
+            </div>
+
+            <select
+              value={onDemandCategoryFilter}
+              aria-label="Filter On-Demand Tickets by Category"
+              onChange={(e) => setOnDemandCategoryFilter(e.target.value)}
+              className="form-select text-xs"
+              style={{ width: "auto", minWidth: "175px", height: "34px" }}
+            >
+              <option value="ALL">All Categories</option>
+              {onDemandCategoryOptions.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat.replace(/_/g, " ")}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={onDemandActiveTab}
+              aria-label="Filter On-Demand Tickets by Status"
+              onChange={(e) => setOnDemandActiveTab(e.target.value)}
+              className="form-select text-xs"
+              style={{ width: "auto", minWidth: "165px", height: "34px" }}
+            >
+              {ON_DEMAND_STATUS_TABS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+
+            {(onDemandSearchQuery ||
+              onDemandCategoryFilter !== "ALL" ||
+              onDemandActiveTab !== "ALL") && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setOnDemandSearchQuery("");
+                  setOnDemandCategoryFilter("ALL");
+                  setOnDemandActiveTab("ALL");
+                }}
+                leftIcon={<RotateCcw size={13} />}
+              >
+                Reset
+              </Button>
+            )}
+          </div>
 
           {/* On-Demand Tickets DataTable */}
           <DataTable
@@ -1304,6 +1585,22 @@ function SupportPageContent() {
                 ),
               },
               {
+                key: "assignedToName",
+                label: "ASSIGNED HANDLER",
+                render: (t: SupportTicketItem) => (
+                  <div className="text-xs">
+                    <div className="font-semibold text-primary">
+                      {t.assignedToName || t.assignedTeam || "Unassigned"}
+                    </div>
+                    {t.lastUpdatedByName && (
+                      <div className="text-muted mt-0.5">
+                        By {t.lastUpdatedByName}
+                      </div>
+                    )}
+                  </div>
+                ),
+              },
+              {
                 key: "status",
                 label: "STATUS",
                 render: (t: SupportTicketItem) => (
@@ -1315,16 +1612,29 @@ function SupportPageContent() {
                 label: "ACTIONS",
                 align: "right",
                 render: (t: SupportTicketItem) => (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedOnDemandTicket(t);
-                      setResolutionNotes(t.operatorNotes || "");
-                    }}
-                  >
-                    Inspect Ticket
-                  </Button>
+                  <div className="flex items-center justify-end gap-2">
+                    {!t.assignedToName && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleAssignOnDemandTicket(t.id)}
+                        title="Claim and assign ticket to you"
+                        leftIcon={<UserCheck size={13} />}
+                      >
+                        Claim
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedOnDemandTicket(t);
+                        setResolutionNotes(t.operatorNotes || "");
+                      }}
+                    >
+                      Inspect Ticket
+                    </Button>
+                  </div>
                 ),
               },
             ]}
@@ -1386,19 +1696,38 @@ function SupportPageContent() {
           >
             {selectedOnDemandTicket && (
               <div className="flex flex-col gap-5">
-                <div className="p-4 rounded-md bg-surface-elevated border border-subtle flex justify-between items-center">
+                <div className="p-4 rounded-md bg-surface-elevated border border-subtle flex justify-between items-center flex-wrap gap-3">
                   <div>
                     <div className="text-sm text-muted">Ticket Status</div>
                     <div className="mt-1">
                       <StatusBadge status={selectedOnDemandTicket.status} />
                     </div>
                   </div>
+                  <div>
+                    <div className="text-sm text-muted">Assigned Support Person</div>
+                    <div className="text-sm font-semibold text-primary mt-1 flex items-center gap-2">
+                      <span>
+                        {selectedOnDemandTicket.assignedToName || "Unassigned"}
+                      </span>
+                      {!selectedOnDemandTicket.assignedToName && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleAssignOnDemandTicket(selectedOnDemandTicket.id)}
+                          leftIcon={<UserCheck size={12} />}
+                        >
+                          Assign to Me
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                   <div className="text-right">
                     <div className="text-sm text-muted">Timestamp</div>
                     <div className="text-base text-primary mt-1">
                       {new Date(
-                        selectedOnDemandTicket.createdAt,
-                      ).toLocaleString()}
+                        selectedOnDemandTicket.lastUpdatedAt ||
+                          selectedOnDemandTicket.createdAt,
+                      ).toLocaleString("en-IN")}
                     </div>
                   </div>
                 </div>
@@ -1488,7 +1817,7 @@ function SupportPageContent() {
           />
         </>
       )}
-    </div>
+    </main>
   );
 }
 
@@ -1496,9 +1825,9 @@ export default function SupportPage() {
   return (
     <Suspense
       fallback={
-        <div className="admin-page">
+        <main className="admin-page">
           <div className="text-muted text-body-lg p-6">Loading Support & Helpdesk...</div>
-        </div>
+        </main>
       }
     >
       <SupportPageContent />

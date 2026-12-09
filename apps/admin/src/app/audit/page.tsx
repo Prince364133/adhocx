@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
-import { FileText, ShieldCheck, Car, Wallet } from "lucide-react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
+import { FileText, ShieldCheck, Car, Wallet, Download } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import { AuditLogItem } from "../../lib/api/types";
 import {
@@ -12,6 +12,7 @@ import {
   StatusBadge,
   Button,
   Drawer,
+  ErrorState,
 } from "../../components/common";
 
 const ROLE_TABS = [
@@ -26,24 +27,70 @@ export default function AuditLogsPage() {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("ALL");
+  const [entityFilter, setEntityFilter] = useState("ALL");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadAuditLogs();
-  }, []);
-
-  async function loadAuditLogs() {
+  const loadAuditLogs = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const data = await adminApi
-        .getAuditLogs(100)
-        .catch(() => [] as AuditLogItem[]);
-      setLogs(data);
+      const data = await adminApi.getAuditLogs({
+        limit: 150,
+        entityName: entityFilter !== "ALL" ? entityFilter : undefined,
+        actorRole: activeTab !== "ALL" ? activeTab : undefined,
+        from: fromDate || undefined,
+        to: toDate || undefined,
+        search: searchQuery.trim() || undefined,
+      });
+      setLogs(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setLoadError(err?.message || "Failed to load compliance audit logs.");
+      setLogs([]);
     } finally {
       setLoading(false);
     }
-  }
+  }, [entityFilter, activeTab, fromDate, toDate, searchQuery]);
+
+  useEffect(() => {
+    void loadAuditLogs();
+  }, [loadAuditLogs]);
+
+  const handleExportCsv = () => {
+    const header = [
+      "Timestamp",
+      "Actor",
+      "Role",
+      "Action",
+      "Entity",
+      "EntityId",
+      "IP",
+      "CorrelationId",
+    ];
+    const rows = filteredLogs.map((l) => [
+      new Date(l.createdAt).toISOString(),
+      l.actorPhone || l.actorId || "System",
+      l.actorRole || "SYSTEM",
+      l.action,
+      l.entityName,
+      l.entityId || "",
+      l.ipAddress || "",
+      l.correlationId || "",
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const filteredLogs = useMemo(() => {
     return logs.filter((log) => {
@@ -78,21 +125,32 @@ export default function AuditLogsPage() {
   }, [logs]);
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       {/* Page Header */}
       <PageHeader
         title="Audit Logs & Compliance"
         subtitle="Immutable compliance ledger tracing every administrative mutation across the platform"
         liveStatus="Append-Only Ledger"
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={loadAuditLogs}
-            leftIcon="↻"
-          >
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={filteredLogs.length === 0}
+              leftIcon={<Download size={14} />}
+            >
+              Export CSV
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadAuditLogs()}
+              leftIcon="↻"
+            >
+              Refresh
+            </Button>
+          </div>
         }
       />
 
@@ -132,28 +190,83 @@ export default function AuditLogsPage() {
       />
 
       {/* Unified Audit Log Table with Embedded Filter Toolbar */}
+      {loadError ? (
+        <ErrorState message={loadError} onRetry={() => void loadAuditLogs()} />
+      ) : (
       <DataTable
         title="Compliance Activity Stream"
         subtitle="Select any log row to inspect full before/after metadata in the right-side drawer."
         countLabel={`${filteredLogs.length} entries`}
         toolbar={
-          <FilterBar
-            tabs={ROLE_TABS.map((t) => ({
-              id: t.id,
-              label: t.label,
-              count:
-                t.id === "ALL"
-                  ? logs.length
-                  : logs.filter((l) => l.actorRole?.toUpperCase() === t.id)
-                      .length,
-            }))}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            searchPlaceholder="Search logs..."
-            style={{ marginBottom: 0 }}
-          />
+          <div className="flex flex-col gap-3 w-full">
+            <FilterBar
+              tabs={ROLE_TABS.map((t) => ({
+                id: t.id,
+                label: t.label,
+                count:
+                  t.id === "ALL"
+                    ? logs.length
+                    : logs.filter((l) => l.actorRole?.toUpperCase() === t.id)
+                        .length,
+              }))}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder="Search action, entity, actor phone or ID..."
+              style={{ marginBottom: 0 }}
+            />
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                className="form-select"
+                style={{ width: "auto", minWidth: "180px" }}
+                value={entityFilter}
+                onChange={(e) => setEntityFilter(e.target.value)}
+                aria-label="Filter by Entity"
+              >
+                <option value="ALL">All Entities</option>
+                <option value="DRIVER">DRIVER</option>
+                <option value="VENDOR">VENDOR</option>
+                <option value="SETTLEMENT">SETTLEMENT</option>
+                <option value="PAYMENT">PAYMENT</option>
+                <option value="CORPORATE_TENANT">CORPORATE_TENANT</option>
+                <option value="PRICING_PLAN">PRICING_PLAN</option>
+                <option value="APP_VERSION_CONFIG">APP_VERSION_CONFIG</option>
+                <option value="USER">USER</option>
+              </select>
+              <input
+                type="date"
+                className="form-input tabular-nums"
+                style={{ width: "auto" }}
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                aria-label="From date"
+              />
+              <input
+                type="date"
+                className="form-input tabular-nums"
+                style={{ width: "auto" }}
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                aria-label="To date"
+              />
+              {(entityFilter !== "ALL" || fromDate || toDate || searchQuery || activeTab !== "ALL") && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setEntityFilter("ALL");
+                    setActiveTab("ALL");
+                    setFromDate("");
+                    setToDate("");
+                    setSearchQuery("");
+                  }}
+                >
+                  Reset Filters
+                </Button>
+              )}
+            </div>
+          </div>
         }
         columns={[
           {
@@ -233,6 +346,7 @@ export default function AuditLogsPage() {
         emptyTitle="No audit records found"
         emptySubtitle="No audit events match your selected role filter or search term."
       />
+      )}
 
       {/* Slide-out Audit Payload Drawer */}
       <Drawer
@@ -295,6 +409,22 @@ export default function AuditLogsPage() {
                   {selectedLog.ipAddress || "—"}
                 </span>
               </div>
+              {selectedLog.correlationId && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted">Correlation ID:</span>
+                  <span className="text-mono text-secondary">
+                    {selectedLog.correlationId}
+                  </span>
+                </div>
+              )}
+              {selectedLog.userAgent && (
+                <div className="flex flex-col gap-1 text-xs pt-1 border-t border-subtle">
+                  <span className="text-muted">User Agent:</span>
+                  <span className="text-mono text-secondary break-all">
+                    {selectedLog.userAgent}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted">Recorded Timestamp:</span>
                 <span className="text-primary">
@@ -302,6 +432,52 @@ export default function AuditLogsPage() {
                 </span>
               </div>
             </div>
+
+            {/* Before vs After Diff Viewer */}
+            {(selectedLog.beforeState || selectedLog.afterState) && (
+              <div
+                className="rounded-md bg-card border border-subtle"
+                style={{ padding: "0.9rem" }}
+              >
+                <div className="text-sm font-semibold text-primary mb-2">
+                  Before vs. After State Diff
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                    gap: "0.65rem",
+                  }}
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-danger mb-1">
+                      Before State
+                    </div>
+                    <pre
+                      className="m-0 text-mono text-xs bg-base border border-subtle p-2.5 rounded-sm overflow-x-auto"
+                      style={{ color: "var(--text-secondary)", lineHeight: 1.4 }}
+                    >
+                      {selectedLog.beforeState
+                        ? JSON.stringify(selectedLog.beforeState, null, 2)
+                        : "// null"}
+                    </pre>
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-success mb-1">
+                      After State
+                    </div>
+                    <pre
+                      className="m-0 text-mono text-xs bg-base border border-subtle p-2.5 rounded-sm overflow-x-auto"
+                      style={{ color: "var(--text-primary)", lineHeight: 1.4 }}
+                    >
+                      {selectedLog.afterState
+                        ? JSON.stringify(selectedLog.afterState, null, 2)
+                        : "// null"}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* JSON Payload Viewer */}
             <div
@@ -323,6 +499,6 @@ export default function AuditLogsPage() {
           </div>
         )}
       </Drawer>
-    </div>
+    </main>
   );
 }

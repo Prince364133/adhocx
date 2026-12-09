@@ -10,6 +10,7 @@ import {
   Plus,
   ExternalLink,
   Search,
+  TrendingUp,
 } from "lucide-react";
 import { adminApi } from "@/lib/api/client";
 import {
@@ -25,8 +26,11 @@ import {
   Button,
   Form,
   Drawer,
+  ErrorState,
   ConfirmDialog,
   FeedbackBanner,
+  Card,
+  StatusBadge,
 } from "../../components/common";
 
 const CATEGORIES = [
@@ -50,6 +54,7 @@ export default function BlogsPage() {
     totalViews: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "PUBLISHED" | "DRAFT"
@@ -95,6 +100,7 @@ export default function BlogsPage() {
 
   const loadData = async () => {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [blogsRes, metricsRes] = await Promise.allSettled([
         adminApi.getBlogs(),
@@ -103,11 +109,18 @@ export default function BlogsPage() {
 
       if (blogsRes.status === "fulfilled" && blogsRes.value?.items) {
         setBlogs(blogsRes.value.items);
+      } else if (blogsRes.status === "rejected") {
+        const msg =
+          (blogsRes.reason as Error)?.message || "Failed to load blog posts.";
+        setLoadError(msg);
+        showNotification("error", msg);
       }
       if (metricsRes.status === "fulfilled" && metricsRes.value) {
         setMetrics(metricsRes.value);
       }
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err?.message || "Failed to load blog posts.";
+      setLoadError(msg);
       console.error("Failed to load blog posts:", err);
     } finally {
       setIsLoading(false);
@@ -340,7 +353,7 @@ export default function BlogsPage() {
   }, [blogs, searchQuery, statusFilter, categoryFilter]);
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       {/* Notification Toast */}
       {notification && (
         <FeedbackBanner
@@ -416,6 +429,114 @@ export default function BlogsPage() {
         ]}
       />
 
+      {/* SEO Health & Organic LeadCapture Attribution */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gap: "1rem",
+        }}
+      >
+        <Card padding="md">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-primary">
+              <TrendingUp size={15} className="text-brand" />
+              <span>SEO Readiness & LeadCapture Conversion Attribution</span>
+            </div>
+            <StatusBadge
+              status={(metrics.seoHealthPct ?? 0) >= 80 ? "SUCCESS" : "WARNING"}
+              label={`${metrics.seoHealthPct ?? 0}% SEO Complete`}
+              size="sm"
+            />
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+              gap: "0.75rem",
+            }}
+          >
+            <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+              <div className="text-2xs text-muted uppercase font-semibold">SEO Complete</div>
+              <div className="text-md font-extrabold text-primary tabular-nums mt-0.5">
+                {metrics.seoCompleteCount ?? 0}/{metrics.total}
+              </div>
+              <div className="text-2xs text-secondary">Title + Desc + Keys</div>
+            </div>
+            <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+              <div className="text-2xs text-muted uppercase font-semibold">Enterprise Leads</div>
+              <div className="text-md font-extrabold text-brand tabular-nums mt-0.5">
+                {metrics.leadAttribution?.enterpriseDemoLeads ?? 0}
+              </div>
+              <div className="text-2xs text-secondary">Inbound demo CTAs</div>
+            </div>
+            <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+              <div className="text-2xs text-muted uppercase font-semibold">Newsletter</div>
+              <div className="text-md font-extrabold text-info tabular-nums mt-0.5">
+                {metrics.leadAttribution?.newsletterSubscribers ?? 0}
+              </div>
+              <div className="text-2xs text-secondary">Subscriber captures</div>
+            </div>
+            <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+              <div className="text-2xs text-muted uppercase font-semibold">Converted Corps</div>
+              <div className="text-md font-extrabold text-success tabular-nums mt-0.5">
+                {metrics.leadAttribution?.convertedLeads ?? 0}
+              </div>
+              <div className="text-2xs text-secondary tabular-nums">
+                {metrics.leadAttribution?.viewsPerLead ?? 0} views/lead
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <Card padding="md">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-bold text-primary">
+              Reader Views by Category
+            </span>
+            <span className="text-xs text-muted tabular-nums">
+              {metrics.categoryBreakdown?.length ?? 0} categories
+            </span>
+          </div>
+          {metrics.categoryBreakdown && metrics.categoryBreakdown.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th style={{ textAlign: "right" }}>Posts</th>
+                    <th style={{ textAlign: "right" }}>Views</th>
+                    <th style={{ textAlign: "right" }}>Avg / Post</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {metrics.categoryBreakdown.slice(0, 5).map((cat) => (
+                    <tr key={cat.category}>
+                      <td className="text-xs font-semibold text-primary">
+                        {cat.category}
+                      </td>
+                      <td className="text-xs text-secondary tabular-nums" style={{ textAlign: "right" }}>
+                        {cat.publishedCount}/{cat.count}
+                      </td>
+                      <td className="text-xs font-bold text-primary tabular-nums" style={{ textAlign: "right" }}>
+                        {cat.views.toLocaleString("en-IN")}
+                      </td>
+                      <td className="text-xs text-muted tabular-nums" style={{ textAlign: "right" }}>
+                        {cat.avgViews.toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="text-xs text-muted py-3">
+              Publish articles to populate category read attribution.
+            </div>
+          )}
+        </Card>
+      </div>
+
       {/* Filter and Search Bar */}
       <FilterBar
         tabs={[
@@ -454,6 +575,9 @@ export default function BlogsPage() {
       />
 
       {/* Articles DataTable */}
+      {loadError ? (
+        <ErrorState message={loadError} onRetry={() => void loadData()} />
+      ) : (
       <DataTable
         columns={[
           {
@@ -614,6 +738,7 @@ export default function BlogsPage() {
         emptyTitle="No blog articles found"
         emptySubtitle="No blog articles match your current search query or filter."
       />
+      )}
 
       {/* ============================================================ */}
       {/* Create / Edit Article Right-Side Drawer */}
@@ -729,38 +854,14 @@ export default function BlogsPage() {
                     <button
                       type="button"
                       onClick={() => setEditorTab("write")}
-                      className="border-0 text-sm font-semibold cursor-pointer"
-                      style={{
-                        background:
-                          editorTab === "write"
-                            ? "var(--brand-primary)"
-                            : "transparent",
-                        color:
-                          editorTab === "write"
-                            ? "#ffffff"
-                            : "var(--text-secondary)",
-                        padding: "0.25rem 0.65rem",
-                        borderRadius: "calc(var(--radius-md) - 2px)",
-                      }}
+                      className={`btn btn-sm ${editorTab === "write" ? "btn-primary" : "btn-ghost"}`}
                     >
                       Editor
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditorTab("preview")}
-                      className="border-0 text-sm font-semibold cursor-pointer"
-                      style={{
-                        background:
-                          editorTab === "preview"
-                            ? "var(--brand-primary)"
-                            : "transparent",
-                        color:
-                          editorTab === "preview"
-                            ? "#ffffff"
-                            : "var(--text-secondary)",
-                        padding: "0.25rem 0.65rem",
-                        borderRadius: "calc(var(--radius-md) - 2px)",
-                      }}
+                      className={`btn btn-sm ${editorTab === "preview" ? "btn-primary" : "btn-ghost"}`}
                     >
                       Preview
                     </button>
@@ -1107,6 +1208,6 @@ export default function BlogsPage() {
         confirmLabel="Discard Changes"
         cancelLabel="Keep Editing"
       />
-    </div>
+    </main>
   );
 }

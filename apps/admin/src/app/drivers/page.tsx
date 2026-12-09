@@ -18,6 +18,8 @@ import {
   Navigation,
   FileText,
   Trash2,
+  Search,
+  RotateCcw,
 } from "lucide-react";
 import {
   adminApi,
@@ -33,7 +35,6 @@ import {
 } from "../../lib/api/types";
 import {
   PageHeader,
-  FilterBar,
   DataTable,
   Column,
   StatusBadge,
@@ -316,6 +317,7 @@ export default function DriversPage() {
     vehicleType: "",
   });
   const [fleetFilter, setFleetFilter] = useState<string>("ALL");
+  const [carModelFilter, setCarModelFilter] = useState<string>("ALL");
   const [fleetsList, setFleetsList] = useState<Array<{ id: string; name: string; code: string; status: string }>>([]);
   const [driverSummary, setDriverSummary] = useState<DriverSummaryStats | null>(null);
   const [onlyPendingWithDocs, setOnlyPendingWithDocs] = useState(false);
@@ -438,6 +440,15 @@ export default function DriversPage() {
         d.panDocUrl,
     );
 
+  const availableCarModels = useMemo(() => {
+    const models = new Set<string>();
+    for (const d of drivers) {
+      const m = (d.vehicleModel || "").trim();
+      if (m) models.add(m);
+    }
+    return Array.from(models).sort((a, b) => a.localeCompare(b));
+  }, [drivers]);
+
   const filteredDrivers = useMemo(() => {
     return drivers.filter((d: any) => {
       if (fleetFilter === "INDEPENDENT" && d.fleetId) return false;
@@ -450,6 +461,13 @@ export default function DriversPage() {
       ) {
         return false;
       }
+      if (
+        carModelFilter !== "ALL" &&
+        (d.vehicleModel || "").trim().toLowerCase() !==
+          carModelFilter.toLowerCase()
+      ) {
+        return false;
+      }
       if (onlyPendingWithDocs && !(d.verificationStatus === "PENDING" && hasAnyUploadedDoc(d))) {
         return false;
       }
@@ -459,10 +477,11 @@ export default function DriversPage() {
         d.fullName.toLowerCase().includes(q) ||
         d.phone.toLowerCase().includes(q) ||
         (d.email && d.email.toLowerCase().includes(q)) ||
-        (d.vehiclePlate && d.vehiclePlate.toLowerCase().includes(q))
+        (d.vehiclePlate && d.vehiclePlate.toLowerCase().includes(q)) ||
+        (d.vehicleModel && d.vehicleModel.toLowerCase().includes(q))
       );
     });
-  }, [drivers, search, fleetFilter, onlyPendingWithDocs]);
+  }, [drivers, search, fleetFilter, carModelFilter, onlyPendingWithDocs]);
 
   const statusTabsWithCounts = useMemo(
     () =>
@@ -941,24 +960,6 @@ export default function DriversPage() {
                 </div>
               ) : null}
             </div>
-            <div className="mt-tight">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenDetails(drv);
-                }}
-                className="border-0 p-0 text-brand text-sm font-bold cursor-pointer inline-flex items-center"
-                style={{
-                  background: "none",
-                  gap: "0.2rem",
-                  textDecoration: "underline",
-                  textUnderlineOffset: "2px",
-                }}
-              >
-                View Details →
-              </button>
-            </div>
           </div>
         </div>
       ),
@@ -1181,7 +1182,7 @@ export default function DriversPage() {
     const colWidth = (chartWidth - 70) / 12;
 
     return (
-      <div className="admin-page">
+      <main className="admin-page">
         {/* Top Navigation Bar with Back Button and Quick Actions */}
         <div
           className="module-bar mb-0 justify-between mt-snug"
@@ -2217,50 +2218,42 @@ export default function DriversPage() {
               {/* Floating Tooltip Card */}
               {hoveredGraphPoint !== null && chartMonths[hoveredGraphPoint] && (
                 <div
-                  className="absolute rounded-md text-sm shadow-elevated pointer-events-none"
+                  className="chart-floating-tooltip absolute rounded-md text-sm shadow-elevated pointer-events-none"
                   style={{
                     top: "10px",
                     left: `${Math.min(
                       380,
                       Math.max(60, 50 + hoveredGraphPoint * colWidth - 50),
                     )}px`,
-                    background: "var(--text-primary)",
-                    color: "#ffffff",
+                    background: "var(--bg-card-elevated)",
+                    border: "1px solid var(--border)",
+                    color: "var(--text-primary)",
                     padding: "0.6rem 0.85rem",
                     zIndex: 10,
                     lineHeight: "1.4",
                   }}
                 >
                   <div
-                    className="font-extrabold text-base"
-                    style={{ marginBottom: "0.2rem", color: "#F8FAFC" }}
+                    className="font-extrabold text-base text-primary"
+                    style={{ marginBottom: "0.2rem" }}
                   >
                     {chartMonths[hoveredGraphPoint].month}
                   </div>
-                  <div
-                    className="flex items-center gap-2"
-                    style={{ color: "#E2E8F0" }}
-                  >
-                    <span style={{ color: "var(--brand-lavender)" }}>● Revenue:</span>
-                    <span className="font-bold" style={{ color: "#34D399" }}>
+                  <div className="flex items-center gap-2 text-secondary">
+                    <span style={{ color: "var(--text-brand)" }}>● Revenue:</span>
+                    <span className="font-bold tabular-nums" style={{ color: "var(--color-success)" }}>
                       {formatCurrency(chartMonths[hoveredGraphPoint].earnings)}
                     </span>
                   </div>
-                  <div
-                    className="flex items-center gap-2"
-                    style={{ color: "#E2E8F0" }}
-                  >
-                    <span style={{ color: "#FB923C" }}>● Active Days:</span>
-                    <span className="font-bold">
+                  <div className="flex items-center gap-2 text-secondary">
+                    <span style={{ color: "var(--brand-secondary)" }}>● Active Days:</span>
+                    <span className="font-bold tabular-nums text-primary">
                       {chartMonths[hoveredGraphPoint].activeDays} days
                     </span>
                   </div>
-                  <div
-                    className="flex items-center gap-2"
-                    style={{ color: "#E2E8F0" }}
-                  >
-                    <span style={{ color: "#94A3B8" }}>● Completed:</span>
-                    <span className="font-bold">
+                  <div className="flex items-center gap-2 text-secondary">
+                    <span className="text-muted">● Completed:</span>
+                    <span className="font-bold tabular-nums text-primary">
                       {chartMonths[hoveredGraphPoint].completedOrders} orders
                     </span>
                   </div>
@@ -2304,7 +2297,72 @@ export default function DriversPage() {
           </div>
         </div>
 
-        {/* SECTION 6: Submitted Compliance Documents (opens in right-side drawer) */}
+        {/* SECTION 6: Approval Information & Review History (Doc 2 §2) */}
+        <div className="bg-surface border rounded-xl p-6 shadow-sm flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 className="m-0 font-bold text-primary text-title-md">
+                Approval Information &amp; Review History
+              </h3>
+              <p className="m-0 text-sm text-muted mt-compact">
+                Audit record of KYC verification reviewers, decisions, manual document uploads, and timestamps
+              </p>
+            </div>
+            <StatusBadge status={selectedDriver.verificationStatus} size="sm" />
+          </div>
+
+          {selectedDriver.latestApproval ? (
+            <div className="bg-surface-elevated border rounded-lg p-3.5 text-sm flex flex-col gap-1">
+              <div>
+                <span className="text-muted">Latest Decision By: </span>
+                <strong className="text-primary">
+                  {selectedDriver.latestApproval.reviewedByName}
+                </strong>{" "}
+                <span className="text-muted">
+                  ({selectedDriver.latestApproval.reviewedByRole}) on{" "}
+                  {new Date(selectedDriver.latestApproval.reviewedAt).toLocaleString("en-IN")}
+                </span>
+              </div>
+              {(selectedDriver.rejectionReason || selectedDriver.latestApproval.reason) && (
+                <div className="text-danger font-medium">
+                  Reason: {selectedDriver.rejectionReason || selectedDriver.latestApproval.reason}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="text-sm text-muted">
+              No formal KYC approval or rejection has been recorded yet.
+              {selectedDriver.rejectionReason ? ` Rejection reason: ${selectedDriver.rejectionReason}` : ""}
+            </div>
+          )}
+
+          {Array.isArray(selectedDriver.reviewHistory) && selectedDriver.reviewHistory.length > 0 && (
+            <div className="flex flex-col gap-2" style={{ maxHeight: "220px", overflowY: "auto" }}>
+              {selectedDriver.reviewHistory.map((h) => (
+                <div
+                  key={h.id}
+                  className="border rounded-lg px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 flex-wrap"
+                >
+                  <div>
+                    <span className="font-semibold text-primary">
+                      {h.action.replace(/^ADMIN_|^OPS_/g, "").replace(/_/g, " ")}
+                    </span>
+                    {h.nextStatus && <span className="text-muted"> → {h.nextStatus}</span>}
+                    {h.documentType && <span className="text-brand font-medium"> ({h.documentType})</span>}
+                    {h.reason && <div className="text-secondary mt-0.5">Reason: {h.reason}</div>}
+                    {h.notes && <div className="text-muted mt-0.5">Note: {h.notes}</div>}
+                  </div>
+                  <div className="text-right text-muted">
+                    <div className="font-medium text-secondary">{h.reviewedByName}</div>
+                    <div>{new Date(h.reviewedAt).toLocaleString("en-IN")}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* SECTION 7: Submitted Compliance Documents (opens in right-side drawer) */}
         <div
           role="button"
           tabIndex={0}
@@ -2331,7 +2389,7 @@ export default function DriversPage() {
               </h3>
               <div className="text-sm text-muted mt-compact">
                 Verified digital copies of official government licenses, vehicle
-                RC, and insurance
+                RC, insurance, and manual admin uploads
               </div>
             </div>
           </div>
@@ -2352,7 +2410,7 @@ export default function DriversPage() {
               }}
               leftIcon={<FileText size={14} />}
             >
-              View Documents
+              View &amp; Manage Documents
             </Button>
           </div>
         </div>
@@ -2362,6 +2420,7 @@ export default function DriversPage() {
           isOpen={isDocsDrawerOpen}
           onClose={() => setIsDocsDrawerOpen(false)}
           driver={selectedDriver}
+          onDocumentUpdated={() => handleOpenDetails(selectedDriver)}
         />
 
         {deleteConfirmDialog}
@@ -2523,7 +2582,7 @@ export default function DriversPage() {
             }
           }}
         />
-      </div>
+      </main>
     );
   }
 
@@ -2531,7 +2590,7 @@ export default function DriversPage() {
   // VIEW: FLEET MANAGEMENT LIST TABLE (DEFAULT)
   // =========================================================================
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       <PageHeader
         title="Drivers Directory"
         subtitle="Operational oversight of commercial drivers, compliance documents, fleet associations, and availability"
@@ -2661,28 +2720,75 @@ export default function DriversPage() {
         </>
       )}
 
-      <FilterBar
-        tabs={statusTabsWithCounts}
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          setOnlyPendingWithDocs(false);
-          setActiveTab(tab);
-        }}
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search by driver name, phone, email, plate..."
-      />
+      {/* Unified Compact Filter Row (Doc 2 §1: Status, Car Model, Fleet, Search, Reset) */}
+      <div className="bg-card border rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+          <div className="relative" style={{ flex: "1 1 220px", maxWidth: "300px" }}>
+            <Search
+              size={14}
+              style={{
+                position: "absolute",
+                left: "0.7rem",
+                top: "50%",
+                transform: "translateY(-50%)",
+                color: "var(--text-muted)",
+                pointerEvents: "none",
+              }}
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, phone, email, plate, car model..."
+              aria-label="Search drivers"
+              className="form-input text-xs"
+              style={{ paddingLeft: "2rem", height: "34px" }}
+            />
+          </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="text-xs font-semibold text-secondary">Fleet Filter:</label>
+          <select
+            value={activeTab}
+            aria-label="Filter by KYC Status"
+            onChange={(e) => {
+              setOnlyPendingWithDocs(false);
+              setActiveTab(e.target.value);
+            }}
+            className="form-select text-xs"
+            style={{ width: "auto", minWidth: "165px", height: "34px" }}
+          >
+            {statusTabsWithCounts.map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.label}
+                {"count" in tab && typeof tab.count === "number"
+                  ? ` (${tab.count.toLocaleString("en-IN")})`
+                  : ""}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={carModelFilter}
+            aria-label="Filter by Car Model"
+            onChange={(e) => setCarModelFilter(e.target.value)}
+            className="form-select text-xs"
+            style={{ width: "auto", minWidth: "165px", height: "34px" }}
+          >
+            <option value="ALL">All Car Models</option>
+            {availableCarModels.map((model) => (
+              <option key={model} value={model}>
+                {model}
+              </option>
+            ))}
+          </select>
+
           <select
             value={fleetFilter}
+            aria-label="Filter by Fleet"
             onChange={(e) => setFleetFilter(e.target.value)}
-            className="form-input text-xs"
-            style={{ maxWidth: "240px" }}
+            className="form-select text-xs"
+            style={{ width: "auto", minWidth: "190px", height: "34px" }}
           >
-            <option value="ALL">All Drivers (Independent + Fleet)</option>
+            <option value="ALL">All Drivers (Normal + Fleet)</option>
             <option value="INDEPENDENT">Independent Drivers Only</option>
             <option value="FLEET">Fleet Drivers Only</option>
             {fleetsList.map((f) => (
@@ -2691,20 +2797,35 @@ export default function DriversPage() {
               </option>
             ))}
           </select>
-          {onlyPendingWithDocs && (
-            <button
+
+          {(search ||
+            activeTab !== "ALL" ||
+            carModelFilter !== "ALL" ||
+            fleetFilter !== "ALL" ||
+            onlyPendingWithDocs) && (
+            <Button
               type="button"
-              onClick={() => setOnlyPendingWithDocs(false)}
-              className="text-xs font-semibold text-brand underline cursor-pointer border-0 bg-transparent p-0"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setActiveTab("ALL");
+                setCarModelFilter("ALL");
+                setFleetFilter("ALL");
+                setOnlyPendingWithDocs(false);
+              }}
+              leftIcon={<RotateCcw size={13} />}
+              title="Clear all driver filters"
             >
-              Clear &ldquo;Uploaded Docs Only&rdquo; Filter
-            </button>
+              Reset
+            </Button>
           )}
         </div>
-        <span className="text-xs font-medium text-secondary">
+
+        <span className="text-xs font-medium text-secondary whitespace-nowrap">
           Showing <strong>{filteredDrivers.length.toLocaleString("en-IN")}</strong> of{" "}
-          <strong>{drivers.length.toLocaleString("en-IN")}</strong> drivers in view
-          {driverSummary ? ` (${driverSummary.total.toLocaleString("en-IN")} total registered)` : ""}
+          <strong>{drivers.length.toLocaleString("en-IN")}</strong> drivers
+          {driverSummary ? ` (${driverSummary.total.toLocaleString("en-IN")} total)` : ""}
         </span>
       </div>
 
@@ -2719,6 +2840,6 @@ export default function DriversPage() {
       />
 
       {deleteConfirmDialog}
-    </div>
+    </main>
   );
 }

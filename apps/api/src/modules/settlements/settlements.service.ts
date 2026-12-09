@@ -486,6 +486,48 @@ export class SettlementsService {
     return settlements.map((s) => this.mapToDto(s, driver));
   }
 
+  async getSettlementTrips(id: string) {
+    const settlement = await this.db.settlement.findUnique({
+      where: { id },
+      include: { driver: true },
+    });
+    if (!settlement) {
+      throw new NotFoundException('Settlement record not found');
+    }
+
+    const completedTrips = await this.db.trip.findMany({
+      where: {
+        driverId: settlement.driverId,
+        status: 'COMPLETED',
+        completedAt: { lte: settlement.createdAt },
+      },
+      orderBy: { completedAt: 'desc' },
+      take: 50,
+    });
+
+    const total = completedTrips.length;
+    return {
+      settlementId: settlement.id,
+      amount: Number(settlement.amount || 0),
+      status: settlement.status,
+      trips: completedTrips.map((t, index) => ({
+        id: t.id,
+        tripLabel: `Trip ${total - index}`,
+        orderId: t.requirementId
+          ? `ORD-${t.requirementId.slice(0, 8).toUpperCase()}`
+          : `TRP-${t.id.slice(0, 8).toUpperCase()}`,
+        pickupAddress: t.pickupAddress,
+        dropAddress: t.dropAddress,
+        completedAt: (t.completedAt || t.createdAt).toISOString(),
+        baseFare: Number(t.driverRate || 0),
+        toll: Number(t.tollCharges || 0),
+        parking: Number(t.parkingCharges || 0),
+        totalEarning: Number(t.totalDriverEarnings || t.driverRate || 0),
+        paymentStatus: settlement.status,
+      })),
+    };
+  }
+
   /**
    * Get single settlement by ID for driver or admin.
    */

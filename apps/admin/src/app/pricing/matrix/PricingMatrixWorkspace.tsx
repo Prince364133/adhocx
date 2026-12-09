@@ -1306,14 +1306,14 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+      <main className="admin-page p-12 text-center text-secondary">
         Loading Distance Pricing Matrix Workspace...
-      </div>
+      </main>
     );
   }
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <main className="admin-page flex flex-col gap-6">
       {/* Top Breadcrumb Navigation */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -2531,6 +2531,6 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
         onClose={() => setIsCategoriesDrawerOpen(false)}
         onCategoriesUpdated={() => loadPlans(selectedPlanId)}
       />
-    </div>
+    </main>
   );
 }

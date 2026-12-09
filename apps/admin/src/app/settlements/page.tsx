@@ -2,9 +2,12 @@
 
 import React, { Suspense, useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
-import { Clock, CreditCard, RotateCcw, ShieldCheck } from "lucide-react";
+import { Clock, CreditCard, RotateCcw, ShieldCheck, Route } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
-import { SettlementListItem } from "../../lib/api/types";
+import {
+  SettlementListItem,
+  PayoutTripBreakdownItem,
+} from "../../lib/api/types";
 import {
   PageHeader,
   KpiStrip,
@@ -14,23 +17,31 @@ import {
   StatusBadge,
   Button,
   Drawer,
+  ErrorState,
   FeedbackBanner,
   ConfirmDialog,
   Input,
   Textarea,
 } from "../../components/common";
 import { FleetPayoutsDesk } from "../../components/fleet/FleetPayoutsDesk";
+import { CorporatePayoutBatchesDesk } from "../../components/settlements/CorporatePayoutBatchesDesk";
+import { BankVerificationLedgerTab } from "../../components/settlements/BankVerificationLedgerTab";
+import { SyncHealthRecoveryStrip } from "../../components/finance/SyncHealthRecoveryStrip";
 
 const STATUS_TABS = [
-  { id: "ALL", label: "All Settlements" },
-  { id: "PENDING", label: "Pending Payouts" },
+  { id: "ALL", label: "All Payroll" },
+  { id: "PENDING", label: "Pending" },
+  { id: "PROCESSING", label: "Processing" },
   { id: "SETTLED", label: "Settled" },
   { id: "FAILED", label: "Failed / Refunded" },
+  { id: "CANCELLED", label: "Cancelled" },
 ];
 
 const SETTLEMENT_DESK_TABS = [
   { id: "DRIVER", label: "Driver Withdrawals" },
   { id: "FLEET", label: "Fleet Owner Payouts" },
+  { id: "CORPORATE_BATCHES", label: "Corporate Payout Batches" },
+  { id: "BANK_LEDGER", label: "Bank Verification Ledger" },
 ];
 
 const SETTLEMENT_CONTEXT_TITLES: Record<string, string> = {
@@ -41,7 +52,9 @@ const SETTLEMENT_CONTEXT_TITLES: Record<string, string> = {
 function SettlementsPageContent() {
   const searchParams = useSearchParams();
   const contextParam = searchParams.get("context");
-  const [deskScope, setDeskScope] = useState<"DRIVER" | "FLEET">(
+  const [deskScope, setDeskScope] = useState<
+    "DRIVER" | "FLEET" | "CORPORATE_BATCHES" | "BANK_LEDGER"
+  >(
     contextParam === "fleet" ? "FLEET" : "DRIVER",
   );
 
@@ -55,10 +68,18 @@ function SettlementsPageContent() {
 
   const [activeTab, setActiveTab] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [settlements, setSettlements] = useState<SettlementListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedSettlement, setSelectedSettlement] =
     useState<SettlementListItem | null>(null);
+  const [settlementTrips, setSettlementTrips] = useState<
+    PayoutTripBreakdownItem[]
+  >([]);
+  const [tripsLoading, setTripsLoading] = useState(false);
+  const [tripsError, setTripsError] = useState<string | null>(null);
   const [actionType, setActionType] = useState<"SETTLED" | "FAILED" | null>(
     null,
   );
@@ -75,17 +96,52 @@ function SettlementsPageContent() {
 
   useEffect(() => {
     if (deskScope === "DRIVER") {
-      loadSettlements(activeTab);
+      loadSettlements("ALL");
     }
-  }, [activeTab, deskScope]);
+  }, [deskScope]);
+
+  useEffect(() => {
+    if (!selectedSettlement) {
+      setSettlementTrips([]);
+      setTripsError(null);
+      return;
+    }
+    let active = true;
+    setTripsLoading(true);
+    setTripsError(null);
+    adminApi
+      .getSettlementTrips(selectedSettlement.id)
+      .then((res) => {
+        if (!active) return;
+        setSettlementTrips(res.trips || []);
+      })
+      .catch((err: any) => {
+        if (!active) return;
+        setTripsError(err?.message || "Failed to load trip-wise earnings");
+        setSettlementTrips([]);
+      })
+      .finally(() => {
+        if (active) setTripsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedSettlement]);
 
   async function loadSettlements(status: string) {
     setLoading(true);
+    setLoadError(null);
     try {
-      const data = await adminApi
-        .getSettlements(status)
-        .catch(() => [] as SettlementListItem[]);
+      const data = await adminApi.getSettlements(status);
       setSettlements(data);
+    } catch (err: any) {
+      const msg = err?.message || "Failed to load payroll settlements";
+      setLoadError(msg);
+      setAlert({
+        type: "error",
+        message: msg,
+      });
+      setSettlements([]);
     } finally {
       setLoading(false);
     }
@@ -107,19 +163,31 @@ function SettlementsPageContent() {
     });
   }, [settlements, contextParam]);
 
-  // Filter settlements by search query
+  // Filter settlements by status, date range, and search query
   const filteredSettlements = useMemo(() => {
-    if (!searchQuery.trim()) return contextScopedSettlements;
-    const q = searchQuery.toLowerCase();
-    return contextScopedSettlements.filter(
-      (s) =>
+    const q = searchQuery.trim().toLowerCase();
+    const fromTs = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : null;
+    const toTs = toDate ? new Date(`${toDate}T23:59:59.999`).getTime() : null;
+
+    return contextScopedSettlements.filter((s) => {
+      if (activeTab !== "ALL" && s.status !== activeTab) return false;
+      const createdTs = new Date(s.createdAt).getTime();
+      if (fromTs !== null && !Number.isNaN(createdTs) && createdTs < fromTs) {
+        return false;
+      }
+      if (toTs !== null && !Number.isNaN(createdTs) && createdTs > toTs) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         s.id.toLowerCase().includes(q) ||
         s.driverName?.toLowerCase().includes(q) ||
         s.bankAccountName?.toLowerCase().includes(q) ||
         s.bankIfsc?.toLowerCase().includes(q) ||
-        s.transactionRef?.toLowerCase().includes(q),
-    );
-  }, [contextScopedSettlements, searchQuery]);
+        s.transactionRef?.toLowerCase().includes(q)
+      );
+    });
+  }, [contextScopedSettlements, activeTab, fromDate, toDate, searchQuery]);
 
   // Settlement KPI calculations
   const metrics = useMemo(() => {
@@ -261,7 +329,7 @@ function SettlementsPageContent() {
   }
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       {/* Alert Banner */}
       {alert && (
         <FeedbackBanner
@@ -282,18 +350,35 @@ function SettlementsPageContent() {
         liveStatus="Bank Gateway Synchronized"
       />
 
+      <SyncHealthRecoveryStrip
+        onFeedback={setAlert}
+        onRetried={() =>
+          deskScope === "DRIVER"
+            ? loadSettlements(activeTab)
+            : Promise.resolve()
+        }
+      />
+
       {!contextParam && (
         <div style={{ marginBottom: "1rem" }}>
           <SegmentedTabs
             tabs={SETTLEMENT_DESK_TABS}
             activeTab={deskScope}
-            onChange={(tab) => setDeskScope(tab as "DRIVER" | "FLEET")}
+            onChange={(tab) =>
+              setDeskScope(
+                tab as "DRIVER" | "FLEET" | "CORPORATE_BATCHES" | "BANK_LEDGER",
+              )
+            }
           />
         </div>
       )}
 
       {deskScope === "FLEET" ? (
         <FleetPayoutsDesk />
+      ) : deskScope === "CORPORATE_BATCHES" ? (
+        <CorporatePayoutBatchesDesk />
+      ) : deskScope === "BANK_LEDGER" ? (
+        <BankVerificationLedgerTab />
       ) : (
         <>
           {/* Settlement Metrics KPI Grid */}
@@ -334,17 +419,67 @@ function SettlementsPageContent() {
           label: t.label,
           count:
             t.id === "ALL"
-              ? settlements.length
-              : settlements.filter((s) => s.status === t.id).length,
+              ? contextScopedSettlements.length
+              : contextScopedSettlements.filter((s) => s.status === t.id)
+                  .length,
         }))}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search by ID, driver name, IFSC, or UTR..."
+        rightSlot={
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-xs text-muted flex items-center gap-1.5">
+              <span>From</span>
+              <input
+                type="date"
+                className="form-input"
+                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                aria-label="Filter settlements from date"
+              />
+            </label>
+            <label className="text-xs text-muted flex items-center gap-1.5">
+              <span>To</span>
+              <input
+                type="date"
+                className="form-input"
+                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                aria-label="Filter settlements to date"
+              />
+            </label>
+            {(activeTab !== "ALL" ||
+              searchQuery.trim() !== "" ||
+              fromDate !== "" ||
+              toDate !== "") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setActiveTab("ALL");
+                  setSearchQuery("");
+                  setFromDate("");
+                  setToDate("");
+                }}
+              >
+                Reset
+              </Button>
+            )}
+          </div>
+        }
       />
 
       {/* Settlements DataTable */}
+      {loadError ? (
+        <ErrorState
+          message={loadError}
+          onRetry={() => void loadSettlements(activeTab)}
+        />
+      ) : (
       <DataTable
         columns={[
           {
@@ -465,6 +600,7 @@ function SettlementsPageContent() {
         emptyTitle="No settlements found"
         emptySubtitle={`No withdrawal settlements matching filter "${activeTab}".`}
       />
+      )}
 
       {/* Slide-out Settlement Drawer */}
       <Drawer
@@ -644,6 +780,78 @@ function SettlementsPageContent() {
               )}
             </div>
 
+            {/* Itemized Trip-wise Earnings Breakdown (Doc 2 §4) */}
+            <div
+              className="p-5 rounded-md bg-card border border-subtle flex flex-col"
+              style={{ gap: "0.75rem" }}
+            >
+              <div className="flex items-center justify-between border-b border-subtle pb-2">
+                <div className="text-base font-semibold text-primary flex items-center gap-2">
+                  <Route size={16} className="text-brand" />
+                  <span>Trip-Wise Earnings Breakdown</span>
+                </div>
+                <span className="text-xs text-muted">
+                  {tripsLoading
+                    ? "Loading..."
+                    : `${settlementTrips.length} completed trip${settlementTrips.length === 1 ? "" : "s"}`}
+                </span>
+              </div>
+
+              {tripsLoading ? (
+                <div className="text-sm text-muted py-3">
+                  Loading itemized trip breakdown...
+                </div>
+              ) : tripsError ? (
+                <div className="text-sm text-danger py-2">{tripsError}</div>
+              ) : settlementTrips.length === 0 ? (
+                <div className="text-sm text-muted py-2">
+                  No completed trip ledger items recorded before this payout request.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {settlementTrips.map((trip) => (
+                    <div
+                      key={trip.id}
+                      className="p-3 rounded-sm bg-card-elevated border border-subtle flex flex-col gap-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-brand">
+                            {trip.tripLabel}
+                          </span>
+                          <span className="text-xs text-mono text-muted">
+                            #{trip.orderId.slice(0, 8)}
+                          </span>
+                          {trip.source && (
+                            <span className="text-xs text-muted">
+                              · {trip.source === "CORPORATE_ETS" ? "ETS" : "On-Demand"}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={trip.paymentStatus} />
+                          <span className="text-sm font-bold text-success">
+                            ₹{Number(trip.totalEarning).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-xs text-secondary">
+                        {trip.pickupAddress} → {trip.dropAddress}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between text-xs text-muted">
+                        <span>
+                          Base: ₹{Number(trip.baseFare).toLocaleString("en-IN")} · Toll: ₹{Number(trip.toll).toLocaleString("en-IN")} · Parking: ₹{Number(trip.parking).toLocaleString("en-IN")}
+                        </span>
+                        <span>
+                          {new Date(trip.completedAt).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Action forms for PENDING settlements */}
             {selectedSettlement.status === "PENDING" &&
               actionType === "SETTLED" && (
@@ -790,7 +998,7 @@ function SettlementsPageContent() {
       />
         </>
       )}
-    </div>
+    </main>
   );
 }
 
@@ -798,9 +1006,9 @@ export default function SettlementsPage() {
   return (
     <Suspense
       fallback={
-        <div className="admin-page">
+        <main className="admin-page">
           <div className="text-muted text-body-lg p-6">Loading Settlements...</div>
-        </div>
+        </main>
       }
     >
       <SettlementsPageContent />

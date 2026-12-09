@@ -20,11 +20,14 @@ import {
 } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import { FeatureFlagItem } from "../../lib/api/types";
+import { SegmentedTabs } from "../../components/common";
 import { Button } from "../../components/common/Button";
 import { Drawer } from "../../components/common/Drawer";
 import { Form } from "../../components/common/Form";
+import { AppVersionManagerPanel } from "../../components/feature-flags/AppVersionManagerPanel";
 
 export default function FeatureFlagsPage() {
+  const [activeStudioTab, setActiveStudioTab] = useState<"FLAGS" | "APP_RELEASES">("FLAGS");
   const [flags, setFlags] = useState<FeatureFlagItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
@@ -213,10 +216,7 @@ export default function FeatureFlagsPage() {
   };
 
   return (
-    <div
-      className="my-0 mx-auto p-6 flex flex-col gap-6"
-      style={{ maxWidth: "1280px" }}
-    >
+    <main className="admin-page flex flex-col gap-6">
       {/* Alert Banner */}
       {alert && (
         <div
@@ -225,10 +225,10 @@ export default function FeatureFlagsPage() {
             padding: "0.85rem 1.15rem",
             background:
               alert.type === "success"
-                ? "rgba(16, 185, 129, 0.12)"
-                : "rgba(239, 68, 68, 0.12)",
-            border: `1px solid ${alert.type === "success" ? "rgba(16, 185, 129, 0.3)" : "rgba(239, 68, 68, 0.3)"}`,
-            color: alert.type === "success" ? "#10B981" : "#EF4444",
+                ? "var(--color-success-bg)"
+                : "var(--color-danger-bg)",
+            border: `1px solid ${alert.type === "success" ? "var(--color-success-border)" : "var(--color-danger-border)"}`,
+            color: alert.type === "success" ? "var(--color-success)" : "var(--color-danger)",
           }}
         >
           <div className="flex items-center gap-medium">
@@ -254,13 +254,11 @@ export default function FeatureFlagsPage() {
         <div>
           <div className="flex items-center" style={{ gap: "0.65rem" }}>
             <div
-              className="rounded-md flex items-center justify-center"
+              className="rounded-md flex items-center justify-center bg-brand-subtle text-brand"
               style={{
                 width: "38px",
                 height: "38px",
-                background: "linear-gradient(135deg, var(--brand-indigo-bright), var(--brand-violet))",
-                color: "#fff",
-                boxShadow: "0 4px 12px rgba(var(--brand-indigo-rgb), 0.25)",
+                border: "1px solid var(--brand-primary-border)",
               }}
             >
               <Sliders size={20} />
@@ -283,25 +281,42 @@ export default function FeatureFlagsPage() {
           </div>
         </div>
 
-        <div className="flex gap-3 items-center">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={loadFlags}
-            isLoading={loading}
-          >
-            <RefreshCw size={14} style={{ marginRight: "0.35rem" }} /> Refresh
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsCreateOpen(true)}
-          >
-            <Plus size={15} style={{ marginRight: "0.35rem" }} /> Add Feature
-            Flag
-          </Button>
+        <div className="flex gap-3 items-center flex-wrap">
+          <SegmentedTabs
+            activeTab={activeStudioTab}
+            onChange={(val) => setActiveStudioTab(val as "FLAGS" | "APP_RELEASES")}
+            tabs={[
+              { id: "FLAGS", label: "Feature Flags" },
+              { id: "APP_RELEASES", label: "App Releases (Version Gate)" },
+            ]}
+          />
+          {activeStudioTab === "FLAGS" && (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={loadFlags}
+                isLoading={loading}
+              >
+                <RefreshCw size={14} style={{ marginRight: "0.35rem" }} /> Refresh
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setIsCreateOpen(true)}
+              >
+                <Plus size={15} style={{ marginRight: "0.35rem" }} /> Add Feature
+                Flag
+              </Button>
+            </>
+          )}
         </div>
       </div>
+
+      {activeStudioTab === "APP_RELEASES" ? (
+        <AppVersionManagerPanel />
+      ) : (
+        <>
 
       {/* KPI Overview Strip */}
       <div
@@ -336,8 +351,8 @@ export default function FeatureFlagsPage() {
             style={{
               width: "42px",
               height: "42px",
-              background: "rgba(16, 185, 129, 0.1)",
-              color: "#10B981",
+              background: "var(--color-success-bg)",
+              color: "var(--color-success)",
             }}
           >
             <CheckCircle2 size={22} />
@@ -347,8 +362,8 @@ export default function FeatureFlagsPage() {
               Active (Enabled)
             </div>
             <div
-              className="text-2xl font-extrabold"
-              style={{ color: "#10B981" }}
+              className="text-2xl font-extrabold tabular-nums"
+              style={{ color: "var(--color-success)" }}
             >
               {activeCount}
             </div>
@@ -361,8 +376,8 @@ export default function FeatureFlagsPage() {
             style={{
               width: "42px",
               height: "42px",
-              background: "rgba(239, 68, 68, 0.1)",
-              color: "#EF4444",
+              background: "var(--color-danger-bg)",
+              color: "var(--color-danger)",
             }}
           >
             <XCircle size={22} />
@@ -372,8 +387,8 @@ export default function FeatureFlagsPage() {
               Disabled (Gated)
             </div>
             <div
-              className="text-2xl font-extrabold"
-              style={{ color: "#EF4444" }}
+              className="text-2xl font-extrabold tabular-nums"
+              style={{ color: "var(--color-danger)" }}
             >
               {totalCount - activeCount}
             </div>
@@ -386,8 +401,8 @@ export default function FeatureFlagsPage() {
             style={{
               width: "42px",
               height: "42px",
-              background: "rgba(245, 158, 11, 0.1)",
-              color: "#F59E0B",
+              background: "var(--color-warning-bg)",
+              color: "var(--color-warning)",
             }}
           >
             <Sparkles size={22} />
@@ -426,22 +441,7 @@ export default function FeatureFlagsPage() {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className="rounded-sm text-sm font-semibold cursor-pointer"
-              style={{
-                padding: "0.35rem 0.75rem",
-                border: "1px solid",
-                borderColor:
-                  selectedCategory === cat
-                    ? "var(--border-focus)"
-                    : "var(--border)",
-                background:
-                  selectedCategory === cat
-                    ? "var(--brand-primary)"
-                    : "transparent",
-                color:
-                  selectedCategory === cat ? "#fff" : "var(--text-secondary)",
-                transition: "all 0.15s ease",
-              }}
+              className={`btn btn-sm ${selectedCategory === cat ? "btn-primary" : "btn-outline"}`}
             >
               {cat}
             </button>
@@ -498,8 +498,8 @@ export default function FeatureFlagsPage() {
                         width: "28px",
                         height: "28px",
                         borderRadius: "6px",
-                        background: "rgba(16, 185, 129, 0.15)",
-                        color: "#10B981",
+                        background: "var(--color-success-bg)",
+                        color: "var(--color-success)",
                       }}
                     >
                       <Tag size={16} />
@@ -525,10 +525,10 @@ export default function FeatureFlagsPage() {
                       background:
                         flag.category === "PAYMENTS"
                           ? "rgba(var(--brand-indigo-rgb), 0.12)"
-                          : "rgba(16, 185, 129, 0.12)",
+                          : "var(--color-success-bg)",
                       color:
-                        flag.category === "PAYMENTS" ? "var(--brand-indigo-bright-text)" : "#10B981",
-                      border: `1px solid ${flag.category === "PAYMENTS" ? "rgba(var(--brand-indigo-rgb), 0.25)" : "rgba(16, 185, 129, 0.25)"}`,
+                        flag.category === "PAYMENTS" ? "var(--brand-indigo-bright-text)" : "var(--color-success)",
+                      border: `1px solid ${flag.category === "PAYMENTS" ? "rgba(var(--brand-indigo-rgb), 0.25)" : "var(--color-success-border)"}`,
                     }}
                   >
                     {flag.category}
@@ -589,10 +589,10 @@ export default function FeatureFlagsPage() {
                     style={{
                       background: "var(--bg-surface-elevated)",
                       borderColor: androidEnabled
-                        ? "rgba(16, 185, 129, 0.35)"
+                        ? "var(--color-success-border)"
                         : "var(--border)",
                       boxShadow: androidEnabled
-                        ? "0 2px 10px rgba(16, 185, 129, 0.08)"
+                        ? "var(--shadow-sm)"
                         : "none",
                       transition: "all 0.2s ease",
                     }}
@@ -603,9 +603,9 @@ export default function FeatureFlagsPage() {
                         width: "30px",
                         height: "30px",
                         background: androidEnabled
-                          ? "rgba(16, 185, 129, 0.15)"
-                          : "rgba(100, 116, 139, 0.12)",
-                        color: androidEnabled ? "#10B981" : "var(--text-muted)",
+                          ? "var(--color-success-bg)"
+                          : "var(--bg-card-elevated)",
+                        color: androidEnabled ? "var(--color-success)" : "var(--text-muted)",
                       }}
                     >
                       <Smartphone size={17} />
@@ -620,9 +620,9 @@ export default function FeatureFlagsPage() {
                           className="font-extrabold text-[10px] px-1.5 py-0.5 rounded"
                           style={{
                             background: androidEnabled
-                              ? "rgba(16, 185, 129, 0.15)"
-                              : "rgba(239, 68, 68, 0.15)",
-                            color: androidEnabled ? "#10B981" : "#EF4444",
+                              ? "var(--color-success-bg)"
+                              : "var(--color-danger-bg)",
+                            color: androidEnabled ? "var(--color-success)" : "var(--color-danger)",
                           }}
                         >
                           {androidEnabled ? "ON" : "OFF"}
@@ -647,13 +647,13 @@ export default function FeatureFlagsPage() {
                         width: "50px",
                         height: "28px",
                         borderRadius: "14px",
-                        background: androidEnabled ? "#10B981" : "var(--border)",
+                        background: androidEnabled ? "var(--color-success)" : "var(--border)",
                         cursor: isAndroidToggling ? "wait" : "pointer",
                         transition: "background 0.25s ease",
                         padding: "2px",
                         outline: "none",
                         boxShadow: androidEnabled
-                          ? "0 2px 8px rgba(16, 185, 129, 0.35)"
+                          ? "var(--shadow-sm)"
                           : "none",
                       }}
                       title="Toggle Android App vendor wallet"
@@ -663,7 +663,7 @@ export default function FeatureFlagsPage() {
                         style={{
                           width: "24px",
                           height: "24px",
-                          background: "#fff",
+                          background: "var(--bg-surface)",
                           transform: androidEnabled
                             ? "translateX(22px)"
                             : "translateX(0px)",
@@ -675,13 +675,13 @@ export default function FeatureFlagsPage() {
                         {isAndroidToggling ? (
                           <RefreshCw
                             size={11}
-                            color="#10B981"
+                            style={{ color: "var(--color-success)" }}
                             className="animate-spin"
                           />
                         ) : androidEnabled ? (
-                          <CheckCircle2 size={13} color="#10B981" />
+                          <CheckCircle2 size={13} style={{ color: "var(--color-success)" }} />
                         ) : (
-                          <XCircle size={13} color="#9CA3AF" />
+                          <XCircle size={13} style={{ color: "var(--text-muted)" }} />
                         )}
                       </div>
                     </button>
@@ -693,10 +693,10 @@ export default function FeatureFlagsPage() {
                     style={{
                       background: "var(--bg-surface-elevated)",
                       borderColor: webEnabled
-                        ? "rgba(16, 185, 129, 0.35)"
+                        ? "var(--color-success-border)"
                         : "var(--border)",
                       boxShadow: webEnabled
-                        ? "0 2px 10px rgba(16, 185, 129, 0.08)"
+                        ? "var(--shadow-sm)"
                         : "none",
                       transition: "all 0.2s ease",
                     }}
@@ -707,9 +707,9 @@ export default function FeatureFlagsPage() {
                         width: "30px",
                         height: "30px",
                         background: webEnabled
-                          ? "rgba(16, 185, 129, 0.15)"
-                          : "rgba(100, 116, 139, 0.12)",
-                        color: webEnabled ? "#10B981" : "var(--text-muted)",
+                          ? "var(--color-success-bg)"
+                          : "var(--bg-card-elevated)",
+                        color: webEnabled ? "var(--color-success)" : "var(--text-muted)",
                       }}
                     >
                       <Globe size={17} />
@@ -724,9 +724,9 @@ export default function FeatureFlagsPage() {
                           className="font-extrabold text-[10px] px-1.5 py-0.5 rounded"
                           style={{
                             background: webEnabled
-                              ? "rgba(16, 185, 129, 0.15)"
-                              : "rgba(239, 68, 68, 0.15)",
-                            color: webEnabled ? "#10B981" : "#EF4444",
+                              ? "var(--color-success-bg)"
+                              : "var(--color-danger-bg)",
+                            color: webEnabled ? "var(--color-success)" : "var(--color-danger)",
                           }}
                         >
                           {webEnabled ? "ON" : "OFF"}
@@ -751,13 +751,13 @@ export default function FeatureFlagsPage() {
                         width: "50px",
                         height: "28px",
                         borderRadius: "14px",
-                        background: webEnabled ? "#10B981" : "var(--border)",
+                        background: webEnabled ? "var(--color-success)" : "var(--border)",
                         cursor: isWebToggling ? "wait" : "pointer",
                         transition: "background 0.25s ease",
                         padding: "2px",
                         outline: "none",
                         boxShadow: webEnabled
-                          ? "0 2px 8px rgba(16, 185, 129, 0.35)"
+                          ? "var(--shadow-sm)"
                           : "none",
                       }}
                       title="Toggle Web Portal vendor wallet"
@@ -767,7 +767,7 @@ export default function FeatureFlagsPage() {
                         style={{
                           width: "24px",
                           height: "24px",
-                          background: "#fff",
+                          background: "var(--bg-surface)",
                           transform: webEnabled
                             ? "translateX(22px)"
                             : "translateX(0px)",
@@ -779,13 +779,13 @@ export default function FeatureFlagsPage() {
                         {isWebToggling ? (
                           <RefreshCw
                             size={11}
-                            color="#10B981"
+                            style={{ color: "var(--color-success)" }}
                             className="animate-spin"
                           />
                         ) : webEnabled ? (
-                          <CheckCircle2 size={13} color="#10B981" />
+                          <CheckCircle2 size={13} style={{ color: "var(--color-success)" }} />
                         ) : (
-                          <XCircle size={13} color="#9CA3AF" />
+                          <XCircle size={13} style={{ color: "var(--text-muted)" }} />
                         )}
                       </div>
                     </button>
@@ -797,7 +797,7 @@ export default function FeatureFlagsPage() {
                     <div
                       className="text-sm font-extrabold uppercase"
                       style={{
-                        color: flag.isEnabled ? "#10B981" : "#EF4444",
+                        color: flag.isEnabled ? "var(--color-success)" : "var(--color-danger)",
                         letterSpacing: "0.04em",
                       }}
                     >
@@ -819,13 +819,13 @@ export default function FeatureFlagsPage() {
                       width: "56px",
                       height: "30px",
                       borderRadius: "15px",
-                      background: flag.isEnabled ? "#10B981" : "var(--border)",
+                      background: flag.isEnabled ? "var(--color-success)" : "var(--border)",
                       cursor: isToggling ? "wait" : "pointer",
                       transition: "background 0.25s ease",
                       padding: "2px",
                       outline: "none",
                       boxShadow: flag.isEnabled
-                        ? "0 2px 8px rgba(16, 185, 129, 0.35)"
+                        ? "var(--shadow-sm)"
                         : "none",
                     }}
                   >
@@ -834,7 +834,7 @@ export default function FeatureFlagsPage() {
                       style={{
                         width: "26px",
                         height: "26px",
-                        background: "#fff",
+                        background: "var(--bg-surface)",
                         transform: flag.isEnabled
                           ? "translateX(26px)"
                           : "translateX(0px)",
@@ -846,13 +846,13 @@ export default function FeatureFlagsPage() {
                       {isToggling ? (
                         <RefreshCw
                           size={12}
-                          color="var(--brand-indigo-bright-text)"
+                          style={{ color: "var(--brand-indigo-bright-text)" }}
                           className="animate-spin"
                         />
                       ) : flag.isEnabled ? (
-                        <CheckCircle2 size={13} color="#10B981" />
+                        <CheckCircle2 size={13} style={{ color: "var(--color-success)" }} />
                       ) : (
-                        <XCircle size={13} color="#9CA3AF" />
+                        <XCircle size={13} style={{ color: "var(--text-muted)" }} />
                       )}
                     </div>
                   </button>
@@ -917,7 +917,7 @@ export default function FeatureFlagsPage() {
         >
           <div>
             <label className="text-sm font-bold text-secondary">
-              Unique Flag Key <span style={{ color: "#EF4444" }}>*</span>
+              Unique Flag Key <span style={{ color: "var(--color-danger)" }}>*</span>
             </label>
             <input
               type="text"
@@ -938,7 +938,7 @@ export default function FeatureFlagsPage() {
 
           <div>
             <label className="text-sm font-bold text-secondary">
-              Display Name <span style={{ color: "#EF4444" }}>*</span>
+              Display Name <span style={{ color: "var(--color-danger)" }}>*</span>
             </label>
             <input
               type="text"
@@ -1003,7 +1003,7 @@ export default function FeatureFlagsPage() {
               <span
                 className="font-semibold text-body-sm"
                 style={{
-                  color: newIsEnabled ? "#10B981" : "var(--text-secondary)",
+                  color: newIsEnabled ? "var(--color-success)" : "var(--text-secondary)",
                 }}
               >
                 {newIsEnabled ? "Enabled" : "Disabled"}
@@ -1012,6 +1012,8 @@ export default function FeatureFlagsPage() {
           </div>
         </Form>
       </Drawer>
-    </div>
+        </>
+      )}
+    </main>
   );
 }

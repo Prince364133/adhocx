@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Inbox } from "lucide-react";
+import { Inbox, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { EmptyState } from "../EmptyState";
 import { Pagination, type PaginationProps } from "./Pagination";
 
@@ -12,9 +12,11 @@ export interface Column<T> {
   header?: string;
   label?: string;
   title?: string;
+  tooltip?: string;
   width?: string;
   align?: "left" | "center" | "right";
   sortable?: boolean;
+  sortValue?: (row: T) => string | number | null | undefined;
   render?: (row: T, index: number) => React.ReactNode;
   accessor?: keyof T | ((row: T, index: number) => React.ReactNode);
 }
@@ -54,7 +56,10 @@ export function DataTable<T extends Record<string, any>>({
   toolbar,
   maxHeight,
 }: DataTableProps<T>) {
-  const safeData = Array.isArray(data) ? data : [];
+  const safeData = React.useMemo(
+    () => (Array.isArray(data) ? data : []),
+    [data],
+  );
   const effectiveEmptyDesc = emptyMessage || emptySubtitle;
 
   const [sortKey, setSortKey] = React.useState<string | null>(null);
@@ -72,19 +77,26 @@ export function DataTable<T extends Record<string, any>>({
 
   const sortedData = React.useMemo(() => {
     if (!sortKey) return safeData;
+    const activeCol = columns.find((col, idx) => {
+      const colKey =
+        col.key ||
+        (typeof col.accessor === "string" ? col.accessor : `col-${idx}`);
+      return colKey === sortKey;
+    });
     return [...safeData].sort((a, b) => {
-      const aVal = a[sortKey];
-      const bVal = b[sortKey];
+      const aVal = activeCol?.sortValue ? activeCol.sortValue(a) : a[sortKey];
+      const bVal = activeCol?.sortValue ? activeCol.sortValue(b) : b[sortKey];
+      if (aVal == null && bVal == null) return 0;
       if (aVal == null) return 1;
       if (bVal == null) return -1;
       if (typeof aVal === "number" && typeof bVal === "number") {
         return sortDir === "asc" ? aVal - bVal : bVal - aVal;
       }
       return sortDir === "asc"
-        ? String(aVal).localeCompare(String(bVal))
-        : String(bVal).localeCompare(String(aVal));
+        ? String(aVal).localeCompare(String(bVal), undefined, { numeric: true })
+        : String(bVal).localeCompare(String(aVal), undefined, { numeric: true });
     });
-  }, [safeData, sortKey, sortDir]);
+  }, [safeData, columns, sortKey, sortDir]);
 
   const hasTopBar = Boolean(title || subtitle || countLabel || toolbar);
 
@@ -202,10 +214,24 @@ export function DataTable<T extends Record<string, any>>({
                     (typeof col.accessor === "string"
                       ? col.accessor
                       : `col-${idx}`);
+                  const isActiveSort = Boolean(col.sortable && sortKey === colKey);
                   return (
                     <th
                       key={colKey}
                       onClick={() => handleSort(colKey, col.sortable)}
+                      aria-sort={
+                        col.sortable
+                          ? isActiveSort
+                            ? sortDir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                          : undefined
+                      }
+                      title={
+                        col.tooltip ||
+                        (col.sortable ? "Click header to sort column" : undefined)
+                      }
                       className="text-caption font-semibold text-secondary whitespace-nowrap"
                       style={{
                         padding: "0.56rem 0.82rem",
@@ -220,12 +246,18 @@ export function DataTable<T extends Record<string, any>>({
                         style={{ gap: "0.3rem" }}
                       >
                         {col.header || col.label || col.title || ""}
-                        {col.sortable && sortKey === colKey && (
+                        {col.sortable && (
                           <span
-                            className="text-brand"
-                            style={{ fontSize: "0.65rem" }}
+                            className={isActiveSort ? "text-brand inline-flex items-center" : "text-muted inline-flex items-center"}
+                            aria-hidden="true"
                           >
-                            {sortDir === "asc" ? "↑" : "↓"}
+                            {!isActiveSort ? (
+                              <ArrowUpDown size={12} />
+                            ) : sortDir === "asc" ? (
+                              <ArrowUp size={12} />
+                            ) : (
+                              <ArrowDown size={12} />
+                            )}
                           </span>
                         )}
                       </span>

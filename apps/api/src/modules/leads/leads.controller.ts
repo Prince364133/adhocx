@@ -1,7 +1,7 @@
-import { Controller, Post, Get, Body, Query, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Param, Body, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { UserRole } from '@adhocx/contracts';
-import { JwtAuthGuard, RolesGuard, Roles } from '../../common';
+import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from '../../common';
 import { LeadsService } from './leads.service';
 import { CreateEnterpriseLeadDto, SubscribeNewsletterDto, AiChatRequestDto } from './dto/create-lead.dto';
 
@@ -52,5 +52,30 @@ export class LeadsController {
       page ? parseInt(page, 10) : 1,
       limit ? parseInt(limit, 10) : 50,
     );
+  }
+
+  @Patch(':id')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Update CRM lead status and follow-up notes (Admin Only)' })
+  async updateLead(
+    @Param('id') id: string,
+    @Body() body: { status?: string; notes?: string },
+    @CurrentUser() admin: { id: string },
+  ) {
+    return this.leadsService.updateLead(id, admin.id, body);
+  }
+
+  @Post(':id/convert')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Convert enterprise lead into an active Corporate Tenant (Admin Only)' })
+  async convertLeadToCorporate(
+    @Param('id') id: string,
+    @CurrentUser() admin: { id: string },
+  ) {
+    return this.leadsService.convertLeadToCorporate(id, admin.id);
   }
 }

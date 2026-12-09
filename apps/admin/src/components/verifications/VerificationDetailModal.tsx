@@ -18,11 +18,13 @@ import {
 import {
   VerificationItem,
   DriverKycDocument,
+  DriverReviewHistoryItem,
   DigioComplianceAlert,
 } from "../../lib/api/types";
 import { adminApi, resolveDocumentUrl } from "../../lib/api/client";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
 import { DigioVerificationPanel } from "./DigioVerificationPanel";
+import { AdminDriverDocumentUploader } from "./AdminDriverDocumentUploader";
 import { Drawer, Button } from "../common";
 
 interface DetailModalProps {
@@ -34,6 +36,7 @@ interface DetailModalProps {
   isProcessing: boolean;
   /** Blocking issues the API returned (400 COMPLIANCE_BLOCKERS) on the last approval attempt for this item. */
   approvalBlockers?: DigioComplianceAlert[];
+  onRefreshQueue?: () => Promise<void> | void;
 }
 
 export const VerificationDetailModal: React.FC<DetailModalProps> = ({
@@ -43,6 +46,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
   onDecline,
   isProcessing,
   approvalBlockers,
+  onRefreshQueue,
 }) => {
   // Keep last selected item while closing so Drawer slide-out animation never flashes empty.
   const [cachedItem, setCachedItem] = useState<VerificationItem | null>(
@@ -84,15 +88,58 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
     item?.entityType === "DRIVER" && (blockers.length > 0 || isPendingItem);
   const approveDisabled = isProcessing;
 
-  const [activePreviewDoc, setActivePreviewDoc] =
-    useState<DriverKycDocument | null>(null);
+  const [activePreviewIndex, setActivePreviewIndex] = useState<number | null>(
+    null,
+  );
+  const [driverReviewHistory, setDriverReviewHistory] = useState<
+    DriverReviewHistoryItem[]
+  >([]);
+  const [driverLatestApproval, setDriverLatestApproval] =
+    useState<DriverReviewHistoryItem | null>(null);
+  const [driverRejectionReason, setDriverRejectionReason] = useState<
+    string | undefined
+  >(undefined);
+  const [driverDocsOverride, setDriverDocsOverride] = useState<
+    DriverKycDocument[] | null
+  >(null);
   const [isEditingContact, setIsEditingContact] = useState(false);
   const [editName, setEditName] = useState(selectedItem?.name || "");
   const [editPhone, setEditPhone] = useState(selectedItem?.phone || "");
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
 
+  const loadDriverApprovalAndDocs = useCallback(async (driverId: string) => {
+    try {
+      const detail: any = await adminApi.getDriverDetails(driverId);
+      setDriverReviewHistory(
+        Array.isArray(detail.reviewHistory) ? detail.reviewHistory : [],
+      );
+      setDriverLatestApproval(detail.latestApproval || null);
+      setDriverRejectionReason(detail.rejectionReason || undefined);
+      if (Array.isArray(detail.documents) && detail.documents.length > 0) {
+        setDriverDocsOverride(detail.documents);
+      }
+    } catch {
+      // keep queue item data
+    }
+  }, []);
+
+  useEffect(() => {
+    setActivePreviewIndex(null);
+    setDriverReviewHistory([]);
+    setDriverLatestApproval(null);
+    setDriverRejectionReason(undefined);
+    setDriverDocsOverride(null);
+    if (selectedItem?.entityType === "DRIVER" && selectedItem?.id) {
+      void loadDriverApprovalAndDocs(selectedItem.id);
+    }
+  }, [selectedItem?.id, selectedItem?.entityType, loadDriverApprovalAndDocs]);
+
   if (!item) return null;
+
+  const effectiveDocs = driverDocsOverride ?? item.documents ?? [];
+  const activePreviewDoc =
+    activePreviewIndex !== null ? effectiveDocs[activePreviewIndex] || null : null;
 
   const handleSaveContact = async () => {
     setIsSavingContact(true);
@@ -557,14 +604,14 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                 style={{ fontSize: "0.94rem", letterSpacing: "0.06em" }}
               >
                 <FileText size={15} color="var(--text-brand)" /> KYC &
-                Compliance Documents ({item.documents?.length ?? 0})
+                Compliance Documents ({effectiveDocs.length})
               </h3>
               <span className="text-sm text-muted">
-                Click document card to inspect & zoom
+                Click document card to inspect, zoom & navigate
               </span>
             </div>
 
-            {!item.documents || item.documents.length === 0 ? (
+            {effectiveDocs.length === 0 ? (
               <div
                 className="p-8 text-center bg-base text-muted text-base"
                 style={{
@@ -581,10 +628,10 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                   gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
                 }}
               >
-                {item.documents.map((doc) => (
+                {effectiveDocs.map((doc, idx) => (
                   <div
                     key={doc.id}
-                    onClick={() => setActivePreviewDoc(doc)}
+                    onClick={() => setActivePreviewIndex(idx)}
                     className="bg-base border p-4 flex flex-col gap-3 cursor-pointer"
                     style={{
                       borderRadius: "10px",
@@ -645,12 +692,98 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               </div>
             )}
 
-            {/* Digio Driver Identity, DL & Vehicle RC Verification Panel */}
+            {/* Manual Document Upload & Approval History for Drivers */}
             {item.entityType === "DRIVER" && (
-              <DigioVerificationPanel
-                item={item}
-                onAlertsChange={handleAlertsChange}
-              />
+              <div className="flex flex-col gap-4 mt-4">
+                <AdminDriverDocumentUploader
+                  driverId={item.id}
+                  driverName={item.name}
+                  existingDocTypes={effectiveDocs.map((d) => d.documentType)}
+                  onUploaded={async () => {
+                    await loadDriverApprovalAndDocs(item.id);
+                    if (onRefreshQueue) await onRefreshQueue();
+                  }}
+                />
+
+                {/* Approval Information & Review History (Doc 2 §2) */}
+                <div
+                  className="bg-surface border rounded-xl p-4 flex flex-col gap-3"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h4 className="m-0 text-sm font-bold text-primary">
+                      Approval Information &amp; Review History
+                    </h4>
+                    <span className="text-xs font-semibold text-muted">
+                      Status: {item.verificationStatus}
+                    </span>
+                  </div>
+
+                  {driverLatestApproval ? (
+                    <div className="bg-surface-elevated border rounded-lg p-3 text-xs flex flex-col gap-1">
+                      <div>
+                        <span className="text-muted">Last Reviewed By: </span>
+                        <strong className="text-primary">
+                          {driverLatestApproval.reviewedByName}
+                        </strong>{" "}
+                        <span className="text-muted">
+                          ({driverLatestApproval.reviewedByRole}) on{" "}
+                          {new Date(driverLatestApproval.reviewedAt).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                      {(driverRejectionReason || driverLatestApproval.reason) && (
+                        <div className="text-danger font-medium">
+                          Rejection / Action Reason:{" "}
+                          {driverRejectionReason || driverLatestApproval.reason}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="text-xs text-muted">
+                      No approval or rejection decision recorded yet.
+                      {driverRejectionReason ? ` Rejection reason: ${driverRejectionReason}` : ""}
+                    </div>
+                  )}
+
+                  {driverReviewHistory.length > 0 && (
+                    <div className="flex flex-col gap-2" style={{ maxHeight: "190px", overflowY: "auto" }}>
+                      {driverReviewHistory.map((h) => (
+                        <div
+                          key={h.id}
+                          className="border rounded-lg px-3 py-2 text-xs flex items-center justify-between gap-3 flex-wrap"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-semibold text-primary">
+                              {h.action.replace(/^ADMIN_|^OPS_/g, "").replace(/_/g, " ")}
+                            </span>
+                            {h.nextStatus && (
+                              <span className="text-muted"> → {h.nextStatus}</span>
+                            )}
+                            {h.documentType && (
+                              <span className="text-brand font-medium"> ({h.documentType})</span>
+                            )}
+                            {h.reason && (
+                              <div className="text-secondary mt-0.5">Reason: {h.reason}</div>
+                            )}
+                            {h.notes && (
+                              <div className="text-muted mt-0.5">Note: {h.notes}</div>
+                            )}
+                          </div>
+                          <div className="text-right text-muted flex-shrink-0">
+                            <div className="font-medium text-secondary">{h.reviewedByName}</div>
+                            <div>{new Date(h.reviewedAt).toLocaleString("en-IN")}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <DigioVerificationPanel
+                  item={item}
+                  onAlertsChange={handleAlertsChange}
+                />
+              </div>
             )}
           </div>
 
@@ -718,11 +851,20 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
         </div>
       </Drawer>
 
-      {/* Document Zoom Lightbox Modal */}
+      {/* Document Zoom & Next/Prev Navigation Lightbox Modal */}
       <DocumentPreviewModal
-        isOpen={activePreviewDoc !== null}
+        isOpen={activePreviewIndex !== null && activePreviewDoc !== null}
         document={activePreviewDoc}
-        onClose={() => setActivePreviewDoc(null)}
+        documents={effectiveDocs}
+        currentIndex={activePreviewIndex ?? 0}
+        onNavigate={(nextIdx) => setActivePreviewIndex(nextIdx)}
+        driverInfo={{
+          name: item.name,
+          phone: item.phone,
+          verificationStatus: item.verificationStatus,
+          vehiclePlate: item.vehiclePlate,
+        }}
+        onClose={() => setActivePreviewIndex(null)}
       />
     </>
   );

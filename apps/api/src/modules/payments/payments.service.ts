@@ -19,6 +19,7 @@ import {
 import { DatabaseService } from '../../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
 
 @Injectable()
 export class PaymentsService {
@@ -128,7 +129,50 @@ export class PaymentsService {
       throw new ForbiddenException('Invalid webhook signature');
     }
 
-    const event = payload?.event || payload?.status;
+    const event = payload?.event || payload?.status || 'UNKNOWN';
+    const providerEventId =
+      payload?.id || payload?.event_id || payload?.payload?.payment?.entity?.id || undefined;
+    let webhookRecordId: string | null = null;
+    await runSafeTelemetry(this.logger, `PaymentWebhookEvent(${event})`, async () => {
+      const saved = await (this.db as any).paymentWebhookEvent?.upsert({
+        where: providerEventId ? { eventId: String(providerEventId) } : { id: '00000000-0000-0000-0000-000000000000' },
+        update: {
+          status: 'RECEIVED',
+          payload: payload ?? {},
+          retryCount: { increment: 1 },
+        },
+        create: {
+          provider: String(_provider || 'RAZORPAY').toUpperCase().slice(0, 32),
+          ...(providerEventId ? { eventId: String(providerEventId).slice(0, 120) } : {}),
+          eventType: String(event).slice(0, 80),
+          payload: payload ?? {},
+          status: 'RECEIVED',
+        },
+      }).catch(() =>
+        (this.db as any).paymentWebhookEvent?.create({
+          data: {
+            provider: String(_provider || 'RAZORPAY').toUpperCase().slice(0, 32),
+            eventType: String(event).slice(0, 80),
+            payload: payload ?? {},
+            status: 'RECEIVED',
+          },
+        }),
+      );
+      webhookRecordId = saved?.id ?? null;
+    });
+    const markWebhookOutcome = async (status: 'PROCESSED' | 'FAILED', errorMessage?: string) => {
+      if (!webhookRecordId) return;
+      await runSafeTelemetry(this.logger, `PaymentWebhookOutcome(${status})`, () =>
+        (this.db as any).paymentWebhookEvent?.update({
+          where: { id: webhookRecordId },
+          data: {
+            status,
+            processedAt: new Date(),
+            ...(errorMessage ? { errorMessage: errorMessage.slice(0, 500) } : {}),
+          },
+        }),
+      );
+    };
     const isSuccess =
       event === 'payment.captured' ||
       event === 'payment.success' ||
@@ -166,6 +210,7 @@ export class PaymentsService {
         );
 
         this.logger.log(`Razorpay webhook auto-credited wallet for vendor user ${vendorUserId}: ₹${topUpAmount}`);
+        await markWebhookOutcome('PROCESSED');
         return { success: true, message: `Wallet top-up of ₹${topUpAmount} credited successfully via webhook` };
       }
     }
@@ -208,9 +253,11 @@ export class PaymentsService {
       });
 
       this.logger.log(`Webhook processed for payment ${payment.id}: ${newStatus}`);
+      await markWebhookOutcome(isSuccess ? 'PROCESSED' : 'FAILED', isSuccess ? undefined : `Payment status ${newStatus}`);
       return { success: true, message: `Payment status updated to ${updated.status}` };
     }
 
+    await markWebhookOutcome('PROCESSED');
     return { success: true, message: 'Webhook received and acknowledged' };
   }
 

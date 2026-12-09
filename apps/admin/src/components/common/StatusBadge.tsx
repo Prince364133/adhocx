@@ -30,6 +30,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     case "AVAILABLE":
     case "PUBLISHED":
     case "RESOLVED":
+    case "HEALTHY":
       variant = "success";
       break;
 
@@ -40,6 +41,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     case "BUSY":
     case "PROCESSING":
     case "AUTHORIZED":
+    case "WARNING":
       variant = "warning";
       isLive =
         norm === "UNDER_REVIEW" ||
@@ -55,6 +57,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     case "NO_SHOW":
     case "REFUNDED":
     case "EXPIRED":
+    case "CRITICAL":
       variant = "danger";
       break;
 
@@ -62,6 +65,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     case "IN_PROGRESS":
     case "ARRIVED":
     case "ASSIGNED":
+    case "INFO":
       variant = "info";
       isLive = true;
       break;

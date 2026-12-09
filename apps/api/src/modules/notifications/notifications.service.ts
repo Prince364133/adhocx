@@ -2561,24 +2561,83 @@ export class NotificationsService implements OnModuleInit {
         devicesByPlatform: { android: 0, ios: 0, web: 0 },
         deliverySuccessRate: 0,
         inAppNotificationsCount: 0,
+        inAppReadCount: 0,
+        inAppClickedCount: 0,
+        readRatePct: 0,
+        clickThroughRatePct: 0,
+        optOutUsersCount: 0,
+        staleDevices30dCount: 0,
+        deviceMatrix: [],
+        topDeviceModels: [],
       };
     }
 
     const recipientTrackingAvailable = await this.hasCampaignRecipientTracking();
-    const [totalCampaigns, devices, inAppCount] = await Promise.all([
-      this.db.notificationCampaign.count(),
-      this.db.deviceToken.findMany({ where: { isActive: true } }),
-      this.db.notification.count(),
-    ]);
+    const client = this.db as any;
+    const [totalCampaigns, devices, inAppCount, inAppReadCount, inAppClickedCount, optOutUsersCount] =
+      await Promise.all([
+        this.db.notificationCampaign.count(),
+        this.db.deviceToken.findMany({ where: { isActive: true } }),
+        this.db.notification.count(),
+        this.db.notification.count({ where: { isRead: true } }).catch(() => 0),
+        (client.notification?.count?.({ where: { isClicked: true } }) ?? Promise.resolve(0)).catch(
+          () => 0,
+        ),
+        (client.notificationPreference?.count?.({ where: { pushEnabled: false } }) ?? Promise.resolve(0)).catch(
+          () => 0,
+        ),
+      ]);
 
     let android = 0;
     let ios = 0;
     let web = 0;
-    devices.forEach((d) => {
-      if (d.platform === DevicePlatform.ANDROID) android++;
-      else if (d.platform === DevicePlatform.IOS) ios++;
-      else if (d.platform === DevicePlatform.WEB) web++;
+    let staleDevices30dCount = 0;
+    const staleThreshold = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const matrixMap = new Map<string, { platform: string; appVersion: string; count: number }>();
+    const modelMap = new Map<string, { platform: string; deviceModel: string; count: number }>();
+
+    devices.forEach((d: any) => {
+      const platform = String(d.platform || DevicePlatform.ANDROID);
+      if (platform === DevicePlatform.ANDROID) android++;
+      else if (platform === DevicePlatform.IOS) ios++;
+      else if (platform === DevicePlatform.WEB) web++;
+
+      if (d.lastActiveAt && new Date(d.lastActiveAt).getTime() < staleThreshold) {
+        staleDevices30dCount++;
+      }
+
+      const appVersion = String(d.appVersion || 'Unknown');
+      const mKey = `${platform}::${appVersion}`;
+      const existingM = matrixMap.get(mKey) || { platform, appVersion, count: 0 };
+      existingM.count++;
+      matrixMap.set(mKey, existingM);
+
+      if (d.deviceModel) {
+        const dmKey = `${platform}::${d.deviceModel}`;
+        const existingDm = modelMap.get(dmKey) || {
+          platform,
+          deviceModel: String(d.deviceModel),
+          count: 0,
+        };
+        existingDm.count++;
+        modelMap.set(dmKey, existingDm);
+      }
     });
+
+    const deviceMatrix = Array.from(matrixMap.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 20);
+    const topDeviceModels = Array.from(modelMap.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+
+    const safeInAppCount = Number(inAppCount || 0);
+    const safeReadCount = Number(inAppReadCount || 0);
+    const safeClickedCount = Number(inAppClickedCount || 0);
+    const readRatePct =
+      safeInAppCount > 0 ? Number(((safeReadCount / safeInAppCount) * 100).toFixed(1)) : 0;
+    const clickThroughRatePct =
+      safeInAppCount > 0 ? Number(((safeClickedCount / safeInAppCount) * 100).toFixed(1)) : 0;
 
     if (!recipientTrackingAvailable) {
       const [legacyCounts] = await this.db.$queryRaw<Array<{ successCount: number; failureCount: number }>>`
@@ -2599,7 +2658,15 @@ export class NotificationsService implements OnModuleInit {
         activeDevicesCount: devices.length,
         devicesByPlatform: { android, ios, web },
         deliverySuccessRate: 0,
-        inAppNotificationsCount: inAppCount,
+        inAppNotificationsCount: safeInAppCount,
+        inAppReadCount: safeReadCount,
+        inAppClickedCount: safeClickedCount,
+        readRatePct,
+        clickThroughRatePct,
+        optOutUsersCount: Number(optOutUsersCount || 0),
+        staleDevices30dCount,
+        deviceMatrix,
+        topDeviceModels,
       };
     }
 
@@ -2630,7 +2697,15 @@ export class NotificationsService implements OnModuleInit {
       activeDevicesCount: devices.length,
       devicesByPlatform: { android, ios, web },
       deliverySuccessRate,
-      inAppNotificationsCount: inAppCount,
+      inAppNotificationsCount: safeInAppCount,
+      inAppReadCount: safeReadCount,
+      inAppClickedCount: safeClickedCount,
+      readRatePct,
+      clickThroughRatePct,
+      optOutUsersCount: Number(optOutUsersCount || 0),
+      staleDevices30dCount,
+      deviceMatrix,
+      topDeviceModels,
     };
   }
 
