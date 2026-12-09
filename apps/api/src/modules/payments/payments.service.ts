@@ -20,6 +20,13 @@ import { DatabaseService } from '../../database/database.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
+import {
+  checkRazorpayGatewayHealth,
+  createRazorpayOrder,
+  RazorpayGatewayHealthReport,
+  resolveRazorpayConfig,
+  verifyRazorpayPaymentSignature,
+} from '../../common/utils/razorpay.util';
 
 @Injectable()
 export class PaymentsService {
@@ -110,7 +117,7 @@ export class PaymentsService {
   ): Promise<{ success: boolean; message: string }> {
     // Every webhook must be authenticated: it can credit wallets and capture payments.
     // Accepted: `x-razorpay-signature` = HMAC-SHA256(rawBody, secret), or `x-webhook-secret` = the secret itself.
-    const expectedSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET;
+    const expectedSecret = resolveRazorpayConfig().webhookSecret;
     if (!expectedSecret) {
       this.logger.error('Payment webhook rejected: RAZORPAY_WEBHOOK_SECRET / PAYMENT_WEBHOOK_SECRET is not configured');
       throw new ForbiddenException('Payment webhook verification is not configured on the server');
@@ -367,8 +374,7 @@ export class PaymentsService {
       }
     }
 
-    const keyId = process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const razorpayCfg = resolveRazorpayConfig();
 
     // Handle 100% discount / free top-up bypass (Razorpay rejects 0-amount orders)
     if (finalPayableAmount <= 0) {
@@ -437,7 +443,7 @@ export class PaymentsService {
         orderId: freeOrderId,
         amount: dto.amount,
         currency: 'INR',
-        keyId: keyId || 'rzp_free_topup',
+        keyId: razorpayCfg.keyId || 'rzp_free_topup',
         discountAmount,
         finalPayableAmount: 0,
         isFullyDiscounted: true,
@@ -450,49 +456,19 @@ export class PaymentsService {
       discountAmount = Math.max(0, dto.amount - finalPayableAmount);
     }
 
-    if (!keyId || !keySecret || keyId.includes('Mock') || keyId.includes('AdhocXMock')) {
-      throw new BadRequestException(
-        'Razorpay API keys (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) are not configured in the server environment. Please configure your live/test Razorpay API credentials in .env to initiate payments.',
-      );
-    }
-
-    let orderId = `order_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
-    try {
-      const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-      const res = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${auth}`,
-          'Content-Type': 'application/json',
+    const { orderId, keyId } = await createRazorpayOrder(
+      {
+        amountInr: finalPayableAmount,
+        receipt: `rcpt_topup_${Date.now()}`,
+        notes: {
+          vendorUserId,
+          originalAmount: dto.amount,
+          couponCode: dto.couponCode || '',
         },
-        body: JSON.stringify({
-          amount: Math.round(finalPayableAmount * 100), // in paise
-          currency: 'INR',
-          receipt: `rcpt_topup_${Date.now()}`,
-          notes: {
-            vendorUserId,
-            originalAmount: dto.amount,
-            couponCode: dto.couponCode || '',
-          },
-        }),
-      });
-
-      if (!res.ok) {
-        const errText = await res.text();
-        this.logger.error(`Razorpay live order API failed: ${res.status} ${errText}`);
-        throw new BadRequestException(`Razorpay gateway error (${res.status}): ${errText}`);
-      }
-
-      const rzpData = (await res.json()) as any;
-      if (rzpData && rzpData.id) {
-        orderId = rzpData.id;
-      }
-    } catch (err: any) {
-      this.logger.error(`Razorpay order creation exception: ${err.message}`);
-      if (err instanceof BadRequestException) throw err;
-      throw new BadRequestException(`Could not connect to Razorpay payment gateway: ${err.message}`);
-    }
+        contextLabel: 'wallet top-up order',
+      },
+      this.logger,
+    );
 
     // Cache order details for tamper-proof validation upon verification
     this.topUpOrders.set(orderId, {
@@ -568,24 +544,11 @@ export class PaymentsService {
     }
 
     // Razorpay cryptographic HMAC SHA-256 constant-time signature verification
-    const secret = process.env.RAZORPAY_KEY_SECRET;
+    const secret = resolveRazorpayConfig().keySecret;
     if (opts.verifiedByWebhook) {
       // Authenticated by handleWebhook.
     } else if (secret) {
-      const expectedSignature = crypto
-        .createHmac('sha256', secret)
-        .update(`${orderId}|${paymentId}`)
-        .digest('hex');
-
-      let isValid: boolean;
-      try {
-        const expectedBuf = Buffer.from(expectedSignature, 'hex');
-        const signatureBuf = Buffer.from(signature, 'hex');
-        isValid = expectedBuf.length === signatureBuf.length && crypto.timingSafeEqual(expectedBuf, signatureBuf);
-      } catch (_) {
-        isValid = expectedSignature === signature;
-      }
-
+      const isValid = verifyRazorpayPaymentSignature(orderId, paymentId, signature, secret);
       if (!isValid) {
         this.logger.error(`Razorpay signature mismatch for order ${orderId} and payment ${paymentId}`);
         throw new BadRequestException('Invalid Razorpay payment signature verification');
@@ -875,6 +838,13 @@ export class PaymentsService {
         createdAt: p.createdAt.toISOString(),
       };
     });
+  }
+
+  /**
+   * Read-only diagnostic check for Razorpay credentials & EC2 outbound connectivity.
+   */
+  async getGatewayHealth(): Promise<RazorpayGatewayHealthReport> {
+    return checkRazorpayGatewayHealth(this.logger);
   }
 
   /**

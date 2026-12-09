@@ -1,10 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { PaymentsService } from '../src/modules/payments/payments.service';
 import { DatabaseService } from '../src/database/database.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { PaymentStatus } from '@adhocx/contracts';
+import { resolveRazorpayConfig } from '../src/common/utils/razorpay.util';
 
 describe('PaymentsService Unit Tests', () => {
   let service: PaymentsService;
@@ -16,8 +18,12 @@ describe('PaymentsService Unit Tests', () => {
   const savedSecrets = {
     PAYMENT_WEBHOOK_SECRET: process.env.PAYMENT_WEBHOOK_SECRET,
     RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
+    RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
+    RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
   };
+  const savedFetch = global.fetch;
   afterEach(() => {
+    global.fetch = savedFetch;
     for (const [k, v] of Object.entries(savedSecrets)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
@@ -298,5 +304,123 @@ describe('PaymentsService Unit Tests', () => {
     expect(txs).toHaveLength(1);
     expect(txs[0].accountType).toBe('VENDOR');
     expect(txs[0].amount).toBe(5000);
+  });
+
+  it('normalizes whitespace and accidental quotes in Razorpay env secrets and translates 400 Access Denied cleanly', async () => {
+    process.env.RAZORPAY_KEY_ID = ' "rzp_live_trimmed123"\r\n ';
+    process.env.RAZORPAY_KEY_SECRET = " 'secret_trimmed_456'\r\n ";
+
+    const cfg = resolveRazorpayConfig();
+    expect(cfg.keyId).toBe('rzp_live_trimmed123');
+    expect(cfg.keySecret).toBe('secret_trimmed_456');
+    expect(cfg.mode).toBe('LIVE');
+    expect(cfg.isConfigured).toBe(true);
+
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      headers: { get: () => null },
+      text: async () =>
+        JSON.stringify({
+          error: {
+            code: 'BAD_REQUEST_ERROR',
+            description: 'Access Denied',
+            metadata: {},
+            reason: 'NA',
+            source: 'NA',
+            step: 'NA',
+          },
+        }),
+    });
+    global.fetch = fetchMock as any;
+
+    await expect(
+      service.createWalletTopUpOrder('usr-vnd-1', { amount: 5000 }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.createWalletTopUpOrder('usr-vnd-1', { amount: 5000 }),
+    ).rejects.toThrow(/restricted by Razorpay/i);
+
+    const expectedBasic = Buffer.from('rzp_live_trimmed123:secret_trimmed_456').toString('base64');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.razorpay.com/v1/orders',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: `Basic ${expectedBasic}`,
+        }),
+      }),
+    );
+  });
+
+  it('verifies wallet top-up HMAC signature when RAZORPAY_KEY_SECRET has surrounding quotes or whitespace', async () => {
+    process.env.RAZORPAY_KEY_SECRET = ' "secret_for_sig"\r\n ';
+    db.vendor.findUnique.mockResolvedValue({ id: 'vnd-1', userId: 'usr-vnd-1', escrowBalance: 100 });
+    db.ledgerEntry = {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({}),
+    };
+    db.vendor.update = jest.fn().mockResolvedValue({ id: 'vnd-1', escrowBalance: 5100 });
+    db.$transaction = jest.fn(async (cb) => cb(db));
+
+    const sig = crypto.createHmac('sha256', 'secret_for_sig').update('order_abc|pay_xyz').digest('hex');
+
+    const res = await service.verifyWalletTopUp('usr-vnd-1', {
+      razorpayOrderId: 'order_abc',
+      razorpayPaymentId: 'pay_xyz',
+      razorpaySignature: sig,
+      amount: 5000,
+    });
+
+    expect(res).toEqual({ success: true, newBalance: 5100 });
+  });
+
+  it('reports ACCESS_DENIED_ACCOUNT_OR_IP, AUTH_FAILED, and OK in getGatewayHealth without exposing secrets', async () => {
+    process.env.RAZORPAY_KEY_ID = 'rzp_live_healthkey12345';
+    process.env.RAZORPAY_KEY_SECRET = 'super_secret_do_not_expose';
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec_do_not_expose';
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      headers: { get: () => 'req_rzp_1' },
+      text: async () =>
+        JSON.stringify({
+          error: {
+            code: 'BAD_REQUEST_ERROR',
+            description: 'Access Denied',
+            metadata: {},
+            reason: 'NA',
+            source: 'NA',
+            step: 'NA',
+          },
+        }),
+    }) as any;
+
+    const denied = await service.getGatewayHealth();
+    expect(denied).toMatchObject({
+      configured: true,
+      webhookConfigured: true,
+      mode: 'LIVE',
+      connected: false,
+      httpStatus: 400,
+      diagnosis: 'ACCESS_DENIED_ACCOUNT_OR_IP',
+    });
+    expect(JSON.stringify(denied)).not.toContain('super_secret_do_not_expose');
+    expect(JSON.stringify(denied)).not.toContain('whsec_do_not_expose');
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'req_rzp_2' },
+    }) as any;
+
+    const healthy = await service.getGatewayHealth();
+    expect(healthy).toMatchObject({
+      configured: true,
+      connected: true,
+      httpStatus: 200,
+      diagnosis: 'OK',
+    });
   });
 });

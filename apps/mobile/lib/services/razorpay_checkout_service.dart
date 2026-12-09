@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:universal_html/html.dart' as html;
+import './auth_service.dart';
 import './global_dispatch_overlay_service.dart';
 
 class RazorpayPaymentResult {
@@ -103,6 +104,14 @@ class RazorpayCheckoutService {
     String? prefillEmail,
     Map<String, dynamic>? notes,
   }) async {
+    final currentUser = AuthService.instance.currentUser;
+    final resolvedContact = (prefillContact != null && prefillContact.trim().isNotEmpty)
+        ? prefillContact.trim()
+        : (currentUser?.phone?.trim() ?? '');
+    final resolvedEmail = (prefillEmail != null && prefillEmail.trim().isNotEmpty)
+        ? prefillEmail.trim()
+        : (currentUser?.email?.trim() ?? '');
+
     GlobalDispatchOverlayService.instance.pauseForPaymentFlow();
 
     // ── 1. Web Platform Implementation ──────────────────────────────────────
@@ -164,8 +173,8 @@ class RazorpayCheckoutService {
             'order_id': orderId,
             'description': description,
             'prefill': {
-              if (prefillContact != null && prefillContact.isNotEmpty) 'contact': prefillContact,
-              if (prefillEmail != null && prefillEmail.isNotEmpty) 'email': prefillEmail,
+              if (resolvedContact.isNotEmpty) 'contact': resolvedContact,
+              if (resolvedEmail.isNotEmpty) 'email': resolvedEmail,
             },
             if (notes != null) 'notes': notes,
             'theme': {'color': '#5B42F3'},
@@ -243,8 +252,8 @@ class RazorpayCheckoutService {
       'description': description,
       'timeout': 300,
       'prefill': {
-        if (prefillContact != null && prefillContact.isNotEmpty) 'contact': prefillContact,
-        if (prefillEmail != null && prefillEmail.isNotEmpty) 'email': prefillEmail,
+        if (resolvedContact.isNotEmpty) 'contact': resolvedContact,
+        if (resolvedEmail.isNotEmpty) 'email': resolvedEmail,
       },
       if (notes != null) 'notes': notes,
       'theme': {

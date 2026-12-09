@@ -242,7 +242,7 @@ jobs:
           ADMIN_EMAIL=${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD=${{ secrets.ADMIN_PASSWORD }}
           ENV_EOF"
-          ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "sed -i 's/^[[:space:]]*//' /home/$EC2_USER/adhocx/.env.production"
+          ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "sed -i 's/\r$//; s/^[[:space:]]*//' /home/$EC2_USER/adhocx/.env.production"
 
           echo "🚀 Pulling latest container images and launching services..."
           ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "

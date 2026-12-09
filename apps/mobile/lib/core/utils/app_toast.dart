@@ -132,7 +132,20 @@ class AppToast {
       return 'Unable to connect to the server. Please check your internet connection.';
     }
 
-    // 10. DigiLocker / external KYC service errors & Database / Internal error masking
+    // 10. Payment gateway errors (avoid exposing raw Razorpay JSON payloads in toast alerts)
+    if (lower.contains('razorpay gateway error') ||
+        lower.contains('razorpay order creation error') ||
+        (lower.contains('bad_request_error') && lower.contains('access denied'))) {
+      if (lower.contains('access denied')) {
+        return 'Payment gateway access is currently restricted by Razorpay. Please check Razorpay Dashboard Live activation, KYC status, or IP whitelisting, or contact support.';
+      }
+      if (lower.contains('authentication failed')) {
+        return 'Payment gateway authentication failed. Please contact support.';
+      }
+      return 'Unable to initiate payment with Razorpay right now. Please try again shortly.';
+    }
+
+    // 11. DigiLocker / external KYC service errors & Database / Internal error masking
     if (lower.contains('verification service is not configured')) {
       return 'DigiLocker / Instant KYC is temporarily unavailable on the server. Please upload your documents manually below.';
     }

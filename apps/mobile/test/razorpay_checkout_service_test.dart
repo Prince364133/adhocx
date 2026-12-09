@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:adhocx/core/utils/app_toast.dart';
 import 'package:adhocx/services/razorpay_checkout_service.dart';
 
 void main() {
@@ -73,6 +74,14 @@ void main() {
         errorMessage: 'Card declined by issuing bank',
       );
       expect(failedPayment.isCancelled, false);
+    });
+
+    test('AppToast.cleanErrorMessage hides raw Razorpay Access Denied JSON payloads', () {
+      const rawServerError =
+          'Exception: Razorpay gateway error (400): {"error":{"code":"BAD_REQUEST_ERROR","description":"Access Denied","metadata":{},"reason":"NA","source":"NA","step":"NA"}}';
+      final cleaned = AppToast.cleanErrorMessage(rawServerError);
+      expect(cleaned, contains('restricted by Razorpay'));
+      expect(cleaned.contains('BAD_REQUEST_ERROR'), false);
     });
   });
 }

@@ -114,6 +114,15 @@ export class PaymentsController {
     return this.paymentsService.getAllAdminPayments(query);
   }
 
+  @Get('admin/gateway-health')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Check Razorpay API connectivity and credential status from the running server' })
+  async getGatewayHealth() {
+    return this.paymentsService.getGatewayHealth();
+  }
+
   @Get('wallet/transactions')
 
   @ApiBearerAuth()

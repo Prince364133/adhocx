@@ -4,12 +4,16 @@ import {
   BadRequestException,
   Logger,
 } from '@nestjs/common';
-import * as crypto from 'crypto';
 import { DatabaseService } from '../../database/database.service';
 import { assertNotFleetDriverFinanceRestricted, isFleetDriverRecord } from '../../common/utils/fleet-isolation.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
+import {
+  createRazorpayOrder,
+  resolveRazorpayConfig,
+  verifyRazorpayPaymentSignature,
+} from '../../common/utils/razorpay.util';
 
 export interface DriverSubscriptionStatusDto {
   status: 'TRIAL_ACTIVE' | 'ACTIVE' | 'GRACE_PERIOD' | 'EXPIRED' | 'FROZEN';
@@ -181,8 +185,7 @@ export class SubscriptionsService {
     }
 
     let finalPayableAmount = Math.max(0, originalAmount - discountAmount);
-    const keyId = process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const razorpayCfg = resolveRazorpayConfig();
 
     // Handle 100% discount / free subscription bypass (Razorpay rejects 0-amount orders)
     if (finalPayableAmount <= 0) {
@@ -239,7 +242,7 @@ export class SubscriptionsService {
         amount: originalAmount,
         discountAmount,
         finalPayableAmount: 0,
-        keyId: keyId || 'rzp_free_sub',
+        keyId: razorpayCfg.keyId || 'rzp_free_sub',
         currency: 'INR',
         isFullyDiscounted: true,
       };
@@ -251,50 +254,20 @@ export class SubscriptionsService {
       discountAmount = Math.max(0, originalAmount - finalPayableAmount);
     }
 
-    if (!keyId || !keySecret || keyId.includes('Mock') || keyId.includes('AdhocXMock')) {
-      throw new BadRequestException(
-        'Razorpay API credentials (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) are not configured in the server environment. Please set them in .env.',
-      );
-    }
-
-    let orderId = `order_sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-
-    try {
-      const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
-      const res = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${auth}`,
-          'Content-Type': 'application/json',
+    const { orderId, keyId } = await createRazorpayOrder(
+      {
+        amountInr: finalPayableAmount,
+        receipt: `rcpt_sub_${driver.id.substring(0, 8)}_${Date.now()}`,
+        notes: {
+          driverId: driver.id,
+          driverUserId,
+          originalAmount,
+          couponCode: dto.couponCode || '',
         },
-        body: JSON.stringify({
-          amount: Math.round(finalPayableAmount * 100), // in paise
-          currency: 'INR',
-          receipt: `rcpt_sub_${driver.id.substring(0, 8)}_${Date.now()}`,
-          notes: {
-            driverId: driver.id,
-            driverUserId,
-            originalAmount,
-            couponCode: dto.couponCode || '',
-          },
-        }),
-      });
-
-      if (!res.ok) {
-        const errText = await res.text();
-        this.logger.error(`Razorpay subscription order creation failed: ${res.status} ${errText}`);
-        throw new BadRequestException(`Razorpay order creation error (${res.status}): ${errText}`);
-      }
-
-      const rzpData = (await res.json()) as any;
-      if (rzpData && rzpData.id) {
-        orderId = rzpData.id;
-      }
-    } catch (err: any) {
-      this.logger.error(`Razorpay subscription order creation exception: ${err.message}`);
-      if (err instanceof BadRequestException) throw err;
-      throw new BadRequestException(`Could not connect to Razorpay payment gateway: ${err.message}`);
-    }
+        contextLabel: 'subscription order',
+      },
+      this.logger,
+    );
 
     return {
       orderId,
@@ -346,21 +319,9 @@ export class SubscriptionsService {
     }
 
     // Cryptographic signature check if Razorpay secret is set
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const keySecret = resolveRazorpayConfig().keySecret;
     if (keySecret) {
-      const expectedSignature = crypto
-        .createHmac('sha256', keySecret)
-        .update(`${orderId}|${paymentId}`)
-        .digest('hex');
-
-      let isValid: boolean;
-      try {
-        const expectedBuf = Buffer.from(expectedSignature, 'hex');
-        const signatureBuf = Buffer.from(signature, 'hex');
-        isValid = expectedBuf.length === signatureBuf.length && crypto.timingSafeEqual(expectedBuf, signatureBuf);
-      } catch (_) {
-        isValid = expectedSignature === signature;
-      }
+      const isValid = verifyRazorpayPaymentSignature(orderId, paymentId, signature, keySecret);
 
       if (!isValid) {
         this.logger.error(`Invalid Razorpay signature for driver subscription order ${orderId} and payment ${paymentId}`);
