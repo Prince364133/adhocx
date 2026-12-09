@@ -15,7 +15,7 @@ import {
   MapPin,
   Calendar,
 } from 'lucide-react';
-import { LazyScrollSentinel } from '../../../components/common/LazyScrollSentinel';
+import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
 import { tripsApi, tenantApi } from '../../../lib/api/corporate';
 import { BookingRequestItem, Office } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ContentLoadingSkeleton, PageLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { MetricCard } from '../../components/common/MetricCard';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
 import {
   AlertTriangle,
   ArrowRight,
@@ -21,13 +21,13 @@ import {
   Search,
   Users,
 } from 'lucide-react';
-import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
+import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
 import { routesApi } from '../../lib/api/corporate';
 import type { RouteListItem } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useLazySlice } from '../../lib/hooks/useInfiniteScroll';
-import { Button } from '../../components/common/Button';
-import { StatusBadge } from '../../components/common/StatusBadge';
+import { Button } from '../../components/common/Buttons/Button';
+import { StatusBadge } from '../../components/common/Badge/StatusBadge';
 
 function formatShiftDate(value?: string | null): string {
   if (!value) return '—';

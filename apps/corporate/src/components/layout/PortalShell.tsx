@@ -34,7 +34,7 @@ import { CorporatePermission } from '../../lib/auth/permissions';
 import { notificationsApi } from '../../lib/api/corporate';
 import { resolveNotificationDestination } from '../../lib/notificationLinks';
 import type { InAppNotificationItem } from '../../lib/api/types';
-import { ThemeToggle } from '../common/ThemeToggle';
+import { ThemeToggle } from '../common/Theme/ThemeToggle';
 import RoutePlanningSettingsPage from '../../app/settings/routing/page';
 
 const CorporateFaqDropdown = dynamic(

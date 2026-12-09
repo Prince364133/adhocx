@@ -22,9 +22,9 @@ import {
   X,
 } from 'lucide-react';
 import { PageLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { MetricCard } from '../../components/common/MetricCard';
-import { StatusBadge } from '../../components/common/StatusBadge';
-import { Button } from '../../components/common/Button';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
+import { StatusBadge } from '../../components/common/Badge/StatusBadge';
+import { Button } from '../../components/common/Buttons/Button';
 import { useSession } from '../../lib/auth/SessionContext';
 import {
   customBookingsApi,

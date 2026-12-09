@@ -20,8 +20,8 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ContentLoadingSkeleton, SkeletonBone } from '@adhocx/ui/page-loading';
-import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
-import { MetricCard } from '../../components/common/MetricCard';
+import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
 import { notificationsApi } from '../../lib/api/corporate';
 import { resolveNotificationDestination } from '../../lib/notificationLinks';
 import type { InAppNotificationItem } from '../../lib/api/types';

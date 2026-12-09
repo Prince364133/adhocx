@@ -7,8 +7,8 @@ import { safetyApi } from '../../../lib/api/corporate';
 import { OPEN_SOS_STATUSES, type SosAlert } from '../../../lib/api/types';
 import { addDays, todayIst } from '../../../lib/format';
 import { useSession } from '../../../lib/auth/SessionContext';
-import MetricCard from '../../../components/common/MetricCard';
-import LazyScrollSentinel from '../../../components/common/LazyScrollSentinel';
+import MetricCard from '../../../components/common/Cards/MetricCard';
+import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
 import { LazyAreaTrendChart, LazyDonutChart } from '../../../components/charts/LazyCharts';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 

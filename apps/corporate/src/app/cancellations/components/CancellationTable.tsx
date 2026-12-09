@@ -2,7 +2,7 @@
 
 import { SkeletonBone } from "@adhocx/ui/page-loading";
 import { XCircle } from "lucide-react";
-import { LazyScrollSentinel } from "../../../components/common/LazyScrollSentinel";
+import { LazyScrollSentinel } from "../../../components/common/Loading/LazyScrollSentinel";
 import { EmptyState } from "../../../components/common/StateViews";
 import { useLazySlice } from "../../../lib/hooks/useInfiniteScroll";
 import type {

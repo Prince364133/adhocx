@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { Modal } from '../common/Modal';
-import { Button } from '../common/Button';
+import { Button } from '../common/Buttons/Button';
 import { supportApi, employeeApi, routesApi } from '../../lib/api/corporate';
 import type { Employee, SupportTicket, RouteListItem } from '../../lib/api/types';
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
 import { AlertTriangle, CheckCircle2, Clock, RefreshCw, Ticket, XCircle } from 'lucide-react';
-import { MetricCard } from '../../../components/common/MetricCard';
+import { MetricCard } from '../../../components/common/Cards/MetricCard';
 import { LazyDonutChart } from '../../../components/charts/LazyCharts';
 import { analyticsApi } from '../../../lib/api/corporate';
 import type { Dashboard } from '../../../lib/api/types';

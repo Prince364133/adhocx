@@ -10,9 +10,9 @@ import { employeeApi, schedulingApi, usersApi } from '../../lib/api/corporate';
 import type { CorporateUser, Employee, Office, ShiftTemplate } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
-import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
-import { TableSkeletonRows } from '../../components/common/TableSkeletonRows';
-import { MetricCard } from '../../components/common/MetricCard';
+import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
+import { TableSkeletonRows } from '../../components/common/Tables/TableSkeletonRows';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
 
 const BATCH_SIZE = 20;
 

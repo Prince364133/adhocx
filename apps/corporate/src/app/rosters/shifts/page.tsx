@@ -6,8 +6,8 @@ import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { employeeApi, schedulingApi } from '../../../lib/api/corporate';
 import type { Employee, ShiftCreationProgressEvent, ShiftTemplate } from '../../../lib/api/types';
 import styles from './ShiftManagement.module.css';
-import LazyScrollSentinel from '../../../components/common/LazyScrollSentinel';
-import { MetricCard } from '../../../components/common/MetricCard';
+import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
+import { MetricCard } from '../../../components/common/Cards/MetricCard';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
 
