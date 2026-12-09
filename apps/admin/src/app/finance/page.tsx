@@ -30,6 +30,8 @@ import {
   FinanceSettlementReportItem,
   FinanceRefundItem,
   DriverFinancialHistoryDetail,
+  FinanceSyncStatusResponse,
+  FailedTransactionItem,
 } from "../../lib/api/types";
 import {
   PageHeader,
@@ -39,15 +41,24 @@ import {
   DataTable,
   StatusBadge,
   Drawer,
+  FeedbackBanner,
+  ErrorState,
 } from "../../components/common";
 import {
   FinanceAreaChart,
   FinanceSparkline,
   formatINR,
 } from "../../components/finance/FinanceCharts";
+import { CorporateBillingAndSubscriptionsTab } from "../../components/finance/CorporateBillingAndSubscriptionsTab";
+import { SyncHealthRecoveryStrip } from "../../components/finance/SyncHealthRecoveryStrip";
 
 type SubTab =
-  "OVERVIEW" | "TRANSACTIONS" | "DRIVERS" | "SETTLEMENTS" | "REFUNDS";
+  | "OVERVIEW"
+  | "TRANSACTIONS"
+  | "DRIVERS"
+  | "SETTLEMENTS"
+  | "REFUNDS"
+  | "CORP_BILLING";
 type TimeframeTab = "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
 
 export default function FinanceDashboardPage() {
@@ -71,6 +82,14 @@ export default function FinanceDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date>(new Date());
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<FinanceSyncStatusResponse | null>(null);
+  const [retryingKey, setRetryingKey] = useState<string | null>(null);
+  const [retryAlert, setRetryAlert] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [showSyncDrawer, setShowSyncDrawer] = useState(false);
 
   // Filter & Search states
   const [transactionSearch, setTransactionSearch] = useState("");
@@ -96,49 +115,29 @@ export default function FinanceDashboardPage() {
     async (isManual = false) => {
       if (isManual) setIsRefreshing(true);
       else setLoading(true);
+      setApiError(null);
 
       try {
-        const res = await adminApi.getFinanceDashboard({
-          range: dateRange,
-          startDate: showCustomRange && customStart ? customStart : undefined,
-          endDate: showCustomRange && customEnd ? customEnd : undefined,
-        });
+        const [res, syncRes] = await Promise.all([
+          adminApi.getFinanceDashboard({
+            range: dateRange,
+            startDate: showCustomRange && customStart ? customStart : undefined,
+            endDate: showCustomRange && customEnd ? customEnd : undefined,
+          }),
+          adminApi.getFinanceSyncStatus().catch(() => null),
+        ]);
         setData(res);
-        setLastSyncTime(new Date());
-      } catch {
-        // In case of network or API error, create a clean zero state with 0 undefined / NaN
-        setData({
-          isEmpty: true,
-          message: "No financial data available",
-          range: dateRange,
-          startDate: new Date().toISOString(),
-          endDate: new Date().toISOString(),
-          metrics: {
-            totalRevenue: 0,
-            totalPaidToDrivers: 0,
-            pendingDriverPayments: 0,
-            pendingSettlementRequests: 0,
-            totalTransactions: 0,
-            totalRefunds: 0,
-          },
-          revenueAnalytics: {
-            daily: [],
-            weekly: [],
-            monthly: [],
-            quarterly: [],
-            yearly: [],
-          },
-          driverSummary: {
-            totalDriverEarnings: 0,
-            amountPaidToDrivers: 0,
-            pendingDriverPayments: 0,
-            drivers: [],
-          },
-          transactions: [],
-          settlements: [],
-          refunds: [],
-          revenueBreakdown: [],
-        });
+        if (syncRes) {
+          setSyncStatus(syncRes);
+          setLastSyncTime(new Date(syncRes.lastSyncAt));
+        } else {
+          setLastSyncTime(new Date());
+        }
+      } catch (err: any) {
+        setApiError(
+          err?.message ||
+            "Unable to fetch live finance telemetry. Please verify API connectivity and retry.",
+        );
       } finally {
         setLoading(false);
         setIsRefreshing(false);
@@ -146,6 +145,27 @@ export default function FinanceDashboardPage() {
     },
     [dateRange, showCustomRange, customStart, customEnd],
   );
+
+  async function handleRetryTransaction(item: FailedTransactionItem) {
+    const key = `${item.type}:${item.id}`;
+    setRetryingKey(key);
+    setRetryAlert(null);
+    try {
+      const res = await adminApi.retryFailedTransaction(item.type, item.id);
+      setRetryAlert({
+        type: res.success ? "success" : "error",
+        message: `${res.reference}: ${res.message}`,
+      });
+      await loadData(true);
+    } catch (err: any) {
+      setRetryAlert({
+        type: "error",
+        message: err?.message || `Retry failed for ${item.reference}`,
+      });
+    } finally {
+      setRetryingKey(null);
+    }
+  }
 
   useEffect(() => {
     loadData();
@@ -432,7 +452,7 @@ export default function FinanceDashboardPage() {
   };
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       {/* ─────────────────────────────────────────────────────────────
        * Page Header & Date Range Action Toolbar
        * ───────────────────────────────────────────────────────────── */}
@@ -442,7 +462,7 @@ export default function FinanceDashboardPage() {
         liveStatus={
           isRefreshing
             ? "Syncing Live Telemetry..."
-            : `Ledger Synced (${lastSyncTime.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })})`
+            : `Synced ${lastSyncTime.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} · ${lastSyncTime.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
         }
         actions={
           <div
@@ -585,6 +605,43 @@ export default function FinanceDashboardPage() {
         }
       />
 
+      {/* API Error & Sync Alert Banners (Doc 1 §10 + Doc 2 §5) */}
+      {apiError && !data && !loading ? (
+        <ErrorState message={apiError} onRetry={() => void loadData(true)} />
+      ) : (
+        <>
+          {apiError && (
+            <div className="mb-4">
+              <FeedbackBanner
+                type="error"
+                message={`${apiError} — Metrics below reflect the last healthy snapshot or await retry.`}
+                onDismiss={() => setApiError(null)}
+                action={
+                  <Button variant="outline" size="sm" onClick={() => loadData(true)}>
+                    Retry Telemetry
+                  </Button>
+                }
+              />
+            </div>
+          )}
+
+      {retryAlert && (
+        <div className="mb-4">
+          <FeedbackBanner
+            type={retryAlert.type}
+            message={retryAlert.message}
+            onDismiss={() => setRetryAlert(null)}
+          />
+        </div>
+      )}
+
+      {/* Sync Health & Failed Transaction Recovery Strip (Doc 2 §5) */}
+      <SyncHealthRecoveryStrip
+        syncStatus={syncStatus}
+        retryingKey={retryingKey}
+        onRetry={handleRetryTransaction}
+      />
+
       {/* Custom Date Range Picker (Conditional Bar) */}
       {showCustomRange && (
         <Form
@@ -660,7 +717,7 @@ export default function FinanceDashboardPage() {
         >
           <div
             className="absolute top-0 left-0 right-0"
-            style={{ height: "3px", background: "#2563EB" }}
+            style={{ height: "3px", background: "var(--text-brand)" }}
           />
           <div>
             <div className="flex justify-between items-center gap-1 mb-compact">
@@ -671,14 +728,10 @@ export default function FinanceDashboardPage() {
                 Total Revenue
               </span>
               <div
-                className="rounded-full flex items-center justify-center flex-shrink-0"
-                style={{
-                  width: "24px",
-                  height: "24px",
-                  background: "rgba(37, 99, 235, 0.1)",
-                }}
+                className="rounded-full flex items-center justify-center flex-shrink-0 bg-brand-subtle"
+                style={{ width: "24px", height: "24px" }}
               >
-                <TrendingUp size={15} color="#2563EB" />
+                <TrendingUp size={15} style={{ color: "var(--text-brand)" }} />
               </div>
             </div>
             <div
@@ -709,14 +762,14 @@ export default function FinanceDashboardPage() {
             style={{ marginTop: "0.65rem", paddingTop: "0.45rem" }}
           >
             <span
-              className="font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro"
-              style={{ color: "#2563EB" }}
+              className="font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro tabular-nums"
+              style={{ color: "var(--text-brand)" }}
             >
               {metrics.totalTransactions} Invoiced
             </span>
             <FinanceSparkline
               data={revenueTrend}
-              color="#2563EB"
+              color="var(--text-brand)"
               width={68}
               height={24}
             />
@@ -989,7 +1042,7 @@ export default function FinanceDashboardPage() {
         >
           <div
             className="absolute top-0 left-0 right-0"
-            style={{ height: "3px", background: "#0284C7" }}
+            style={{ height: "3px", background: "var(--color-info)" }}
           />
           <div>
             <div className="flex justify-between items-center gap-1 mb-compact">
@@ -1004,17 +1057,17 @@ export default function FinanceDashboardPage() {
                 style={{
                   width: "24px",
                   height: "24px",
-                  background: "rgba(2, 132, 199, 0.1)",
+                  background: "var(--color-info-bg)",
                 }}
               >
-                <ShieldCheck size={15} color="#0284C7" />
+                <ShieldCheck size={15} style={{ color: "var(--color-info)" }} />
               </div>
             </div>
             <div
-              className="font-extrabold whitespace-nowrap overflow-hidden text-ellipsis"
+              className="font-extrabold whitespace-nowrap overflow-hidden text-ellipsis tabular-nums"
               style={{
                 fontSize: "clamp(1.02rem, 1.15vw, 1.28rem)",
-                color: "#0284C7",
+                color: "var(--color-info)",
                 letterSpacing: "-0.02em",
               }}
             >
@@ -1040,7 +1093,7 @@ export default function FinanceDashboardPage() {
           >
             <span
               className="font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro"
-              style={{ color: "#0284C7" }}
+              style={{ color: "var(--color-info)" }}
             >
               Refunds recorded
             </span>
@@ -1081,6 +1134,11 @@ export default function FinanceDashboardPage() {
             label: `Refunds & Deductions (${data?.refunds?.length || 0})`,
             icon: AlertTriangle,
           },
+          {
+            id: "CORP_BILLING",
+            label: "Corporate Billing & Subscriptions",
+            icon: FileText,
+          },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -1088,16 +1146,9 @@ export default function FinanceDashboardPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id as SubTab)}
-              className="flex items-center gap-2 rounded-md border-0 cursor-pointer whitespace-nowrap text-body-lg"
+              className={`btn btn-sm ${isActive ? "btn-primary" : "btn-ghost"} whitespace-nowrap`}
               style={{
                 padding: "0.65rem 1rem",
-                fontWeight: isActive ? 700 : 500,
-                color: isActive ? "#ffffff" : "var(--text-secondary)",
-                backgroundColor: isActive
-                  ? "var(--brand-primary)"
-                  : "transparent",
-                transition: "all 0.15s ease",
-                boxShadow: isActive ? "var(--shadow-glow-purple)" : "none",
               }}
             >
               <tab.icon size={16} />
@@ -1807,6 +1858,8 @@ export default function FinanceDashboardPage() {
         </Card>
       )}
 
+      {activeTab === "CORP_BILLING" && <CorporateBillingAndSubscriptionsTab />}
+
       {/* ─────────────────────────────────────────────────────────────
        * INDIVIDUAL DRIVER FINANCIAL DRAWER
        * ───────────────────────────────────────────────────────────── */}
@@ -1887,22 +1940,30 @@ export default function FinanceDashboardPage() {
                   className="flex flex-col gap-2 overflow-y-auto"
                   style={{ maxHeight: "220px" }}
                 >
-                  {driverDetail.trips.map((tr) => (
+                  {driverDetail.trips.map((tr, idx) => (
                     <div
                       key={tr.id}
-                      className="bg-card border border-subtle rounded-sm flex justify-between items-center"
+                      className="bg-card border border-subtle rounded-sm flex justify-between items-center gap-2"
                       style={{ padding: "0.65rem 0.85rem" }}
                     >
-                      <div>
-                        <div className="text-mono text-sm font-bold text-brand">
-                          {tr.orderId}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-brand">
+                            {tr.tripLabel || `Trip ${idx + 1}`}
+                          </span>
+                          <span className="text-mono text-xs text-secondary">
+                            {tr.orderId}
+                          </span>
+                          {tr.paymentStatus && (
+                            <StatusBadge status={tr.paymentStatus} size="sm" />
+                          )}
                         </div>
                         <div className="text-secondary text-label mt-snug">
                           {tr.pickupAddress?.split(",")[0]} →{" "}
                           {tr.dropAddress?.split(",")[0]}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right flex-shrink-0">
                         <div className="font-extrabold text-success text-body-lg">
                           +{formatINR(tr.totalEarnings)}
                         </div>
@@ -2051,6 +2112,8 @@ export default function FinanceDashboardPage() {
           </div>
         </div>
       )}
-    </div>
+        </>
+      )}
+    </main>
   );
 }

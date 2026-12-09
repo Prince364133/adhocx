@@ -30,6 +30,7 @@ import {
 import { CorporateRiderNotifier } from './corporate-rider-notifier.service';
 import { CorporateReplanningService } from '../replanning/corporate-replanning.service';
 import { CorporateSafetyService } from '../safety/corporate-safety.service';
+import { runSafeTelemetry } from '../../../common/utils/telemetry-safe.util';
 import { EmergencyBoardingFallbackDto } from '@adhocx/contracts';
 import {
   CutoffOverride,
@@ -277,6 +278,12 @@ export class CorporateTripExecutionService {
         where: { id: routeId },
         data: { status: 'IN_TRANSIT' },
       });
+      await runSafeTelemetry(this.logger, `CorporateRoute.startedAt(${routeId})`, () =>
+        (this.db.corporateRoute as any).update({
+          where: { id: routeId },
+          data: { startedAt: arrivalTime },
+        }),
+      );
     }
 
     // 3. Initiate configured stop dwell timer in Redis (defaults to 300s / 5 min)
@@ -739,6 +746,43 @@ export class CorporateTripExecutionService {
     await this.invalidateRoutePlan(routeId);
 
     const completedAt = new Date();
+    await runSafeTelemetry(this.logger, `CorporateRoute.completedTelemetry(${routeId})`, async () => {
+      const startAnchor: Date =
+        (route as any).startedAt ||
+        route.stops.find((s) => s.actualArrivalTime)?.actualArrivalTime ||
+        route.targetPickup1Time ||
+        completedAt;
+      const actualDurationSeconds = Math.max(
+        0,
+        Math.round((completedAt.getTime() - new Date(startAnchor).getTime()) / 1000),
+      );
+      let actualDistanceMeters: number | undefined = route.estDistanceMeters;
+      const telemetryPoints = await (this.db as any).corporateVehiclePosition?.findMany({
+        where: { routeId },
+        orderBy: { recordedAt: 'asc' },
+        select: { latitude: true, longitude: true },
+      });
+      if (Array.isArray(telemetryPoints) && telemetryPoints.length >= 2) {
+        let sumM = 0;
+        for (let i = 1; i < telemetryPoints.length; i++) {
+          sumM += this.haversineDistanceMeters(
+            Number(telemetryPoints[i - 1].latitude),
+            Number(telemetryPoints[i - 1].longitude),
+            Number(telemetryPoints[i].latitude),
+            Number(telemetryPoints[i].longitude),
+          );
+        }
+        if (sumM > 0) actualDistanceMeters = Math.round(sumM);
+      }
+      await (this.db.corporateRoute as any).update({
+        where: { id: routeId },
+        data: {
+          completedAt,
+          actualDurationSeconds,
+          ...(actualDistanceMeters !== undefined ? { actualDistanceMeters } : {}),
+        },
+      });
+    });
     if (route.driverId && (this.db as any).fleetIncentive?.findMany) {
       this.updateFleetIncentiveProgressForRoute(route.driverId, (route as any).createdAt || completedAt, completedAt).catch(() => null);
     }

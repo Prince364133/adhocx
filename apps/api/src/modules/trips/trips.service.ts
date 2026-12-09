@@ -33,6 +33,7 @@ import { DispatchService } from '../dispatch/dispatch.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { LocationsService } from '../locations/locations.service';
+import { recordDriverAvailabilityChange, runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
 import { DistancePricingService } from '../pricing/distance-pricing.service';
 import { ReferralsService } from '../drivers/referrals/referrals.service';
 import { findPendingReviewTrip } from '../reviews/pending-review';
@@ -803,6 +804,13 @@ export class TripsService {
       metadata: { driverId: trip.driverId },
     });
 
+    await runSafeTelemetry(this.logger, `Trip.arrivedAt(${id})`, () =>
+      (this.db.trip as any).update({
+        where: { id },
+        data: { arrivedAt: now },
+      }),
+    );
+
     return this.mapToDto(updated);
   }
 
@@ -890,6 +898,29 @@ export class TripsService {
       entityType: 'TRIP',
       entityId: id,
       metadata: { startedAt: now.toISOString() },
+    });
+
+    const arrivedAnchor: Date | null =
+      (trip as any).arrivedAt || trip.pickupProximityNotifiedAt || null;
+    const waitTimeSeconds = arrivedAnchor
+      ? Math.max(0, Math.round((now.getTime() - new Date(arrivedAnchor).getTime()) / 1000))
+      : undefined;
+
+    await runSafeTelemetry(this.logger, `Trip.startTelemetry(${id})`, () =>
+      (this.db.trip as any).update({
+        where: { id },
+        data: {
+          otpVerifiedAt: now,
+          ...(waitTimeSeconds !== undefined ? { waitTimeSeconds } : {}),
+        },
+      }),
+    );
+    await recordDriverAvailabilityChange(this.db, this.logger, {
+      driverId: trip.driverId,
+      previousStatus: trip.driver?.availabilityStatus,
+      newStatus: DriverAvailability.BUSY,
+      source: 'TRIP_STARTED',
+      at: now,
     });
 
     return this.mapToDto(updated);
@@ -995,6 +1026,38 @@ export class TripsService {
           speed: dto.speed,
         },
       },
+    });
+
+    const speedKphVal = hasSpeed ? Math.round(Number(dto.speed) * 3.6 * 10) / 10 : undefined;
+    const headingVal = hasHeading ? Number(dto.heading) : undefined;
+    const accuracyVal = typeof dto.accuracyM === 'number' ? dto.accuracyM : undefined;
+
+    await runSafeTelemetry(this.logger, `TripPosition(${id})`, async () => {
+      const client = this.db as any;
+      if (client.tripPosition) {
+        await client.tripPosition.create({
+          data: {
+            tripId: id,
+            driverId: trip.driverId,
+            latitude,
+            longitude,
+            ...(speedKphVal !== undefined ? { speedKph: speedKphVal } : {}),
+            ...(headingVal !== undefined ? { heading: headingVal } : {}),
+            ...(accuracyVal !== undefined ? { accuracyM: accuracyVal } : {}),
+            recordedAt: now,
+          },
+        });
+      }
+      if (speedKphVal !== undefined || headingVal !== undefined || accuracyVal !== undefined) {
+        await client.driver.update({
+          where: { id: trip.driverId },
+          data: {
+            ...(speedKphVal !== undefined ? { speedKph: speedKphVal } : {}),
+            ...(headingVal !== undefined ? { heading: headingVal } : {}),
+            ...(accuracyVal !== undefined ? { gpsAccuracyM: accuracyVal } : {}),
+          },
+        });
+      }
     });
   }
 
@@ -1238,6 +1301,49 @@ export class TripsService {
             : {}),
         },
       },
+    });
+
+    await runSafeTelemetry(this.logger, `Trip.completeTelemetry(${id})`, async () => {
+      const startedAnchor = updated.startedAt || trip.createdAt;
+      const actualDurationSeconds = Math.max(
+        0,
+        Math.round((now.getTime() - new Date(startedAnchor).getTime()) / 1000),
+      );
+      let actualDistanceM: number | undefined = trip.selectedRouteDistanceM ?? undefined;
+      const client = this.db as any;
+      if (client.tripPosition) {
+        const pts = await client.tripPosition.findMany({
+          where: { tripId: id },
+          orderBy: { recordedAt: 'asc' },
+          select: { latitude: true, longitude: true },
+        });
+        if (pts.length >= 2) {
+          let sumM = 0;
+          for (let i = 1; i < pts.length; i++) {
+            sumM += haversineMeters(
+              Number(pts[i - 1].latitude),
+              Number(pts[i - 1].longitude),
+              Number(pts[i].latitude),
+              Number(pts[i].longitude),
+            );
+          }
+          if (sumM > 0) actualDistanceM = Math.round(sumM);
+        }
+      }
+      await client.trip.update({
+        where: { id },
+        data: {
+          actualDurationSeconds,
+          ...(actualDistanceM !== undefined ? { actualDistanceM } : {}),
+        },
+      });
+    });
+    await recordDriverAvailabilityChange(this.db, this.logger, {
+      driverId: trip.driverId,
+      previousStatus: trip.driver?.availabilityStatus || DriverAvailability.BUSY,
+      newStatus: DriverAvailability.AVAILABLE,
+      source: 'TRIP_COMPLETED',
+      at: now,
     });
 
     // Real-time notifications
@@ -1617,6 +1723,36 @@ export class TripsService {
           pickupDistanceAtCancelM,
         },
       },
+    });
+
+    await runSafeTelemetry(this.logger, `Trip.cancelTelemetry(${id})`, async () => {
+      const client = this.db as any;
+      await client.trip.update({
+        where: { id },
+        data: {
+          cancellationReason: dto?.reason || vendorAction || role,
+        },
+      });
+      if (refundInr > 0 && client.refund) {
+        await client.refund.create({
+          data: {
+            requirementId: trip.requirementId,
+            vendorId: trip.vendorId,
+            amount: refundInr,
+            reason: dto?.reason || `Trip ${id.slice(-6)} cancellation refund`,
+            status: 'PROCESSED',
+            processedById: userId,
+            processedAt: now,
+          },
+        });
+      }
+    });
+    await recordDriverAvailabilityChange(this.db, this.logger, {
+      driverId: trip.driverId,
+      previousStatus: trip.driver?.availabilityStatus,
+      newStatus: DriverAvailability.AVAILABLE,
+      source: 'TRIP_CANCELLED',
+      at: now,
     });
 
     // If pre-start redispatch, trigger supply recovery
@@ -2101,6 +2237,13 @@ export class TripsService {
       return updatedTrip;
     }, { timeout: 30000, maxWait: 10000 });
 
+    await runSafeTelemetry(this.logger, 'trip.noShowMarkedAt', () =>
+      (this.db as any).trip.update({
+        where: { id },
+        data: { noShowMarkedAt: now },
+      }),
+    );
+
     await this.db.tripEvent.create({
       data: {
         tripId: id,
@@ -2169,9 +2312,26 @@ export class TripsService {
       },
     });
 
+    let createdSosAlertId: string | null = null;
+    await runSafeTelemetry(this.logger, 'tripSosAlert.create', async () => {
+      const created = await (this.db as any).tripSosAlert?.create({
+        data: {
+          tripId: id,
+          triggeredByUserId: userId,
+          triggeredByRole: role,
+          latitude: lat,
+          longitude: lng,
+          status: 'NEW',
+          notes: dto?.note || 'In-app emergency SOS triggered',
+        },
+      });
+      createdSosAlertId = created?.id ?? null;
+    });
+
     // High-priority safety broadcast to admin and both participants
     this.notifications.emitEvent('admin:safety', 'EMERGENCY_SOS_ALERT', {
       tripId: id,
+      sosAlertId: createdSosAlertId,
       triggeredByRole: role,
       triggeredByUserId: userId,
       latitude: lat,
@@ -2198,12 +2358,13 @@ export class TripsService {
       action: 'EMERGENCY_SOS_TRIGGERED',
       entityType: 'TRIP',
       entityId: id,
-      metadata: { latitude: lat, longitude: lng, role },
+      metadata: { latitude: lat, longitude: lng, role, sosAlertId: createdSosAlertId },
     });
 
     return {
       success: true,
       eventId: event.id,
+      ...(createdSosAlertId ? { sosAlertId: createdSosAlertId } : {}),
       message: 'Emergency SOS alert dispatched to 24/7 safety command desk and authorities.',
     };
   }

@@ -6,8 +6,10 @@ import {
   Clock,
   Headphones,
   Paperclip,
+  RotateCcw,
   Search,
   Send,
+  UserCheck,
 } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import type {
@@ -20,7 +22,6 @@ import {
   DataTable,
   Drawer,
   FeedbackBanner,
-  FilterBar,
   KpiStrip,
   StatusBadge,
   Textarea,
@@ -96,6 +97,22 @@ export const FleetSupportDesk: React.FC = () => {
         t.fleet?.code?.toLowerCase().includes(q),
     );
   }, [tickets, searchQuery]);
+
+  const handleAssignTicket = async (ticketId: string) => {
+    try {
+      const res = await adminApi.assignSupportTicket(ticketId, { desk: "fleet" });
+      setAlert({
+        type: "success",
+        message: `Fleet ticket assigned to ${res.assignedToName}.`,
+      });
+      await loadTickets();
+    } catch (err: unknown) {
+      setAlert({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to assign Fleet support ticket.",
+      });
+    }
+  };
 
   const openTicket = async (t: AdminFleetSupportTicket) => {
     setSelected(t);
@@ -218,26 +235,40 @@ export const FleetSupportDesk: React.FC = () => {
         ]}
       />
 
-      <FilterBar
-        tabs={FLEET_SUPPORT_TABS}
-        activeTab={activeTab}
-        onTabChange={(t) => {
-          setActiveTab(t);
-          setPage(1);
-        }}
-        search={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Search ticket #, fleet name, code, subject..."
-      />
+      {/* Aligned Single-Row Filter Bar (Doc 2 §3: Search Ticket | All Categories | Filter by Status) */}
+      <div className="bg-card border rounded-xl p-3 flex flex-wrap items-center gap-2.5">
+        <div className="relative" style={{ flex: "1 1 220px", minWidth: "200px" }}>
+          <Search
+            size={14}
+            style={{
+              position: "absolute",
+              left: "0.7rem",
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: "var(--text-muted)",
+              pointerEvents: "none",
+            }}
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search ticket #, fleet name, code, subject..."
+            aria-label="Search Fleet Support Tickets"
+            className="form-input text-xs"
+            style={{ paddingLeft: "2rem", height: "34px" }}
+          />
+        </div>
 
-      <div className="flex flex-wrap items-center gap-3 mb-3">
         <select
           value={categoryFilter}
+          aria-label="Filter Fleet Tickets by Category"
           onChange={(e) => {
             setCategoryFilter(e.target.value);
             setPage(1);
           }}
-          className="form-input text-xs"
+          className="form-select text-xs"
+          style={{ width: "auto", minWidth: "165px", height: "34px" }}
         >
           <option value="ALL">All Categories</option>
           <option value="PAYOUT">Payout</option>
@@ -247,6 +278,24 @@ export const FleetSupportDesk: React.FC = () => {
           <option value="INCENTIVE">Incentive</option>
           <option value="GENERAL">General</option>
         </select>
+
+        <select
+          value={activeTab}
+          aria-label="Filter Fleet Tickets by Status"
+          onChange={(e) => {
+            setActiveTab(e.target.value);
+            setPage(1);
+          }}
+          className="form-select text-xs"
+          style={{ width: "auto", minWidth: "155px", height: "34px" }}
+        >
+          {FLEET_SUPPORT_TABS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+
         <input
           type="text"
           value={fleetIdFilter}
@@ -254,10 +303,29 @@ export const FleetSupportDesk: React.FC = () => {
             setFleetIdFilter(e.target.value);
             setPage(1);
           }}
-          placeholder="Filter by Fleet UUID..."
+          placeholder="Fleet UUID (optional)..."
+          aria-label="Filter by Fleet ID"
           className="form-input text-xs"
-          style={{ width: "220px" }}
+          style={{ width: "175px", height: "34px" }}
         />
+
+        {(searchQuery || categoryFilter !== "ALL" || activeTab !== "ALL" || fleetIdFilter) && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearchQuery("");
+              setCategoryFilter("ALL");
+              setActiveTab("ALL");
+              setFleetIdFilter("");
+              setPage(1);
+            }}
+            leftIcon={<RotateCcw size={13} />}
+          >
+            Reset
+          </Button>
+        )}
       </div>
 
       <DataTable
@@ -315,6 +383,22 @@ export const FleetSupportDesk: React.FC = () => {
             ),
           },
           {
+            key: "assignedToName",
+            label: "ASSIGNED HANDLER",
+            render: (t: AdminFleetSupportTicket) => (
+              <div className="text-xs">
+                <div className="font-semibold text-primary">
+                  {t.assignedToName || "Unassigned"}
+                </div>
+                {t.lastUpdatedByName && (
+                  <div className="text-muted mt-0.5">
+                    By {t.lastUpdatedByName}
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
             key: "status",
             label: "STATUS",
             render: (t: AdminFleetSupportTicket) => <StatusBadge status={t.status} />,
@@ -324,16 +408,32 @@ export const FleetSupportDesk: React.FC = () => {
             label: "ACTION",
             align: "right",
             render: (t: AdminFleetSupportTicket) => (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void openTicket(t);
-                }}
-              >
-                Open Thread
-              </Button>
+              <div className="flex items-center justify-end gap-2">
+                {!t.assignedToName && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleAssignTicket(t.id);
+                    }}
+                    title="Claim and assign Fleet ticket to you"
+                    leftIcon={<UserCheck size={13} />}
+                  >
+                    Claim
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void openTicket(t);
+                  }}
+                >
+                  Open Thread
+                </Button>
+              </div>
             ),
           },
         ]}

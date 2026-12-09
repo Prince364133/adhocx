@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, CreditCard, Landmark, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, Landmark, Route, XCircle } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import type {
   AdminFleetPayoutItem,
   AdminFleetPayoutMetrics,
   FleetPayoutStatusType,
+  PayoutTripBreakdownItem,
 } from "../../lib/api/types";
 import {
   Button,
@@ -25,7 +26,9 @@ const PAYOUT_STATUS_TABS = [
   { id: "REQUESTED", label: "Requested" },
   { id: "UNDER_REVIEW", label: "Under Review" },
   { id: "APPROVED", label: "Approved" },
+  { id: "PROCESSING", label: "Processing" },
   { id: "SETTLED", label: "Settled" },
+  { id: "FAILED", label: "Failed" },
   { id: "REJECTED", label: "Rejected" },
 ];
 
@@ -35,6 +38,8 @@ export const FleetPayoutsDesk: React.FC = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [searchQuery, setSearchQuery] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [payouts, setPayouts] = useState<AdminFleetPayoutItem[]>([]);
   const [metrics, setMetrics] = useState<AdminFleetPayoutMetrics>({
     pendingCount: 0,
@@ -48,6 +53,9 @@ export const FleetPayoutsDesk: React.FC = () => {
   const [drawerError, setDrawerError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<AdminFleetPayoutItem | null>(null);
+  const [fleetTrips, setFleetTrips] = useState<PayoutTripBreakdownItem[]>([]);
+  const [tripsLoading, setTripsLoading] = useState(false);
+  const [tripsError, setTripsError] = useState<string | null>(null);
   const [targetStatus, setTargetStatus] = useState<FleetPayoutStatusType | null>(null);
   const [notes, setNotes] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
@@ -82,17 +90,60 @@ export const FleetPayoutsDesk: React.FC = () => {
     void loadPayouts();
   }, [loadPayouts]);
 
+  useEffect(() => {
+    if (!selected) {
+      setFleetTrips([]);
+      setTripsError(null);
+      return;
+    }
+    let active = true;
+    setTripsLoading(true);
+    setTripsError(null);
+    adminApi
+      .getFleetPayoutTrips(selected.id)
+      .then((res) => {
+        if (!active) return;
+        setFleetTrips(res.trips || []);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setTripsError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load fleet trip breakdown",
+        );
+        setFleetTrips([]);
+      })
+      .finally(() => {
+        if (active) setTripsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selected]);
+
   const filteredPayouts = useMemo(() => {
-    if (!searchQuery.trim()) return payouts;
     const q = searchQuery.toLowerCase().trim();
-    return payouts.filter(
-      (p) =>
+    const fromTs = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : null;
+    const toTs = toDate ? new Date(`${toDate}T23:59:59.999`).getTime() : null;
+
+    return payouts.filter((p) => {
+      const createdTs = new Date(p.createdAt).getTime();
+      if (fromTs !== null && !Number.isNaN(createdTs) && createdTs < fromTs) {
+        return false;
+      }
+      if (toTs !== null && !Number.isNaN(createdTs) && createdTs > toTs) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         p.referenceCode.toLowerCase().includes(q) ||
         p.fleet?.name?.toLowerCase().includes(q) ||
         p.fleet?.code?.toLowerCase().includes(q) ||
-        p.fleet?.ownerName?.toLowerCase().includes(q),
-    );
-  }, [payouts, searchQuery]);
+        p.fleet?.ownerName?.toLowerCase().includes(q)
+      );
+    });
+  }, [payouts, searchQuery, fromDate, toDate]);
 
   const openInspection = (item: AdminFleetPayoutItem) => {
     setSelected(item);
@@ -221,10 +272,57 @@ export const FleetPayoutsDesk: React.FC = () => {
       <FilterBar
         tabs={PAYOUT_STATUS_TABS}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={(tab) => {
+          setActiveTab(tab);
+          setPage(1);
+        }}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search reference code, fleet name, or fleet code..."
+        rightSlot={
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-xs text-muted flex items-center gap-1.5">
+              <span>From</span>
+              <input
+                type="date"
+                className="form-input"
+                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                aria-label="Filter fleet payouts from date"
+              />
+            </label>
+            <label className="text-xs text-muted flex items-center gap-1.5">
+              <span>To</span>
+              <input
+                type="date"
+                className="form-input"
+                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                aria-label="Filter fleet payouts to date"
+              />
+            </label>
+            {(activeTab !== "ALL" ||
+              searchQuery.trim() !== "" ||
+              fromDate !== "" ||
+              toDate !== "") && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setActiveTab("ALL");
+                  setSearchQuery("");
+                  setFromDate("");
+                  setToDate("");
+                  setPage(1);
+                }}
+              >
+                Reset
+              </Button>
+            )}
+          </div>
+        }
       />
 
       <DataTable
@@ -546,6 +644,74 @@ export const FleetPayoutsDesk: React.FC = () => {
               ) : (
                 <div className="text-muted text-xs">
                   This fleet has not submitted a payout bank account yet.
+                </div>
+              )}
+            </div>
+
+            {/* Itemized Trip-Wise Earnings Breakdown (Doc 2 §4) */}
+            <div className="p-4 rounded-md bg-card border border-subtle flex flex-col gap-3">
+              <div className="flex items-center justify-between border-b border-subtle pb-2">
+                <div className="flex items-center gap-2 font-bold text-primary text-sm">
+                  <Route size={15} className="text-brand" />
+                  <span>Itemized Trip-Wise Earnings</span>
+                </div>
+                <span className="text-xs text-muted">
+                  {tripsLoading
+                    ? "Loading..."
+                    : `${fleetTrips.length} trip${fleetTrips.length === 1 ? "" : "s"}`}
+                </span>
+              </div>
+              {tripsLoading ? (
+                <div className="text-xs text-muted py-2">
+                  Loading trip-wise fleet earnings...
+                </div>
+              ) : tripsError ? (
+                <div className="text-xs text-danger py-2">{tripsError}</div>
+              ) : fleetTrips.length === 0 ? (
+                <div className="text-xs text-muted py-2">
+                  No itemized fleet trips found for this payout period.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {fleetTrips.map((trip) => (
+                    <div
+                      key={trip.id}
+                      className="p-3 rounded-sm bg-card-elevated border border-subtle flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-brand">
+                            {trip.tripLabel}
+                          </span>
+                          <span className="text-xs text-mono text-muted">
+                            #{trip.orderId.slice(0, 8)}
+                          </span>
+                          {trip.driverName && (
+                            <span className="text-xs text-secondary">
+                              · {trip.driverName}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={trip.paymentStatus} />
+                          <span className="text-sm font-bold text-success">
+                            ₹{Number(trip.totalEarning).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-xs text-secondary">
+                        {trip.pickupAddress} → {trip.dropAddress}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between text-xs text-muted">
+                        <span>
+                          Base: ₹{Number(trip.baseFare).toLocaleString("en-IN")} · Toll: ₹{Number(trip.toll).toLocaleString("en-IN")} · Parking: ₹{Number(trip.parking).toLocaleString("en-IN")}
+                        </span>
+                        <span>
+                          {new Date(trip.completedAt).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

@@ -25,23 +25,40 @@ export class AuditService {
     entityType: string;
     entityId: string;
     metadata?: Record<string, unknown>;
+    tenantId?: string;
+    correlationId?: string;
+    beforeState?: Record<string, unknown>;
+    afterState?: Record<string, unknown>;
     ipAddress?: string;
     userAgent?: string;
   }): Promise<void> {
+    const baseData = {
+      actorId: data.userId,
+      actorRole: data.actorRole,
+      action: data.action,
+      entityName: data.entityType,
+      entityId: data.entityId,
+      payload: data.metadata ? (data.metadata as any) : undefined,
+      ipAddress: data.ipAddress,
+      userAgent: data.userAgent,
+    };
     try {
-      await this.db.auditLog.create({
+      await (this.db.auditLog as any).create({
         data: {
-          actorId: data.userId,
-          actorRole: data.actorRole,
-          action: data.action,
-          entityName: data.entityType,
-          entityId: data.entityId,
-          payload: data.metadata ? (data.metadata as any) : undefined,
-          ipAddress: data.ipAddress,
-          userAgent: data.userAgent,
+          ...baseData,
+          ...(data.tenantId ? { tenantId: data.tenantId } : {}),
+          ...(data.correlationId ? { correlationId: data.correlationId } : {}),
+          ...(data.beforeState ? { beforeState: data.beforeState as any } : {}),
+          ...(data.afterState ? { afterState: data.afterState as any } : {}),
         },
       });
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.code === 'P2022') {
+        try {
+          await this.db.auditLog.create({ data: baseData });
+          return;
+        } catch (_) {}
+      }
       // Audit logging should never break the main flow
       this.logger.error(`Failed to write audit log: ${error}`, {
         action: data.action,

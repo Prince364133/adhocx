@@ -11,7 +11,7 @@ export class AppUpdateController {
   @Get('version')
   @ApiOperation({ summary: 'Get latest release version metadata and check for updates' })
   @ApiResponse({ status: 200, type: AppVersionResponseDto, description: 'Latest app version metadata' })
-  getVersion(@Query() query: AppVersionQueryDto): AppVersionResponseDto {
+  getVersion(@Query() query: AppVersionQueryDto): Promise<AppVersionResponseDto> {
     return this.appUpdateService.getVersionInfo(query);
   }
 }

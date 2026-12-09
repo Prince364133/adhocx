@@ -59,6 +59,13 @@ export class FleetAdminOperationsController {
     return this.ops.listPayouts(query);
   }
 
+  @Get('payouts/:payoutId/trips')
+  @ApiOperation({ summary: 'Get itemized trip-wise earnings breakdown for a fleet payout request' })
+  @SwaggerResponse({ status: 200, description: 'Trip-wise earnings breakdown retrieved' })
+  async getPayoutTrips(@Param('payoutId') payoutId: string) {
+    return this.ops.getPayoutTrips(payoutId);
+  }
+
   @Patch('payouts/:payoutId')
   @ApiOperation({ summary: 'Approve, review, settle, or reject a fleet payout request' })
   @SwaggerResponse({ status: 200, description: 'Fleet payout request updated' })
@@ -116,6 +123,13 @@ export class FleetAdminOperationsController {
   @SwaggerResponse({ status: 200, description: 'List of fleet portal users' })
   async listFleetUsers(@Param('fleetId') fleetId: string) {
     return this.ops.listFleetUsers(fleetId);
+  }
+
+  @Get(':fleetId/intelligence')
+  @ApiOperation({ summary: 'Get fleet shift adherence, incentive ROI, driver zero-trip funnel & portal recency' })
+  @SwaggerResponse({ status: 200, description: 'Fleet intelligence retrieved' })
+  async getFleetIntelligence(@Param('fleetId') fleetId: string) {
+    return this.ops.getFleetIntelligence(fleetId);
   }
 
   @Post(':fleetId/users')

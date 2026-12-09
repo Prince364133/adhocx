@@ -100,6 +100,16 @@ export class CorporateSafetyController {
     return this.safetyService.listSosSmsDeliveries(alertId);
   }
 
+  @Post('alerts/:id/sms-deliveries/retry')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.ADMIN, UserRole.OPS)
+  @CorporateResource('sos', 'id')
+  @ApiOperation({ summary: 'Retry FAILED or PENDING emergency-contact SMS deliveries for an SOS alert' })
+  @ApiResponse({ status: 200, description: 'SMS retry summary & updated rows' })
+  public async retryFailedSosSms(@Param('id') alertId: string, @Req() req: any) {
+    return this.safetyService.retryFailedSosSms(alertId, req.user.id);
+  }
+
   @Post('alerts/:id/acknowledge')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.ADMIN, UserRole.OPS)

@@ -293,7 +293,7 @@ function BookingTrendsChart({
                   cx={cx}
                   cy={cy}
                   r={isHovered ? 5.5 : hasValue ? 4.5 : 3}
-                  fill={hasValue || isHovered ? "var(--text-brand)" : "var(--surface)"}
+                  fill={hasValue || isHovered ? "var(--text-brand)" : "var(--bg-surface)"}
                   stroke="var(--text-brand)"
                   strokeWidth={isHovered ? 2.5 : 1.8}
                 />
@@ -362,7 +362,7 @@ function BookingTrendsChart({
                 <Calendar size={12} className="text-muted" />
                 {activePoint.label}
               </span>
-              <span className="chart-tooltip-badge bg-indigo-50 text-indigo-700">
+              <span className="chart-tooltip-badge analytics-badge--brand">
                 {activePoint.count === 1 ? "1 booking" : `${activePoint.count} bookings`}
               </span>
             </div>
@@ -379,7 +379,7 @@ function BookingTrendsChart({
                   <span className="chart-tooltip-dot" style={{ background: "var(--color-success)" }} />
                   Completed
                 </span>
-                <span className="chart-tooltip-value text-emerald-600 font-bold">
+                <span className="chart-tooltip-value text-success font-bold">
                   {activePoint.completedCount}
                 </span>
               </div>
@@ -392,7 +392,7 @@ function BookingTrendsChart({
                     />
                     Cancelled
                   </span>
-                  <span className="chart-tooltip-value text-rose-500 font-bold">
+                  <span className="chart-tooltip-value text-danger font-bold">
                     {activePoint.cancelledCount}
                   </span>
                 </div>
@@ -675,8 +675,8 @@ function RevenueVsPayoutsChart({
               <span
                 className={`chart-tooltip-badge ${
                   active.margin > 0
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "bg-slate-100 text-slate-700"
+                    ? "analytics-badge--success"
+                    : "analytics-badge"
                 }`}
               >
                 {active.marginPercentage}% margin
@@ -688,7 +688,7 @@ function RevenueVsPayoutsChart({
                   <span className="chart-tooltip-dot" style={{ background: "var(--color-info)" }} />
                   Customer Revenue
                 </span>
-                <span className="chart-tooltip-value text-sky-600 font-bold">
+                <span className="chart-tooltip-value text-info font-bold">
                   {formatINR(active.revenue)}
                 </span>
               </div>
@@ -697,7 +697,7 @@ function RevenueVsPayoutsChart({
                   <span className="chart-tooltip-dot" style={{ background: "var(--brand-secondary)" }} />
                   Driver Payouts
                 </span>
-                <span className="chart-tooltip-value text-orange-600 font-bold">
+                <span className="chart-tooltip-value text-brand-secondary font-bold">
                   {formatINR(active.driverPayouts)}
                 </span>
               </div>
@@ -707,7 +707,7 @@ function RevenueVsPayoutsChart({
                   <span className="chart-tooltip-dot" style={{ background: "var(--color-success)" }} />
                   Net Platform Profit
                 </span>
-                <span className="chart-tooltip-value text-emerald-600 font-bold">
+                <span className="chart-tooltip-value text-success font-bold">
                   {formatINR(active.margin)}
                 </span>
               </div>
@@ -825,10 +825,10 @@ function PlatformMarginTrendChart({
             ))}
           </div>
 
-          <span className="analytics-badge bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="analytics-badge analytics-badge--success">
             Total Profit: {formatINR(totalMargin)}
           </span>
-          <span className="analytics-badge bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <span className="analytics-badge analytics-badge--brand">
             {marginPercent}% Margin
           </span>
         </div>
@@ -941,7 +941,7 @@ function PlatformMarginTrendChart({
                   cx={cx}
                   cy={cy}
                   r={isHovered ? 5.5 : d.margin !== 0 ? 4.5 : 3}
-                  fill={isHovered || d.margin !== 0 ? "var(--color-success)" : "var(--surface)"}
+                  fill={isHovered || d.margin !== 0 ? "var(--color-success)" : "var(--bg-surface)"}
                   stroke="var(--color-success)"
                   strokeWidth={isHovered ? 2.5 : 1.8}
                 />
@@ -1013,10 +1013,10 @@ function PlatformMarginTrendChart({
               <span
                 className={`chart-tooltip-badge ${
                   active.margin > 0
-                    ? "bg-emerald-50 text-emerald-700"
+                    ? "analytics-badge--success"
                     : active.margin === 0
-                    ? "bg-slate-100 text-slate-700"
-                    : "bg-rose-50 text-rose-700"
+                    ? "analytics-badge"
+                    : "analytics-badge--danger"
                 }`}
               >
                 {active.margin > 0 ? "Profitable" : active.margin === 0 ? "Neutral" : "Loss"}
@@ -1028,7 +1028,7 @@ function PlatformMarginTrendChart({
                   <span className="chart-tooltip-dot" style={{ background: "var(--color-success)" }} />
                   Net Platform Profit
                 </span>
-                <span className="chart-tooltip-value text-emerald-600 font-bold">
+                <span className="chart-tooltip-value text-success font-bold">
                   {formatINR(active.margin)}
                 </span>
               </div>
@@ -1070,18 +1070,18 @@ const STATUS_CONFIGS = [
     key: "COMPLETED",
     label: "Completed",
     color: "#10B981",
-    badgeBg: "rgba(16, 185, 129, 0.12)",
-    badgeText: "#059669",
-    badgeBorder: "rgba(16, 185, 129, 0.25)",
+    badgeBg: "var(--color-success-bg)",
+    badgeText: "var(--color-success)",
+    badgeBorder: "var(--color-success-border)",
     matches: (s: string) => s.toUpperCase().replace(/[\s_-]+/g, "") === "COMPLETED",
   },
   {
     key: "IN_PROGRESS",
     label: "In-Progress",
     color: "#F59E0B",
-    badgeBg: "rgba(245, 158, 11, 0.12)",
-    badgeText: "#D97706",
-    badgeBorder: "rgba(245, 158, 11, 0.25)",
+    badgeBg: "var(--color-warning-bg)",
+    badgeText: "var(--color-warning)",
+    badgeBorder: "var(--color-warning-border)",
     matches: (s: string) => {
       const norm = s.toUpperCase().replace(/[\s_-]+/g, "");
       return norm === "INPROGRESS" || norm === "ASSIGNED" || norm === "ARRIVED";
@@ -1091,9 +1091,9 @@ const STATUS_CONFIGS = [
     key: "CANCELLED",
     label: "Cancelled",
     color: "#EF4444",
-    badgeBg: "rgba(239, 68, 68, 0.12)",
-    badgeText: "#DC2626",
-    badgeBorder: "rgba(239, 68, 68, 0.25)",
+    badgeBg: "var(--color-danger-bg)",
+    badgeText: "var(--color-danger)",
+    badgeBorder: "var(--color-danger-border)",
     matches: (s: string) => {
       const norm = s.toUpperCase().replace(/[\s_-]+/g, "");
       return norm === "CANCELLED" || norm === "CANCELED" || norm === "NOSHOW";
@@ -1137,18 +1137,17 @@ function BookingStatusDonutChart({
   const hoveredItem = hoveredStatus ? statusItems.find((s) => s.key === hoveredStatus) : null;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-[170px_1fr] items-center gap-5 sm:gap-6 py-1">
+    <div className="analytics-donut-layout">
       {/* Left: Modern Slim Donut Chart */}
       <div className="relative flex justify-center items-center flex-shrink-0">
-        <svg width="160" height="160" viewBox="0 0 160 160" className="transform -rotate-90">
+        <svg width="160" height="160" viewBox="0 0 160 160" style={{ transform: "rotate(-90deg)" }}>
           {/* Subtle Background Track */}
           <circle
             cx={center}
             cy={center}
             r={radius}
             fill="transparent"
-            stroke="#F1F5F9"
-            className="dark:stroke-slate-800"
+            stroke="var(--bg-surface-elevated)"
             strokeWidth={strokeWidth}
           />
 
@@ -1170,7 +1169,7 @@ function BookingStatusDonutChart({
                 strokeWidth={isHovered ? strokeWidth + 3 : strokeWidth}
                 strokeDasharray={strokeDasharray}
                 strokeDashoffset={strokeDashoffset}
-                className="transition-all duration-200 cursor-pointer"
+                className="transition-all cursor-pointer"
                 onMouseEnter={() => setHoveredStatus(slice.key)}
                 onMouseLeave={() => setHoveredStatus(null)}
               />
@@ -1179,53 +1178,58 @@ function BookingStatusDonutChart({
         </svg>
 
         {/* Center Label: Bold Total Count + Muted 'Total Bookings' Subtitle */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none select-none">
-          <span className="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight leading-none">
+        <div
+          className="flex flex-col items-center justify-center text-center"
+          style={{ position: "absolute", inset: 0, pointerEvents: "none", userSelect: "none" }}
+        >
+          <span className="analytics-donut-center-value">
             {hoveredItem ? hoveredItem.count : total}
           </span>
-          <span className="text-[11px] font-medium text-slate-400 dark:text-slate-400 mt-1">
+          <span className="analytics-donut-center-label">
             {hoveredItem ? hoveredItem.label : "Total Bookings"}
           </span>
         </div>
       </div>
 
       {/* Right: Detailed Status Breakdown List (Completed, In-Progress, Cancelled) */}
-      <div className="flex flex-col gap-2.5 w-full min-w-0">
+      <div className="analytics-status-list">
         {statusItems.map((item) => {
           const isHovered = hoveredStatus === item.key;
           return (
             <div
               key={item.key}
-              className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border transition-all duration-150 cursor-pointer ${
-                isHovered
-                  ? "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600 shadow-sm"
-                  : "bg-slate-50/70 hover:bg-slate-100/70 dark:bg-slate-900/40 dark:hover:bg-slate-900/70 border-slate-100/80 dark:border-slate-800/60"
-              }`}
+              className={`analytics-status-row ${isHovered ? "is-hovered" : ""}`}
               onMouseEnter={() => setHoveredStatus(item.key)}
               onMouseLeave={() => setHoveredStatus(null)}
             >
               {/* Row Left: Colored Dot + Status Label */}
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className="w-2.5 h-2.5 rounded-full flex-shrink-0 transition-transform duration-150"
                   style={{
+                    width: "10px",
+                    height: "10px",
+                    borderRadius: "9999px",
+                    flexShrink: 0,
                     backgroundColor: item.color,
                     transform: isHovered ? "scale(1.25)" : "scale(1)",
+                    transition: "transform 0.15s ease",
                   }}
                 />
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
+                <span className="text-xs font-semibold text-primary truncate">
                   {item.label}
                 </span>
               </div>
 
               {/* Row Right: Bold Count + Subtle Pill/Badge showing Percentage */}
-              <div className="flex items-center gap-2.5 flex-shrink-0">
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 tabular-nums">
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <span className="text-xs font-bold text-primary tabular-nums">
                   {item.count}
                 </span>
                 <span
-                  className="text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums transition-colors"
+                  className="text-xs font-semibold tabular-nums"
                   style={{
+                    padding: "0.12rem 0.5rem",
+                    borderRadius: "9999px",
                     backgroundColor: item.badgeBg,
                     color: item.badgeText,
                     border: `1px solid ${item.badgeBorder}`,
@@ -1288,12 +1292,16 @@ function ActiveRequirementsStatusChart({
   return (
     <div className="flex flex-col gap-3 py-1">
       {/* Active in-flight demand status banner */}
-      <div className="flex items-center justify-between p-3 rounded-lg border bg-surface-subtle">
-        <div className="flex items-center gap-2.5">
+      <div className="analytics-req-banner">
+        <div className="flex items-center gap-2">
           <div
-            className={`w-2.5 h-2.5 rounded-full ${
-              totalActive > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"
-            }`}
+            style={{
+              width: "10px",
+              height: "10px",
+              borderRadius: "9999px",
+              flexShrink: 0,
+              backgroundColor: totalActive > 0 ? "var(--color-warning)" : "var(--color-success)",
+            }}
           />
           <div>
             <div className="text-xs font-semibold text-primary">
@@ -1301,7 +1309,7 @@ function ActiveRequirementsStatusChart({
                 ? `${totalActive} Active In-Flight Demand`
                 : "All Requirements Fulfilled"}
             </div>
-            <div className="text-[11px] text-muted">
+            <div className="text-xs text-muted">
               {totalActive > 0
                 ? "Demand currently in dispatching, assigned or active state"
                 : "Zero open demand backlogs. All corporate & vendor requests are satisfied."}
@@ -1309,10 +1317,8 @@ function ActiveRequirementsStatusChart({
           </div>
         </div>
         <span
-          className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-            totalActive > 0
-              ? "bg-amber-100 text-amber-800"
-              : "bg-emerald-100 text-emerald-800"
+          className={`analytics-badge ${
+            totalActive > 0 ? "analytics-badge--warning" : "analytics-badge--success"
           }`}
         >
           {totalActive > 0 ? `${totalActive} Open` : "100% Cleared"}
@@ -1321,7 +1327,7 @@ function ActiveRequirementsStatusChart({
 
       {/* Breakdown list with rich hover interactions */}
       <div className="flex flex-col gap-2 mt-1">
-        <div className="text-[11px] font-semibold text-muted uppercase tracking-wider">
+        <div className="text-xs font-semibold text-muted uppercase">
           {totalActive > 0
             ? "Active Requirements by Status"
             : `Requirement Lifecycle Breakdown (${totalAll} total)`}
@@ -1335,38 +1341,41 @@ function ActiveRequirementsStatusChart({
           return (
             <div
               key={item.status}
-              className={`flex flex-col gap-1.5 p-2 rounded-lg border transition-all cursor-pointer ${
-                isHovered
-                  ? "bg-surface-elevated border-brand shadow-sm scale-[1.01]"
-                  : "bg-surface border-transparent hover:bg-surface-subtle"
-              }`}
+              className={`analytics-req-row ${isHovered ? "is-hovered" : ""}`}
               onMouseEnter={() => setHoveredStatus(item.status)}
               onMouseLeave={() => setHoveredStatus(null)}
             >
               <div className="flex items-center justify-between text-xs font-medium">
-                <span className="flex items-center gap-1.5 text-primary font-semibold">
+                <span className="flex items-center gap-2 text-primary font-semibold">
                   <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ background: color }}
+                    style={{
+                      width: "9px",
+                      height: "9px",
+                      borderRadius: "9999px",
+                      flexShrink: 0,
+                      background: color,
+                    }}
                   />
                   {item.label}
                   {isHovered && (
-                    <span className="text-[10px] text-muted font-normal ml-1">
+                    <span className="text-xs text-muted font-normal">
                       — {desc}
                     </span>
                   )}
                 </span>
                 <span className="text-primary font-bold">
                   {item.count}{" "}
-                  <span className="text-[11px] font-semibold text-secondary px-1.5 py-0.5 rounded bg-surface-subtle ml-1">
+                  <span className="analytics-req-pct">
                     {item.percentage}%
                   </span>
                 </span>
               </div>
-              <div className="w-full bg-surface-subtle rounded-full h-1.5 overflow-hidden">
+              <div className="analytics-req-track">
                 <div
-                  className="h-1.5 rounded-full transition-all duration-300"
                   style={{
+                    height: "6px",
+                    borderRadius: "9999px",
+                    transition: "all 0.3s ease",
                     width: `${Math.max(5, item.percentage)}%`,
                     background: color,
                     filter: isHovered ? "brightness(1.15)" : "none",
@@ -1595,7 +1604,7 @@ function UserGrowthTrendsChart({
                 <Calendar size={12} className="text-muted" />
                 {activeMonth.label} Registrations
               </span>
-              <span className="chart-tooltip-badge bg-purple-50 text-purple-700">
+              <span className="chart-tooltip-badge analytics-badge--brand">
                 {activeMonthTotal} total
               </span>
             </div>
@@ -1662,10 +1671,12 @@ export function AnalyticsTrendsSection() {
   const [_isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [_lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
 
   const fetchAnalytics = useCallback(
     async (range: string, start?: string, end?: string) => {
       setIsRefreshing(true);
+      setAnalyticsError(null);
       try {
         const res = await adminApi.getAnalyticsTrends({
           range,
@@ -1674,8 +1685,10 @@ export function AnalyticsTrendsSection() {
         });
         setData(res);
         setLastRefreshed(new Date());
-      } catch (err) {
-        console.error("Failed to load analytics trends:", err);
+      } catch (err: any) {
+        setAnalyticsError(
+          err?.message || "Failed to load detailed trend charts. Retry to refresh.",
+        );
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
@@ -1783,7 +1796,7 @@ export function AnalyticsTrendsSection() {
               type="button"
               onClick={() => void fetchAnalytics(activeRange, customStart, customEnd)}
               disabled={isRefreshing}
-              className="p-1.5 rounded hover:bg-surface-subtle text-muted hover:text-primary transition-colors"
+              className="analytics-refresh-btn"
               title="Refresh Analytics"
             >
               <RefreshCw size={14} className={isRefreshing ? "animate-spin text-brand" : ""} />
@@ -1795,6 +1808,23 @@ export function AnalyticsTrendsSection() {
           </div>
         </div>
       </div>
+
+      {/* Explicit API Error State (Doc 1 §10) */}
+      {analyticsError && (
+        <div
+          className="dashboard-load-alert flex items-center justify-between gap-2 flex-wrap"
+          role="alert"
+        >
+          <span>{analyticsError}</span>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => void fetchAnalytics(activeRange, customStart, customEnd)}
+          >
+            Retry Charts
+          </button>
+        </div>
+      )}
 
       {/* Selected Period Performance Metric Strip */}
       {data && (
@@ -1820,8 +1850,8 @@ export function AnalyticsTrendsSection() {
           </div>
           <div className="analytics-strip-card">
             <span>Net Platform Margin</span>
-            <strong className="text-emerald-600">{formatINR(data.totals.totalPlatformMargin)}</strong>
-            <small className="text-emerald-700 font-semibold">
+            <strong className="text-success">{formatINR(data.totals.totalPlatformMargin)}</strong>
+            <small className="text-success font-semibold">
               {data.totals.marginPercentage}% Platform Margin
             </small>
           </div>

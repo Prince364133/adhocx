@@ -698,7 +698,7 @@ export default function VendorFulfillmentPage() {
   }, [selectedRequirementId]);
 
   return (
-    <div className="admin-page vendor-fulfillment-page">
+    <main className="admin-page vendor-fulfillment-page">
       <PageHeader
         title="Vendor Fulfillment"
         subtitle={
@@ -819,6 +819,6 @@ export default function VendorFulfillmentPage() {
           </div>
         )
       )}
-    </div>
+    </main>
   );
 }

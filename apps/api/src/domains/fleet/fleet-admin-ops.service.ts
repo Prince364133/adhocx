@@ -29,6 +29,7 @@ import { buildFleetPhoneVariants, normalizeFleetPhone } from './fleet-phone.util
 import { FleetFinanceService } from './portal/earnings-payouts/fleet-finance.service';
 import { FleetNotificationsService } from './portal/notifications/fleet-notifications.service';
 import { FleetSupportService } from './portal/support/fleet-support.service';
+import { getFleetIntelligence } from '../../modules/admin/ecosystem-intelligence.helper';
 
 const VALID_PAYOUT_TRANSITIONS: Record<FleetPayoutStatus, FleetPayoutStatus[]> = {
   [FleetPayoutStatus.REQUESTED]: [
@@ -472,6 +473,117 @@ export class FleetAdminOperationsService {
     };
   }
 
+  /**
+   * Itemized trip-wise earnings (Trip 1, Trip 2, ...) inside a Fleet payout period (Doc 2 §4).
+   */
+  async getPayoutTrips(payoutId: string) {
+    const payout = await this.db.fleetPayoutRequest.findUnique({
+      where: { id: payoutId },
+      include: {
+        fleet: { select: { id: true, name: true, code: true } },
+      },
+    });
+    if (!payout) {
+      throw new NotFoundException({
+        errorCode: 'FLEET_PAYOUT_NOT_FOUND',
+        message: 'Fleet payout request not found.',
+      });
+    }
+
+    const fleetDrivers = await this.db.driver.findMany({
+      where: { fleetId: payout.fleetId },
+      select: { id: true, fullName: true, phone: true },
+    });
+    const driverIds = fleetDrivers.map((d) => d.id);
+    const driverNameMap = new Map(fleetDrivers.map((d) => [d.id, d.fullName || d.phone || 'Fleet Driver']));
+
+    if (driverIds.length === 0) {
+      return {
+        payoutId: payout.id,
+        referenceCode: payout.referenceCode,
+        totalAmount: Number(payout.amount || 0),
+        trips: [],
+      };
+    }
+
+    const dateFilter: Record<string, Date> = {};
+    if (payout.periodStart) dateFilter.gte = payout.periodStart;
+    if (payout.periodEnd) dateFilter.lte = payout.periodEnd;
+
+    const [onDemandTrips, corpEarnings] = await Promise.all([
+      this.db.trip.findMany({
+        where: {
+          driverId: { in: driverIds },
+          status: 'COMPLETED',
+          ...(Object.keys(dateFilter).length ? { completedAt: dateFilter } : {}),
+        },
+        orderBy: { completedAt: 'desc' },
+        take: 100,
+      }),
+      (this.db as any).corporateDriverEarning?.findMany
+        ? (this.db as any).corporateDriverEarning
+            .findMany({
+              where: {
+                fleetId: payout.fleetId,
+                ...(Object.keys(dateFilter).length ? { createdAt: dateFilter } : {}),
+              },
+              include: {
+                route: {
+                  include: { office: true },
+                },
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 100,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    const rawItems = [
+      ...onDemandTrips.map((t) => ({
+        id: t.id,
+        source: 'ON_DEMAND' as const,
+        orderId: t.requirementId ? `ORD-${t.requirementId.slice(0, 8).toUpperCase()}` : `TRP-${t.id.slice(0, 8).toUpperCase()}`,
+        driverName: driverNameMap.get(t.driverId) || 'Fleet Driver',
+        pickupAddress: t.pickupAddress,
+        dropAddress: t.dropAddress,
+        completedAt: (t.completedAt || t.createdAt).toISOString(),
+        baseFare: Number(t.driverRate || 0),
+        toll: Number(t.tollCharges || 0),
+        parking: Number(t.parkingCharges || 0),
+        totalEarning: Number(t.totalDriverEarnings || t.driverRate || 0),
+        paymentStatus: payout.status,
+      })),
+      ...(corpEarnings || []).map((ce: any) => ({
+        id: ce.id,
+        source: 'CORPORATE_ETS' as const,
+        orderId: ce.routeId ? `RTE-${String(ce.routeId).slice(0, 8).toUpperCase()}` : `CE-${String(ce.id).slice(0, 8).toUpperCase()}`,
+        driverName: driverNameMap.get(ce.driverId) || 'Fleet Driver',
+        pickupAddress: ce.route?.office?.name || 'Corporate ETS Shift',
+        dropAddress: ce.route?.direction || 'Route',
+        completedAt: (ce.createdAt instanceof Date ? ce.createdAt : new Date(ce.createdAt)).toISOString(),
+        baseFare: Math.round(Number(ce.routeFarePaise || 0) / 100),
+        toll: Math.round(Number(ce.tollReimbursementPaise || 0) / 100),
+        parking: Math.round(Number(ce.approachBonusPaise || 0) / 100),
+        totalEarning: Math.round(Number(ce.totalEarnedPaise || 0) / 100),
+        paymentStatus: payout.status === 'SETTLED' ? 'SETTLED' : ce.payoutStatus || payout.status,
+      })),
+    ].sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
+
+    const totalCount = rawItems.length;
+    const trips = rawItems.map((item, idx) => ({
+      ...item,
+      tripLabel: `Trip ${totalCount - idx}`,
+    }));
+
+    return {
+      payoutId: payout.id,
+      referenceCode: payout.referenceCode,
+      totalAmount: Number(payout.amount || 0),
+      trips,
+    };
+  }
+
   async processPayout(
     payoutId: string,
     dto: ProcessFleetPayoutDto,
@@ -672,6 +784,11 @@ export class FleetAdminOperationsService {
       subject: r.subject,
       description: r.description,
       status: r.status as FleetSupportTicketStatus,
+      slaMinutes: r.slaMinutes ?? null,
+      assignedToUserId: r.assignedToUserId ?? null,
+      assignedToName: r.assignedToName ?? null,
+      assignedAt: r.assignedAt ? new Date(r.assignedAt).toISOString() : null,
+      lastUpdatedByName: r.lastUpdatedByName ?? null,
       attachments: await this.fleetSupport.enrichAttachmentLinks(r.attachments),
       messageCount: r._count?.messages ?? undefined,
       fleet: r.fleet
@@ -751,8 +868,55 @@ export class FleetAdminOperationsService {
       ).length,
     };
 
+    const ticketIds = rows.map((r) => r.id);
+    const supportAudits =
+      ticketIds.length > 0 && this.db.auditLog?.findMany
+        ? await this.db.auditLog
+            .findMany({
+              where: {
+                entityId: { in: ticketIds },
+                action: { in: ['ADMIN_SUPPORT_ASSIGNED', 'FLEET_SUPPORT_TICKET_REPLIED', 'FLEET_SUPPORT_TICKET_STATUS'] },
+              },
+              include: { actor: { select: { id: true, fullName: true, phone: true } } },
+              orderBy: { createdAt: 'desc' },
+            })
+            .catch(() => [])
+        : [];
+    const assignMap = new Map<string, { id?: string; name: string }>();
+    const updateMap = new Map<string, { name: string; at: string }>();
+    for (const log of supportAudits as any[]) {
+      const meta = log.payload && typeof log.payload === 'object' ? (log.payload as Record<string, any>) : {};
+      if (!updateMap.has(log.entityId)) {
+        updateMap.set(log.entityId, {
+          name: log.actor?.fullName || log.actor?.phone || 'AdhocX Support',
+          at: log.createdAt instanceof Date ? log.createdAt.toISOString() : String(log.createdAt),
+        });
+      }
+      if (log.action === 'ADMIN_SUPPORT_ASSIGNED' && !assignMap.has(log.entityId)) {
+        assignMap.set(log.entityId, {
+          id: meta.assigneeId || log.actorId || undefined,
+          name: meta.assigneeName || log.actor?.fullName || log.actor?.phone || 'Support Handler',
+        });
+      }
+    }
+
+    const items = await Promise.all(
+      rows.map(async (r) => {
+        const summary = await this.mapAdminTicketSummary(r);
+        const assigned = assignMap.get(r.id);
+        const updated = updateMap.get(r.id);
+        return {
+          ...summary,
+          assignedToUserId: assigned?.id,
+          assignedToName: assigned?.name,
+          lastUpdatedByName: updated?.name,
+          lastUpdatedAt: updated?.at || summary.updatedAt,
+        };
+      }),
+    );
+
     return {
-      items: await Promise.all(rows.map((r) => this.mapAdminTicketSummary(r))),
+      items,
       total,
       page,
       limit,
@@ -1220,5 +1384,9 @@ export class FleetAdminOperationsService {
       onDemandOffered,
       corporateEtsOffered,
     };
+  }
+
+  async getFleetIntelligence(fleetId: string) {
+    return getFleetIntelligence(this.db, fleetId);
   }
 }

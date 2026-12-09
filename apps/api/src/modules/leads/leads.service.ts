@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { CreateEnterpriseLeadDto, SubscribeNewsletterDto } from './dto/create-lead.dto';
 
@@ -126,6 +126,104 @@ export class LeadsService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * Update CRM lead workflow status or follow-up notes.
+   */
+  async updateLead(
+    id: string,
+    adminId: string,
+    body: { status?: string; notes?: string },
+  ) {
+    const existing = await this.db.leadCapture.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException(`Lead ${id} not found`);
+
+    const allowed = new Set(['NEW', 'CONTACTED', 'RESOLVED']);
+    const nextStatus = body?.status ? body.status.toUpperCase().trim() : existing.status;
+    if (!allowed.has(nextStatus)) {
+      throw new BadRequestException('Status must be NEW, CONTACTED, or RESOLVED.');
+    }
+
+    const updated = await this.db.leadCapture.update({
+      where: { id },
+      data: {
+        status: nextStatus,
+        ...(body?.notes !== undefined ? { notes: body.notes } : {}),
+      },
+    });
+
+    await this.db.auditLog
+      .create({
+        data: {
+          actorId: adminId,
+          actorRole: 'ADMIN',
+          action: 'ADMIN_LEAD_UPDATED',
+          entityName: 'LEAD',
+          entityId: id,
+          payload: { previousStatus: existing.status, newStatus: nextStatus },
+        },
+      })
+      .catch(() => null);
+
+    return updated;
+  }
+
+  /**
+   * Convert an Enterprise Lead into a CorporateTenant and mark the lead RESOLVED.
+   */
+  async convertLeadToCorporate(id: string, adminId: string) {
+    const lead = await this.db.leadCapture.findUnique({ where: { id } });
+    if (!lead) throw new NotFoundException(`Lead ${id} not found`);
+
+    const companyName = (lead.companyName || lead.contactName || lead.email.split('@')[0]).trim();
+    const baseCode = companyName
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 12) || 'CORP';
+    const uniqueCode = `${baseCode}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const tenant = await this.db.corporateTenant.create({
+      data: {
+        code: uniqueCode.slice(0, 32),
+        name: companyName,
+        legalEntityName: companyName,
+        city: lead.city || undefined,
+        primaryContactName: lead.contactName || undefined,
+        primaryContactEmail: lead.email,
+        primaryContactPhone: lead.phone || undefined,
+        status: 'ACTIVE',
+      },
+    });
+
+    const updatedLead = await this.db.leadCapture.update({
+      where: { id },
+      data: {
+        status: 'RESOLVED',
+        notes: [lead.notes, `Converted to Corporate Tenant ${tenant.code} (${tenant.id})`]
+          .filter(Boolean)
+          .join('\n'),
+      },
+    });
+
+    await this.db.auditLog
+      .create({
+        data: {
+          actorId: adminId,
+          actorRole: 'ADMIN',
+          action: 'LEAD_CONVERTED_TO_CORPORATE',
+          entityName: 'LEAD',
+          entityId: id,
+          payload: { corporateTenantId: tenant.id, corporateCode: tenant.code },
+        },
+      })
+      .catch(() => null);
+
+    return {
+      success: true,
+      lead: updatedLead,
+      corporateTenant: tenant,
     };
   }
 

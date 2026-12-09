@@ -23,6 +23,7 @@ import {
   FeedbackBanner,
   ConfirmDialog,
   Textarea,
+  ErrorState,
 } from "../../components/common";
 
 const STATUS_TABS = [
@@ -45,9 +46,11 @@ function DisputesPageContent() {
   const contextParam = searchParams.get("context");
 
   const [activeTab, setActiveTab] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [disputes, setDisputes] = useState<DisputeListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedDispute, setSelectedDispute] =
     useState<DisputeListItem | null>(null);
   const [resolutionStatus, setResolutionStatus] = useState<
@@ -67,17 +70,17 @@ function DisputesPageContent() {
 
   async function loadDisputes(status: string) {
     setLoading(true);
+    setLoadError(null);
     try {
-      const data = await adminApi
-        .getDisputes(status)
-        .catch(() => [] as DisputeListItem[]);
+      const data = await adminApi.getDisputes(status);
       const list = Array.isArray(data)
         ? data
         : (data as any)?.items && Array.isArray((data as any).items)
           ? (data as any).items
           : [];
       setDisputes(list);
-    } catch {
+    } catch (err: any) {
+      setLoadError(err?.message || "Failed to load disputes.");
       setDisputes([]);
     } finally {
       setLoading(false);
@@ -100,11 +103,17 @@ function DisputesPageContent() {
     });
   }, [disputes, contextParam]);
 
-  // Filter disputes by search query
+  // Filter disputes by category and search query
   const filteredDisputes = useMemo(() => {
-    if (!searchQuery.trim()) return contextScopedDisputes;
+    const byCat =
+      categoryFilter === "ALL"
+        ? contextScopedDisputes
+        : contextScopedDisputes.filter(
+            (d) => String(d.reason || "GENERAL").toUpperCase() === categoryFilter,
+          );
+    if (!searchQuery.trim()) return byCat;
     const q = searchQuery.toLowerCase();
-    return contextScopedDisputes.filter(
+    return byCat.filter(
       (d) =>
         d.id.toLowerCase().includes(q) ||
         d.tripId.toLowerCase().includes(q) ||
@@ -113,7 +122,7 @@ function DisputesPageContent() {
         d.reason.toLowerCase().includes(q) ||
         d.description?.toLowerCase().includes(q),
     );
-  }, [contextScopedDisputes, searchQuery]);
+  }, [contextScopedDisputes, categoryFilter, searchQuery]);
 
   // Calculate ticket metrics
   const metrics = useMemo(() => {
@@ -174,7 +183,7 @@ function DisputesPageContent() {
   }
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       {/* Alert Banner */}
       {alert && (
         <FeedbackBanner
@@ -230,27 +239,63 @@ function DisputesPageContent() {
         ]}
       />
 
-      {/* Filter Bar */}
+      {/* Aligned Single-Row Filter Toolbar */}
       <FilterBar
-        tabs={STATUS_TABS.map((t) => {
-          const list = Array.isArray(disputes) ? disputes : [];
-          return {
-            id: t.id,
-            label: t.label,
-            count:
-              t.id === "ALL"
-                ? list.length
-                : list.filter((d) => d.status === t.id).length,
-          };
-        })}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search by ticket ID, trip, parties, or reason..."
+        extraFilters={
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              className="form-select"
+              style={{ width: "auto", minWidth: "160px" }}
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Filter by Category"
+            >
+              <option value="ALL">All Categories</option>
+              {Array.from(
+                new Set(disputes.map((d) => String(d.reason || "GENERAL").toUpperCase())),
+              ).map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <select
+              className="form-select"
+              style={{ width: "auto", minWidth: "160px" }}
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value)}
+              aria-label="Filter by Status"
+            >
+              {STATUS_TABS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            {(activeTab !== "ALL" || categoryFilter !== "ALL" || searchQuery) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActiveTab("ALL");
+                  setCategoryFilter("ALL");
+                  setSearchQuery("");
+                }}
+              >
+                Reset
+              </Button>
+            )}
+          </div>
+        }
       />
 
-      {/* Disputes DataTable */}
+      {loadError ? (
+        <ErrorState message={loadError} onRetry={() => void loadDisputes(activeTab)} />
+      ) : (
+      /* Disputes DataTable */
       <DataTable
         columns={[
           {
@@ -355,6 +400,7 @@ function DisputesPageContent() {
         emptyTitle="No dispute tickets found"
         emptySubtitle="No dispute tickets found matching this filter criteria."
       />
+      )}
 
       {/* Slide-out Arbitration Drawer */}
       <Drawer
@@ -593,7 +639,7 @@ function DisputesPageContent() {
           resolutionStatus === "REJECTED" ? "Reject Claim" : "Submit Resolution"
         }
       />
-    </div>
+    </main>
   );
 }
 
@@ -601,9 +647,9 @@ export default function DisputesPage() {
   return (
     <Suspense
       fallback={
-        <div className="admin-page">
+        <main className="admin-page">
           <div className="text-muted text-body-lg p-6">Loading Disputes & Claims...</div>
-        </div>
+        </main>
       }
     >
       <DisputesPageContent />

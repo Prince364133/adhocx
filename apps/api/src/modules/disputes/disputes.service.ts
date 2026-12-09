@@ -476,6 +476,11 @@ export class DisputesService {
       reporterRole,
       accusedRole,
       entityType,
-    };
+      assignedToUserId: d.assignedToUserId ?? undefined,
+      assignedToName: d.assignedToName ?? undefined,
+      assignedAt: d.assignedAt ? new Date(d.assignedAt).toISOString() : undefined,
+      slaMinutes: d.slaMinutes ?? undefined,
+      lastUpdatedByName: d.lastUpdatedByName ?? undefined,
+    } as DisputeResponseDto;
   }
 }

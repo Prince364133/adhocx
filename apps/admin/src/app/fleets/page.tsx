@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { FleetPortalAccessTab } from "../../components/fleet/FleetPortalAccessTab";
 import { FleetShortfallsTab } from "../../components/fleet/FleetShortfallsTab";
+import { FleetIntelligenceTab } from "../../components/fleet/FleetIntelligenceTab";
 import { adminApi } from "../../lib/api/client";
 import {
   FleetListItem,
@@ -81,7 +82,7 @@ export default function FleetListPage() {
   const [fleetDetail, setFleetDetail] = useState<FleetDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [activeDetailTab, setActiveDetailTab] = useState<
-    "overview" | "drivers" | "activity" | "history" | "financials" | "portal" | "shortfalls"
+    "overview" | "drivers" | "activity" | "history" | "financials" | "portal" | "shortfalls" | "intelligence"
   >("overview");
   const [assignDriverIdInput, setAssignDriverIdInput] = useState("");
   const [driverActionSubmitting, setDriverActionSubmitting] = useState(false);
@@ -532,7 +533,7 @@ export default function FleetListPage() {
   );
 
   return (
-    <div style={{ padding: "24px 32px", maxWidth: "1480px", margin: "0 auto" }}>
+    <main className="admin-page">
       {/* Feedback Banner */}
       {feedback && (
         <div style={{ marginBottom: "16px" }}>
@@ -825,6 +826,7 @@ export default function FleetListPage() {
                 { id: "financials", label: "Financials" },
                 { id: "portal", label: "Portal Access" },
                 { id: "shortfalls", label: "Shortfall Claims" },
+                { id: "intelligence", label: "Shifts & Incentives" },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -834,10 +836,12 @@ export default function FleetListPage() {
                     padding: "8px 16px",
                     fontSize: "13px",
                     fontWeight: activeDetailTab === t.id ? 700 : 500,
-                    color: activeDetailTab === t.id ? "var(--brand-primary, #6366F1)" : "var(--text-secondary)",
-                    borderBottom: activeDetailTab === t.id ? "2px solid var(--brand-primary, #6366F1)" : "2px solid transparent",
+                    color: activeDetailTab === t.id ? "var(--text-brand)" : "var(--text-secondary)",
+                    borderTop: "none",
+                    borderLeft: "none",
+                    borderRight: "none",
+                    borderBottom: activeDetailTab === t.id ? "2px solid var(--text-brand)" : "2px solid transparent",
                     background: "transparent",
-                    border: "none",
                     cursor: "pointer",
                     outline: "none",
                   }}
@@ -997,7 +1001,7 @@ export default function FleetListPage() {
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                           <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "3px" }}>
-                            <Star size={12} style={{ color: "#EAB308" }} /> {drv.averageRating?.toFixed(1) || "5.0"}
+                            <Star size={12} style={{ color: "var(--color-warning)" }} /> {drv.averageRating?.toFixed(1) || "5.0"}
                           </span>
                           <StatusBadge status={drv.availabilityStatus} size="sm" />
                           {fleets.filter((f) => f.id !== fleetDetail.fleet.id && f.status === "ACTIVE").length > 0 && (
@@ -1251,6 +1255,11 @@ export default function FleetListPage() {
                 fleetId={fleetDetail.fleet.id}
                 onNotify={handleSubTabNotify}
               />
+            )}
+
+            {/* TAB 7: SHIFTS, INCENTIVE ROI & DRIVER FUNNEL */}
+            {activeDetailTab === "intelligence" && (
+              <FleetIntelligenceTab fleetId={fleetDetail.fleet.id} />
             )}
           </div>
         ) : null}
@@ -1848,6 +1857,6 @@ export default function FleetListPage() {
         variant="danger"
         isLoading={deleteSubmitting}
       />
-    </div>
+    </main>
   );
 }

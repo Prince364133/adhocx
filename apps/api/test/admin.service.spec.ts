@@ -970,4 +970,589 @@ describe('AdminService Unit Tests', () => {
       );
     });
   });
+
+  describe('Phase 3 Business Dashboard (Doc 1)', () => {
+    it('should compute all 6 Document 1 sections, unified payout obligations & alerts', async () => {
+      const now = new Date();
+      const stale = new Date(now.getTime() - 72 * 3_600_000);
+
+      db.driver.findMany.mockResolvedValueOnce([
+        {
+          id: 'drv-1',
+          fullName: 'Ramesh',
+          verificationStatus: VerificationStatus.VERIFIED,
+          availabilityStatus: 'AVAILABLE',
+          totalTrips: 4,
+          lastLocationAt: now,
+          vehicleType: 'SEDAN',
+          fleetId: 'flt-1',
+          createdAt: stale,
+          updatedAt: now,
+        },
+        {
+          id: 'drv-2',
+          fullName: 'Suresh',
+          verificationStatus: VerificationStatus.UNDER_REVIEW,
+          availabilityStatus: 'OFFLINE',
+          totalTrips: 0,
+          lastLocationAt: null,
+          vehicleType: 'SUV',
+          fleetId: null,
+          createdAt: stale,
+          updatedAt: stale,
+        },
+      ]);
+      db.fleet = {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'flt-1',
+            name: 'Prime Cabs',
+            status: 'ACTIVE',
+            drivers: [
+              {
+                id: 'drv-1',
+                verificationStatus: VerificationStatus.VERIFIED,
+                availabilityStatus: 'AVAILABLE',
+                lastLocationAt: now,
+                totalTrips: 4,
+              },
+            ],
+          },
+        ]),
+      };
+      db.vendor.findMany.mockResolvedValueOnce([
+        {
+          id: 'vnd-1',
+          organizationName: 'Acme Travel',
+          fullName: 'Acme',
+          verificationStatus: VerificationStatus.VERIFIED,
+          createdAt: stale,
+          corporateTenantId: null,
+        },
+      ]);
+      db.corporateTenant = {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'corp-1', name: 'Dormant Corp', status: 'ACTIVE', createdAt: stale },
+        ]),
+      };
+      db.user.count.mockResolvedValueOnce(15);
+      db.requirement.findMany.mockResolvedValueOnce([
+        {
+          id: 'req-1',
+          vendorId: 'vnd-1',
+          corporateTenantId: null,
+          vehicleType: 'SEDAN',
+          quantity: 1,
+          assignedQuantity: 1,
+          status: 'COMPLETED',
+          pickupAddress: 'Hitech City, Hyderabad',
+          reportingTime: now,
+          totalAmount: 1500,
+          createdAt: now,
+        },
+      ]);
+      db.trip.findMany.mockResolvedValueOnce([
+        {
+          id: 'trp-1',
+          driverId: 'drv-1',
+          vendorId: 'vnd-1',
+          vehicleType: 'SEDAN',
+          status: 'COMPLETED',
+          driverRate: 1100,
+          tollCharges: 0,
+          parkingCharges: 0,
+          totalDriverEarnings: 1100,
+          reportingTime: now,
+          createdAt: now,
+          completedAt: now,
+          pricingSnapshot: {
+            grossSpreadPaise: 40000,
+            vendorPricePaise: 150000,
+            driverPayoutPaise: 110000,
+          },
+          requirement: { corporateTenantId: null, totalAmount: 1500, quantity: 1 },
+        },
+      ]);
+      db.settlement.findMany = jest.fn().mockResolvedValueOnce([{ amount: 500 }]);
+      db.fleetPayoutRequest = { findMany: jest.fn().mockResolvedValueOnce([{ amount: 1200 }]) };
+      db.corporatePayout = { findMany: jest.fn().mockResolvedValueOnce([{ netPaise: 30000 }]) };
+
+      const result = await service.getBusinessDashboard('30D');
+
+      expect(result.overview.totalDrivers).toBe(2);
+      expect(result.overview.activeDrivers).toBe(1);
+      expect(result.overview.activeFleets).toBe(1);
+      expect(result.overview.pendingDriverFleetPayoutsInr).toBe(2000);
+      expect(result.overview.completedTripMarginInr).toBe(400);
+      expect(result.marketplaceHealth.drivers.pendingKyc).toBe(1);
+      expect(result.marketplaceHealth.corporates.noRecentBookings).toBe(1);
+      expect(result.demandSupply.byVehicleCategory.length).toBeGreaterThan(0);
+      expect(result.bookingPerformance.completionRatePct).toBe(100);
+      expect(result.businessAlerts.some((a) => a.code === 'DORMANT_CORPORATES')).toBe(true);
+      expect(result.businessAlerts.some((a) => a.code === 'KYC_BACKLOG_SLA')).toBe(true);
+    });
+
+    it('should surface database errors in getOperationalMetrics instead of silently returning zeroes', async () => {
+      db.driver.count.mockRejectedValueOnce(new Error('DB connection lost'));
+
+      await expect(service.getOperationalMetrics()).rejects.toThrow('DB connection lost');
+    });
+  });
+
+  describe('Phase 4 Trip Lifecycle & Frequency Cohorts', () => {
+    it('should compute trip lifecycle duration and dual-sided unit economics', async () => {
+      const createdAt = new Date('2026-12-08T08:00:00.000Z');
+      const startedAt = new Date('2026-12-08T08:15:00.000Z');
+      const completedAt = new Date('2026-12-08T09:00:00.000Z');
+
+      db.trip.findMany.mockResolvedValueOnce([
+        {
+          id: 'trip-life-1',
+          requirementId: 'req-1',
+          status: 'COMPLETED',
+          vehicleType: 'SEDAN',
+          pickupAddress: 'Hitech City, Hyderabad',
+          dropAddress: 'RGIA Airport, Hyderabad',
+          reportingTime: createdAt,
+          createdAt,
+          startedAt,
+          completedAt,
+          cancelledAt: null,
+          pickupProximityNotifiedAt: startedAt,
+          driverRate: 1000,
+          tollCharges: 100,
+          parkingCharges: 50,
+          totalDriverEarnings: 1150,
+          vendor: {
+            id: 'vnd-1',
+            organizationName: 'Acme Logistics',
+            fullName: 'Acme',
+            phone: '+919999999999',
+            corporateTenantId: null,
+          },
+          driver: {
+            id: 'drv-1',
+            fullName: 'Ramesh',
+            phone: '+918888888888',
+            vehiclePlate: 'TS09AB1234',
+            fleet: { name: 'Prime Fleet' },
+          },
+          assignment: { assignedAt: new Date('2026-12-08T08:05:00.000Z') },
+          requirement: {
+            createdAt,
+            totalAmount: 1600,
+            quantity: 1,
+            corporateTenantId: null,
+            pricingSnapshot: null,
+          },
+          pricingSnapshot: null,
+          reviews: [{ rating: 5 }],
+        },
+      ]);
+      db.trip.count.mockResolvedValueOnce(1);
+      db.corporateTenant = { findMany: jest.fn().mockResolvedValueOnce([]) };
+
+      const res = await service.listTripsLifecycle({ page: 1, limit: 20 });
+
+      expect(res.total).toBe(1);
+      expect(res.items[0].totalLifecycleMinutes).toBe(60);
+      expect(res.items[0].inTransitMinutes).toBe(45);
+      expect(res.items[0].customerExpenseInr).toBe(1600);
+      expect(res.items[0].driverTotalEarningInr).toBe(1150);
+      expect(res.items[0].netPlatformSpreadInr).toBe(450);
+      expect(res.items[0].bookedBy.name).toBe('Acme Logistics');
+      expect(res.items[0].rating).toBe(5);
+    });
+
+    it('should classify accounts into frequency cohorts (Daily / Weekly / Dormant)', async () => {
+      const now = new Date();
+      db.vendor.findMany.mockResolvedValueOnce([
+        { id: 'v-dormant', organizationName: 'Idle Travels', fullName: 'Idle', phone: '+919000000001' },
+      ]);
+      db.corporateTenant = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'c-active', name: 'Daily Corp', code: 'DAILY1', status: 'ACTIVE' },
+        ]),
+      };
+      // 20 distinct days in last 30d -> DAILY
+      db.requirement.findMany.mockResolvedValueOnce(
+        Array.from({ length: 20 }, (_, i) => ({
+          id: `r-${i}`,
+          vendorId: 'proxy',
+          corporateTenantId: 'c-active',
+          totalAmount: 1000,
+          createdAt: new Date(now.getTime() - i * 86_400_000),
+        })),
+      );
+
+      const report = await service.getFrequencyCohorts();
+
+      expect(report.summary.DAILY).toBe(1);
+      expect(report.summary.DORMANT).toBe(1);
+      expect(report.accounts.find((a) => a.id === 'c-active')?.cadence).toBe('DAILY');
+      expect(report.accounts.find((a) => a.id === 'v-dormant')?.cadence).toBe('DORMANT');
+    });
+  });
+
+  describe('Phase 5 Deep Corporate, Fleet & Vendor Intelligence', () => {
+    it('should compute corporate ETS safety score, on-time SLA & request queues', async () => {
+      const now = new Date();
+      db.corporateTenant = {
+        findUnique: jest.fn().mockResolvedValueOnce({
+          id: 'corp-1',
+          name: 'Acme Tech',
+          code: 'ACME',
+          status: 'ACTIVE',
+        }),
+      };
+      db.corporateRoute = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'rt-1',
+            shiftDate: now,
+            shiftTime: '09:00',
+            direction: 'LOGIN',
+            vehicleCategory: 'SEDAN',
+            status: 'COMPLETED',
+            atRisk: false,
+            assignedPassengerCount: 3,
+            driver: { fullName: 'Ramesh', vehiclePlate: 'TS09AB1234' },
+          },
+        ]),
+      };
+      db.corporateRouteStop = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { plannedEta: now, actualArrivalTime: new Date(now.getTime() + 120_000), status: 'ARRIVED' },
+        ]),
+      };
+      db.corporateVehiclePosition = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { speedKph: 45, batteryPct: 80, accuracyM: 12, receivedAt: now },
+          { speedKph: 85, batteryPct: 15, accuracyM: 10, receivedAt: now },
+        ]),
+      };
+      db.corporateTripFeedback = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'fb-1', rating: 5, feltSafe: true, tags: ['POLITE'], comment: 'Great ride', createdAt: now, driver: { fullName: 'Ramesh' } },
+        ]),
+      };
+      db.corporateNoShowReactivationRequest = {
+        findMany: jest.fn().mockResolvedValueOnce([{ id: 'ns-1', monthKey: '2026-12', explanation: 'Medical leave', submittedAt: now, employee: { fullName: 'Priya', employeeCode: 'E101' } }]),
+      };
+      db.requirement.findMany.mockResolvedValueOnce([{ id: 'req-c1', status: 'COMPLETED', totalAmount: 900 }]);
+
+      const intel = await service.getCorporateIntelligence('corp-1');
+
+      expect(intel.summary.routes30d).toBe(1);
+      expect(intel.summary.onTimeSlaPct).toBe(100);
+      expect(intel.summary.feltSafePct).toBe(100);
+      expect(intel.summary.pendingRequestsTotal).toBe(1);
+      expect(intel.telemetryHealth.overspeedAlerts).toBe(1);
+      expect(intel.telemetryHealth.lowBatteryPings).toBe(1);
+    });
+
+    it('should compute vendor booking cadence, corporate proxy & escrow timeline', async () => {
+      const now = new Date();
+      db.vendor.findUnique.mockResolvedValueOnce({
+        id: 'vnd-1',
+        organizationName: 'Acme Logistics',
+        fullName: 'Acme',
+        verificationStatus: VerificationStatus.VERIFIED,
+        escrowBalance: 4500,
+        corporateTenantId: 'corp-1',
+        createdAt: now,
+      });
+      db.corporateTenant = {
+        findUnique: jest.fn().mockResolvedValueOnce({ id: 'corp-1', name: 'Acme Tech', code: 'ACME', status: 'ACTIVE' }),
+      };
+      db.requirement.findMany.mockResolvedValueOnce([
+        {
+          id: 'req-1',
+          status: 'COMPLETED',
+          vehicleType: 'SEDAN',
+          quantity: 1,
+          pickupAddress: 'Hitech City',
+          dropAddress: 'Airport',
+          totalAmount: 1500,
+          createdAt: now,
+        },
+      ]);
+      db.payment.findMany.mockResolvedValueOnce([
+        { id: 'pay-1', amount: 1500, status: 'CAPTURED', paymentMethod: 'WALLET', transactionRef: 'TXN1', createdAt: now },
+      ]);
+      db.ledgerEntry.findMany.mockResolvedValueOnce([
+        { id: 'led-1', entryType: 'DEBIT', amount: 1500, balanceAfter: 4500, referenceType: 'REQUIREMENT_HOLD', description: 'Held for req-1', createdAt: now },
+      ]);
+
+      const vIntel = await service.getVendorIntelligence('vnd-1');
+
+      expect(vIntel.vendor.corporateProxy?.code).toBe('ACME');
+      expect(vIntel.cadence.segment).toBe('MONTHLY');
+      expect(vIntel.cadence.totalSpentInr).toBe(1500);
+      expect(vIntel.timeline.length).toBe(3);
+    });
+  });
+
+  describe('Phase 6 Enterprise Finance, Quote Funnel & Bank Ledger', () => {
+    it('should aggregate subscriptions, quote conversion funnel & bank ledger', async () => {
+      const now = new Date();
+      const future = new Date(now.getTime() + 15 * 86_400_000);
+
+      db.driverSubscriptionPayment = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'sub-1',
+            driverId: 'drv-1',
+            amount: 499,
+            discountAmount: 100,
+            finalAmount: 399,
+            paymentMethod: 'WALLET',
+            paymentRef: 'WAL-1',
+            couponCode: 'SAVE100',
+            periodStart: now,
+            periodEnd: future,
+            createdAt: now,
+            driver: { fullName: 'Ramesh', phone: '+919999999999' },
+          },
+        ]),
+      };
+      db.tripQuote = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'q-1', status: 'CONFIRMED', isPeak: true, vendorPricePaise: 150000, driverPayoutPaise: 110000, createdAt: now },
+          { id: 'q-2', status: 'EXPIRED', isPeak: false, vendorPricePaise: 90000, driverPayoutPaise: 70000, createdAt: now },
+        ]),
+      };
+      db.tripPricingSnapshot = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          { id: 'sn-1', vendorPricePaise: 150000, driverPayoutPaise: 110000, grossSpreadPaise: 40000, overrideReason: null },
+        ]),
+      };
+      db.settlement.findMany = jest.fn().mockResolvedValueOnce([
+        {
+          id: 'stl-1',
+          driverId: 'drv-1',
+          bankAccountName: 'Ramesh K',
+          bankAccountNumber: '1234567890',
+          bankIfsc: 'HDFC0001234',
+          bankName: 'HDFC Bank',
+          status: 'SETTLED',
+          createdAt: now,
+          driver: { id: 'drv-1', fullName: 'Ramesh', phone: '+919999999999' },
+        },
+      ]);
+
+      const summary = await service.getFinanceEnterpriseSummary();
+
+      expect(summary.subscriptions.totalRevenueInr).toBe(399);
+      expect(summary.subscriptions.activeSubscribers).toBe(1);
+      expect(summary.quoteFunnel.totalQuotes).toBe(2);
+      expect(summary.quoteFunnel.conversionRatePct).toBe(50);
+      expect(summary.quoteFunnel.confirmedSpreadInr).toBe(400);
+      expect(summary.bankLedger.totalAccounts).toBe(1);
+      expect(summary.bankLedger.verifiedCount).toBe(1);
+    });
+  });
+
+  describe('Phase 7 User 360, AppVersionConfig & Audit Diffs', () => {
+    it('should enrich getUserDetails with devices, notifications, coupons, disputes & login attempts', async () => {
+      const now = new Date('2026-12-08T10:00:00Z');
+      db.user.findUnique = jest.fn().mockResolvedValueOnce({
+        id: 'usr-360',
+        fullName: 'Vikram Sharma',
+        email: 'vikram@corp.in',
+        phone: '+919800011223',
+        role: 'CUSTOMER',
+        status: 'ACTIVE',
+        lastLoginAt: now,
+        lastActiveAt: now,
+        createdAt: now,
+        updatedAt: now,
+        vendor: null,
+        corporateEmployee: null,
+        corporateTenant: { name: 'Acme Logistics' },
+        auditLogs: [],
+      });
+      db.deviceToken = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'dt-1',
+            platform: 'ANDROID',
+            deviceModel: 'Pixel 8',
+            appVersion: '1.0.45',
+            isActive: true,
+            lastActiveAt: now,
+          },
+        ]),
+      };
+      db.notification = {
+        count: jest
+          .fn()
+          .mockResolvedValueOnce(10)
+          .mockResolvedValueOnce(7)
+          .mockResolvedValueOnce(3),
+      };
+      db.couponRedemption = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'cr-1',
+            discountAmount: 150,
+            createdAt: now,
+            coupon: { code: 'WELCOME150', description: 'First trip discount' },
+          },
+        ]),
+      };
+      db.dispute = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'disp-1',
+            category: 'BILLING',
+            status: 'OPEN',
+            reporterId: 'usr-360',
+            accusedId: 'drv-9',
+            description: 'Wait fee query',
+            createdAt: now,
+          },
+        ]),
+      };
+      db.loginAttempt = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'la-1',
+            channel: 'OTP',
+            success: true,
+            failureReason: null,
+            ipAddress: '10.0.0.1',
+            createdAt: now,
+          },
+        ]),
+      };
+
+      const details = await service.getUserDetails('usr-360');
+
+      expect(details.devices).toHaveLength(1);
+      expect(details.notificationStats).toEqual({
+        total: 10,
+        read: 7,
+        clicked: 3,
+        unread: 3,
+      });
+      expect(details.couponsRedeemed).toHaveLength(1);
+      expect(details.disputesSummary.filedCount).toBe(1);
+      expect(details.recentLoginAttempts).toHaveLength(1);
+    });
+
+    it('should preserve userAgent, beforeState, afterState & correlationId in getAuditLogs', async () => {
+      const now = new Date('2026-12-08T10:00:00Z');
+      db.auditLog.findMany = jest.fn().mockResolvedValueOnce([
+        {
+          id: 'aud-1',
+          actorId: 'admin-1',
+          actorRole: 'ADMIN',
+          action: 'APP_VERSION_CONFIG_UPDATED',
+          entityName: 'APP_VERSION_CONFIG',
+          entityId: 'ver-1',
+          payload: { platform: 'ANDROID_DRIVER' },
+          beforeState: { minSupportedVersionCode: 25 },
+          afterState: { minSupportedVersionCode: 30 },
+          tenantId: null,
+          correlationId: 'corr-123',
+          ipAddress: '127.0.0.1',
+          userAgent: 'Mozilla/5.0',
+          createdAt: now,
+          actor: { id: 'admin-1', phone: '+919999999999', role: 'ADMIN' },
+        },
+      ]);
+
+      const rows = await service.getAuditLogs({ entityName: 'APP_VERSION_CONFIG' });
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0].userAgent).toBe('Mozilla/5.0');
+      expect(rows[0].correlationId).toBe('corr-123');
+      expect(rows[0].beforeState).toEqual({ minSupportedVersionCode: 25 });
+      expect(rows[0].afterState).toEqual({ minSupportedVersionCode: 30 });
+    });
+
+    it('should upsert AppVersionConfig and emit audit log diff', async () => {
+      db.appVersionConfig = {
+        findUnique: jest.fn().mockResolvedValueOnce(null),
+        create: jest.fn().mockResolvedValueOnce({
+          id: 'ver-1',
+          platform: 'ANDROID_DRIVER',
+          latestVersionName: '1.0.50',
+          latestVersionCode: 55,
+          minSupportedVersionCode: 30,
+          forceUpdate: true,
+        }),
+      };
+
+      const saved = await service.upsertAppVersionConfig('admin-1', {
+        platform: 'ANDROID_DRIVER',
+        latestVersionName: '1.0.50',
+        latestVersionCode: 55,
+        minSupportedVersionCode: 30,
+        forceUpdate: true,
+        releaseNotes: ['Bug fixes'],
+      });
+
+      expect(saved.latestVersionCode).toBe(55);
+      expect(audit.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'APP_VERSION_CONFIG_CREATED',
+          entityType: 'APP_VERSION_CONFIG',
+        }),
+      );
+    });
+  });
+
+  describe('Phase 8 Unified Marketplace Trip SOS Commands', () => {
+    it('should list, acknowledge & resolve TripSosAlert incidents with audit trails', async () => {
+      const now = new Date('2026-12-08T12:00:00Z');
+      db.tripSosAlert = {
+        findMany: jest.fn().mockResolvedValueOnce([
+          {
+            id: 'tsos-1',
+            tripId: 'trip-99',
+            triggeredByUserId: 'drv-user-1',
+            triggeredByRole: 'DRIVER',
+            latitude: 12.9716,
+            longitude: 77.5946,
+            status: 'NEW',
+            notes: 'Panic button pressed',
+            createdAt: now,
+            trip: {
+              id: 'trip-99',
+              status: 'STARTED',
+              driver: { id: 'drv-1', fullName: 'Arjun', phone: '+919988776655', vehiclePlate: 'KA01AB1234', vehicleModel: 'Dzire' },
+              requirement: {
+                id: 'req-1',
+                pickupAddress: 'Whitefield',
+                dropAddress: 'Airport',
+                vendor: { id: 'v-1', organizationName: 'Infosys BPO', fullName: 'Ops', phone: '+919800000001' },
+              },
+            },
+          },
+        ]),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'tsos-1', tripId: 'trip-99', status: 'NEW', acknowledgedAt: null }),
+        update: jest
+          .fn()
+          .mockResolvedValueOnce({ id: 'tsos-1', status: 'ACKNOWLEDGED' })
+          .mockResolvedValueOnce({ id: 'tsos-1', status: 'RESOLVED' }),
+      };
+
+      const rows = await service.listTripSosAlerts();
+      expect(rows).toHaveLength(1);
+      expect(rows[0].driver?.vehiclePlate).toBe('KA01AB1234');
+
+      const acked = await service.acknowledgeTripSosAlert('tsos-1', 'admin-1', 'Caller contacted');
+      expect(acked.status).toBe('ACKNOWLEDGED');
+
+      const resolved = await service.resolveTripSosAlert('tsos-1', 'admin-1', 'All safe', 'RESOLVED');
+      expect(resolved.status).toBe('RESOLVED');
+      expect(audit.log).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'TRIP_SOS_RESOLVED', entityType: 'TRIP_SOS_ALERT' }),
+      );
+    });
+  });
 });

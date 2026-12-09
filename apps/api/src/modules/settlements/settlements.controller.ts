@@ -60,6 +60,13 @@ export class SettlementsController {
     return this.settlementsService.getDriverSettlements(user.id);
   }
 
+  @Get(':id/trips')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Get itemized trip-wise earnings for a driver settlement payout' })
+  async getSettlementTrips(@Param('id') id: string) {
+    return this.settlementsService.getSettlementTrips(id);
+  }
+
   @Get(':id')
   @Roles(UserRole.DRIVER, UserRole.ADMIN)
   @ApiOperation({ summary: 'Get single settlement by ID' })

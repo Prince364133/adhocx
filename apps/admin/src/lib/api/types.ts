@@ -306,12 +306,28 @@ export interface DriverKycDocument {
   createdAt?: string;
 }
 
+export interface DriverReviewHistoryItem {
+  id: string;
+  action: string;
+  previousStatus?: string;
+  nextStatus?: string;
+  reason?: string;
+  notes?: string;
+  documentType?: string;
+  reviewedById?: string;
+  reviewedByName: string;
+  reviewedByRole?: string;
+  reviewedAt: string;
+}
+
 export interface DriverDetail extends DriverListItem {
   documents: DriverKycDocument[];
   tripsCount?: number;
   trips?: any[];
   vehicles?: any[];
   corporateRoutes?: any[];
+  reviewHistory?: DriverReviewHistoryItem[];
+  latestApproval?: DriverReviewHistoryItem | null;
 }
 
 export interface VendorListItem {
@@ -384,6 +400,12 @@ export interface UserProfileDetail {
   phone: string;
   role: string;
   status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+  mustChangePassword?: boolean;
+  lastLoginAt?: string | null;
+  lastActiveAt?: string | null;
+  phoneVerifiedAt?: string | null;
+  emailVerifiedAt?: string | null;
+  acquisitionChannel?: string | null;
   createdAt: string;
   updatedAt?: string;
   profilePhotoUrl?: string | null;
@@ -401,6 +423,47 @@ export interface UserProfileDetail {
   totalAmountSpent: number;
   orders: UserOrderItem[];
   activityLogs: UserActivityLog[];
+  devices?: Array<{
+    id: string;
+    platform: string;
+    deviceModel?: string | null;
+    appVersion?: string | null;
+    isActive: boolean;
+    lastActiveAt?: string | null;
+  }>;
+  notificationStats?: {
+    total: number;
+    read: number;
+    clicked: number;
+    unread: number;
+  };
+  couponsRedeemed?: Array<{
+    id: string;
+    code: string;
+    description?: string | null;
+    discountAmount: number;
+    redeemedAt?: string | null;
+  }>;
+  disputesSummary?: {
+    filedCount: number;
+    againstCount: number;
+    recent: Array<{
+      id: string;
+      category: string;
+      status: string;
+      role: string;
+      description?: string | null;
+      createdAt?: string | null;
+    }>;
+  };
+  recentLoginAttempts?: Array<{
+    id: string;
+    channel: string;
+    success: boolean;
+    failureReason?: string | null;
+    ipAddress?: string | null;
+    createdAt?: string | null;
+  }>;
 }
 
 export interface VendorOrderItem {
@@ -652,7 +715,12 @@ export interface AuditLogItem extends Record<string, any> {
   entityName: string;
   entityId?: string;
   payload?: any;
+  beforeState?: Record<string, any> | null;
+  afterState?: Record<string, any> | null;
+  tenantId?: string | null;
+  correlationId?: string | null;
   ipAddress?: string;
+  userAgent?: string | null;
   createdAt: string;
 }
 
@@ -697,6 +765,27 @@ export interface CouponMetrics {
   activeCoupons: number;
   totalRedemptions: number;
   totalDiscountDisbursed: number;
+  totalOrderGmv?: number;
+  netRevenueCollected?: number;
+  roiMultiplier?: number;
+  uniqueRedeemers?: number;
+  repeatRedeemers?: number;
+  repeatUsageRatePct?: number;
+  contextBreakdown?: {
+    bookingRedemptions: number;
+    bookingGmv: number;
+    walletRedemptions: number;
+    walletGmv: number;
+  };
+  topCouponsByRoi?: Array<{
+    couponId: string;
+    code: string;
+    title: string;
+    redemptions: number;
+    orderGmv: number;
+    discountDisbursed: number;
+    roiMultiplier: number;
+  }>;
 }
 
 export interface CreateCouponPayload {
@@ -776,6 +865,22 @@ export interface BlogMetrics {
   published: number;
   drafts: number;
   totalViews: number;
+  seoCompleteCount?: number;
+  seoHealthPct?: number;
+  categoryBreakdown?: Array<{
+    category: string;
+    count: number;
+    publishedCount: number;
+    views: number;
+    avgViews: number;
+  }>;
+  leadAttribution?: {
+    totalLeads: number;
+    enterpriseDemoLeads: number;
+    newsletterSubscribers: number;
+    convertedLeads: number;
+    viewsPerLead: number;
+  };
 }
 
 export interface AssignmentItem {
@@ -956,10 +1061,16 @@ export interface SupportTicketItem {
   reporterRole: "DRIVER" | "VENDOR" | "USER" | string;
   reporterPhone: string;
   relatedTripId?: string;
+  category?: string;
   issueType: string;
   description: string;
   status: "PENDING" | "UNDER_REVIEW" | "RESOLVED" | string;
   operatorNotes?: string;
+  assignedToUserId?: string;
+  assignedToName?: string;
+  assignedTeam?: string;
+  lastUpdatedByName?: string;
+  lastUpdatedAt?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -1125,6 +1236,22 @@ export interface NotificationMetrics {
   };
   deliverySuccessRate: number;
   inAppNotificationsCount: number;
+  inAppReadCount?: number;
+  inAppClickedCount?: number;
+  readRatePct?: number;
+  clickThroughRatePct?: number;
+  optOutUsersCount?: number;
+  staleDevices30dCount?: number;
+  deviceMatrix?: Array<{
+    platform: string;
+    appVersion: string;
+    count: number;
+  }>;
+  topDeviceModels?: Array<{
+    platform: string;
+    deviceModel: string;
+    count: number;
+  }>;
 }
 
 export interface AudienceFilter {
@@ -1518,6 +1645,53 @@ export interface CorporateSosAlert {
   };
 }
 
+export interface CorporateSosSmsDeliveryItem {
+  id: string;
+  sosAlertId: string;
+  tenantId: string | null;
+  contactId: string | null;
+  recipientName: string;
+  recipientPhone: string;
+  status: "PENDING" | "SENT" | "SIMULATED" | "FAILED" | string;
+  providerMessageId: string | null;
+  error: string | null;
+  attemptCount: number;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export interface TripSosAlertItem {
+  id: string;
+  tripId: string;
+  triggeredByUserId: string;
+  triggeredByRole: string;
+  latitude: number | null;
+  longitude: number | null;
+  status: "NEW" | "ACKNOWLEDGED" | "RESOLVED" | "FALSE_ALARM" | string;
+  acknowledgedAt: string | null;
+  acknowledgedById: string | null;
+  resolvedAt: string | null;
+  resolvedById: string | null;
+  notes: string | null;
+  createdAt: string;
+  driver: {
+    id: string;
+    fullName: string;
+    phone: string;
+    vehiclePlate: string | null;
+    vehicleModel: string | null;
+  } | null;
+  vendor: {
+    id: string;
+    organizationName: string | null;
+    fullName: string | null;
+    phone: string | null;
+  } | null;
+  pickupAddress: string | null;
+  dropAddress: string | null;
+  tripStatus: string | null;
+}
+
 // ==========================================
 // DYNAMIC DISTANCE-BASED PRICING TYPES (PRD v1.0)
 // ==========================================
@@ -1834,6 +2008,7 @@ export interface FinanceDashboardData {
 }
 
 export interface DriverFinancialHistoryDetail {
+  lastSyncAt?: string;
   driver: {
     id: string;
     fullName: string;
@@ -1845,6 +2020,7 @@ export interface DriverFinancialHistoryDetail {
   };
   trips: Array<{
     id: string;
+    tripLabel?: string;
     orderId: string;
     pickupAddress: string;
     dropAddress: string;
@@ -1853,6 +2029,7 @@ export interface DriverFinancialHistoryDetail {
     totalEarnings: number;
     toll: number;
     parking: number;
+    paymentStatus?: string;
   }>;
   settlements: Array<{
     id: string;
@@ -1874,6 +2051,53 @@ export interface DriverFinancialHistoryDetail {
     referenceType: string;
     createdAt: string;
   }>;
+}
+
+export interface PayoutTripBreakdownItem {
+  id: string;
+  tripLabel: string;
+  orderId: string;
+  source?: "ON_DEMAND" | "CORPORATE_ETS";
+  driverName?: string;
+  pickupAddress: string;
+  dropAddress: string;
+  completedAt: string;
+  baseFare: number;
+  toll: number;
+  parking: number;
+  totalEarning: number;
+  paymentStatus: string;
+}
+
+export interface FailedTransactionItem {
+  id: string;
+  type: "SETTLEMENT" | "PAYMENT" | "CORPORATE_PAYOUT" | "PROVIDER_EVENT";
+  reference: string;
+  partyName: string;
+  partyPhone?: string;
+  amount: number;
+  status: string;
+  reason: string;
+  canRetry: boolean;
+  failedAt: string;
+}
+
+export interface TransactionRetryHistoryItem {
+  id: string;
+  targetType: string;
+  targetId: string;
+  reference: string;
+  outcome: string;
+  message: string;
+  retriedByName: string;
+  retriedAt: string;
+}
+
+export interface FinanceSyncStatusResponse {
+  lastSyncAt: string;
+  totalFailedCount: number;
+  failedItems: FailedTransactionItem[];
+  retryHistory: TransactionRetryHistoryItem[];
 }
 
 export interface FeatureFlagItem {
@@ -2263,6 +2487,10 @@ export interface AdminFleetSupportTicket {
   };
   createdAt: string;
   updatedAt: string;
+  assignedToUserId?: string;
+  assignedToName?: string;
+  lastUpdatedByName?: string;
+  lastUpdatedAt?: string;
   messages?: AdminFleetSupportMessage[];
 }
 
@@ -2271,6 +2499,661 @@ export interface AdminFleetSupportMetrics {
   open: number;
   inProgress: number;
   resolved: number;
+}
+
+export interface BusinessDashboardAlertItem {
+  code:
+    | "DORMANT_CORPORATES"
+    | "DRIVER_SUPPLY_SHORTAGE"
+    | "CANCELLATION_SPIKE"
+    | "UNFULFILLED_REQUIREMENTS"
+    | "INACTIVE_FLEETS"
+    | "INACTIVE_VENDORS"
+    | "KYC_BACKLOG_SLA"
+    | "DECLINING_ACTIVITY"
+    | "PARTICIPATION_SHIFT";
+  severity: "CRITICAL" | "WARNING" | "INFO";
+  title: string;
+  description: string;
+  count: number;
+  thresholdLabel: string;
+  href: string;
+}
+
+export interface BusinessDashboardData {
+  generatedAt: string;
+  timezone: "Asia/Kolkata";
+  range: string;
+  startDate: string;
+  endDate: string;
+  thresholds: {
+    idleCorporateDays: number;
+    kycPendingHours: number;
+    cancellationAlertPct: number;
+    minSupplyRatio: number;
+  };
+  overview: {
+    totalDrivers: number;
+    activeDrivers: number;
+    totalFleets: number;
+    activeFleets: number;
+    totalVendors: number;
+    activeVendors: number;
+    totalCorporateClients: number;
+    activeCorporateClients: number;
+    totalEmployees: number;
+    dailyCabBookings: number;
+    completedBookings: number;
+    activeRequirements: number;
+    requirementFulfilmentRatePct: number;
+    bookingCompletionRatePct: number;
+    pendingDriverFleetPayoutsInr: number;
+    completedTripMarginInr: number;
+  };
+  marketplaceHealth: {
+    drivers: {
+      registered: number;
+      verified: number;
+      availableNow: number;
+      busyNow: number;
+      inactiveOrOffline: number;
+      pendingKyc: number;
+      zeroCompletedTrips: number;
+    };
+    fleets: {
+      total: number;
+      active: number;
+      inactive: number;
+      noActiveDrivers: number;
+    };
+    vendors: {
+      total: number;
+      active: number;
+      inactive: number;
+    };
+    corporates: {
+      total: number;
+      active: number;
+      inactive: number;
+      noRecentBookings: number;
+    };
+  };
+  demandSupply: {
+    openDemandQty: number;
+    availableDriversNow: number;
+    supplyCoverageRatio: number;
+    unfulfilledRequirementsCount: number;
+    byVehicleCategory: Array<{
+      category: string;
+      demandQty: number;
+      totalDrivers: number;
+      availableDrivers: number;
+      coverageRatio: number;
+    }>;
+    byLocation: Array<{
+      corridor: string;
+      demandCount: number;
+      fulfilledCount: number;
+      fulfilmentRatePct: number;
+    }>;
+    byShift: Array<{
+      shift: string;
+      windowLabel: string;
+      demandCount: number;
+      bookingCount: number;
+    }>;
+  };
+  bookingPerformance: {
+    totalBookings: number;
+    completedBookings: number;
+    ongoingBookings: number;
+    cancelledBookings: number;
+    noShowBookings: number;
+    completionRatePct: number;
+    cancellationRatePct: number;
+    avgDailyBookings: number;
+    requirementFulfilmentRatePct: number;
+    trend: Array<{
+      date: string;
+      label: string;
+      bookings: number;
+      completed: number;
+      cancelled: number;
+      requirementsRaised: number;
+      requirementsFulfilled: number;
+    }>;
+  };
+  growthContribution: {
+    momBookingGrowthPct: number;
+    activeParticipantGrowthPct: number;
+    registrationToActivationFunnel: {
+      registeredDrivers: number;
+      kycSubmitted: number;
+      kycVerified: number;
+      firstTripCompleted: number;
+      verifiedPct: number;
+      activationPct: number;
+    };
+    corporateWiseBookings: Array<{
+      id: string;
+      name: string;
+      completedBookings: number;
+      totalBookings: number;
+      totalValueInr: number;
+    }>;
+    topFleets: Array<{
+      id: string;
+      name: string;
+      completedTrips: number;
+      activeDrivers: number;
+    }>;
+    topVendors: Array<{
+      id: string;
+      name: string;
+      fulfilledRequirements: number;
+      totalRequirements: number;
+    }>;
+    topDrivers: Array<{
+      id: string;
+      name: string;
+      completedTrips: number;
+      earningsInr: number;
+    }>;
+    decliningParticipants: Array<{
+      entityType: "CORPORATE" | "VENDOR";
+      id: string;
+      name: string;
+      previousCount: number;
+      currentCount: number;
+      dropPct: number;
+    }>;
+    noRecentActivityParticipants: Array<{
+      entityType: "CORPORATE" | "VENDOR" | "FLEET";
+      id: string;
+      name: string;
+      detail: string;
+    }>;
+  };
+  businessAlerts: BusinessDashboardAlertItem[];
+}
+
+export interface AdminTripLifecycleItem {
+  id: string;
+  requirementId: string;
+  status: string;
+  vehicleType: string;
+  pickupAddress: string;
+  dropAddress: string;
+  reportingTime: string;
+  createdAt: string;
+  assignedAt: string | null;
+  arrivedAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  totalLifecycleMinutes: number | null;
+  inTransitMinutes: number | null;
+  customerExpenseInr: number;
+  driverBaseInr: number;
+  driverTollInr: number;
+  driverParkingInr: number;
+  driverTotalEarningInr: number;
+  netPlatformSpreadInr: number;
+  marginPct: number;
+  bookedBy: {
+    kind: "CORPORATE" | "VENDOR";
+    id: string;
+    name: string;
+    phone?: string | null;
+    corporateTenantId?: string | null;
+  };
+  driver: {
+    id: string;
+    fullName: string;
+    phone?: string | null;
+    vehiclePlate?: string | null;
+    fleetName?: string | null;
+  };
+  rating: number | null;
+}
+
+export interface AdminTripLifecycleDetail {
+  id: string;
+  status: string;
+  vehicleType: string;
+  pickupAddress: string;
+  dropAddress: string;
+  selectedRouteSummary?: string | null;
+  selectedRouteDistanceM?: number | null;
+  telemetryPointCount: number;
+  reportingTime: string;
+  bookedBy: {
+    kind: "CORPORATE" | "VENDOR";
+    id: string;
+    name: string;
+    phone?: string | null;
+    corporateCode?: string | null;
+  };
+  driver: {
+    id: string;
+    fullName: string;
+    phone?: string | null;
+    vehicleType?: string | null;
+    vehicleModel?: string | null;
+    vehiclePlate?: string | null;
+    averageRating?: number;
+    fleetName?: string | null;
+    fleetCode?: string | null;
+  };
+  durations: {
+    dispatchWaitMinutes: number | null;
+    arrivalDelayMinutes?: number | null;
+    pickupWaitMinutes: number | null;
+    inTransitMinutes: number | null;
+    totalLifecycleMinutes: number | null;
+  };
+  actuals?: {
+    otpVerifiedAt?: string | null;
+    actualDistanceM?: number | null;
+    actualDurationSeconds?: number | null;
+    waitTimeSeconds?: number | null;
+    cancellationReason?: string | null;
+  };
+  economics: {
+    customerExpenseInr: number;
+    driverBaseInr: number;
+    driverTollInr: number;
+    driverParkingInr: number;
+    driverTotalEarningInr: number;
+    netPlatformSpreadInr: number;
+    marginPct: number;
+    hasEscort: boolean;
+    escortFareInr: number;
+    cancellationFineInr: number;
+    cancellationRefundInr: number;
+  };
+  timeline: Array<{
+    stage: string;
+    label: string;
+    timestamp: string;
+    detail: string;
+  }>;
+  dispatchWaves: Array<{
+    id: string;
+    waveNumber: number;
+    radiusKm: number;
+    candidatesFound: number;
+    offersSent: number;
+    outcome: string;
+    dispatchedAt: string;
+  }>;
+  offers: Array<{
+    id: string;
+    waveNumber: number;
+    driverId: string;
+    driverName: string;
+    driverPhone?: string | null;
+    offeredRate: number;
+    status: string;
+    distanceKm?: number | null;
+    etaMinutes?: number | null;
+    declineReason?: string | null;
+    seenAt: string | null;
+    respondedAt: string | null;
+    createdAt: string;
+  }>;
+  events: Array<{
+    id: string;
+    eventType: string;
+    latitude: number | null;
+    longitude: number | null;
+    metadata?: Record<string, any> | null;
+    createdAt: string;
+  }>;
+  reviews: Array<{
+    id: string;
+    rating: number;
+    feedback?: string | null;
+    reviewerName: string;
+    createdAt: string;
+  }>;
+}
+
+export interface AdminRequirementOverviewItem {
+  id: string;
+  status: string;
+  vehicleType: string;
+  quantity: number;
+  assignedQuantity: number;
+  pickupAddress: string;
+  dropAddress: string;
+  reportingTime: string;
+  totalAmount: number;
+  dispatchWaves: number;
+  dispatchWavesList?: Array<{
+    id: string;
+    waveNumber: number;
+    radiusKm: number | null;
+    candidatesFound: number;
+    offersSent: number;
+    outcome: string;
+    startedAt: string | null;
+  }>;
+  createdAt: string;
+  clientKind: "CORPORATE" | "VENDOR";
+  clientName: string;
+  offerSummary: {
+    sent: number;
+    accepted: number;
+    declined: number;
+    expired: number;
+  };
+  trips: Array<{
+    id: string;
+    status: string;
+    driverName?: string;
+    vehiclePlate?: string;
+  }>;
+}
+
+export interface FrequencyCohortAccount {
+  entityType: "CORPORATE" | "VENDOR";
+  id: string;
+  name: string;
+  phone?: string | null;
+  cadence: "DAILY" | "WEEKLY" | "BIWEEKLY" | "MONTHLY" | "OCCASIONAL" | "DORMANT";
+  activeDays30d: number;
+  bookings30d: number;
+  bookings90d: number;
+  avgWeeklyBookings: number;
+  totalValueInr90d: number;
+  lastBookingAt: string | null;
+}
+
+export interface FrequencyCohortReport {
+  summary: {
+    DAILY: number;
+    WEEKLY: number;
+    BIWEEKLY: number;
+    MONTHLY: number;
+    OCCASIONAL: number;
+    DORMANT: number;
+  };
+  accounts: FrequencyCohortAccount[];
+}
+
+export interface LeadCaptureItem {
+  id: string;
+  type: "ENTERPRISE_DEMO" | "NEWSLETTER" | string;
+  email: string;
+  phone?: string | null;
+  companyName?: string | null;
+  contactName?: string | null;
+  city?: string | null;
+  fleetRequirements?: string | null;
+  monthlyTripsEstimate?: string | null;
+  preferredVehicles?: string | null;
+  notes?: string | null;
+  status: "NEW" | "CONTACTED" | "RESOLVED" | string;
+  createdAt: string;
+}
+
+export interface AdminCorporateIntelligence {
+  tenant: { id: string; name: string; code: string; status: string };
+  summary: {
+    routes30d: number;
+    atRiskRoutes: number;
+    onTimeSlaPct: number;
+    avgRating: number | null;
+    feltSafePct: number | null;
+    feedbackCount: number;
+    pendingRequestsTotal: number;
+    customBookings30d: number;
+    customSpendInr: number;
+    shiftSpendInr: number;
+  };
+  telemetryHealth: {
+    pings24h: number;
+    avgSpeedKph: number;
+    overspeedAlerts: number;
+    lowBatteryPings: number;
+    lastPingAt: string | null;
+  };
+  routes: Array<{
+    id: string;
+    shiftDate: string;
+    shiftTime: string;
+    direction: string;
+    vehicleCategory: string;
+    status: string;
+    atRisk: boolean;
+    passengers: number;
+    driverName: string | null;
+    vehiclePlate: string | null;
+  }>;
+  safetyFeedback: {
+    topTags: Array<{ tag: string; count: number }>;
+    recent: Array<{
+      id: string;
+      rating: number;
+      feltSafe: boolean | null;
+      tags: string[];
+      comment: string | null;
+      driverName: string | null;
+      createdAt: string;
+    }>;
+  };
+  pendingQueues: {
+    noShowReactivations: Array<{
+      id: string;
+      monthKey: string;
+      explanation: string;
+      submittedAt: string;
+      employee: { fullName: string; employeeCode: string };
+    }>;
+    addressRequests: Array<{
+      id: string;
+      proposedAddress: string;
+      createdAt: string;
+      employee: { fullName: string };
+    }>;
+    managerRequests: Array<{
+      id: string;
+      type: string;
+      reason: string | null;
+      createdAt: string;
+      employee: { fullName: string };
+    }>;
+  };
+  policy: {
+    version: number;
+    cancelCutoffHours: number;
+    maxRideMinutes: number;
+    nightShiftStart: string;
+    nightShiftEnd: string;
+    dispatchWindowMinutes: number;
+  } | null;
+  holidays: Array<{
+    id: string;
+    name: string;
+    holidayDate: string;
+  }>;
+}
+
+export interface AdminFleetIntelligence {
+  fleet: { id: string; name: string; code: string; status: string };
+  driverHealth: {
+    total: number;
+    verified: number;
+    availableNow: number;
+    zeroCompletedTrips: number;
+  };
+  shiftSummary: {
+    total: number;
+    scheduled: number;
+    active: number;
+    completed: number;
+    cancelled: number;
+  };
+  shifts: Array<{
+    id: string;
+    title: string;
+    driverName: string;
+    shiftStart: string;
+    shiftEnd: string;
+    status: string;
+  }>;
+  incentiveRoi: {
+    totalCampaigns: number;
+    totalQualifiedSlots: number;
+    totalEstimatedLiabilityInr: number;
+    campaigns: Array<{
+      id: string;
+      name: string;
+      type: string;
+      targetTrips: number | null;
+      requiredDurationMinutes: number | null;
+      rewardAmount: number;
+      status: string;
+      enrolledDrivers: number;
+      qualifiedDrivers: number;
+      estimatedPayoutInr: number;
+    }>;
+  };
+  portalLogins: Array<{
+    id: string;
+    fullName: string;
+    role: string;
+    status: string;
+    lastLoginAt: string | null;
+  }>;
+}
+
+export interface AdminVendorIntelligence {
+  vendor: {
+    id: string;
+    organizationName: string;
+    fullName: string;
+    escrowBalanceInr: number;
+    corporateProxy: {
+      id: string;
+      name: string;
+      code: string;
+      status: string;
+    } | null;
+  };
+  cadence: {
+    segment: "DAILY" | "WEEKLY" | "BIWEEKLY" | "MONTHLY" | "OCCASIONAL" | "DORMANT";
+    activeDays30d: number;
+    bookings30d: number;
+    bookings90d: number;
+    avgWeeklyBookings: number;
+    daysSinceLastBooking: number | null;
+    fulfilmentRatePct: number;
+    noDriverAvailableCount: number;
+    totalSpentInr: number;
+  };
+  timeline: Array<{
+    id: string;
+    kind: "LEDGER" | "PAYMENT" | "REQUIREMENT";
+    title: string;
+    subtitle: string;
+    amountInr: number;
+    status: string;
+    timestamp: string;
+  }>;
+}
+
+export interface FinanceEnterpriseSummary {
+  subscriptions: {
+    totalRevenueInr: number;
+    totalDiscountInr: number;
+    paymentCount: number;
+    activeSubscribers: number;
+    recentPayments: Array<{
+      id: string;
+      driverId: string;
+      driverName: string;
+      driverPhone: string | null;
+      amountInr: number;
+      discountInr: number;
+      finalAmountInr: number;
+      paymentMethod: string;
+      paymentRef: string | null;
+      couponCode: string | null;
+      periodStart: string;
+      periodEnd: string;
+      createdAt: string;
+    }>;
+  };
+  quoteFunnel: {
+    windowDays: number;
+    totalQuotes: number;
+    confirmedQuotes: number;
+    expiredQuotes: number;
+    activeQuotes: number;
+    conversionRatePct: number;
+    peakQuotesCount: number;
+    confirmedSpreadInr: number;
+    overrideCount: number;
+    negativeSpreadCount: number;
+  };
+  bankLedger: {
+    totalAccounts: number;
+    verifiedCount: number;
+    pendingCount: number;
+    accounts: Array<{
+      id: string;
+      ownerType: string;
+      ownerId: string;
+      ownerName: string;
+      accountHolderName: string;
+      maskedAccountNumber: string;
+      ifsc: string;
+      bankName: string;
+      verificationStatus: string;
+      source: string;
+      updatedAt: string;
+    }>;
+  };
+}
+
+export interface CorporateInvoiceListItem {
+  id: string;
+  tenantId: string;
+  invoiceNumber: string;
+  billingPeriodStart: string;
+  billingPeriodEnd: string;
+  subtotalPaise: string | number;
+  gstPaise: string | number;
+  totalAmountPaise: string | number;
+  status: "DRAFT" | "ISSUED" | "PAID" | "DISPUTED" | string;
+  createdAt: string;
+  tenant?: { id: string; name: string; code: string } | null;
+}
+
+export interface AppVersionConfigItem {
+  id: string;
+  platform: string;
+  latestVersionName: string;
+  latestVersionCode: number;
+  minSupportedVersionCode: number;
+  forceUpdate: boolean;
+  releaseNotes: string[];
+  apkUrl?: string | null;
+  playStoreUrl?: string | null;
+  isActive: boolean;
+  updatedAt?: string | null;
+}
+
+export interface AppVersionConfigsResponse {
+  configs: AppVersionConfigItem[];
+  envFallback: {
+    latestVersionName: string;
+    latestVersionCode: number;
+    minSupportedVersionCode: number;
+    forceUpdate: boolean;
+  };
 }
 
 

@@ -1,5 +1,6 @@
 import {
   AdminMetrics,
+  BusinessDashboardData,
   DriverListItem,
   DriverDetail,
   VendorListItem,
@@ -74,6 +75,8 @@ import {
   CorporateTicketPriority,
   CorporateSosAlert,
   CorporateSosStatus,
+  CorporateSosSmsDeliveryItem,
+  TripSosAlertItem,
   CorporateTenantListItem,
   CorporateTenantProfile,
   CreateCorporateTenantInput,
@@ -101,10 +104,24 @@ import {
   FinanceDashboardData,
   FinanceTransactionItem,
   DriverFinancialHistoryDetail,
+  PayoutTripBreakdownItem,
+  FinanceSyncStatusResponse,
   FeatureFlagItem,
   CreateFeatureFlagPayload,
   UpdateFeatureFlagPayload,
   AnalyticsTrendsData,
+  AdminTripLifecycleItem,
+  AdminTripLifecycleDetail,
+  AdminRequirementOverviewItem,
+  FrequencyCohortReport,
+  LeadCaptureItem,
+  AdminCorporateIntelligence,
+  AdminFleetIntelligence,
+  AdminVendorIntelligence,
+  FinanceEnterpriseSummary,
+  CorporateInvoiceListItem,
+  AppVersionConfigsResponse,
+  AppVersionConfigItem,
 } from "./types";
 
 export function getApiBaseUrl(): string {
@@ -468,6 +485,19 @@ export const adminApi = {
   // Operational Metrics
   getMetrics: () => apiClient<AdminMetrics>("/admin/metrics"),
 
+  getBusinessDashboard: (params?: {
+    range?: string;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.range) searchParams.append("range", params.range);
+    if (params?.startDate) searchParams.append("startDate", params.startDate);
+    if (params?.endDate) searchParams.append("endDate", params.endDate);
+    const query = searchParams.toString() ? `?${searchParams.toString()}` : "";
+    return apiClient<BusinessDashboardData>(`/admin/dashboard/business${query}`);
+  },
+
   // Drivers & KYC
   getDriverSummary: () =>
     apiClient<import("./types").DriverSummaryStats>("/admin/drivers/summary"),
@@ -564,6 +594,34 @@ export const adminApi = {
     apiClient(`/admin/drivers/${id}/clear-cooldown`, {
       method: "POST",
     }),
+
+  uploadDriverDocument: (
+    driverId: string,
+    documentType: string,
+    file: File,
+    notes?: string,
+  ) => {
+    const formData = new FormData();
+    formData.append("document", file);
+    formData.append("documentType", documentType);
+    if (notes?.trim()) formData.append("notes", notes.trim());
+    return apiClient<{
+      success: boolean;
+      documentType: string;
+      fileName: string;
+      url: string;
+      rawUrl: string;
+    }>(`/admin/drivers/${encodeURIComponent(driverId)}/documents`, {
+      method: "POST",
+      body: formData,
+    });
+  },
+
+  removeDriverDocument: (driverId: string, documentType: string) =>
+    apiClient<{ success: boolean; documentType: string; message: string }>(
+      `/admin/drivers/${encodeURIComponent(driverId)}/documents/${encodeURIComponent(documentType)}`,
+      { method: "DELETE" },
+    ),
 
   // Corporate Vendors & Platform Users
   createVendor: (data: {
@@ -1207,6 +1265,20 @@ export const adminApi = {
       `/admin/finance/driver/${driverId}`,
     ),
 
+  getFinanceSyncStatus: () =>
+    apiClient<FinanceSyncStatusResponse>("/admin/finance/sync-status"),
+
+  retryFailedTransaction: (type: string, id: string) =>
+    apiClient<{
+      success: boolean;
+      outcome: string;
+      reference: string;
+      message: string;
+      retriedAt: string;
+    }>(`/admin/finance/transactions/${encodeURIComponent(type)}/${encodeURIComponent(id)}/retry`, {
+      method: "POST",
+    }),
+
   getTripFrequencyReport: (year: number, month: number, day?: number) => {
     const searchParams = new URLSearchParams({
       year: String(year),
@@ -1307,14 +1379,31 @@ export const adminApi = {
   },
 
   // Unified Helpdesk & Support Tickets
-  getSupportTickets: (params?: { status?: string; search?: string }) => {
+  getSupportTickets: (params?: { status?: string; search?: string; category?: string }) => {
     const searchParams = new URLSearchParams();
     if (params?.status && params.status !== "ALL")
       searchParams.append("status", params.status);
+    if (params?.category && params.category !== "ALL")
+      searchParams.append("category", params.category);
     if (params?.search) searchParams.append("search", params.search);
     const query = searchParams.toString() ? `?${searchParams.toString()}` : "";
     return apiClient<SupportTicketItem[]>(`/admin/support/tickets${query}`);
   },
+
+  assignSupportTicket: (
+    id: string,
+    data: { desk?: "ondemand" | "corporate" | "fleet"; assigneeId?: string; assigneeName?: string },
+  ) =>
+    apiClient<{
+      success: boolean;
+      id: string;
+      assignedToUserId: string;
+      assignedToName: string;
+      assignedAt: string;
+    }>(`/admin/support/tickets/${encodeURIComponent(id)}/assign`, {
+      method: "POST",
+      body: data,
+    }),
 
   resolveSupportTicket: (
     id: string,
@@ -1330,6 +1419,14 @@ export const adminApi = {
     const query = status && status !== "ALL" ? `?status=${status}` : "";
     return apiClient<SettlementListItem[]>(`/settlements${query}`);
   },
+
+  getSettlementTrips: (settlementId: string) =>
+    apiClient<{
+      settlementId: string;
+      amount: number;
+      status: string;
+      trips: PayoutTripBreakdownItem[];
+    }>(`/settlements/${encodeURIComponent(settlementId)}/trips`),
 
   processSettlement: (
     id: string,
@@ -1373,8 +1470,55 @@ export const adminApi = {
     }),
 
   // Platform Audit Logs
-  getAuditLogs: (limit = 50) =>
-    apiClient<AuditLogItem[]>(`/admin/audit-logs?limit=${limit}`),
+  getAuditLogs: (
+    limitOrFilter:
+      | number
+      | {
+          limit?: number;
+          entityName?: string;
+          actorRole?: string;
+          from?: string;
+          to?: string;
+          search?: string;
+        } = 50,
+  ) => {
+    const q = new URLSearchParams();
+    if (typeof limitOrFilter === "number") {
+      q.set("limit", String(limitOrFilter));
+    } else if (limitOrFilter) {
+      if (limitOrFilter.limit) q.set("limit", String(limitOrFilter.limit));
+      if (limitOrFilter.entityName && limitOrFilter.entityName !== "ALL")
+        q.set("entityName", limitOrFilter.entityName);
+      if (limitOrFilter.actorRole && limitOrFilter.actorRole !== "ALL")
+        q.set("actorRole", limitOrFilter.actorRole);
+      if (limitOrFilter.from) q.set("from", limitOrFilter.from);
+      if (limitOrFilter.to) q.set("to", limitOrFilter.to);
+      if (limitOrFilter.search?.trim())
+        q.set("search", limitOrFilter.search.trim());
+    }
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return apiClient<AuditLogItem[]>(`/admin/audit-logs${qs}`);
+  },
+
+  // Mobile App Release & Force-Update Control (Phase 7)
+  getAppVersions: () =>
+    apiClient<AppVersionConfigsResponse>("/admin/app-version"),
+
+  saveAppVersion: (dto: {
+    platform: string;
+    latestVersionName: string;
+    latestVersionCode: number;
+    minSupportedVersionCode: number;
+    forceUpdate?: boolean;
+    releaseNotes?: string[];
+    apkUrl?: string;
+    playStoreUrl?: string;
+    isActive?: boolean;
+  }) =>
+    apiClient<AppVersionConfigItem>("/admin/app-version", {
+      method: "PUT",
+      body: dto,
+    }),
 
   // Promotional Coupons & Discounts
   getCouponMetrics: () => apiClient<CouponMetrics>("/admin/coupons/metrics"),
@@ -2252,6 +2396,49 @@ export const adminApi = {
       allowForbidden: true,
     }),
 
+  listCorporateSosSmsDeliveries: (alertId: string) =>
+    apiClient<CorporateSosSmsDeliveryItem[]>(
+      `/corporate/safety/alerts/${alertId}/sms-deliveries`,
+      { allowForbidden: true },
+    ),
+
+  retryCorporateSosSms: (alertId: string) =>
+    apiClient<{
+      attempted: number;
+      sent: number;
+      failed: number;
+      simulated: number;
+      deliveries: CorporateSosSmsDeliveryItem[];
+    }>(`/corporate/safety/alerts/${alertId}/sms-deliveries/retry`, {
+      method: "POST",
+      body: {},
+      allowForbidden: true,
+    }),
+
+  listTripSosAlerts: (params?: { status?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.status && params.status !== "ALL") q.set("status", params.status);
+    if (params?.limit) q.set("limit", String(params.limit));
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return apiClient<TripSosAlertItem[]>(`/admin/safety/trip-sos${qs}`);
+  },
+
+  acknowledgeTripSosAlert: (id: string, notes?: string) =>
+    apiClient<TripSosAlertItem>(`/admin/safety/trip-sos/${id}/acknowledge`, {
+      method: "POST",
+      body: notes ? { notes } : {},
+    }),
+
+  resolveTripSosAlert: (
+    id: string,
+    notes?: string,
+    outcome: "RESOLVED" | "FALSE_ALARM" = "RESOLVED",
+  ) =>
+    apiClient<TripSosAlertItem>(`/admin/safety/trip-sos/${id}/resolve`, {
+      method: "POST",
+      body: { notes, outcome },
+    }),
+
   // ── Digio Driver Identity, DL, Vehicle RC, Biometric & Bank Verifications ──
   getDriverDigioVerifications: (driverId: string) =>
     apiClient<DigioEntityVerificationsResponse>(
@@ -2609,6 +2796,14 @@ export const adminApi = {
     }>(`/admin/fleets/payouts${qs}`);
   },
 
+  getFleetPayoutTrips: (payoutId: string) =>
+    apiClient<{
+      payoutId: string;
+      referenceCode: string;
+      totalAmount: number;
+      trips: PayoutTripBreakdownItem[];
+    }>(`/admin/fleets/payouts/${encodeURIComponent(payoutId)}/trips`),
+
   processFleetPayout: (
     payoutId: string,
     payload: {
@@ -2746,6 +2941,129 @@ export const adminApi = {
         body: { status, resolutionNote },
       },
     ),
+
+  // Phase 4: Native Trip Lifecycle, Requirements Overview, Frequency Cohorts & CRM Leads
+  getTripsLifecycle: (params?: {
+    status?: string;
+    search?: string;
+    fromDate?: string;
+    toDate?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.status && params.status !== "ALL") sp.set("status", params.status);
+    if (params?.search?.trim()) sp.set("search", params.search.trim());
+    if (params?.fromDate) sp.set("fromDate", params.fromDate);
+    if (params?.toDate) sp.set("toDate", params.toDate);
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    const qs = sp.toString() ? `?${sp.toString()}` : "";
+    return apiClient<{
+      items: AdminTripLifecycleItem[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/admin/trips/lifecycle${qs}`);
+  },
+
+  getTripLifecycleDetail: (tripId: string) =>
+    apiClient<AdminTripLifecycleDetail>(`/admin/trips/${tripId}/lifecycle`),
+
+  getRequirementsOverview: (params?: {
+    status?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.status && params.status !== "ALL") sp.set("status", params.status);
+    if (params?.search?.trim()) sp.set("search", params.search.trim());
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    const qs = sp.toString() ? `?${sp.toString()}` : "";
+    return apiClient<{
+      items: AdminRequirementOverviewItem[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/admin/requirements/overview${qs}`);
+  },
+
+  getFrequencyCohorts: () =>
+    apiClient<FrequencyCohortReport>("/admin/reports/frequency-cohorts"),
+
+  listLeads: (params?: {
+    type?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const sp = new URLSearchParams();
+    if (params?.type && params.type !== "ALL") sp.set("type", params.type);
+    if (params?.status && params.status !== "ALL") sp.set("status", params.status);
+    if (params?.page) sp.set("page", String(params.page));
+    if (params?.limit) sp.set("limit", String(params.limit));
+    const qs = sp.toString() ? `?${sp.toString()}` : "";
+    return apiClient<{
+      items: LeadCaptureItem[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/leads${qs}`);
+  },
+
+  updateLead: (id: string, body: { status?: string; notes?: string }) =>
+    apiClient<LeadCaptureItem>(`/leads/${id}`, {
+      method: "PATCH",
+      body,
+    }),
+
+  convertLeadToCorporate: (id: string) =>
+    apiClient<{ success: boolean; lead: LeadCaptureItem; corporateTenant: any }>(
+      `/leads/${id}/convert`,
+      { method: "POST" },
+    ),
+
+  // Phase 5: Corporate ETS, Fleet & Vendor Intelligence
+  getCorporateIntelligence: (tenantId: string) =>
+    apiClient<AdminCorporateIntelligence>(`/admin/companies/${tenantId}/intelligence`),
+
+  getFleetIntelligence: (fleetId: string) =>
+    apiClient<AdminFleetIntelligence>(`/admin/fleets/${fleetId}/intelligence`),
+
+  getVendorIntelligence: (vendorId: string) =>
+    apiClient<AdminVendorIntelligence>(`/admin/vendors/${vendorId}/intelligence`),
+
+  // Phase 6: Enterprise Finance, Corporate Invoices & Unified Bank Ledger
+  getFinanceEnterpriseSummary: () =>
+    apiClient<FinanceEnterpriseSummary>("/admin/finance/enterprise-summary"),
+
+  listCorporateInvoices: (params?: {
+    tenantId?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const q = new URLSearchParams();
+    if (params?.tenantId) q.set("tenantId", params.tenantId);
+    if (params?.status && params.status !== "ALL") q.set("status", params.status);
+    if (params?.page) q.set("page", String(params.page));
+    if (params?.limit) q.set("limit", String(params.limit));
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return apiClient<{
+      items: CorporateInvoiceListItem[];
+      pagination?: { total: number; page: number; limit: number; totalPages: number };
+    } | CorporateInvoiceListItem[]>(`/corporate/billing/invoices${qs}`, {
+      allowForbidden: true,
+    });
+  },
+
+  getCorporateInvoicePdfUrl: (invoiceId: string) =>
+    `${getApiBaseUrl()}/corporate/billing/invoices/${invoiceId}/pdf`,
 
   logoutAdmin: async () => {
     try {

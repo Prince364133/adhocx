@@ -17,7 +17,9 @@ import {
   Eye,
 } from "lucide-react";
 import { adminApi, apiClient, getApiBaseUrl } from "../../../lib/api/client";
-import { CorporateSosAlert } from "../../../lib/api/types";
+import { CorporateSosAlert, TripSosAlertItem } from "../../../lib/api/types";
+import { SosSmsDeliveryPanel } from "../../../components/safety/SosSmsDeliveryPanel";
+import { TripSosFeedSection } from "../../../components/safety/TripSosFeedSection";
 import {
   PageHeader,
   KpiStrip,
@@ -67,6 +69,10 @@ function formatRelativeTime(dateString?: string | null): string {
 
 export default function AdminSosCommandCenterPage() {
   const [alerts, setAlerts] = useState<CorporateSosAlert[]>([]);
+  const [tripAlerts, setTripAlerts] = useState<TripSosAlertItem[]>([]);
+  const [sourceScope, setSourceScope] = useState<
+    "ALL" | "CORPORATE" | "MARKETPLACE_TRIP"
+  >("ALL");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -106,8 +112,19 @@ export default function AdminSosCommandCenterPage() {
     if (!force && inFlightRef.current) return;
     inFlightRef.current = true;
     try {
-      const data = await adminApi.listCorporateSosAlerts({ limit: 100 });
-      setAlerts(Array.isArray(data) ? data : []);
+      const [corpRes, tripRes] = await Promise.allSettled([
+        adminApi.listCorporateSosAlerts({ limit: 100 }),
+        adminApi.listTripSosAlerts({ limit: 100 }),
+      ]);
+      if (corpRes.status === "rejected" && tripRes.status === "rejected") {
+        throw corpRes.reason || tripRes.reason;
+      }
+      setAlerts(corpRes.status === "fulfilled" && Array.isArray(corpRes.value) ? corpRes.value : []);
+      setTripAlerts(tripRes.status === "fulfilled" && Array.isArray(tripRes.value) ? tripRes.value : []);
+      if (corpRes.status === "rejected" || tripRes.status === "rejected") {
+        const failedPart = corpRes.status === "rejected" ? "Corporate SOS" : "Marketplace Trip SOS";
+        setFeedback({ type: "error", message: `Partial SOS feed warning: unable to load ${failedPart}.` });
+      }
       setLoadError("");
       setLastSyncedAt(new Date());
     } catch (err: any) {
@@ -124,10 +141,10 @@ export default function AdminSosCommandCenterPage() {
   useEffect(() => {
     void loadAlerts(true);
 
-    // 1. Establish SSE Connection (single-use ticket per connect; EventSource cannot send headers)
-    const channel = "admin:command-center:sos";
+    // 1. Establish SSE Connection for BOTH Corporate & Marketplace Trip SOS channels
+    const channels = ["admin:command-center:sos", "admin:safety"];
     let cancelled = false;
-    let es: EventSource | null = null;
+    const sources: EventSource[] = [];
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let attempts = 0;
     const MAX_ATTEMPTS = 6;
@@ -145,47 +162,50 @@ export default function AdminSosCommandCenterPage() {
     const connect = async () => {
       if (cancelled) return;
       try {
-        const { ticket } = await apiClient<{ ticket: string; expiresAt: string }>(
-          "/corporate/trips/live-stream-tickets",
-          { method: "POST", body: {} },
-        );
-        if (cancelled) return;
-        const url = `${getApiBaseUrl()}/notifications/events?channel=${encodeURIComponent(channel)}&ticket=${encodeURIComponent(ticket)}`;
-        const instance = new EventSource(url);
-        es = instance;
-        eventSourceRef.current = instance;
+        for (const ch of channels) {
+          const { ticket } = await apiClient<{ ticket: string; expiresAt: string }>(
+            "/corporate/trips/live-stream-tickets",
+            { method: "POST", body: {} },
+          );
+          if (cancelled) return;
+          const url = `${getApiBaseUrl()}/notifications/events?channel=${encodeURIComponent(ch)}&ticket=${encodeURIComponent(ticket)}`;
+          const instance = new EventSource(url);
+          sources.push(instance);
+          if (ch === "admin:command-center:sos") eventSourceRef.current = instance;
 
-        instance.onopen = () => {
-          attempts = 0;
-          setSseConnected(true);
-        };
+          instance.onopen = () => {
+            attempts = 0;
+            setSseConnected(true);
+          };
 
-        instance.onmessage = (event) => {
-          try {
-            const payload = JSON.parse(event.data);
-            if (payload && payload.event !== "heartbeat") {
-              setLastSyncedAt(new Date());
-              void loadAlerts(true);
-              if (payload.event === "CORPORATE_SOS_ALERT") {
-                setNewAlertFlash(
-                  `🚨 NEW P0 SOS Alert received for route ${payload.payload?.routeId || "corporate trip"}!`
-                );
-                setTimeout(() => setNewAlertFlash(null), 8000);
+          instance.onmessage = (event) => {
+            try {
+              const payload = JSON.parse(event.data);
+              if (payload && payload.event !== "heartbeat") {
+                setLastSyncedAt(new Date());
+                void loadAlerts(true);
+                if (
+                  payload.event === "CORPORATE_SOS_ALERT" ||
+                  payload.event === "EMERGENCY_SOS_ALERT"
+                ) {
+                  setNewAlertFlash(
+                    `🚨 NEW P0 SOS Alert received (${payload.payload?.routeId || payload.payload?.tripId || "live ride"})!`
+                  );
+                  setTimeout(() => setNewAlertFlash(null), 8000);
+                }
               }
+            } catch {
+              // Heartbeat or parse error
             }
-          } catch {
-            // Heartbeat or parse error
-          }
-        };
+          };
 
-        instance.onerror = () => {
-          // The ticket is single-use: never let EventSource auto-reconnect with it.
-          instance.close();
-          if (eventSourceRef.current === instance) eventSourceRef.current = null;
-          if (es === instance) es = null;
-          setSseConnected(false);
-          scheduleRetry();
-        };
+          instance.onerror = () => {
+            instance.close();
+            if (eventSourceRef.current === instance) eventSourceRef.current = null;
+            setSseConnected(false);
+            scheduleRetry();
+          };
+        }
       } catch {
         scheduleRetry();
       }
@@ -212,7 +232,7 @@ export default function AdminSosCommandCenterPage() {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
       clearInterval(interval);
-      if (es) es.close();
+      sources.forEach((s) => s.close());
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;
@@ -351,13 +371,17 @@ export default function AdminSosCommandCenterPage() {
   // KPI Calculations
   // ---------------------------------------------------------------------------
   const metrics = useMemo(() => {
-    const total = alerts.length;
-    const active = alerts.filter((a) => isActiveStatus(a.status)).length;
-    const critical = alerts.filter((a) => isCriticalUrgent(a.status)).length;
-    const investigating = alerts.filter((a) => a.status === "INVESTIGATING").length;
-    const resolved = alerts.filter((a) => a.status === "RESOLVED" || a.status === "FALSE_ALARM").length;
+    const combined = [
+      ...alerts.map((a) => ({ status: a.status })),
+      ...tripAlerts.map((t) => ({ status: t.status })),
+    ];
+    const total = combined.length;
+    const active = combined.filter((a) => isActiveStatus(a.status)).length;
+    const critical = combined.filter((a) => isCriticalUrgent(a.status)).length;
+    const investigating = combined.filter((a) => a.status === "INVESTIGATING").length;
+    const resolved = combined.filter((a) => a.status === "RESOLVED" || a.status === "FALSE_ALARM").length;
     return { total, active, critical, investigating, resolved };
-  }, [alerts]);
+  }, [alerts, tripAlerts]);
 
   // ---------------------------------------------------------------------------
   // Filtered Alerts
@@ -398,14 +422,14 @@ export default function AdminSosCommandCenterPage() {
   }, [alerts, activeTab, searchQuery]);
 
   return (
-    <div className="admin-page-container" style={{ padding: "24px", maxWidth: "1600px", margin: "0 auto" }}>
+    <main className="admin-page">
       {/* Real-time Flash Notification Banner */}
       {newAlertFlash && (
         <div
           role="alert"
           style={{
-            backgroundColor: "rgba(220, 38, 38, 0.12)",
-            border: "1.5px solid var(--color-danger, #DC2626)",
+            backgroundColor: "var(--color-danger-bg)",
+            border: "1.5px solid var(--color-danger)",
             borderRadius: "var(--radius-md, 8px)",
             padding: "12px 18px",
             marginBottom: "20px",
@@ -415,7 +439,7 @@ export default function AdminSosCommandCenterPage() {
             animation: "pulse 1.8s infinite",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "var(--color-danger, #DC2626)", fontWeight: 700, fontSize: "14px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "var(--color-danger)", fontWeight: 700, fontSize: "14px" }}>
             <AlertOctagon size={20} />
             <span>{newAlertFlash}</span>
           </div>
@@ -457,11 +481,11 @@ export default function AdminSosCommandCenterPage() {
                 gap: "6px",
                 padding: "6px 12px",
                 borderRadius: "9999px",
-                backgroundColor: sseConnected ? "rgba(22, 163, 74, 0.12)" : "rgba(87, 40, 178, 0.08)",
-                border: `1px solid ${sseConnected ? "rgba(22, 163, 74, 0.3)" : "rgba(87, 40, 178, 0.2)"}`,
+                backgroundColor: sseConnected ? "var(--color-success-bg)" : "var(--brand-primary-subtle)",
+                border: `1px solid ${sseConnected ? "var(--color-success-border)" : "var(--brand-primary-border)"}`,
                 fontSize: "12px",
                 fontWeight: 600,
-                color: sseConnected ? "#16A34A" : "var(--color-primary, #5728b2)",
+                color: sseConnected ? "var(--color-success)" : "var(--text-brand)",
               }}
               title={`Last synced: ${lastSyncedAt.toLocaleTimeString()}`}
             >
@@ -470,8 +494,8 @@ export default function AdminSosCommandCenterPage() {
                   width: "8px",
                   height: "8px",
                   borderRadius: "50%",
-                  backgroundColor: sseConnected ? "#16A34A" : "#5728b2",
-                  boxShadow: sseConnected ? "0 0 8px #16A34A" : "none",
+                  backgroundColor: sseConnected ? "var(--color-success)" : "var(--text-brand)",
+                  boxShadow: "none",
                 }}
               />
               <span>{sseConnected ? "Live SSE Synced" : "Auto-Polling (5s)"}</span>
@@ -496,12 +520,7 @@ export default function AdminSosCommandCenterPage() {
 
             <Button
               size="md"
-              style={{
-                backgroundColor: "var(--color-danger, #DC2626)",
-                color: "#FFFFFF",
-                border: "none",
-                fontWeight: 600,
-              }}
+              variant="danger"
               leftIcon={<AlertOctagon size={15} />}
               onClick={() => setIsRaiseModalOpen(true)}
             >
@@ -546,6 +565,20 @@ export default function AdminSosCommandCenterPage() {
 
       {/* Segmented Filter Tabs & Search Bar */}
       <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "20px" }}>
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <SegmentedTabs
+            tabs={[
+              { id: "ALL", label: "All Sources", count: alerts.length + tripAlerts.length },
+              { id: "CORPORATE", label: "Corporate ETS", count: alerts.length },
+              { id: "MARKETPLACE_TRIP", label: "Marketplace Trips", count: tripAlerts.length },
+            ]}
+            activeTab={sourceScope}
+            onChange={(val) =>
+              setSourceScope(val as "ALL" | "CORPORATE" | "MARKETPLACE_TRIP")
+            }
+          />
+        </div>
+
         <SegmentedTabs
           tabs={SOS_STATUS_TABS}
           activeTab={activeTab}
@@ -555,20 +588,43 @@ export default function AdminSosCommandCenterPage() {
         <FilterBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          searchPlaceholder="Search incident ID, route ID, driver name, vehicle plate, or tenant..."
+          searchPlaceholder="Search incident ID, route/trip ID, driver name, vehicle plate, or tenant..."
           onReset={() => {
             setSearchQuery("");
             setActiveTab("ALL");
+            setSourceScope("ALL");
           }}
         />
       </div>
+
+      {/* Unified Marketplace Trip SOS Incidents */}
+      {!loading &&
+        !loadError &&
+        (sourceScope === "ALL" || sourceScope === "MARKETPLACE_TRIP") && (
+          <TripSosFeedSection
+            alerts={tripAlerts}
+            activeStatusTab={activeTab}
+            searchQuery={searchQuery}
+            onRefresh={() => loadAlerts(true)}
+            onFeedback={(msg) => setFeedback(msg)}
+          />
+        )}
 
       {/* Main Content Area */}
       {loading ? (
         <CardLoadingSkeleton count={4} />
       ) : loadError ? (
         <ErrorState message={loadError} onRetry={() => void loadAlerts(true)} />
-      ) : filteredAlerts.length === 0 ? (
+      ) : sourceScope === "MARKETPLACE_TRIP" ? (
+        tripAlerts.length === 0 || (activeTab !== "ALL" && filteredAlerts.length === 0) ? (
+          <EmptyState
+            title="No matching marketplace trip SOS emergencies"
+            description="No active vendor or marketplace trip SOS records matched your filter."
+            icon={<CheckCircle2 size={24} />}
+          />
+        ) : null
+      ) : filteredAlerts.length === 0 &&
+        (sourceScope !== "ALL" || tripAlerts.length === 0) ? (
         <EmptyState
           title={searchQuery || activeTab !== "ALL" ? "No matching SOS incidents" : "No active SOS emergencies reported"}
           description={
@@ -636,7 +692,7 @@ export default function AdminSosCommandCenterPage() {
                         fontSize: "11px",
                         fontWeight: 800,
                         backgroundColor: isUrgent ? "var(--color-danger, #DC2626)" : "var(--color-primary, #5728b2)",
-                        color: "#FFFFFF",
+                        color: "var(--text-inverse, #FFFFFF)",
                         padding: "3px 10px",
                         borderRadius: "9999px",
                         letterSpacing: "0.04em",
@@ -691,7 +747,7 @@ export default function AdminSosCommandCenterPage() {
                           fontSize: "11px",
                           fontWeight: 700,
                           backgroundColor: "rgba(234, 88, 12, 0.12)",
-                          color: "#EA580C",
+                          color: "var(--color-warning)",
                           padding: "2px 8px",
                           borderRadius: "4px",
                         }}
@@ -734,7 +790,7 @@ export default function AdminSosCommandCenterPage() {
                       <User size={12} />
                       <span>ID: {alert.triggeredById.slice(0, 8)}...</span>
                       {alert.batteryPct !== null && alert.batteryPct !== undefined && (
-                        <span style={{ marginLeft: "8px", display: "inline-flex", alignItems: "center", gap: "2px", color: alert.batteryPct < 20 ? "#DC2626" : "var(--text-secondary)" }}>
+                        <span style={{ marginLeft: "8px", display: "inline-flex", alignItems: "center", gap: "2px", color: alert.batteryPct < 20 ? "var(--color-danger)" : "var(--text-secondary)" }}>
                           <Battery size={13} />
                           {alert.batteryPct}%
                         </span>
@@ -882,8 +938,8 @@ export default function AdminSosCommandCenterPage() {
                       <Button
                         size="sm"
                         style={{
-                          backgroundColor: "#2563EB",
-                          color: "#FFFFFF",
+                          backgroundColor: "var(--color-info)",
+                          color: "var(--text-inverse, #FFFFFF)",
                           border: "none",
                         }}
                         isLoading={actionLoadingId === alert.id}
@@ -897,8 +953,8 @@ export default function AdminSosCommandCenterPage() {
                       <Button
                         size="sm"
                         style={{
-                          backgroundColor: "#D97706",
-                          color: "#FFFFFF",
+                          backgroundColor: "var(--color-warning)",
+                          color: "var(--text-inverse, #FFFFFF)",
                           border: "none",
                         }}
                         isLoading={actionLoadingId === alert.id}
@@ -912,8 +968,8 @@ export default function AdminSosCommandCenterPage() {
                       <Button
                         size="sm"
                         style={{
-                          backgroundColor: "#DC2626",
-                          color: "#FFFFFF",
+                          backgroundColor: "var(--color-danger)",
+                          color: "var(--text-inverse, #FFFFFF)",
                           border: "none",
                         }}
                         isLoading={actionLoadingId === alert.id}
@@ -927,8 +983,8 @@ export default function AdminSosCommandCenterPage() {
                       <Button
                         size="sm"
                         style={{
-                          backgroundColor: "#16A34A",
-                          color: "#FFFFFF",
+                          backgroundColor: "var(--color-success)",
+                          color: "var(--text-inverse, #FFFFFF)",
                           border: "none",
                         }}
                         isLoading={actionLoadingId === alert.id}
@@ -1008,7 +1064,7 @@ export default function AdminSosCommandCenterPage() {
                       borderRadius: "6px",
                       backgroundColor: s.done ? "rgba(22, 163, 74, 0.08)" : "var(--bg-surface)",
                       border: `1px solid ${s.done ? "rgba(22, 163, 74, 0.3)" : "var(--border-subtle)"}`,
-                      color: s.done ? "#16A34A" : "var(--text-muted)",
+                      color: s.done ? "var(--color-success)" : "var(--text-muted)",
                       fontWeight: s.done ? 600 : 400,
                     }}
                   >
@@ -1093,6 +1149,9 @@ export default function AdminSosCommandCenterPage() {
               </div>
             </div>
 
+            {/* Emergency Contact SMS Fan-Out & Retry */}
+            <SosSmsDeliveryPanel alertId={selectedAlert.id} />
+
             {/* Quick Actions in Drawer */}
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               <h4 style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-secondary)" }}>
@@ -1112,7 +1171,7 @@ export default function AdminSosCommandCenterPage() {
                   <>
                     <Button
                       size="md"
-                      style={{ backgroundColor: "#2563EB", color: "#FFFFFF" }}
+                      variant="primary"
                       isLoading={actionLoadingId === selectedAlert.id}
                       onClick={() => void handleAcknowledge(selectedAlert.id)}
                     >
@@ -1120,7 +1179,7 @@ export default function AdminSosCommandCenterPage() {
                     </Button>
                     <Button
                       size="md"
-                      style={{ backgroundColor: "#D97706", color: "#FFFFFF" }}
+                      variant="outline"
                       isLoading={actionLoadingId === selectedAlert.id}
                       onClick={() => void handleInvestigate(selectedAlert.id)}
                     >
@@ -1128,7 +1187,7 @@ export default function AdminSosCommandCenterPage() {
                     </Button>
                     <Button
                       size="md"
-                      style={{ backgroundColor: "#16A34A", color: "#FFFFFF" }}
+                      variant="secondary"
                       isLoading={actionLoadingId === selectedAlert.id}
                       onClick={() => void handleResolve(selectedAlert.id, "RESOLVED")}
                     >
@@ -1299,6 +1358,6 @@ export default function AdminSosCommandCenterPage() {
           </div>
         </form>
       </Modal>
-    </div>
+    </main>
   );
 }
