@@ -71,6 +71,7 @@ export const EditRouteModal: React.FC<EditRouteModalProps> = ({
   if (!route) return null;
 
   const offices = tenant?.offices ?? [];
+  const activePolicy = tenant?.policies?.[0];
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -170,6 +171,11 @@ export const EditRouteModal: React.FC<EditRouteModalProps> = ({
               onChange={(e) => setMaxCapacity(Number(e.target.value) || 4)}
               style={inputStyle}
             />
+            {activePolicy && (
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                Policy default: {activePolicy.defaultVehicleCategory} · max {activePolicy.defaultCapacity} seats
+              </div>
+            )}
           </div>
         </div>
 

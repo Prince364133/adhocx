@@ -4,7 +4,7 @@ const { loadEnvConfig } = require('@next/env');
 loadEnvConfig(path.resolve(__dirname, '../..'));
 
 const googleMapsBrowserKey =
-  [process.env.GOOGLE_MAPS_BROWSER_API_KEY, process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY]
+  [process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY, process.env.GOOGLE_MAPS_BROWSER_API_KEY]
     .map((value) => value?.trim())
     .find(Boolean) || '';
 

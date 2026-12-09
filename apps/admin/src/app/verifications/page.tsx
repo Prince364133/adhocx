@@ -57,7 +57,7 @@ function VerificationCenterContent() {
   } = useVerificationActions(updateItemStatus);
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       <PageHeader
         title={(contextParam && CONTEXT_TITLES[contextParam]) || "Verification Center"}
         subtitle="Review, authenticate, and manage KYC submissions and enterprise applications"
@@ -174,6 +174,7 @@ function VerificationCenterContent() {
         }
         onDecline={(target) => openDeclineDialog(target)}
         isProcessing={isProcessing}
+        onRefreshQueue={refreshQueue}
         approvalBlockers={
           approvalBlockers &&
           selectedItem &&
@@ -195,7 +196,7 @@ function VerificationCenterContent() {
         onClose={closeDeclineDialog}
         isProcessing={isProcessing}
       />
-    </div>
+    </main>
   );
 }
 
@@ -203,9 +204,9 @@ export default function VerificationCenterPage() {
   return (
     <Suspense
       fallback={
-        <div className="admin-page">
+        <main className="admin-page">
           <div className="text-muted text-body-lg p-6">Loading Verification Center...</div>
-        </div>
+        </main>
       }
     >
       <VerificationCenterContent />

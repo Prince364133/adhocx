@@ -97,6 +97,53 @@ export function isValidShiftTime(hhmm: unknown): hhmm is string {
   return typeof hhmm === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm);
 }
 
+function parseHhmmMinutes(hhmm: string): number | null {
+  if (!isValidShiftTime(hhmm)) return null;
+  const [hh, mm] = hhmm.split(':').map(Number);
+  return hh * 60 + mm;
+}
+
+/**
+ * Checks whether an IST wall-clock `shiftTime` (`HH:mm`) falls inside a tenant's
+ * night-shift window (`nightShiftStart` .. `nightShiftEnd`). Supports overnight windows
+ * like `20:00` -> `06:00` as well as same-day windows like `01:00` -> `05:00`.
+ */
+export function isWithinNightShiftWindow(
+  shiftTime: string,
+  nightShiftStart = '20:00',
+  nightShiftEnd = '06:00',
+): boolean {
+  const t = parseHhmmMinutes(shiftTime);
+  if (t === null) return false;
+  const start = parseHhmmMinutes(nightShiftStart) ?? 20 * 60;
+  const end = parseHhmmMinutes(nightShiftEnd) ?? 6 * 60;
+  if (start === end) return false;
+  return start > end ? t >= start || t < end : t >= start && t < end;
+}
+
+/**
+ * Loads the latest effective CorporateTenantPolicy row for `tenantId` at `at` (or null).
+ * Shared across routing, execution, replanning, and safety so policy lookup logic is never duplicated.
+ */
+export async function resolveTenantRoutingPolicyRow(
+  db: any,
+  tenantId: string | null | undefined,
+  at: Date = new Date(),
+): Promise<Record<string, any> | null> {
+  const delegate = db?.corporateTenantPolicy;
+  if (!tenantId || typeof delegate?.findFirst !== 'function') return null;
+  try {
+    return (
+      (await delegate.findFirst({
+        where: { tenantId, effectiveFrom: { lte: at } },
+        orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
+      })) ?? null
+    );
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The cutoff is anchored on the employee's actual pickup:
  *  - LOGIN with a live planned stop  -> that stop's planned ETA (home pickup time)

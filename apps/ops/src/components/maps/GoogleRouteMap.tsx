@@ -7,6 +7,7 @@ import {
   bearingBetweenFixes,
   createLiveVehicleOverlay,
   LiveVehicleOverlay,
+  roadHeadingAtStart,
   VehicleMapFix,
 } from './liveVehicleOverlay';
 
@@ -137,36 +138,62 @@ export function GoogleRouteMap({
 
   const firstPickup = validStops.find((stop) => stop.stopType === 'PICKUP') ?? null;
 
+  const decodedRoadPoints = useMemo(() => {
+    if (!decodedPath || decodedPath.length < 2) return null;
+    const decodedPoints = decodedPath.flatMap((point) => {
+      const lat = parseMapCoordinate(point.lat, -90, 90);
+      const lng = parseMapCoordinate(point.lng, -180, 180);
+      return lat === null || lng === null ? [] : [{ lat, lng }];
+    });
+    return decodedPoints.length >= 2 ? decodedPoints : null;
+  }, [decodedPath]);
+
+  const isLogoutRoute = useMemo(
+    () =>
+      validStops.some((stop) => stop.stopType === 'DROPOFF' && Boolean(stop.employeeName)) ||
+      (validStops[0]?.stopType === 'PICKUP' && !validStops[0]?.employeeName),
+    [validStops],
+  );
+
   const pathPoints = useMemo(() => {
-    if (decodedPath && decodedPath.length >= 2) {
-      const decodedPoints = decodedPath.flatMap((point) => {
-        const lat = parseMapCoordinate(point.lat, -90, 90);
-        const lng = parseMapCoordinate(point.lng, -180, 180);
-        return lat === null || lng === null ? [] : [{ lat, lng }];
-      });
-      if (decodedPoints.length >= 2) {
-        const routeStart = decodedPoints[0];
-        if (
-          firstPickup &&
-          (routeStart.lat !== firstPickup.lat || routeStart.lng !== firstPickup.lng)
-        ) {
-          // Road geometry may start at a snapped point; connect it to the raw pickup coordinate.
-          return [{ lat: firstPickup.lat, lng: firstPickup.lng }, ...decodedPoints];
-        }
-        return decodedPoints;
+    if (decodedRoadPoints) {
+      const routeStart = decodedRoadPoints[0];
+      const isOriginFirstPickup =
+        firstPickup !== null &&
+        validStops[0] !== undefined &&
+        firstPickup.stopSequence === validStops[0].stopSequence &&
+        Math.abs(routeStart.lat - firstPickup.lat) <= 0.005 &&
+        Math.abs(routeStart.lng - firstPickup.lng) <= 0.005;
+      if (
+        isOriginFirstPickup &&
+        (routeStart.lat !== firstPickup.lat || routeStart.lng !== firstPickup.lng)
+      ) {
+        // Road geometry may start at a snapped point; connect it to the raw pickup coordinate.
+        return [{ lat: firstPickup.lat, lng: firstPickup.lng }, ...decodedRoadPoints];
       }
+      return decodedRoadPoints;
     }
     const pts = validStops.map((s) => ({ lat: Number(s.lat), lng: Number(s.lng) }));
     if (office && Number.isFinite(Number(office.lat)) && Number.isFinite(Number(office.lng))) {
-      const last = pts[pts.length - 1];
-      if (!last || Math.abs(last.lat - office.lat) > 0.0002 || Math.abs(last.lng - office.lng) > 0.0002) {
-        pts.push({ lat: Number(office.lat), lng: Number(office.lng) });
+      const officePt = { lat: Number(office.lat), lng: Number(office.lng) };
+      if (isLogoutRoute) {
+        const first = pts[0];
+        if (!first || Math.abs(first.lat - officePt.lat) > 0.0002 || Math.abs(first.lng - officePt.lng) > 0.0002) {
+          pts.unshift(officePt);
+        }
+      } else {
+        const last = pts[pts.length - 1];
+        if (!last || Math.abs(last.lat - officePt.lat) > 0.0002 || Math.abs(last.lng - officePt.lng) > 0.0002) {
+          pts.push(officePt);
+        }
       }
     }
     return pts;
-  }, [decodedPath, validStops, office, firstPickup]);
+  }, [decodedRoadPoints, validStops, office, firstPickup, isLogoutRoute]);
 
   const initialPickupHeading = useMemo(() => {
+    const roadHeading = roadHeadingAtStart(decodedRoadPoints);
+    if (roadHeading !== null) return roadHeading;
     if (!firstPickup) return null;
     const from: VehicleMapFix = {
       latitude: firstPickup.lat,
@@ -190,7 +217,7 @@ export function GoogleRouteMap({
       });
     }
     return null;
-  }, [firstPickup, validStops, office]);
+  }, [decodedRoadPoints, firstPickup, validStops, office]);
   const canDisplayRouteVehicle =
     vehicleAssigned || firstPickup !== null || Boolean(vehicleCategory || vehicleModel || gps);
 
@@ -295,12 +322,31 @@ export function GoogleRouteMap({
 
       // Draw actual road polyline
       if (pathPoints.length >= 2) {
+        const arrowPath = google.maps.SymbolPath?.FORWARD_CLOSED_ARROW;
         polylineRef.current = new google.maps.Polyline({
           path: pathPoints,
           geodesic: true,
           strokeColor: '#4F46E5',
           strokeOpacity: 0.92,
           strokeWeight: 5,
+          ...(arrowPath
+            ? {
+                icons: [
+                  {
+                    icon: {
+                      path: arrowPath,
+                      scale: 2.2,
+                      strokeColor: '#FFFFFF',
+                      strokeWeight: 1.2,
+                      fillColor: '#4F46E5',
+                      fillOpacity: 1,
+                    },
+                    offset: '36px',
+                    repeat: '140px',
+                  },
+                ],
+              }
+            : {}),
           map: mapRef.current,
         });
         for (const p of pathPoints) bounds.extend(p);
@@ -308,7 +354,7 @@ export function GoogleRouteMap({
 
       // Pickup / employee markers
       for (const stop of validStops) {
-        const isOfficeStop = stop.stopType === 'DROPOFF' && !stop.employeeName;
+        const isOfficeStop = !stop.employeeName;
         if (isOfficeStop) continue;
 
         const pos = { lat: Number(stop.lat), lng: Number(stop.lng) };
@@ -503,6 +549,11 @@ export function GoogleRouteMap({
         ? `PICKUP|${firstPickup.id ?? firstPickup.stopSequence}|${selectedFix.latitude}|${selectedFix.longitude}|${selectedFix.heading ?? ''}`
         : null;
 
+  const roadPathForOverlay = useMemo(
+    () => decodedRoadPoints ?? pathPoints,
+    [decodedRoadPoints, pathPoints],
+  );
+
   useEffect(() => {
     if (!canDisplayRouteVehicle) return;
     vehicleOverlayRef.current?.update({
@@ -510,6 +561,7 @@ export function GoogleRouteMap({
       fixKey,
       source: positionSource,
       fallbackHeading: initialPickupHeading,
+      roadPath: roadPathForOverlay,
       category: vehicleCategory,
       model: vehicleModel,
     });
@@ -522,6 +574,7 @@ export function GoogleRouteMap({
     mapInstanceReady,
     canDisplayRouteVehicle,
     initialPickupHeading,
+    roadPathForOverlay,
   ]);
 
   const hasGpsCoordinates = selectedGpsFix !== null;
@@ -691,8 +744,10 @@ export function GoogleRouteMap({
       >
         <Navigation size={12} />
         <span>
-          {decodedPath && decodedPath.length >= 2 ? 'Google Maps Live Traffic Road Path' : 'Planned Stop Waypoints'} ·{' '}
-          {validStops.filter((s) => !(s.stopType === 'DROPOFF' && !s.employeeName)).length} Pickups → Office
+          {decodedRoadPoints ? 'Google Maps Road Path' : 'Planned Stop Waypoints'} ·{' '}
+          {isLogoutRoute
+            ? `Office → ${validStops.filter((s) => Boolean(s.employeeName)).length} Dropoffs`
+            : `${validStops.filter((s) => Boolean(s.employeeName)).length} Pickups → Office`}
         </span>
       </div>
     </div>

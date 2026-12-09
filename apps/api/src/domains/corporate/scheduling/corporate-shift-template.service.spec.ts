@@ -24,13 +24,20 @@ describe('CorporateShiftTemplateService manager workflows', () => {
         findUnique: jest.fn(),
         update: jest.fn(),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        delete: jest.fn(),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      corporateTransportRequest: { deleteMany: jest.fn() },
       corporateEmployee: {
         count: jest.fn(),
         findMany: jest.fn(),
       },
       corporateOffice: { findFirst: jest.fn() },
       corporateHoliday: { create: jest.fn(), findMany: jest.fn() },
+      $transaction: jest.fn(async (work: (tx: any) => Promise<unknown>) => work({
+        corporateTransportRequest: { deleteMany: db.corporateTransportRequest.deleteMany },
+        corporateShiftTemplate: { delete: db.corporateShiftTemplate.delete },
+      })),
     };
     audit = { log: jest.fn().mockResolvedValue(undefined) };
     demand = {
@@ -38,6 +45,8 @@ describe('CorporateShiftTemplateService manager workflows', () => {
         templateId: 'shift-1',
         alreadyCurrent: false,
         requestsInserted: 2,
+        createdRequestIds: [],
+        planGroups: [],
         eligibleEmployees: 1,
         assignedEmployees: 1,
         horizonThrough: '2026-11-12',
@@ -86,6 +95,198 @@ describe('CorporateShiftTemplateService manager workflows', () => {
     );
   });
 
+  it('allows creating a shift with the same working days and hours', async () => {
+    db.corporateShiftTemplate.create.mockResolvedValue({ id: 'shift-2', name: 'Evening' });
+
+    await service.createShiftTemplate(
+      'tenant-1',
+      { name: 'Evening', loginTime: '09:00', logoutTime: '17:00', weekdays: [1, 2, 3, 4, 5] },
+    );
+
+    expect(db.corporateShiftTemplate.create).toHaveBeenCalled();
+  });
+
+  it('allows the same shift name with a different schedule', async () => {
+    db.corporateShiftTemplate.findFirst.mockResolvedValue(null);
+    db.corporateShiftTemplate.create.mockResolvedValue({ id: 'shift-2', name: 'Morning' });
+
+    await service.createShiftTemplate(
+      'tenant-1',
+      { name: 'Morning', loginTime: '10:00', logoutTime: '18:00', weekdays: [1, 2, 3, 4, 5] },
+    );
+
+    expect(db.corporateShiftTemplate.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ name: 'Morning', loginTime: '10:00', logoutTime: '18:00' }),
+      }),
+    );
+  });
+
+  it('allows updating a shift to an existing schedule', async () => {
+    const currentShift = {
+      id: 'shift-1',
+      name: 'Morning',
+      loginTime: '09:00',
+      logoutTime: '17:00',
+      weekdays: [1, 2, 3, 4, 5],
+      employeeIds: [],
+      isActive: true,
+    };
+    db.corporateShiftTemplate.findFirst.mockResolvedValue(currentShift);
+    db.corporateShiftTemplate.findUnique.mockResolvedValue({
+      id: 'shift-1',
+      employeeIds: [],
+      isActive: true,
+    });
+
+    await service.updateShiftTemplate(
+      'tenant-1',
+      'shift-1',
+      { name: 'Updated', loginTime: '09:00', logoutTime: '17:00', weekdays: [1, 2, 3, 4, 5] },
+      'admin-1',
+      UserRole.ADMIN,
+    );
+
+    expect(db.corporateShiftTemplate.updateMany).toHaveBeenCalled();
+  });
+
+  it('reports shift and route progress from the completed backend stages', async () => {
+    db.corporateEmployee.count.mockResolvedValue(1);
+    db.corporateShiftTemplate.findMany.mockResolvedValue([]);
+    demand.syncTemplateById.mockResolvedValue({
+      templateId: 'shift-1',
+      alreadyCurrent: false,
+      requestsInserted: 2,
+      createdRequestIds: ['request-1'],
+      planGroups: [{
+        tenantId: 'tenant-1',
+        officeId: 'office-1',
+        shiftDate: '2026-11-12',
+        shiftTime: '09:00',
+        direction: 'LOGIN',
+      }],
+      eligibleEmployees: 1,
+      assignedEmployees: 1,
+      horizonThrough: '2026-11-12',
+    });
+    db.corporateShiftTemplate.create.mockResolvedValue({
+      id: 'shift-1',
+      name: 'Morning',
+      employeeIds: ['employee-1'],
+      isActive: true,
+    });
+    const planner = {
+      plannerConfig: { horizonDays: 3, enabled: true },
+      tick: jest.fn().mockResolvedValue({ failed: 0, routesCreated: 2, skipped: false }),
+    };
+    service = new CorporateShiftTemplateService(db, audit, planner as any, demand);
+    const updates: Array<{ step: string; status: string; message?: string }> = [];
+
+    await service.createShiftTemplate(
+      'tenant-1',
+      { name: 'Morning', loginTime: '09:00', logoutTime: '17:00', employeeIds: ['employee-1'] },
+      'admin-1',
+      UserRole.ADMIN,
+      (update) => updates.push(update),
+    );
+
+    expect(demand.syncTemplateById).toHaveBeenCalledWith('shift-1', expect.any(Date), 3);
+    expect(planner.tick).toHaveBeenCalledTimes(1);
+    expect(planner.tick).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.any(Function),
+      {
+        groups: [{
+          tenantId: 'tenant-1',
+          officeId: 'office-1',
+          shiftDate: '2026-11-12',
+          shiftTime: '09:00',
+          direction: 'LOGIN',
+        }],
+      },
+    );
+    expect(updates.map(({ step, status }) => ({ step, status }))).toEqual([
+      { step: 'shift', status: 'completed' },
+      { step: 'routes', status: 'in_progress' },
+      { step: 'routes', status: 'completed' },
+    ]);
+    expect(updates[2].message).toContain('2 route(s) created');
+  });
+
+  it('keeps the shift when route creation fails', async () => {
+    db.corporateEmployee.count.mockResolvedValue(1);
+    db.corporateShiftTemplate.findMany.mockResolvedValue([]);
+    db.corporateShiftTemplate.create.mockResolvedValue({
+      id: 'shift-1',
+      name: 'Morning',
+      employeeIds: ['employee-1'],
+      isActive: true,
+    });
+    demand.syncTemplateById.mockResolvedValue({
+      templateId: 'shift-1',
+      alreadyCurrent: false,
+      requestsInserted: 1,
+      createdRequestIds: ['request-1'],
+      planGroups: [{
+        tenantId: 'tenant-1',
+        officeId: 'office-1',
+        shiftDate: '2026-11-12',
+        shiftTime: '09:00',
+        direction: 'LOGIN',
+      }],
+      eligibleEmployees: 1,
+      assignedEmployees: 1,
+      horizonThrough: '2026-11-12',
+    });
+    const planner = {
+      plannerConfig: { horizonDays: 3, enabled: true },
+      tick: jest.fn(async (_now: number, onFailure: (message: string) => void) => {
+        onFailure('Invalid tx.corporateRouteStop.create() invocation. Unique constraint failed on transport_request_id.');
+        return { failed: 1, routesCreated: 0, skipped: false };
+      }),
+    };
+    service = new CorporateShiftTemplateService(db, audit, planner as any, demand);
+    const updates: Array<{ step: string; status: string; message?: string }> = [];
+
+    const shift = await service.createShiftTemplate(
+      'tenant-1',
+      { name: 'Morning', loginTime: '09:00', logoutTime: '17:00', employeeIds: ['employee-1'] },
+      'admin-1',
+      UserRole.ADMIN,
+      (update) => updates.push(update),
+    );
+
+    expect(shift.id).toBe('shift-1');
+    expect(db.corporateShiftTemplate.delete).not.toHaveBeenCalled();
+    expect(updates).toContainEqual(expect.objectContaining({ step: 'routes', status: 'failed' }));
+    expect(updates).toContainEqual(expect.objectContaining({ step: 'shift', status: 'completed' }));
+  });
+
+  it('keeps the shift when demand generation throws', async () => {
+    db.corporateEmployee.count.mockResolvedValue(1);
+    db.corporateShiftTemplate.findMany.mockResolvedValue([]);
+    db.corporateShiftTemplate.create.mockResolvedValue({
+      id: 'shift-1',
+      name: 'Morning',
+      employeeIds: ['employee-1'],
+      isActive: true,
+    });
+    demand.syncTemplateById.mockRejectedValue(new Error('Demand service unavailable'));
+    const updates: Array<{ step: string; status: string; message?: string }> = [];
+
+    const shift = await service.createShiftTemplate(
+      'tenant-1',
+      { name: 'Morning', loginTime: '09:00', logoutTime: '17:00', employeeIds: ['employee-1'] },
+      'admin-1',
+      UserRole.ADMIN,
+      (update) => updates.push(update),
+    );
+
+    expect(shift.id).toBe('shift-1');
+    expect(db.corporateShiftTemplate.delete).not.toHaveBeenCalled();
+    expect(updates).toContainEqual(expect.objectContaining({ step: 'routes', status: 'failed' }));
+  });
+
   it('does not allow a manager to update another manager’s template', async () => {
     db.corporateShiftTemplate.findFirst.mockResolvedValue(null);
 
@@ -106,6 +307,28 @@ describe('CorporateShiftTemplateService manager workflows', () => {
         managerUserId: 'manager-1',
       },
     });
+  });
+
+  it('deletes only a manager-owned shift template and audits the deletion', async () => {
+    await expect(
+      service.deleteShiftTemplate('tenant-1', 'shift-1', 'manager-1', UserRole.CORPORATE_MANAGER),
+    ).resolves.toEqual({ id: 'shift-1', deleted: true });
+
+    expect(db.corporateShiftTemplate.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'shift-1', tenantId: 'tenant-1', managerUserId: 'manager-1' },
+    });
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'CORPORATE_SHIFT_TEMPLATE_DELETED',
+      entityId: 'shift-1',
+    }));
+  });
+
+  it('returns not found when the requested shift template cannot be deleted', async () => {
+    db.corporateShiftTemplate.deleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.deleteShiftTemplate('tenant-1', 'missing-shift', 'manager-1', UserRole.CORPORATE_MANAGER),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('imports valid existing employees and reports invalid rows', async () => {
@@ -204,7 +427,7 @@ describe('CorporateShiftTemplateService manager workflows', () => {
   });
 
   it('excludes the current shift and unchanged employees when checking update conflicts', async () => {
-    db.corporateShiftTemplate.findFirst.mockResolvedValue({
+    const currentShift = {
       id: 'shift-1',
       name: 'Morning',
       loginTime: '09:00',
@@ -212,7 +435,8 @@ describe('CorporateShiftTemplateService manager workflows', () => {
       weekdays: [1, 2, 3, 4, 5],
       employeeIds: ['employee-1'],
       isActive: true,
-    });
+    };
+    db.corporateShiftTemplate.findFirst.mockResolvedValue(currentShift);
     db.corporateEmployee.count.mockResolvedValue(2);
     db.corporateShiftTemplate.findMany.mockResolvedValue([]);
     db.corporateShiftTemplate.updateMany.mockResolvedValue({ count: 1 });

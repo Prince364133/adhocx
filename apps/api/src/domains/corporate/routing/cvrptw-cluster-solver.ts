@@ -40,6 +40,7 @@ export interface SolverConfig {
   officeRadiusKm: number; // default 50
   maxTripKm?: number; // default 50
   maxDetourRatio?: number;
+  maxRideMinutes?: number;
   routingPreference?: RouteRequestOptions['routingPreference'];
   avoidTolls?: boolean;
   avoidHighways?: boolean;
@@ -99,6 +100,7 @@ export interface SolverRouteOption {
   segments: SolverPlannedSegment[];
   path: [number, number][];
   status: 'Meets deadline' | 'Misses deadline';
+  exceedsMaxRide?: boolean;
   bufferStatus: 'Meets buffer' | 'Misses buffer';
   timeSource: string;
   driverPayout: number;
@@ -141,6 +143,7 @@ export interface SolverCalculatedRoute {
   distanceKm: number;
   driveMinutes: number;
   status: 'Meets deadline' | 'Misses deadline';
+  exceedsMaxRide?: boolean;
   bufferStatus: 'Meets buffer' | 'Misses buffer';
   timeSource: string;
   path: [number, number][]; // [lat, lng] array
@@ -516,6 +519,9 @@ export async function solveCabRoute(
 
     const meetsDeadline = arrival.getTime() <= config.loginTime.getTime();
     const meetsBuffer = arrival.getTime() <= targetArrival.getTime();
+    const maxRideMin = Number(config.maxRideMinutes);
+    const totalRideMinutes = (arrival.getTime() - departure.getTime()) / 60_000;
+    const exceedsMaxRide = Number.isFinite(maxRideMin) && maxRideMin > 0 && totalRideMinutes > maxRideMin;
     const detours = calculatePassengerDetours(people, officeCoord, 'LOGIN');
     const safetyCompliant = isSequenceSafetyCompliant(people, {
       isNightShift: config.isNightShift,
@@ -549,6 +555,7 @@ export async function solveCabRoute(
         segments,
         path: route.decodedPath,
         status: meetsDeadline ? 'Meets deadline' : 'Misses deadline',
+        exceedsMaxRide,
         bufferStatus: meetsBuffer ? 'Meets buffer' : 'Misses buffer',
         timeSource: route.isRealRoad ? 'Google Routes traffic aware' : 'High-fidelity road factor fallback',
         driverPayout,
@@ -780,6 +787,9 @@ export async function solveLogoutCabRoute(
     }
 
     const arrival = clock;
+    const maxRideMin = Number(config.maxRideMinutes);
+    const totalRideMinutes = (arrival.getTime() - departure.getTime()) / 60_000;
+    const exceedsMaxRide = Number.isFinite(maxRideMin) && maxRideMin > 0 && totalRideMinutes > maxRideMin;
     const detours = calculatePassengerDetours(people, officeCoord, 'LOGOUT');
     const safetyCompliant = isSequenceSafetyCompliant(people, {
       isNightShift: config.isNightShift,
@@ -812,6 +822,7 @@ export async function solveLogoutCabRoute(
         segments,
         path: route.decodedPath,
         status: 'Meets deadline',
+        exceedsMaxRide,
         bufferStatus: 'Meets buffer',
         timeSource: route.isRealRoad ? 'Google Routes traffic aware' : 'High-fidelity road factor fallback',
         driverPayout,

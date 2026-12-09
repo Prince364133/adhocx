@@ -53,7 +53,10 @@ const ROUTE_COLORS = [
   '#7C2D12', // Rust
 ];
 
-type RoutingPreference = 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
+import {
+  resolvePlannerDefaultsFromPolicy,
+  type RoutingPreference,
+} from '../../lib/policyHelpers';
 const PICKUP_DETAILS_ZOOM = 13;
 const ROSTER_FILE_EXTENSIONS = ['csv', 'xls', 'xlsx', 'xlsm', 'xlsb', 'xlt', 'xltx', 'xltm', 'xml', 'ods'];
 
@@ -84,6 +87,7 @@ function istLocalToIso(value: string): string | undefined {
 /** Settings a roster plan was calculated with; commit reuses them so persisted routes match the plan. */
 interface RosterPlanSettings {
   vehicleCategory: string;
+  cabCapacity?: number | null;
   stopDwellMinutes: number;
 }
 
@@ -166,12 +170,20 @@ export default function RouteOptimizerPage() {
   const [logoutDeadline, setLogoutDeadline] = useState(tomorrowEveningIst);
   const [officeRadiusKm, setOfficeRadiusKm] = useState(50);
   const [maxTripKm, setMaxTripKm] = useState(50);
+  const [maxDetourRatio, setMaxDetourRatio] = useState(1.45);
+  const [maxRideMinutes, setMaxRideMinutes] = useState(120);
   const [uploadVehicleCategory, setUploadVehicleCategory] = useState('ALL');
+  const [cabCapacity, setCabCapacity] = useState<number | null>(null);
   const [stopDwellMinutes, setStopDwellMinutes] = useState(10);
   const [bufferMinutes, setBufferMinutes] = useState(15);
   const [routingPreference, setRoutingPreference] = useState<RoutingPreference>('TRAFFIC_AWARE');
   const [avoidTolls, setAvoidTolls] = useState(true);
   const [avoidHighways, setAvoidHighways] = useState(false);
+  const [nightShiftWindow, setNightShiftWindow] = useState<{ start: string; end: string }>({
+    start: '20:00',
+    end: '06:00',
+  });
+  const [activePolicyVersion, setActivePolicyVersion] = useState<number | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   // Company & Office Hub State
@@ -263,6 +275,23 @@ export default function RouteOptimizerPage() {
     };
   }, []);
 
+  const applyTenantPolicy = useCallback((tenant: CorporateTenantOption | null | undefined) => {
+    const resolved = resolvePlannerDefaultsFromPolicy(tenant?.policies?.[0]);
+    setUploadVehicleCategory(resolved.vehicleCategory);
+    setCabCapacity(resolved.cabCapacity);
+    setOfficeRadiusKm(resolved.officeRadiusKm);
+    setMaxTripKm(resolved.maxTripKm);
+    setMaxDetourRatio(resolved.maxDetourRatio);
+    setMaxRideMinutes(resolved.maxRideMinutes);
+    setStopDwellMinutes(resolved.stopDwellMinutes);
+    setBufferMinutes(resolved.bufferMinutes);
+    setRoutingPreference(resolved.routingPreference);
+    setAvoidTolls(resolved.avoidTolls);
+    setAvoidHighways(resolved.avoidHighways);
+    setNightShiftWindow({ start: resolved.nightShiftStart, end: resolved.nightShiftEnd });
+    setActivePolicyVersion(resolved.policyVersion);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -298,7 +327,7 @@ export default function RouteOptimizerPage() {
               window.dispatchEvent(new Event('adhocx:ops-tenant-changed'));
             } catch {}
           }
-          if (!tenant.offices?.length) {
+          if (!tenant.offices?.length || !tenant.policies?.length) {
             tenant = await opsApi.getTenant(tenant.id);
             if (cancelled) return;
           }
@@ -310,10 +339,7 @@ export default function RouteOptimizerPage() {
           const office = selectedTenant.offices?.[0];
           setSelectedOfficeId(office?.id ?? '');
           if (office?.addressText || office?.name) setOfficeAddress(office.addressText || office.name);
-          const policyDwell = tenant.policies?.[0]?.stopDwellMinutes;
-          if (typeof policyDwell === 'number') {
-            setStopDwellMinutes(Math.min(Math.max(policyDwell, 1), 10));
-          }
+          applyTenantPolicy(selectedTenant);
           setUploadCompanyLoading(false);
         }
       } catch (err) {
@@ -359,15 +385,14 @@ export default function RouteOptimizerPage() {
       const office = cached.offices[0];
       setSelectedOfficeId(office.id);
       setOfficeAddress(office.addressText || office.name || '');
-      const policyDwell = cached.policies?.[0]?.stopDwellMinutes;
-      if (typeof policyDwell === 'number') {
-        setStopDwellMinutes(Math.min(Math.max(policyDwell, 1), 10));
-      }
-      return;
+      applyTenantPolicy(cached);
     }
 
-    setUploadCompanyLoading(true);
+    if (!cached?.offices?.length) {
+      setUploadCompanyLoading(true);
+    }
     try {
+      // Always refresh tenant detail so recent Corporate Settings updates are reflected immediately.
       const detailed = await opsApi.getTenant(nextTenantId);
       setTenants((current) => {
         const exists = current.some((item) => item.id === detailed.id);
@@ -376,14 +401,15 @@ export default function RouteOptimizerPage() {
           : [detailed, ...current];
       });
       const office = detailed.offices?.[0];
-      setSelectedOfficeId(office?.id ?? '');
-      setOfficeAddress(office?.addressText || office?.name || '');
-      const policyDwell = detailed.policies?.[0]?.stopDwellMinutes;
-      if (typeof policyDwell === 'number') {
-        setStopDwellMinutes(Math.min(Math.max(policyDwell, 1), 10));
+      if (!cached?.offices?.length) {
+        setSelectedOfficeId(office?.id ?? '');
+        setOfficeAddress(office?.addressText || office?.name || '');
       }
+      applyTenantPolicy(detailed);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? `Could not load company offices: ${err.message}` : 'Could not load company offices.');
+      if (!cached?.offices?.length) {
+        setErrorMsg(err instanceof Error ? `Could not load company offices: ${err.message}` : 'Could not load company offices.');
+      }
     } finally {
       setUploadCompanyLoading(false);
     }
@@ -908,6 +934,7 @@ export default function RouteOptimizerPage() {
     }
     const settingsForPlan: RosterPlanSettings = {
       vehicleCategory: uploadVehicleCategory,
+      cabCapacity,
       stopDwellMinutes: dwell,
     };
 
@@ -947,9 +974,14 @@ export default function RouteOptimizerPage() {
       formData.append('direction', direction);
       formData.append('officeRadiusKm', String(officeRadiusKm));
       formData.append('maxTripKm', String(maxTripKm));
+      formData.append('maxDetourRatio', String(maxDetourRatio));
+      formData.append('maxRideMinutes', String(maxRideMinutes));
       formData.append('pickupWaitMinutes', String(dwell));
       formData.append('bufferMinutes', String(bufferMinutes));
       formData.append('vehicleCategory', uploadVehicleCategory);
+      if (cabCapacity !== null && cabCapacity > 0) {
+        formData.append('cabCapacity', String(cabCapacity));
+      }
       formData.append('routingPreference', routingPreference);
       formData.append('avoidTolls', String(avoidTolls));
       formData.append('avoidHighways', String(avoidHighways));
@@ -1168,6 +1200,7 @@ export default function RouteOptimizerPage() {
             direction: routeDirection,
             // Commit with the settings the plan was calculated with, not later form edits.
             vehicleCategory: planSettings.vehicleCategory,
+            ...(planSettings.cabCapacity ? { cabCapacity: planSettings.cabCapacity } : {}),
             stopDwellMinutes: planSettings.stopDwellMinutes,
             ...({ includeMetadata: true } as any),
           });
@@ -1800,7 +1833,7 @@ export default function RouteOptimizerPage() {
                       </div>
                     </div>
 
-                    {/* Dwell and Buffer */}
+                    {/* Dwell, Buffer, Capacity, Detour & Max Ride */}
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                       <div>
                         <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
@@ -1846,6 +1879,88 @@ export default function RouteOptimizerPage() {
                           }}
                         />
                       </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                          Max Passengers / Cab
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={12}
+                          placeholder="Category max"
+                          value={cabCapacity ?? ''}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (!raw) setCabCapacity(null);
+                            else setCabCapacity(Math.min(12, Math.max(1, Math.round(Number(raw) || 1))));
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '8px 12px',
+                            backgroundColor: 'var(--bg-input)',
+                            border: '1px solid var(--border-subtle)',
+                            borderRadius: '6px',
+                            color: 'var(--text-primary)',
+                            fontSize: '13px',
+                            outline: 'none',
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                          Max Detour Ratio
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={2.5}
+                          step={0.05}
+                          value={maxDetourRatio}
+                          onChange={(e) => setMaxDetourRatio(Math.min(2.5, Math.max(1, Number(e.target.value) || 1.45)))}
+                          style={{
+                            width: '100%',
+                            padding: '8px 12px',
+                            backgroundColor: 'var(--bg-input)',
+                            border: '1px solid var(--border-subtle)',
+                            borderRadius: '6px',
+                            color: 'var(--text-primary)',
+                            fontSize: '13px',
+                            outline: 'none',
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                          Max Ride Duration (m)
+                        </label>
+                        <input
+                          type="number"
+                          min={15}
+                          max={240}
+                          value={maxRideMinutes}
+                          onChange={(e) => setMaxRideMinutes(Math.min(240, Math.max(15, Math.round(Number(e.target.value) || 120))))}
+                          style={{
+                            width: '100%',
+                            padding: '8px 12px',
+                            backgroundColor: 'var(--bg-input)',
+                            border: '1px solid var(--border-subtle)',
+                            borderRadius: '6px',
+                            color: 'var(--text-primary)',
+                            fontSize: '13px',
+                            outline: 'none',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+                      <span>
+                        Corporate policy {activePolicyVersion ? `v${activePolicyVersion}` : 'defaults'} · Night shift window:{' '}
+                        <strong>{nightShiftWindow.start} – {nightShiftWindow.end}</strong>
+                      </span>
                     </div>
 
                     {/* File Drag and Drop */}

@@ -30,6 +30,27 @@ import { assertPhoneAvailable, assertVehiclePlateAvailable, sanitizeRealName } f
 import { hashPassword } from '../../common/utils/password.util';
 import { RedisService } from '../../redis/redis.service';
 import { DigioService } from '../digio/digio.service';
+import { runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
+import { buildBusinessDashboard, type BusinessDashboardResponse } from './dashboard-business.helper';
+import {
+  listTripsWithLifecycle,
+  getTripLifecycleDetail,
+  getRequirementsOverview,
+  getFrequencyCohortReport,
+} from './trip-lifecycle.helper';
+import {
+  getCorporateIntelligence,
+  getVendorIntelligence,
+} from './ecosystem-intelligence.helper';
+import { getFinanceEnterpriseSummary } from './finance-enterprise.helper';
+import {
+  getUser360Telemetry,
+  listAppVersionConfigs,
+  upsertAppVersionConfig,
+  listTripSosAlerts,
+  acknowledgeTripSosAlert,
+  resolveTripSosAlert,
+} from './platform-telemetry.helper';
 
 @Injectable()
 export class AdminService {
@@ -338,6 +359,86 @@ export class AdminService {
     const kyc = processedKyc && typeof processedKyc === 'object' ? { ...processedKyc } : {};
     const docs = await this.signDriverDocuments(driver, kyc);
 
+    const client = this.db as any;
+    const [kycAuditLogs, kycReviewRows] = await Promise.all([
+      this.db.auditLog?.findMany
+        ? this.db.auditLog
+            .findMany({
+              where: {
+                entityName: 'DRIVER',
+                entityId: id,
+              },
+              include: {
+                actor: { select: { id: true, fullName: true, phone: true, role: true } },
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 30,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      client.kycReviewHistory?.findMany
+        ? client.kycReviewHistory
+            .findMany({
+              where: { driverId: id },
+              orderBy: { createdAt: 'desc' },
+              take: 30,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    const mappedAuditHistory = (kycAuditLogs || []).map((log: any) => {
+      const meta = log.payload && typeof log.payload === 'object' ? (log.payload as Record<string, any>) : {};
+      return {
+        id: log.id,
+        action: log.action,
+        previousStatus: meta.previousStatus || undefined,
+        nextStatus: meta.nextStatus || meta.status || undefined,
+        reason: meta.reason || meta.complianceOverride?.reason || undefined,
+        notes: meta.notes || undefined,
+        documentType: meta.documentType || undefined,
+        reviewedById: log.actorId || undefined,
+        reviewedByName:
+          log.actor?.fullName ||
+          log.actor?.phone ||
+          (log.actorRole ? `AdhocX ${log.actorRole}` : 'AdhocX Administrator'),
+        reviewedByRole: log.actor?.role || log.actorRole || 'ADMIN',
+        reviewedAt: log.createdAt instanceof Date ? log.createdAt.toISOString() : String(log.createdAt),
+      };
+    });
+
+    const mappedKycRows = (kycReviewRows || []).map((row: any) => ({
+      id: `kyc-${row.id}`,
+      action: row.action,
+      previousStatus: row.previousStatus || undefined,
+      nextStatus: row.newStatus || row.nextStatus || undefined,
+      reason: row.reason || undefined,
+      notes: row.metadata?.notes || undefined,
+      documentType: row.documentType || undefined,
+      reviewedById: row.reviewerUserId || undefined,
+      reviewedByName: row.reviewerName || 'AdhocX Administrator',
+      reviewedByRole: 'ADMIN',
+      reviewedAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
+    }));
+
+    const seenKeys = new Set<string>();
+    const reviewHistory = [...mappedKycRows, ...mappedAuditHistory]
+      .sort((a, b) => new Date(b.reviewedAt).getTime() - new Date(a.reviewedAt).getTime())
+      .filter((item) => {
+        const bucket = item.reviewedAt.slice(0, 16);
+        const key = `${item.action}:${bucket}:${item.documentType || ''}`;
+        if (seenKeys.has(key)) return false;
+        seenKeys.add(key);
+        return true;
+      });
+
+    const latestApproval =
+      reviewHistory.find((entry: any) =>
+        ['ADMIN_DRIVER_VERIFIED', 'ADMIN_DRIVER_REJECTED', 'ADMIN_DRIVER_SUSPENDED', 'ADMIN_DRIVER_REACTIVATED', 'OPS_DRIVER_SUSPENDED', 'OPS_DRIVER_REACTIVATED'].includes(
+          entry.action,
+        ),
+      ) || null;
+
     return {
       ...driver,
       ...docs,
@@ -346,6 +447,8 @@ export class AdminService {
       phone: driver.phone || driver.user?.phone || '',
       email: driver.user?.email || (driver.kycDocuments as any)?.email || undefined,
       fullName: sanitizeRealName(driver.fullName) || sanitizeRealName(driver.user?.fullName) || driver.phone || 'Driver Applicant',
+      reviewHistory,
+      latestApproval,
     };
   }
 
@@ -427,6 +530,14 @@ export class AdminService {
         ...(blockers.length ? { complianceOverride: { reason: overrideReason, blockers } } : {}),
       },
     });
+    await this.recordKycHistory({
+      driverId: id,
+      reviewerUserId: adminId,
+      action: 'APPROVED',
+      previousStatus: driver.verificationStatus as VerificationStatus,
+      newStatus: VerificationStatus.VERIFIED,
+      reason: overrideReason || dto.notes || undefined,
+    });
 
     if (this.notifications) {
       this.notifications
@@ -462,6 +573,40 @@ export class AdminService {
 
     this.logger.log(`Driver ${id} verified by admin ${adminId}`);
     return updated;
+  }
+
+  private async recordKycHistory(params: {
+    driverId: string;
+    reviewerUserId?: string;
+    action: string;
+    previousStatus?: VerificationStatus;
+    newStatus?: VerificationStatus;
+    documentType?: string;
+    reason?: string;
+    metadata?: Record<string, any>;
+  }): Promise<void> {
+    await runSafeTelemetry(this.logger, `KycReviewHistory(${params.driverId})`, async () => {
+      const client = this.db as any;
+      if (!client.kycReviewHistory) return;
+      const reviewer = params.reviewerUserId
+        ? await this.db.user
+            .findUnique({ where: { id: params.reviewerUserId }, select: { fullName: true } })
+            .catch(() => null)
+        : null;
+      await client.kycReviewHistory.create({
+        data: {
+          driverId: params.driverId,
+          ...(params.reviewerUserId ? { reviewerUserId: params.reviewerUserId } : {}),
+          reviewerName: reviewer?.fullName || 'AdhocX Admin',
+          action: params.action,
+          ...(params.previousStatus ? { previousStatus: params.previousStatus } : {}),
+          ...(params.newStatus ? { newStatus: params.newStatus } : {}),
+          ...(params.documentType ? { documentType: params.documentType } : {}),
+          ...(params.reason ? { reason: params.reason } : {}),
+          ...(params.metadata ? { metadata: params.metadata } : {}),
+        },
+      });
+    });
   }
 
   private async notifyFleetDriverVerificationChanged(
@@ -518,6 +663,14 @@ export class AdminService {
         nextStatus: VerificationStatus.REJECTED,
         reason: dto.reason,
       },
+    });
+    await this.recordKycHistory({
+      driverId: id,
+      reviewerUserId: adminId,
+      action: 'REJECTED',
+      previousStatus: driver.verificationStatus as VerificationStatus,
+      newStatus: VerificationStatus.REJECTED,
+      reason: dto.reason,
     });
 
     if (this.notifications) {
@@ -593,6 +746,14 @@ export class AdminService {
         reason: dto.reason,
       },
     });
+    await this.recordKycHistory({
+      driverId: id,
+      reviewerUserId: adminId,
+      action: `${actorRole}_DRIVER_SUSPENDED`,
+      previousStatus: driver.verificationStatus as VerificationStatus,
+      newStatus: VerificationStatus.SUSPENDED,
+      reason: dto.reason,
+    });
 
     await this.notifyFleetDriverVerificationChanged(driver, VerificationStatus.SUSPENDED, dto.reason);
 
@@ -652,6 +813,14 @@ export class AdminService {
         nextStatus: VerificationStatus.VERIFIED,
         notes: dto.notes,
       },
+    });
+    await this.recordKycHistory({
+      driverId: id,
+      reviewerUserId: adminId,
+      action: `${actorRole}_DRIVER_REACTIVATED`,
+      previousStatus: driver.verificationStatus as VerificationStatus,
+      newStatus: VerificationStatus.VERIFIED,
+      metadata: { notes: dto.notes },
     });
 
     await this.notifyFleetDriverVerificationChanged(driver, VerificationStatus.VERIFIED, dto.notes);
@@ -727,6 +896,206 @@ export class AdminService {
 
     this.logger.log(`Driver ${id} cooldown cleared by admin ${adminId}`);
     return updated;
+  }
+
+  /**
+   * Maps a normalized KYC documentType onto Driver's typed column + kycDocuments JSON.
+   */
+  private applyDriverDocumentSlot(
+    docTypeRaw: string,
+    storedUrl: string | null,
+    kyc: Record<string, any>,
+  ) {
+    const docType = (docTypeRaw || '').toUpperCase().trim();
+    const updatedKyc: Record<string, any> = { ...kyc };
+    const updateData: Record<string, any> = {};
+
+    const syncDocsArray = (canonicalType: string) => {
+      if (!Array.isArray(updatedKyc.documents)) return;
+      if (storedUrl === null) {
+        updatedKyc.documents = updatedKyc.documents.filter(
+          (item: any) => String(item?.documentType || item?.type || '').toUpperCase() !== canonicalType,
+        );
+      } else {
+        const nextEntry = {
+          id: `admin_${canonicalType.toLowerCase()}`,
+          documentType: canonicalType,
+          title: canonicalType.replace(/_/g, ' '),
+          fileUrl: storedUrl,
+          uploadedAt: new Date().toISOString(),
+        };
+        const idx = updatedKyc.documents.findIndex(
+          (item: any) => String(item?.documentType || item?.type || '').toUpperCase() === canonicalType,
+        );
+        if (idx >= 0) {
+          updatedKyc.documents[idx] = { ...updatedKyc.documents[idx], ...nextEntry };
+        } else {
+          updatedKyc.documents = [...updatedKyc.documents, nextEntry];
+        }
+      }
+    };
+
+    if (docType === 'PROFILE_PHOTO' || docType === 'SELFIE' || docType.includes('PROFILE')) {
+      updatedKyc.profilePhotoUrl = storedUrl ?? undefined;
+      syncDocsArray('PROFILE_PHOTO');
+    } else if (docType === 'DL_BACK' || docType === 'DRIVING_LICENSE_BACK') {
+      updateData.dlBackUrl = storedUrl;
+      updatedKyc.dlBackUrl = storedUrl ?? undefined;
+      syncDocsArray('DRIVING_LICENSE_BACK');
+    } else if (docType === 'DRIVING_LICENSE' || docType === 'DRIVING_LICENSE_FRONT' || docType === 'DL_FRONT' || docType.includes('DL')) {
+      updateData.dlFrontUrl = storedUrl;
+      updatedKyc.dlFrontUrl = storedUrl ?? undefined;
+      syncDocsArray('DRIVING_LICENSE_FRONT');
+    } else if (docType === 'RC_BACK' || docType.includes('PERMIT')) {
+      updatedKyc.rcBackUrl = storedUrl ?? undefined;
+      syncDocsArray('RC_BACK');
+    } else if (docType === 'RC_BOOK' || docType === 'RC_FRONT' || docType.includes('RC')) {
+      updateData.rcDocUrl = storedUrl;
+      updatedKyc.rcDocUrl = storedUrl ?? undefined;
+      updatedKyc.rcFrontUrl = storedUrl ?? undefined;
+      syncDocsArray('RC_BOOK');
+    } else if (docType === 'INSURANCE' || docType.includes('INSUR')) {
+      updateData.insuranceDocUrl = storedUrl;
+      updatedKyc.insuranceDocUrl = storedUrl ?? undefined;
+      syncDocsArray('INSURANCE');
+    } else if (docType === 'VEHICLE_PHOTO' || docType.includes('VEHICLE')) {
+      updateData.vehiclePhotoUrl = storedUrl;
+      updatedKyc.vehiclePhotoUrl = storedUrl ?? undefined;
+      syncDocsArray('VEHICLE_PHOTO');
+    } else if (docType === 'AADHAR_BACK' || docType === 'AADHAAR_BACK') {
+      updateData.aadharBackUrl = storedUrl;
+      updatedKyc.aadharBackUrl = storedUrl ?? undefined;
+      syncDocsArray('AADHAR_BACK');
+    } else if (docType === 'AADHAR_FRONT' || docType === 'AADHAAR_FRONT' || docType === 'AADHAR' || docType === 'AADHAAR' || docType.includes('AADHA')) {
+      updateData.aadharFrontUrl = storedUrl;
+      updatedKyc.aadharFrontUrl = storedUrl ?? undefined;
+      syncDocsArray('AADHAR_FRONT');
+    } else if (docType === 'PAN_CARD' || docType === 'PAN' || docType.includes('PAN')) {
+      updateData.panDocUrl = storedUrl;
+      updatedKyc.panDocUrl = storedUrl ?? undefined;
+      syncDocsArray('PAN_CARD');
+    } else {
+      throw new BadRequestException(`Unsupported KYC document type: "${docTypeRaw}"`);
+    }
+
+    updateData.kycDocuments = updatedKyc;
+    return { normalizedType: docType, updateData };
+  }
+
+  /**
+   * Admin manually uploads or replaces a driver KYC document via Cloudflare R2.
+   */
+  async uploadDriverDocument(
+    driverId: string,
+    adminId: string,
+    documentType: string,
+    file?: { buffer: Buffer; originalname: string; mimetype: string; size: number },
+    notes?: string,
+  ) {
+    const driver = await this.db.driver.findUnique({ where: { id: driverId } });
+    if (!driver) {
+      throw new NotFoundException(`Driver not found with ID ${driverId}`);
+    }
+    if (!documentType?.trim()) {
+      throw new BadRequestException('documentType is required.');
+    }
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('A valid document file (JPG, PNG, WEBP, or PDF, max 10MB) is required.');
+    }
+    if (!this.storage) {
+      throw new ServiceUnavailableException('Document storage service is unavailable.');
+    }
+
+    const stored = await this.storage.saveFile(
+      {
+        buffer: file.buffer,
+        originalname: file.originalname || `${documentType.toLowerCase()}_${Date.now()}.jpg`,
+        mimetype: file.mimetype || 'image/jpeg',
+        size: file.size || file.buffer.length,
+      },
+      {
+        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+        maxSizeBytes: 10 * 1024 * 1024,
+        minSizeBytes: 1,
+      },
+    );
+
+    const kyc = driver.kycDocuments && typeof driver.kycDocuments === 'object' ? { ...(driver.kycDocuments as Record<string, any>) } : {};
+    const { normalizedType, updateData } = this.applyDriverDocumentSlot(documentType, stored.url, kyc);
+
+    await this.db.driver.update({
+      where: { id: driverId },
+      data: updateData,
+    });
+
+    await this.audit.log({
+      userId: adminId,
+      action: 'ADMIN_DRIVER_DOCUMENT_UPLOADED',
+      entityType: 'DRIVER',
+      entityId: driverId,
+      metadata: {
+        documentType: normalizedType,
+        originalName: stored.originalName,
+        mimeType: stored.mimeType,
+        size: stored.size,
+        notes: notes?.trim() || undefined,
+      },
+    });
+    await this.recordKycHistory({
+      driverId,
+      reviewerUserId: adminId,
+      action: 'DOCUMENT_UPLOADED',
+      documentType: normalizedType,
+      reason: notes?.trim() || stored.originalName,
+    });
+
+    const signedUrl = await this.documentUrl(stored.url);
+    return {
+      success: true,
+      documentType: normalizedType,
+      fileName: stored.originalName,
+      url: signedUrl,
+      rawUrl: stored.url,
+    };
+  }
+
+  /**
+   * Admin removes a driver KYC document slot.
+   */
+  async removeDriverDocument(driverId: string, adminId: string, documentType: string) {
+    const driver = await this.db.driver.findUnique({ where: { id: driverId } });
+    if (!driver) {
+      throw new NotFoundException(`Driver not found with ID ${driverId}`);
+    }
+    const kyc = driver.kycDocuments && typeof driver.kycDocuments === 'object' ? { ...(driver.kycDocuments as Record<string, any>) } : {};
+    const { normalizedType, updateData } = this.applyDriverDocumentSlot(documentType, null, kyc);
+
+    await this.db.driver.update({
+      where: { id: driverId },
+      data: updateData,
+    });
+
+    await this.audit.log({
+      userId: adminId,
+      action: 'ADMIN_DRIVER_DOCUMENT_REMOVED',
+      entityType: 'DRIVER',
+      entityId: driverId,
+      metadata: {
+        documentType: normalizedType,
+      },
+    });
+    await this.recordKycHistory({
+      driverId,
+      reviewerUserId: adminId,
+      action: 'DOCUMENT_REMOVED',
+      documentType: normalizedType,
+    });
+
+    return {
+      success: true,
+      documentType: normalizedType,
+      message: `${normalizedType.replace(/_/g, ' ')} removed cleanly.`,
+    };
   }
 
   /**
@@ -1545,6 +1914,8 @@ export class AdminService {
       timestamp: a.createdAt.toISOString(),
     }));
 
+    const telemetry360 = await getUser360Telemetry(this.db, id);
+
     return {
       id: user.id,
       fullName: user.fullName || user.vendor?.organizationName || 'User Account',
@@ -1552,6 +1923,20 @@ export class AdminService {
       phone: user.phone || 'Not Available',
       role: user.role,
       status: user.status,
+      mustChangePassword: Boolean((user as any).mustChangePassword),
+      lastLoginAt: (user as any).lastLoginAt
+        ? new Date((user as any).lastLoginAt).toISOString()
+        : null,
+      lastActiveAt: (user as any).lastActiveAt
+        ? new Date((user as any).lastActiveAt).toISOString()
+        : null,
+      phoneVerifiedAt: (user as any).phoneVerifiedAt
+        ? new Date((user as any).phoneVerifiedAt).toISOString()
+        : null,
+      emailVerifiedAt: (user as any).emailVerifiedAt
+        ? new Date((user as any).emailVerifiedAt).toISOString()
+        : null,
+      acquisitionChannel: (user as any).acquisitionChannel || null,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
       profilePhotoUrl: null,
@@ -1569,6 +1954,7 @@ export class AdminService {
       totalAmountSpent,
       orders,
       activityLogs,
+      ...telemetry360,
     };
   }
 
@@ -2025,29 +2411,118 @@ export class AdminService {
         pendingSettlements,
       };
     } catch (err: any) {
-      this.logger.warn(`Operational metrics aggregation notice: ${err.message}`);
-      return {
-        totalDrivers: 0,
-        verifiedDrivers: 0,
-        pendingDriversKyc: 0,
-        totalVendors: 0,
-        verifiedVendors: 0,
-        totalUsers: 0,
-        activeRequirements: 0,
-        activeTrips: 0,
-        completedTrips: 0,
-        pendingSettlements: 0,
-      };
+      this.logger.error(`Operational metrics aggregation failed: ${err?.message || err}`);
+      throw err;
     }
   }
 
   /**
-   * Get recent platform audit logs.
+   * Authoritative 6-Section Document 1 Business Dashboard Aggregation.
+   * Never swallows database failures into zero metrics.
    */
-  async getAuditLogs(limit = 50) {
+  async getBusinessDashboard(
+    range?: string,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<BusinessDashboardResponse> {
+    return buildBusinessDashboard(this.db, { range, startDate, endDate });
+  }
+
+  async listTripsLifecycle(query?: {
+    status?: string;
+    search?: string;
+    fromDate?: string;
+    toDate?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    return listTripsWithLifecycle(this.db, query);
+  }
+
+  async getTripLifecycleDetail(tripId: string) {
+    return getTripLifecycleDetail(this.db, tripId);
+  }
+
+  async getRequirementsOverview(query?: {
+    status?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    return getRequirementsOverview(this.db, query);
+  }
+
+  async getFrequencyCohorts() {
+    return getFrequencyCohortReport(this.db);
+  }
+
+  async getCorporateIntelligence(tenantId: string) {
+    return getCorporateIntelligence(this.db, tenantId);
+  }
+
+  async getVendorIntelligence(vendorId: string) {
+    return getVendorIntelligence(this.db, vendorId);
+  }
+
+  async getFinanceEnterpriseSummary() {
+    return getFinanceEnterpriseSummary(this.db);
+  }
+
+  /**
+   * Get recent platform audit logs with optional filtering & diff snapshots.
+   */
+  async getAuditLogs(
+    limitOrFilter:
+      | number
+      | {
+          limit?: number;
+          entityName?: string;
+          actorRole?: string;
+          from?: string;
+          to?: string;
+          search?: string;
+        } = 50,
+  ) {
+    const opts =
+      typeof limitOrFilter === 'number'
+        ? { limit: limitOrFilter }
+        : limitOrFilter || {};
+    const take = Math.min(Math.max(Number(opts.limit || 50), 1), 500);
+    const where: any = {};
+
+    if (opts.entityName && opts.entityName !== 'ALL') {
+      where.entityName = opts.entityName;
+    }
+    if (opts.actorRole && opts.actorRole !== 'ALL') {
+      where.actorRole = opts.actorRole;
+    }
+    if (opts.from || opts.to) {
+      where.createdAt = {};
+      if (opts.from) {
+        const dFrom = new Date(opts.from);
+        if (!Number.isNaN(dFrom.getTime())) where.createdAt.gte = dFrom;
+      }
+      if (opts.to) {
+        const dTo = new Date(opts.to);
+        if (!Number.isNaN(dTo.getTime())) {
+          dTo.setHours(23, 59, 59, 999);
+          where.createdAt.lte = dTo;
+        }
+      }
+    }
+    if (opts.search?.trim()) {
+      const q = opts.search.trim();
+      where.OR = [
+        { action: { contains: q, mode: 'insensitive' } },
+        { entityName: { contains: q, mode: 'insensitive' } },
+        { entityId: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+
     try {
       const logs = await this.db.auditLog.findMany({
-        take: limit,
+        where,
+        take,
         orderBy: { createdAt: 'desc' },
         include: {
           actor: { select: { id: true, phone: true, role: true } },
@@ -2063,12 +2538,55 @@ export class AdminService {
         entityName: log.entityName,
         entityId: log.entityId,
         payload: log.payload,
+        beforeState: log.beforeState ?? null,
+        afterState: log.afterState ?? null,
+        tenantId: log.tenantId ?? null,
+        correlationId: log.correlationId ?? null,
         ipAddress: log.ipAddress,
+        userAgent: log.userAgent ?? null,
         createdAt: log.createdAt.toISOString(),
       }));
     } catch (_) {
       return [];
     }
+  }
+
+  async listAppVersionConfigs() {
+    return listAppVersionConfigs(this.db);
+  }
+
+  async listTripSosAlerts(status?: string, limit?: number) {
+    return listTripSosAlerts(this.db, status, limit);
+  }
+
+  async acknowledgeTripSosAlert(id: string, adminId: string, notes?: string) {
+    return acknowledgeTripSosAlert(this.db, this.audit, id, adminId, notes);
+  }
+
+  async resolveTripSosAlert(
+    id: string,
+    adminId: string,
+    notes?: string,
+    outcome?: 'RESOLVED' | 'FALSE_ALARM',
+  ) {
+    return resolveTripSosAlert(this.db, this.audit, id, adminId, notes, outcome);
+  }
+
+  async upsertAppVersionConfig(
+    adminId: string,
+    dto: {
+      platform: string;
+      latestVersionName: string;
+      latestVersionCode: number;
+      minSupportedVersionCode: number;
+      forceUpdate?: boolean;
+      releaseNotes?: string[];
+      apkUrl?: string;
+      playStoreUrl?: string;
+      isActive?: boolean;
+    },
+  ) {
+    return upsertAppVersionConfig(this.db, this.audit, adminId, dto);
   }
 
   /**
@@ -3982,7 +4500,34 @@ export class AdminService {
         })
         .catch(() => []);
 
+      const totalSettledAmount = driver.settlements
+        .filter((s) => s.status === 'SETTLED')
+        .reduce((sum, s) => sum + Number(s.amount || 0), 0);
+      const totalPendingAmount = driver.settlements
+        .filter((s) => s.status === 'PENDING' || s.status === 'PROCESSING')
+        .reduce((sum, s) => sum + Number(s.amount || 0), 0);
+
+      // Reconcile settled/pending buckets chronologically (oldest completed trips settled first)
+      const chronologicalTrips = [...driver.trips].reverse();
+      let remainingSettled = totalSettledAmount;
+      let remainingPending = totalPendingAmount;
+      const statusByTripId = new Map<string, 'SETTLED' | 'PENDING_PAYOUT' | 'IN_WALLET'>();
+
+      for (const t of chronologicalTrips) {
+        const earning = Number(t.totalDriverEarnings || t.driverRate || 0);
+        if (remainingSettled >= earning && earning > 0) {
+          remainingSettled -= earning;
+          statusByTripId.set(t.id, 'SETTLED');
+        } else if (remainingPending >= earning && earning > 0) {
+          remainingPending -= earning;
+          statusByTripId.set(t.id, 'PENDING_PAYOUT');
+        } else {
+          statusByTripId.set(t.id, 'IN_WALLET');
+        }
+      }
+
       return {
+        lastSyncAt: new Date().toISOString(),
         driver: {
           id: driver.id,
           fullName: driver.fullName || driver.user?.fullName || 'Driver',
@@ -3992,8 +4537,9 @@ export class AdminService {
           vehiclePlate: driver.vehiclePlate || '—',
           kycDocuments: driver.kycDocuments,
         },
-        trips: driver.trips.map((t) => ({
+        trips: driver.trips.map((t, index) => ({
           id: t.id,
+          tripLabel: `Trip ${driver.trips.length - index}`,
           orderId: t.requirementId
             ? `ORD-${t.requirementId.slice(0, 8).toUpperCase()}`
             : `TRP-${t.id.slice(0, 8).toUpperCase()}`,
@@ -4004,6 +4550,7 @@ export class AdminService {
           totalEarnings: Number(t.totalDriverEarnings || t.driverRate || 0),
           toll: Number(t.tollCharges || 0),
           parking: Number(t.parkingCharges || 0),
+          paymentStatus: statusByTripId.get(t.id) || 'IN_WALLET',
         })),
         settlements: driver.settlements.map((s) => ({
           id: s.id,
@@ -4033,12 +4580,298 @@ export class AdminService {
   }
 
   /**
+   * Authoritative Sync Status & Failed Financial Transactions monitor (Doc 2 §5).
+   */
+  async getFinanceSyncStatus() {
+    const now = new Date();
+    const [failedSettlements, failedPayments, failedCorpPayouts, unmatchedEvents, retryLogs] =
+      await Promise.all([
+        this.db.settlement
+          .findMany({
+            where: { status: 'FAILED' },
+            include: { driver: { select: { id: true, fullName: true, phone: true } } },
+            orderBy: { updatedAt: 'desc' },
+            take: 25,
+          })
+          .catch(() => []),
+        this.db.payment
+          .findMany({
+            where: { status: 'FAILED' },
+            include: { vendor: { select: { id: true, organizationName: true, fullName: true } } },
+            orderBy: { updatedAt: 'desc' },
+            take: 25,
+          })
+          .catch(() => []),
+        (this.db as any).corporatePayout?.findMany
+          ? (this.db as any).corporatePayout
+              .findMany({
+                where: { status: 'FAILED' },
+                include: { driver: { select: { id: true, fullName: true, phone: true } } },
+                orderBy: { updatedAt: 'desc' },
+                take: 25,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        (this.db as any).corporatePayoutProviderEvent?.findMany
+          ? (this.db as any).corporatePayoutProviderEvent
+              .findMany({
+                where: { outcome: { in: ['ILLEGAL_TRANSITION', 'AMOUNT_MISMATCH', 'UNMATCHED'] } },
+                orderBy: { receivedAt: 'desc' },
+                take: 25,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        this.db.auditLog?.findMany
+          ? this.db.auditLog
+              .findMany({
+                where: { action: 'ADMIN_TRANSACTION_RETRY' },
+                include: { actor: { select: { id: true, fullName: true, phone: true } } },
+                orderBy: { createdAt: 'desc' },
+                take: 30,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+      ]);
+
+    const failedItems = [
+      ...failedSettlements.map((s: any) => ({
+        id: s.id,
+        type: 'SETTLEMENT' as const,
+        reference: s.transactionRef || `STL-${s.id.slice(0, 8).toUpperCase()}`,
+        partyName: s.driver?.fullName || s.bankAccountName || 'Driver Withdrawal',
+        partyPhone: s.driver?.phone || '',
+        amount: Number(s.amount || 0),
+        status: s.status,
+        reason: 'Driver bank payout failed and wallet was refunded',
+        canRetry: true,
+        failedAt: (s.updatedAt || s.createdAt)?.toISOString?.() || now.toISOString(),
+      })),
+      ...failedPayments.map((p: any) => ({
+        id: p.id,
+        type: 'PAYMENT' as const,
+        reference: p.transactionRef || `PAY-${p.id.slice(0, 8).toUpperCase()}`,
+        partyName: p.vendor?.organizationName || p.vendor?.fullName || 'Vendor Payment',
+        partyPhone: '',
+        amount: Number(p.amount || 0),
+        status: p.status,
+        reason: `Gateway collection failed (${p.paymentMethod || 'Unknown'})`,
+        canRetry: true,
+        failedAt: (p.updatedAt || p.createdAt)?.toISOString?.() || now.toISOString(),
+      })),
+      ...failedCorpPayouts.map((cp: any) => ({
+        id: cp.id,
+        type: 'CORPORATE_PAYOUT' as const,
+        reference: cp.providerReference || cp.providerPayoutId || `CPY-${cp.id.slice(0, 8).toUpperCase()}`,
+        partyName: cp.driver?.fullName || 'Corporate Payout Driver',
+        partyPhone: cp.driver?.phone || '',
+        amount: Math.round(Number(cp.netPaise || 0) / 100),
+        status: cp.status,
+        reason: cp.failureReason || 'Corporate payout disbursement failed',
+        canRetry: true,
+        failedAt: (cp.failedAt || cp.updatedAt || cp.createdAt)?.toISOString?.() || now.toISOString(),
+      })),
+      ...unmatchedEvents.map((ev: any) => ({
+        id: ev.id,
+        type: 'PROVIDER_EVENT' as const,
+        reference: ev.providerReference || ev.eventId || `EVT-${ev.id.slice(0, 8).toUpperCase()}`,
+        partyName: ev.provider || 'Webhook Provider',
+        partyPhone: '',
+        amount: ev.amountPaise ? Math.round(Number(ev.amountPaise) / 100) : 0,
+        status: ev.outcome,
+        reason: `Webhook outcome: ${ev.outcome}`,
+        canRetry: true,
+        failedAt: (ev.receivedAt || ev.occurredAt)?.toISOString?.() || now.toISOString(),
+      })),
+    ].sort((a, b) => new Date(b.failedAt).getTime() - new Date(a.failedAt).getTime());
+
+    const retryHistory = (retryLogs || []).map((log: any) => {
+      const meta = log.payload && typeof log.payload === 'object' ? (log.payload as Record<string, any>) : {};
+      return {
+        id: log.id,
+        targetType: meta.targetType || 'UNKNOWN',
+        targetId: log.entityId,
+        reference: meta.reference || log.entityId,
+        outcome: meta.outcome || 'RECORDED',
+        message: meta.message || '',
+        retriedByName: log.actor?.fullName || log.actor?.phone || 'AdhocX Admin',
+        retriedAt: log.createdAt instanceof Date ? log.createdAt.toISOString() : String(log.createdAt),
+      };
+    });
+
+    return {
+      lastSyncAt: now.toISOString(),
+      totalFailedCount: failedItems.length,
+      failedItems,
+      retryHistory,
+    };
+  }
+
+  /**
+   * Retry or re-reconcile a failed transaction and persist retry outcome to AuditLog.
+   */
+  async retryFailedTransaction(type: string, id: string, adminId: string) {
+    const normalizedType = (type || '').toUpperCase().trim();
+    let outcome: 'REQUEUED' | 'ACKNOWLEDGED' | 'FAILED' = 'FAILED';
+    let message = '';
+    let reference = id;
+
+    if (normalizedType === 'SETTLEMENT') {
+      const settlement = await this.db.settlement.findUnique({
+        where: { id },
+        include: { driver: true },
+      });
+      if (!settlement) throw new NotFoundException('Settlement not found');
+      reference = settlement.transactionRef || `STL-${settlement.id.slice(0, 8).toUpperCase()}`;
+
+      if (settlement.status !== 'FAILED') {
+        outcome = 'FAILED';
+        message = `Settlement is currently ${settlement.status}; only FAILED settlements can be retried.`;
+      } else if (Number(settlement.driver?.walletBalance || 0) < Number(settlement.amount)) {
+        outcome = 'FAILED';
+        message = `Insufficient driver wallet balance (₹${Number(settlement.driver?.walletBalance || 0)}) to re-queue ₹${Number(settlement.amount)} withdrawal.`;
+      } else {
+        await this.db.$transaction(async (tx) => {
+          const newBalance = Number(settlement.driver.walletBalance) - Number(settlement.amount);
+          await tx.driver.update({
+            where: { id: settlement.driverId },
+            data: { walletBalance: newBalance },
+          });
+          await tx.settlement.update({
+            where: { id: settlement.id },
+            data: { status: 'PENDING', processedAt: null },
+          });
+          await tx.ledgerEntry.create({
+            data: {
+              accountType: 'DRIVER',
+              accountId: settlement.driverId,
+              entryType: 'DEBIT',
+              amount: settlement.amount,
+              balanceAfter: newBalance,
+              referenceType: 'SETTLEMENT_RETRY',
+              referenceId: settlement.id,
+              description: `Admin retried failed withdrawal (${reference})`,
+            },
+          });
+        });
+        outcome = 'REQUEUED';
+        message = `Settlement ${reference} re-queued as PENDING and deducted from wallet.`;
+      }
+    } else if (normalizedType === 'CORPORATE_PAYOUT') {
+      const payout = await (this.db as any).corporatePayout?.findUnique({ where: { id } });
+      if (!payout) throw new NotFoundException('Corporate payout not found');
+      reference = payout.providerReference || payout.id;
+      if (payout.status !== 'FAILED') {
+        outcome = 'FAILED';
+        message = `Payout is currently ${payout.status}; cannot retry.`;
+      } else {
+        await (this.db as any).corporatePayout.update({
+          where: { id },
+          data: {
+            status: 'PENDING',
+            failureReason: null,
+            failedAt: null,
+            attemptCount: Number(payout.attemptCount || 0) + 1,
+          },
+        });
+        outcome = 'REQUEUED';
+        message = `Corporate payout ${reference} reset to PENDING for retry.`;
+      }
+    } else if (normalizedType === 'PAYMENT') {
+      const payment = await this.db.payment.findUnique({ where: { id } });
+      if (!payment) throw new NotFoundException('Payment record not found');
+      reference = payment.transactionRef || payment.id;
+      await this.db.payment.update({
+        where: { id },
+        data: { status: 'PENDING' },
+      });
+      outcome = 'REQUEUED';
+      message = `Payment ${reference} moved back to PENDING verification queue.`;
+    } else if (normalizedType === 'PROVIDER_EVENT') {
+      const ev = await (this.db as any).corporatePayoutProviderEvent?.findUnique({ where: { id } });
+      if (!ev) throw new NotFoundException('Provider webhook event not found');
+      reference = ev.providerReference || ev.eventId || ev.id;
+      await (this.db as any).corporatePayoutProviderEvent.update({
+        where: { id },
+        data: { outcome: 'APPLIED' },
+      });
+      outcome = 'ACKNOWLEDGED';
+      message = `Webhook event ${reference} reconciled as APPLIED.`;
+    } else {
+      throw new BadRequestException(`Unsupported retry transaction type: ${type}`);
+    }
+
+    await this.audit.log({
+      userId: adminId,
+      action: 'ADMIN_TRANSACTION_RETRY',
+      entityType: normalizedType,
+      entityId: id,
+      metadata: {
+        targetType: normalizedType,
+        reference,
+        outcome,
+        message,
+      },
+    });
+
+    await runSafeTelemetry(this.logger, `SyncJobLog(${normalizedType}:${id})`, async () => {
+      const client = this.db as any;
+      if (!client.syncJobLog) return;
+      const adminUser = await this.db.user
+        .findUnique({ where: { id: adminId }, select: { fullName: true } })
+        .catch(() => null);
+      const existing = await client.syncJobLog.findFirst({
+        where: { targetType: normalizedType, targetId: id },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (existing) {
+        await client.syncJobLog.update({
+          where: { id: existing.id },
+          data: {
+            status: outcome === 'FAILED' ? 'FAILED' : 'RESOLVED',
+            errorMessage: outcome === 'FAILED' ? message : null,
+            attemptCount: { increment: 1 },
+            retriedByUserId: adminId,
+            retriedByName: adminUser?.fullName || 'AdhocX Admin',
+            lastAttemptAt: new Date(),
+            resolvedAt: outcome === 'FAILED' ? null : new Date(),
+          },
+        });
+      } else {
+        await client.syncJobLog.create({
+          data: {
+            jobType: normalizedType,
+            targetType: normalizedType,
+            targetId: id,
+            reference,
+            status: outcome === 'FAILED' ? 'FAILED' : 'RESOLVED',
+            ...(outcome === 'FAILED' ? { errorMessage: message } : { resolvedAt: new Date() }),
+            attemptCount: 1,
+            retriedByUserId: adminId,
+            retriedByName: adminUser?.fullName || 'AdhocX Admin',
+          },
+        });
+      }
+    });
+
+    return {
+      success: outcome !== 'FAILED',
+      outcome,
+      reference,
+      message,
+      retriedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
    * Get support helpdesk and operational dispute tickets.
    */
-  async getSupportTickets(status?: string, search?: string) {
+  async getSupportTickets(status?: string, search?: string, category?: string) {
     const where: any = {};
     if (status && status !== 'ALL') {
       where.status = status;
+    }
+    if (category && category !== 'ALL') {
+      where.reason = { contains: category, mode: 'insensitive' };
     }
     if (search && search.trim().length > 0) {
       const q = search.trim();
@@ -4062,17 +4895,23 @@ export class AdminService {
       take: 50,
     });
 
-    const disputeItems = disputes.map((d) => ({
+    const disputeItems = disputes.map((d: any) => ({
       id: d.id,
       reporterName: d.reporter?.fullName || d.reporter?.phone || 'Requester',
       reporterRole: (d.reporter?.role || 'VENDOR') as 'DRIVER' | 'VENDOR' | 'USER',
       reporterPhone: d.reporter?.phone || '',
       relatedTripId: d.tripId,
+      category: d.reason || 'GENERAL',
       issueType: d.reason,
       description: d.description || '',
       status: (d.status === 'OPEN' ? 'PENDING' : d.status) as 'PENDING' | 'UNDER_REVIEW' | 'RESOLVED',
       operatorNotes: d.resolutionText || undefined,
+      slaMinutes: d.slaMinutes ?? null,
+      assignedToUserId: d.assignedToUserId ?? null,
+      assignedToName: d.assignedToName ?? null,
+      lastUpdatedByName: d.lastUpdatedByName ?? null,
       createdAt: d.createdAt.toISOString(),
+      updatedAt: d.updatedAt?.toISOString(),
     }));
 
     // Also include general app support inquiries from leadCapture
@@ -4083,6 +4922,9 @@ export class AdminService {
       } else {
         leadWhere.status = status;
       }
+    }
+    if (category && category !== 'ALL') {
+      leadWhere.fleetRequirements = { contains: category, mode: 'insensitive' };
     }
     if (search && search.trim().length > 0) {
       const q = search.trim();
@@ -4138,11 +4980,13 @@ export class AdminService {
         reporterRole: (isDriver ? 'DRIVER' : 'VENDOR') as 'DRIVER' | 'VENDOR',
         reporterPhone: t.phone || '',
         relatedTripId: undefined,
+        category: t.fleetRequirements || 'GENERAL',
         issueType: t.fleetRequirements ? `[${t.fleetRequirements}] ${subject}` : subject,
         description: desc || t.notes || '',
         status: mappedStatus,
         operatorNotes,
         createdAt: t.createdAt.toISOString(),
+        updatedAt: t.updatedAt?.toISOString(),
       };
     });
 
@@ -4156,6 +5000,9 @@ export class AdminService {
       } else if (status === 'RESOLVED') {
         corpWhere.status = { in: ['RESOLVED', 'CLOSED'] };
       }
+    }
+    if (category && category !== 'ALL') {
+      corpWhere.category = category;
     }
     if (search && search.trim().length > 0) {
       const q = search.trim();
@@ -4180,24 +5027,169 @@ export class AdminService {
       take: 50,
     });
 
+    const assigneeUserIds = Array.from(
+      new Set(corpTickets.map((t) => t.assignedToUserId).filter(Boolean) as string[]),
+    );
+    const assignedUsers =
+      assigneeUserIds.length > 0
+        ? await this.db.user
+            .findMany({
+              where: { id: { in: assigneeUserIds } },
+              select: { id: true, fullName: true, phone: true },
+            })
+            .catch(() => [])
+        : [];
+    const assigneeMap = new Map(assignedUsers.map((u) => [u.id, u.fullName || u.phone || 'Support Agent']));
+
     const corpTicketItems = corpTickets.map((t) => ({
       id: t.id,
+      ticketNumber: t.ticketNumber,
       reporterName: t.employee?.fullName
         ? `${t.employee.fullName} (${t.tenant?.name || 'Corporate'})`
         : (t.tenant?.name || 'Corporate Client'),
       reporterRole: 'VENDOR' as const,
       reporterPhone: t.employee?.phoneNumber || '',
       relatedTripId: t.routeId || undefined,
+      category: t.category,
       issueType: `[${t.category}] ${t.subject}`,
       description: t.description || '',
       status: (t.status === 'OPEN' ? 'PENDING' : t.status === 'IN_PROGRESS' ? 'UNDER_REVIEW' : 'RESOLVED') as 'PENDING' | 'UNDER_REVIEW' | 'RESOLVED',
       operatorNotes: t.resolutionNotes || t.adminNotes || undefined,
+      assignedToUserId: t.assignedToUserId || undefined,
+      assignedToName: t.assignedToUserId ? assigneeMap.get(t.assignedToUserId) || 'Assigned Agent' : undefined,
+      assignedTeam: t.assignedTeam || undefined,
       createdAt: t.createdAt.toISOString(),
+      updatedAt: t.updatedAt?.toISOString(),
     }));
 
     const allTickets = [...corpTicketItems, ...disputeItems, ...generalTicketItems];
     allTickets.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    return allTickets.slice(0, 50);
+    const sliced = allTickets.slice(0, 50);
+
+    // Enrich on-demand assignment & last handler metadata from AuditLog
+    const ticketIds = sliced.map((item) => item.id);
+    const supportAudits =
+      ticketIds.length > 0 && this.db.auditLog?.findMany
+        ? await this.db.auditLog
+            .findMany({
+              where: {
+                entityId: { in: ticketIds },
+                action: {
+                  in: [
+                    'ADMIN_SUPPORT_ASSIGNED',
+                    'SUPPORT_TICKET_RESOLVED',
+                    'CORPORATE_SUPPORT_TICKET_RESOLVED',
+                  ],
+                },
+              },
+              include: { actor: { select: { id: true, fullName: true, phone: true } } },
+              orderBy: { createdAt: 'desc' },
+            })
+            .catch(() => [])
+        : [];
+
+    const assignMap = new Map<string, { id?: string; name: string }>();
+    const updateMap = new Map<string, { name: string; at: string }>();
+    for (const log of supportAudits as any[]) {
+      const meta = log.payload && typeof log.payload === 'object' ? (log.payload as Record<string, any>) : {};
+      if (!updateMap.has(log.entityId)) {
+        updateMap.set(log.entityId, {
+          name: log.actor?.fullName || log.actor?.phone || 'AdhocX Support',
+          at: log.createdAt instanceof Date ? log.createdAt.toISOString() : String(log.createdAt),
+        });
+      }
+      if (log.action === 'ADMIN_SUPPORT_ASSIGNED' && !assignMap.has(log.entityId)) {
+        assignMap.set(log.entityId, {
+          id: meta.assigneeId || log.actorId || undefined,
+          name: meta.assigneeName || log.actor?.fullName || log.actor?.phone || 'Support Handler',
+        });
+      }
+    }
+
+    return sliced.map((item: any) => {
+      const assigned = assignMap.get(item.id);
+      const lastUpdate = updateMap.get(item.id);
+      return {
+        ...item,
+        assignedToUserId: item.assignedToUserId || assigned?.id,
+        assignedToName: item.assignedToName || assigned?.name,
+        lastUpdatedByName: lastUpdate?.name,
+        lastUpdatedAt: lastUpdate?.at || item.updatedAt,
+      };
+    });
+  }
+
+  /**
+   * Assign a support ticket across On-Demand, Corporate ETS, or Fleet Support desks.
+   */
+  async assignSupportTicket(
+    id: string,
+    adminId: string,
+    dto: { desk?: 'ondemand' | 'corporate' | 'fleet'; assigneeId?: string; assigneeName?: string },
+  ) {
+    const adminUser = await this.db.user
+      .findUnique({ where: { id: adminId }, select: { id: true, fullName: true, phone: true } })
+      .catch(() => null);
+    const assigneeId = dto?.assigneeId || adminId;
+    const assigneeName =
+      dto?.assigneeName?.trim() || adminUser?.fullName || adminUser?.phone || 'AdhocX Support';
+
+    const corp = await this.db.corporateSupportTicket.findUnique({ where: { id } }).catch(() => null);
+    if (corp) {
+      await this.db.corporateSupportTicket.update({
+        where: { id },
+        data: { assignedToUserId: assigneeId },
+      });
+    } else if (dto?.desk === 'fleet') {
+      const fleetTicket = await (this.db as any).fleetSupportTicket?.findUnique({ where: { id } }).catch(() => null);
+      if (!fleetTicket) throw new NotFoundException('Fleet support ticket not found');
+      await runSafeTelemetry(this.logger, `FleetSupportTicket.assign(${id})`, () =>
+        (this.db as any).fleetSupportTicket.update({
+          where: { id },
+          data: { assignedToUserId: assigneeId, assignedToName: assigneeName, assignedAt: new Date() },
+        }),
+      );
+    } else {
+      const dispute = await this.db.dispute.findUnique({ where: { id } }).catch(() => null);
+      const lead = !dispute ? await this.db.leadCapture.findUnique({ where: { id } }).catch(() => null) : null;
+      if (dispute) {
+        await runSafeTelemetry(this.logger, `Dispute.assign(${id})`, () =>
+          (this.db.dispute as any).update({
+            where: { id },
+            data: { assignedToUserId: assigneeId, assignedToName: assigneeName, assignedAt: new Date() },
+          }),
+        );
+      } else if (!lead) {
+        const fleetFallback = await (this.db as any).fleetSupportTicket?.findUnique({ where: { id } }).catch(() => null);
+        if (!fleetFallback) throw new NotFoundException('Support ticket not found');
+        await runSafeTelemetry(this.logger, `FleetSupportTicket.assign(${id})`, () =>
+          (this.db as any).fleetSupportTicket.update({
+            where: { id },
+            data: { assignedToUserId: assigneeId, assignedToName: assigneeName, assignedAt: new Date() },
+          }),
+        );
+      }
+    }
+
+    await this.audit.log({
+      userId: adminId,
+      action: 'ADMIN_SUPPORT_ASSIGNED',
+      entityType: 'SUPPORT_TICKET',
+      entityId: id,
+      metadata: {
+        desk: dto?.desk || (corp ? 'corporate' : 'ondemand'),
+        assigneeId,
+        assigneeName,
+      },
+    });
+
+    return {
+      success: true,
+      id,
+      assignedToUserId: assigneeId,
+      assignedToName: assigneeName,
+      assignedAt: new Date().toISOString(),
+    };
   }
 
   /**

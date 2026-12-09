@@ -49,6 +49,8 @@ import {
   Select,
   Textarea,
 } from "../../components/common";
+import { VendorIntelligenceSection } from "../../components/vendors/VendorIntelligenceSection";
+import { User360Drawer } from "../../components/users/User360Drawer";
 
 const VENDOR_STATUS_TABS = [
   { id: "ALL", label: "All Accounts" },
@@ -108,6 +110,9 @@ export default function UsersAndVendorsView({
   // Dedicated Full-Page Selection States
   const [selectedVendor, setSelectedVendor] =
     useState<CorporateVendorDetail | null>(null);
+  const [selectedUser360Id, setSelectedUser360Id] = useState<string | null>(
+    null,
+  );
   const [, setDetailsLoading] = useState(false);
 
   // Edit Modals
@@ -1338,6 +1343,11 @@ export default function UsersAndVendorsView({
           />
         </div>
 
+        {/* Phase 5: Repeat Booking Cadence, Corporate Proxy Link & Unified Escrow Timeline */}
+        <div className="mb-6">
+          <VendorIntelligenceSection vendorId={selectedVendor.id} />
+        </div>
+
         {/* 3. PERFORMANCE & ANALYTICS GRAPH (Interactive Month-Wise Analytics) */}
         <div className="bg-surface border rounded-xl p-6 mb-6 shadow-sm">
           <div
@@ -2003,18 +2013,31 @@ export default function UsersAndVendorsView({
         return (
           <div className="flex justify-end items-center gap-snug">
             <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedUser360Id(u.id);
+              }}
+              title="Inspect User 360° telemetry (Devices, Notifications, Coupons, Disputes, Logins)"
+              style={{ padding: "0.35rem 0.65rem" }}
+            >
+              <Eye size={13} style={{ marginRight: "0.25rem" }} /> 360°
+            </Button>
+            <Button
               variant="danger"
               size="sm"
               disabled={isAdminRole}
-              onClick={() =>
+              onClick={(e) => {
+                e.stopPropagation();
                 setDeleteTarget({
                   id: u.id,
                   name: u.fullName,
                   phone: u.phone !== "Not Available" ? u.phone : u.email,
                   kind: "USER",
                   role: u.role,
-                })
-              }
+                });
+              }}
               title={
                 isAdminRole
                   ? "Administrator accounts cannot be deleted"
@@ -2051,10 +2074,10 @@ export default function UsersAndVendorsView({
 
   if (activeSection === "USERS") {
     return (
-      <div className="admin-page">
+      <main className="admin-page">
         <PageHeader
           title="Platform Users"
-          subtitle="Browse all database user accounts across roles and permanently remove test or obsolete accounts"
+          subtitle="Browse all database user accounts across roles, inspect User 360° telemetry, and manage test/obsolete accounts"
           liveStatus={`${platformUsers.length} Users Loaded`}
           actions={sectionSwitcher}
         />
@@ -2081,17 +2104,23 @@ export default function UsersAndVendorsView({
           data={filteredUsers}
           keyExtractor={(u) => u.id}
           loading={usersLoading}
+          onRowClick={(u) => setSelectedUser360Id(u.id)}
           emptyTitle="No platform users found"
           emptySubtitle={`No user accounts match the role filter "${userRoleTab}".`}
         />
 
+        <User360Drawer
+          userId={selectedUser360Id}
+          onClose={() => setSelectedUser360Id(null)}
+        />
+
         {sharedDialogs}
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       <PageHeader
         title="Corporate Vendors"
         subtitle="Lifecycle oversight of corporate vendor organizations, enterprise fleet partners, and transport providers across the AdhocX platform"
@@ -2157,6 +2186,6 @@ export default function UsersAndVendorsView({
       </div>
 
       {sharedDialogs}
-    </div>
+    </main>
   );
 }

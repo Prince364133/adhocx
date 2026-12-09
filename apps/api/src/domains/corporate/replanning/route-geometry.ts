@@ -64,6 +64,7 @@ export function computeTimings(
   passengers: LatLng[],
   office: LatLng,
   anchor: Date,
+  stopDwellSeconds: number = STOP_DWELL_SECONDS,
 ): RouteTimings {
   const n = passengers.length;
   if (n === 0) {
@@ -88,7 +89,7 @@ export function computeTimings(
       const s = legSeconds(m);
       distance += Math.round(m);
       driving += s;
-      cursor += (s + (i > 0 ? STOP_DWELL_SECONDS : 0)) * 1000;
+      cursor += (s + (i > 0 ? stopDwellSeconds : 0)) * 1000;
       etas.push(new Date(cursor));
       prev = passengers[i];
     }
@@ -98,7 +99,7 @@ export function computeTimings(
       targetPickup1Time: new Date(anchor),
       targetOfficeArrivalTime: new Date(anchor),
       estDistanceMeters: distance,
-      estDurationSeconds: driving + n * STOP_DWELL_SECONDS,
+      estDurationSeconds: driving + n * stopDwellSeconds,
     };
   }
 
@@ -115,12 +116,12 @@ export function computeTimings(
   const officeLeg = roadMeters(passengers[n - 1], office);
   distance += Math.round(officeLeg);
   driving += legSeconds(officeLeg);
-  const total = driving + n * STOP_DWELL_SECONDS;
+  const total = driving + n * stopDwellSeconds;
   const pickup1 = new Date(anchor.getTime() - total * 1000);
   const etas: Date[] = [];
   let cursor = pickup1.getTime();
   for (let i = 0; i < n; i++) {
-    if (i > 0) cursor += (STOP_DWELL_SECONDS + legs[i]) * 1000;
+    if (i > 0) cursor += (stopDwellSeconds + legs[i]) * 1000;
     etas.push(new Date(cursor));
   }
   return {

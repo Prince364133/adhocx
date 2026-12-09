@@ -223,8 +223,25 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
             };
           });
           setTrackingError(null);
+          let stopsDwellChanged = false;
           setRoute((current) => {
             if (!current || current.id !== detail.id) return current;
+            const detailStopsById = new Map((detail.stops ?? []).map((s) => [s.id, s]));
+            const nextStops =
+              Array.isArray(current.stops) && detailStopsById.size > 0
+                ? current.stops.map((s) => {
+                    const ds = detailStopsById.get(s.id);
+                    if (
+                      ds &&
+                      typeof ds.dwellBufferSeconds === 'number' &&
+                      ds.dwellBufferSeconds !== s.dwellBufferSeconds
+                    ) {
+                      stopsDwellChanged = true;
+                      return { ...s, dwellBufferSeconds: ds.dwellBufferSeconds };
+                    }
+                    return s;
+                  })
+                : current.stops;
             const assignmentChanged =
               current.status !== detail.status ||
               current.startedAt !== detail.startedAt ||
@@ -234,7 +251,7 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
               current.driver?.id !== detail.driver?.id ||
               current.vehicle?.id !== detail.vehicle?.id ||
               current.vehicle?.model !== detail.vehicle?.model;
-            return assignmentChanged
+            return assignmentChanged || stopsDwellChanged
               ? {
                   ...current,
                   status: detail.status,
@@ -244,9 +261,21 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
                   vehicleCategory: detail.vehicleCategory,
                   driver: detail.driver,
                   vehicle: detail.vehicle,
+                  stops: nextStops,
+                  ...(stopsDwellChanged && typeof detail.estDurationSeconds === 'number'
+                    ? { estDurationSeconds: detail.estDurationSeconds }
+                    : {}),
                 }
               : current;
           });
+          if (stopsDwellChanged) {
+            void opsApi
+              .getRouteDirections(routeId, false)
+              .then((dir) => {
+                if (!cancelled && dir) setDirections(dir);
+              })
+              .catch(() => {});
+          }
           shouldContinue = detail.status !== 'COMPLETED' && detail.status !== 'CANCELLED';
         }
       } catch (error) {
@@ -396,6 +425,8 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
     return [...(route?.stops ?? [])].sort((a, b) => a.stopSequence - b.stopSequence);
   }, [route?.stops]);
 
+  const fallbackStopDwellSec = (route?.policyStopDwellMinutes ?? 10) * 60;
+
   const mapStops = useMemo<GoogleRouteMapStop[]>(() => {
     return orderedStops.map((s) => ({
       id: s.id,
@@ -407,10 +438,10 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
       lat: s.latitude,
       lng: s.longitude,
       plannedEta: s.plannedEta,
-      dwellBufferSeconds: s.dwellBufferSeconds,
+      dwellBufferSeconds: s.dwellBufferSeconds ?? fallbackStopDwellSec,
       status: s.status,
     }));
-  }, [orderedStops]);
+  }, [orderedStops, fallbackStopDwellSec]);
 
   const mapOffice = useMemo(() => {
     if (!route?.office) return null;
@@ -451,7 +482,21 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
 
   const isDriversNotFound = route.dispatchStatus === 'NO_DRIVERS_FOUND';
   const legByFromSeq = new Map((directions?.legs ?? []).map((leg) => [leg.fromSequence, leg]));
-  const totalWaitMin = Math.round((directions?.totalDwellSeconds ?? 0) / 60);
+  const employeeStops = orderedStops.filter((s) => !isOfficeHubStop(s));
+  const stopsTotalDwellSec = employeeStops.reduce(
+    (sum, s) => sum + (s.dwellBufferSeconds ?? fallbackStopDwellSec),
+    0,
+  );
+  const totalWaitMin = Math.round((directions?.totalDwellSeconds ?? stopsTotalDwellSec) / 60);
+  const policyWaitMin =
+    route.policyStopDwellMinutes ??
+    (employeeStops.length > 0 && typeof employeeStops[0].dwellBufferSeconds === 'number'
+      ? Math.round(employeeStops[0].dwellBufferSeconds / 60)
+      : 10);
+  const fallbackDriveSeconds =
+    (route.estDurationSeconds ?? 0) >= stopsTotalDwellSec
+      ? (route.estDurationSeconds ?? 0) - stopsTotalDwellSec
+      : (route.estDurationSeconds ?? 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -753,7 +798,7 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
               Distance: <strong>{directions?.totalDistanceKm ?? Number(((route.estDistanceMeters ?? 0) / 1000).toFixed(2))} km</strong>
             </span>
             <span>
-              Drive + Wait: <strong>{directions?.totalDurationMinutes ?? Math.round((route.estDurationSeconds ?? 0) / 60)}m + {totalWaitMin}m</strong>
+              Drive + Wait: <strong>{directions?.totalDurationMinutes ?? Math.round(fallbackDriveSeconds / 60)}m + {totalWaitMin}m</strong>
             </span>
           </div>
         </div>
@@ -883,8 +928,8 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                {orderedStops.filter((s) => !isOfficeHubStop(s)).length}{' '}
-                {route.direction === 'LOGOUT' ? 'Dropoffs' : 'Pickups'} · Wait ≤ 10m/stop
+                {employeeStops.length}{' '}
+                {route.direction === 'LOGOUT' ? 'Dropoffs' : 'Pickups'} · Wait ≤ {policyWaitMin}m/stop
               </span>
               {canEditRoute(route) && (
                 <Button
@@ -911,7 +956,7 @@ export function OpsRouteDetailView({ routeId }: { routeId: string }) {
                 : stop.employeeName ?? stop.employee?.fullName ?? `Stop #${stop.stopSequence}`;
               const employeePhone = stop.employeePhone ?? stop.employee?.phoneNumber ?? null;
               const employeeCode = stop.employee?.employeeCode;
-              const dwellMinutes = Math.round((stop.dwellBufferSeconds ?? 600) / 60);
+              const dwellMinutes = Math.round((stop.dwellBufferSeconds ?? fallbackStopDwellSec) / 60);
               const nextLeg = legByFromSeq.get(stop.stopSequence);
               const isHighlighted = highlightedStop === stop.stopSequence;
 

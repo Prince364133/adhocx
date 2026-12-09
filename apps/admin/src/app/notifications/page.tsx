@@ -57,6 +57,7 @@ import {
   Modal,
   Input,
   Textarea,
+  StatusBadge,
 } from "../../components/common";
 import { NotificationDeliveryModal } from "../../components/notifications/NotificationDeliveryModal";
 
@@ -1374,7 +1375,7 @@ export default function NotificationsPage() {
   }[broadcastProgress?.phase ?? "PREPARING"];
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       {/* Page Header */}
       <PageHeader
         title="Push Notifications & Campaign Studio"
@@ -1453,7 +1454,118 @@ export default function NotificationsPage() {
         />
       </section>
 
-      {/* 2. CREATE NOTIFICATION & 3. AUDIENCE SELECTION */}
+      {/* 1B. ENGAGEMENT CONVERSION & DEVICE OS/VERSION MATRIX */}
+      <section aria-label="Notification Engagement & Device Matrix" className="w-full mt-compact">
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gap: "1rem",
+          }}
+        >
+          <Card padding="md">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="text-sm font-bold text-primary m-0">
+                  In-App Engagement & Notification CTR
+                </h3>
+                <p className="text-xs text-muted m-0 mt-0.5">
+                  Tracked reads, notification clicks, opt-outs & stale FCM tokens
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-brand tabular-nums">
+                {metrics.inAppNotificationsCount.toLocaleString()} alerts
+              </span>
+            </div>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                gap: "0.75rem",
+              }}
+            >
+              <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+                <div className="text-2xs text-muted uppercase font-semibold">Read Rate</div>
+                <div className="text-lg font-extrabold text-primary tabular-nums mt-0.5">
+                  {metrics.readRatePct ?? 0}%
+                </div>
+                <div className="text-2xs text-secondary tabular-nums">
+                  {metrics.inAppReadCount ?? 0} read
+                </div>
+              </div>
+              <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+                <div className="text-2xs text-muted uppercase font-semibold">Click CTR</div>
+                <div className="text-lg font-extrabold text-success tabular-nums mt-0.5">
+                  {metrics.clickThroughRatePct ?? 0}%
+                </div>
+                <div className="text-2xs text-secondary tabular-nums">
+                  {metrics.inAppClickedCount ?? 0} clicked
+                </div>
+              </div>
+              <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+                <div className="text-2xs text-muted uppercase font-semibold">Opt-Outs</div>
+                <div className="text-lg font-extrabold text-warning tabular-nums mt-0.5">
+                  {metrics.optOutUsersCount ?? 0}
+                </div>
+                <div className="text-2xs text-secondary">Push disabled</div>
+              </div>
+              <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+                <div className="text-2xs text-muted uppercase font-semibold">Stale 30d</div>
+                <div className="text-lg font-extrabold text-danger tabular-nums mt-0.5">
+                  {metrics.staleDevices30dCount ?? 0}
+                </div>
+                <div className="text-2xs text-secondary">Inactive devices</div>
+              </div>
+            </div>
+          </Card>
+
+          <Card padding="md">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-sm font-bold text-primary m-0">
+                Active DeviceToken OS × App Version Matrix
+              </h3>
+              <span className="text-xs text-muted tabular-nums">
+                {metrics.activeDevicesCount} active token(s)
+              </span>
+            </div>
+            {metrics.deviceMatrix && metrics.deviceMatrix.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>OS Platform</th>
+                      <th>App Version</th>
+                      <th style={{ textAlign: "right" }}>Active Tokens</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {metrics.deviceMatrix.slice(0, 6).map((row, idx) => (
+                      <tr key={`${row.platform}-${row.appVersion}-${idx}`}>
+                        <td>
+                          <StatusBadge status={row.platform} size="sm" />
+                        </td>
+                        <td className="text-mono text-xs text-primary tabular-nums">
+                          {row.appVersion}
+                        </td>
+                        <td
+                          className="font-semibold text-primary tabular-nums"
+                          style={{ textAlign: "right" }}
+                        >
+                          {row.count}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-xs text-muted py-3">
+                No active device tokens recorded yet.
+              </div>
+            )}
+          </Card>
+        </div>
+      </section>
       <section
         aria-label="Create Notification and Audience Selection"
         className="w-full mt-compact"
@@ -2474,6 +2586,6 @@ export default function NotificationsPage() {
           </div>
         }
       />
-    </div>
+    </main>
   );
 }

@@ -3,7 +3,7 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { Building2, CircleAlert, Eye, EyeOff, FileText, KeyRound, Plus, Search, Shield, Trash2, Users, X } from 'lucide-react';
-import { StatusBadge } from '../../components/common/StatusBadge';
+import { StatusBadge } from '../../components/common/Badge/StatusBadge';
 import { ApiError } from '../../lib/api/client';
 import { authApi, tenantApi, usersApi } from '../../lib/api/corporate';
 import { setSession } from '../../lib/auth/session';

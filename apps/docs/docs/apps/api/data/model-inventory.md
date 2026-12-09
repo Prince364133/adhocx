@@ -23,6 +23,8 @@ their declared values.
 | `Driver` | Driver profile, availability and performance |
 | `DriverReferral` | Referral and incentive relationship |
 | `Vehicle` | Driver or registered vehicle details |
+| `DriverAvailabilityLog` | Driver online/offline/busy availability transition and duration log |
+| `KycReviewHistory` | Driver KYC verification and document review audit trail |
 
 ## Marketplace
 
@@ -33,6 +35,9 @@ their declared values.
 | `Assignment` | Driver/requirement allocation |
 | `Trip` | Marketplace trip lifecycle |
 | `TripEvent` | Trip state and GPS event history |
+| `TripPosition` | Persisted marketplace trip GPS telemetry breadcrumb |
+| `DispatchWave` | Sequential marketplace dispatch wave radius and offer outcome log |
+| `TripSosAlert` | Marketplace trip SOS alert and safety acknowledgment record |
 | `Review` | Trip participant reviews |
 | `Dispute` | Trip or support dispute |
 
@@ -46,6 +51,9 @@ their declared values.
 | `Coupon` | Coupon definition |
 | `CouponRedemption` | Coupon use |
 | `DriverSubscriptionPayment` | Driver subscription purchase |
+| `BankAccount` | Driver or fleet bank/UPI payout account verification record |
+| `Refund` | Requirement cancellation or payment refund record |
+| `PaymentWebhookEvent` | Inbound payment webhook payload and retry status log |
 
 ## Pricing and Locality
 
@@ -76,6 +84,9 @@ their declared values.
 | `AuditLog` | Administrative and domain audit |
 | `FeatureFlag` | Runtime feature state |
 | `SystemPolicyConfig` | Global policy configuration |
+| `SyncJobLog` | Background sync execution and retry recovery log |
+| `LoginAttempt` | Authentication attempt and failure-reason audit log |
+| `AppVersionConfig` | Managed mobile release version, minimum supported build, and force-update config |
 
 ## Corporate and ETS
 
@@ -158,7 +169,7 @@ their declared values.
 
 ## Count Reconciliation
 
-All 91 model declarations in `apps/api/prisma/schema.prisma` (including the 11 Fleet models above) are represented
+All 103 model declarations in `apps/api/prisma/schema.prisma` (including the 11 Fleet models above) are represented
 in this inventory. The model-level field and relation details are documented in bounded-context pages and
 [Fleet database schema](../../fleet/database-schema.md). Deployment state, current row data
 and migrations applied to a live database were not introspected; see the

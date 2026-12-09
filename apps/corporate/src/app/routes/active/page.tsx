@@ -8,7 +8,7 @@ import {
   ChevronRight,
   RefreshCw,
 } from 'lucide-react';
-import { LazyScrollSentinel } from '../../../components/common/LazyScrollSentinel';
+import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
 import { routesApi } from '../../../lib/api/corporate';
 import type { CorporateRoute } from '../../../lib/api/types';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';

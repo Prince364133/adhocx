@@ -16,6 +16,7 @@ import {
 import { DriverDetail, DriverKycDocument } from "../../lib/api/types";
 import { resolveDocumentUrl } from "../../lib/api/client";
 import { Button, Drawer, StatusBadge } from "../common";
+import { AdminDriverDocumentUploader } from "../verifications/AdminDriverDocumentUploader";
 
 interface DocumentSlotDefinition {
   key: string;
@@ -123,11 +124,12 @@ export interface DriverComplianceDocumentsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   driver: DriverDetail;
+  onDocumentUpdated?: () => Promise<void> | void;
 }
 
 export const DriverComplianceDocumentsDrawer: React.FC<
   DriverComplianceDocumentsDrawerProps
-> = ({ isOpen, onClose, driver }) => {
+> = ({ isOpen, onClose, driver, onDocumentUpdated }) => {
   const [selectedSlotKey, setSelectedSlotKey] = useState<string>("");
   const [zoom, setZoom] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
@@ -705,6 +707,18 @@ export const DriverComplianceDocumentsDrawer: React.FC<
             </button>
           </div>
         </div>
+
+        {/* 3. ADMIN MANUAL KYC UPLOAD */}
+        <AdminDriverDocumentUploader
+          driverId={driver.id}
+          driverName={driver.fullName}
+          existingDocTypes={(driver.documents || []).map((d) => d.documentType)}
+          onUploaded={async () => {
+            if (onDocumentUpdated) {
+              await onDocumentUpdated();
+            }
+          }}
+        />
       </div>
     </Drawer>
   );

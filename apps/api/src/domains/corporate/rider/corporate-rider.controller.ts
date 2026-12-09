@@ -190,7 +190,7 @@ export class CorporateRiderController {
 
   @Get('trips')
   @Roles(UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.ADMIN)
-  @ApiOperation({ summary: 'Get commuter trip history with driver, vehicle and OTP details' })
+  @ApiOperation({ summary: 'Get completed, cancelled and no-show commuter trips with driver, vehicle and OTP details' })
   async getTrips(
     @Req() req: any,
     @Query('limit') limit?: string,
@@ -201,6 +201,7 @@ export class CorporateRiderController {
       userId,
       limit ? parseInt(limit, 10) : 20,
       offset ? parseInt(offset, 10) : 0,
+      { historyOnly: true },
     );
   }
 

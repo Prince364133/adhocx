@@ -24,6 +24,7 @@ import {
   PageHeader,
   SegmentedTabs,
   StatusBadge,
+  ErrorState,
 } from "../../components/common";
 import type { Column } from "../../components/common/DataTable";
 import { adminApi } from "../../lib/api/client";
@@ -370,10 +371,13 @@ function BusinessInsightsContent() {
     updateUrlParams(business, range, nextGranularity);
   };
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const loadData = useCallback(
     async (isManual = false) => {
       if (isManual) setRefreshing(true);
       else setLoading(true);
+      setLoadError(null);
 
       try {
         const financeParams =
@@ -381,40 +385,31 @@ function BusinessInsightsContent() {
             ? { range: "CUSTOM", startDate: customStart, endDate: customEnd }
             : { range };
 
-        const [
-          driversRes,
-          fleetsRes,
-          vendorsRes,
-          corporatesRes,
-          financeRes,
-          settlementsRes,
-          fleetPayoutsRes,
-        ] = await Promise.all([
-          adminApi.getDrivers().catch(() => [] as DriverListItem[]),
-          adminApi
-            .listFleets({ limit: 200 })
-            .then((r) => r.items || [])
-            .catch(() => [] as FleetListItem[]),
-          adminApi.getVendors().catch(() => [] as VendorListItem[]),
-          adminApi
-            .getCorporateTenants({ limit: 200 })
-            .then((r) => r.items || [])
-            .catch(() => [] as CorporateTenantListItem[]),
-          adminApi.getFinanceDashboard(financeParams).catch(() => null),
-          adminApi.getSettlements("ALL").catch(() => [] as SettlementListItem[]),
-          adminApi
-            .listFleetPayouts({ limit: 200 })
-            .then((r) => r.items || [])
-            .catch(() => [] as AdminFleetPayoutItem[]),
+        const results = await Promise.allSettled([
+          adminApi.getDrivers(),
+          adminApi.listFleets({ limit: 200 }).then((r) => r.items || []),
+          adminApi.getVendors(),
+          adminApi.getCorporateTenants({ limit: 200 }).then((r) => r.items || []),
+          adminApi.getFinanceDashboard(financeParams),
+          adminApi.getSettlements("ALL"),
+          adminApi.listFleetPayouts({ limit: 200 }).then((r) => r.items || []),
         ] as const);
 
-        setDrivers(Array.isArray(driversRes) ? driversRes : []);
-        setFleets(Array.isArray(fleetsRes) ? fleetsRes : []);
-        setVendors(Array.isArray(vendorsRes) ? vendorsRes : []);
-        setCorporates(Array.isArray(corporatesRes) ? corporatesRes : []);
-        setFinance(financeRes);
-        setSettlements(Array.isArray(settlementsRes) ? settlementsRes : []);
-        setFleetPayouts(Array.isArray(fleetPayoutsRes) ? fleetPayoutsRes : []);
+        const allRejected = results.every((r) => r.status === "rejected");
+        if (allRejected) {
+          setLoadError("Unable to load business insights telemetry. Please verify API connectivity.");
+        }
+
+        const pick = <T,>(idx: number, fallback: T): T =>
+          results[idx].status === "fulfilled" ? (results[idx] as PromiseFulfilledResult<T>).value : fallback;
+
+        setDrivers(Array.isArray(pick(0, [])) ? pick(0, []) : []);
+        setFleets(Array.isArray(pick(1, [])) ? pick(1, []) : []);
+        setVendors(Array.isArray(pick(2, [])) ? pick(2, []) : []);
+        setCorporates(Array.isArray(pick(3, [])) ? pick(3, []) : []);
+        setFinance(pick<FinanceDashboardData | null>(4, null));
+        setSettlements(Array.isArray(pick(5, [])) ? pick(5, []) : []);
+        setFleetPayouts(Array.isArray(pick(6, [])) ? pick(6, []) : []);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -728,8 +723,11 @@ function BusinessInsightsContent() {
     {
       key: "name",
       header: "Account / Partner",
+      tooltip: "Partner, fleet owner, vendor, or corporate client name — click to sort A–Z / Z–A",
+      sortable: true,
+      sortValue: (row) => row.name?.toLowerCase() || "",
       render: (row) => (
-        <div className="flex flex-col">
+        <div className="flex flex-col" title={row.subtitle || row.name}>
           <span className="font-semibold text-primary">{row.name}</span>
           {row.subtitle && <span className="text-body-sm text-muted">{row.subtitle}</span>}
         </div>
@@ -738,19 +736,42 @@ function BusinessInsightsContent() {
     {
       key: "status",
       header: "Status",
+      tooltip: "Current operational or verification status — click to sort",
+      sortable: true,
+      sortValue: (row) => row.status || "",
       render: (row) => <StatusBadge status={row.status} />,
     },
     {
       key: "metricLabel",
       header: "Operational Volume",
-      render: (row) => <span className="text-secondary font-medium">{row.metricLabel}</span>,
+      tooltip: "Completed trips, active fleet vehicles, or booking count — sorted numerically",
+      sortable: true,
+      sortValue: (row) => {
+        const match = String(row.metricLabel || "").replace(/,/g, "").match(/-?\d+(\.\d+)?/);
+        return match ? Number(match[0]) : row.metricLabel || "";
+      },
+      render: (row) => (
+        <span className="text-secondary font-medium" title={row.metricLabel}>
+          {row.metricLabel}
+        </span>
+      ),
     },
     {
       key: "amountValue",
       header: "Financial Value",
+      tooltip: "Total billing, payout, or revenue contribution in INR — click to sort",
       align: "right",
+      sortable: true,
+      sortValue: (row) => (row.amountValue != null ? Number(row.amountValue) : -1),
       render: (row) => (
-        <span className="font-semibold text-primary">
+        <span
+          className="font-semibold text-primary"
+          title={
+            row.amountValue != null
+              ? `Exact value: ${formatINR(row.amountValue)}`
+              : "No financial amount recorded"
+          }
+        >
           {row.amountValue != null ? formatINR(row.amountValue) : "—"}
         </span>
       ),
@@ -796,6 +817,12 @@ function BusinessInsightsContent() {
           </div>
         }
       />
+
+      {loadError && (
+        <div className="mb-4">
+          <ErrorState message={loadError} onRetry={() => void loadData(true)} />
+        </div>
+      )}
 
       <Card className="mb-4" style={{ padding: "0.9rem 1.1rem" }}>
         <div className="flex items-center justify-between flex-wrap gap-3">

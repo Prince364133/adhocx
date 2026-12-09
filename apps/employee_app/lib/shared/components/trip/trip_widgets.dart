@@ -51,14 +51,11 @@ Future<Map<String, dynamic>> loadLiveLatestTrip(BuildContext context) async {
   final data = maybeEmployeeData(context);
   if (data == null) return const {};
   final history = await data.loadTripsHistory(limit: 10);
-  if (history.isNotEmpty) {
-    final completed = history.firstWhere(
-      (t) =>
-          (t['routeStatus'] ?? t['status'] ?? '').toString().toUpperCase() ==
-          'COMPLETED',
-      orElse: () => history.first,
-    );
-    return completed;
+  for (final trip in history) {
+    final statuses = [trip['routeStatus'], trip['status'], trip['stopStatus']]
+        .map((value) => value?.toString().toUpperCase())
+        .toSet();
+    if (statuses.contains('COMPLETED')) return trip;
   }
   final nextTrip = await data.loadNextTrip();
   if (nextTrip != null && nextTrip['hasActiveTrip'] == true) {

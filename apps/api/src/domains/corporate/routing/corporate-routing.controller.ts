@@ -208,7 +208,7 @@ export class CorporateRoutingController {
     return this.planStream(file, body, res);
   }
 
-  /** Multipart form fields -> planner options. Absent numeric fields fall back to the company policy. */
+  /** Multipart form fields -> planner options. Absent fields stay undefined so the service falls back to company policy. */
   private buildPlanOptions(body: any): PlanRoutesFromFileOptions {
     const num = (field: string, v: unknown): number | undefined => {
       if (v === undefined || v === null) return undefined;
@@ -217,8 +217,8 @@ export class CorporateRoutingController {
       if (!Number.isFinite(n)) throw new BadRequestException(`${field} must be a number`);
       return n;
     };
-    const bool = (field: string, v: unknown, fallback: boolean): boolean => {
-      if (v === undefined || v === null) return fallback;
+    const boolOptional = (field: string, v: unknown): boolean | undefined => {
+      if (v === undefined || v === null || v === '') return undefined;
       if (v === true || v === 'true') return true;
       if (v === false || v === 'false') return false;
       throw new BadRequestException(`${field} must be true or false`);
@@ -235,12 +235,22 @@ export class CorporateRoutingController {
     if (direction !== 'LOGIN' && direction !== 'LOGOUT') {
       throw new BadRequestException('Roster planning requires one direction: LOGIN or LOGOUT');
     }
-    const vehicleCategory = String(body.vehicleCategory ?? 'ALL').trim().toUpperCase();
-    if (!vehicleCategory) {
-      throw new BadRequestException('vehicleCategory must not be empty');
+    const rawVehicleCategory = body.vehicleCategory;
+    let vehicleCategory: string | undefined;
+    if (rawVehicleCategory !== undefined && rawVehicleCategory !== null) {
+      vehicleCategory = String(rawVehicleCategory).trim().toUpperCase();
+      if (!vehicleCategory) {
+        throw new BadRequestException('vehicleCategory must not be empty');
+      }
     }
-    const routingPreference = body.routingPreference ?? 'TRAFFIC_UNAWARE';
-    if (!['TRAFFIC_UNAWARE', 'TRAFFIC_AWARE', 'TRAFFIC_AWARE_OPTIMAL'].includes(routingPreference)) {
+    const routingPreference =
+      body.routingPreference !== undefined && body.routingPreference !== null && body.routingPreference !== ''
+        ? body.routingPreference
+        : undefined;
+    if (
+      routingPreference !== undefined &&
+      !['TRAFFIC_UNAWARE', 'TRAFFIC_AWARE', 'TRAFFIC_AWARE_OPTIMAL'].includes(routingPreference)
+    ) {
       throw new BadRequestException('routingPreference is not supported');
     }
     return {
@@ -252,16 +262,17 @@ export class CorporateRoutingController {
       direction,
       loginTime: body.loginTime || body.deadline,
       logoutTime: body.logoutTime,
-      officeRadiusKm: num('officeRadiusKm', body.officeRadiusKm) ?? 50,
-      maxTripKm: num('maxTripKm', body.maxTripKm) ?? 50,
+      officeRadiusKm: num('officeRadiusKm', body.officeRadiusKm),
+      maxTripKm: num('maxTripKm', body.maxTripKm),
       maxDetourRatio: num('maxDetourRatio', body.maxDetourRatio),
+      maxRideMinutes: num('maxRideMinutes', body.maxRideMinutes),
       bufferMinutes: num('bufferMinutes', body.bufferMinutes),
       pickupWaitMinutes: num('pickupWaitMinutes', body.pickupWaitMinutes),
       cabCapacity: num('cabCapacity', body.cabCapacity),
-      vehicleCategory: vehicleCategory as PlannerVehicleCategory,
+      vehicleCategory: vehicleCategory as PlannerVehicleCategory | undefined,
       routingPreference,
-      avoidTolls: bool('avoidTolls', body.avoidTolls, true),
-      avoidHighways: bool('avoidHighways', body.avoidHighways, false),
+      avoidTolls: boolOptional('avoidTolls', body.avoidTolls),
+      avoidHighways: boolOptional('avoidHighways', body.avoidHighways),
       pricingConfig,
     };
   }
@@ -818,11 +829,43 @@ export class CorporateRoutingController {
       throw new NotFoundException(`Corporate route ${id} not found`);
     }
 
-    const enrichedStops = (route.stops ?? []).map(({ boardingOtp, ...stop }: any) => {
+    const policy: any =
+      route.tenantId && typeof (this.db as any)?.corporateTenantPolicy?.findFirst === 'function'
+        ? await (this.db as any).corporateTenantPolicy
+            .findFirst({
+              where: { tenantId: route.tenantId, effectiveFrom: { lte: new Date() } },
+              orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
+              select: { stopDwellMinutes: true },
+            })
+            .catch(() => null)
+        : null;
+    const rawPolicyDwell = Number(policy?.stopDwellMinutes);
+    const policyStopDwellMinutes =
+      Number.isFinite(rawPolicyDwell) && rawPolicyDwell >= 1 && rawPolicyDwell <= 10
+        ? Math.round(rawPolicyDwell)
+        : null;
+    const rawStops: any[] = Array.isArray(route.stops) ? route.stops : [];
+    const canApplyPolicyDwell =
+      policyStopDwellMinutes !== null &&
+      ['PLANNED', 'DISPATCHING', 'ASSIGNED'].includes(String(route.status ?? '').toUpperCase()) &&
+      !rawStops.some((s) => s.status === 'ARRIVED' || s.status === 'BOARDED' || s.status === 'NO_SHOW');
+    const policyDwellSeconds = policyStopDwellMinutes !== null ? policyStopDwellMinutes * 60 : null;
+    let dwellDelta = 0;
+
+    const enrichedStops = rawStops.map(({ boardingOtp, ...stop }: any) => {
       const isOwnStop = isEmployeeCaller && callerEmployeeId && stop.employeeId === callerEmployeeId;
       const isCoPassengerStop = isEmployeeCaller && Boolean(stop.employeeId) && !isOwnStop;
+      const isEmployeeStop = Boolean(stop.employeeId || stop.employeeName || stop.employee);
+      const effectiveDwellBufferSeconds =
+        canApplyPolicyDwell && policyDwellSeconds !== null && isEmployeeStop && stop.status === 'PENDING'
+          ? policyDwellSeconds
+          : stop.dwellBufferSeconds;
+      if (effectiveDwellBufferSeconds !== stop.dwellBufferSeconds) {
+        dwellDelta += Number(effectiveDwellBufferSeconds ?? 0) - Number(stop.dwellBufferSeconds ?? 0);
+      }
       return {
         ...stop,
+        dwellBufferSeconds: effectiveDwellBufferSeconds,
         ...(showOtp || isOwnStop ? { boardingOtp } : {}),
         ...(isCoPassengerStop ? { latitude: null, longitude: null, transportRequest: null } : {}),
         isCurrentUserStop: isOwnStop || undefined,
@@ -841,6 +884,10 @@ export class CorporateRoutingController {
 
     const enrichedRoute: any = {
       ...route,
+      ...(typeof route.estDurationSeconds === 'number' && route.estDurationSeconds > 0 && dwellDelta !== 0
+        ? { estDurationSeconds: Math.max(0, route.estDurationSeconds + dwellDelta) }
+        : {}),
+      policyStopDwellMinutes,
       stops: enrichedStops,
     };
 

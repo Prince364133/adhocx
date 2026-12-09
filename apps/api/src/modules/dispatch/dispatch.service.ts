@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, Optional, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { rookieQuotaFor } from './dispatch-ranking';
 import { PickupRadiusConfig, evaluateDispatchLocation, kRingForRadiusKm, waveSearchRadiusKm } from './pickup-radius';
+import { runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
 import { ModuleRef } from '@nestjs/core';
 import {
   RequirementStatus,
@@ -595,17 +596,31 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     // without any offer although drivers were within 10 km.)
     const maxWaves = DispatchConfig.maxWaves;
     let currentWaveNumber = Math.min(wavesSoFar + 1, maxWaves);
+    let lastWaveRadiusKm = waveSearchRadiusKm(currentWaveNumber, maxWaves, maxPickupRadiusKm);
     let eligibleCandidates: ScoredCandidate[] = [];
     // Bounded: at most maxWaves searches per dispatch.
     for (let attempt = 0; attempt < maxWaves; attempt++) {
-      const waveRadiusKm = waveSearchRadiusKm(currentWaveNumber, maxWaves, maxPickupRadiusKm);
-      eligibleCandidates = await collectEligible(waveRadiusKm);
+      lastWaveRadiusKm = waveSearchRadiusKm(currentWaveNumber, maxWaves, maxPickupRadiusKm);
+      eligibleCandidates = await collectEligible(lastWaveRadiusKm);
       if (eligibleCandidates.length > 0 || currentWaveNumber >= maxWaves) break;
       currentWaveNumber++;
     }
 
     if (eligibleCandidates.length === 0) {
       this.logger.warn(`No eligible drivers found for requirement ${requirementId}`);
+      await runSafeTelemetry(this.logger, `DispatchWave.noSupply(${requirementId})`, () =>
+        (this.db as any).dispatchWave?.create({
+          data: {
+            requirementId,
+            waveNumber: currentWaveNumber,
+            radiusKm: lastWaveRadiusKm,
+            candidatesFound: 0,
+            offersSent: 0,
+            outcome: 'NO_SUPPLY',
+            completedAt: new Date(),
+          },
+        }),
+      );
       if (liveOffers > 0) {
         // Offers are still counting down; their wave job will cascade again when they lapse.
         return noop(requirement.status as RequirementStatus);
@@ -872,6 +887,19 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         liveEta: selectedCandidates.filter((c) => c.etaIsLive).length,
       },
     });
+
+    await runSafeTelemetry(this.logger, `DispatchWave(${requirementId}:${waveNumber})`, () =>
+      (this.db as any).dispatchWave?.create({
+        data: {
+          requirementId,
+          waveNumber,
+          radiusKm: lastWaveRadiusKm,
+          candidatesFound: eligibleCandidates.length,
+          offersSent: createdOffers.length,
+          outcome: createdOffers.length > 0 ? 'OFFERS_SENT' : 'NO_OFFERS',
+        },
+      }),
+    );
 
     this.logger.log(`Wave ${waveNumber}: created ${createdOffers.length} offers for requirement ${requirementId}`);
 

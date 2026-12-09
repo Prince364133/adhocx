@@ -366,6 +366,7 @@ export class CorporateTenantService {
             },
           },
           policies: {
+            where: { effectiveFrom: { lte: new Date() } },
             orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
             take: 1,
           },

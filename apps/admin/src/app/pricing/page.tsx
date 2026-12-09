@@ -12,7 +12,11 @@ import {
   Settings,
 } from 'lucide-react';
 import { adminApi } from '../../lib/api/client';
-import { DistancePricingPlan, VehicleCategory } from '../../lib/api/types';
+import {
+  DistancePricingPlan,
+  FinanceEnterpriseSummary,
+  VehicleCategory,
+} from '../../lib/api/types';
 import { Card, PageHeader, FeedbackBanner, StatusBadge, Button } from '../../components/common';
 import { VehicleCategoriesDrawer } from './VehicleCategoriesDrawer';
 
@@ -21,6 +25,9 @@ const inr = (value: number | undefined) => `₹${Number(value ?? 0).toLocaleStri
 export default function PricingOverviewPage() {
   const [plans, setPlans] = useState<DistancePricingPlan[]>([]);
   const [categories, setCategories] = useState<VehicleCategory[]>([]);
+  const [quoteFunnel, setQuoteFunnel] = useState<
+    FinanceEnterpriseSummary["quoteFunnel"] | null
+  >(null);
   const [loading, setLoading] = useState(true);
   const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isCategoriesDrawerOpen, setIsCategoriesDrawerOpen] = useState(false);
@@ -28,12 +35,14 @@ export default function PricingOverviewPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [plansData, tierData] = await Promise.all([
+      const [plansData, tierData, entSummary] = await Promise.all([
         adminApi.getDistancePricingPlans(),
         adminApi.getPricingTiers().catch(() => [] as VehicleCategory[]),
+        adminApi.getFinanceEnterpriseSummary().catch(() => null),
       ]);
       setPlans(plansData);
       setCategories(tierData);
+      if (entSummary) setQuoteFunnel(entSummary.quoteFunnel);
     } catch (err: any) {
       setAlert({ type: 'error', message: err?.message || 'Failed to load pricing configuration.' });
     } finally {
@@ -63,7 +72,7 @@ export default function PricingOverviewPage() {
   const baseMarginPct = baseVendor && baseVendor > 0 ? ((baseMargin / baseVendor) * 100).toFixed(1) : '0';
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <main className="admin-page flex flex-col gap-8">
       {alert && <FeedbackBanner type={alert.type} message={alert.message} onDismiss={() => setAlert(null)} />}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
@@ -379,6 +388,62 @@ export default function PricingOverviewPage() {
               </div>
             </div>
           </Card>
+
+          {/* Phase 6: Quote Conversion & Override Margin Leakage Funnel */}
+          {quoteFunnel && (
+            <Card className="p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between flex-wrap gap-2 border-b border-subtle pb-2">
+                <div>
+                  <h3 className="text-title-sm font-semibold text-primary m-0">
+                    30-Day Quote Conversion &amp; Margin Leakage Funnel
+                  </h3>
+                  <p className="text-xs text-muted m-0">
+                    Real-time TripQuote to TripPricingSnapshot conversion, peak surcharge frequency &amp; override audits.
+                  </p>
+                </div>
+                <span className="badge badge-info">
+                  Conversion Rate: {quoteFunnel.conversionRatePct}%
+                </span>
+              </div>
+              <div
+                className="grid gap-3 text-xs"
+                style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}
+              >
+                <div className="p-3 rounded-sm bg-card-elevated border border-subtle">
+                  <div className="text-muted">Quotes Issued</div>
+                  <div className="text-base font-bold text-primary">
+                    {quoteFunnel.totalQuotes}
+                  </div>
+                  <div className="text-muted">{quoteFunnel.peakQuotesCount} peak-hour quotes</div>
+                </div>
+                <div className="p-3 rounded-sm bg-card-elevated border border-subtle">
+                  <div className="text-muted">Confirmed Bookings</div>
+                  <div className="text-base font-bold text-success">
+                    {quoteFunnel.confirmedQuotes}
+                  </div>
+                  <div className="text-muted">{quoteFunnel.expiredQuotes} expired quotes</div>
+                </div>
+                <div className="p-3 rounded-sm bg-card-elevated border border-subtle">
+                  <div className="text-muted">Confirmed Pricing Spread</div>
+                  <div className="text-base font-bold text-brand">
+                    {inr(quoteFunnel.confirmedSpreadInr)}
+                  </div>
+                  <div className="text-muted">Gross spread captured in 30d</div>
+                </div>
+                <div className="p-3 rounded-sm bg-card-elevated border border-subtle">
+                  <div className="text-muted">Overrides / Neg. Spread</div>
+                  <div
+                    className={`text-base font-bold ${
+                      quoteFunnel.negativeSpreadCount > 0 ? "text-danger" : "text-primary"
+                    }`}
+                  >
+                    {quoteFunnel.overrideCount} overrides · {quoteFunnel.negativeSpreadCount} neg
+                  </div>
+                  <div className="text-muted">Manual pricing overrides logged</div>
+                </div>
+              </div>
+            </Card>
+          )}
         </>
       )}
 
@@ -388,6 +453,6 @@ export default function PricingOverviewPage() {
         onClose={() => setIsCategoriesDrawerOpen(false)}
         onCategoriesUpdated={loadData}
       />
-    </div>
+    </main>
   );
 }

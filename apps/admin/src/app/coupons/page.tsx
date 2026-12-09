@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Tag, Ticket, CheckCircle2, Wallet, Plus } from "lucide-react";
+import { Tag, Ticket, CheckCircle2, Wallet, Plus, TrendingUp, Repeat } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import {
   CouponListItem,
@@ -19,10 +19,12 @@ import {
   DataTable,
   StatusBadge,
   Drawer,
+  ErrorState,
   ConfirmDialog,
   FeedbackBanner,
   Input,
   Select,
+  Card,
 } from "../../components/common";
 
 const STATUS_TABS = ["ALL", "ACTIVE", "EXPIRED", "INACTIVE", "EXHAUSTED"];
@@ -31,6 +33,7 @@ export default function CouponsPage() {
   const [coupons, setCoupons] = useState<CouponListItem[]>([]);
   const [metrics, setMetrics] = useState<CouponMetrics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [scopeFilter, setScopeFilter] = useState("ALL");
@@ -80,20 +83,28 @@ export default function CouponsPage() {
 
   async function loadData() {
     setLoading(true);
+    setLoadError(null);
     try {
-      const [couponData, metricData] = await Promise.all([
-        adminApi
-          .getCoupons(activeTab, searchQuery, scopeFilter)
-          .catch(() => []),
-        adminApi.getCouponMetrics().catch(() => ({
-          totalCoupons: 0,
-          activeCoupons: 0,
-          totalRedemptions: 0,
-          totalDiscountDisbursed: 0,
-        })),
+      const [couponRes, metricRes] = await Promise.allSettled([
+        adminApi.getCoupons(activeTab, searchQuery, scopeFilter),
+        adminApi.getCouponMetrics(),
       ]);
-      setCoupons(couponData);
-      setMetrics(metricData);
+      if (couponRes.status === "fulfilled") {
+        setCoupons(couponRes.value);
+      } else {
+        const msg =
+          (couponRes.reason as Error)?.message ||
+          "Failed to load promotional coupons.";
+        setCoupons([]);
+        setLoadError(msg);
+        setAlert({
+          type: "error",
+          message: msg,
+        });
+      }
+      if (metricRes.status === "fulfilled") {
+        setMetrics(metricRes.value);
+      }
     } finally {
       setLoading(false);
     }
@@ -372,7 +383,7 @@ export default function CouponsPage() {
   }
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       {/* Alert banner */}
       {alert && (
         <FeedbackBanner
@@ -438,6 +449,124 @@ export default function CouponsPage() {
         ]}
       />
 
+      {/* Promo ROI, Incremental GMV & Repeat Usage */}
+      {metrics && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gap: "1rem",
+          }}
+        >
+          <Card padding="md">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-primary">
+                <TrendingUp size={15} className="text-brand" />
+                <span>Promo ROI & Incremental Booking GMV</span>
+              </div>
+              <StatusBadge
+                status={(metrics.roiMultiplier ?? 0) >= 3 ? "SUCCESS" : "INFO"}
+                label={`${metrics.roiMultiplier ?? 0}x ROI`}
+                size="sm"
+              />
+            </div>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                gap: "0.75rem",
+              }}
+            >
+              <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+                <div className="text-2xs text-muted uppercase font-semibold">Gross Order GMV</div>
+                <div className="text-md font-extrabold text-primary tabular-nums mt-0.5">
+                  ₹{Number(metrics.totalOrderGmv ?? 0).toLocaleString("en-IN")}
+                </div>
+                <div className="text-2xs text-secondary">Pre-discount volume</div>
+              </div>
+              <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+                <div className="text-2xs text-muted uppercase font-semibold">Net Collected</div>
+                <div className="text-md font-extrabold text-success tabular-nums mt-0.5">
+                  ₹{Number(metrics.netRevenueCollected ?? 0).toLocaleString("en-IN")}
+                </div>
+                <div className="text-2xs text-secondary">Captured revenue</div>
+              </div>
+              <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+                <div className="text-2xs text-muted uppercase font-semibold">Repeat Rate</div>
+                <div className="text-md font-extrabold text-brand tabular-nums mt-0.5">
+                  {metrics.repeatUsageRatePct ?? 0}%
+                </div>
+                <div className="text-2xs text-secondary tabular-nums">
+                  {metrics.repeatRedeemers ?? 0}/{metrics.uniqueRedeemers ?? 0} users
+                </div>
+              </div>
+              <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
+                <div className="text-2xs text-muted uppercase font-semibold">Trips vs Wallet</div>
+                <div className="text-xs font-bold text-primary tabular-nums mt-1">
+                  <span className="inline-flex items-center gap-1">
+                    <Repeat size={12} /> {metrics.contextBreakdown?.bookingRedemptions ?? 0} trips
+                  </span>
+                </div>
+                <div className="text-2xs text-muted tabular-nums">
+                  {metrics.contextBreakdown?.walletRedemptions ?? 0} wallet top-ups
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <Card padding="md">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-bold text-primary">
+                Top Performing Coupons by GMV
+              </span>
+              <span className="text-xs text-muted tabular-nums">
+                Top {metrics.topCouponsByRoi?.length ?? 0}
+              </span>
+            </div>
+            {metrics.topCouponsByRoi && metrics.topCouponsByRoi.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Code</th>
+                      <th style={{ textAlign: "right" }}>Uses</th>
+                      <th style={{ textAlign: "right" }}>Order GMV</th>
+                      <th style={{ textAlign: "right" }}>Discount</th>
+                      <th style={{ textAlign: "right" }}>ROI</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {metrics.topCouponsByRoi.map((item) => (
+                      <tr key={item.couponId}>
+                        <td className="text-mono text-xs font-bold text-brand">
+                          {item.code}
+                        </td>
+                        <td className="text-xs text-secondary tabular-nums" style={{ textAlign: "right" }}>
+                          {item.redemptions}
+                        </td>
+                        <td className="text-xs font-semibold text-primary tabular-nums" style={{ textAlign: "right" }}>
+                          ₹{item.orderGmv.toLocaleString("en-IN")}
+                        </td>
+                        <td className="text-xs text-warning tabular-nums" style={{ textAlign: "right" }}>
+                          ₹{item.discountDisbursed.toLocaleString("en-IN")}
+                        </td>
+                        <td className="text-xs font-bold text-success tabular-nums" style={{ textAlign: "right" }}>
+                          {item.roiMultiplier}x
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-xs text-muted py-3">
+                No coupon redemptions recorded yet.
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
       {/* Toolbar / Filters */}
       <FilterBar
         tabs={STATUS_TABS.map((tab) => ({ id: tab, label: tab }))}
@@ -461,6 +590,9 @@ export default function CouponsPage() {
       />
 
       {/* Coupons Table */}
+      {loadError ? (
+        <ErrorState message={loadError} onRetry={() => void loadData()} />
+      ) : (
       <DataTable
         columns={[
           {
@@ -662,6 +794,7 @@ export default function CouponsPage() {
         emptyTitle="No coupons found"
         emptySubtitle="No promotional coupons match your selected filter."
       />
+      )}
 
       {/* CREATE COUPON DRAWER */}
       <Drawer
@@ -1206,6 +1339,6 @@ export default function CouponsPage() {
         }
         confirmLabel="Confirm Delete"
       />
-    </div>
+    </main>
   );
 }

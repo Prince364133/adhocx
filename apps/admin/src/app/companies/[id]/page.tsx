@@ -10,6 +10,7 @@ import React, {
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   Building2,
@@ -50,9 +51,10 @@ import {
   PageHeader,
   StatusBadge,
 } from "../../../components/common";
+import { CorporateEtsIntelligenceSection } from "../../../components/corporate/CorporateEtsIntelligenceSection";
 
 type Section =
-  "organization" | "legal" | "offices" | "departments" | "zones" | "users" | "employees";
+  "organization" | "legal" | "offices" | "departments" | "zones" | "users" | "employees" | "ets_intelligence";
 type Notice = { kind: "success" | "error"; text: string } | null;
 type OfficeDraft = CorporateOfficeInput;
 type DepartmentDraft = CorporateDepartmentInput;
@@ -64,6 +66,7 @@ const sectionItems: { id: Section; label: string; icon: React.ReactNode }[] = [
   { id: "legal", label: "Legal & tax", icon: <FileText size={17} /> },
   { id: "users", label: "Manager", icon: <Users size={17} /> },
   { id: "employees", label: "Employees", icon: <UserCheck size={17} /> },
+  { id: "ets_intelligence", label: "ETS & Telemetry", icon: <Activity size={17} /> },
 ];
 
 const roleOptions = [
@@ -2115,6 +2118,10 @@ export default function CompanyProfilePage() {
                 )}
               </DataTable>
             </SectionCard>
+          )}
+
+          {section === "ets_intelligence" && (
+            <CorporateEtsIntelligenceSection tenantId={company.id} />
           )}
         </div>
       </div>

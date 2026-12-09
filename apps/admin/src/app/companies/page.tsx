@@ -232,7 +232,7 @@ export default function CompaniesPage() {
   }
 
   return (
-    <>
+    <main className="admin-page">
       <PageHeader
         title="Companies"
         subtitle="Manage corporate clients, review company profiles, and onboard new organizations."
@@ -340,6 +340,6 @@ export default function CompaniesPage() {
         confirmLabel="Permanently Delete"
         isLoading={deleting}
       />
-    </>
+    </main>
   );
 }

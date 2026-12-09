@@ -20,6 +20,10 @@ import {
   CorporateSosStatus,
 } from '@adhocx/contracts';
 import {
+  isWithinNightShiftWindow,
+  resolveTenantRoutingPolicyRow,
+} from '../replanning/cutoff-policy';
+import {
   SOS_ALLOWED_FROM,
   SOS_CLOSE_OUTCOMES,
   SOS_TERMINAL_STATUSES,
@@ -346,6 +350,112 @@ export class CorporateSafetyService {
   }
 
   /**
+   * Re-attempts any FAILED or PENDING emergency-contact SMS rows for an SOS alert.
+   */
+  public async retryFailedSosSms(alertId: string, adminUserId: string) {
+    const alert = await this.db.corporateSosAlert.findUnique({
+      where: { id: alertId },
+      include: { route: true },
+    });
+    if (!alert) {
+      throw new NotFoundException(`SOS Alert ${alertId} not found`);
+    }
+    const rows = await this.db.corporateSosSmsDelivery.findMany({
+      where: {
+        sosAlertId: alertId,
+        status: { in: ['FAILED', 'PENDING'] },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (rows.length === 0) {
+      return { attempted: 0, sent: 0, failed: 0, simulated: 0, deliveries: [] };
+    }
+    const msg91 = this.msg91;
+    if (!msg91) {
+      throw new BadRequestException('Msg91Service unavailable in current runtime');
+    }
+
+    const employee = await this.db.corporateEmployee.findFirst({
+      where: { userId: alert.triggeredById },
+      select: { fullName: true, phoneNumber: true },
+    });
+    const latNum = alert.latitude != null ? Number(alert.latitude) : NaN;
+    const lngNum = alert.longitude != null ? Number(alert.longitude) : NaN;
+    const locationUrl =
+      Number.isFinite(latNum) && Number.isFinite(lngNum)
+        ? `https://maps.google.com/?q=${latNum.toFixed(6)},${lngNum.toFixed(6)}`
+        : 'Live GPS pending';
+    const timeLabel = alert.createdAt
+      ? new Date(alert.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+      : new Date().toISOString();
+
+    let sent = 0;
+    let failed = 0;
+    let simulated = 0;
+    const updatedRows: any[] = [];
+
+    for (const row of rows) {
+      try {
+        const result = await msg91.sendSosAlertSms(row.recipientPhone, {
+          name: row.recipientName,
+          employeeName: employee?.fullName || 'AdhocX Passenger',
+          employeePhone: employee?.phoneNumber || '—',
+          location: locationUrl,
+          time: timeLabel,
+          alertId: alert.id,
+        });
+        const nextStatus = result.simulated
+          ? 'SIMULATED'
+          : result.success
+            ? 'SENT'
+            : 'FAILED';
+        const updated = await this.db.corporateSosSmsDelivery.update({
+          where: { id: row.id },
+          data: {
+            status: nextStatus,
+            attemptCount: { increment: 1 },
+            providerMessageId: result.messageId ?? row.providerMessageId,
+            error: result.success ? null : (result.error ?? 'MSG91 retry failed'),
+            sentAt: result.success ? new Date() : row.sentAt,
+          },
+        });
+        updatedRows.push(updated);
+        if (result.simulated) simulated++;
+        else if (result.success) sent++;
+        else failed++;
+      } catch (err: any) {
+        const updated = await this.db.corporateSosSmsDelivery.update({
+          where: { id: row.id },
+          data: {
+            status: 'FAILED',
+            attemptCount: { increment: 1 },
+            error: String(err?.message ?? err).slice(0, 500),
+          },
+        });
+        updatedRows.push(updated);
+        failed++;
+      }
+    }
+
+    await this.audit.log({
+      userId: adminUserId,
+      actorRole: 'ADMIN',
+      action: 'CORPORATE_SOS_SMS_RETRIED',
+      entityType: 'CORPORATE_SOS_ALERT',
+      entityId: alert.id,
+      metadata: { attempted: rows.length, sent, failed, simulated },
+    });
+
+    return {
+      attempted: rows.length,
+      sent,
+      failed,
+      simulated,
+      deliveries: updatedRows,
+    };
+  }
+
+  /**
    * List all corporate SOS alerts with filtering by status or tenant.
    */
   public async listSosAlerts(query?: {
@@ -415,6 +525,15 @@ export class CorporateSafetyService {
       },
       { acknowledgedAt: null },
     );
+
+    if (adminUserId) {
+      await (this.db.corporateSosAlert as any)
+        .update({
+          where: { id: alertId },
+          data: { acknowledgedById: adminUserId },
+        })
+        .catch(() => null);
+    }
 
     this.logger.log(`SOS Alert ${alertId} acknowledged by ${adminUserId} (${adminName})`);
 
@@ -876,8 +995,12 @@ export class CorporateSafetyService {
         actualDepartureTime: droppedAt,
       },
     });
-    const shiftHour = parseInt((stop.route.shiftTime || '00:00').split(':')[0], 10);
-    const isNightShift = shiftHour >= 20 || shiftHour < 6;
+    const policy = await resolveTenantRoutingPolicyRow(this.db, stop.route.tenantId);
+    const isNightShift = isWithinNightShiftWindow(
+      stop.route.shiftTime || '00:00',
+      policy?.nightShiftStart ?? '20:00',
+      policy?.nightShiftEnd ?? '06:00',
+    );
     const isFemaleCommuter = stop.employee?.gender === 'FEMALE';
     const escortRequired = isNightShift || isFemaleCommuter;
 
@@ -1296,8 +1419,12 @@ export class CorporateSafetyService {
       if (ageSeconds > staleThresholdSeconds) {
         flaggedRouteIds.push(route.id);
 
-        const shiftHour = parseInt((route.shiftTime || '00:00').split(':')[0], 10);
-        const isNightShift = shiftHour >= 20 || shiftHour < 6;
+        const policy = await resolveTenantRoutingPolicyRow(this.db, route.tenantId);
+        const isNightShift = isWithinNightShiftWindow(
+          route.shiftTime || '00:00',
+          policy?.nightShiftStart ?? '20:00',
+          policy?.nightShiftEnd ?? '06:00',
+        );
         const severity = isNightShift ? 'P0_CRITICAL' : 'P1_HIGH';
 
         this.logger.error(

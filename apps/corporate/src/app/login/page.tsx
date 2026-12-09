@@ -16,7 +16,7 @@ import { decodeToken, isPortalRole, setSession } from '../../lib/auth/session';
 import { authApi } from '../../lib/api/corporate';
 import type { AuthUser } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
-import { ThemeToggle } from '../../components/common/ThemeToggle';
+import { ThemeToggle } from '../../components/common/Theme/ThemeToggle';
 import { PageLoadingSkeleton } from '@adhocx/ui/page-loading';
 
 function LoginContent() {

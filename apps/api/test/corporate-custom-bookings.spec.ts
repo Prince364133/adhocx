@@ -1,5 +1,6 @@
 import { ArgumentMetadata, ValidationPipe } from '@nestjs/common';
-import { TripAddressUpdateQuoteDto, TripStatus, UserRole } from '@adhocx/contracts';
+import { RequirementStatus, TripAddressUpdateQuoteDto, TripStatus, UserRole } from '@adhocx/contracts';
+import { CorporateCustomBookingsService } from '../src/domains/corporate/bookings/corporate-custom-bookings.service';
 import { DistancePricingService } from '../src/modules/pricing/distance-pricing.service';
 import { RequirementsService } from '../src/modules/requirements/requirements.service';
 import { computeTripGeofenceStatus } from '../src/modules/trips/trip-geofence.util';
@@ -11,6 +12,53 @@ import {
 } from '../src/domains/corporate/bookings/corporate-custom-bookings.types';
 
 describe('Corporate Custom Bookings & Postpaid Guardrails', () => {
+  describe('custom booking list filters', () => {
+    it('counts the same booking categories used by the summary filter cards', async () => {
+      const db: any = {
+        requirement: {
+          findMany: jest.fn().mockResolvedValue([
+            { status: RequirementStatus.POSTED, quantity: 2, assignedQuantity: 0, totalAmount: 300 },
+            { status: RequirementStatus.PARTIALLY_FULFILLED, quantity: 2, assignedQuantity: 1, totalAmount: 400 },
+            { status: RequirementStatus.COMPLETED, quantity: 1, assignedQuantity: 1, totalAmount: 200 },
+            { status: RequirementStatus.CANCELLED, quantity: 1, assignedQuantity: 0, totalAmount: 100 },
+          ]),
+        },
+      };
+      const service = new CorporateCustomBookingsService(db, {} as any, {} as any, {} as any);
+
+      await expect(service.getSummary('tenant-1')).resolves.toMatchObject({
+        totalBookings: 4,
+        assignedBookings: 2,
+        unassignedBookings: 2,
+        completed: 1,
+        cancelled: 1,
+      });
+    });
+
+    it.each([
+      ['ASSIGNED', { assignedQuantity: { gt: 0 } }],
+      ['UNASSIGNED', { assignedQuantity: 0 }],
+      ['COMPLETED', { status: { in: [RequirementStatus.FULFILLED, RequirementStatus.COMPLETED] } }],
+      ['CANCELLED', { status: RequirementStatus.CANCELLED }],
+    ])('maps %s to the corresponding booking query', async (status, filter) => {
+      const db: any = {
+        requirement: {
+          count: jest.fn().mockResolvedValue(0),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+      };
+      const service = new CorporateCustomBookingsService(db, {} as any, {} as any, {} as any);
+
+      await service.listBookings('tenant-1', { status } as CorporateBookingQueryDto);
+
+      expect(db.requirement.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { corporateTenantId: 'tenant-1', ...filter },
+        }),
+      );
+    });
+  });
+
   describe('ValidationPipe compatibility with CorporateAccessGuard tenantId injection', () => {
     const pipe = new ValidationPipe({
       whitelist: true,

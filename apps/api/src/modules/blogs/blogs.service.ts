@@ -381,28 +381,128 @@ export class BlogsService {
     return { success: true, message: `Blog post #${id} deleted successfully` };
   }
 
-  async getMetrics(): Promise<{ total: number; published: number; drafts: number; totalViews: number }> {
-    try {
-      const [total, published, drafts, viewsAgg] = await Promise.all([
-        this.prisma.blogPost.count(),
-        this.prisma.blogPost.count({ where: { status: BlogStatus.PUBLISHED } }),
-        this.prisma.blogPost.count({ where: { status: BlogStatus.DRAFT } }),
-        this.prisma.blogPost.aggregate({ _sum: { views: true } }),
-      ]);
+  async getMetrics(): Promise<{
+    total: number;
+    published: number;
+    drafts: number;
+    totalViews: number;
+    seoCompleteCount: number;
+    seoHealthPct: number;
+    categoryBreakdown: Array<{
+      category: string;
+      count: number;
+      publishedCount: number;
+      views: number;
+      avgViews: number;
+    }>;
+    leadAttribution: {
+      totalLeads: number;
+      enterpriseDemoLeads: number;
+      newsletterSubscribers: number;
+      convertedLeads: number;
+      viewsPerLead: number;
+    };
+  }> {
+    const buildSummary = (
+      posts: Array<{
+        status: string;
+        category: string;
+        views?: number | null;
+        seoTitle?: string | null;
+        seoDescription?: string | null;
+        seoKeywords?: string | null;
+      }>,
+      leads: Array<{ type: string; status: string }>,
+    ) => {
+      const total = posts.length;
+      const published = posts.filter((b) => b.status === BlogStatus.PUBLISHED).length;
+      const drafts = posts.filter((b) => b.status === BlogStatus.DRAFT).length;
+      const totalViews = posts.reduce((sum, b) => sum + Number(b.views || 0), 0);
+      const seoCompleteCount = posts.filter(
+        (b) =>
+          Boolean(b.seoTitle?.trim()) &&
+          Boolean(b.seoDescription?.trim()) &&
+          Boolean(b.seoKeywords?.trim()),
+      ).length;
+      const seoHealthPct =
+        total > 0 ? Math.round((seoCompleteCount / total) * 1000) / 10 : 0;
+
+      const catMap = new Map<
+        string,
+        { category: string; count: number; publishedCount: number; views: number }
+      >();
+      for (const p of posts) {
+        const cat = p.category || 'General';
+        const cur = catMap.get(cat) || {
+          category: cat,
+          count: 0,
+          publishedCount: 0,
+          views: 0,
+        };
+        cur.count += 1;
+        if (p.status === BlogStatus.PUBLISHED) cur.publishedCount += 1;
+        cur.views += Number(p.views || 0);
+        catMap.set(cat, cur);
+      }
+
+      const categoryBreakdown = Array.from(catMap.values())
+        .map((c) => ({
+          ...c,
+          avgViews: c.count > 0 ? Math.round(c.views / c.count) : 0,
+        }))
+        .sort((a, b) => b.views - a.views);
+
+      const enterpriseDemoLeads = leads.filter(
+        (l) => String(l.type || '').toUpperCase() === 'ENTERPRISE_DEMO',
+      ).length;
+      const newsletterSubscribers = leads.filter(
+        (l) => String(l.type || '').toUpperCase() === 'NEWSLETTER',
+      ).length;
+      const convertedLeads = leads.filter(
+        (l) => String(l.status || '').toUpperCase() === 'CONVERTED',
+      ).length;
+      const totalLeads = leads.length;
+      const viewsPerLead =
+        totalLeads > 0 ? Math.round((totalViews / totalLeads) * 10) / 10 : 0;
 
       return {
         total,
         published,
         drafts,
-        totalViews: viewsAgg._sum.views || 0,
+        totalViews,
+        seoCompleteCount,
+        seoHealthPct,
+        categoryBreakdown,
+        leadAttribution: {
+          totalLeads,
+          enterpriseDemoLeads,
+          newsletterSubscribers,
+          convertedLeads,
+          viewsPerLead,
+        },
       };
+    };
+
+    try {
+      const [posts, leads] = await Promise.all([
+        this.prisma.blogPost.findMany({
+          select: {
+            status: true,
+            category: true,
+            views: true,
+            seoTitle: true,
+            seoDescription: true,
+            seoKeywords: true,
+          },
+        }),
+        (this.prisma as any).leadCapture
+          ?.findMany({ select: { type: true, status: true } })
+          .catch(() => []) ?? Promise.resolve([]),
+      ]);
+
+      return buildSummary(posts, Array.isArray(leads) ? leads : []);
     } catch (_) {}
 
-    const total = this.inMemoryBlogs.length;
-    const published = this.inMemoryBlogs.filter((b) => b.status === BlogStatus.PUBLISHED).length;
-    const drafts = this.inMemoryBlogs.filter((b) => b.status === BlogStatus.DRAFT).length;
-    const totalViews = this.inMemoryBlogs.reduce((sum, b) => sum + b.views, 0);
-
-    return { total, published, drafts, totalViews };
+    return buildSummary(this.inMemoryBlogs, []);
   }
 }

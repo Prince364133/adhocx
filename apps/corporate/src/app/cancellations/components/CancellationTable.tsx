@@ -2,8 +2,8 @@
 
 import { SkeletonBone } from "@adhocx/ui/page-loading";
 import { XCircle } from "lucide-react";
-import { LazyScrollSentinel } from "../../../components/common/LazyScrollSentinel";
-import { EmptyState } from "../../../components/common/StateViews";
+import { LazyScrollSentinel } from "../../../components/common/Loading/LazyScrollSentinel";
+import { EmptyState } from "../../../components/common/Status/StateViews";
 import { useLazySlice } from "../../../lib/hooks/useInfiniteScroll";
 import type {
   BookingRequestItem,
@@ -18,19 +18,17 @@ export type CancellationTableEntry =
 export function getEntryLocations(
   entry: CancellationTableEntry,
 ): [string, string] {
-  if (entry.kind === "cancelled") {
-    const office = entry.record.roster?.office?.name ?? "Office";
-    return entry.record.direction === "LOGIN"
-      ? ["Employee pickup", office]
-      : [office, "Employee drop-off"];
-  }
+  const isCancellation = entry.kind === "cancelled";
+  const office = isCancellation
+    ? entry.record.roster?.office?.name ?? "Office"
+    : entry.route.office?.name ?? "Office";
+  const direction = isCancellation
+    ? entry.record.direction
+    : entry.route.direction;
 
-  const employeeLocation =
-    entry.stop.addressText ?? entry.stop.locationName ?? "Location unavailable";
-  const officeLocation = entry.route.office?.name ?? "Office";
-  return entry.route.direction === "LOGIN"
-    ? [employeeLocation, officeLocation]
-    : [officeLocation, employeeLocation];
+  return direction === "LOGIN"
+    ? ["Employee pickup", office]
+    : [office, "Employee drop-off"];
 }
 
 interface CancellationTableProps {
@@ -50,6 +48,19 @@ const columns = [
   "Direction",
   "Last Updated",
   "Trip Outcome",
+];
+
+const columnWidths = [
+  100,
+  150,
+  110,
+  210,
+  140,
+  120,
+  110,
+  100,
+  150,
+  110,
 ];
 
 function formatIndiaDate(date: string): string {
@@ -83,10 +94,10 @@ function SkeletonRows() {
         <div
           key={row}
           style={{
-            minWidth: 1120,
+            minWidth: 1300,
             height: 58,
             display: "grid",
-            gridTemplateColumns: "repeat(10, minmax(100px, 1fr))",
+            gridTemplateColumns: columnWidths.map((width) => `${width}px`).join(" "),
             alignItems: "center",
             gap: 12,
             padding: "0 14px",
@@ -197,12 +208,18 @@ export function CancellationTable({
           <table
             style={{
               width: "100%",
-              minWidth: 1120,
+              minWidth: 1300,
               borderCollapse: "collapse",
-              textAlign: "left",
+              tableLayout: "fixed",
+              textAlign: "center",
               fontSize: 12,
             }}
           >
+            <colgroup>
+              {columnWidths.map((width, index) => (
+                <col key={columns[index]} style={{ width }} />
+              ))}
+            </colgroup>
             <thead>
               <tr
                 style={{
@@ -222,6 +239,9 @@ export function CancellationTable({
                       textTransform: "uppercase",
                       letterSpacing: "0.035em",
                       whiteSpace: "nowrap",
+                      textAlign: "center",
+                      verticalAlign: "middle",
+                      overflow: "hidden",
                     }}
                   >
                     {column}
@@ -274,15 +294,28 @@ export function CancellationTable({
                       backgroundColor: "var(--bg-surface)",
                     }}
                   >
-                    <td style={{ padding: "13px 14px", whiteSpace: "nowrap" }}>
-                      <span className="code-tag">{employeeId}</span>
+                    <td
+                      style={{
+                        padding: "13px 14px",
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflow: "hidden",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      <span className="code-tag" style={{ maxWidth: "100%", overflowWrap: "anywhere" }}>
+                        {employeeId}
+                      </span>
                     </td>
                     <td
                       style={{
                         padding: "13px 14px",
-                        minWidth: 150,
                         color: "var(--text-primary)",
                         fontWeight: 600,
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflowWrap: "anywhere",
+                        overflow: "hidden",
                       }}
                     >
                       {employeeName}
@@ -290,9 +323,12 @@ export function CancellationTable({
                     <td
                       style={{
                         padding: "13px 14px",
-                        whiteSpace: "nowrap",
                         color: "var(--text-secondary)",
                         fontWeight: 600,
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflowWrap: "anywhere",
+                        overflow: "hidden",
                       }}
                     >
                       {bookingId}
@@ -300,27 +336,27 @@ export function CancellationTable({
                     <td
                       style={{
                         padding: "13px 14px",
-                        minWidth: 190,
                         color: "var(--text-secondary)",
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflow: "hidden",
+                        overflowWrap: "anywhere",
                       }}
                     >
-                      <span>{pickupLocation}</span>
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          padding: "0 5px",
-                          color: "var(--text-muted)",
-                        }}
-                      >
-                        →
-                      </span>
-                      <span>{dropLocation}</span>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 4, overflowWrap: "anywhere" }}>
+                        <span style={{ maxWidth: "45%", overflowWrap: "anywhere" }}>{pickupLocation}</span>
+                        <span aria-hidden="true" style={{ color: "var(--text-muted)" }}>→</span>
+                        <span style={{ maxWidth: "45%", overflowWrap: "anywhere" }}>{dropLocation}</span>
+                      </div>
                     </td>
                     <td
                       style={{
                         padding: "13px 14px",
-                        minWidth: 150,
                         color: "var(--text-secondary)",
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflowWrap: "anywhere",
+                        overflow: "hidden",
                       }}
                     >
                       {officeName}
@@ -328,8 +364,11 @@ export function CancellationTable({
                     <td
                       style={{
                         padding: "13px 14px",
-                        whiteSpace: "nowrap",
                         color: "var(--text-secondary)",
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflow: "hidden",
+                        overflowWrap: "anywhere",
                       }}
                     >
                       {formatIndiaDate(travelDate)}
@@ -337,8 +376,11 @@ export function CancellationTable({
                     <td
                       style={{
                         padding: "13px 14px",
-                        whiteSpace: "nowrap",
                         color: "var(--text-secondary)",
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflow: "hidden",
+                        overflowWrap: "anywhere",
                       }}
                     >
                       {pickupTime}
@@ -346,8 +388,11 @@ export function CancellationTable({
                     <td
                       style={{
                         padding: "13px 14px",
-                        whiteSpace: "nowrap",
                         color: "var(--text-secondary)",
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflow: "hidden",
+                        overflowWrap: "anywhere",
                       }}
                     >
                       {direction}
@@ -355,8 +400,11 @@ export function CancellationTable({
                     <td
                       style={{
                         padding: "13px 14px",
-                        whiteSpace: "nowrap",
                         color: "var(--text-secondary)",
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflow: "hidden",
+                        overflowWrap: "anywhere",
                       }}
                     >
                       {lastUpdated
@@ -365,13 +413,25 @@ export function CancellationTable({
                           )}`
                         : "—"}
                     </td>
-                    <td style={{ padding: "13px 14px", whiteSpace: "nowrap" }}>
+                    <td
+                      style={{
+                        padding: "13px 14px",
+                        textAlign: "center",
+                        verticalAlign: "middle",
+                        overflow: "hidden",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
                       <span
                         style={{
                           display: "inline-flex",
+                          width: 96,
+                          height: 26,
                           alignItems: "center",
+                          justifyContent: "center",
                           gap: 5,
-                          padding: "4px 8px",
+                          boxSizing: "border-box",
+                          padding: "4px 6px",
                           border: `1px solid ${
                             isCancellation
                               ? "var(--color-danger-border)"

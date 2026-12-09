@@ -18,8 +18,6 @@ import {
   FileText,
   BellRing,
   LogOut,
-  Radio,
-  ExternalLink,
   Building2,
   Sliders,
   Truck,
@@ -29,6 +27,10 @@ import {
   ChevronRight,
   List,
   Users,
+  Route,
+  ClipboardList,
+  UserPlus,
+  ShieldAlert,
 } from "lucide-react";
 import { AdhocxBrandLogo } from "./AdhocxBrandLogo";
 import { ConfirmDialog } from "./common/ConfirmDialog";
@@ -224,6 +226,18 @@ const NAV_ITEMS: NavGroupItem[] = [
     ],
   },
   {
+    id: "operations",
+    label: "Trip & Dispatch",
+    icon: Route,
+    children: [
+      { href: "/trips", label: "Trips & Lifecycle", icon: Route, matchPath: "/trips" },
+      { href: "/requirements", label: "Requirements", icon: ClipboardList, matchPath: "/requirements" },
+      { href: "/assignments", label: "Assignments", icon: Car, matchPath: "/assignments" },
+      { href: "/leads", label: "CRM Leads", icon: UserPlus, matchPath: "/leads" },
+      { href: "/safety/sos", label: "Safety SOS", icon: ShieldAlert, matchPath: "/safety/sos" },
+    ],
+  },
+  {
     id: "utilities",
     label: "Utilities",
     icon: Wrench,
@@ -244,9 +258,6 @@ const NAV_ITEMS: NavGroupItem[] = [
     ],
   },
 ];
-
-const OPS_PORTAL_URL =
-  process.env.NEXT_PUBLIC_OPS_URL?.trim().replace(/\/+$/, "") || "";
 
 function isChildActive(
   child: NavChildItem,
@@ -440,24 +451,6 @@ const SidebarContent: React.FC = () => {
 
       {/* Bottom Sticky/Fixed Wrapper */}
       <div className="sidebar-bottom-fixed-wrapper">
-        {OPS_PORTAL_URL && (
-          <div className="sidebar-fleet-container">
-            <a
-              href={OPS_PORTAL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open Tactical Fleet Operations"
-              className="sidebar-fleet-btn"
-            >
-              <div className="sidebar-fleet-content">
-                <Radio size={15} style={{ flexShrink: 0 }} />
-                {isHovered && <span>Fleet Ops</span>}
-              </div>
-              {isHovered && <ExternalLink size={13} style={{ flexShrink: 0 }} />}
-            </a>
-          </div>
-        )}
-
         <div className="sidebar-bottom-fixed">
           <div
             className="sidebar-profile-card"

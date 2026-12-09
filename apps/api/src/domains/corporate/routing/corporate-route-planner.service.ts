@@ -20,7 +20,11 @@ import {
   DEFAULT_PRICING_CONFIG,
 } from './cost-optimizer';
 import { getPhoneVariants, normalizeIndianPhone } from '../../../common/utils/uniqueness.util';
-import { istWallClockToUtc } from '../replanning/cutoff-policy';
+import {
+  isWithinNightShiftWindow,
+  istWallClockToUtc,
+  resolveTenantRoutingPolicyRow,
+} from '../replanning/cutoff-policy';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
 import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 import { NotificationsService } from '../../../modules/notifications/notifications.service';
@@ -87,6 +91,7 @@ export function validatePlanRouteConstraints(options: PlanRoutesFromFileOptions)
   validateRange('officeRadiusKm', options.officeRadiusKm, 1, MAX_PLANNER_DISTANCE_KM);
   validateRange('maxTripKm', options.maxTripKm, 1, MAX_PLANNER_DISTANCE_KM);
   validateRange('maxDetourRatio', options.maxDetourRatio, 1, 2.5);
+  validateRange('maxRideMinutes', options.maxRideMinutes, 15, 240, true);
   validateRange('pickupWaitMinutes', options.pickupWaitMinutes, 1, 10, true);
   validateRange('bufferMinutes', options.bufferMinutes, 0, 30, true);
   validateRange('cabCapacity', options.cabCapacity, 1, Number.MAX_SAFE_INTEGER, true);
@@ -140,6 +145,7 @@ export interface PlanRoutesFromFileOptions {
   officeRadiusKm?: number; // default 50
   maxTripKm?: number; // default 50
   maxDetourRatio?: number;
+  maxRideMinutes?: number;
   bufferMinutes?: number; // default 15
   pickupWaitMinutes?: number; // standard/max 10
   cabCapacity?: number; // maximum passengers per cab, default 6
@@ -147,6 +153,8 @@ export interface PlanRoutesFromFileOptions {
   routingPreference?: RouteRequestOptions['routingPreference'];
   avoidTolls?: boolean;
   avoidHighways?: boolean;
+  nightShiftStart?: string;
+  nightShiftEnd?: string;
   pricingConfig?: PricingConfig;
 }
 
@@ -343,18 +351,21 @@ export class CorporateRoutePlannerService {
     let policyOfficeRadiusKm: number | undefined;
     let policyMaxRouteDistanceKm: number | undefined;
     let policyMaxDetourRatio: number | undefined;
+    let policyMaxRideMinutes: number | undefined;
     let policyVehicleCategory: string | undefined;
     let policyRoutingPreference: RouteRequestOptions['routingPreference'] | undefined;
     let policyAvoidTolls: boolean | undefined;
     let policyAvoidHighways: boolean | undefined;
+    let policyNightShiftStart = '20:00';
+    let policyNightShiftEnd = '06:00';
     let dbOfficeAddress: string | undefined;
     let dbOfficeCoords: { lat: number; lng: number } | undefined;
 
     if (options.tenantId && (this.db as any)?.corporateTenantPolicy?.findFirst) {
       try {
         const latestPolicy: any = await this.db.corporateTenantPolicy.findFirst({
-          where: { tenantId: options.tenantId },
-          orderBy: { version: 'desc' },
+          where: { tenantId: options.tenantId, effectiveFrom: { lte: new Date() } },
+          orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
           select: {
             stopDwellMinutes: true,
             defaultCapacity: true,
@@ -363,9 +374,12 @@ export class CorporateRoutePlannerService {
             officeRadiusKm: true,
             maxRouteDistanceKm: true,
             maxDetourRatio: true,
+            maxRideMinutes: true,
             routingPreference: true,
             avoidTolls: true,
             avoidHighways: true,
+            nightShiftStart: true,
+            nightShiftEnd: true,
           },
         });
         if (latestPolicy?.defaultVehicleCategory) {
@@ -383,9 +397,10 @@ export class CorporateRoutePlannerService {
           }
         }
         if (
-          selectedCategories.length === 1 &&
-          selectedCategories[0].vehicleType === String(latestPolicy?.defaultVehicleCategory ?? '').toUpperCase() &&
-          Number(latestPolicy?.defaultCapacity) > 0
+          Number(latestPolicy?.defaultCapacity) > 0 &&
+          (policyVehicleCategory === 'ALL' ||
+            (selectedCategories.length === 1 &&
+              selectedCategories[0].vehicleType === String(latestPolicy?.defaultVehicleCategory ?? '').toUpperCase()))
         ) {
           policyCapacity = Number(latestPolicy.defaultCapacity);
         }
@@ -396,11 +411,14 @@ export class CorporateRoutePlannerService {
         if (latestPolicy?.officeRadiusKm != null) policyOfficeRadiusKm = Number(latestPolicy.officeRadiusKm);
         if (latestPolicy?.maxRouteDistanceKm != null) policyMaxRouteDistanceKm = Number(latestPolicy.maxRouteDistanceKm);
         if (latestPolicy?.maxDetourRatio != null) policyMaxDetourRatio = Number(latestPolicy.maxDetourRatio);
+        if (latestPolicy?.maxRideMinutes != null) policyMaxRideMinutes = Number(latestPolicy.maxRideMinutes);
         if (latestPolicy?.routingPreference != null) {
           policyRoutingPreference = latestPolicy.routingPreference as RouteRequestOptions['routingPreference'];
         }
         if (latestPolicy?.avoidTolls != null) policyAvoidTolls = Boolean(latestPolicy.avoidTolls);
         if (latestPolicy?.avoidHighways != null) policyAvoidHighways = Boolean(latestPolicy.avoidHighways);
+        if (typeof latestPolicy?.nightShiftStart === 'string') policyNightShiftStart = latestPolicy.nightShiftStart;
+        if (typeof latestPolicy?.nightShiftEnd === 'string') policyNightShiftEnd = latestPolicy.nightShiftEnd;
       } catch (error) {
         if (error instanceof BadRequestException) throw error;
         throw new InternalServerErrorException('Unable to load tenant route policy for roster planning');
@@ -454,20 +472,21 @@ export class CorporateRoutePlannerService {
     const officeRadiusKm = options.officeRadiusKm ?? policyOfficeRadiusKm ?? 50;
     const maxTripKm = options.maxTripKm ?? policyMaxRouteDistanceKm ?? 50;
     const maxCategoryCapacity = Math.max(...selectedCategories.map((category) => category.maxSeats));
-    const policyBoundedCapacity =
-      selectedCategories.length === 1 && policyCapacity
-        ? Math.min(maxCategoryCapacity, policyCapacity)
-        : maxCategoryCapacity;
+    const policyBoundedCapacity = policyCapacity
+      ? Math.min(maxCategoryCapacity, policyCapacity)
+      : maxCategoryCapacity;
     const cabCapacity = options.cabCapacity ?? policyBoundedCapacity;
     if (cabCapacity > maxCategoryCapacity) {
       throw new BadRequestException(`cabCapacity cannot exceed the selected vehicle category capacity of ${maxCategoryCapacity}`);
     }
     const configuredBufferMinutes = options.bufferMinutes ?? policyBufferMinutes ?? 15;
+    const configuredMaxRideMinutes = options.maxRideMinutes ?? policyMaxRideMinutes ?? 120;
     validatePlanRouteConstraints({
       ...options,
       officeRadiusKm,
       maxTripKm,
       maxDetourRatio: options.maxDetourRatio ?? policyMaxDetourRatio ?? 1.45,
+      maxRideMinutes: configuredMaxRideMinutes,
       bufferMinutes: configuredBufferMinutes,
       cabCapacity,
     });
@@ -497,6 +516,7 @@ export class CorporateRoutePlannerService {
       officeRadiusKm,
       maxTripKm,
       maxDetourRatio: options.maxDetourRatio ?? policyMaxDetourRatio ?? 1.45,
+      maxRideMinutes: configuredMaxRideMinutes,
       // Explicit request value, else the company's office-arrival buffer, else 15 min.
       bufferMinutes: configuredBufferMinutes,
       pickupWaitMinutes: resolvedWaitMinutes,
@@ -676,8 +696,12 @@ export class CorporateRoutePlannerService {
       const office = offices.find((item) => `${item.name.toLowerCase()}|${item.loginTime.toISOString()}` === groupKey);
       if (!office) continue;
       const officeCoord = { lat: office.coordinates.lat, lng: office.coordinates.lng };
-      const shiftHour = Number(istParts(office.loginTime).time.split(':')[0]) || 0;
-      const isNightShift = shiftHour >= 20 || shiftHour < 6;
+      const shiftClock = istParts(office.loginTime).time;
+      const isNightShift = isWithinNightShiftWindow(
+        shiftClock,
+        options.nightShiftStart ?? policyNightShiftStart,
+        options.nightShiftEnd ?? policyNightShiftEnd,
+      );
       for (const employeesForCab of clusterEmployees(employees, config.cabCapacity, officeCoord, pricingConfig, maxTripKm, {
         direction: routeDirection,
         isNightShift,
@@ -1027,8 +1051,8 @@ export class CorporateRoutePlannerService {
     let policyCapacity: number | undefined;
     if (typeof (this.db as any)?.corporateTenantPolicy?.findFirst === 'function') {
       const policy: any = await this.db.corporateTenantPolicy.findFirst({
-        where: { tenantId },
-        orderBy: { version: 'desc' },
+        where: { tenantId, effectiveFrom: { lte: new Date() } },
+        orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
         select: { stopDwellMinutes: true, defaultCapacity: true, defaultVehicleCategory: true },
       } as any);
       if (dto.stopDwellMinutes == null && policy?.stopDwellMinutes != null) {
@@ -1038,11 +1062,12 @@ export class CorporateRoutePlannerService {
         }
         defaultDwellSeconds = policyDwell * 60;
       }
+      const policyCategory = String(policy?.defaultVehicleCategory ?? '').toUpperCase();
       if (
         dto.cabCapacity == null &&
-        selectedCategories.length === 1 &&
-        String(policy?.defaultVehicleCategory ?? '').toUpperCase() === selectedCategories[0].vehicleType &&
-        Number(policy?.defaultCapacity) > 0
+        Number(policy?.defaultCapacity) > 0 &&
+        (policyCategory === 'ALL' ||
+          (selectedCategories.length === 1 && policyCategory === selectedCategories[0].vehicleType))
       ) {
         policyCapacity = Number(policy.defaultCapacity);
       }
@@ -2198,8 +2223,19 @@ export class CorporateRoutePlannerService {
 
     const direction: 'LOGIN' | 'LOGOUT' = dto.direction === 'LOGOUT' ? 'LOGOUT' : 'LOGIN';
     const isLogout = direction === 'LOGOUT';
-    const vehicleCategory = (dto.vehicleCategory || 'SEDAN').trim().toUpperCase();
-    const maxCapacity = Math.max(dto.stops.length, Number(dto.maxCapacity) || 4);
+    const policy = await resolveTenantRoutingPolicyRow(this.db, dto.tenantId);
+    const policyCategory = String(policy?.defaultVehicleCategory ?? '').trim().toUpperCase();
+    const vehicleCategory = (
+      dto.vehicleCategory ||
+      (policyCategory && policyCategory !== 'ALL' ? policyCategory : 'SEDAN')
+    )
+      .trim()
+      .toUpperCase();
+    const policyCap = Number(policy?.defaultCapacity);
+    const maxCapacity = Math.max(
+      dto.stops.length,
+      Number(dto.maxCapacity) || (Number.isFinite(policyCap) && policyCap > 0 ? policyCap : 4),
+    );
 
     // Resolve coordinates for stops lacking valid lat/lng in parallel via batchGeocode
     const addressesToGeocode: string[] = [];
@@ -2260,6 +2296,7 @@ export class CorporateRoutePlannerService {
     }
 
     const anchorTime = istWallClock(dto.shiftDate, dto.shiftTime);
+    const manualDwellSeconds = await this.resolveTenantStopDwellSeconds(dto.tenantId, 180);
     const estDurationSeconds = Math.max(1800, resolvedStops.length * 10 * 60);
     const targetPickup1Time = isLogout ? anchorTime : new Date(anchorTime.getTime() - estDurationSeconds * 1000);
     const targetOfficeArrivalTime = isLogout ? new Date(anchorTime.getTime() + estDurationSeconds * 1000) : anchorTime;
@@ -2378,7 +2415,7 @@ export class CorporateRoutePlannerService {
             latitude: stop.lat,
             longitude: stop.lng,
             plannedEta,
-            dwellBufferSeconds: 180,
+            dwellBufferSeconds: manualDwellSeconds,
             boardingOtp: generateBoardingOtp(),
             status: 'PENDING',
           },
@@ -2624,6 +2661,7 @@ export class CorporateRoutePlannerService {
     const isLogout = route.direction === 'LOGOUT';
     const employeeStopsCount = route.stops.filter((s) => Boolean(s.employeeId)).length;
     const nextSeq = isLogout ? route.stops.length + 1 : employeeStopsCount + 1;
+    const stopDwellSeconds = await this.resolveTenantStopDwellSeconds(route.tenantId, 180);
 
     let resolvedEmp: any;
     const createdStop = await this.db.$transaction(async (tx: any) => {
@@ -2700,7 +2738,7 @@ export class CorporateRoutePlannerService {
           plannedEta: dto.plannedEta
             ? this.resolvePlannedStopEta({ eta: dto.plannedEta }, shiftDateStr, route.targetPickup1Time, route.targetPickup1Time)
             : route.targetPickup1Time,
-          dwellBufferSeconds: 180,
+          dwellBufferSeconds: stopDwellSeconds,
           boardingOtp: generateBoardingOtp(),
           status: 'PENDING',
         },
@@ -2723,6 +2761,26 @@ export class CorporateRoutePlannerService {
     }
 
     return createdStop;
+  }
+
+  private async resolveTenantStopDwellSeconds(tenantId: string, fallbackSeconds = 180): Promise<number> {
+    if (typeof (this.db as any)?.corporateTenantPolicy?.findFirst !== 'function') {
+      return fallbackSeconds;
+    }
+    try {
+      const policy: any = await (this.db as any).corporateTenantPolicy.findFirst({
+        where: { tenantId, effectiveFrom: { lte: new Date() } },
+        orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
+        select: { stopDwellMinutes: true },
+      });
+      const mins = Number(policy?.stopDwellMinutes);
+      if (Number.isInteger(mins) && mins >= 1 && mins <= 10) {
+        return mins * 60;
+      }
+    } catch {
+      // Fall back to default if policy cannot be loaded
+    }
+    return fallbackSeconds;
   }
 
   async updateRouteStop(

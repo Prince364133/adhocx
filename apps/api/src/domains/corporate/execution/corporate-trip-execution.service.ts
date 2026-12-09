@@ -30,11 +30,13 @@ import {
 import { CorporateRiderNotifier } from './corporate-rider-notifier.service';
 import { CorporateReplanningService } from '../replanning/corporate-replanning.service';
 import { CorporateSafetyService } from '../safety/corporate-safety.service';
+import { runSafeTelemetry } from '../../../common/utils/telemetry-safe.util';
 import { EmergencyBoardingFallbackDto } from '@adhocx/contracts';
 import {
   CutoffOverride,
   evaluateCutoff,
   resolveCancelCutoffHours,
+  resolveTenantRoutingPolicyRow,
   formatIst,
   isValidShiftDate,
   isValidShiftTime,
@@ -197,9 +199,24 @@ export class CorporateTripExecutionService {
     }
   }
 
+  private async resolveStopWaitSeconds(stop: any, tenantId?: string | null): Promise<number> {
+    const isOfficeDropoff = stop?.stopType === 'DROPOFF' && !stop?.employeeId && !stop?.employeeName;
+    if (isOfficeDropoff) return 0;
+    const explicit = Number(stop?.dwellBufferSeconds);
+    if (Number.isFinite(explicit) && explicit > 0) {
+      return Math.min(600, Math.round(explicit));
+    }
+    const policy = await resolveTenantRoutingPolicyRow(this.db, tenantId);
+    const policyMins = Number(policy?.stopDwellMinutes);
+    if (Number.isFinite(policyMins) && policyMins >= 1 && policyMins <= 10) {
+      return Math.round(policyMins) * 60;
+    }
+    return this.STOP_WAIT_BUFFER_SECONDS;
+  }
+
   /**
    * Driver marks arrival at an employee pickup stop (or office dropoff stop).
-   * Verifies GPS geofence within 150m and initiates the immutable 5-minute dwell timer.
+   * Verifies GPS geofence within 150m and initiates the configured stop dwell timer.
    */
   public async arriveAtStop(
     routeId: string,
@@ -261,16 +278,24 @@ export class CorporateTripExecutionService {
         where: { id: routeId },
         data: { status: 'IN_TRANSIT' },
       });
+      await runSafeTelemetry(this.logger, `CorporateRoute.startedAt(${routeId})`, () =>
+        (this.db.corporateRoute as any).update({
+          where: { id: routeId },
+          data: { startedAt: arrivalTime },
+        }),
+      );
     }
 
-    // 3. Initiate 5-minute (300s) dwell timer in Redis
+    // 3. Initiate configured stop dwell timer in Redis (defaults to 300s / 5 min)
+    const waitSeconds = await this.resolveStopWaitSeconds(stop, route.tenantId);
+    const waitMinutes = Math.max(1, Math.round(waitSeconds / 60));
     const timerKey = `corporate:stop:timer:${stopId}`;
     const client = this.redis.getClient();
-    if (client) {
-      await client.set(timerKey, arrivalTime.toISOString(), 'EX', this.STOP_WAIT_BUFFER_SECONDS);
+    if (client && waitSeconds > 0) {
+      await client.set(timerKey, arrivalTime.toISOString(), 'EX', waitSeconds);
     }
 
-    // 4. Employee websocket + push (pickup: ARRIVED with OTP & 5-min timer; home drop: DROPPED)
+    // 4. Employee websocket + push (pickup: ARRIVED with OTP & dwell timer; home drop: DROPPED)
     if (stop.employeeId) {
       const ctx = {
         routeId,
@@ -286,7 +311,7 @@ export class CorporateTripExecutionService {
           ...ctx,
           payload: {
             boardingOtp: stop.boardingOtp,
-            dwellSeconds: this.STOP_WAIT_BUFFER_SECONDS,
+            dwellSeconds: waitSeconds,
             arrivalTime,
             driverId: route.driverId,
           },
@@ -297,7 +322,7 @@ export class CorporateTripExecutionService {
     this.notifications.emitEvent(`driver:${route.driverId}`, 'STOP_WAIT_TIMER_STARTED', {
       routeId,
       stopId,
-      dwellBufferSeconds: this.STOP_WAIT_BUFFER_SECONDS,
+      dwellBufferSeconds: waitSeconds,
       arrivalTime,
     });
 
@@ -316,8 +341,8 @@ export class CorporateTripExecutionService {
       stopType: stop.stopType,
       status: 'ARRIVED',
       actualArrivalTime: arrivalTime,
-      countdownRemainingSeconds: this.STOP_WAIT_BUFFER_SECONDS,
-      message: 'Cab arrived at stop. 5-minute boarding timer initiated.',
+      countdownRemainingSeconds: waitSeconds,
+      message: `Cab arrived at stop. ${waitMinutes}-minute boarding timer initiated.`,
     };
   }
 
@@ -538,20 +563,22 @@ export class CorporateTripExecutionService {
       );
     }
 
-    // Check dwell timer duration (must be >= 300s since arrival)
+    // Check dwell timer duration against stop/policy dwell buffer (defaults to 300s = 5 min)
+    const requiredWaitSeconds = await this.resolveStopWaitSeconds(stop, stop.route?.tenantId);
+    const waitMinutes = Math.max(1, Math.round(requiredWaitSeconds / 60));
     const arrivalTime = stop.actualArrivalTime ? new Date(stop.actualArrivalTime).getTime() : 0;
     const elapsedSeconds = Math.floor((Date.now() - arrivalTime) / 1000);
 
-    if (elapsedSeconds < this.STOP_WAIT_BUFFER_SECONDS) {
-      const remainingSeconds = this.STOP_WAIT_BUFFER_SECONDS - elapsedSeconds;
+    if (elapsedSeconds < requiredWaitSeconds) {
+      const remainingSeconds = requiredWaitSeconds - elapsedSeconds;
       throw new BadRequestException(
-        `Cannot mark No-Show before 5-minute wait window has elapsed. ${remainingSeconds} seconds remaining.`,
+        `Cannot mark No-Show before ${waitMinutes}-minute wait window has elapsed. ${remainingSeconds} seconds remaining.`,
       );
     }
 
     const departureTime = new Date();
     const reasonText =
-      dto.reason || '5-minute boarding window expired; employee did not report to cab';
+      dto.reason || `${waitMinutes}-minute boarding window expired; employee did not report to cab`;
 
     // Update stop to NO_SHOW
     await this.db.corporateRouteStop.update({
@@ -719,6 +746,43 @@ export class CorporateTripExecutionService {
     await this.invalidateRoutePlan(routeId);
 
     const completedAt = new Date();
+    await runSafeTelemetry(this.logger, `CorporateRoute.completedTelemetry(${routeId})`, async () => {
+      const startAnchor: Date =
+        (route as any).startedAt ||
+        route.stops.find((s) => s.actualArrivalTime)?.actualArrivalTime ||
+        route.targetPickup1Time ||
+        completedAt;
+      const actualDurationSeconds = Math.max(
+        0,
+        Math.round((completedAt.getTime() - new Date(startAnchor).getTime()) / 1000),
+      );
+      let actualDistanceMeters: number | undefined = route.estDistanceMeters;
+      const telemetryPoints = await (this.db as any).corporateVehiclePosition?.findMany({
+        where: { routeId },
+        orderBy: { recordedAt: 'asc' },
+        select: { latitude: true, longitude: true },
+      });
+      if (Array.isArray(telemetryPoints) && telemetryPoints.length >= 2) {
+        let sumM = 0;
+        for (let i = 1; i < telemetryPoints.length; i++) {
+          sumM += this.haversineDistanceMeters(
+            Number(telemetryPoints[i - 1].latitude),
+            Number(telemetryPoints[i - 1].longitude),
+            Number(telemetryPoints[i].latitude),
+            Number(telemetryPoints[i].longitude),
+          );
+        }
+        if (sumM > 0) actualDistanceMeters = Math.round(sumM);
+      }
+      await (this.db.corporateRoute as any).update({
+        where: { id: routeId },
+        data: {
+          completedAt,
+          actualDurationSeconds,
+          ...(actualDistanceMeters !== undefined ? { actualDistanceMeters } : {}),
+        },
+      });
+    });
     if (route.driverId && (this.db as any).fleetIncentive?.findMany) {
       this.updateFleetIncentiveProgressForRoute(route.driverId, (route as any).createdAt || completedAt, completedAt).catch(() => null);
     }

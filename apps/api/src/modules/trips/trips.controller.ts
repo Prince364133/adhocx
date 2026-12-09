@@ -33,7 +33,7 @@ export class TripsController {
     @CurrentUser() user: AuthUserDto,
     @Query() query: TripQueryDto,
   ) {
-    if (user.role === UserRole.OPS) {
+    if (user.role === UserRole.OPS || user.role === UserRole.ADMIN) {
       return this.tripsService.getTripsForOperations(query);
     }
     if (user.role === UserRole.VENDOR) {

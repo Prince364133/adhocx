@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common'
 import { DatabaseService } from '../../../database/database.service';
 import { RedisService } from '../../../redis/redis.service';
 import { GoogleRoutesV2Adapter, RouteCoord } from './google-routes-v2.adapter';
+import { resolveTenantRoutingPolicyRow } from '../replanning/cutoff-policy';
 
 export interface RouteDirectionLegDto {
   legIndex: number;
@@ -85,7 +86,10 @@ export class CorporateRouteDirectionsService {
       try {
         const cached = await this.redis.get(cacheKey);
         if (cached) {
-          return JSON.parse(cached) as RouteDirectionsResult;
+          const parsed = JSON.parse(cached) as RouteDirectionsResult;
+          if (parsed?.isRealRoad && (!routeRecord || this.doesCachedDwellMatchRoute(parsed, routeRecord))) {
+            return parsed;
+          }
         }
       } catch (err: any) {
         this.logger.warn(`Redis read failed for ${cacheKey}: ${err?.message}`);
@@ -123,7 +127,7 @@ export class CorporateRouteDirectionsService {
 
     const result = await this.computeFromRouteRecord(route);
 
-    if (this.redis) {
+    if (this.redis && result.isRealRoad) {
       try {
         await this.redis.set(cacheKey, JSON.stringify(result), this.CACHE_TTL_SECONDS);
       } catch (err: any) {
@@ -132,6 +136,21 @@ export class CorporateRouteDirectionsService {
     }
 
     return result;
+  }
+
+  private doesCachedDwellMatchRoute(cached: RouteDirectionsResult, routeRecord: any): boolean {
+    const stops: any[] = Array.isArray(routeRecord?.stops) ? routeRecord.stops : [];
+    if (stops.length === 0 || !Array.isArray(cached?.legs)) return true;
+    const stopById = new Map<string, any>(stops.map((s) => [s.id, s]));
+    for (const leg of cached.legs) {
+      const stop = stopById.get(leg.fromStopId);
+      if (!stop) continue;
+      const expected = Number(stop.dwellBufferSeconds ?? (stop.stopType === 'PICKUP' ? 600 : 0));
+      if (Number(leg.dwellBufferSeconds) !== expected) {
+        return false;
+      }
+    }
+    return true;
   }
 
   public async computeFromRouteRecord(route: any): Promise<RouteDirectionsResult> {
@@ -197,9 +216,21 @@ export class CorporateRouteDirectionsService {
       else waypoints.push(officeWaypoint);
     }
 
-    if (waypoints.length < 2) {
-      const single = waypoints[0];
-      const pathPoint = single ? [{ lat: single.lat, lng: single.lng }] : [];
+    const validWaypoints = waypoints.filter(
+      (w) =>
+        Number.isFinite(w.lat) &&
+        Number.isFinite(w.lng) &&
+        Math.abs(w.lat) <= 90 &&
+        Math.abs(w.lng) <= 180 &&
+        !(w.lat === 0 && w.lng === 0),
+    );
+
+    if (validWaypoints.length < 2) {
+      const single = validWaypoints[0] ?? waypoints[0];
+      const pathPoint =
+        single && Number.isFinite(single.lat) && Number.isFinite(single.lng) && !(single.lat === 0 && single.lng === 0)
+          ? [{ lat: single.lat, lng: single.lng }]
+          : [];
       return {
         routeId: route.id,
         trafficSource: 'ROAD_FACTOR_ESTIMATE',
@@ -218,12 +249,12 @@ export class CorporateRouteDirectionsService {
       };
     }
 
-    const origin: RouteCoord = { lat: waypoints[0].lat, lng: waypoints[0].lng };
+    const origin: RouteCoord = { lat: validWaypoints[0].lat, lng: validWaypoints[0].lng };
     const destination: RouteCoord = {
-      lat: waypoints[waypoints.length - 1].lat,
-      lng: waypoints[waypoints.length - 1].lng,
+      lat: validWaypoints[validWaypoints.length - 1].lat,
+      lng: validWaypoints[validWaypoints.length - 1].lng,
     };
-    const intermediates: RouteCoord[] = waypoints.slice(1, -1).map((w) => ({ lat: w.lat, lng: w.lng }));
+    const intermediates: RouteCoord[] = validWaypoints.slice(1, -1).map((w) => ({ lat: w.lat, lng: w.lng }));
 
     // Google Routes v2 TRAFFIC_AWARE_OPTIMAL rejects timestamps in the past; use now + 2m for live conditions.
     const scheduledStart = route.targetPickup1Time ? new Date(route.targetPickup1Time) : new Date();
@@ -231,31 +262,36 @@ export class CorporateRouteDirectionsService {
     const apiDepartureTime =
       scheduledStart.getTime() > minFutureDeparture.getTime() ? scheduledStart : minFutureDeparture;
 
+    const policy = await resolveTenantRoutingPolicyRow(this.db, route.tenantId);
     const computed = await this.routesAdapter.computeRoute(
       origin,
       intermediates,
       destination,
       apiDepartureTime,
-      { routingPreference: 'TRAFFIC_AWARE_OPTIMAL' },
+      {
+        routingPreference: policy?.routingPreference ?? 'TRAFFIC_AWARE_OPTIMAL',
+        ...(typeof policy?.avoidTolls === 'boolean' ? { avoidTolls: policy.avoidTolls } : {}),
+        ...(typeof policy?.avoidHighways === 'boolean' ? { avoidHighways: policy.avoidHighways } : {}),
+      },
     );
 
     const legs: RouteDirectionLegDto[] = [];
     let totalDwellSeconds = 0;
-    let runningClock = waypoints[0].plannedEta
-      ? new Date(waypoints[0].plannedEta.getTime())
+    let runningClock = validWaypoints[0].plannedEta
+      ? new Date(validWaypoints[0].plannedEta.getTime())
       : new Date(scheduledStart.getTime());
 
-    for (let i = 0; i < waypoints.length - 1; i++) {
-      const from = waypoints[i];
-      const to = waypoints[i + 1];
+    for (let i = 0; i < validWaypoints.length - 1; i++) {
+      const from = validWaypoints[i];
+      const to = validWaypoints[i + 1];
       const rawLeg = computed.legs[i];
       const legDurationSec = Math.max(
         60,
-        Math.round(rawLeg?.durationSeconds ?? computed.durationSeconds / Math.max(1, waypoints.length - 1)),
+        Math.round(rawLeg?.durationSeconds ?? computed.durationSeconds / Math.max(1, validWaypoints.length - 1)),
       );
       const legDistanceMeters = Math.max(
         50,
-        Math.round(rawLeg?.distanceMeters ?? computed.distanceMeters / Math.max(1, waypoints.length - 1)),
+        Math.round(rawLeg?.distanceMeters ?? computed.distanceMeters / Math.max(1, validWaypoints.length - 1)),
       );
 
       // Live arrival = the later of the plan and the traffic-propagated clock: a cab never

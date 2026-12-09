@@ -117,7 +117,31 @@ export class CouponsService {
   /**
    * Get operational metrics for coupons.
    */
-  async getCouponMetrics(): Promise<CouponMetricsDto> {
+  async getCouponMetrics(): Promise<
+    CouponMetricsDto & {
+      totalOrderGmv: number;
+      netRevenueCollected: number;
+      roiMultiplier: number;
+      uniqueRedeemers: number;
+      repeatRedeemers: number;
+      repeatUsageRatePct: number;
+      contextBreakdown: {
+        bookingRedemptions: number;
+        bookingGmv: number;
+        walletRedemptions: number;
+        walletGmv: number;
+      };
+      topCouponsByRoi: Array<{
+        couponId: string;
+        code: string;
+        title: string;
+        redemptions: number;
+        orderGmv: number;
+        discountDisbursed: number;
+        roiMultiplier: number;
+      }>;
+    }
+  > {
     const now = new Date();
     const [totalCoupons, activeCoupons, redemptions] = await Promise.all([
       this.db.coupon.count(),
@@ -129,20 +153,112 @@ export class CouponsService {
         },
       }),
       this.db.couponRedemption.findMany({
-        select: { discountAmount: true },
+        select: {
+          couponId: true,
+          userId: true,
+          referenceType: true,
+          orderAmount: true,
+          discountAmount: true,
+          finalAmount: true,
+          coupon: { select: { code: true, title: true } },
+        },
       }),
     ]);
 
-    const totalDiscountDisbursed = redemptions.reduce(
-      (sum, r) => sum + Number(r.discountAmount),
-      0,
-    );
+    let totalDiscountDisbursed = 0;
+    let totalOrderGmv = 0;
+    let netRevenueCollected = 0;
+    const userCounts = new Map<string, number>();
+    const contextBreakdown = {
+      bookingRedemptions: 0,
+      bookingGmv: 0,
+      walletRedemptions: 0,
+      walletGmv: 0,
+    };
+    const couponAgg = new Map<
+      string,
+      {
+        couponId: string;
+        code: string;
+        title: string;
+        redemptions: number;
+        orderGmv: number;
+        discountDisbursed: number;
+      }
+    >();
+
+    for (const r of redemptions as any[]) {
+      const disc = Number(r.discountAmount || 0);
+      const ord = Number(r.orderAmount || 0);
+      const fin = Number(r.finalAmount || 0);
+      totalDiscountDisbursed += disc;
+      totalOrderGmv += ord;
+      netRevenueCollected += fin;
+
+      if (r.userId) {
+        userCounts.set(r.userId, (userCounts.get(r.userId) || 0) + 1);
+      }
+
+      if (String(r.referenceType || '').toUpperCase().includes('WALLET')) {
+        contextBreakdown.walletRedemptions += 1;
+        contextBreakdown.walletGmv += ord;
+      } else {
+        contextBreakdown.bookingRedemptions += 1;
+        contextBreakdown.bookingGmv += ord;
+      }
+
+      if (r.couponId) {
+        const cur = couponAgg.get(r.couponId) || {
+          couponId: r.couponId,
+          code: r.coupon?.code || r.couponId,
+          title: r.coupon?.title || 'Promo Coupon',
+          redemptions: 0,
+          orderGmv: 0,
+          discountDisbursed: 0,
+        };
+        cur.redemptions += 1;
+        cur.orderGmv += ord;
+        cur.discountDisbursed += disc;
+        couponAgg.set(r.couponId, cur);
+      }
+    }
+
+    const round2 = (v: number) => Math.round(v * 100) / 100;
+    const uniqueRedeemers = userCounts.size;
+    const repeatRedeemers = Array.from(userCounts.values()).filter((c) => c >= 2).length;
+    const repeatUsageRatePct =
+      uniqueRedeemers > 0 ? round2((repeatRedeemers / uniqueRedeemers) * 100) : 0;
+    const roiMultiplier =
+      totalDiscountDisbursed > 0 ? round2(totalOrderGmv / totalDiscountDisbursed) : 0;
+
+    const topCouponsByRoi = Array.from(couponAgg.values())
+      .map((c) => ({
+        ...c,
+        orderGmv: round2(c.orderGmv),
+        discountDisbursed: round2(c.discountDisbursed),
+        roiMultiplier: c.discountDisbursed > 0 ? round2(c.orderGmv / c.discountDisbursed) : 0,
+      }))
+      .sort((a, b) => b.orderGmv - a.orderGmv)
+      .slice(0, 5);
 
     return {
       totalCoupons,
       activeCoupons,
       totalRedemptions: redemptions.length,
-      totalDiscountDisbursed: Math.round(totalDiscountDisbursed * 100) / 100,
+      totalDiscountDisbursed: round2(totalDiscountDisbursed),
+      totalOrderGmv: round2(totalOrderGmv),
+      netRevenueCollected: round2(netRevenueCollected),
+      roiMultiplier,
+      uniqueRedeemers,
+      repeatRedeemers,
+      repeatUsageRatePct,
+      contextBreakdown: {
+        bookingRedemptions: contextBreakdown.bookingRedemptions,
+        bookingGmv: round2(contextBreakdown.bookingGmv),
+        walletRedemptions: contextBreakdown.walletRedemptions,
+        walletGmv: round2(contextBreakdown.walletGmv),
+      },
+      topCouponsByRoi,
     };
   }
 

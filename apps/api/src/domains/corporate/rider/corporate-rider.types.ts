@@ -142,7 +142,9 @@ export interface RiderNoShowsResponse {
 }
 
 export interface RiderTripsOptions {
-  /** Only stops in these statuses (e.g. past trips: BOARDED, NO_SHOW, CANCELLED). */
+  /** Restrict results to terminal trip history: completed/cancelled routes or no-show/cancelled stops. */
+  historyOnly?: boolean;
+  /** Additional stop-status filter applied on top of historyOnly. */
   stopStatuses?: CorporateStopStatus[];
 }
 

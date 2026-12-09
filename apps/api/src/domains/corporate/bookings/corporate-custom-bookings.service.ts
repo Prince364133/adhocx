@@ -272,7 +272,17 @@ export class CorporateCustomBookingsService {
     const page = query.page ?? 1;
     const limit = Math.min(query.limit ?? 20, 100);
     const where: any = { corporateTenantId: tenantId };
-    if (query.status && query.status !== 'ALL') where.status = query.status;
+    if (query.status === 'ASSIGNED') {
+      where.assignedQuantity = { gt: 0 };
+    } else if (query.status === 'UNASSIGNED') {
+      where.assignedQuantity = 0;
+    } else if (query.status === 'COMPLETED') {
+      where.status = { in: [RequirementStatus.FULFILLED, RequirementStatus.COMPLETED] };
+    } else if (query.status === 'CANCELLED') {
+      where.status = RequirementStatus.CANCELLED;
+    } else if (query.status && query.status !== 'ALL') {
+      where.status = query.status;
+    }
     if (query.batchId) where.batchId = query.batchId;
     if (query.search?.trim()) {
       const s = query.search.trim();
@@ -441,6 +451,8 @@ export class CorporateCustomBookingsService {
       totalBookings: rows.length,
       totalCabs: rows.reduce((s, r) => s + r.quantity, 0),
       assignedCabs: rows.reduce((s, r) => s + r.assignedQuantity, 0),
+      assignedBookings: 0,
+      unassignedBookings: 0,
       searching: 0,
       inProgress: 0,
       completed: 0,
@@ -449,6 +461,8 @@ export class CorporateCustomBookingsService {
     };
     for (const r of rows) {
       summary.estimatedSpend += Number(r.totalAmount);
+      if (r.assignedQuantity > 0) summary.assignedBookings++;
+      else summary.unassignedBookings++;
       if (r.status === RequirementStatus.COMPLETED || r.status === RequirementStatus.FULFILLED) summary.completed++;
       else if (r.status === RequirementStatus.CANCELLED) summary.cancelled++;
       else if (r.status === RequirementStatus.PARTIALLY_FULFILLED || r.status === RequirementStatus.IN_PROGRESS) summary.inProgress++;

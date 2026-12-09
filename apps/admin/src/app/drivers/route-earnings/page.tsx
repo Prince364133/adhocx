@@ -1024,7 +1024,7 @@ function RouteEarningsContent() {
             onMouseLeave={handleMouseUp}
             className="flex-1 w-full rounded-lg relative overflow-hidden"
             style={{
-              background: "#0F172A",
+              background: "var(--bg-map-canvas, #0F172A)",
               cursor: isDragging ? "grabbing" : "grab",
               userSelect: "none",
               boxShadow: "inset 0 2px 4px rgba(0,0,0,0.4)",
@@ -1075,7 +1075,7 @@ function RouteEarningsContent() {
               </defs>
 
               {/* Map Dark Urban Terrain Background */}
-              <rect width="100%" height="100%" fill="#0B132B" />
+              <rect width="100%" height="100%" fill="var(--bg-map-surface, #0B132B)" />
               <rect width="100%" height="100%" fill="url(#streetGrid)" />
 
               {/* Stylized Urban Corridors & Arterial Highways */}
@@ -1246,10 +1246,10 @@ function RouteEarningsContent() {
             {mappableStops.length === 0 && !driverLiveCoords && (
               <div
                 className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none"
-                style={{ color: "#94A3B8" }}
+                style={{ color: "var(--text-muted)" }}
               >
                 <Route size={28} style={{ opacity: 0.5, marginBottom: "0.5rem" }} />
-                <div className="font-bold text-base" style={{ color: "#E2E8F0" }}>
+                <div className="font-bold text-base" style={{ color: "var(--text-primary)" }}>
                   No route GPS telemetry recorded
                 </div>
                 <div className="text-sm mt-1">
@@ -1310,7 +1310,7 @@ function RouteEarningsContent() {
                 <div className="flex items-center gap-5 text-base">
                   <div>
                     <span style={{ color: "#94A3B8" }}>Scheduled: </span>
-                    <strong style={{ color: "#34D399" }}>
+                    <strong style={{ color: "var(--color-success)" }}>
                       {activeFocusedStop.scheduledTime || "—"}
                     </strong>
                   </div>
@@ -1516,7 +1516,7 @@ function RouteEarningsContent() {
                   background:
                     historyTab === tab ? "var(--brand-primary)" : "transparent",
                   color:
-                    historyTab === tab ? "#ffffff" : "var(--text-secondary)",
+                    historyTab === tab ? "var(--text-inverse, #ffffff)" : "var(--text-secondary)",
                   padding: "0.35rem 0.85rem",
                   transition: "all 0.15s ease",
                 }}
@@ -1757,7 +1757,7 @@ function RouteEarningsContent() {
                           ? "var(--brand-primary)"
                           : "transparent",
                       color:
-                        yearFilter === yr ? "#ffffff" : "var(--text-secondary)",
+                        yearFilter === yr ? "var(--text-inverse, #ffffff)" : "var(--text-secondary)",
                       padding: "0.2rem 0.5rem",
                     }}
                   >

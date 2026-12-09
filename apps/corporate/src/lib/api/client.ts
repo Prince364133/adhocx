@@ -190,6 +190,72 @@ export async function apiRequest<T = unknown>(endpoint: string, options: Request
   return json as T;
 }
 
+export async function apiRequestWithProgress<TResponse, TProgress>(
+  endpoint: string,
+  options: RequestOptions,
+  onProgress: (progress: TProgress) => void,
+): Promise<TResponse> {
+  const response = await rawFetch(endpoint, options, 'text/event-stream');
+  if (!response.body) throw new ApiError(502, 'The progress stream is unavailable.');
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const result: { value?: TResponse } = {};
+  let receivedResult = false;
+  let streamError: ApiError | null = null;
+
+  const handleFrame = (frame: string) => {
+    const data = frame
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trimStart())
+      .join('\n');
+    if (!data) return;
+
+    let message: {
+      type?: string;
+      progress?: TProgress;
+      result?: TResponse;
+      step?: string;
+      message?: string;
+    };
+    try {
+      message = JSON.parse(data);
+    } catch {
+      throw new ApiError(502, 'The progress stream returned invalid data.');
+    }
+
+    if (message.type === 'progress' && message.progress !== undefined) {
+      onProgress(message.progress);
+    } else if (message.type === 'result') {
+      result.value = message.result as TResponse;
+      receivedResult = true;
+    } else if (message.type === 'error') {
+      streamError = new ApiError(500, message.message || 'The operation failed.', {
+        step: message.step,
+      });
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    const frames = buffer.replace(/\r\n/g, '\n').split('\n\n');
+    buffer = frames.pop() ?? '';
+    frames.forEach(handleFrame);
+
+    if (done) {
+      if (buffer.trim()) handleFrame(buffer);
+      break;
+    }
+  }
+
+  if (streamError) throw streamError;
+  if (!receivedResult) throw new ApiError(502, 'The progress stream ended before the operation completed.');
+  return result.value as TResponse;
+}
+
 /** Downloads a binary/CSV endpoint and saves it with the given filename. */
 export async function apiDownload(endpoint: string, filename: string): Promise<void> {
   const response = await rawFetch(endpoint, {}, '*/*');

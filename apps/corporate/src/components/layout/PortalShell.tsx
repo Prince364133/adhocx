@@ -34,7 +34,7 @@ import { CorporatePermission } from '../../lib/auth/permissions';
 import { notificationsApi } from '../../lib/api/corporate';
 import { resolveNotificationDestination } from '../../lib/notificationLinks';
 import type { InAppNotificationItem } from '../../lib/api/types';
-import { ThemeToggle } from '../common/ThemeToggle';
+import { ThemeToggle } from '../common/Theme/ThemeToggle';
 import RoutePlanningSettingsPage from '../../app/settings/routing/page';
 
 const CorporateFaqDropdown = dynamic(
@@ -1200,8 +1200,9 @@ function PortalShellFrame({ children }: { children: React.ReactNode }) {
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
   const onLogin = pathname.startsWith('/login');
+  const onLocationSearch = pathname === '/location-search';
 
-  if (onLogin) {
+  if (onLogin || onLocationSearch) {
     return <SessionProvider>{children}</SessionProvider>;
   }
 

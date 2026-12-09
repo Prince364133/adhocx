@@ -3,7 +3,7 @@
 import React, { FormEvent, useEffect, useState } from 'react';
 import { AlertCircle, CalendarDays, Car, CheckCircle2, Map as MapIcon, Users, XCircle } from 'lucide-react';
 import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
-import { MetricCard } from '../../components/common/MetricCard';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
 import { analyticsApi, tenantApi } from '../../lib/api/corporate';
 import type { Dashboard } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';

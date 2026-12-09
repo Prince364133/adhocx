@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
 import { Car, MapPin, Radio, Search, User } from 'lucide-react';
-import { LazyScrollSentinel } from '../../../components/common/LazyScrollSentinel';
+import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
 import { LazyGoogleRouteMap } from '../../../components/maps/LazyGoogleRouteMap';
 import { employeeApi, routesApi } from '../../../lib/api/corporate';
 import type { CorporateEmployee, CorporateRoute, RouteTracking } from '../../../lib/api/types';

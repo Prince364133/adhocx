@@ -12,8 +12,8 @@ import {
 import { ApiError } from '../../lib/api/client';
 import { billingApi, customBookingsApi } from '../../lib/api/corporate';
 import { CustomBookingBillingSummary, Invoice, InvoiceDispute } from '../../lib/api/types';
-import { MetricCard } from '../../components/common/MetricCard';
-import { FilterBar } from '../../components/common/FilterBar';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
+import { FilterBar } from '../../components/common/Filters/FilterBar';
 import { LazyAreaTrendChart } from '../../components/charts/LazyCharts';
 import { useSession } from '../../lib/auth/SessionContext';
 

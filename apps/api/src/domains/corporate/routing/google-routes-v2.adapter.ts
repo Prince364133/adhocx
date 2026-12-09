@@ -29,6 +29,7 @@ export interface RouteRequestOptions {
   routingPreference?: RoutingPreference;
   avoidTolls?: boolean;
   avoidHighways?: boolean;
+  optimizeWaypointOrder?: boolean;
 }
 
 export function decodeGooglePolyline(encoded: string): [number, number][] {
@@ -114,41 +115,72 @@ export class GoogleRoutesV2Adapter {
       return this.fallbackMultiStopRoute(origin, stops, destination, departureTime);
     }
 
-    const payload: any = {
-      origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
-      destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
-      travelMode: 'DRIVE',
-      routingPreference: options.routingPreference || 'TRAFFIC_UNAWARE',
-      departureTime: departureTime.toISOString(),
+    const routingPreference: RoutingPreference = options.routingPreference || 'TRAFFIC_UNAWARE';
+    const buildPayload = (includeModifiers: boolean): any => {
+      const body: any = {
+        origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
+        destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
+        travelMode: 'DRIVE',
+        routingPreference,
+        polylineQuality: 'HIGH_QUALITY',
+        polylineEncoding: 'ENCODED_POLYLINE',
+      };
+
+      // Google Routes v2 rejects `departureTime` when routingPreference is TRAFFIC_UNAWARE
+      // and rejects past timestamps for TRAFFIC_AWARE / TRAFFIC_AWARE_OPTIMAL.
+      if (routingPreference !== 'TRAFFIC_UNAWARE') {
+        const minFutureMs = Date.now() + 60_000;
+        const effectiveDeparture =
+          departureTime.getTime() > minFutureMs ? departureTime : new Date(minFutureMs);
+        body.departureTime = effectiveDeparture.toISOString();
+      }
+
+      if (stops && stops.length > 0) {
+        body.intermediates = stops.map((s) => ({
+          location: { latLng: { latitude: s.lat, longitude: s.lng } },
+        }));
+        body.optimizeWaypointOrder = Boolean(options.optimizeWaypointOrder);
+      }
+
+      if (includeModifiers && (options.avoidTolls || options.avoidHighways)) {
+        body.routeModifiers = {
+          avoidTolls: Boolean(options.avoidTolls),
+          avoidHighways: Boolean(options.avoidHighways),
+        };
+      }
+
+      return body;
     };
 
-    if (stops && stops.length > 0) {
-      payload.intermediates = stops.map((s) => ({
-        location: { latLng: { latitude: s.lat, longitude: s.lng } },
-      }));
-      if (options.routingPreference === 'TRAFFIC_AWARE') {
-        payload.optimizeWaypointOrder = false;
-      }
-    }
-
-    if (options.avoidTolls || options.avoidHighways) {
-      payload.routeModifiers = {
-        avoidTolls: Boolean(options.avoidTolls),
-        avoidHighways: Boolean(options.avoidHighways),
-      };
-    }
+    const requestHeaders = {
+      'X-Goog-Api-Key': this.apiKey,
+      'X-Goog-FieldMask':
+        'routes.duration,routes.distanceMeters,routes.optimizedIntermediateWaypointIndex,routes.legs.duration,routes.legs.distanceMeters,routes.polyline.encodedPolyline,routes.legs.polyline.encodedPolyline',
+    };
 
     try {
-      const responseData = await this.postJson(
-        'routes.googleapis.com',
-        '/directions/v2:computeRoutes',
-        JSON.stringify(payload),
-        {
-          'X-Goog-Api-Key': this.apiKey,
-          'X-Goog-FieldMask':
-            'routes.duration,routes.distanceMeters,routes.optimizedIntermediateWaypointIndex,routes.legs.duration,routes.legs.distanceMeters,routes.polyline.encodedPolyline,routes.legs.polyline.encodedPolyline',
-        },
-      );
+      let responseData: any;
+      try {
+        responseData = await this.postJson(
+          'routes.googleapis.com',
+          '/directions/v2:computeRoutes',
+          JSON.stringify(buildPayload(true)),
+          requestHeaders,
+        );
+      } catch (primaryErr: any) {
+        if (!options.avoidTolls && !options.avoidHighways) {
+          throw primaryErr;
+        }
+        this.logger.warn(
+          `Google Routes v2 call with routeModifiers failed (${primaryErr.message}); retrying without avoidTolls/avoidHighways.`,
+        );
+        responseData = await this.postJson(
+          'routes.googleapis.com',
+          '/directions/v2:computeRoutes',
+          JSON.stringify(buildPayload(false)),
+          requestHeaders,
+        );
+      }
 
       const routes = responseData?.routes;
       if (!routes || routes.length === 0) {
@@ -161,14 +193,31 @@ export class GoogleRoutesV2Adapter {
       const distanceKm = Number((distanceMeters / 1000).toFixed(2));
       const optimizedIntermediateWaypointIndex =
         topRoute.optimizedIntermediateWaypointIndex || Array.from({ length: stops.length }, (_, i) => i);
-      const encodedPolyline = topRoute.polyline?.encodedPolyline || '';
-      const decodedPath = decodeGooglePolyline(encodedPolyline);
 
       const legs: RouteLeg[] = (topRoute.legs || []).map((leg: any) => ({
         durationSeconds: parseDurationSeconds(leg.duration),
         distanceMeters: Number(leg.distanceMeters || 0),
         encodedPolyline: leg.polyline?.encodedPolyline,
       }));
+
+      const encodedPolyline = topRoute.polyline?.encodedPolyline || '';
+      let decodedPath = decodeGooglePolyline(encodedPolyline);
+      if (decodedPath.length < 2 && legs.some((leg) => Boolean(leg.encodedPolyline))) {
+        const stitched: [number, number][] = [];
+        for (const leg of legs) {
+          if (!leg.encodedPolyline) continue;
+          const legPts = decodeGooglePolyline(leg.encodedPolyline);
+          for (const pt of legPts) {
+            const prev = stitched[stitched.length - 1];
+            if (!prev || prev[0] !== pt[0] || prev[1] !== pt[1]) {
+              stitched.push(pt);
+            }
+          }
+        }
+        if (stitched.length >= 2) {
+          decodedPath = stitched;
+        }
+      }
 
       return {
         durationSeconds,

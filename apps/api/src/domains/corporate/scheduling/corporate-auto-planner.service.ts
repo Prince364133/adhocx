@@ -73,6 +73,20 @@ export interface AutoPlanTickResult {
   /** Group lock held elsewhere (manual optimise / reschedule in progress). */
   busy: number;
   failed: number;
+  noRoutesReason?: string;
+}
+
+export interface AutoPlanGroupScope {
+  tenantId: string;
+  officeId: string;
+  shiftDate: string;
+  shiftTime: string;
+  direction: 'LOGIN' | 'LOGOUT';
+}
+
+export interface AutoPlannerTickOptions {
+  /** Restrict planning to the groups materialized by a newly created shift template. */
+  groups?: AutoPlanGroupScope[];
 }
 
 /**
@@ -151,7 +165,11 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
   }
 
   /** One planning pass. Public so tests and ops can drive time deterministically. */
-  async tick(nowMs: number = Date.now()): Promise<AutoPlanTickResult> {
+  async tick(
+    nowMs: number = Date.now(),
+    onFailure?: (message: string) => void,
+    options?: AutoPlannerTickOptions,
+  ): Promise<AutoPlanTickResult> {
     const result: AutoPlanTickResult = {
       skipped: true,
       groupsEvaluated: 0,
@@ -169,7 +187,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
       if (tickToken === null) return result;
       try {
         result.skipped = false;
-        await this.planDueGroups(new Date(nowMs), result);
+        await this.planDueGroups(new Date(nowMs), result, onFailure, options);
         return result;
       } finally {
         await this.release(CorporateAutoPlannerService.TICK_LOCK_KEY, tickToken);
@@ -184,13 +202,20 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
     }
   }
 
-  private async planDueGroups(now: Date, result: AutoPlanTickResult): Promise<void> {
-    if (this.shiftDemand) {
+  private async planDueGroups(
+    now: Date,
+    result: AutoPlanTickResult,
+    onFailure?: (message: string) => void,
+    options?: AutoPlannerTickOptions,
+  ): Promise<void> {
+    if (!options?.groups && this.shiftDemand) {
       try {
         const sync = await this.shiftDemand.syncUpcomingTemplates(now, this.config.horizonDays);
         result.failed += sync.failed;
+        if (sync.failed > 0) onFailure?.(`${sync.failed} shift-demand sync operation(s) failed.`);
       } catch (error: any) {
         result.failed++;
+        onFailure?.(error?.message ?? String(error));
         this.logger.error(JSON.stringify({
           event: 'corporate_auto_plan.demand_reconciliation_failed',
           stage: 'demand_reconciliation',
@@ -199,7 +224,12 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
       }
     }
 
-    const groups = await this.findPendingGroups(now, result);
+    const scopedKeys = options?.groups
+      ? new Set(options.groups.map((group) =>
+        `${group.tenantId}|${group.officeId}|${group.shiftDate}|${group.shiftTime}|${group.direction}`,
+      ))
+      : undefined;
+    const groups = await this.findPendingGroups(now, result, scopedKeys);
     result.groupsEvaluated = groups.length;
     if (groups.length === 0) return;
 
@@ -244,9 +274,16 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
         if (outcome.routesCreated > 0) {
           result.groupsPlanned.push(outcome);
           result.routesCreated += outcome.routesCreated;
+        } else if (scopedKeys) {
+          result.noRoutesReason = outcome.blockedRequests > 0
+            ? 'No routes were created because one or more requests are blocked by the no-show policy.'
+            : outcome.unassignedRequests > 0
+              ? 'No routes could be created for the pending requests with the current vehicle and route settings.'
+              : 'No routes were created because the requests were no longer pending. Refresh and retry.';
         }
       } catch (err: any) {
         result.failed++;
+        onFailure?.(err?.message ?? String(err));
         this.logger.error(JSON.stringify({
           event: 'corporate_auto_plan.group_failed',
           stage: 'policy_or_optimization_or_persistence',
@@ -298,6 +335,11 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
         routingPreference: policy.routingPreference,
         avoidTolls: policy.avoidTolls,
         avoidHighways: policy.avoidHighways,
+        officeRadiusKm: policy.officeRadiusKm,
+        maxRouteDistanceKm: policy.maxRouteDistanceKm,
+        maxDetourRatio: policy.maxDetourRatio,
+        nightShiftStart: policy.nightShiftStart,
+        nightShiftEnd: policy.nightShiftEnd,
       });
       const outcome: AutoPlanGroupOutcome = {
         ...group,
@@ -327,7 +369,11 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
    * Distinct groups of APPROVED, un-routed requests in the IST window [yesterday, today + horizon].
    * Keyset-paginated by id; in steady state this set is small because planned requests leave it.
    */
-  private async findPendingGroups(now: Date, result: AutoPlanTickResult): Promise<AutoPlanGroup[]> {
+  private async findPendingGroups(
+    now: Date,
+    result: AutoPlanTickResult,
+    scopedKeys?: Set<string>,
+  ): Promise<AutoPlanGroup[]> {
     const istToday = new Date(now.getTime() + IST_OFFSET_MINUTES * 60_000).toISOString().slice(0, 10);
     const from = new Date(`${addDays(istToday, -1)}T00:00:00.000Z`);
     const to = new Date(`${addDays(istToday, this.config.horizonDays)}T00:00:00.000Z`);
@@ -355,7 +401,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
       for (const r of page) {
         const officeId = r.employee?.officeId;
         if (!officeId) {
-          result.failed++;
+          if (!scopedKeys) result.failed++;
           this.logger.warn(JSON.stringify({
             event: 'corporate_auto_plan.request_without_office',
             requestId: r.id,
@@ -368,6 +414,7 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
         }
         const shiftDate = toDateOnly(r.scheduledDate);
         const key = `${r.tenantId}|${officeId}|${shiftDate}|${r.shiftTime}|${r.direction}`;
+        if (scopedKeys && !scopedKeys.has(key)) continue;
         const g = groups.get(key);
         if (g) g.pendingRequests++;
         else
