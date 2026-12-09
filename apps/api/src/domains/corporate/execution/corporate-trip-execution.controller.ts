@@ -21,7 +21,6 @@ import { CorporatePermission } from '../tenants/corporate-permissions';
 import { CorporateTripExecutionService } from './corporate-trip-execution.service';
 import { CorporateRiderService } from '../rider/corporate-rider.service';
 import {
-  LEGACY_TRIP_HISTORY_STATUSES,
   toLegacySchedule,
   toLegacyTripHistory,
 } from '../rider/corporate-rider-legacy.mapper';
@@ -559,7 +558,7 @@ export class CorporateTripExecutionController {
   })
   public async getMyTrips(@Req() req: any) {
     const trips = await this.riderService.getRiderTrips(req.user.id, 20, 0, {
-      stopStatuses: [...LEGACY_TRIP_HISTORY_STATUSES] as any,
+      historyOnly: true,
     });
     return toLegacyTripHistory(trips);
   }

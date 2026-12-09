@@ -21,8 +21,6 @@ class TripHistoryOverviewScreen extends StatefulWidget {
 }
 
 class _TripHistoryOverviewScreenState extends State<TripHistoryOverviewScreen> {
-  static const _tabs = ['All', 'Pickup', 'Drop'];
-  int _selectedTab = 0;
   bool _futureInitialized = false;
   late Future<List<DriverRatingTrip>> _tripsFuture;
 
@@ -47,17 +45,6 @@ class _TripHistoryOverviewScreenState extends State<TripHistoryOverviewScreen> {
 
   void _reloadTrips() {
     setState(() => _tripsFuture = _loadTrips());
-  }
-
-  bool _matches(DriverRatingTrip trip) {
-    switch (_selectedTab) {
-      case 1:
-        return !trip.isDrop;
-      case 2:
-        return trip.isDrop;
-      default:
-        return true;
-    }
   }
 
   bool _isThisMonth(DriverRatingTrip trip) {
@@ -125,7 +112,6 @@ class _TripHistoryOverviewScreenState extends State<TripHistoryOverviewScreen> {
         }
 
         final trips = (snapshot.data ?? const <DriverRatingTrip>[])
-            .where(_matches)
             .toList();
         final thisMonth = trips.where(_isThisMonth).toList();
         final earlierTrips =
@@ -214,11 +200,6 @@ class _TripHistoryOverviewScreenState extends State<TripHistoryOverviewScreen> {
           body: SafeArea(
             child: Column(
               children: [
-                EmployeePillFilter(
-                  options: _tabs,
-                  selectedIndex: _selectedTab,
-                  onSelected: (index) => setState(() => _selectedTab = index),
-                ),
                 Expanded(
                   child: trips.isEmpty
                       ? const EmployeeEmptyState(

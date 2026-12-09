@@ -2,6 +2,14 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 import '../services/employee_api_client.dart';
 
+const _tripHistoryStatuses = {'COMPLETED', 'CANCELLED', 'NO_SHOW'};
+
+bool _isTripHistoryItem(Map<String, dynamic> trip) {
+  return [trip['routeStatus'], trip['status'], trip['stopStatus']].any(
+    (value) => _tripHistoryStatuses.contains(value?.toString().toUpperCase()),
+  );
+}
+
 class HttpEmployeeRiderRepository {
   final EmployeeApiClient _client;
 
@@ -245,7 +253,12 @@ class HttpEmployeeRiderRepository {
       queryParams: {'limit': limit.toString(), 'offset': offset.toString()},
     );
     final data = res['data'] ?? res;
-    return data is List ? data : [];
+    if (data is! List) return [];
+    return data
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where(_isTripHistoryItem)
+        .toList();
   }
 
   /// Fetches the authenticated employee's database-backed no-show count/history.

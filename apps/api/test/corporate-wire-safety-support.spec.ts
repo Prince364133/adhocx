@@ -792,6 +792,12 @@ describe('wire/safety-support: SOS lifecycle, escalation scheduler, support tick
       expect(rider.getRiderNextTrip).toHaveBeenCalledWith('user-emp-1');
     });
 
+    it('canonical trips endpoint requests history-only trips', async () => {
+      const riderController = new CorporateRiderController(rider, {} as any);
+      await riderController.getTrips({ user: { id: 'user-emp-1' } }, undefined, undefined);
+      expect(rider.getRiderTrips).toHaveBeenCalledWith('user-emp-1', 20, 0, { historyOnly: true });
+    });
+
     it('schedule and trips aliases are the rider data mapped to the legacy shape', async () => {
       const schedule = await exec.getMySchedule({ user: { id: 'user-emp-1' } });
       expect(rider.getRiderSchedule).toHaveBeenCalledWith('user-emp-1');
@@ -812,7 +818,7 @@ describe('wire/safety-support: SOS lifecycle, escalation scheduler, support tick
       });
 
       const trips = await exec.getMyTrips({ user: { id: 'user-emp-1' } });
-      expect(rider.getRiderTrips).toHaveBeenCalledWith('user-emp-1', 20, 0, { stopStatuses: ['BOARDED', 'NO_SHOW', 'CANCELLED'] });
+      expect(rider.getRiderTrips).toHaveBeenCalledWith('user-emp-1', 20, 0, { historyOnly: true });
       expect(trips).toEqual(toLegacyTripHistory(tripsRes));
       expect(trips[0]).toEqual(
         expect.objectContaining({ routeNumber: 'CR-ABCDEF12', driverName: 'Ramesh', vehiclePlate: 'TS09UB4410', office: 'Hitec Office' }),
