@@ -980,9 +980,10 @@ const breadcrumbs = [
 
   .drv-hero-checks {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.55rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 1.15rem;
     padding-top: 0;
     max-width: 38rem;
   }
@@ -2470,6 +2471,40 @@ const breadcrumbs = [
       justify-content: center !important;
       min-height: 48px !important;
       text-align: center !important;
+    }
+
+    .drv-hero-checks {
+      display: grid;
+      grid-template-columns: repeat(2, max-content);
+      align-items: center;
+      justify-content: center;
+      gap: 0.42rem 0.36rem;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    .drv-check-item {
+      gap: 0.28rem;
+      padding: 0.26rem 0.44rem;
+      background: var(--marketing-bg-ffffff, #FFFFFF);
+      border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+      border-radius: 9999px;
+      font-size: clamp(0.53rem, 2.38vw, 0.7rem);
+      justify-self: center;
+    }
+
+    .drv-check-icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .drv-check-icon svg {
+      width: 9px;
+      height: 9px;
+    }
+
+    .drv-check-item:nth-child(3) {
+      grid-column: 1 / -1;
     }
 
     .drv-float-route-card {
