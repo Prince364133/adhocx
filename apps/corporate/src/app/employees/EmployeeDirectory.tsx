@@ -1,13 +1,13 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, ChevronDown, Download, FilterX, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import styles from './EmployeeDirectory.module.css';
-import { employeeApi, usersApi } from '../../lib/api/corporate';
-import type { CorporateUser, Employee, Office } from '../../lib/api/types';
+import { employeeApi, schedulingApi, usersApi } from '../../lib/api/corporate';
+import type { CorporateUser, Employee, Office, ShiftTemplate } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
 import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
@@ -619,6 +619,9 @@ export default function EmployeeDirectory({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [managers, setManagers] = useState<CorporateUser[]>([]);
+  const [shiftTemplates, setShiftTemplates] = useState<ShiftTemplate[]>([]);
+  const [shiftLoading, setShiftLoading] = useState(true);
+  const [shiftLoadError, setShiftLoadError] = useState<string | null>(null);
   const [managerLoading, setManagerLoading] = useState(false);
   const [managerLoadError, setManagerLoadError] = useState<string | null>(null);
   const [managerRefreshKey, setManagerRefreshKey] = useState(0);
@@ -643,6 +646,17 @@ export default function EmployeeDirectory({
   const employeeDeepLinkHandledRef = useRef<string | null>(null);
   const canWrite = can('employees:write');
   const canAssignManager = !managerAccess && can('users:invite');
+  const shiftNamesByEmployee = useMemo(() => {
+    const namesByEmployee = new Map<string, string[]>();
+    for (const shift of shiftTemplates) {
+      for (const employeeId of shift.employeeIds ?? []) {
+        const names = namesByEmployee.get(employeeId) ?? [];
+        names.push(shift.name);
+        namesByEmployee.set(employeeId, names);
+      }
+    }
+    return namesByEmployee;
+  }, [shiftTemplates]);
 
   useEffect(() => {
     const paramSearch = searchParams.get('search');
@@ -705,6 +719,37 @@ export default function EmployeeDirectory({
       active = false;
     };
   }, [canAssignManager, managerRefreshKey, tenantId]);
+
+  useEffect(() => {
+    if (!tenantId) {
+      setShiftTemplates([]);
+      setShiftLoading(false);
+      setShiftLoadError(null);
+      return;
+    }
+
+    let active = true;
+    setShiftTemplates([]);
+    setShiftLoading(true);
+    setShiftLoadError(null);
+    schedulingApi.shiftTemplates(tenantId)
+      .then((templates) => {
+        if (active) setShiftTemplates(templates);
+      })
+      .catch((requestError) => {
+        if (active) {
+          console.error('Failed to load employee shift assignments:', requestError);
+          setShiftLoadError(requestError instanceof Error ? requestError.message : 'Unable to load employee shift assignments.');
+        }
+      })
+      .finally(() => {
+        if (active) setShiftLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [refreshKey, tenantId]);
 
   const loadEmployees = useCallback(async () => {
     const requestId = ++requestSequence.current;
@@ -1276,6 +1321,12 @@ export default function EmployeeDirectory({
           </div>
         )}
 
+        {shiftLoadError && (
+          <p role="alert" style={{ color: 'var(--color-error)', marginBottom: 12 }}>
+            Unable to load shift names: {shiftLoadError}
+          </p>
+        )}
+
         <div className={styles.tableWrap}>
           <table className={styles.table}>
             <colgroup>
@@ -1285,12 +1336,12 @@ export default function EmployeeDirectory({
               <col style={{ width: 125 }} />
               <col style={{ width: 200 }} />
               <col style={{ width: 100 }} />
-              <col style={{ width: 115 }} />
+              <col style={{ width: 120 }} />
               <col />
               <col style={{ width: 130 }} />
               {!managerAccess && <col style={{ width: 64 }} />}
             </colgroup>
-            <thead><tr><th style={{ width: '40px' }}><input type="checkbox" checked={selectedEmployeeIds.size === employees.length && employees.length > 0} onChange={toggleSelectAll} aria-label="Select all employees" /></th><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Gender</th><th>Cost Center</th><th>Address</th><th>Manager</th>{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
+            <thead><tr><th style={{ width: '40px' }}><input type="checkbox" checked={selectedEmployeeIds.size === employees.length && employees.length > 0} onChange={toggleSelectAll} aria-label="Select all employees" /></th><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Gender</th><th>Shift Name</th><th>Address</th><th>Manager</th>{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
             <tbody>
               {loading && <TableSkeletonRows columns={managerAccess ? 9 : 10} rows={8} />}
               {!loading && loadError && (
@@ -1336,7 +1387,13 @@ export default function EmployeeDirectory({
                   </td>
                   <td>{employee.email || 'Not provided'}</td>
                   <td>{formatGender(employee.gender)}</td>
-                  <td className={styles.cellCenter}>{employee.costCenter || '-'}</td>
+                  <td className={styles.cellCenter}>
+                    {shiftLoading
+                      ? 'Loading…'
+                      : shiftLoadError
+                      ? 'Unavailable'
+                      : shiftNamesByEmployee.get(employee.id)?.join(', ') || '-'}
+                  </td>
                   <td className={styles.addressCell}>{employee.homeAddress || '-'}</td>
                   <td className={styles.cellCenter}>{manager?.fullName || manager?.email || '-'}</td>
                   {!managerAccess && <td><div className={styles.rowActions}>
