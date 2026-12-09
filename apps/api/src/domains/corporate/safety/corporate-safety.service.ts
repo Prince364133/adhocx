@@ -20,6 +20,10 @@ import {
   CorporateSosStatus,
 } from '@adhocx/contracts';
 import {
+  isWithinNightShiftWindow,
+  resolveTenantRoutingPolicyRow,
+} from '../replanning/cutoff-policy';
+import {
   SOS_ALLOWED_FROM,
   SOS_CLOSE_OUTCOMES,
   SOS_TERMINAL_STATUSES,
@@ -876,8 +880,12 @@ export class CorporateSafetyService {
         actualDepartureTime: droppedAt,
       },
     });
-    const shiftHour = parseInt((stop.route.shiftTime || '00:00').split(':')[0], 10);
-    const isNightShift = shiftHour >= 20 || shiftHour < 6;
+    const policy = await resolveTenantRoutingPolicyRow(this.db, stop.route.tenantId);
+    const isNightShift = isWithinNightShiftWindow(
+      stop.route.shiftTime || '00:00',
+      policy?.nightShiftStart ?? '20:00',
+      policy?.nightShiftEnd ?? '06:00',
+    );
     const isFemaleCommuter = stop.employee?.gender === 'FEMALE';
     const escortRequired = isNightShift || isFemaleCommuter;
 
@@ -1296,8 +1304,12 @@ export class CorporateSafetyService {
       if (ageSeconds > staleThresholdSeconds) {
         flaggedRouteIds.push(route.id);
 
-        const shiftHour = parseInt((route.shiftTime || '00:00').split(':')[0], 10);
-        const isNightShift = shiftHour >= 20 || shiftHour < 6;
+        const policy = await resolveTenantRoutingPolicyRow(this.db, route.tenantId);
+        const isNightShift = isWithinNightShiftWindow(
+          route.shiftTime || '00:00',
+          policy?.nightShiftStart ?? '20:00',
+          policy?.nightShiftEnd ?? '06:00',
+        );
         const severity = isNightShift ? 'P0_CRITICAL' : 'P1_HIGH';
 
         this.logger.error(

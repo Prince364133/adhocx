@@ -298,6 +298,11 @@ export class CorporateAutoPlannerService implements OnModuleInit, OnModuleDestro
         routingPreference: policy.routingPreference,
         avoidTolls: policy.avoidTolls,
         avoidHighways: policy.avoidHighways,
+        officeRadiusKm: policy.officeRadiusKm,
+        maxRouteDistanceKm: policy.maxRouteDistanceKm,
+        maxDetourRatio: policy.maxDetourRatio,
+        nightShiftStart: policy.nightShiftStart,
+        nightShiftEnd: policy.nightShiftEnd,
       });
       const outcome: AutoPlanGroupOutcome = {
         ...group,

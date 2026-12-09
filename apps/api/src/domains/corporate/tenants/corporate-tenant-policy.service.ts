@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../../modules/audit/audit.service';
+import { RedisService } from '../../../redis/redis.service';
 import { RESCHEDULE_CUTOFF_HOURS, isValidShiftTime } from '../replanning/cutoff-policy';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
 
@@ -89,6 +90,7 @@ export class CorporateTenantPolicyService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   async getEffectivePolicy(tenantId: string, at: Date = new Date()): Promise<EffectiveTenantPolicy> {
@@ -230,6 +232,13 @@ export class CorporateTenantPolicyService {
           metadata: { tenantId, version: created.version, effectiveFrom, previousVersion: base.version, values } as any,
         });
         this.logger.log(`Tenant ${tenantId} policy v${created.version} effective ${effectiveFrom.toISOString()}`);
+        if (effectiveFrom.getTime() <= now.getTime()) {
+          const routingPrefsChanged =
+            values.routingPreference !== base.routingPreference ||
+            values.avoidTolls !== base.avoidTolls ||
+            values.avoidHighways !== base.avoidHighways;
+          await this.syncPendingRoutesDwell(tenantId, values.stopDwellMinutes, routingPrefsChanged);
+        }
         return created;
       } catch (err: any) {
         // Two concurrent writers picked the same version number: (tenantId, version) is unique.
@@ -237,6 +246,79 @@ export class CorporateTenantPolicyService {
         if (err?.code === 'P2002') throw new ConflictException('Tenant policy changed concurrently; please retry');
         throw err;
       }
+    }
+  }
+
+  private async syncPendingRoutesDwell(
+    tenantId: string,
+    stopDwellMinutes: number,
+    invalidateAllUnstartedDirections = false,
+  ): Promise<void> {
+    if (typeof (this.db as any)?.corporateRoute?.findMany !== 'function') return;
+    const targetDwellSeconds = Math.max(60, Math.min(600, Math.round(stopDwellMinutes) * 60));
+    try {
+      const unstartedRoutes: any[] = await this.db.corporateRoute.findMany({
+        where: {
+          tenantId,
+          status: { in: ['PLANNED', 'DISPATCHING', 'ASSIGNED'] },
+        },
+        select: {
+          id: true,
+          estDurationSeconds: true,
+          stops: {
+            select: {
+              id: true,
+              employeeId: true,
+              employeeName: true,
+              status: true,
+              dwellBufferSeconds: true,
+            },
+          },
+        },
+      });
+      for (const route of unstartedRoutes) {
+        if (invalidateAllUnstartedDirections && this.redis) {
+          await this.redis.del(`corp:route:dir:${route.id}`).catch(() => undefined);
+        }
+        const stops: any[] = Array.isArray(route.stops) ? route.stops : [];
+        if (stops.some((s) => s.status === 'ARRIVED' || s.status === 'BOARDED' || s.status === 'NO_SHOW')) {
+          continue;
+        }
+        const pendingEmpStops = stops.filter(
+          (s) => s.status === 'PENDING' && Boolean(s.employeeId || s.employeeName),
+        );
+        const outdatedStops = pendingEmpStops.filter(
+          (s) => Number(s.dwellBufferSeconds ?? 0) !== targetDwellSeconds,
+        );
+        if (outdatedStops.length === 0) continue;
+
+        const oldDwell = outdatedStops.reduce((sum, s) => sum + Math.max(0, Number(s.dwellBufferSeconds ?? 0)), 0);
+        const newDwell = outdatedStops.length * targetDwellSeconds;
+        const delta = newDwell - oldDwell;
+
+        if (typeof (this.db as any)?.corporateRouteStop?.updateMany === 'function') {
+          await this.db.corporateRouteStop.updateMany({
+            where: { id: { in: outdatedStops.map((s) => s.id) }, status: 'PENDING' },
+            data: { dwellBufferSeconds: targetDwellSeconds },
+          });
+        }
+        if (
+          delta !== 0 &&
+          typeof route.estDurationSeconds === 'number' &&
+          route.estDurationSeconds > 0 &&
+          typeof (this.db as any)?.corporateRoute?.update === 'function'
+        ) {
+          await this.db.corporateRoute.update({
+            where: { id: route.id },
+            data: { estDurationSeconds: Math.max(0, route.estDurationSeconds + delta) },
+          });
+        }
+        if (this.redis) {
+          await this.redis.del(`corp:route:dir:${route.id}`).catch(() => undefined);
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(`Failed to sync dwellBufferSeconds on pending routes for tenant ${tenantId}: ${err?.message}`);
     }
   }
 

@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
-import { istWallClockToUtc } from '../replanning/cutoff-policy';
+import { isWithinNightShiftWindow, istWallClockToUtc, resolveTenantRoutingPolicyRow } from '../replanning/cutoff-policy';
 import { AuditService } from '../../../modules/audit/audit.service';
 import {
   RouteOptimizationOptions,
@@ -64,20 +64,45 @@ export class RouteSolverService {
       return this.optimizeBothDirections(options, actorUserId);
     }
 
+    const policy = await resolveTenantRoutingPolicyRow(this.db, options.tenantId);
     const {
       tenantId,
       officeId,
       shiftDate,
       direction,
-      vehicleCategory = 'SEDAN',
-      officeBufferMinutes = this.OFFICE_ARRIVAL_BUFFER_MINUTES,
-      maxRideTimeMinutes = this.DEFAULT_MAX_RIDE_MINUTES,
-      logoutReportingBufferMinutes = this.LOGOUT_REPORTING_BUFFER_MINUTES,
     } = options;
-    const stopDwellMinutes = options.stopDwellMinutes ?? this.DEFAULT_STOP_DWELL_MINUTES;
+    const vehicleCategory =
+      options.vehicleCategory ??
+      (typeof policy?.defaultVehicleCategory === 'string' && policy.defaultVehicleCategory.trim()
+        ? policy.defaultVehicleCategory.trim().toUpperCase()
+        : 'SEDAN');
+    const officeBufferMinutes =
+      options.officeBufferMinutes ??
+      (typeof policy?.officeArrivalBufferMinutes === 'number'
+        ? policy.officeArrivalBufferMinutes
+        : this.OFFICE_ARRIVAL_BUFFER_MINUTES);
+    const maxRideTimeMinutes =
+      options.maxRideTimeMinutes ??
+      (typeof policy?.maxRideMinutes === 'number' ? policy.maxRideMinutes : this.DEFAULT_MAX_RIDE_MINUTES);
+    const logoutReportingBufferMinutes =
+      options.logoutReportingBufferMinutes ?? this.LOGOUT_REPORTING_BUFFER_MINUTES;
+    const stopDwellMinutes =
+      options.stopDwellMinutes ??
+      (typeof policy?.stopDwellMinutes === 'number'
+        ? policy.stopDwellMinutes
+        : this.DEFAULT_STOP_DWELL_MINUTES);
     if (!Number.isInteger(stopDwellMinutes) || stopDwellMinutes < 1 || stopDwellMinutes > 10) {
       throw new BadRequestException('stopDwellMinutes must be an integer between 1 and 10');
     }
+    const nightShiftStart = options.nightShiftStart ?? (typeof policy?.nightShiftStart === 'string' ? policy.nightShiftStart : '20:00');
+    const nightShiftEnd = options.nightShiftEnd ?? (typeof policy?.nightShiftEnd === 'string' ? policy.nightShiftEnd : '06:00');
+    const routingPreference =
+      options.routingPreference ??
+      (policy?.routingPreference as RouteOptimizationOptions['routingPreference'] | undefined);
+    const avoidTolls =
+      options.avoidTolls ?? (typeof policy?.avoidTolls === 'boolean' ? policy.avoidTolls : undefined);
+    const avoidHighways =
+      options.avoidHighways ?? (typeof policy?.avoidHighways === 'boolean' ? policy.avoidHighways : undefined);
     // Keep service-level compatibility for internal legacy callers; the HTTP controller requires direction-specific times.
     const shiftTime = (direction === 'LOGIN' ? options.loginTime : options.logoutTime) ?? options.shiftTime;
     if (!shiftTime) {
@@ -111,13 +136,17 @@ export class RouteSolverService {
       throw new BadRequestException(`Vehicle category '${vehicleCategory}' is not active`);
     }
     const categoryCapacity = Math.max(...selectedCategories.map((category) => category.capacity));
+    const policyCapacity =
+      options.maxCapacity == null && typeof policy?.defaultCapacity === 'number' && policy.defaultCapacity > 0
+        ? Math.min(policy.defaultCapacity, categoryCapacity)
+        : undefined;
     if (options.maxCapacity != null && (!Number.isInteger(options.maxCapacity) || options.maxCapacity < 1)) {
       throw new BadRequestException('maxCapacity must be a positive integer');
     }
     if (options.maxCapacity != null && options.maxCapacity > categoryCapacity) {
       throw new BadRequestException('maxCapacity cannot exceed the selected vehicle category capacity');
     }
-    const maxCapacity = options.maxCapacity ?? categoryCapacity;
+    const maxCapacity = options.maxCapacity ?? policyCapacity ?? categoryCapacity;
 
     const office = await this.db.corporateOffice.findFirst({
       where: { id: officeId, tenantId, isActive: true },
@@ -225,11 +254,12 @@ export class RouteSolverService {
       maxRideTimeMinutes,
       logoutReportingBufferMinutes,
       {
-        routingPreference: options.routingPreference,
-        avoidTolls: options.avoidTolls,
-        avoidHighways: options.avoidHighways,
+        routingPreference,
+        avoidTolls,
+        avoidHighways,
       },
       stopDwellMinutes * 60,
+      { nightShiftStart, nightShiftEnd },
     );
     if (plan.warnings.length > 0) {
       this.logger.warn(`Route plan warnings (${plan.warnings.length}): ${plan.warnings.slice(0, 5).join(' | ')}`);
@@ -424,6 +454,7 @@ export class RouteSolverService {
       avoidHighways?: boolean;
     },
     stopDwellSeconds: number,
+    nightWindow?: { nightShiftStart?: string; nightShiftEnd?: string },
   ): Promise<{ routes: OptimizedRouteResult[]; plan: PlanResult }> {
     const isLogin = direction === 'LOGIN';
     const passengers: PlannerPassenger[] = requests.map((req) => ({
@@ -437,7 +468,6 @@ export class RouteSolverService {
 
     // Shift times are IST wall-clock, independent of the server's timezone (servers run in UTC).
     const anchorTime = istWallClockToUtc(shiftDate, shiftTime);
-    const [shiftHour] = shiftTime.split(':').map(Number);
 
     const plan = await this.planner.plan({
       direction,
@@ -449,7 +479,7 @@ export class RouteSolverService {
       officeBufferMinutes,
       logoutReportingBufferMinutes,
       maxRideTimeSeconds: maxRideTimeMinutes * 60,
-      nightShift: shiftHour < 6 || shiftHour >= 20,
+      nightShift: isWithinNightShiftWindow(shiftTime, nightWindow?.nightShiftStart, nightWindow?.nightShiftEnd),
       routingOptions,
     });
 

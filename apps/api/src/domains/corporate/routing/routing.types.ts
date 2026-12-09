@@ -18,6 +18,11 @@ export interface RouteOptimizationOptions {
   routingPreference?: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
   avoidTolls?: boolean;
   avoidHighways?: boolean;
+  officeRadiusKm?: number;
+  maxRouteDistanceKm?: number;
+  maxDetourRatio?: number;
+  nightShiftStart?: string;
+  nightShiftEnd?: string;
 }
 
 export interface OptimizedStopResult {

@@ -25,8 +25,16 @@ export interface CorporateTenantOption {
     version: number;
     defaultVehicleCategory: string;
     defaultCapacity: number;
+    officeRadiusKm?: number;
+    maxRouteDistanceKm?: number;
+    maxDetourRatio?: number;
     stopDwellMinutes?: number;
     officeArrivalBufferMinutes: number;
+    routingPreference?: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
+    avoidTolls?: boolean;
+    avoidHighways?: boolean;
+    nightShiftStart?: string;
+    nightShiftEnd?: string;
     approachLeadMinutes?: number;
     dispatchWindowMinutes?: number;
     dispatchRetryIntervalMinutes?: number;
@@ -173,6 +181,7 @@ export interface CorporateRouteItem {
   completedAt?: string;
   estDistanceMeters?: number;
   estDurationSeconds?: number;
+  policyStopDwellMinutes?: number | null;
   status: 'PLANNED' | 'DISPATCHING' | 'ASSIGNED' | 'IN_TRANSIT' | 'COMPLETED' | 'CANCELLED';
   dispatchStatus?: string;
   dispatchAttempts?: number;

@@ -21,7 +21,9 @@ import {
   istWallClockToUtc,
   isValidShiftDate,
   isValidShiftTime,
+  isWithinNightShiftWindow,
   resolveCancelCutoffHours,
+  resolveTenantRoutingPolicyRow,
   toDateOnly,
 } from './cutoff-policy';
 import {
@@ -253,6 +255,7 @@ export class CorporateReplanningService {
     const liveStop = stop && stop.status !== 'CANCELLED' && stop.route && stop.route.status !== 'CANCELLED' && stop.route.status !== 'COMPLETED' ? stop : null;
 
     const office = await this.resolveOffice(req, liveStop?.route);
+    const tenantPolicy = await this.resolveReplanPolicy(req.tenantId, now);
     const working = new Map<string, WorkingRoute>();
     const inPlace: InPlaceCancellation[] = [];
     let removal: RouteRemovalOutcome | undefined;
@@ -268,8 +271,8 @@ export class CorporateReplanningService {
         const w = this.toWorkingRoute(route, office);
         working.set(route.id, w);
         w.passengers = w.passengers.filter((p) => p.stopId !== liveStop.id);
-        await this.hydrateGenders([w]);
-        w.passengers = this.enforceNightSafety(w, w.passengers);
+        await this.hydrateGenders([w], tenantPolicy);
+        w.passengers = this.enforceNightSafety(w, w.passengers, tenantPolicy);
         w.rebuild = true;
         if (w.passengers.length === 0) w.finalStatus = 'CANCELLED';
         removedFrom = w;
@@ -323,10 +326,10 @@ export class CorporateReplanningService {
 
       let best: { w: WorkingRoute; order: Passenger[]; added: number } | undefined;
       const candidateRoutes = candidates.map((c: any) => this.toWorkingRoute(c, office));
-      await this.hydrateGenders(candidateRoutes);
+      await this.hydrateGenders(candidateRoutes, tenantPolicy);
       for (const w of candidateRoutes) {
         if (w.passengers.length >= w.maxCapacity) continue;
-        const ins = this.tryInsert(w, [passenger], this.MAX_INSERTION_DETOUR_METERS);
+        const ins = this.tryInsert(w, [passenger], this.MAX_INSERTION_DETOUR_METERS, tenantPolicy);
         if (ins && (!best || ins.added < best.added)) best = { w, order: ins.order, added: ins.added };
       }
 
@@ -346,7 +349,7 @@ export class CorporateReplanningService {
           anchor:
             req.direction === 'LOGOUT'
               ? shiftInstant
-              : new Date(shiftInstant.getTime() - OFFICE_ARRIVAL_BUFFER_MINUTES * 60_000),
+              : new Date(shiftInstant.getTime() - tenantPolicy.officeBufferMinutes * 60_000),
           direction: req.direction,
           maxCapacity: vehicle.maxCapacity,
           vehicleCategory: vehicle.vehicleCategory,
@@ -361,7 +364,7 @@ export class CorporateReplanningService {
       working.set(key, target);
 
       // The new shift's pickup must also respect the 9h cutoff (relevant when moving to an earlier shift).
-      const timings = computeTimings(target.direction, target.passengers, target.office, target.anchor);
+      const timings = computeTimings(target.direction, target.passengers, target.office, target.anchor, tenantPolicy.stopDwellSeconds);
       const newPickup = target.direction === 'LOGOUT' ? timings.targetPickup1Time : timings.passengerEtas[target.passengers.indexOf(passenger)];
       const cutoffHours = ctx.cutoff?.cutoffHours ?? (await resolveCancelCutoffHours(this.db as any, req.tenantId, now));
       const newCutoff = evaluateCutoff(newPickup, target.direction === 'LOGOUT' ? 'ROUTE_DEPARTURE' : 'STOP_PLANNED_ETA', now, ctx.override, cutoffHours);
@@ -386,7 +389,7 @@ export class CorporateReplanningService {
 
     // ---- 3. Merge an under-filled pre-dispatch route into a sibling of the same shift ----
     if (removedFrom && removedFrom.finalStatus === PRE_DISPATCH_STATUS && removedFrom.passengers.length > 0) {
-      const merge = await this.planMerge(removedFrom, office, working);
+      const merge = await this.planMerge(removedFrom, office, working, tenantPolicy);
       if (merge) {
         merges.push(merge);
         if (removal) {
@@ -407,7 +410,7 @@ export class CorporateReplanningService {
       routeIds.map((id) => CorporateReplanningService.routeLockKey(id)),
       () =>
         this.db.$transaction(async (tx: Tx) => {
-          return this.apply(tx, req, action, newShiftTime, working, inPlace, insertion, dateChanged ? targetDate : undefined, ctx.reason);
+          return this.apply(tx, req, action, newShiftTime, working, inPlace, insertion, dateChanged ? targetDate : undefined, ctx.reason, tenantPolicy);
         }),
     );
 
@@ -463,25 +466,67 @@ export class CorporateReplanningService {
   // Planning helpers (pure / read-only)
   // ---------------------------------------------------------------------------
 
+  private async resolveReplanPolicy(
+    tenantId: string | null | undefined,
+    at: Date,
+  ): Promise<{
+    stopDwellSeconds: number;
+    officeBufferMinutes: number;
+    maxRouteDurationSeconds: number;
+    nightShiftStart: string;
+    nightShiftEnd: string;
+  }> {
+    const policy = await resolveTenantRoutingPolicyRow(this.db, tenantId, at);
+    const dwellMins = Number(policy?.stopDwellMinutes);
+    const stopDwellSeconds =
+      Number.isInteger(dwellMins) && dwellMins >= 1 && dwellMins <= 10
+        ? dwellMins * 60
+        : STOP_DWELL_SECONDS;
+    const bufferMins = Number(policy?.officeArrivalBufferMinutes);
+    const officeBufferMinutes =
+      Number.isFinite(bufferMins) && bufferMins >= 0 && bufferMins <= 120
+        ? Math.round(bufferMins)
+        : OFFICE_ARRIVAL_BUFFER_MINUTES;
+    const maxRideMins = Number(policy?.maxRideMinutes);
+    const maxRouteDurationSeconds =
+      Number.isFinite(maxRideMins) && maxRideMins >= 15 && maxRideMins <= 240
+        ? Math.round(maxRideMins) * 60
+        : this.MAX_ROUTE_DURATION_SECONDS;
+    const nightShiftStart =
+      typeof policy?.nightShiftStart === 'string' ? policy.nightShiftStart : '20:00';
+    const nightShiftEnd =
+      typeof policy?.nightShiftEnd === 'string' ? policy.nightShiftEnd : '06:00';
+    return {
+      stopDwellSeconds,
+      officeBufferMinutes,
+      maxRouteDurationSeconds,
+      nightShiftStart,
+      nightShiftEnd,
+    };
+  }
+
   /** Tries to insert passengers (cheapest insertion, one by one). Returns the new order or null if unacceptable. */
   private tryInsert(
     w: WorkingRoute,
     incoming: Passenger[],
     maxAddedMeters: number,
+    policy?: { stopDwellSeconds: number; maxRouteDurationSeconds: number; nightShiftStart: string; nightShiftEnd: string },
   ): { order: Passenger[]; added: number } | null {
     if (w.passengers.length + incoming.length > w.maxCapacity) return null;
-    const before = computeTimings(w.direction, w.passengers, w.office, w.anchor);
+    const dwellSec = policy?.stopDwellSeconds ?? STOP_DWELL_SECONDS;
+    const maxDurSec = policy?.maxRouteDurationSeconds ?? this.MAX_ROUTE_DURATION_SECONDS;
+    const before = computeTimings(w.direction, w.passengers, w.office, w.anchor, dwellSec);
     let order = [...w.passengers];
     for (const p of incoming) {
       const { index } = cheapestInsertion(w.direction, order, w.office, p);
       order = [...order.slice(0, index), p, ...order.slice(index)];
     }
-    order = this.enforceNightSafety(w, order);
+    order = this.enforceNightSafety(w, order, policy);
     const added =
       routeDistanceMeters(w.direction, order, w.office) - routeDistanceMeters(w.direction, w.passengers, w.office);
     if (added > maxAddedMeters) return null;
-    const after = computeTimings(w.direction, order, w.office, w.anchor);
-    if (after.estDurationSeconds > this.MAX_ROUTE_DURATION_SECONDS) return null;
+    const after = computeTimings(w.direction, order, w.office, w.anchor, dwellSec);
+    if (after.estDurationSeconds > maxDurSec) return null;
     if (w.direction !== 'LOGOUT') {
       for (let i = 0; i < w.passengers.length; i++) {
         const shiftSec = (before.passengerEtas[i].getTime() - after.passengerEtas[order.indexOf(w.passengers[i])].getTime()) / 1000;
@@ -491,10 +536,16 @@ export class CorporateReplanningService {
     return { order, added };
   }
 
-  /** Night shift = shift starting before 06:00 or from 20:00 (same rule as the route solver). */
-  private isNightShift(w: WorkingRoute): boolean {
-    const hour = Number(String(w.meta.shiftTime).split(':')[0]);
-    return hour < 6 || hour >= 20;
+  /** Night shift = shift starting inside tenant's configured night window (default 20:00..06:00). */
+  private isNightShift(
+    w: WorkingRoute,
+    policy?: { nightShiftStart?: string; nightShiftEnd?: string },
+  ): boolean {
+    return isWithinNightShiftWindow(
+      String(w.meta.shiftTime ?? ''),
+      policy?.nightShiftStart ?? '20:00',
+      policy?.nightShiftEnd ?? '06:00',
+    );
   }
 
   /**
@@ -502,8 +553,12 @@ export class CorporateReplanningService {
    * the last drop (LOGOUT). If the order breaks that rule, the man whose move to the edge seat adds
    * the least distance is moved there. All-women cabs are left as they are.
    */
-  private enforceNightSafety(w: WorkingRoute, order: Passenger[]): Passenger[] {
-    if (!this.isNightShift(w) || order.length < 2) return order;
+  private enforceNightSafety(
+    w: WorkingRoute,
+    order: Passenger[],
+    policy?: { nightShiftStart?: string; nightShiftEnd?: string },
+  ): Passenger[] {
+    if (!this.isNightShift(w, policy) || order.length < 2) return order;
     const g = (p: Passenger) => String(p.gender ?? '').toUpperCase();
     const isLogout = w.direction === 'LOGOUT';
     const edge = isLogout ? order[order.length - 1] : order[0];
@@ -520,8 +575,11 @@ export class CorporateReplanningService {
   }
 
   /** Loads genders for passengers that don't carry one yet (one query for all given routes). */
-  private async hydrateGenders(routes: WorkingRoute[]): Promise<void> {
-    if (!routes.some((w) => this.isNightShift(w))) return;
+  private async hydrateGenders(
+    routes: WorkingRoute[],
+    policy?: { nightShiftStart?: string; nightShiftEnd?: string },
+  ): Promise<void> {
+    if (!routes.some((w) => this.isNightShift(w, policy))) return;
     const missing = new Set<string>();
     for (const w of routes) for (const p of w.passengers) if (!p.gender && p.employeeId) missing.add(p.employeeId);
     if (missing.size === 0) return;
@@ -559,7 +617,7 @@ export class CorporateReplanningService {
 
     const policy = this.db.corporateTenantPolicy
       ? await this.db.corporateTenantPolicy.findFirst({
-          where: { tenantId },
+          where: { tenantId, effectiveFrom: { lte: new Date() } },
           orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
           select: { defaultVehicleCategory: true, defaultCapacity: true },
         })
@@ -587,6 +645,7 @@ export class CorporateReplanningService {
     small: WorkingRoute,
     office: { officeId: string; lat: number; lng: number },
     working: Map<string, WorkingRoute>,
+    policy?: { stopDwellSeconds: number; maxRouteDurationSeconds: number; nightShiftStart: string; nightShiftEnd: string },
   ): Promise<RouteMergeOutcome | null> {
     if (small.passengers.length > Math.floor(small.maxCapacity * this.MERGE_UNDERFILL_RATIO)) return null;
     const siblings = await this.db.corporateRoute.findMany({
@@ -604,10 +663,10 @@ export class CorporateReplanningService {
 
     let best: { w: WorkingRoute; order: Passenger[]; added: number } | undefined;
     const siblingRoutes = siblings.map((s: any) => working.get(s.id) ?? this.toWorkingRoute(s, office));
-    await this.hydrateGenders([small, ...siblingRoutes]);
+    await this.hydrateGenders([small, ...siblingRoutes], policy);
     for (const w of siblingRoutes) {
       if (w.finalStatus !== PRE_DISPATCH_STATUS) continue;
-      const ins = this.tryInsert(w, small.passengers, this.MAX_MERGE_DETOUR_METERS);
+      const ins = this.tryInsert(w, small.passengers, this.MAX_MERGE_DETOUR_METERS, policy);
       if (ins && (!best || ins.added < best.added)) best = { w, order: ins.order, added: ins.added };
     }
     if (!best) return null;
@@ -682,6 +741,7 @@ export class CorporateReplanningService {
     insertion: { route: WorkingRoute; passenger: Passenger } | undefined,
     newScheduledDate?: Date,
     modificationReason?: string,
+    policy?: { stopDwellSeconds: number },
   ): Promise<{
     request: Record<string, any>;
     insertion?: { routeId: string; stopId: string; stopSequence: number };
@@ -690,10 +750,11 @@ export class CorporateReplanningService {
     const retimed: { employeeId: string | null; routeId: string; previousEta?: Date; plannedEta: Date }[] = [];
     const rebuilds = [...working.values()].filter((w) => w.rebuild || w.finalStatus === 'CANCELLED');
     const existing = rebuilds.filter((w) => w.id);
+    const dwellSec = policy?.stopDwellSeconds ?? STOP_DWELL_SECONDS;
 
     // (a) Guard + update route headers (conditional on what we planned against).
     const timingsById = new Map<WorkingRoute, ReturnType<typeof computeTimings>>();
-    for (const w of rebuilds) timingsById.set(w, computeTimings(w.direction, w.passengers, w.office, w.anchor));
+    for (const w of rebuilds) timingsById.set(w, computeTimings(w.direction, w.passengers, w.office, w.anchor, dwellSec));
 
     for (const w of existing) {
       const t = timingsById.get(w)!;
@@ -824,7 +885,7 @@ export class CorporateReplanningService {
               longitude: p.lng,
               plannedEta: eta,
               boardingOtp: p.boardingOtp,
-              dwellBufferSeconds: STOP_DWELL_SECONDS,
+              dwellBufferSeconds: dwellSec,
               status: 'PENDING',
             },
           });
