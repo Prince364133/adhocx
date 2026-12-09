@@ -14,7 +14,7 @@ import {
   getEntryLocations,
 } from "./components/CancellationTable";
 import type { CancellationTableEntry } from "./components/CancellationTable";
-import { ErrorState } from "../../components/common/StateViews";
+import { ErrorState } from "../../components/common/Status/StateViews";
 import { useSession } from "../../lib/auth/SessionContext";
 import { routesApi } from "../../lib/api/corporate";
 import { cancellationsApi } from "../../lib/api/cancellations";

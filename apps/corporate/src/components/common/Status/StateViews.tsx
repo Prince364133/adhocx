@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Inbox, Lock, RefreshCw, WifiOff } from 'lucide-react';
 import { ContentLoadingSkeleton, type ContentSkeletonKind } from '@adhocx/ui/page-loading';
-import { ApiError } from '../../lib/api/client';
-import { Button } from './Buttons/Button';
+import { ApiError } from '../../../lib/api/client';
+import { Button } from '../Buttons/Button';
 
 const boxStyle: React.CSSProperties = {
   padding: 'var(--space-12) var(--space-6)',

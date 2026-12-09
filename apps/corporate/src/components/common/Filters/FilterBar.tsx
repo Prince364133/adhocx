@@ -2,9 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, ChevronDown, RefreshCw } from 'lucide-react';
-import { schedulingApi } from '../../lib/api/corporate';
-import type { ShiftTemplate } from '../../lib/api/types';
-import { useSession } from '../../lib/auth/SessionContext';
+import { schedulingApi } from '../../../lib/api/corporate';
+import type { ShiftTemplate } from '../../../lib/api/types';
+import { useSession } from '../../../lib/auth/SessionContext';
 
 export interface FilterBarShiftOption {
   value: string;

@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   ArrowRight,
 } from 'lucide-react';
-import { FilterBar } from '../../components/common/FilterBar';
+import { FilterBar } from '../../components/common/Filters/FilterBar';
 import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
 import { LazyGoogleRouteMap } from '../../components/maps/LazyGoogleRouteMap';
 import { routesApi, analyticsApi } from '../../lib/api/corporate';
