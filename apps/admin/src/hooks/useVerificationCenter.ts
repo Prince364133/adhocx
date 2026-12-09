@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { adminApi, resolveDocumentUrl } from '../lib/api/client';
-import { VerificationItem, DriverListItem, VendorListItem } from '../lib/api/types';
+import { VerificationItem, VerificationRejectionItem, DriverListItem, VendorListItem } from '../lib/api/types';
 
 export type EntityFilter = 'ALL' | 'DRIVER' | 'FLEET' | 'VENDOR' | 'CORPORATE';
 export type StatusFilter = 'ALL' | 'UNDER_REVIEW' | 'PENDING' | 'VERIFIED' | 'REJECTED';
@@ -107,9 +107,19 @@ export function useVerificationCenter(initialContext?: string | null) {
           email: d.email || d.user?.email || '',
           verificationStatus: d.verificationStatus || 'PENDING',
           rejectionReason: d.rejectionReason,
-          vehiclePlate: d.vehiclePlate || d.rcNumber || '',
+          rejectedItems: Array.isArray(d.rejectedItems) ? d.rejectedItems : undefined,
+          vehiclePlate: d.vehiclePlate || d.rcNumber || kycDocsObj?.rcNumber || '',
           vehicleType: d.vehicleType || '',
           vehicleModel: d.vehicleModel || '',
+          vehicleColor: d.vehicleColor || kycDocsObj?.vehicleColor || '',
+          modelYear: d.modelYear || kycDocsObj?.modelYear || '',
+          dlNumber: d.dlNumber || kycDocsObj?.dlNumber || '',
+          panNumber: d.panNumber || kycDocsObj?.panNumber || '',
+          dateOfBirth: kycDocsObj?.dateOfBirth || '',
+          gender: kycDocsObj?.gender || '',
+          address: kycDocsObj?.address || '',
+          emergencyContactName: kycDocsObj?.emergencyContactName || '',
+          emergencyContactPhone: kycDocsObj?.emergencyContactPhone || '',
           location: d.currentLocationAddress ? {
             latitude: d.currentLat || 0,
             longitude: d.currentLng || 0,
@@ -152,6 +162,7 @@ export function useVerificationCenter(initialContext?: string | null) {
           email: v.email || v.user?.email || '',
           verificationStatus: v.verificationStatus || 'PENDING',
           rejectionReason: v.rejectionReason,
+          rejectedItems: Array.isArray(v.rejectedItems) ? v.rejectedItems : undefined,
           gstNumber: v.gstNumber || '',
           address: v.address || '',
           location: v.address ? {
@@ -281,14 +292,20 @@ export function useVerificationCenter(initialContext?: string | null) {
   }, [items, entityFilter]);
 
   const updateItemStatus = useCallback(
-    (id: string, status: 'VERIFIED' | 'REJECTED', reason?: string) => {
+    (
+      id: string,
+      status: 'VERIFIED' | 'REJECTED',
+      reason?: string,
+      rejectedItems?: VerificationRejectionItem[],
+    ) => {
       setItems((prev) =>
         prev.map((item) =>
           item.id === id
             ? {
                 ...item,
                 verificationStatus: status,
-                rejectionReason: reason,
+                rejectionReason: status === 'VERIFIED' ? undefined : reason,
+                rejectedItems: status === 'REJECTED' ? rejectedItems : undefined,
                 updatedAt: new Date().toISOString(),
               }
             : item,
@@ -301,7 +318,8 @@ export function useVerificationCenter(initialContext?: string | null) {
             ? {
                 ...prev,
                 verificationStatus: status,
-                rejectionReason: reason,
+                rejectionReason: status === 'VERIFIED' ? undefined : reason,
+                rejectedItems: status === 'REJECTED' ? rejectedItems : undefined,
                 updatedAt: new Date().toISOString(),
               }
             : null,

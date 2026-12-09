@@ -1,6 +1,29 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsNumber, MaxLength, IsEmail, Length } from 'class-validator';
+import { IsArray, IsEnum, IsNotEmpty, IsOptional, IsString, IsNumber, MaxLength, IsEmail, Length, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import { VerificationStatus, DriverAvailability } from '../enums';
 import { PaginationQueryDto } from './common.dto';
+
+export class VerificationRejectionItemDto {
+  @IsNotEmpty()
+  @IsString()
+  @MaxLength(80)
+  key!: string;
+
+  @IsNotEmpty()
+  @IsString()
+  @MaxLength(160)
+  label!: string;
+
+  @IsNotEmpty()
+  @IsString()
+  @MaxLength(60)
+  category!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
 
 export class AdminDriverQueryDto extends PaginationQueryDto {
   @IsOptional()
@@ -82,12 +105,23 @@ export class VerifyDriverKycDto {
   @IsString()
   @MaxLength(1000)
   overrideReason?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  verifiedChecklist?: string[];
 }
 
 export class RejectDriverKycDto {
   @IsNotEmpty({ message: 'Rejection reason is mandatory' })
   @IsString()
   reason!: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => VerificationRejectionItemDto)
+  rejectedItems?: VerificationRejectionItemDto[];
 }
 
 export class SuspendDriverDto {
@@ -106,12 +140,23 @@ export class VerifyVendorDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  verifiedChecklist?: string[];
 }
 
 export class RejectVendorDto {
   @IsNotEmpty({ message: 'Rejection reason is mandatory' })
   @IsString()
   reason!: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => VerificationRejectionItemDto)
+  rejectedItems?: VerificationRejectionItemDto[];
 }
 
 export class AdminDriverDetailDto {
@@ -137,6 +182,7 @@ export class AdminDriverDetailDto {
     insuranceDocUrl?: string;
   };
   rejectionReason?: string;
+  rejectedItems?: VerificationRejectionItemDto[];
   createdAt!: string;
   updatedAt!: string;
 }

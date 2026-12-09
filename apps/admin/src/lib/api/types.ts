@@ -241,6 +241,13 @@ export interface InviteCorporateCompanyUserInput {
   officeIds?: string[];
 }
 
+export interface VerificationRejectionItem {
+  key: string;
+  label: string;
+  category: string;
+  note?: string;
+}
+
 export interface DriverListItem {
   id: string;
   fullName: string;
@@ -264,6 +271,7 @@ export interface DriverListItem {
   consecutiveDeclines?: number;
   cooldownUntil?: string | null;
   rejectionReason?: string;
+  rejectedItems?: VerificationRejectionItem[];
   currentLat?: number;
   currentLng?: number;
   currentLocationAddress?: string;
@@ -600,9 +608,18 @@ export interface VerificationItem {
   email?: string;
   verificationStatus: "PENDING" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED";
   rejectionReason?: string;
+  rejectedItems?: VerificationRejectionItem[];
   vehiclePlate?: string;
   vehicleType?: string;
   vehicleModel?: string;
+  vehicleColor?: string;
+  modelYear?: string;
+  dlNumber?: string;
+  panNumber?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
   gstNumber?: string;
   address?: string;
   location?: {

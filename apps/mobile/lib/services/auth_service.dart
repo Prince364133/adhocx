@@ -12,6 +12,38 @@ import './fcm_service.dart';
 import './global_dispatch_overlay_service.dart';
 import './location_monitor_service.dart';
 
+class VerificationRejectedItem {
+  final String key;
+  final String label;
+  final String category;
+  final String? note;
+
+  const VerificationRejectedItem({
+    required this.key,
+    required this.label,
+    required this.category,
+    this.note,
+  });
+
+  factory VerificationRejectedItem.fromJson(Map<String, dynamic> json) {
+    return VerificationRejectedItem(
+      key: (json['key'] ?? '').toString().trim().toUpperCase(),
+      label: (json['label'] ?? json['key'] ?? 'Item').toString().trim(),
+      category: (json['category'] ?? '').toString().trim().toUpperCase(),
+      note: json['note'] != null && json['note'].toString().trim().isNotEmpty
+          ? json['note'].toString().trim()
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'key': key,
+        'label': label,
+        'category': category,
+        if (note != null) 'note': note,
+      };
+}
+
 class UserModel {
   final String id;
   final String? phone;
@@ -252,6 +284,18 @@ class UserModel {
       return vendorProfile!['rejectionReason']?.toString();
     }
     return null;
+  }
+
+  List<VerificationRejectedItem> get rejectedItems {
+    final raw = (isDriver && driverProfile != null)
+        ? driverProfile!['rejectedItems']
+        : (vendorProfile != null ? vendorProfile!['rejectedItems'] : null);
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => VerificationRejectedItem.fromJson(Map<String, dynamic>.from(e)))
+        .where((item) => item.key.isNotEmpty)
+        .toList();
   }
 }
 
@@ -761,7 +805,7 @@ class AuthService {
       return null;
     }
 
-    final fetchFuture = _executeFetchCurrentUser();
+    final fetchFuture = _executeFetchCurrentUser(forceRefresh: forceRefresh);
     _inFlightUserFetch = fetchFuture;
     try {
       return await fetchFuture;
@@ -772,10 +816,10 @@ class AuthService {
     }
   }
 
-  Future<UserModel?> _executeFetchCurrentUser() async {
+  Future<UserModel?> _executeFetchCurrentUser({bool forceRefresh = false}) async {
     final epoch = _sessionEpoch;
     try {
-      final response = await _api.get('/auth/me');
+      final response = await _api.get('/auth/me', force: forceRefresh);
       if (epoch != _sessionEpoch) return null;
       if (response is Map<String, dynamic>) {
         final data = response['data'] is Map<String, dynamic> ? response['data'] as Map<String, dynamic> : response;

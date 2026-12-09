@@ -113,12 +113,16 @@ class DriverService {
     _cachedProfile = response;
     _lastProfileFetchTime = now;
     if (response is Map) {
-      final pUrl = response['profilePhotoUrl'] ??
-          response['photoUrl'] ??
-          (response['kycDocuments'] is Map ? response['kycDocuments']['profilePhotoUrl'] : null) ??
-          (response['data'] is Map ? (response['data']['profilePhotoUrl'] ?? response['data']['photoUrl']) : null);
-      if (pUrl != null && pUrl.toString().trim().isNotEmpty && pUrl.toString().trim() != 'null') {
-        AuthService.instance.updateCurrentUserProfilePhoto(pUrl.toString().trim());
+      final pUrl = _firstValidPhotoUrl([
+        response['profilePhotoUrl'],
+        response['photoUrl'],
+        _extractProfilePhotoFromDocs(response['documents']),
+        response['kycDocuments'] is Map ? response['kycDocuments']['profilePhotoUrl'] : null,
+        response['data'] is Map ? response['data']['profilePhotoUrl'] : null,
+        response['data'] is Map ? response['data']['photoUrl'] : null,
+      ]);
+      if (pUrl != null) {
+        AuthService.instance.updateCurrentUserProfilePhoto(pUrl);
       }
       final respFleetId = response['fleetId']?.toString().trim();
       final respIsFleet = response['isFleetDriver'] == true ||
@@ -180,16 +184,37 @@ class DriverService {
     );
     invalidateCache(profile: true);
 
-    final uploadedUrl = (result is Map && result['url'] != null)
-        ? result['url'].toString()
-        : (result is Map && result['data'] is Map && result['data']['url'] != null)
-            ? result['data']['url'].toString()
-            : null;
-    if (uploadedUrl != null && uploadedUrl.isNotEmpty && uploadedUrl != 'null') {
+    final uploadedUrl = _firstValidPhotoUrl([
+      result is Map ? result['accessUrl'] : null,
+      result is Map ? result['url'] : null,
+      result is Map && result['data'] is Map ? result['data']['accessUrl'] : null,
+      result is Map && result['data'] is Map ? result['data']['url'] : null,
+    ]);
+    if (uploadedUrl != null) {
       AuthService.instance.updateCurrentUserProfilePhoto(uploadedUrl);
     }
 
     return result;
+  }
+
+  static String? _firstValidPhotoUrl(List<dynamic> candidates) {
+    for (final c in candidates) {
+      if (c == null) continue;
+      final s = c.toString().trim();
+      if (s.isNotEmpty && s != 'null' && s != 'undefined') return s;
+    }
+    return null;
+  }
+
+  static String? _extractProfilePhotoFromDocs(dynamic docs) {
+    if (docs is! List) return null;
+    for (final doc in docs) {
+      if (doc is Map && doc['documentType']?.toString().toUpperCase() == 'PROFILE_PHOTO') {
+        final url = _firstValidPhotoUrl([doc['fileUrl'], doc['url']]);
+        if (url != null) return url;
+      }
+    }
+    return null;
   }
 
   // 100-Point Driver Performance & Trust Score (30s cache TTL)

@@ -40,8 +40,18 @@ class AppProfileAvatar extends StatelessWidget {
     this.fallbackIcon,
   });
 
+  static bool _isLocalApiBase(String apiBase) {
+    final uri = Uri.tryParse(apiBase);
+    final host = uri?.host.toLowerCase() ?? '';
+    return host == 'localhost' ||
+        host == '127.0.0.1' ||
+        host == '10.0.2.2' ||
+        host.startsWith('192.168.') ||
+        host.startsWith('10.');
+  }
+
   /// Converts relative, base64, localhost, or CDN image paths into fully-qualified URLs.
-  static String resolveDocumentUrl(String? rawUrl) {
+  static String resolveDocumentUrl(String? rawUrl, {String? baseUrlOverride}) {
     if (rawUrl == null || rawUrl.trim().isEmpty) return '';
     final trimmed = rawUrl.trim();
     if (trimmed == 'null' || trimmed == 'undefined') return '';
@@ -51,12 +61,21 @@ class AppProfileAvatar extends StatelessWidget {
       return trimmed;
     }
 
+    final apiBase = (baseUrlOverride ?? ApiClient.instance.baseUrl).replaceAll('/api/v1', '');
+
     // Absolute HTTP(S) URL
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
       if (trimmed.contains('localhost') || trimmed.contains('127.0.0.1')) {
         return trimmed.replaceAll(
           RegExp(r'http://(localhost|127\.0\.0\.1)(:\d+)?'),
-          'https://api.adhocx.com',
+          apiBase,
+        );
+      }
+      if (_isLocalApiBase(apiBase) &&
+          RegExp(r'^https?://api\.adhocx\.com/uploads/').hasMatch(trimmed)) {
+        return trimmed.replaceFirst(
+          RegExp(r'^https?://api\.adhocx\.com'),
+          apiBase,
         );
       }
       return trimmed;
@@ -64,7 +83,6 @@ class AppProfileAvatar extends StatelessWidget {
 
     // Relative path (e.g. /uploads/uuid.jpg, uploads/uuid.jpg)
     final cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
-    final apiBase = ApiClient.instance.baseUrl.replaceAll('/api/v1', '');
     return '$apiBase$cleanPath';
   }
 
@@ -74,23 +92,28 @@ class AppProfileAvatar extends StatelessWidget {
 
     // If an explicit image URL is provided, render it directly
     if (imageUrl != null && imageUrl!.trim().isNotEmpty && imageUrl != 'null' && imageUrl != 'undefined') {
-      return _buildContent(context, resolveDocumentUrl(imageUrl), dark);
+      final raw = imageUrl!.trim();
+      final resolved = resolveDocumentUrl(raw);
+      final fallback = raw != resolved && raw.startsWith('http') ? raw : null;
+      return _buildContent(context, resolved, dark, fallbackUrl: fallback);
     }
 
     // Otherwise, listen reactively to auth state changes so avatar updates dynamically everywhere
     return ValueListenableBuilder<UserModel?>(
       valueListenable: AuthService.instance.authStateListenable,
       builder: (context, user, _) {
-        final resolvedUrl = resolveDocumentUrl(user?.effectivePhotoUrl);
+        final raw = user?.effectivePhotoUrl?.trim() ?? '';
+        final resolvedUrl = resolveDocumentUrl(raw);
+        final fallback = raw.isNotEmpty && raw != resolvedUrl && raw.startsWith('http') ? raw : null;
         final effectiveName = (name != null && name!.trim().isNotEmpty)
             ? name!
             : (user?.fullName ?? '');
-        return _buildContent(context, resolvedUrl, dark, resolvedName: effectiveName);
+        return _buildContent(context, resolvedUrl, dark, resolvedName: effectiveName, fallbackUrl: fallback);
       },
     );
   }
 
-  Widget _buildContent(BuildContext context, String url, bool dark, {String? resolvedName}) {
+  Widget _buildContent(BuildContext context, String url, bool dark, {String? resolvedName, String? fallbackUrl}) {
     final effectiveName = resolvedName ?? name ?? '';
     final initial = effectiveName.trim().isNotEmpty
         ? effectiveName.trim()[0].toUpperCase()
@@ -122,7 +145,18 @@ class AppProfileAvatar extends StatelessWidget {
           width: diameter,
           height: diameter,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildFallback(dark, initial),
+          errorBuilder: (_, __, ___) {
+            if (fallbackUrl != null && fallbackUrl != url) {
+              return Image.network(
+                fallbackUrl,
+                width: diameter,
+                height: diameter,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _buildFallback(dark, initial),
+              );
+            }
+            return _buildFallback(dark, initial);
+          },
         );
       }
     } else {

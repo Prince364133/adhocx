@@ -561,7 +561,12 @@ export const adminApi = {
    * Approves a driver. When the driver has Digio compliance BLOCKERS the API answers 400
    * COMPLIANCE_BLOCKERS unless `overrideReason` (>= 10 chars) is given; see complianceBlockersFromError.
    */
-  verifyDriver: (id: string, notes?: string, overrideReason?: string) =>
+  verifyDriver: (
+    id: string,
+    notes?: string,
+    overrideReason?: string,
+    verifiedChecklist?: string[],
+  ) =>
     apiClient(`/admin/drivers/${id}/verify`, {
       method: "POST",
       body: {
@@ -569,13 +574,30 @@ export const adminApi = {
         ...(overrideReason && overrideReason.trim()
           ? { overrideReason: overrideReason.trim() }
           : {}),
+        ...(Array.isArray(verifiedChecklist) && verifiedChecklist.length > 0
+          ? { verifiedChecklist }
+          : {}),
       },
     }),
 
-  rejectDriver: (id: string, reason: string) =>
+  rejectDriver: (
+    id: string,
+    reason: string,
+    rejectedItems?: Array<{
+      key: string;
+      label: string;
+      category: string;
+      note?: string;
+    }>,
+  ) =>
     apiClient(`/admin/drivers/${id}/reject`, {
       method: "POST",
-      body: { reason },
+      body: {
+        reason,
+        ...(Array.isArray(rejectedItems) && rejectedItems.length > 0
+          ? { rejectedItems }
+          : {}),
+      },
     }),
 
   suspendDriver: (id: string, reason: string) =>
@@ -875,16 +897,35 @@ export const adminApi = {
       return null;
     }),
 
-  verifyVendor: (id: string, notes?: string) =>
+  verifyVendor: (id: string, notes?: string, verifiedChecklist?: string[]) =>
     apiClient(`/admin/vendors/${id}/verify`, {
       method: "POST",
-      body: { notes: notes || "Verified by Admin" },
+      body: {
+        notes: notes || "Verified by Admin",
+        ...(Array.isArray(verifiedChecklist) && verifiedChecklist.length > 0
+          ? { verifiedChecklist }
+          : {}),
+      },
     }),
 
-  rejectVendor: (id: string, reason: string) =>
+  rejectVendor: (
+    id: string,
+    reason: string,
+    rejectedItems?: Array<{
+      key: string;
+      label: string;
+      category: string;
+      note?: string;
+    }>,
+  ) =>
     apiClient(`/admin/vendors/${id}/reject`, {
       method: "POST",
-      body: { reason },
+      body: {
+        reason,
+        ...(Array.isArray(rejectedItems) && rejectedItems.length > 0
+          ? { rejectedItems }
+          : {}),
+      },
     }),
 
   deleteVendor: (id: string) =>

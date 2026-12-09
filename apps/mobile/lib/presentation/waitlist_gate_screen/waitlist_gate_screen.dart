@@ -32,6 +32,7 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   _ApprovalState _approvalState = _ApprovalState.waiting;
   String? _rejectionReason;
+  List<VerificationRejectedItem> _rejectedItems = const [];
   Timer? _statusPoller;
   bool _isChecking = false;
   bool _isSigningOut = false;
@@ -88,11 +89,13 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
         setState(() {
           _approvalState = _ApprovalState.rejected;
           _rejectionReason = user.rejectionReason ?? 'Application requires clarification.';
+          _rejectedItems = user.rejectedItems;
         });
       } else {
         setState(() {
           _approvalState = _ApprovalState.waiting;
           _rejectionReason = null;
+          _rejectedItems = const [];
         });
       }
     }
@@ -132,15 +135,21 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
 
       if (isApproved && _approvalState != _ApprovalState.approved) {
         _handleApproved();
-      } else if (user.isRejected && _approvalState != _ApprovalState.rejected) {
-        setState(() {
-          _approvalState = _ApprovalState.rejected;
-          _rejectionReason = user.rejectionReason ?? 'Your submitted documents require updates.';
-        });
+      } else if (user.isRejected) {
+        if (_approvalState != _ApprovalState.rejected ||
+            _rejectionReason != user.rejectionReason ||
+            _rejectedItems.length != user.rejectedItems.length) {
+          setState(() {
+            _approvalState = _ApprovalState.rejected;
+            _rejectionReason = user.rejectionReason ?? 'Your submitted documents require updates.';
+            _rejectedItems = user.rejectedItems;
+          });
+        }
       } else if (!user.isRejected && !isApproved && _approvalState != _ApprovalState.waiting) {
         setState(() {
           _approvalState = _ApprovalState.waiting;
           _rejectionReason = null;
+          _rejectedItems = const [];
         });
       }
     } catch (_) {}
@@ -204,6 +213,7 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
           setState(() {
             _approvalState = _ApprovalState.rejected;
             _rejectionReason = user.rejectionReason ?? 'Your submitted documents require updates.';
+            _rejectedItems = user.rejectedItems;
           });
           return;
         }
@@ -212,6 +222,7 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
       setState(() {
         _approvalState = _ApprovalState.waiting;
         _rejectionReason = null;
+        _rejectedItems = const [];
       });
 
       if (mounted) {
@@ -234,12 +245,14 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
     }
   }
 
-  void _reApply() {
+  Future<void> _reApply({VerificationRejectedItem? targetItem}) async {
+    final activeItems = List<VerificationRejectedItem>.from(_rejectedItems);
     setState(() {
       _approvalState = _ApprovalState.waiting;
       _rejectionReason = null;
     });
     final user = AuthService.instance.currentUser;
+    OnboardingStepTarget? destinationStep;
     if (user != null) {
       try {
         final onboarding = context.read<OnboardingProvider>();
@@ -251,12 +264,36 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
             email: user.email,
           );
         }
+        if (!user.isUser) {
+          try {
+            final profile = await DriverService.instance.getProfile(forceRefresh: true);
+            if (profile is Map) {
+              onboarding.hydrateFromDriverProfile(Map<String, dynamic>.from(profile), notify: false);
+            }
+          } catch (_) {}
+        }
+        onboarding.setRejectedItems(activeItems);
+        final chosen = targetItem ?? (activeItems.isNotEmpty ? activeItems.first : null);
+        if (chosen != null) {
+          destinationStep = OnboardingProvider.stepForRejectedItem(chosen);
+        }
       } catch (_) {}
     }
+    if (!mounted) return;
     if (user != null && user.isUser) {
       context.go(AppRoutes.onboardingPersonalScreen);
-    } else {
-      context.go(AppRoutes.onboardingDocumentsScreen);
+      return;
+    }
+    switch (destinationStep) {
+      case OnboardingStepTarget.basicDetails:
+        context.go(AppRoutes.onboardingPersonalScreen);
+      case OnboardingStepTarget.faceVerification:
+        context.go(AppRoutes.onboardingFaceVerificationScreen);
+      case OnboardingStepTarget.vehicleDetails:
+        context.go(AppRoutes.onboardingVehicleScreen);
+      case OnboardingStepTarget.identityDocs:
+      case null:
+        context.go(AppRoutes.onboardingDocumentsScreen);
     }
   }
 
@@ -274,7 +311,9 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
           _ApprovalState.approved => _buildApprovedState(isDark),
           _ApprovalState.rejected => WaitlistRejectedWidget(
               reason: _rejectionReason ?? 'Your application requires updates.',
-              onReApply: _reApply,
+              rejectedItems: _rejectedItems,
+              onReApply: () => _reApply(),
+              onReUploadItem: (item) => _reApply(targetItem: item),
               onSignOut: _handleSignOut,
               isSigningOut: _isSigningOut,
               isBusiness: isBusiness,

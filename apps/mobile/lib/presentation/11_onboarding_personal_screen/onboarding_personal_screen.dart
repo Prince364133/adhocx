@@ -706,12 +706,49 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
           if (_selectedGender.isNotEmpty) 'gender': _selectedGender,
         });
 
+        if (onboarding.isResubmissionMode) {
+          for (final key in const [
+            'FULL_NAME',
+            'PHONE',
+            'EMAIL',
+            'DATE_OF_BIRTH',
+            'GENDER',
+            'ADDRESS',
+            'EMERGENCY_CONTACT',
+          ]) {
+            onboarding.markRejectedItemResolved(key, notify: false);
+          }
+        }
+
         final updatedUser = await AuthService.instance.fetchCurrentUser(forceRefresh: true);
         if (updatedUser != null && mounted) {
           context.read<AuthProvider>().setUser(updatedUser);
         }
 
         if (mounted) {
+          if (onboarding.isResubmissionMode) {
+            final nextStep = onboarding.nextUnresolvedRejectedStep(
+                  afterStep: OnboardingStepTarget.basicDetails,
+                ) ??
+                onboarding.nextUnresolvedRejectedStep();
+            if (nextStep != null && nextStep != OnboardingStepTarget.basicDetails) {
+              switch (nextStep) {
+                case OnboardingStepTarget.basicDetails:
+                  break;
+                case OnboardingStepTarget.identityDocs:
+                  context.push(AppRoutes.onboardingDocumentsScreen);
+                  return;
+                case OnboardingStepTarget.faceVerification:
+                  context.push(AppRoutes.onboardingFaceVerificationScreen);
+                  return;
+                case OnboardingStepTarget.vehicleDetails:
+                  context.push(AppRoutes.onboardingVehicleScreen);
+                  return;
+              }
+            }
+            context.push(AppRoutes.onboardingReviewScreen);
+            return;
+          }
           context.push(AppRoutes.onboardingDocumentsScreen);
         }
       } catch (e) {
@@ -894,11 +931,95 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
 
                     if (isDriver) ...[
                       // ─────────────────── DRIVER FORM ───────────────────
+                      Builder(
+                        builder: (context) {
+                          final stepFlags = onboarding.rejectedItemsForStep(
+                            OnboardingStepTarget.basicDetails,
+                          );
+                          if (!onboarding.isResubmissionMode || stepFlags.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(AppSpacing.md),
+                              decoration: BoxDecoration(
+                                color: AppColors.warning.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                border: Border.all(
+                                  color: AppColors.warning.withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.assignment_late_outlined,
+                                        color: AppColors.warningText,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Action Needed: Update Flagged Personal Details',
+                                          style: AppTypography.body(
+                                            color: isDark
+                                                ? AppColors.textPrimaryDark
+                                                : AppColors.textPrimaryLight,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  ...stepFlags.map(
+                                    (flag) => Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        flag.note != null && flag.note!.trim().isNotEmpty
+                                            ? '• ${flag.label}: ${flag.note!.trim()}'
+                                            : '• ${flag.label}',
+                                        style: AppTypography.caption(
+                                          color: isDark
+                                              ? AppColors.textSecondaryDark
+                                              : AppColors.textSecondaryLight,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Verified fields and documents remain preserved.',
+                                    style: AppTypography.caption(
+                                      color: isDark
+                                          ? AppColors.textMutedDark
+                                          : AppColors.textMutedLight,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+
                       AppTextField(
                         controller: _nameController,
                         label: 'Full Legal Name *',
                         hintText: 'Enter legal name as per Aadhaar/PAN',
                         prefixIcon: const Icon(Icons.person_outline, size: 20),
+                        readOnly: onboarding.isResubmissionMode &&
+                            !onboarding.isItemRejected('FULL_NAME') &&
+                            _nameController.text.trim().length >= 3 &&
+                            !isPlaceholderName(_nameController.text),
+                        helperText: onboarding.isResubmissionMode &&
+                                onboarding.isItemRejected('FULL_NAME')
+                            ? onboarding.rejectionNoteFor('FULL_NAME')
+                            : null,
                         validator: (val) {
                           if (val == null || val.trim().length < 3) {
                             return 'Please enter your legal name (min 3 characters)';
@@ -921,6 +1042,9 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                             label: 'Mobile Phone Number *',
                             hintText: '98765 43210',
                             prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                            readOnly: onboarding.isResubmissionMode &&
+                                !onboarding.isItemRejected('PHONE') &&
+                                _phoneController.text.replaceAll(RegExp(r'\D'), '').length == 10,
                             suffixIcon: isVerified
                                 ? const Padding(
                                     padding: EdgeInsets.symmetric(horizontal: 10),
@@ -967,6 +1091,12 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                         label: 'Email Address (Optional)',
                         hintText: 'e.g. yourname@example.com',
                         prefixIcon: const Icon(Icons.email_outlined, size: 20),
+                        readOnly: onboarding.isResubmissionMode &&
+                            !onboarding.isItemRejected('EMAIL'),
+                        helperText: onboarding.isResubmissionMode &&
+                                onboarding.isItemRejected('EMAIL')
+                            ? onboarding.rejectionNoteFor('EMAIL')
+                            : null,
                         keyboardType: TextInputType.emailAddress,
                         validator: (val) {
                           final e = val?.trim().toLowerCase() ?? '';
@@ -1139,8 +1269,12 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 4),
                                   child: InkWell(
-                                    onTap: () => setState(
-                                        () => _selectedGender = gender),
+                                    onTap: (onboarding.isResubmissionMode &&
+                                            !onboarding.isItemRejected('GENDER') &&
+                                            _selectedGender.isNotEmpty)
+                                        ? null
+                                        : () => setState(
+                                            () => _selectedGender = gender),
                                     borderRadius:
                                         BorderRadius.circular(AppRadius.md),
                                     child: Container(
@@ -1211,7 +1345,11 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                           ),
                           const SizedBox(height: 6),
                           InkWell(
-                            onTap: _pickDate,
+                            onTap: (onboarding.isResubmissionMode &&
+                                    !onboarding.isItemRejected('DATE_OF_BIRTH') &&
+                                    _selectedDate != null)
+                                ? null
+                                : _pickDate,
                             borderRadius: BorderRadius.circular(AppRadius.md),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -1277,6 +1415,13 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                         hintText: 'Enter your residential address/city',
                         prefixIcon:
                             const Icon(Icons.location_on_outlined, size: 20),
+                        readOnly: onboarding.isResubmissionMode &&
+                            !onboarding.isItemRejected('ADDRESS') &&
+                            _addressController.text.trim().length >= 3,
+                        helperText: onboarding.isResubmissionMode &&
+                                onboarding.isItemRejected('ADDRESS')
+                            ? onboarding.rejectionNoteFor('ADDRESS')
+                            : null,
                         validator: (val) {
                           if (val == null || val.trim().length < 3) {
                             return 'Please enter residential address';
@@ -1335,6 +1480,9 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                               hintText: 'e.g. Priya Sharma (Wife)',
                               prefixIcon:
                                   const Icon(Icons.person_outline, size: 18),
+                              readOnly: onboarding.isResubmissionMode &&
+                                  !onboarding.isItemRejected('EMERGENCY_CONTACT') &&
+                                  _emergencyNameController.text.trim().length >= 2,
                               validator: (val) {
                                 if (val == null || val.trim().length < 2) {
                                   return 'Please enter emergency contact name';
@@ -1350,6 +1498,12 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                               prefixIcon:
                                   const Icon(Icons.phone_outlined, size: 18),
                               keyboardType: TextInputType.phone,
+                              readOnly: onboarding.isResubmissionMode &&
+                                  !onboarding.isItemRejected('EMERGENCY_CONTACT') &&
+                                  _emergencyPhoneController.text
+                                          .replaceAll(RegExp(r'\D'), '')
+                                          .length ==
+                                      10,
                               validator: (val) {
                                 final d = (val ?? '').replaceAll(RegExp(r'\D'), '');
                                 if (d.length != 10) {

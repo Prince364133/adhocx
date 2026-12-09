@@ -548,9 +548,21 @@ class _OnboardingFaceVerificationScreenState
     final onboarding = context.read<OnboardingProvider>();
     if (_uploadedUrlForCapturedFile != null &&
         onboarding.profilePhotoUrl == _uploadedUrlForCapturedFile) {
+      onboarding.markRejectedItemResolved('PROFILE_PHOTO');
       await _disposeCameraController();
       if (!mounted) return;
-      context.push(AppRoutes.onboardingVehicleScreen);
+      if (onboarding.isResubmissionMode) {
+        final nextStep = onboarding.nextUnresolvedRejectedStep(
+          afterStep: OnboardingStepTarget.faceVerification,
+        );
+        if (nextStep == OnboardingStepTarget.vehicleDetails) {
+          context.push(AppRoutes.onboardingVehicleScreen);
+        } else {
+          context.push(AppRoutes.onboardingReviewScreen);
+        }
+      } else {
+        context.push(AppRoutes.onboardingVehicleScreen);
+      }
       return;
     }
 
@@ -571,6 +583,7 @@ class _OnboardingFaceVerificationScreenState
         throw Exception('Upload succeeded but no URL returned from server');
       }
       onboarding.setDocumentUrl('PROFILE_PHOTO', uploadedUrl);
+      onboarding.markRejectedItemResolved('PROFILE_PHOTO');
       _uploadedUrlForCapturedFile = uploadedUrl;
       _existingSelfieUrl = uploadedUrl;
 
@@ -587,7 +600,18 @@ class _OnboardingFaceVerificationScreenState
       await _disposeCameraController();
       if (!mounted) return;
       AppToast.showSuccess('Face photo captured successfully', context: context);
-      context.push(AppRoutes.onboardingVehicleScreen);
+      if (onboarding.isResubmissionMode) {
+        final nextStep = onboarding.nextUnresolvedRejectedStep(
+          afterStep: OnboardingStepTarget.faceVerification,
+        );
+        if (nextStep == OnboardingStepTarget.vehicleDetails) {
+          context.push(AppRoutes.onboardingVehicleScreen);
+        } else {
+          context.push(AppRoutes.onboardingReviewScreen);
+        }
+      } else {
+        context.push(AppRoutes.onboardingVehicleScreen);
+      }
     } catch (e) {
       if (mounted) {
         AppToast.showError(e, context: context);
@@ -652,6 +676,27 @@ class _OnboardingFaceVerificationScreenState
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
+
+              if (context.watch<OnboardingProvider>().isResubmissionMode &&
+                  context.watch<OnboardingProvider>().isItemRejected('PROFILE_PHOTO')) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+                  ),
+                  child: Text(
+                    context.watch<OnboardingProvider>().rejectionNoteFor('PROFILE_PHOTO') ??
+                        'Reviewer requested a clearer live selfie. Please retake and confirm.',
+                    style: AppTypography.caption(
+                      color: isDark ? AppColors.errorContainer : AppColors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
 
               if (_inlineErrorMessage != null) ...[
                 Container(
@@ -777,8 +822,29 @@ class _OnboardingFaceVerificationScreenState
               ] else if (_existingSelfieUrl != null &&
                   _existingSelfieUrl!.isNotEmpty) ...[
                 AppPrimaryButton(
-                  text: 'CONTINUE TO VEHICLE DETAILS',
+                  text: 'CONTINUE',
                   onPressed: () {
+                    final onboarding = context.read<OnboardingProvider>();
+                    if (onboarding.isResubmissionMode &&
+                        onboarding.isItemRejected('PROFILE_PHOTO') &&
+                        !onboarding.isItemResolved('PROFILE_PHOTO')) {
+                      AppToast.showWarning(
+                        'Please tap "Retake Face Photo" to upload a new selfie.',
+                        context: context,
+                      );
+                      return;
+                    }
+                    if (onboarding.isResubmissionMode) {
+                      final nextStep = onboarding.nextUnresolvedRejectedStep(
+                        afterStep: OnboardingStepTarget.faceVerification,
+                      );
+                      if (nextStep == OnboardingStepTarget.vehicleDetails) {
+                        context.push(AppRoutes.onboardingVehicleScreen);
+                      } else {
+                        context.push(AppRoutes.onboardingReviewScreen);
+                      }
+                      return;
+                    }
                     context.push(AppRoutes.onboardingVehicleScreen);
                   },
                 ),
@@ -907,6 +973,27 @@ class _OnboardingFaceVerificationScreenState
                 size: 56,
               ),
               const SizedBox(height: AppSpacing.md),
+
+              if (context.watch<OnboardingProvider>().isResubmissionMode &&
+                  context.watch<OnboardingProvider>().isItemRejected('PROFILE_PHOTO')) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+                  ),
+                  child: Text(
+                    context.watch<OnboardingProvider>().rejectionNoteFor('PROFILE_PHOTO') ??
+                        'Reviewer requested a clearer live selfie. Please retake and confirm.',
+                    style: AppTypography.caption(
+                      color: isDark ? AppColors.errorContainer : AppColors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
               Text(
                 _permissionDenied
                     ? 'Camera permission is required for live face verification.'
