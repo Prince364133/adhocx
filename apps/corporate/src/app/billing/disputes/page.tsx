@@ -13,9 +13,9 @@ import {
   X,
   Layers,
 } from 'lucide-react';
-import { LazyScrollSentinel } from '../../../components/common/LazyScrollSentinel';
-import { MetricCard } from '../../../components/common/MetricCard';
-import { TableSkeletonRows } from '../../../components/common/TableSkeletonRows';
+import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
+import { MetricCard } from '../../../components/common/Cards/MetricCard';
+import { TableSkeletonRows } from '../../../components/common/Tables/TableSkeletonRows';
 import { billingApi } from '../../../lib/api/corporate';
 import { Invoice, InvoiceDispute } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';

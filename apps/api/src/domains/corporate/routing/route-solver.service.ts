@@ -292,6 +292,23 @@ export class RouteSolverService {
 
         // Insert stops
         for (const stop of routePlan.stops) {
+          // Claim requests before inserting stops so concurrent planners cannot create duplicates.
+          if (stop.transportRequestId) {
+            try {
+              await tx.corporateTransportRequest.update({
+                where: { id: stop.transportRequestId, status: 'APPROVED' },
+                data: { status: 'PLANNED' },
+              });
+            } catch (error: any) {
+              if (error?.code === 'P2025') {
+                throw new ConflictException(
+                  'A trip request was assigned by another route-planning operation. Refresh and retry.',
+                );
+              }
+              throw error;
+            }
+          }
+
           await tx.corporateRouteStop.create({
             data: {
               routeId: createdRoute.id,
@@ -307,24 +324,6 @@ export class RouteSolverService {
               status: 'PENDING',
             },
           });
-
-          // Mark transport request as PLANNED. The status guard makes a concurrent optimize run that
-          // already claimed this request fail (P2025) and roll back instead of double-assigning it.
-          if (stop.transportRequestId) {
-            try {
-              await tx.corporateTransportRequest.update({
-                where: { id: stop.transportRequestId, status: 'APPROVED' },
-                data: { status: 'PLANNED' },
-              });
-            } catch (error: any) {
-              if (error?.code === 'P2025') {
-                throw new ConflictException(
-                  `Transport request ${stop.transportRequestId} was already planned by another optimization run; retry to plan the remaining requests`,
-                );
-              }
-              throw error;
-            }
-          }
         }
 
         persistedRoutes.push({

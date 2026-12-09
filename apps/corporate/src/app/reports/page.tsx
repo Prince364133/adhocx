@@ -6,7 +6,7 @@ import { ContentLoadingSkeleton, LazyMount, SkeletonBone } from '@adhocx/ui/page
 import { analyticsApi } from '../../lib/api/corporate';
 import type { Dashboard } from '../../lib/api/types';
 import type { TripsAnalyticsReport } from '../../lib/api/corporate';
-import MetricCard from '../../components/common/MetricCard';
+import MetricCard from '../../components/common/Cards/MetricCard';
 import { LazyBarComparisonChart } from '../../components/charts/LazyCharts';
 import { useSession } from '../../lib/auth/SessionContext';
 import { addDays, todayIst } from '../../lib/format';

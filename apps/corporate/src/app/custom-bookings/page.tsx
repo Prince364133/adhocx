@@ -1,8 +1,9 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   Calendar,
   Car,
@@ -21,9 +22,9 @@ import {
   X,
 } from 'lucide-react';
 import { PageLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { MetricCard } from '../../components/common/MetricCard';
-import { StatusBadge } from '../../components/common/StatusBadge';
-import { Button } from '../../components/common/Button';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
+import { StatusBadge } from '../../components/common/Badge/StatusBadge';
+import { Button } from '../../components/common/Buttons/Button';
 import { useSession } from '../../lib/auth/SessionContext';
 import {
   customBookingsApi,
@@ -172,7 +173,6 @@ function CustomBookingsInner() {
   const [listData, setListData] = useState<CustomBookingsPage | null>(null);
   const [listLoading, setListLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<any>(null);
@@ -196,7 +196,6 @@ function CustomBookingsInner() {
     try {
       const res = await customBookingsApi.list({
         status: statusFilter,
-        search: search.trim() || undefined,
         page,
         limit: 20,
       });
@@ -207,7 +206,7 @@ function CustomBookingsInner() {
     } finally {
       setListLoading(false);
     }
-  }, [tenantId, statusFilter, search, page]);
+  }, [tenantId, statusFilter, page]);
 
   const [totalPagesLocal, setTotalPagesLocal] = useState(1);
 
@@ -269,10 +268,11 @@ function CustomBookingsInner() {
   if (!tenantId) return <PageLoadingSkeleton variant="table" />;
 
   const statusCards = [
-    { key: 'ALL', label: 'Total Bookings', value: summary?.totalBookings ?? '—', sub: `${summary?.totalCabs ?? 0} cabs requested`, icon: <RouteIcon size={18} />, color: 'var(--brand-primary)', status: 'ALL' },
-    { key: 'SEARCHING', label: 'Searching', value: summary?.searching ?? '—', sub: 'Finding drivers', icon: <Search size={18} />, color: '#D97706', status: 'POSTED' },
-    { key: 'IN_PROGRESS', label: 'In Progress', value: summary ? summary.inProgress + summary.assignedCabs : '—', sub: `${summary?.assignedCabs ?? 0} cabs assigned`, icon: <Car size={18} />, color: '#0284C7', status: 'PARTIALLY_FULFILLED' },
-    { key: 'COMPLETED', label: 'Completed', value: summary?.completed ?? '—', sub: `${formatINR(summary?.estimatedSpend ?? 0)} est. spend`, icon: <CheckCircle2 size={18} />, color: 'var(--color-success)', status: 'COMPLETED' },
+    { key: 'ALL', label: 'All', value: summary?.totalBookings ?? '—', sub: 'All bookings', icon: <RouteIcon size={18} />, color: 'var(--brand-primary)' },
+    { key: 'ASSIGNED', label: 'Assigned', value: summary?.assignedBookings ?? '—', sub: 'Bookings with assigned cabs', icon: <Car size={18} />, color: '#0284C7' },
+    { key: 'UNASSIGNED', label: 'Unassigned', value: summary?.unassignedBookings ?? '—', sub: 'Bookings without assigned cabs', icon: <Search size={18} />, color: '#D97706' },
+    { key: 'COMPLETED', label: 'Completed', value: summary?.completed ?? '—', sub: 'Completed bookings', icon: <CheckCircle2 size={18} />, color: 'var(--color-success)' },
+    { key: 'CANCELLED', label: 'Cancelled', value: summary?.cancelled ?? '—', sub: 'Cancelled bookings', icon: <X size={18} />, color: 'var(--color-danger)' },
   ];
 
   return (
@@ -303,24 +303,21 @@ function CustomBookingsInner() {
 
       {/* Summary cards — clickable filters */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-        {statusCards.map((card) => {
-          const active = statusFilter === card.status;
-          return (
-            <MetricCard
-              key={card.key}
-              label={card.label}
-              value={card.value}
-              icon={card.icon}
-              highlightColor={card.color}
-              subtext={card.sub}
-              active={active}
-              onClick={() => {
-                setPage(1);
-                setStatusFilter((current) => (current === card.status ? 'ALL' : card.status));
-              }}
-            />
-          );
-        })}
+        {statusCards.map((card) => (
+          <MetricCard
+            key={card.key}
+            label={card.label}
+            value={card.value}
+            icon={card.icon}
+            highlightColor={card.color}
+            subtext={card.sub}
+            active={statusFilter === card.key}
+            onClick={() => {
+              setPage(1);
+              setStatusFilter(card.key);
+            }}
+          />
+        ))}
       </div>
 
       {/* List view */}
@@ -329,8 +326,6 @@ function CustomBookingsInner() {
         listLoading={listLoading}
         statusFilter={statusFilter}
         setStatusFilter={(s: string) => { setStatusFilter(s); setPage(1); }}
-        search={search}
-        setSearch={(s: string) => { setSearch(s); setPage(1); }}
         page={page}
         setPage={setPage}
         totalPages={totalPagesLocal}
@@ -351,8 +346,8 @@ function CustomBookingsInner() {
             <BookingDrawerContent
               tenantId={tenantId}
               onClose={() => setDrawerOpen(false)}
-              onBookingCreated={() => {
-                setDrawerOpen(false);
+              onBookingCreated={(closeDrawer = true) => {
+                if (closeDrawer) setDrawerOpen(false);
                 void loadSummary();
                 void loadList();
               }}
@@ -368,8 +363,7 @@ function CustomBookingsInner() {
 // Booking Drawer Content
 // ---------------------------------------------------------------------------
 
-function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantId: string; onClose: () => void; onBookingCreated: () => void }) {
-  const router = useRouter();
+function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantId: string; onClose: () => void; onBookingCreated: (closeDrawer?: boolean) => void }) {
   const [categories, setCategories] = useState<Array<{ vehicleType: string; categoryLabel?: string; maxSeats?: number; seatingCapacity?: string }>>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [employeeSearch, setEmployeeSearch] = useState('');
@@ -402,6 +396,49 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
   const [deploying, setDeploying] = useState(false);
   const [deployResult, setDeployResult] = useState<CustomBookingBatchResult | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [locationSearch, setLocationSearch] = useState<{ mode: 'pickup' | 'drop'; query: string } | null>(null);
+  const locationSearchFrameRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const handleLocationPickerMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== locationSearchFrameRef.current?.contentWindow) return;
+
+      const message = event.data;
+      if (message?.type === 'location-picker-close') {
+        setLocationSearch(null);
+        return;
+      }
+
+      const location = message?.location;
+      if (
+        message?.type !== 'location-picker-select' ||
+        (message.mode !== 'pickup' && message.mode !== 'drop') ||
+        typeof location?.address !== 'string' ||
+        !Number.isFinite(location.latitude) ||
+        !Number.isFinite(location.longitude)
+      ) {
+        return;
+      }
+
+      const endpoint = {
+        address: location.address,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        locating: false,
+        located: true,
+      };
+      if (message.mode === 'pickup') {
+        setPickup(endpoint);
+      } else {
+        setDrop(endpoint);
+      }
+      setQuote(null);
+      setLocationSearch(null);
+    };
+
+    window.addEventListener('message', handleLocationPickerMessage);
+    return () => window.removeEventListener('message', handleLocationPickerMessage);
+  }, []);
 
   const filteredEmployees = useMemo(() => {
     const query = employeeSearch.trim().toLowerCase();
@@ -662,16 +699,27 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
     !quoteStale &&
     !quoting;
 
-  const addToCart = () => {
+  const createCartEntry = (): CartEntry | null => {
     setFormError(null);
-    if (!quote || quoteStale) return setFormError('Wait for the current route price to finish updating.');
-    if (!vehicleType) return setFormError('Select a vehicle type.');
-    if (pickup.latitude == null || pickup.longitude == null || drop.latitude == null || drop.longitude == null) {
-      return setFormError('Resolve both pickup and drop addresses first.');
+    if (!quote || quoteStale) {
+      setFormError('Wait for the current route price to finish updating.');
+      return null;
     }
-    if (!reportingIso) return setFormError('Pick a valid date and time.');
+    if (!vehicleType) {
+      setFormError('Select a vehicle type.');
+      return null;
+    }
+    if (pickup.latitude == null || pickup.longitude == null || drop.latitude == null || drop.longitude == null) {
+      setFormError('Resolve both pickup and drop addresses first.');
+      return null;
+    }
+    if (!reportingIso) {
+      setFormError('Pick a valid date and time.');
+      return null;
+    }
     if (pickup.latitude === drop.latitude && pickup.longitude === drop.longitude) {
-      return setFormError('Pickup and drop cannot be the same location.');
+      setFormError('Pickup and drop cannot be the same location.');
+      return null;
     }
 
     const assignedRiderIds = [
@@ -679,10 +727,12 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
       ...additionalDropoffs.flatMap((stop) => stop.riderEmployeeIds),
     ];
     if (riderEmployeeIds.some((id) => assignedRiderIds.filter((assignedId) => assignedId === id).length !== 1)) {
-      return setFormError('Assign each selected employee to exactly one drop-off location.');
+      setFormError('Assign each selected employee to exactly one drop-off location.');
+      return null;
     }
     if (additionalDropoffs.some((stop) => !stop.address.trim() || stop.latitude == null || stop.longitude == null)) {
-      return setFormError('Resolve the address for every additional drop-off location.');
+      setFormError('Resolve the address for every additional drop-off location.');
+      return null;
     }
 
     const dropoffLocations = [
@@ -732,6 +782,13 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
       distanceKm: quote && !quoteStale ? quote.displayedKm : undefined,
       etaMinutes: quote && !quoteStale ? Math.round((quote.routeDistanceM / 1000 / 30) * 60) : undefined,
     };
+    return entry;
+  };
+
+  const addToCart = () => {
+    if (deploying) return;
+    const entry = createCartEntry();
+    if (!entry) return;
     setCart((c: CartEntry[]) => [...c, entry]);
     setPickup({ ...emptyEndpoint });
     setDrop({ ...emptyEndpoint });
@@ -788,9 +845,59 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
       } else {
         const failedIndexes = new Set(failed.map((f) => f.index));
         setCart((current) => current.filter((_, i) => failedIndexes.has(i)));
+        if (res.succeeded > 0) onBookingCreated(false);
       }
     } catch (err: any) {
       setFormError(err?.message || 'Deployment failed. Please try again.');
+    } finally {
+      setDeploying(false);
+    }
+  };
+
+  const createBooking = async () => {
+    if (deploying) return;
+    const entry = createCartEntry();
+    if (!entry) return;
+
+    const pendingEntries = [...cart, entry];
+    setDeploying(true);
+    setDeployResult(null);
+    setFormError(null);
+    try {
+      const res = await customBookingsApi.create({
+        bookings: pendingEntries.map(toApiItem),
+        batchName: batchName.trim() || undefined,
+      });
+      setDeployResult(res);
+      if (res.succeeded === res.total) {
+        setCart([]);
+        setBatchName('');
+        onBookingCreated();
+        return;
+      }
+
+      const failedIndexes = new Set(res.results.filter((result) => !result.success).map((result) => result.index));
+      setCart(pendingEntries.filter((_, index) => failedIndexes.has(index)));
+      if (res.succeeded > 0) onBookingCreated(false);
+      setVehicleType('');
+      setQuantity(1);
+      setRiderEmployeeIds([]);
+      setDropRiderEmployeeIds([]);
+      setAdditionalDropoffs([]);
+      setRideDate(todayIso());
+      setRideTime('08:00');
+      setPickup({ ...emptyEndpoint });
+      setDrop({ ...emptyEndpoint });
+      setPassengers(4);
+      setHasEscort(false);
+      setPickupInstructions('');
+      setDropInstructions('');
+      setAdditionalInfo('');
+      setNotes('');
+      setQuote(null);
+      setQuoteError(null);
+    } catch (err: any) {
+      setFormError(err?.message || 'Could not create the booking. Please try again.');
     } finally {
       setDeploying(false);
     }
@@ -842,8 +949,7 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
 
   const EndpointEditor = ({ which, title, icon, value, setValue }: any) => {
     const openLocationSearch = () => {
-      const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
-      router.push(`/location-search?mode=${which}&return=${returnUrl}&q=${encodeURIComponent(value.address)}`);
+      setLocationSearch({ mode: which, query: value.address });
     };
 
     return (
@@ -1117,7 +1223,7 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
         {/* Quote */}
         <div style={{ ...section, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>3. Price & deploy</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>3. Price & booking</div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
               Live vendor-rate pricing includes every road leg, the selected vehicle and escort option. Completed trips are billed postpaid.
             </div>
@@ -1134,12 +1240,15 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
             {quoting && <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>Refreshing the road-distance price…</div>}
             {quote && quoteStale && <div style={{ fontSize: 12, color: '#D97706', marginTop: 4 }}>Route or schedule changed — updating quote automatically.</div>}
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <Button variant="secondary" size="sm" onClick={fetchQuote} disabled={quoting || !vehicleType}>
               {quoting ? 'Pricing…' : quote ? 'Refresh price' : 'Get price'}
             </Button>
-            <Button variant="primary" size="sm" onClick={addToCart} disabled={!canAddToCart}>
-              <Plus size={14} style={{ marginRight: 6, verticalAlign: -2 }} /> Add to booking
+            <Button variant="secondary" size="sm" onClick={addToCart} disabled={!canAddToCart || deploying}>
+              <Plus size={14} style={{ marginRight: 6, verticalAlign: -2 }} /> Add to manifest
+            </Button>
+            <Button variant="primary" size="sm" onClick={createBooking} disabled={!canAddToCart || deploying}>
+              {deploying ? 'Creating…' : 'Add booking'}
             </Button>
           </div>
         </div>
@@ -1190,6 +1299,15 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
           </Button>
         )}
       </div>
+      {locationSearch && typeof document !== 'undefined' && createPortal(
+        <iframe
+          ref={locationSearchFrameRef}
+          className={styles.locationPickerFrame}
+          title={locationSearch.mode === 'pickup' ? 'Select pickup location' : 'Select drop location'}
+          src={`/location-search?embedded=true&mode=${locationSearch.mode}&q=${encodeURIComponent(locationSearch.query)}`}
+        />,
+        document.body,
+      )}
     </>
   );
 }
@@ -1200,7 +1318,7 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
 
 function BookingsList(props: any) {
   const {
-    listData, listLoading, statusFilter, setStatusFilter, search, setSearch,
+    listData, listLoading, statusFilter, setStatusFilter,
     page, setPage, totalPages, expandedId, detail, detailLoading, toggleDetail,
     bookingAction, actionBusy, cancellable, retryable,
   } = props;
@@ -1208,13 +1326,10 @@ function BookingsList(props: any) {
   const items: CustomBookingListItem[] = listData?.items ?? [];
   const statusOptions = [
     { value: 'ALL', label: 'All' },
-    { value: 'POSTED', label: 'Searching' },
-    { value: 'DISPATCHING', label: 'Dispatching' },
-    { value: 'PARTIALLY_FULFILLED', label: 'Partial' },
-    { value: 'IN_PROGRESS', label: 'In Progress' },
+    { value: 'ASSIGNED', label: 'Assigned' },
+    { value: 'UNASSIGNED', label: 'Unassigned' },
     { value: 'COMPLETED', label: 'Completed' },
     { value: 'CANCELLED', label: 'Cancelled' },
-    { value: 'NO_DRIVER_AVAILABLE', label: 'No Driver' },
   ];
 
   return (
@@ -1236,15 +1351,6 @@ function BookingsList(props: any) {
               {o.label}
             </button>
           ))}
-        </div>
-        <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 320 }}>
-          <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input
-            style={{ ...inputStyle, paddingLeft: 32 }}
-            placeholder="Search address, rider, notes…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
         </div>
       </div>
 

@@ -12,8 +12,8 @@ import {
   List,
   Map,
 } from 'lucide-react';
-import { LazyScrollSentinel } from '../../../components/common/LazyScrollSentinel';
-import { MetricCard } from '../../../components/common/MetricCard';
+import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
+import { MetricCard } from '../../../components/common/Cards/MetricCard';
 import { FilterBar } from '../../../components/common/FilterBar';
 import { analyticsApi } from '../../../lib/api/corporate';
 import type { ExceptionsResponse } from '../../../lib/api/types';

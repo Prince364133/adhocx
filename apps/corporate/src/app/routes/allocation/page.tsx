@@ -3,10 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { Car, RefreshCw, Route, Search, UserCheck } from 'lucide-react';
-import { LazyScrollSentinel } from '../../../components/common/LazyScrollSentinel';
+import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
 import { routesApi } from '../../../lib/api/corporate';
 import type { CorporateRoute } from '../../../lib/api/types';
-import MetricCard from '../../../components/common/MetricCard';
+import MetricCard from '../../../components/common/Cards/MetricCard';
 import { useSession } from '../../../lib/auth/SessionContext';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 

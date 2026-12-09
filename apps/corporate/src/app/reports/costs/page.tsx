@@ -5,8 +5,8 @@ import { Download, FileText, Layers } from 'lucide-react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { billingApi, tenantApi } from '../../../lib/api/corporate';
 import type { CostCenter, Invoice } from '../../../lib/api/types';
-import MetricCard from '../../../components/common/MetricCard';
-import LazyScrollSentinel from '../../../components/common/LazyScrollSentinel';
+import MetricCard from '../../../components/common/Cards/MetricCard';
+import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
 

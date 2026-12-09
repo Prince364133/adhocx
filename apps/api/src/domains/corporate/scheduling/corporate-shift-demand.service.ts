@@ -9,6 +9,14 @@ export interface ShiftDemandSyncResult {
   templateId: string;
   alreadyCurrent: boolean;
   requestsInserted: number;
+  createdRequestIds: string[];
+  planGroups: Array<{
+    tenantId: string;
+    officeId: string;
+    shiftDate: string;
+    shiftTime: string;
+    direction: 'LOGIN' | 'LOGOUT';
+  }>;
   eligibleEmployees: number;
   assignedEmployees: number;
   horizonThrough: string;
@@ -119,6 +127,8 @@ export class CorporateShiftDemandService {
         templateId: template.id,
         alreadyCurrent: true,
         requestsInserted: 0,
+        createdRequestIds: [],
+        planGroups: [],
         eligibleEmployees: 0,
         assignedEmployees: template.employeeIds?.length ?? 0,
         horizonThrough,
@@ -209,6 +219,11 @@ export class CorporateShiftDemandService {
       : [];
     const holidayKeys = new Set(holidays.map((holiday) => `${holiday.officeId ?? '*'}:${toDateOnly(holiday.holidayDate)}`));
     const requests: any[] = [];
+    const planGroups = new Map<string, ShiftDemandSyncResult['planGroups'][number]>();
+    const addPlanGroup = (officeId: string, shiftDate: string, shiftTime: string, direction: 'LOGIN' | 'LOGOUT') => {
+      const key = `${officeId}|${shiftDate}|${shiftTime}|${direction}`;
+      planGroups.set(key, { tenantId: template.tenantId, officeId, shiftDate, shiftTime, direction });
+    };
 
     if (template.isActive) {
       for (const shiftDay of shiftDays) {
@@ -223,6 +238,7 @@ export class CorporateShiftDemandService {
             .update(`${template.tenantId}_${employee.id}_${logoutDay}_${template.logoutTime}_LOGOUT`)
             .digest('hex');
           if (!isHoliday(shiftDay)) {
+            addPlanGroup(office.id, shiftDay, template.loginTime, 'LOGIN');
             requests.push({
               tenantId: template.tenantId,
               employeeId: employee.id,
@@ -239,6 +255,7 @@ export class CorporateShiftDemandService {
             });
           }
           if (!isHoliday(logoutDay)) {
+            addPlanGroup(office.id, logoutDay, template.logoutTime, 'LOGOUT');
             requests.push({
               tenantId: template.tenantId,
               employeeId: employee.id,
@@ -259,12 +276,15 @@ export class CorporateShiftDemandService {
     }
 
     let requestsInserted = 0;
+    const createdRequestIds: string[] = [];
     for (let offset = 0; offset < requests.length; offset += 1000) {
-      const inserted = await tx.corporateTransportRequest.createMany({
+      const inserted = await tx.corporateTransportRequest.createManyAndReturn({
         data: requests.slice(offset, offset + 1000),
         skipDuplicates: true,
+        select: { id: true },
       });
-      requestsInserted += inserted.count;
+      requestsInserted += inserted.length;
+      createdRequestIds.push(...inserted.map((request: { id: string }) => request.id));
     }
 
     const marker = await tx.corporateShiftTemplate.updateMany({
@@ -306,6 +326,8 @@ export class CorporateShiftDemandService {
       templateId: template.id,
       alreadyCurrent: false,
       requestsInserted,
+      createdRequestIds,
+      planGroups: [...planGroups.values()],
       eligibleEmployees: demandEmployees.length,
       assignedEmployees: assignedEmployeeIds.length,
       horizonThrough,

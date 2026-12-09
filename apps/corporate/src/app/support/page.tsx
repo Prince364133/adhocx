@@ -26,7 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
+import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
 import { employeeApi, supportApi } from '../../lib/api/corporate';
 import type { CorporateTicketMessage, Employee, SupportTicket } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';

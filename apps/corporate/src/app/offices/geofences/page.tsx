@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ContentLoadingSkeleton, PageLoadingSkeleton, SkeletonBone } from '@adhocx/ui/page-loading';
-import { LazyScrollSentinel } from '../../../components/common/LazyScrollSentinel';
+import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
 import { tenantApi } from '../../../lib/api/corporate';
 import type { Office, OfficeGeofenceDetails } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';

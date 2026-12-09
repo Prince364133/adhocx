@@ -13,8 +13,8 @@ import { safetyApi } from '../../lib/api/corporate';
 import { OPEN_SOS_STATUSES, type SosAlert, type SafetyIncident } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
-import MetricCard from '../../components/common/MetricCard';
-import LazyScrollSentinel from '../../components/common/LazyScrollSentinel';
+import MetricCard from '../../components/common/Cards/MetricCard';
+import LazyScrollSentinel from '../../components/common/Loading/LazyScrollSentinel';
 import { useLazySlice } from '../../lib/hooks/useInfiniteScroll';
 
 export default function SafetyOverviewPage() {

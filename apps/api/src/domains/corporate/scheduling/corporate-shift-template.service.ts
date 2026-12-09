@@ -31,6 +31,32 @@ export interface UpdateShiftTemplateInput {
   isActive?: boolean;
 }
 
+export interface ShiftCreationProgressUpdate {
+  step: 'shift' | 'routes';
+  status: 'in_progress' | 'completed' | 'failed';
+  message?: string;
+}
+
+interface ShiftRoutePlanningOutcome {
+  routesCreated: number;
+  message?: string;
+  error?: string;
+}
+
+function routePlanningFailureReason(messages: string[]): string {
+  const details = messages.join(' ');
+  if (
+    /unique constraint|P2002/i.test(details) &&
+    /transport_request_id|corporateRouteStop|route stop/i.test(details)
+  ) {
+    return 'A trip request is already assigned to another route. The shift was saved, but routes were not created. Refresh the shift data and try again.';
+  }
+  if (/assigned by another route-planning operation|already planned/i.test(details)) {
+    return 'Another route-planning operation claimed one or more trip requests. The shift was saved, but routes were not created. Refresh and try again.';
+  }
+  return 'Routes could not be created for the selected shift. Check that assigned employees have valid pickup and office locations, then try again.';
+}
+
 export interface CreateHolidayInput {
   /** Omitted => holiday for every office of the tenant. */
   officeId?: string | null;
@@ -75,6 +101,7 @@ export class CorporateShiftTemplateService {
     input: CreateShiftTemplateInput,
     actorUserId?: string,
     actorRole?: UserRole,
+    onProgress?: (update: ShiftCreationProgressUpdate) => void,
   ) {
     const name = String(input?.name ?? '').trim();
     if (name.length < 1 || name.length > 64) throw new BadRequestException('name must be 1-64 characters');
@@ -99,20 +126,21 @@ export class CorporateShiftTemplateService {
       throw new ForbiddenException('Manager identity is required to create a shift template');
     }
 
-    try {
-      const template = await this.db.corporateShiftTemplate.create({
-        data: {
-          tenantId,
-          managerUserId: actorRole === UserRole.CORPORATE_MANAGER ? actorUserId : null,
-          name,
-          loginTime: input.loginTime,
-          logoutTime: input.logoutTime,
-          weekdays,
-          employeeIds,
-          isOvernight: overnight,
-          isActive: input.isActive ?? true,
-        },
-      });
+    const template = await this.db.corporateShiftTemplate.create({
+      data: {
+        tenantId,
+        managerUserId: actorRole === UserRole.CORPORATE_MANAGER ? actorUserId : null,
+        name,
+        loginTime: input.loginTime,
+        logoutTime: input.logoutTime,
+        weekdays,
+        employeeIds,
+        isOvernight: overnight,
+        isActive: input.isActive ?? true,
+      },
+    });
+    onProgress?.({ step: 'shift', status: 'completed', message: 'Shift template saved.' });
+    if (!onProgress) {
       await this.audit.log({
         action: 'CORPORATE_SHIFT_TEMPLATE_CREATED',
         userId: actorUserId,
@@ -120,12 +148,44 @@ export class CorporateShiftTemplateService {
         entityType: 'CORPORATE_SHIFT_TEMPLATE',
         metadata: { tenantId, name, loginTime: input.loginTime, logoutTime: input.logoutTime, weekdays, overnight },
       });
-      if (template.employeeIds?.length) await this.generateDemandAndPlan(template.id);
-      return template;
-    } catch (err: any) {
-      if (err?.code === 'P2002') throw new ConflictException(`Shift template '${name}' already exists for this tenant`);
-      throw err;
     }
+    if (template.employeeIds?.length && (!onProgress || template.isActive)) {
+      onProgress?.({ step: 'routes', status: 'in_progress', message: 'Generating demand and planning routes.' });
+      try {
+        const routeOutcome = await this.generateDemandAndPlan(template.id, Boolean(onProgress));
+        if (routeOutcome.error || routeOutcome.routesCreated === 0) {
+          onProgress?.({
+            step: 'routes',
+            status: 'failed',
+            message: routeOutcome.error ?? routeOutcome.message
+              ?? 'No routes were created for the selected shift. Check employee locations and try again.',
+          });
+        } else {
+          onProgress?.({ step: 'routes', status: 'completed', message: routeOutcome.message });
+        }
+      } catch (error: any) {
+        this.logger.error(JSON.stringify({
+          event: 'corporate_shift_template.route_generation_failed',
+          templateId: template.id,
+          error: error?.message ?? String(error),
+        }));
+        onProgress?.({
+          step: 'routes',
+          status: 'failed',
+          message: routePlanningFailureReason([error?.message ?? String(error)]),
+        });
+      }
+    }
+    if (onProgress) {
+      await this.audit.log({
+        action: 'CORPORATE_SHIFT_TEMPLATE_CREATED',
+        userId: actorUserId,
+        entityId: template.id,
+        entityType: 'CORPORATE_SHIFT_TEMPLATE',
+        metadata: { tenantId, name, loginTime: input.loginTime, logoutTime: input.logoutTime, weekdays, overnight },
+      });
+    }
+    return template;
   }
 
   async listShiftTemplates(tenantId: string, actorUserId?: string, actorRole?: UserRole) {
@@ -176,7 +236,6 @@ export class CorporateShiftTemplateService {
     if (weekdays.length === 0 || weekdays.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) {
       throw new BadRequestException('weekdays must be ISO weekdays 1 (Mon) .. 7 (Sun)');
     }
-
     const isOvernight = isOvernightShift(loginTime, logoutTime);
     if (input.isOvernight !== undefined && input.isOvernight !== isOvernight) {
       throw new BadRequestException('isOvernight contradicts the configured login/logout times');
@@ -190,45 +249,70 @@ export class CorporateShiftTemplateService {
     const newlyAssignedEmployeeIds = employeeIds.filter((id) => !currentEmployeeIds.has(id));
     await this.assertNoShiftAssignmentConflicts(tenantId, newlyAssignedEmployeeIds, shiftId);
 
-    try {
-      const updated = await this.db.corporateShiftTemplate.updateMany({
-        where: {
-          id: shiftId,
-          tenantId,
-          updatedAt: current.updatedAt,
-          ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
-        },
-        data: {
-          name,
-          loginTime,
-          logoutTime,
-          weekdays,
-          employeeIds,
-          isOvernight,
-          demandGeneratedThrough: null,
-          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-        },
-      });
-      if (updated.count !== 1) {
-        throw new ConflictException('Shift template changed concurrently; reload it and retry');
-      }
-      const template = await this.db.corporateShiftTemplate.findUnique({ where: { id: shiftId } });
-      if (!template) throw new NotFoundException('Shift template not found');
-      await this.audit.log({
-        action: 'CORPORATE_SHIFT_TEMPLATE_UPDATED',
-        userId: actorUserId,
-        entityId: template.id,
-        entityType: 'CORPORATE_SHIFT_TEMPLATE',
-        metadata: { tenantId, name, loginTime, logoutTime, weekdays, employeeIds, isOvernight },
-      });
-      if (template.isActive && template.employeeIds?.length) {
-        await this.generateDemandAndPlan(template.id);
-      }
-      return template;
-    } catch (err: any) {
-      if (err?.code === 'P2002') throw new ConflictException(`Shift template '${name}' already exists for this tenant`);
-      throw err;
+    const updated = await this.db.corporateShiftTemplate.updateMany({
+      where: {
+        id: shiftId,
+        tenantId,
+        updatedAt: current.updatedAt,
+        ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+      },
+      data: {
+        name,
+        loginTime,
+        logoutTime,
+        weekdays,
+        employeeIds,
+        isOvernight,
+        demandGeneratedThrough: null,
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      },
+    });
+    if (updated.count !== 1) {
+      throw new ConflictException('Shift template changed concurrently; reload it and retry');
     }
+    const template = await this.db.corporateShiftTemplate.findUnique({ where: { id: shiftId } });
+    if (!template) throw new NotFoundException('Shift template not found');
+    await this.audit.log({
+      action: 'CORPORATE_SHIFT_TEMPLATE_UPDATED',
+      userId: actorUserId,
+      entityId: template.id,
+      entityType: 'CORPORATE_SHIFT_TEMPLATE',
+      metadata: { tenantId, name, loginTime, logoutTime, weekdays, employeeIds, isOvernight },
+    });
+    if (template.isActive && template.employeeIds?.length) {
+      await this.generateDemandAndPlan(template.id);
+    }
+    return template;
+  }
+
+  async deleteShiftTemplate(
+    tenantId: string,
+    shiftId: string,
+    actorUserId?: string,
+    actorRole?: UserRole,
+  ) {
+    if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
+      throw new ForbiddenException('Manager identity is required to delete a shift template');
+    }
+
+    const deleted = await this.db.corporateShiftTemplate.deleteMany({
+      where: {
+        id: shiftId,
+        tenantId,
+        ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+      },
+    });
+    if (deleted.count !== 1) throw new NotFoundException('Shift template not found');
+
+    await this.audit.log({
+      action: 'CORPORATE_SHIFT_TEMPLATE_DELETED',
+      userId: actorUserId,
+      entityId: shiftId,
+      entityType: 'CORPORATE_SHIFT_TEMPLATE',
+      metadata: { tenantId },
+    });
+
+    return { id: shiftId, deleted: true };
   }
 
   async importShiftEmployees(
@@ -537,21 +621,46 @@ export class CorporateShiftTemplateService {
     }
   }
 
-  private async generateDemandAndPlan(templateId: string): Promise<void> {
+  private async generateDemandAndPlan(
+    templateId: string,
+    reportPlannerFailure = false,
+    onDemandCreated?: (requestIds: string[]) => void,
+  ): Promise<ShiftRoutePlanningOutcome> {
     const horizonDays = this.autoPlanner?.plannerConfig.horizonDays ?? 3;
     const demand = await this.demand.syncTemplateById(templateId, new Date(), horizonDays);
+    onDemandCreated?.(demand.createdRequestIds);
     if (demand.eligibleEmployees === 0) {
       this.logger.warn(JSON.stringify({
         event: 'corporate_shift_template.no_eligible_employees',
         templateId,
         assignedEmployees: demand.assignedEmployees,
       }));
-      return;
+      return {
+        routesCreated: 0,
+        message: 'No routes could be created because the selected employees do not have valid pickup and office locations.',
+      };
     }
 
-    if (!this.autoPlanner?.plannerConfig.enabled) return;
+    if (!this.autoPlanner?.plannerConfig.enabled) {
+      return {
+        routesCreated: 0,
+        message: 'No routes could be created because automatic route planning is disabled.',
+      };
+    }
+
+    if (reportPlannerFailure && demand.planGroups.length === 0) {
+      return {
+        routesCreated: 0,
+        message: 'No route demand was generated for the selected weekdays in the current planning window.',
+      };
+    }
     try {
-      const result = await this.autoPlanner.tick();
+      const plannerErrors: string[] = [];
+      const result = await this.autoPlanner.tick(
+        Date.now(),
+        (message) => plannerErrors.push(message),
+        reportPlannerFailure ? { groups: demand.planGroups } : undefined,
+      );
       this.logger.log(JSON.stringify({
         event: 'corporate_shift_template.auto_plan_triggered',
         templateId,
@@ -560,12 +669,40 @@ export class CorporateShiftTemplateService {
         failedGroups: result.failed,
         skipped: result.skipped,
       }));
+      if (reportPlannerFailure && result.failed > 0) {
+        return {
+          routesCreated: result.routesCreated,
+          error: routePlanningFailureReason(plannerErrors),
+        };
+      }
+      if (reportPlannerFailure && result.skipped) {
+        return {
+          routesCreated: 0,
+          error: 'Route planning is already running. Please wait a moment and try again.',
+        };
+      }
+      if (reportPlannerFailure && result.routesCreated === 0) {
+        return {
+          routesCreated: 0,
+          message: result.noRoutesReason
+            ?? 'No routes were created for the generated trip requests. Check employee locations and office settings, then try again.',
+        };
+      }
+      return {
+        routesCreated: result.routesCreated,
+        message: result.skipped
+          ? 'Route planning was already in progress; this planning pass was skipped.'
+          : `Route planning completed. ${result.routesCreated} route(s) created.`,
+      };
     } catch (error: any) {
       this.logger.error(JSON.stringify({
         event: 'corporate_shift_template.auto_plan_trigger_failed',
         templateId,
         error: error?.message ?? String(error),
       }));
+      return reportPlannerFailure
+        ? { routesCreated: 0, error: routePlanningFailureReason([error?.message ?? String(error)]) }
+        : { routesCreated: 0 };
     }
   }
 
