@@ -606,7 +606,11 @@ class OnboardingProvider extends ChangeNotifier {
       }
     }
 
-    final apiFleetCode = cleanStr(profile['fleetCode']);
+    // Only restore a pending fleet-code draft for drivers who are NOT already
+    // assigned to a fleet. For fleet drivers the API returns their active
+    // fleet's code, which must never pre-fill the "join a fleet" field.
+    final isFleetDriver = profile['isFleetDriver'] == true;
+    final apiFleetCode = isFleetDriver ? null : cleanStr(profile['fleetCode']);
     if (_fleetCode.trim().isEmpty && apiFleetCode != null) {
       _fleetCode = apiFleetCode.toUpperCase();
       _validatedFleetId = cleanStr(profile['fleetId']);
@@ -615,11 +619,10 @@ class OnboardingProvider extends ChangeNotifier {
           _validatedFleetId != null || _validatedFleetName != null;
       changed = true;
     }
-    final apiRefCode = cleanStr(profile['referralCode']);
-    if (_referralCode.trim().isEmpty && apiRefCode != null && !isJoiningFleet) {
-      _referralCode = apiRefCode.toUpperCase();
-      changed = true;
-    }
+    // NOTE: profile['referralCode'] is the driver's OWN shareable referral
+    // code (generated at signup), not a code they were referred by. It must
+    // never pre-fill the referral input — codes apply only when the user
+    // types them during this onboarding session.
 
     final apiVType = cleanStr(profile['vehicleType']);
     if (_vehicleType.trim().isEmpty && apiVType != null) {

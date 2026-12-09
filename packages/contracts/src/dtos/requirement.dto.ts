@@ -114,6 +114,8 @@ export class RequirementResponseDto {
   suggestedBudget?: number;
   totalAmount!: number;
   status!: RequirementStatus;
+  /** Number of dispatch waves fired so far (0 before the first wave). */
+  dispatchWaves?: number;
   notes?: string;
   isScheduled?: boolean;
   scheduledTriggerTime?: string;
@@ -177,6 +179,8 @@ export class RequirementDetailResponseDto extends RequirementResponseDto {
     vehiclePlate?: string;
     /** Omitted for vendors on corporate zonal trips (driver payout is internal). */
     offeredRate?: number;
+    /** Dispatch wave this offer belonged to (1-based). */
+    waveNumber?: number;
     status: string;
     createdAt: string;
     expiresAt: string;
@@ -186,6 +190,16 @@ export class RequirementDetailResponseDto extends RequirementResponseDto {
   searchEndedAt?: string | null;
   searchDurationMinutes?: number;
   driversApproachedCount?: number;
+  /** Per-wave dispatch audit log (radius, candidates, offers sent, outcome). */
+  waveLogs?: Array<{
+    waveNumber: number;
+    radiusKm: number;
+    candidatesFound: number;
+    offersSent: number;
+    outcome: string;
+    dispatchedAt: string;
+    completedAt: string | null;
+  }>;
   assignedDrivers?: Array<{
     assignmentId: string;
     driverId: string;

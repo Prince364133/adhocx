@@ -14,6 +14,18 @@ class DispatchSoundPlayer {
   static AudioPlayer? _offerAudioPlayer;
   static AudioPlayer? _chimeAudioPlayer;
 
+  // Generation guard: stopAlert() invalidates any in-flight
+  // playIncomingOfferAlert() so a late accept/decline can never leave the
+  // alert looping after the driver already responded.
+  static int _alertGeneration = 0;
+  static bool _isAlertActive = false;
+
+  @visibleForTesting
+  static bool get isAlertActiveForTest => _isAlertActive;
+
+  @visibleForTesting
+  static int get alertGenerationForTest => _alertGeneration;
+
   @visibleForTesting
   static void setPlayersForTest({AudioPlayer? offerPlayer, AudioPlayer? chimePlayer}) {
     _offerAudioPlayer = offerPlayer;
@@ -28,10 +40,15 @@ class DispatchSoundPlayer {
 
   /// Play the incoming trip dispatch alert sound and continuous attention vibration
   static Future<void> playIncomingOfferAlert() async {
+    final generation = ++_alertGeneration;
+    _isAlertActive = true;
+    bool isCurrent() => generation == _alertGeneration && _isAlertActive;
+
     // 1. Hardware continuous repeating vibration pattern on Mobile
     if (!kIsWeb) {
       try {
         final hasVibrator = await Vibration.hasVibrator();
+        if (!isCurrent()) return;
         if (hasVibrator == true) {
           // Continuous repeating attention pulse: buzz 800ms, pause 400ms, repeating until stopAlert()
           await Vibration.vibrate(
@@ -50,12 +67,14 @@ class DispatchSoundPlayer {
     }
 
     // 2. Audio Chime Continuous Playback (isolated looping offer player)
-    if (!kIsWeb) {
+    if (!kIsWeb && isCurrent()) {
       try {
         _offerAudioPlayer ??= AudioPlayer();
         await _offerAudioPlayer?.stop();
+        if (!isCurrent()) return;
         await _offerAudioPlayer?.setReleaseMode(ReleaseMode.loop);
         await _offerAudioPlayer?.setVolume(1.0);
+        if (!isCurrent()) return;
         await _offerAudioPlayer?.play(AssetSource('sounds/dispatch_alert.wav'));
       } catch (e) {
         debugPrint('⚠️ [AUDIO PLAYER NOTICE] $e');
@@ -66,7 +85,7 @@ class DispatchSoundPlayer {
     }
 
     // 3. Synthesize crisp carrier-grade attention chime on Web
-    if (kIsWeb) {
+    if (kIsWeb && isCurrent()) {
       try {
         web_audio.playWebAudioChime();
       } catch (_) {}
@@ -118,6 +137,10 @@ class DispatchSoundPlayer {
 
   /// Stop vibration and audio when driver responds (accepts / declines) or dialog closes
   static Future<void> stopAlert() async {
+    // Invalidate any in-flight playIncomingOfferAlert() before tearing down so
+    // a concurrent accept/decline can never be overridden by a late chime.
+    _alertGeneration++;
+    _isAlertActive = false;
     if (!kIsWeb) {
       try {
         await Vibration.cancel();

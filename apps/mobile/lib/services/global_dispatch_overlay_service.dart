@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../presentation/dispatch_overlay/incoming_requirement_bottom_sheet.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
@@ -54,6 +53,35 @@ class GlobalDispatchOverlayService {
 
   String? activeChatTripId;
   final Map<String, DateTime> _recentNotificationKeys = {};
+
+  /// offerId -> timestamp of the last time an offer surface was presented.
+  /// Used to deduplicate overlapping FCM + SSE triggers for the same offer.
+  final Map<String, DateTime> _recentOfferPresentations = {};
+
+  /// offerIds that already reached a terminal UI state (accepted / declined /
+  /// expired / dismissed). Late duplicate FCM/SSE payloads for these ids must
+  /// never resurrect the offer UI or restart the alert.
+  final Set<String> _closedOfferIds = {};
+  static const Duration _offerDedupWindow = Duration(seconds: 15);
+
+  /// Broadcast whenever the active offer is dismissed so full-page offer
+  /// screens can auto-close instantly (ringing already stopped by caller).
+  final StreamController<Map<String, dynamic>> _offerDismissedController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get onOfferDismissed =>
+      _offerDismissedController.stream;
+
+  void _emitOfferDismissed(String? offerId, String reason) {
+    if (_offerDismissedController.isClosed) return;
+    _offerDismissedController.add({'offerId': offerId, 'reason': reason});
+  }
+
+  void _pruneOfferDedupe() {
+    final now = DateTime.now();
+    _recentOfferPresentations.removeWhere(
+        (_, ts) => now.difference(ts) > const Duration(minutes: 10));
+    if (_closedOfferIds.length > 500) _closedOfferIds.clear();
+  }
   final StreamController<Map<String, dynamic>> _tripChatController = StreamController<Map<String, dynamic>>.broadcast();
   final StreamController<Map<String, dynamic>> _tripRealtimeController = StreamController<Map<String, dynamic>>.broadcast();
 
@@ -463,6 +491,8 @@ class GlobalDispatchOverlayService {
             _isShowingOffer = false;
             _isInAppOfferSheet = false;
             _activeOfferId = null;
+            _closedOfferIds.add(offerId);
+            _emitOfferDismissed(offerId, 'overlay-action');
             DispatchSoundPlayer.stopAlert();
             LocalNotificationService.instance.cancelAll();
           }
@@ -495,9 +525,26 @@ class GlobalDispatchOverlayService {
     });
   }
 
-  /// Display an incoming trip offer bottom sheet anywhere in the application.
+  /// Display an incoming trip offer anywhere in the application.
   Future<bool?> showIncomingOffer(Map<String, dynamic> offerData) async {
     final offerId = (offerData['id'] ?? offerData['offerId']) as String? ?? '';
+
+    // Deduplicate overlapping FCM + SSE triggers and suppress offers that
+    // already reached a terminal state (accepted/declined/expired).
+    if (offerId.isNotEmpty) {
+      _pruneOfferDedupe();
+      if (_closedOfferIds.contains(offerId)) {
+        debugPrint('🚫 [OverlayService] Dropping offer $offerId: already closed');
+        return null;
+      }
+      final lastPresented = _recentOfferPresentations[offerId];
+      if (lastPresented != null &&
+          DateTime.now().difference(lastPresented) < _offerDedupWindow) {
+        debugPrint('🚫 [OverlayService] Dropping duplicate trigger for offer $offerId');
+        return null;
+      }
+    }
+
     if (offerId.isNotEmpty && _isShowingOffer && _activeOfferId == offerId) {
       return null;
     }
@@ -530,6 +577,9 @@ class GlobalDispatchOverlayService {
 
     _isShowingOffer = true;
     _activeOfferId = offerId;
+    if (offerId.isNotEmpty) {
+      _recentOfferPresentations[offerId] = DateTime.now();
+    }
 
     // 1. Trigger audible chime and repeating attention vibration
     DispatchSoundPlayer.playIncomingOfferAlert();
@@ -599,32 +649,32 @@ class GlobalDispatchOverlayService {
       return null;
     }
 
+    // Foreground: take the driver straight to the full New Trip Offer page.
+    // The page owns accept/decline/expiry and reports back via
+    // dismissCurrentOffer() / onOfferDismissed.
     try {
-      _isInAppOfferSheet = true;
-      final result = await IncomingRequirementBottomSheet.show<bool>(
-        context: context,
-        offerData: offerData,
-        onDismissed: () {
-          _isShowingOffer = false;
-          _isInAppOfferSheet = false;
-          _activeOfferId = null;
-          DispatchSoundPlayer.stopAlert();
-          LocalNotificationService.instance.cancelAll();
-        },
-      );
-      return result;
+      context.push('/offers/$offerId', extra: offerData);
+      return null;
     } catch (e) {
-      debugPrint('⚠️ [OverlayService] Failed to display bottom sheet: $e');
+      debugPrint('⚠️ [OverlayService] Failed to open offer page: $e');
       _isShowingOffer = false;
-      _isInAppOfferSheet = false;
       _activeOfferId = null;
       DispatchSoundPlayer.stopAlert();
       return null;
     }
   }
 
-  /// Programmatically dismiss the active dispatch offer (e.g. on wave timeout or remote cancellation)
-  void dismissCurrentOffer({String? offerId}) {
+  /// Programmatically dismiss the active dispatch offer (e.g. on wave timeout,
+  /// remote cancellation, or the offer page closing itself after accept /
+  /// decline / expiry). Always broadcasts [onOfferDismissed] first so any
+  /// open offer UI auto-closes even when the service is not tracking a sheet.
+  void dismissCurrentOffer({String? offerId, String reason = 'dismissed'}) {
+    final effectiveId = offerId ?? _activeOfferId;
+    if (effectiveId != null && effectiveId.isNotEmpty) {
+      _closedOfferIds.add(effectiveId);
+    }
+    _emitOfferDismissed(effectiveId, reason);
+
     if (!_isShowingOffer) return;
     if (offerId != null && _activeOfferId != null && _activeOfferId != offerId) {
       return;

@@ -155,6 +155,9 @@ class _UserPaymentHistoryScreenState extends State<UserPaymentHistoryScreen> {
                           final date = t['createdAt'] != null ? t['createdAt'].toString().substring(0, 10) : 'Recent';
                           final amount = t['amount'] ?? 0;
                           final status = (t['status'] ?? 'COMPLETED').toString();
+                          final entryType = (t['entryType'] ?? t['type'] ?? '').toString().toUpperCase();
+                          final isCredit = entryType == 'CREDIT';
+                          final amountNum = amount is num ? amount.toDouble() : double.tryParse(amount.toString()) ?? 0;
 
                           Color badgeColor = AppColors.success;
                           if (status == 'PENDING') badgeColor = AppColors.warning;
@@ -194,7 +197,14 @@ class _UserPaymentHistoryScreenState extends State<UserPaymentHistoryScreen> {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      Text('₹ $amount.00', style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight, fontSize: 13)),
+                                      Text(
+                                        '${isCredit ? '+' : '-'}₹ ${amountNum.toStringAsFixed(0)}',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: isCredit ? AppColors.success : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+                                          fontSize: 13,
+                                        ),
+                                      ),
                                       const SizedBox(height: 4),
                                       Text(status, style: TextStyle(color: badgeColor, fontWeight: FontWeight.bold, fontSize: 11)),
                                     ],

@@ -34,6 +34,7 @@ import { DistancePricingService } from '../pricing/distance-pricing.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { assertNoPendingReview } from '../reviews/pending-review';
+import { sanitizeStopAddress } from '../../common/utils/address.util';
 import type { CorporateBookingItinerary } from '../../domains/corporate/bookings/corporate-custom-bookings.types';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -258,10 +259,10 @@ export class RequirementsService {
           assignedQuantity: 0,
           pickupLat: dto.pickupLocation.latitude,
           pickupLng: dto.pickupLocation.longitude,
-          pickupAddress: dto.pickupLocation.address || 'Pickup Location',
+          pickupAddress: sanitizeStopAddress(dto.pickupLocation.address, 'Pickup Location'),
           dropLat: dto.dropLocation.latitude,
           dropLng: dto.dropLocation.longitude,
-          dropAddress: dto.dropLocation.address || 'Drop Location',
+          dropAddress: sanitizeStopAddress(dto.dropLocation.address, 'Drop Location'),
           reportingTime,
           ratePerVehicle,
           suggestedBudget,
@@ -628,6 +629,9 @@ export class RequirementsService {
             trip: true,
           },
         },
+        dispatchWaveLogs: {
+          orderBy: { waveNumber: 'asc' },
+        },
         pricingSnapshot: true,
       },
     });
@@ -682,6 +686,15 @@ export class RequirementsService {
       remainingQuantity: requirement.quantity - requirement.assignedQuantity,
       offersCount: requirement.offers.length,
       driversApproachedCount: requirement.offers.length,
+      waveLogs: (requirement.dispatchWaveLogs ?? []).map((w: any) => ({
+        waveNumber: w.waveNumber,
+        radiusKm: w.radiusKm,
+        candidatesFound: w.candidatesFound,
+        offersSent: w.offersSent,
+        outcome: w.outcome,
+        dispatchedAt: w.dispatchedAt.toISOString(),
+        completedAt: w.completedAt ? w.completedAt.toISOString() : null,
+      })),
       searchStartedAt: requirement.createdAt.toISOString(),
       searchEndedAt: isStopped ? requirement.updatedAt.toISOString() : null,
       searchDurationMinutes: Math.max(
@@ -706,6 +719,7 @@ export class RequirementsService {
           vehicleModel: o.driver?.vehicleModel || primaryVehicle?.model || 'Commercial Vehicle',
           vehiclePlate: o.driver?.vehiclePlate || primaryVehicle?.registrationNumber || '—',
           offeredRate: hideDriverPayout ? undefined : Number(o.offeredRate),
+          waveNumber: o.waveNumber ?? 1,
           status: o.status,
           createdAt: o.createdAt.toISOString(),
           expiresAt: o.expiresAt.toISOString(),
@@ -970,10 +984,10 @@ export class RequirementsService {
       const saved = await tx.requirement.update({
         where: { id: requirement.id },
         data: {
-          pickupAddress: nextPickup.address,
+          pickupAddress: sanitizeStopAddress(nextPickup.address, 'Pickup Location'),
           pickupLat: nextPickup.latitude,
           pickupLng: nextPickup.longitude,
-          dropAddress: nextDrop.address,
+          dropAddress: sanitizeStopAddress(nextDrop.address, 'Drop Location'),
           dropLat: nextDrop.latitude,
           dropLng: nextDrop.longitude,
           ratePerVehicle: newPerVehicleInr,
@@ -1172,18 +1186,19 @@ export class RequirementsService {
       pickupLocation: {
         latitude: Number(r.pickupLat),
         longitude: Number(r.pickupLng),
-        address: r.pickupAddress,
+        address: sanitizeStopAddress(r.pickupAddress, 'Pickup Location'),
       },
       dropLocation: {
         latitude: Number(r.dropLat),
         longitude: Number(r.dropLng),
-        address: r.dropAddress,
+        address: sanitizeStopAddress(r.dropAddress, 'Drop Location'),
       },
       reportingTime: r.reportingTime.toISOString(),
       ratePerVehicle: r.ratePerVehicle ? Number(r.ratePerVehicle) : undefined,
       suggestedBudget: r.suggestedBudget ? Number(r.suggestedBudget) : undefined,
       totalAmount: Number(r.totalAmount),
       status: r.status as RequirementStatus,
+      dispatchWaves: Number(r.dispatchWaves ?? 0),
       notes: r.notes || undefined,
       isScheduled,
       hasEscort,

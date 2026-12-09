@@ -85,7 +85,7 @@ class _LoginOtpScreenState extends State<LoginOtpScreen> {
         fullName: !isPlaceholderName(onboarding.fullName)
             ? onboarding.fullName.trim()
             : null,
-        referralCode: onboarding.referralCode,
+        referralCode: widget.isRegister ? onboarding.referralCode : null,
       );
 
       if (mounted) {

@@ -606,6 +606,8 @@ class _DriverScoreScreenState extends State<DriverScoreScreen> with SingleTicker
           final title = item['title']?.toString() ?? 'Activity';
           final rawDate = item['date']?.toString() ?? '';
           final isPositive = delta.startsWith('+');
+          final isNegative = delta.startsWith('-');
+          final isNeutral = !isPositive && !isNegative;
 
           String displayDate = rawDate;
           final parsedDate = DateTime.tryParse(rawDate);
@@ -628,13 +630,23 @@ class _DriverScoreScreenState extends State<DriverScoreScreen> with SingleTicker
           return ListTile(
             leading: CircleAvatar(
               radius: 16,
-              backgroundColor: isPositive
-                  ? AppColors.accentGreen.withValues(alpha: 0.15)
-                  : AppColors.error.withValues(alpha: 0.15),
+              backgroundColor: isNeutral
+                  ? (isDark ? AppColors.slate700 : AppColors.slate200)
+                  : isPositive
+                      ? AppColors.accentGreen.withValues(alpha: 0.15)
+                      : AppColors.error.withValues(alpha: 0.15),
               child: Icon(
-                isPositive ? Icons.add_circle_outline : Icons.remove_circle_outline,
+                isNeutral
+                    ? Icons.info_outline
+                    : isPositive
+                        ? Icons.add_circle_outline
+                        : Icons.remove_circle_outline,
                 size: 18,
-                color: isPositive ? AppColors.accentGreen : AppColors.error,
+                color: isNeutral
+                    ? (isDark ? AppColors.textMutedDark : AppColors.textMutedLight)
+                    : isPositive
+                        ? AppColors.accentGreen
+                        : AppColors.error,
               ),
             ),
             title: Text(
@@ -655,7 +667,11 @@ class _DriverScoreScreenState extends State<DriverScoreScreen> with SingleTicker
             trailing: Text(
               delta,
               style: AppTypography.body(
-                color: isPositive ? AppColors.accentGreen : AppColors.error,
+                color: isNeutral
+                    ? (isDark ? AppColors.textMutedDark : AppColors.textMutedLight)
+                    : isPositive
+                        ? AppColors.accentGreen
+                        : AppColors.error,
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
               ),

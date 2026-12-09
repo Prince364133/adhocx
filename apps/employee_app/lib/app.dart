@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:sizer/sizer.dart';
 import 'routes/app_routes.dart';
+import 'services/connectivity_service.dart';
+import 'shared/components/feedback/network_offline_overlay.dart';
 import 'shared/components/feedback/employee_no_page_transitions.dart';
 import 'state/employee_auth_provider.dart';
 import 'theme/app_theme.dart';
@@ -61,6 +63,23 @@ class _EmployeeAppState extends State<EmployeeApp> {
             themeMode: ThemeProvider.darkModeReady
                 ? themeProvider.themeMode
                 : ThemeMode.light,
+            builder: (context, child) {
+              return ListenableBuilder(
+                listenable: ConnectivityService.instance,
+                builder: (context, _) {
+                  final online = ConnectivityService.instance.isOnline;
+                  return Stack(
+                    children: [
+                      child ?? const SizedBox.shrink(),
+                      if (!online)
+                        const Positioned.fill(
+                          child: NetworkOfflineOverlay(),
+                        ),
+                    ],
+                  );
+                },
+              );
+            },
             routerConfig: _router,
           ),
         );

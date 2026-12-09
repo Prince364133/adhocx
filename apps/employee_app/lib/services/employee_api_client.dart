@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'connectivity_service.dart';
+import 'socket_exception_stub.dart'
+    if (dart.library.io) 'socket_exception_io.dart';
 
 class EmployeeApiClient {
   static const String _keyAccessToken = 'adhocx_employee_access_token';
@@ -167,11 +170,11 @@ class EmployeeApiClient {
     final http.Response res;
     try {
       final uri = Uri.parse('$baseUrl/auth/refresh');
-      res = await _httpClient.post(
+      res = await _sendTracked(() => _httpClient.post(
         uri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'refreshToken': currentRefresh}),
-      );
+      ));
     } catch (e) {
       debugPrint('[EmployeeApiClient] Token refresh request failed: $e');
       return const _RefreshResult(_RefreshStatus.unavailable);
@@ -204,6 +207,28 @@ class EmployeeApiClient {
 
     // 5xx and other server-side failures are transient — keep the session.
     return const _RefreshResult(_RefreshStatus.unavailable);
+  }
+
+  /// Reports transport outcomes to [ConnectivityService]: any HTTP response
+  /// proves reachability; socket/client/timeout failures trigger an offline
+  /// re-probe so the gate flips without waiting for the next poll.
+  Future<http.Response> _sendTracked(
+    Future<http.Response> Function() send,
+  ) async {
+    try {
+      final res = await send();
+      ConnectivityService.instance.reportHttpResponse();
+      return res;
+    } on SocketException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    } on http.ClientException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    } on TimeoutException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    }
   }
 
   // ─── Core Request Engine with Auto 401 Replay ───────────────────────
@@ -296,7 +321,7 @@ class EmployeeApiClient {
     Future<http.Response> Function(String? token) sendFn,
   ) async {
     String? token = await getAccessToken();
-    http.Response res = await sendFn(token);
+    http.Response res = await _sendTracked(() => sendFn(token));
 
     // Silent Token Rotation on 401 Unauthorized
     if (res.statusCode == 401 && token != null) {
@@ -304,7 +329,7 @@ class EmployeeApiClient {
           '[EmployeeApiClient] 401 received. Attempting silent token rotation...');
       final refresh = await _refreshAccessToken();
       if (refresh.status == _RefreshStatus.success) {
-        res = await sendFn(refresh.token!);
+        res = await _sendTracked(() => sendFn(refresh.token!));
         if (res.statusCode == 401) {
           // A freshly refreshed token still receives 401 — the session is
           // definitively invalid, so invalidate it and notify listeners.

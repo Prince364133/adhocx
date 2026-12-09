@@ -55,47 +55,95 @@ class NetworkOfflineWidget extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      alignment: Alignment.center,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            decoration: BoxDecoration(
-              color: AppColors.error.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.error),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'No Internet Connection',
-            style: AppTypography.h2(
-              color: AppColors.textPrimaryLight,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Your network appears to be offline. Please connect to Wi-Fi or mobile data to receive trip offers.',
-            style: AppTypography.body(color: AppColors.textSecondaryLight),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          ElevatedButton(
-            onPressed: () => EdgeCaseManager.instance.retryNetworkConnection(),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
+    return const _OfflineScreen();
+  }
+}
+
+/// Full-screen offline gate. Theme-aware and shows a live checking spinner on
+/// the retry button while [EdgeCaseManager.retryNetworkConnection] probes.
+class _OfflineScreen extends StatelessWidget {
+  const _OfflineScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? AppColors.bgDark : AppColors.bgLight;
+    final iconBgColor = isDark
+        ? AppColors.error.withValues(alpha: 0.15)
+        : AppColors.error.withValues(alpha: 0.1);
+    final titleColor = isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+    final bodyColor = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+
+    return ListenableBuilder(
+      listenable: EdgeCaseManager.instance,
+      builder: (context, _) {
+        final checking = EdgeCaseManager.instance.isCheckingNetwork;
+        return Container(
+          width: double.infinity,
+          height: double.infinity,
+          color: bgColor,
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: iconBgColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.wifi_off_rounded,
+                  size: 48,
+                  color: isDark ? AppColors.errorText : AppColors.error,
+                ),
               ),
-            ),
-            child: const Text('RETRY CONNECTION', style: TextStyle(color: Colors.white)),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                'You are offline',
+                style: AppTypography.h2(
+                  color: titleColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'No active internet connection detected. Turn on your Wi-Fi or mobile data to continue using AdhocX.',
+                style: AppTypography.body(color: bodyColor),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              ElevatedButton.icon(
+                onPressed: checking
+                    ? null
+                    : () => EdgeCaseManager.instance.retryNetworkConnection(),
+                icon: checking
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(
+                  checking ? 'CHECKING…' : 'RETRY CONNECTION',
+                  style: const TextStyle(color: Colors.white),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

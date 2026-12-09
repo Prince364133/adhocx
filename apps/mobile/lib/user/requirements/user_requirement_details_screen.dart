@@ -376,20 +376,143 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     );
   }
 
+  Widget _buildDispatchWavesSection({
+    required List<Map<String, dynamic>> waveLogs,
+    required bool isDark,
+  }) {
+    if (waveLogs.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.waves_rounded, size: 18, color: AppColors.primary),
+            const SizedBox(width: 6),
+            Text(
+              'Dispatch Waves (${waveLogs.length})',
+              style: AppTypography.h4(
+                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ...waveLogs.map((w) {
+          final waveNumber = _parseNum(w['waveNumber'], 0).toInt();
+          final radiusKm = _parseNum(w['radiusKm'], 0);
+          final candidates = _parseNum(w['candidatesFound'], 0).toInt();
+          final offersSent = _parseNum(w['offersSent'], 0).toInt();
+          final outcome = w['outcome']?.toString() ?? 'DISPATCHED';
+          final dispatchedAt = DateTime.tryParse(w['dispatchedAt']?.toString() ?? '');
+
+          final (outcomeLabel, outcomeColor) = switch (outcome) {
+            'OFFERS_SENT' => ('Offers Sent', AppColors.primary),
+            'NO_SUPPLY' => ('No Drivers in Range', AppColors.warning),
+            'NO_OFFERS' => ('No Offers Created', AppColors.warning),
+            'EXPIRED' => ('Expired', AppColors.slate400),
+            'ACCEPTED' => ('Driver Accepted', AppColors.success),
+            _ => (outcome, AppColors.slate400),
+          };
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    'W$waveNumber',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Wave $waveNumber • ${radiusKm.toStringAsFixed(0)} km radius',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$candidates candidates found • $offersSent offer${offersSent == 1 ? '' : 's'} sent'
+                        '${dispatchedAt != null ? ' • ${_formatWaveTime(dispatchedAt)}' : ''}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: outcomeColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Text(
+                    outcomeLabel,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: outcomeColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  String _formatWaveTime(DateTime dt) {
+    final local = dt.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
   Widget _buildApproachedDriversSection({
     required List offers,
     required bool isDark,
     required bool isSearching,
     required bool isNoDriver,
   }) {
-    // Extract unique approached driver names
-    final uniqueDrivers = <String>[];
+    // Extract unique approached driver names (with the wave they were offered in)
+    final uniqueDrivers = <({String name, int wave})>[];
     for (final o in offers) {
       if (o is Map) {
         final raw = o['driverName'] ?? (o['driver'] is Map ? o['driver']['fullName'] : null);
         final name = raw?.toString().trim();
-        if (name != null && name.isNotEmpty && !uniqueDrivers.contains(name)) {
-          uniqueDrivers.add(name);
+        final wave = o['waveNumber'] is num ? (o['waveNumber'] as num).toInt() : 1;
+        if (name != null && name.isNotEmpty && !uniqueDrivers.any((d) => d.name == name)) {
+          uniqueDrivers.add((name: name, wave: wave));
         }
       }
     }
@@ -471,7 +594,8 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
             physics: const NeverScrollableScrollPhysics(),
             itemCount: uniqueDrivers.length,
             itemBuilder: (context, index) {
-              final driverName = uniqueDrivers[index];
+              final driver = uniqueDrivers[index];
+              final driverName = driver.name;
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
@@ -490,13 +614,27 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        driverName,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            driverName,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Offered in Wave ${driver.wave}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const Icon(Icons.verified, size: 16, color: AppColors.primary),
@@ -536,6 +674,12 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     final isSearching = !isScheduled && !isFulfilled && !isCancelled && !isExpired && !isNoDriver && (status == 'POSTED' || status == 'DISPATCHING' || status == 'OPEN');
 
     final offers = req?['offers'] is List ? (req!['offers'] as List) : [];
+    final waveLogs = req?['waveLogs'] is List
+        ? (req!['waveLogs'] as List)
+            .whereType<Map>()
+            .map((w) => Map<String, dynamic>.from(w))
+            .toList()
+        : <Map<String, dynamic>>[];
     final driversApproachedCount = _parseNum(req?['driversApproachedCount'] ?? offers.length, offers.length).toInt();
     final searchStartedAt = req?['searchStartedAt']?.toString() ?? req?['createdAt']?.toString();
     final searchEndedAt = req?['searchEndedAt']?.toString() ?? (isSearching ? null : req?['updatedAt']?.toString());
@@ -1454,6 +1598,13 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                           ),
                           const SizedBox(height: AppSpacing.md),
                         ],
+
+                        // Dispatch Waves Section (all waves fired for this requirement)
+                        _buildDispatchWavesSection(
+                          waveLogs: waveLogs,
+                          isDark: isDark,
+                        ),
+                        if (waveLogs.isNotEmpty) const SizedBox(height: AppSpacing.md),
 
                         // Approached Drivers Section (All dispatch waves)
                         _buildApproachedDriversSection(

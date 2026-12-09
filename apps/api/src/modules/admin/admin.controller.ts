@@ -487,6 +487,16 @@ export class AdminController {
     return this.adminService.getFinanceSyncStatus();
   }
 
+  @Get('finance/cancellation-charges')
+  @ApiOperation({ summary: 'Get cancellation charge analytics: amounts charged to vendors, driver shares, and platform profit per trip' })
+  async getCancellationCharges(
+    @Query('range') range?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.adminService.getCancellationCharges(range, startDate, endDate);
+  }
+
   @Get('finance/enterprise-summary')
   @ApiOperation({ summary: 'Get Driver Subscription revenue, Quote-to-Trip conversion funnel & unified Bank Verification Ledger' })
   async getFinanceEnterpriseSummary() {
