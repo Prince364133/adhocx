@@ -619,7 +619,7 @@ export class CorporateRiderService {
 
   /**
    * GET /corporate/me/trips
-   * Commuter trip history and upcoming trips with full vehicle, driver and OTP details.
+   * Commuter trip history (or upcoming trips when historyOnly is not set) with full vehicle, driver and OTP details.
    */
   async getRiderTrips(
     userId: string,
@@ -629,11 +629,29 @@ export class CorporateRiderService {
   ): Promise<RiderTripSummary[]> {
     const emp = await this.resolveEmployee(userId, true);
 
+    const where: any = { employeeId: emp.id };
+    if (options.historyOnly) {
+      where.OR = [
+        {
+          route: {
+            status: {
+              in: [CorporateRouteStatus.COMPLETED, CorporateRouteStatus.CANCELLED],
+            },
+          },
+        },
+        {
+          status: {
+            in: [CorporateStopStatus.NO_SHOW, CorporateStopStatus.CANCELLED],
+          },
+        },
+      ];
+    }
+    if (options.stopStatuses && options.stopStatuses.length > 0) {
+      where.status = { in: options.stopStatuses as any };
+    }
+
     const stops: any[] = await (this.db.corporateRouteStop as any).findMany({
-      where: {
-        employeeId: emp.id,
-        ...(options.stopStatuses && options.stopStatuses.length > 0 ? { status: { in: options.stopStatuses as any } } : {}),
-      },
+      where,
       include: {
         route: {
           include: {

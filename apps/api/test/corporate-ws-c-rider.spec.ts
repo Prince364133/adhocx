@@ -359,6 +359,33 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       expect(trips[1].femaleSafeDropConfirmed).toBe(true); // departure time recorded
       expect(trips[1].hasFeedback).toBe(false);
     });
+
+    it('limits history queries to completed/cancelled routes and no-show/cancelled stops', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+      mockDb.corporateRouteStop.findMany.mockResolvedValue([]);
+
+      await riderService.getRiderTrips('user-priya-1', 20, 0, {
+        historyOnly: true,
+      });
+
+      expect(mockDb.corporateRouteStop.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            employeeId: 'emp-priya-1',
+            OR: [
+              {
+                route: {
+                  status: { in: ['COMPLETED', 'CANCELLED'] },
+                },
+              },
+              {
+                status: { in: ['NO_SHOW', 'CANCELLED'] },
+              },
+            ],
+          }),
+        }),
+      );
+    });
   });
 
   describe('3a. Commuter No-Show API (/corporate/me/no-shows)', () => {

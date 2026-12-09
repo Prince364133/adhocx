@@ -32,9 +32,6 @@ export interface LegacyEmployeeTripHistoryItem {
   vehiclePlate: string | null;
 }
 
-/** Stop statuses the legacy trip-history route returned (past trips only). */
-export const LEGACY_TRIP_HISTORY_STATUSES = ['BOARDED', 'NO_SHOW', 'CANCELLED'] as const;
-
 export const legacyRouteNumber = (routeId: string): string => `CR-${routeId.slice(0, 8).toUpperCase()}`;
 
 export function toLegacySchedule(res: RiderScheduleResponse): LegacyEmployeeScheduleResponse {

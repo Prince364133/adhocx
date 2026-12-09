@@ -18,6 +18,7 @@ import {
   Navigation,
   FileText,
   Trash2,
+  Download,
 } from "lucide-react";
 import {
   adminApi,
@@ -463,6 +464,59 @@ export default function DriversPage() {
       );
     });
   }, [drivers, search, fleetFilter, onlyPendingWithDocs]);
+
+  const handleExportCsv = () => {
+    const header = [
+      "ID",
+      "Full Name",
+      "Phone",
+      "Email",
+      "Vehicle Plate",
+      "Vehicle Model",
+      "Vehicle Type",
+      "KYC Status",
+      "Availability Status",
+      "Fleet",
+      "Trust Score",
+      "Rating",
+      "Rating Count",
+      "Total Trips",
+      "Acceptance Rate",
+      "Wallet Balance",
+      "Created At",
+    ];
+    const lines = filteredDrivers.map((d) =>
+      [
+        d.id,
+        `"${(d.fullName || "").replace(/"/g, '""')}"`,
+        `"${(d.phone || "").replace(/"/g, '""')}"`,
+        `"${(d.email || "").replace(/"/g, '""')}"`,
+        `"${(d.vehiclePlate || "").replace(/"/g, '""')}"`,
+        `"${(d.vehicleModel || "").replace(/"/g, '""')}"`,
+        `"${(d.vehicleType || "").replace(/"/g, '""')}"`,
+        d.verificationStatus,
+        d.availabilityStatus,
+        (d as any).fleet ? `"${(d as any).fleet.name} (${(d as any).fleet.code})"` : d.fleetId ? "Fleet Linked" : "Independent",
+        (d.trustScore ?? 100).toFixed(1),
+        (d.averageRating ?? 5.0).toFixed(1),
+        d.ratingCount ?? 0,
+        d.totalTrips ?? 0,
+        (d.acceptanceRate ?? 100).toFixed(0),
+        d.walletBalance ?? 0,
+        d.createdAt || "",
+      ].join(","),
+    );
+    const csv = [header.join(","), ...lines].join("\n");
+    // Add UTF-8 BOM for Excel compatibility
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `adhocx-drivers-${activeTab.toLowerCase()}-${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const statusTabsWithCounts = useMemo(
     () =>
@@ -2701,11 +2755,22 @@ export default function DriversPage() {
             </button>
           )}
         </div>
-        <span className="text-xs font-medium text-secondary">
-          Showing <strong>{filteredDrivers.length.toLocaleString("en-IN")}</strong> of{" "}
-          <strong>{drivers.length.toLocaleString("en-IN")}</strong> drivers in view
-          {driverSummary ? ` (${driverSummary.total.toLocaleString("en-IN")} total registered)` : ""}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            leftIcon={<Download size={14} />}
+            disabled={loading || filteredDrivers.length === 0}
+          >
+            Export CSV
+          </Button>
+          <span className="text-xs font-medium text-secondary">
+            Showing <strong>{filteredDrivers.length.toLocaleString("en-IN")}</strong> of{" "}
+            <strong>{drivers.length.toLocaleString("en-IN")}</strong> drivers in view
+            {driverSummary ? ` (${driverSummary.total.toLocaleString("en-IN")} total registered)` : ""}
+          </span>
+        </div>
       </div>
 
       <DataTable
