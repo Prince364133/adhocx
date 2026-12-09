@@ -282,6 +282,8 @@ export interface DriverListItem {
   aadharBackUrl?: string;
   panDocUrl?: string;
   kycDocuments?: any;
+  fleetId?: string | null;
+  fleet?: { id: string; name: string; code: string } | null;
   createdAt: string;
   updatedAt?: string;
 }

@@ -38,7 +38,7 @@ describe('Driver & Fleet Driver Onboarding State-Machine Simulation', () => {
 
     const db: any = {
       user: {
-        findUnique: jest.fn(async ({ where, include }: any) => {
+        findUnique: jest.fn(async ({ where, include, select }: any) => {
           const user = where.id
             ? usersById.get(where.id)
             : Array.from(usersById.values()).find(
@@ -47,7 +47,7 @@ describe('Driver & Fleet Driver Onboarding State-Machine Simulation', () => {
                   (where.email && u.email === where.email),
               );
           if (!user) return null;
-          if (include?.driver) {
+          if (include?.driver || select?.driver) {
             const drv = driversByUserId.get(user.id) ?? null;
             return {
               ...user,

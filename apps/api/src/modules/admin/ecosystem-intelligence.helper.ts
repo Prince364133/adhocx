@@ -505,7 +505,7 @@ export async function getVendorIntelligence(db: DatabaseService, vendorId: strin
     }
   }
 
-  let cadence: 'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'OCCASIONAL' | 'DORMANT' = 'DORMANT';
+  let cadence: 'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'OCCASIONAL' | 'DORMANT';
   if (bookings90d === 0) cadence = 'DORMANT';
   else if (bookings30d === 0) cadence = 'OCCASIONAL';
   else if (activeDays30.size >= 18) cadence = 'DAILY';

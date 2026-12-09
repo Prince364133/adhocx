@@ -89,7 +89,6 @@ export default function FinanceDashboardPage() {
     type: "success" | "error";
     message: string;
   } | null>(null);
-  const [showSyncDrawer, setShowSyncDrawer] = useState(false);
 
   // Filter & Search states
   const [transactionSearch, setTransactionSearch] = useState("");

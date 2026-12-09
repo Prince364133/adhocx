@@ -78,6 +78,7 @@ const CORE_USER_WITH_PROFILES_SELECT = {
       fullName: true,
       phone: true,
       verificationStatus: true,
+      rejectionReason: true,
       availabilityStatus: true,
       vehicleType: true,
       vehicleModel: true,

@@ -18,8 +18,6 @@ import {
   FileText,
   BellRing,
   LogOut,
-  Radio,
-  ExternalLink,
   Building2,
   Sliders,
   Truck,
@@ -260,9 +258,6 @@ const NAV_ITEMS: NavGroupItem[] = [
     ],
   },
 ];
-
-const OPS_PORTAL_URL =
-  process.env.NEXT_PUBLIC_OPS_URL?.trim().replace(/\/+$/, "") || "";
 
 function isChildActive(
   child: NavChildItem,

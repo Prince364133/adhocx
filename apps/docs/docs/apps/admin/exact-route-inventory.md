@@ -30,6 +30,7 @@ certified by this frontend inventory.
 | `/feature-flags` | Inspect and change supported runtime feature flags | `apps/admin/src/app/feature-flags/page.tsx` |
 | `/finance` | Review finance summary, transactions and driver financial history | `apps/admin/src/app/finance/page.tsx` |
 | `/fleets` | Provision fleets, portal access users, shortfall claims, metrics, credentials and lifecycle | `apps/admin/src/app/fleets/page.tsx` |
+| `/leads` | Review marketing/enterprise leads, update CRM notes/status, and convert to corporate tenant | `apps/admin/src/app/leads/page.tsx` |
 | `/login` | Authentication entry and session setup | `apps/admin/src/app/login/page.tsx` |
 | `/notifications` | Estimate audience, test and send push campaigns; inspect delivery | `apps/admin/src/app/notifications/page.tsx` |
 | `/` | Redirect to `/dashboard` | `apps/admin/src/app/page.tsx` |
