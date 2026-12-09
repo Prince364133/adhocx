@@ -4,7 +4,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import { useSearchParams, useRouter } from 'next/navigation';
 import { MapPin, Navigation, Search, X } from 'lucide-react';
 import { PageLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { Button } from '../../components/common/Button';
+import { Button } from '../../components/common/Buttons/Button';
 import styles from './LocationSearch.module.css';
 
 interface SelectedLocation {

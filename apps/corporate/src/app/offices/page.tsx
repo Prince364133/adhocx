@@ -14,12 +14,12 @@ import {
   ChevronRight,
   Search,
 } from 'lucide-react';
-import { LazyScrollSentinel } from '../../components/common/LazyScrollSentinel';
+import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
 import { tenantApi } from '../../lib/api/corporate';
 import type { Office } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useLazySlice } from '../../lib/hooks/useInfiniteScroll';
-import MetricCard from '../../components/common/MetricCard';
+import MetricCard from '../../components/common/Cards/MetricCard';
 
 export default function OfficesDirectoryPage() {
   const { tenantId } = useSession();

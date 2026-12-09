@@ -1,6 +1,6 @@
 import React from 'react';
-import { ageText } from '../../lib/format';
-import type { GpsState } from '../../lib/api/types';
+import { ageText } from '../../../lib/format';
+import type { GpsState } from '../../../lib/api/types';
 
 export function PageHeader({
   title,

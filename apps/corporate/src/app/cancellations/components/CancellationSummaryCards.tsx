@@ -1,7 +1,7 @@
 "use client";
 
 import { CarFront, UserRound, UserX } from "lucide-react";
-import { MetricCard } from "../../../components/common/MetricCard";
+import { MetricCard } from "../../../components/common/Cards/MetricCard";
 
 export type CancellationMetric = "cancellations" | "noShow" | "employees";
 

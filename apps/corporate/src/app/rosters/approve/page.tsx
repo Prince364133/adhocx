@@ -7,7 +7,7 @@ import {
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { rosterApi } from '../../../lib/api/corporate';
 import type { Roster } from '../../../lib/api/types';
-import LazyScrollSentinel from '../../../components/common/LazyScrollSentinel';
+import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
 

@@ -2,8 +2,8 @@
 
 import { SkeletonBone } from "@adhocx/ui/page-loading";
 import { XCircle } from "lucide-react";
-import { LazyScrollSentinel } from "../../../components/common/LazyScrollSentinel";
-import { EmptyState } from "../../../components/common/StateViews";
+import { LazyScrollSentinel } from "../../../components/common/Loading/LazyScrollSentinel";
+import { EmptyState } from "../../../components/common/Status/StateViews";
 import { useLazySlice } from "../../../lib/hooks/useInfiniteScroll";
 import type {
   BookingRequestItem,

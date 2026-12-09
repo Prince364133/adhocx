@@ -15,7 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { MetricCard } from '../../../components/common/MetricCard';
+import { MetricCard } from '../../../components/common/Cards/MetricCard';
 import { managerRequestsApi, noShowReactivationApi } from '../../../lib/api/corporate';
 import type { CorporateManagerRequest, NoShowReactivationRequest } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';

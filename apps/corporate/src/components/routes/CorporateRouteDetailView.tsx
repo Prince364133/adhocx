@@ -18,8 +18,8 @@ import {
 } from 'lucide-react';
 import { routesApi } from '../../lib/api/corporate';
 import type { RouteDetail, RouteDirectionsResult, RouteStop } from '../../lib/api/types';
-import { Button } from '../common/Button';
-import { StatusBadge } from '../common/StatusBadge';
+import { Button } from '../common/Buttons/Button';
+import { StatusBadge } from '../common/Badge/StatusBadge';
 import { LazyGoogleRouteMap, GoogleRouteMapStop } from '../maps/LazyGoogleRouteMap';
 
 function formatShiftDate(value?: string | null): string {
