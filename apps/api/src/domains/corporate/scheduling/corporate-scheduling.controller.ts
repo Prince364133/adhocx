@@ -14,8 +14,13 @@ import {
   UpdateShiftTemplateInput,
 } from './corporate-shift-template.service';
 import { CorporateAutoPlannerService } from './corporate-auto-planner.service';
+import { corporateManagerUserId, normalizeCorporateManagerRole } from '../../../common/utils/corporate-manager';
 
 const scopeOf = (req: any): string[] | null => req?.corporateOfficeScope ?? null;
+const actorUserIdOf = (req: any): string | undefined =>
+  corporateManagerUserId(req?.user) ?? req?.user?.id ?? req?.user?.sub;
+const actorRoleOf = (req: any): UserRole | undefined =>
+  normalizeCorporateManagerRole(req?.user?.role) as UserRole | undefined;
 const requireTenant = (tenantId?: string): string => {
   if (!tenantId) throw new BadRequestException('tenantId is required');
   return tenantId;
@@ -52,7 +57,7 @@ export class CorporateSchedulingController {
   @CorporateTenantScoped()
   @ApiOperation({ summary: 'List tenant-wide shift templates' })
   public async listShiftTemplates(@Query('tenantId') tenantId: string, @Req() req: any) {
-    return this.shifts.listShiftTemplates(requireTenant(tenantId), req.user?.id, req.user?.role);
+    return this.shifts.listShiftTemplates(requireTenant(tenantId), actorUserIdOf(req), actorRoleOf(req));
   }
 
   @Post('shift-templates')
@@ -60,7 +65,7 @@ export class CorporateSchedulingController {
   @CorporateTenantScoped()
   @ApiOperation({ summary: 'Create a shift template (login/logout HH:mm, ISO weekdays; overnight derived from the times)' })
   public async createShiftTemplate(@Body() body: CreateShiftTemplateInput & { tenantId: string }, @Req() req: any) {
-    return this.shifts.createShiftTemplate(requireTenant(body?.tenantId), body, req.user?.id, req.user?.role);
+    return this.shifts.createShiftTemplate(requireTenant(body?.tenantId), body, actorUserIdOf(req), actorRoleOf(req));
   }
 
   @Post('shift-templates/progress')
@@ -95,8 +100,8 @@ export class CorporateSchedulingController {
       const shift = await this.shifts.createShiftTemplate(
         tenantId,
         body,
-        req.user?.id,
-        req.user?.role,
+        actorUserIdOf(req),
+        actorRoleOf(req),
         (progress) => {
           activeStep = progress.step;
           send({ type: 'progress', progress });
@@ -132,8 +137,8 @@ export class CorporateSchedulingController {
       requireTenant(body?.tenantId),
       shiftId,
       body,
-      req.user?.id,
-      req.user?.role,
+      actorUserIdOf(req),
+      actorRoleOf(req),
     );
   }
 
@@ -149,8 +154,8 @@ export class CorporateSchedulingController {
     return this.shifts.deleteShiftTemplate(
       requireTenant(tenantId),
       shiftId,
-      req.user?.id,
-      req.user?.role,
+      actorUserIdOf(req),
+      actorRoleOf(req),
     );
   }
 
@@ -186,8 +191,8 @@ export class CorporateSchedulingController {
       tenantId,
       shiftId,
       file,
-      req.user?.id,
-      req.user?.role,
+      actorUserIdOf(req),
+      actorRoleOf(req),
     );
   }
 

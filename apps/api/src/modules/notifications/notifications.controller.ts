@@ -28,6 +28,7 @@ import {
   NotificationInteractionDto,
 } from "@adhocx/contracts";
 import { NotificationsService, RealtimeEvent } from "./notifications.service";
+import { isCorporateManagerRole } from "../../common/utils/corporate-manager";
 
 @ApiTags("Realtime & Notifications")
 @Controller("notifications")
@@ -48,6 +49,11 @@ export class NotificationsController {
     @Query("channel") channel?: string,
   ): Observable<{ data: RealtimeEvent }> {
     const targetChannel = channel || `user:${user.id}`;
+    if (isCorporateManagerRole(user.role) && targetChannel !== `user:${user.id}`) {
+      throw new ForbiddenException(
+        "Managers may only subscribe to their own notification channel.",
+      );
+    }
     if (targetChannel.startsWith("corporate:")) {
       const tenantBoundUser = user as AuthUserDto & {
         corporateTenantId?: string;

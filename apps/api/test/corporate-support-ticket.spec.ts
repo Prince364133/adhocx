@@ -51,6 +51,12 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
     corporateTenantId: 'tenant-acme',
     corporateEmployeeId: 'emp-101',
   };
+  const managerActor = {
+    userId: 'manager-1',
+    role: UserRole.CORPORATE_MANAGER,
+    corporateTenantId: 'tenant-acme',
+    managerUserId: 'manager-1',
+  };
   const rogueEmployeeActor = {
     userId: 'emp-user-2',
     role: UserRole.EMPLOYEE,
@@ -78,6 +84,7 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
       },
       corporateEmployee: {
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
       },
       corporateSupportTicketActivity: {
         create: jest.fn(),
@@ -134,6 +141,52 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
         select: { id: true },
       });
       expect(db.corporateSupportTicket.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('manager team access', () => {
+    it('normalizes legacy manager tokens before listing team tickets', async () => {
+      const controller = new CorporateSupportTicketController(service);
+      const listTickets = jest.spyOn(service, 'listTickets').mockResolvedValue([]);
+
+      await controller.listTickets(
+        { user: { id: 'manager-1', role: 'CORP_MANAGER', corporateTenantId: 'tenant-acme' } },
+        'tenant-acme',
+      );
+
+      expect(listTickets).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: 'tenant-acme' }),
+        expect.objectContaining({
+          role: UserRole.CORPORATE_MANAGER,
+          managerUserId: 'manager-1',
+        }),
+      );
+    });
+
+    it('filters employee ticket listings and denies tickets outside the manager team', async () => {
+      db.corporateSupportTicket.findMany.mockResolvedValue([]);
+      await service.listTickets({ tenantId: 'tenant-acme', employeeTickets: 'only' }, managerActor);
+      expect(db.corporateSupportTicket.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenantId: 'tenant-acme',
+            employee: { managerUserId: 'manager-1' },
+            employeeId: { not: null },
+          },
+        }),
+      );
+
+      db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
+      db.corporateEmployee.findFirst.mockResolvedValue(null);
+      await expect(service.getTicket(mockTicket.id, managerActor)).rejects.toThrow(ForbiddenException);
+      expect(db.corporateEmployee.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: mockTicket.employeeId,
+          tenantId: mockTicket.tenantId,
+          managerUserId: 'manager-1',
+        },
+        select: { id: true },
+      });
     });
   });
 

@@ -51,6 +51,7 @@ export class CorporateNoShowReactivationController {
     return this.riderService.listNoShowReactivationRequests(
       tenantId,
       normalizedStatus as (typeof REQUEST_STATUSES)[number],
+      req.user?.role === UserRole.CORPORATE_MANAGER ? req.user?.id || req.user?.sub : undefined,
     );
   }
 
@@ -87,6 +88,7 @@ export class CorporateNoShowReactivationController {
       reviewerId,
       body.decision,
       body.managerNotes,
+      req.user?.role === UserRole.CORPORATE_MANAGER ? reviewerId : undefined,
     );
   }
 }

@@ -597,13 +597,14 @@ function EmployeeDetails({
 }
 
 export default function EmployeeDirectory({
-  managerAccess = false,
+  managerAccess: managerAccessProp = false,
   employeePortalFields = false,
 }: {
   managerAccess?: boolean;
   employeePortalFields?: boolean;
 }) {
-  const { tenantId, status: sessionStatus, offices, can } = useSession();
+  const { tenantId, status: sessionStatus, offices, can, claims } = useSession();
+  const managerAccess = managerAccessProp || claims?.role?.toUpperCase() === 'CORPORATE_MANAGER';
   const searchParams = useSearchParams();
   const initialSearchParam = searchParams.get('search') ?? '';
   const deepLinkEmployeeId = searchParams.get('employee');

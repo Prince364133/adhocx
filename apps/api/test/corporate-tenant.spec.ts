@@ -3,6 +3,7 @@ import { DatabaseService } from '../src/database/database.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { H3Service } from '../src/modules/locations/h3.service';
 import { ConflictException, BadRequestException } from '@nestjs/common';
+import { CorporateTenantController } from '../src/domains/corporate/tenants/corporate-tenant.controller';
 
 describe('CorporateTenantService', () => {
   let service: CorporateTenantService;
@@ -313,6 +314,38 @@ describe('CorporateTenantService', () => {
   });
 
   describe('Employee Management & Geocoding', () => {
+    it('filters manager employee lists to their own reports, including legacy manager-role tokens', async () => {
+      mockDb.corporateEmployee.count.mockResolvedValue(0);
+      mockDb.corporateEmployee.findMany.mockResolvedValue([]);
+
+      const result = await service.listEmployees('tenant-101', { managerUserId: 'manager-1' });
+
+      expect(mockDb.corporateEmployee.count).toHaveBeenCalledWith({
+        where: { tenantId: 'tenant-101', managerUserId: 'manager-1' },
+      });
+      expect(result.items).toEqual([]);
+      expect(result.pagination.total).toBe(0);
+
+      const controller = Object.create(CorporateTenantController.prototype) as any;
+      controller.tenantService = {
+        listEmployees: jest.fn().mockResolvedValue(result),
+      };
+      await controller.listEmployees(
+        'tenant-101',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { user: { id: 'manager-1', role: 'CORP_MANAGER' } },
+      );
+      expect(controller.tenantService.listEmployees).toHaveBeenCalledWith(
+        'tenant-101',
+        expect.objectContaining({ managerUserId: 'manager-1' }),
+      );
+    });
+
     it('should create employee with geocoded coordinates and H3 cell index', async () => {
       mockDb.corporateTenant.findUnique.mockResolvedValue({ id: 'tenant-101' });
       mockDb.corporateOffice.findFirst.mockResolvedValue({

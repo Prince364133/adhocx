@@ -43,6 +43,12 @@ const BOOKING_ROLES = [
 export class CorporateCustomBookingsController {
   constructor(private readonly bookings: CorporateCustomBookingsService) {}
 
+  private managerUserId(req: any): string | undefined {
+    return req?.user?.role === UserRole.CORPORATE_MANAGER
+      ? req?.user?.id || req?.user?.sub
+      : undefined;
+  }
+
   private tenantId(req: any, fallback?: string): string {
     const id = req?.corporateTenantScope ?? req?.user?.corporateTenantId ?? fallback;
     if (!id) throw new BadRequestException('tenantId is required');
@@ -87,6 +93,7 @@ export class CorporateCustomBookingsController {
       this.tenantId(req, req?.body?.tenantId),
       dto,
       req?.user?.id,
+      this.managerUserId(req),
     );
   }
 
@@ -100,7 +107,7 @@ export class CorporateCustomBookingsController {
     @Query('tenantId') tenantId: string | undefined,
     @Req() req: any,
   ) {
-    return this.bookings.listBookings(this.tenantId(req, tenantId), query);
+    return this.bookings.listBookings(this.tenantId(req, tenantId), query, this.managerUserId(req));
   }
 
   @Get('bookings/summary')
@@ -109,7 +116,7 @@ export class CorporateCustomBookingsController {
   @CorporatePermission('bookings:read')
   @ApiOperation({ summary: 'Aggregated custom-booking metrics for the tenant' })
   async getSummary(@Query('tenantId') tenantId: string | undefined, @Req() req: any) {
-    return this.bookings.getSummary(this.tenantId(req, tenantId));
+    return this.bookings.getSummary(this.tenantId(req, tenantId), this.managerUserId(req));
   }
 
   @Get('bookings/billing-summary')
@@ -127,7 +134,7 @@ export class CorporateCustomBookingsController {
   @CorporatePermission('bookings:read')
   @ApiOperation({ summary: 'Booking detail: offers, assigned drivers, trip ids, rider info' })
   async getBooking(@Param('id') id: string, @Query('tenantId') tenantId: string | undefined, @Req() req: any) {
-    return this.bookings.getBooking(this.tenantId(req, tenantId), id);
+    return this.bookings.getBooking(this.tenantId(req, tenantId), id, this.managerUserId(req));
   }
 
   @Post('bookings/:id/cancel')
@@ -141,7 +148,13 @@ export class CorporateCustomBookingsController {
     @Query('tenantId') tenantId: string | undefined,
     @Req() req: any,
   ) {
-    return this.bookings.cancelBooking(this.tenantId(req, tenantId), id, dto, req?.user?.role);
+    return this.bookings.cancelBooking(
+      this.tenantId(req, tenantId),
+      id,
+      dto,
+      req?.user?.role,
+      this.managerUserId(req),
+    );
   }
 
   @Post('bookings/:id/retry')
@@ -150,6 +163,6 @@ export class CorporateCustomBookingsController {
   @CorporatePermission('bookings:write')
   @ApiOperation({ summary: 'Retry driver dispatch for a booking with no driver available' })
   async retryBooking(@Param('id') id: string, @Query('tenantId') tenantId: string | undefined, @Req() req: any) {
-    return this.bookings.retryBooking(this.tenantId(req, tenantId), id);
+    return this.bookings.retryBooking(this.tenantId(req, tenantId), id, this.managerUserId(req));
   }
 }

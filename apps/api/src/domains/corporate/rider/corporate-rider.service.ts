@@ -35,6 +35,7 @@ import {
   CorporateRouteStatus,
   CorporateStopStatus,
   CorporateTransportDirection,
+  NotificationType,
 } from '@adhocx/contracts';
 import { evaluateCutoff, IST_OFFSET_MINUTES, resolveCancelCutoffHours, resolvePickupTime } from '../replanning/cutoff-policy';
 import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
@@ -466,8 +467,9 @@ export class CorporateRiderService {
       .toISOString()
       .slice(0, 7);
 
+    let created: { id: string };
     try {
-      return await this.db.corporateNoShowReactivationRequest.create({
+      created = await this.db.corporateNoShowReactivationRequest.create({
         data: {
           tenantId: emp.tenantId,
           monthKey,
@@ -492,16 +494,32 @@ export class CorporateRiderService {
       }
       throw error;
     }
+
+    if (emp.managerUserId && this.notifications) {
+      await this.notifications
+        .sendPushToUser(emp.managerUserId, {
+          title: 'No-show reactivation request',
+          body: `${emp.fullName ?? 'An employee'} requested no-show access reactivation for ${monthKey}.`,
+          type: NotificationType.SYSTEM,
+          saveInApp: true,
+          actionUrl: '/manager/updates-approvals',
+          data: { requestId: created.id, monthKey, employeeId: emp.id },
+        })
+        .catch((err: any) => this.logger.warn(`Failed to notify manager of reactivation request: ${err?.message ?? err}`));
+    }
+
+    return created;
   }
 
   async listNoShowReactivationRequests(
     tenantId: string,
     status: 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING',
+    managerUserId?: string,
   ) {
     return this.db.corporateNoShowReactivationRequest.findMany({
       where: {
         status,
-        employee: { tenantId },
+        employee: { tenantId, ...(managerUserId ? { managerUserId } : {}) },
       },
       orderBy: { submittedAt: 'asc' },
       include: {
@@ -538,6 +556,7 @@ export class CorporateRiderService {
     reviewerId: string,
     decision: 'APPROVED' | 'REJECTED',
     managerNotes?: string,
+    managerUserId?: string,
   ) {
     const cleanNotes = managerNotes?.trim();
     if (cleanNotes && cleanNotes.length > 1000) {
@@ -550,7 +569,7 @@ export class CorporateRiderService {
         id: requestId,
         status: 'PENDING',
         pendingEmployeeId: { not: null },
-        employee: { tenantId },
+        employee: { tenantId, ...(managerUserId ? { managerUserId } : {}) },
       },
       data: {
         status: decision,
@@ -569,10 +588,25 @@ export class CorporateRiderService {
       where: { id: requestId },
       include: {
         employee: {
-          select: { id: true, employeeCode: true, fullName: true },
+          select: { id: true, employeeCode: true, fullName: true, userId: true },
         },
       },
     });
+    if (reviewed?.employee?.userId && this.notifications) {
+      const approved = decision === 'APPROVED';
+      await this.notifications
+        .sendPushToUser(reviewed.employee.userId, {
+          title: approved ? 'Reactivation approved' : 'Reactivation rejected',
+          body: approved
+            ? 'Your no-show reactivation request was approved.'
+            : `Your no-show reactivation request was rejected${cleanNotes ? `: ${cleanNotes}` : '.'}`,
+          type: NotificationType.SYSTEM,
+          saveInApp: true,
+          actionUrl: '/dashboard',
+          data: { kind: 'no-show-reactivation', status: decision },
+        })
+        .catch((err: any) => this.logger.warn(`Failed to notify employee of reactivation decision: ${err?.message ?? err}`));
+    }
     if (decision === 'APPROVED' && reviewed?.employeeId) {
       if (
         typeof (this.db.corporateRouteStop as any)?.count === 'function' &&

@@ -42,6 +42,7 @@ import { RolesGuard } from '../../../common/guards/roles.guard';
 import { CorporateAccessGuard } from '../../../common/guards/corporate-access.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CorporateResource, CorporateTenantScoped } from '../../../common/decorators/corporate-resource.decorator';
+import { corporateManagerUserId } from '../../../common/utils/corporate-manager';
 
 const ROUTE_STATUSES = ['PLANNED', 'DISPATCHING', 'ASSIGNED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED'];
 /** Only platform staff see boarding OTPs; drivers must get them from the employee at the door. */
@@ -433,6 +434,7 @@ export class CorporateRoutingController {
     }
     return this.queryRoutes({
       officeScope: req?.corporateOfficeScope ?? null,
+      managerUserId: corporateManagerUserId(req?.user),
       tenantId: tenantId || undefined,
       officeId: officeId || undefined,
       shiftDate,
@@ -468,6 +470,7 @@ export class CorporateRoutingController {
   ) {
     return this.queryRoutes({
       officeScope: req?.corporateOfficeScope ?? null,
+      managerUserId: corporateManagerUserId(req?.user),
       tenantId: tenantId || undefined,
       shiftDate,
       shiftTime,
@@ -485,6 +488,7 @@ export class CorporateRoutingController {
   private async queryRoutes(params: {
     /** WS-F office scope of a corporate user (null = all offices). */
     officeScope?: string[] | null;
+    managerUserId?: string;
     tenantId?: string;
     officeId?: string;
     shiftDate?: string;
@@ -511,10 +515,12 @@ export class CorporateRoutingController {
       includeAnalytics,
       dispatchStatus,
       search,
+      managerUserId,
     } = params;
 
     const take = Math.min(Math.max(Number.parseInt(limit ?? '', 10) || 500, 1), 1000);
     const skip = Math.max(Number.parseInt(offset ?? '', 10) || 0, 0);
+    const shouldIncludeStops = includeStops === 'true' || Boolean(managerUserId);
 
     const where: any = {};
     if (tenantId) {
@@ -525,6 +531,9 @@ export class CorporateRoutingController {
     }
     if (params.officeScope && params.officeScope.length > 0) {
       where.officeId = { in: params.officeScope };
+    }
+    if (managerUserId) {
+      where.stops = { some: { employee: { managerUserId } } };
     }
     if (shiftDate) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate) || Number.isNaN(new Date(shiftDate).getTime())) {
@@ -581,9 +590,10 @@ export class CorporateRoutingController {
         _count: {
           select: { stops: true },
         },
-        ...(includeStops === 'true'
+        ...(shouldIncludeStops
           ? {
               stops: {
+                ...(managerUserId ? { where: { employee: { managerUserId } } } : {}),
                 orderBy: { stopSequence: 'asc' as const },
                 select: {
                   id: true,
@@ -625,9 +635,16 @@ export class CorporateRoutingController {
       skip,
     });
 
-    const routesWithStopAddresses = includeStops === 'true'
+    const routesWithStopAddresses = shouldIncludeStops
       ? routes.map((route) => ({
           ...route,
+          ...(managerUserId
+            ? {
+                assignedPassengerCount: route.stops?.filter((stop: any) => stop.employeeId).length ?? 0,
+                stopsCount: route.stops?.length ?? 0,
+                _count: { ...route._count, stops: route.stops?.length ?? 0 },
+              }
+            : {}),
           stops: route.stops?.map((stop: {
             addressText?: string | null;
             employeeName?: string | null;
@@ -744,9 +761,50 @@ export class CorporateRoutingController {
   )
   @CorporateResource('route', 'id')
   @ApiOperation({ summary: 'Get real-time Google Maps traffic directions, per-leg ETAs, and polyline for a route' })
-  public async getRouteDirections(@Param('id') id: string, @Query('refresh') refresh?: string) {
+  public async getRouteDirections(
+    @Param('id') id: string,
+    @Query('refresh') refresh?: string,
+    @Req() req?: any,
+  ) {
     if (!this.directionsService) {
       throw new BadRequestException('Route directions service unavailable');
+    }
+    const managerUserId = corporateManagerUserId(req?.user);
+    if (managerUserId) {
+      const routeRecord = await this.db.corporateRoute.findFirst({
+        where: {
+          id,
+          stops: { some: { employee: { managerUserId } } },
+        },
+        include: {
+          office: true,
+          stops: {
+            where: { employee: { managerUserId } },
+            include: {
+              employee: {
+                select: {
+                  id: true,
+                  employeeCode: true,
+                  fullName: true,
+                  phoneNumber: true,
+                  locations: {
+                    where: { isDefault: true },
+                    take: 1,
+                    select: { addressText: true },
+                  },
+                },
+              },
+            },
+            orderBy: { stopSequence: 'asc' },
+          },
+        },
+      });
+      if (!routeRecord) throw new NotFoundException(`Corporate route ${id} not found`);
+      return this.directionsService.getDirectionsForRoute(id, {
+        forceRefresh: refresh === 'true',
+        routeRecord,
+        useCache: false,
+      });
     }
     return this.directionsService.getDirectionsForRoute(id, { forceRefresh: refresh === 'true' });
   }
@@ -769,11 +827,10 @@ export class CorporateRoutingController {
   ) {
     const callerRole = String(req?.user?.role ?? '').toUpperCase();
     const isEmployeeCaller = callerRole === UserRole.EMPLOYEE;
+    const managerUserId = corporateManagerUserId(req?.user);
     const callerEmployeeId = req?.user?.corporateEmployeeId;
     const showOtp = OTP_VISIBLE_ROLES.has(callerRole);
-    const route: any = await this.db.corporateRoute.findUnique({
-      where: { id },
-      include: {
+    const routeInclude = {
         tenant: {
           select: {
             id: true,
@@ -792,6 +849,7 @@ export class CorporateRoutingController {
           select: { id: true, registrationNumber: true, model: true, vehicleType: true },
         },
         stops: {
+          ...(managerUserId ? { where: { employee: { managerUserId } } } : {}),
           include: {
             employee: {
               select: {
@@ -822,8 +880,13 @@ export class CorporateRoutingController {
           },
           orderBy: { stopSequence: 'asc' },
         },
-      },
-    });
+      } as const;
+    const route: any = managerUserId
+      ? await this.db.corporateRoute.findFirst({
+          where: { id, stops: { some: { employee: { managerUserId } } } },
+          include: routeInclude,
+        })
+      : await this.db.corporateRoute.findUnique({ where: { id }, include: routeInclude });
 
     if (!route) {
       throw new NotFoundException(`Corporate route ${id} not found`);
@@ -894,7 +957,7 @@ export class CorporateRoutingController {
     if (includeDirections === 'true' && !isEmployeeCaller && this.directionsService) {
       // Shared 180 s cache with GET :id/directions: a page load is not a Google Routes call.
       enrichedRoute.directions = await this.directionsService
-        .getDirectionsForRoute(id, { routeRecord: enrichedRoute })
+        .getDirectionsForRoute(id, { routeRecord: enrichedRoute, useCache: !managerUserId })
         .catch(() => null);
     }
 

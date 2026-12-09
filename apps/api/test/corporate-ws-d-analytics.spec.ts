@@ -29,7 +29,15 @@ function fixture() {
   db.insert('corporateOffice', { id: 'oB1', tenantId: 'tB', code: 'PNQ' });
   db.insert('driver', { id: 'drv1', fullName: 'Ravi', phone: '+9100' });
   const emp = (id: string, tenantId: string, officeId: string) =>
-    db.insert('corporateEmployee', { id, tenantId, officeId, employeeCode: id.toUpperCase(), fullName: `Name ${id}`, department: 'Eng' });
+    db.insert('corporateEmployee', {
+      id,
+      tenantId,
+      officeId,
+      employeeCode: id.toUpperCase(),
+      fullName: `Name ${id}`,
+      department: 'Eng',
+      ...(id === 'a1' ? { managerUserId: 'manager-1' } : {}),
+    });
   ['a1', 'a2', 'a3', 'a4'].forEach((e) => emp(e, 'tA', 'oA1'));
   emp('a5', 'tA', 'oA2');
   emp('b1', 'tB', 'oB1');
@@ -137,6 +145,21 @@ describe('WS-D analytics dashboard', () => {
     expect(logout.requests.total).toBe(3);
     const at18: any = await svc.getDashboard({ ...Q, shiftTime: '18:00' });
     expect(at18.trips.total).toBe(1);
+  });
+
+  it('limits manager analytics and attendance to employees assigned to that manager', async () => {
+    const svc = new CorporateAnalyticsService(fixture() as any);
+    const managerQuery = { ...Q, managerUserId: 'manager-1' };
+
+    const dashboard: any = await svc.getDashboard(managerQuery);
+    expect(dashboard.trips.total).toBe(1);
+    expect(dashboard.employeesServed).toBe(1);
+    expect(dashboard.requests.total).toBe(2);
+    expect(dashboard.requests.noShows).toBe(0);
+
+    const attendance: any = await svc.getAttendance(managerQuery);
+    expect(attendance.total).toBe(1);
+    expect(attendance.items.map((row: any) => row.employeeId)).toEqual(['a1']);
   });
 
   it('rejects invalid filters', async () => {

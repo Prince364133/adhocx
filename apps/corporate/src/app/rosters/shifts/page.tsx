@@ -60,8 +60,11 @@ const shiftFormKey = (value: {
   });
 
 export default function ShiftManagementPage() {
-  const { tenantId, corporateRole } = useSession();
-  const canCreateShifts = corporateRole !== 'TRANSPORT';
+  const { tenantId, corporateRole, user } = useSession();
+  const canCreateShifts = corporateRole === 'CORP_SUPER_ADMIN' || corporateRole === 'TRANSPORT';
+  const isCorporateManager = user?.role === 'CORPORATE_MANAGER';
+  const canManageShift = (shift: ShiftTemplate) =>
+    canCreateShifts && (!isCorporateManager || shift.managerUserId === user?.id);
   const [shifts, setShifts] = useState<ShiftTemplate[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -1164,7 +1167,7 @@ export default function ShiftManagementPage() {
                         </span>
                       </td>
                       <td style={{ padding: '9px 14px', textAlign: 'right' }}>
-                        {canCreateShifts && (
+                        {canManageShift(shift) && (
                           <div className={styles.rowActions}>
                           <button
                             type="button"

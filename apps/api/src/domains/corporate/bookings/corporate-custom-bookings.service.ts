@@ -129,7 +129,12 @@ export class CorporateCustomBookingsService {
    * (quantity cabs) dispatched through the standard engine. Per-item failures are
    * collected so a batch partially succeeds like the vendor app's parallel deploy.
    */
-  async createBookings(tenantId: string, dto: CreateCorporateBookingsDto, bookedByUserId: string) {
+  async createBookings(
+    tenantId: string,
+    dto: CreateCorporateBookingsDto,
+    bookedByUserId: string,
+    managerUserId?: string,
+  ) {
     if (!dto.bookings?.length) {
       throw new BadRequestException('At least one booking is required');
     }
@@ -143,7 +148,7 @@ export class CorporateCustomBookingsService {
     ]).filter(Boolean))] as string[];
     const riders = riderIds.length
       ? await this.db.corporateEmployee.findMany({
-          where: { id: { in: riderIds }, tenantId },
+          where: { id: { in: riderIds }, tenantId, ...(managerUserId ? { managerUserId } : {}) },
           select: { id: true, fullName: true, employeeCode: true },
         })
       : [];
@@ -268,10 +273,46 @@ export class CorporateCustomBookingsService {
     return { batchId: batchId ?? null, batchName: dto.batchName ?? null, total: dto.bookings.length, succeeded, results };
   }
 
-  async listBookings(tenantId: string, query: CorporateBookingQueryDto) {
+  private async managerEmployeeIds(tenantId: string, managerUserId?: string): Promise<string[] | undefined> {
+    if (!managerUserId) return undefined;
+    const employees = await this.db.corporateEmployee.findMany({
+      where: { tenantId, managerUserId },
+      select: { id: true },
+    });
+    return employees.map((employee) => employee.id);
+  }
+
+  private managerBookingWhere(employeeIds: string[]): Record<string, unknown> {
+    if (employeeIds.length === 0) return { id: { in: [] } };
+    return {
+      OR: [
+        { riderEmployeeId: { in: employeeIds } },
+        ...employeeIds.map((id) => ({
+          customBookingItinerary: {
+            path: ['passengers'],
+            array_contains: [{ id }],
+          },
+        })),
+      ],
+    };
+  }
+
+  private bookingHasManagerEmployee(requirement: any, employeeIds?: string[]): boolean {
+    if (!employeeIds) return true;
+    const ids = new Set(employeeIds);
+    if (requirement.riderEmployeeId && ids.has(requirement.riderEmployeeId)) return true;
+    const passengers = (requirement.customBookingItinerary as CorporateBookingItinerary | null)?.passengers ?? [];
+    return passengers.some((passenger) => ids.has(passenger.id));
+  }
+
+  async listBookings(tenantId: string, query: CorporateBookingQueryDto, managerUserId?: string) {
     const page = query.page ?? 1;
     const limit = Math.min(query.limit ?? 20, 100);
-    const where: any = { corporateTenantId: tenantId };
+    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId);
+    const where: any = {
+      corporateTenantId: tenantId,
+      ...(managerEmployeeIds ? this.managerBookingWhere(managerEmployeeIds) : {}),
+    };
     if (query.status === 'ASSIGNED') {
       where.assignedQuantity = { gt: 0 };
     } else if (query.status === 'UNASSIGNED') {
@@ -286,10 +327,15 @@ export class CorporateCustomBookingsService {
     if (query.batchId) where.batchId = query.batchId;
     if (query.search?.trim()) {
       const s = query.search.trim();
-      where.OR = [
-        { pickupAddress: { contains: s, mode: 'insensitive' } },
-        { dropAddress: { contains: s, mode: 'insensitive' } },
-        { notes: { contains: s, mode: 'insensitive' } },
+      where.AND = [
+        ...(where.AND ?? []),
+        {
+          OR: [
+            { pickupAddress: { contains: s, mode: 'insensitive' } },
+            { dropAddress: { contains: s, mode: 'insensitive' } },
+            { notes: { contains: s, mode: 'insensitive' } },
+          ],
+        },
       ];
     }
 
@@ -333,7 +379,7 @@ export class CorporateCustomBookingsService {
     const bookerMap = new Map(bookers.map((u) => [u.id, u]));
 
     return {
-      items: rows.map((r) => this.toListItem(r, riderMap, bookerMap)),
+      items: rows.map((r) => this.toListItem(r, riderMap, bookerMap, managerEmployeeIds)),
       total,
       page,
       pageSize: limit,
@@ -341,8 +387,22 @@ export class CorporateCustomBookingsService {
     };
   }
 
-  private toListItem(r: any, riderMap: Map<string, any>, bookerMap: Map<string, any>) {
+  private toListItem(
+    r: any,
+    riderMap: Map<string, any>,
+    bookerMap: Map<string, any>,
+    managerEmployeeIds?: string[],
+  ) {
     const snap = r.pricingSnapshot;
+    const managerIds = managerEmployeeIds ? new Set(managerEmployeeIds) : null;
+    const itinerary = r.customBookingItinerary as CorporateBookingItinerary | null;
+    const riders = (itinerary?.passengers ?? []).filter((passenger) => !managerIds || managerIds.has(passenger.id));
+    const dropoffLocations = (itinerary?.dropoffLocations ?? [])
+      .map((location) => ({
+        ...location,
+        riderEmployeeIds: location.riderEmployeeIds.filter((id) => !managerIds || managerIds.has(id)),
+      }))
+      .filter((location) => !managerIds || location.riderEmployeeIds.length > 0);
     return {
       id: r.id,
       batchId: r.batchId ?? null,
@@ -359,9 +419,11 @@ export class CorporateCustomBookingsService {
       ratePerVehicle: r.ratePerVehicle ? Number(r.ratePerVehicle) : null,
       distanceKm: snap?.distanceM ? Number((Number(snap.distanceM) / 1000).toFixed(1)) : null,
       chargeRupees: snap ? Number(snap.vendorPricePaise) / 100 : Number(r.totalAmount),
-      rider: r.riderEmployeeId ? riderMap.get(r.riderEmployeeId) ?? null : null,
-      riders: (r.customBookingItinerary as CorporateBookingItinerary | null)?.passengers ?? [],
-      dropoffLocations: (r.customBookingItinerary as CorporateBookingItinerary | null)?.dropoffLocations ?? [],
+      rider: r.riderEmployeeId && (!managerIds || managerIds.has(r.riderEmployeeId))
+        ? riderMap.get(r.riderEmployeeId) ?? null
+        : null,
+      riders,
+      dropoffLocations,
       bookedBy: r.bookedByUserId ? bookerMap.get(r.bookedByUserId) ?? null : null,
       drivers: (r.assignments ?? []).map((a: any) => ({
         driverName: a.driver?.fullName || a.driver?.user?.fullName || 'Driver',
@@ -376,7 +438,7 @@ export class CorporateCustomBookingsService {
   }
 
   /** Tenant check then delegate to the shared requirement detail (offers, drivers, trip ids). */
-  async getBooking(tenantId: string, id: string) {
+  async getBooking(tenantId: string, id: string, managerUserId?: string) {
     const requirement = await this.db.requirement.findUnique({
       where: { id },
       select: {
@@ -388,6 +450,10 @@ export class CorporateCustomBookingsService {
       },
     });
     if (!requirement || requirement.corporateTenantId !== tenantId) {
+      throw new NotFoundException('Booking not found');
+    }
+    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId);
+    if (!this.bookingHasManagerEmployee(requirement, managerEmployeeIds)) {
       throw new NotFoundException('Booking not found');
     }
     const { vendorUserId } = await this.getTenantVendor(tenantId);
@@ -410,41 +476,65 @@ export class CorporateCustomBookingsService {
     ]);
 
     const itinerary = requirement.customBookingItinerary as CorporateBookingItinerary | null;
+    const managerIds = managerEmployeeIds ? new Set(managerEmployeeIds) : null;
     return {
       ...detail,
       batchId: requirement.batchId ?? null,
-      rider: rider ?? null,
-      riders: itinerary?.passengers ?? [],
-      dropoffLocations: itinerary?.dropoffLocations ?? [],
+      rider: rider && (!managerIds || managerIds.has(rider.id)) ? rider : null,
+      riders: (itinerary?.passengers ?? []).filter((passenger) => !managerIds || managerIds.has(passenger.id)),
+      dropoffLocations: (itinerary?.dropoffLocations ?? [])
+        .map((location) => ({
+          ...location,
+          riderEmployeeIds: location.riderEmployeeIds.filter((employeeId) => !managerIds || managerIds.has(employeeId)),
+        }))
+        .filter((location) => !managerIds || location.riderEmployeeIds.length > 0),
       bookedBy: booker ?? null,
     };
   }
 
-  async cancelBooking(tenantId: string, id: string, dto: CancelCorporateBookingDto, actorRole?: string) {
-    await this.assertTenantBooking(tenantId, id);
+  async cancelBooking(
+    tenantId: string,
+    id: string,
+    dto: CancelCorporateBookingDto,
+    actorRole?: string,
+    managerUserId?: string,
+  ) {
+    await this.assertTenantBooking(tenantId, id, managerUserId);
     const { vendorUserId } = await this.getTenantVendor(tenantId);
     return this.requirementsService.cancelRequirement(id, vendorUserId, dto, actorRole ?? UserRole.CORPORATE_ADMIN);
   }
 
-  async retryBooking(tenantId: string, id: string) {
-    await this.assertTenantBooking(tenantId, id);
+  async retryBooking(tenantId: string, id: string, managerUserId?: string) {
+    await this.assertTenantBooking(tenantId, id, managerUserId);
     const { vendorUserId } = await this.getTenantVendor(tenantId);
     return this.requirementsService.retryRequirement(id, vendorUserId);
   }
 
-  private async assertTenantBooking(tenantId: string, id: string) {
+  private async assertTenantBooking(tenantId: string, id: string, managerUserId?: string) {
     const requirement = await this.db.requirement.findUnique({
       where: { id },
-      select: { corporateTenantId: true },
+      select: {
+        corporateTenantId: true,
+        riderEmployeeId: true,
+        customBookingItinerary: true,
+      },
     });
     if (!requirement || requirement.corporateTenantId !== tenantId) {
       throw new NotFoundException('Booking not found');
     }
+    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId);
+    if (!this.bookingHasManagerEmployee(requirement, managerEmployeeIds)) {
+      throw new NotFoundException('Booking not found');
+    }
   }
 
-  async getSummary(tenantId: string) {
+  async getSummary(tenantId: string, managerUserId?: string) {
+    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId);
     const rows = await this.db.requirement.findMany({
-      where: { corporateTenantId: tenantId },
+      where: {
+        corporateTenantId: tenantId,
+        ...(managerEmployeeIds ? this.managerBookingWhere(managerEmployeeIds) : {}),
+      } as any,
       select: { status: true, quantity: true, assignedQuantity: true, totalAmount: true },
     });
     const summary = {

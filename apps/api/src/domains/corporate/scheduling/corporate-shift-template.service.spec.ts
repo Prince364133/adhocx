@@ -1,7 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { UserRole } from '@adhocx/contracts';
 import * as XLSX from '@e965/xlsx';
 import { CorporateShiftTemplateService } from './corporate-shift-template.service';
+import { CorporateSchedulingController } from './corporate-scheduling.controller';
 
 function csvBuffer(rows: unknown[][]): Buffer {
   const workbook = XLSX.utils.book_new();
@@ -55,10 +56,13 @@ describe('CorporateShiftTemplateService manager workflows', () => {
     service = new CorporateShiftTemplateService(db, audit, undefined, demand);
   });
 
-  it('scopes manager shift-template lists to templates they own', async () => {
-    db.corporateShiftTemplate.findMany.mockResolvedValue([]);
+  it('scopes manager shift-template lists to shifts containing their employees', async () => {
+    db.corporateEmployee.findMany.mockResolvedValue([{ id: 'employee-1' }]);
+    db.corporateShiftTemplate.findMany.mockResolvedValue([
+      { id: 'shift-1', employeeIds: ['employee-1', 'employee-outside-team'] },
+    ]);
 
-    await service.listShiftTemplates(
+    const result = await service.listShiftTemplates(
       'tenant-1',
       'manager-1',
       UserRole.CORPORATE_MANAGER,
@@ -66,8 +70,45 @@ describe('CorporateShiftTemplateService manager workflows', () => {
 
     expect(db.corporateShiftTemplate.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { tenantId: 'tenant-1', managerUserId: 'manager-1' },
+        where: {
+          tenantId: 'tenant-1',
+          OR: [
+            { managerUserId: 'manager-1' },
+            { employeeIds: { hasSome: ['employee-1'] } },
+          ],
+        },
       }),
+    );
+    expect(result).toEqual([{ id: 'shift-1', employeeIds: ['employee-1'] }]);
+  });
+
+  it('returns no schedules to a manager with no direct reports', async () => {
+    db.corporateEmployee.findMany.mockResolvedValue([]);
+
+    await expect(
+      service.listShiftTemplates('tenant-1', 'manager-1', UserRole.CORPORATE_MANAGER),
+    ).resolves.toEqual([]);
+    expect(db.corporateShiftTemplate.findMany).not.toHaveBeenCalled();
+  });
+
+  it('requires an authenticated manager identity for schedule access', async () => {
+    await expect(
+      service.listShiftTemplates('tenant-1', undefined, UserRole.CORPORATE_MANAGER),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('normalizes legacy manager tokens before listing schedules', async () => {
+    const shifts = { listShiftTemplates: jest.fn().mockResolvedValue([]) };
+    const controller = new CorporateSchedulingController(shifts as any, {} as any);
+
+    await controller.listShiftTemplates('tenant-1', {
+      user: { id: 'manager-1', role: 'CORP_MANAGER' },
+    });
+
+    expect(shifts.listShiftTemplates).toHaveBeenCalledWith(
+      'tenant-1',
+      'manager-1',
+      UserRole.CORPORATE_MANAGER,
     );
   });
 

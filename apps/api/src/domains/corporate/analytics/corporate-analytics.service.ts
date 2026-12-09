@@ -98,28 +98,37 @@ export class CorporateAnalyticsService {
       ...(f.tenantId ? { tenantId: f.tenantId } : {}),
       shiftDate: { gte: f.fromDate, lte: f.toDate },
       ...officeFilter,
+      ...(f.managerUserId
+        ? { stops: { some: { employee: { managerUserId: f.managerUserId } } } }
+        : {}),
       ...(f.direction ? { direction: f.direction } : {}),
       ...(f.shiftTime ? { shiftTime: f.shiftTime } : {}),
     };
   }
 
   private requestWhere(f: AnalyticsFilter): Record<string, any> {
-    const officeFilter = f.officeId
-      ? { employee: { officeId: f.officeId } }
-      : f.officeScope && f.officeScope.length > 0
-        ? { employee: { officeId: { in: f.officeScope } } }
-        : {};
+    const employeeFilter = {
+      ...(f.officeId ? { officeId: f.officeId } : {}),
+      ...(!f.officeId && f.officeScope && f.officeScope.length > 0
+        ? { officeId: { in: f.officeScope } }
+        : {}),
+      ...(f.managerUserId ? { managerUserId: f.managerUserId } : {}),
+    };
     return {
       ...(f.tenantId ? { tenantId: f.tenantId } : {}),
       scheduledDate: { gte: f.fromDate, lte: f.toDate },
-      ...officeFilter,
+      ...(Object.keys(employeeFilter).length ? { employee: employeeFilter } : {}),
       ...(f.direction ? { direction: f.direction } : {}),
       ...(f.shiftTime ? { shiftTime: f.shiftTime } : {}),
     };
   }
 
   private stopWhere(f: AnalyticsFilter): Record<string, any> {
-    return { employeeId: { not: null }, route: this.routeWhere(f) };
+    return {
+      employeeId: { not: null },
+      ...(f.managerUserId ? { employee: { managerUserId: f.managerUserId } } : {}),
+      route: this.routeWhere(f),
+    };
   }
 
   private sosWhere(f: AnalyticsFilter): Record<string, any> {
@@ -134,6 +143,9 @@ export class CorporateAnalyticsService {
       route: {
         ...(f.tenantId ? { tenantId: f.tenantId } : {}),
         ...officeFilter,
+        ...(f.managerUserId
+          ? { stops: { some: { employee: { managerUserId: f.managerUserId } } } }
+          : {}),
         ...(f.direction ? { direction: f.direction } : {}),
         ...(f.shiftTime ? { shiftTime: f.shiftTime } : {}),
       },
@@ -302,6 +314,7 @@ export class CorporateAnalyticsService {
     const employeeWhere = {
       tenantId: f.tenantId,
       ...(f.officeId ? { officeId: f.officeId } : {}),
+      ...(f.managerUserId ? { managerUserId: f.managerUserId } : {}),
       transportRequests: { some: requestScope },
     };
 
@@ -462,7 +475,12 @@ export class CorporateAnalyticsService {
       if (routes.length === 0) break;
       const groups: any[] = await db.corporateRouteStop.groupBy({
         by: ['routeId', 'status'],
-        where: { routeId: { in: routes.map((r) => r.id) }, employeeId: { not: null }, status: { in: ['BOARDED', 'NO_SHOW'] } },
+        where: {
+          routeId: { in: routes.map((r) => r.id) },
+          employeeId: { not: null },
+          ...(f.managerUserId ? { employee: { managerUserId: f.managerUserId } } : {}),
+          status: { in: ['BOARDED', 'NO_SHOW'] },
+        },
         _count: { _all: true },
       });
       const per = new Map<string, { boarded: number; noShows: number }>();

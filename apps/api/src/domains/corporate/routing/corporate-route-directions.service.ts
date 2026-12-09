@@ -68,12 +68,13 @@ export class CorporateRouteDirectionsService {
    */
   public async getDirectionsForRoute(
     routeId: string,
-    opts: boolean | { forceRefresh?: boolean; routeRecord?: any } = {},
+    opts: boolean | { forceRefresh?: boolean; routeRecord?: any; useCache?: boolean } = {},
   ): Promise<RouteDirectionsResult> {
-    const { forceRefresh = false, routeRecord } = typeof opts === 'boolean' ? { forceRefresh: opts } : opts;
+    const { forceRefresh = false, routeRecord, useCache = true } =
+      typeof opts === 'boolean' ? { forceRefresh: opts } : opts;
     const cacheKey = `corp:route:dir:${routeId}`;
     let refresh = forceRefresh;
-    if (refresh && this.redis) {
+    if (useCache && refresh && this.redis) {
       // Throttle: a second "refresh" inside the window is served from cache.
       try {
         const token = await this.redis.acquireLockToken(`corp:route:dir:refresh:${routeId}`, this.REFRESH_THROTTLE_SECONDS);
@@ -82,7 +83,7 @@ export class CorporateRouteDirectionsService {
         // Redis unavailable: fall through to a live compute
       }
     }
-    if (!refresh && this.redis) {
+    if (useCache && !refresh && this.redis) {
       try {
         const cached = await this.redis.get(cacheKey);
         if (cached) {
@@ -127,7 +128,7 @@ export class CorporateRouteDirectionsService {
 
     const result = await this.computeFromRouteRecord(route);
 
-    if (this.redis && result.isRealRoad) {
+    if (useCache && this.redis && result.isRealRoad) {
       try {
         await this.redis.set(cacheKey, JSON.stringify(result), this.CACHE_TTL_SECONDS);
       } catch (err: any) {

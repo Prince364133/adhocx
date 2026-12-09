@@ -430,6 +430,9 @@ export class CorporateTripExecutionController {
     const skip = (pageNum - 1) * take;
 
     const where: any = { tenantId: scopedTenantId };
+    if (req?.user?.role === UserRole.CORPORATE_MANAGER) {
+      where.employee = { managerUserId: req?.user?.id || req?.user?.sub };
+    }
     if (status && status !== 'ALL') {
       where.status = status;
     }

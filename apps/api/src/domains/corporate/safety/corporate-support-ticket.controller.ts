@@ -32,6 +32,7 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { CorporateResource, CorporateTenantScoped } from '../../../common/decorators/corporate-resource.decorator';
 import { StorageService, uploadSigningSecret } from '../../../common/storage/storage.service';
 import { CorporateSupportTicketService, SupportTicketActor } from './corporate-support-ticket.service';
+import { corporateManagerUserId, normalizeCorporateManagerRole } from '../../../common/utils/corporate-manager';
 import {
   AssignCorporateTicketDto,
   CreateCorporateSupportTicketDto,
@@ -53,9 +54,10 @@ const parseIntOrUndefined = (value?: string): number | undefined => {
 
 const resolveActor = (req: any): SupportTicketActor => ({
   userId: req.user?.id || req.user?.sub,
-  role: req.user?.role,
+  role: normalizeCorporateManagerRole(req.user?.role) ?? String(req.user?.role ?? ''),
   corporateTenantId: req.user?.corporateTenantId,
   corporateEmployeeId: req.user?.corporateEmployeeId,
+  managerUserId: corporateManagerUserId(req.user),
 });
 const actorFromRequest = resolveActor;
 @ApiTags('Corporate ETS - Support Tickets')
@@ -208,6 +210,7 @@ export class CorporateSupportTicketController {
       employeeId: actor.role === UserRole.EMPLOYEE
         ? await this.tickets.getEmployeeIdForUser(actor.userId!)
         : undefined,
+      managerUserId: actor.managerUserId,
     });
   }
 
