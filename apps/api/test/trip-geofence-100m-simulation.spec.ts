@@ -311,6 +311,7 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
     await expect(
       tripsService.markArrived('trip-sim-1', 'usr-drv-sim-1', {
         currentLocation: { latitude: dbState.driver.currentLat, longitude: PICKUP.lng },
+        accuracyM: 5,
       }),
     ).rejects.toThrow(BadRequestException);
 
@@ -333,6 +334,7 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
     // 4. Driver taps ARRIVED at 90m -> succeeds & vendor receives TRIP_DRIVER_ARRIVED
     const arrivedRes = await tripsService.markArrived('trip-sim-1', 'usr-drv-sim-1', {
       currentLocation: { latitude: dbState.driver.currentLat, longitude: PICKUP.lng },
+      accuracyM: 5,
     });
     expect(arrivedRes.status).toBe(TripStatus.ARRIVED);
 
@@ -340,6 +342,7 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
     await tripsService.startTrip('trip-sim-1', 'usr-drv-sim-1', {
       otp: '5678',
       currentLocation: { latitude: offsetNorthMeters(PICKUP.lat, 40), longitude: PICKUP.lng },
+      accuracyM: 5,
     });
     const detailWithin100 = await tripsService.getTripById('trip-sim-1', 'usr-vnd-sim-1', UserRole.VENDOR);
     expect(detailWithin100.canVendorCancelPostOtp).toBe(true);
@@ -384,6 +387,7 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
     await expect(
       tripsService.completeTrip('trip-sim-1', 'usr-drv-sim-1', {
         currentLocation: { latitude: dbState.driver.currentLat, longitude: DROP.lng },
+        accuracyM: 5,
       } as any),
     ).rejects.toThrow(BadRequestException);
 
@@ -400,6 +404,7 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
 
     const completed = await tripsService.completeTrip('trip-sim-1', 'usr-drv-sim-1', {
       currentLocation: { latitude: offsetNorthMeters(DROP.lat, 50), longitude: DROP.lng },
+      accuracyM: 5,
     } as any);
     expect(completed.status).toBe(TripStatus.COMPLETED);
     expect(haversineMeters(PICKUP.lat, PICKUP.lng, DROP.lat, DROP.lng)).toBeGreaterThan(5000);
