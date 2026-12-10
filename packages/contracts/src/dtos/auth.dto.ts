@@ -7,6 +7,7 @@ import {
   IsEmail,
 } from "class-validator";
 import { UserRole } from "../enums";
+import { VerificationRejectionItemDto } from "./admin.dto";
 
 export class RequestOtpDto {
   @IsOptional()
@@ -268,6 +269,7 @@ export class UserMeResponseDto {
     gstNumber?: string | null;
     verificationStatus: string;
     rejectionReason?: string;
+    rejectedItems?: VerificationRejectionItemDto[];
     createdAt?: any;
     brandName?: string;
     businessType?: string;
@@ -298,6 +300,7 @@ export class UserMeResponseDto {
     isFleetDriver?: boolean;
     fleetId?: string;
     rejectionReason?: string;
+    rejectedItems?: VerificationRejectionItemDto[];
     createdAt?: any;
     profilePhotoUrl?: string;
     dlFrontUrl?: string;

@@ -431,5 +431,58 @@ describe('DriversService Unit Tests', () => {
     });
     expect(db.driver.update.mock.calls[2][0].data.aadharFrontUrl).toBeUndefined();
   });
+
+  it('should return signed accessUrl on PROFILE_PHOTO upload and signed profilePhotoUrl on getProfile', async () => {
+    storage.saveFile.mockResolvedValueOnce({
+      url: 'https://api.adhocx.com/uploads/fleet-avatar.jpg',
+      filename: 'fleet-avatar.jpg',
+      size: 2048,
+      checksum: 'chk-avatar',
+    });
+    storage.getDocumentAccessUrl = jest.fn(
+      async (raw: string) => `${raw}?exp=1999999999&sig=signed123`,
+    );
+
+    db.driver.findUnique
+      .mockResolvedValueOnce({
+        id: 'drv-fleet-1',
+        userId: 'usr-fleet-1',
+        fleetId: 'fleet-1',
+        kycDocuments: {},
+      })
+      .mockResolvedValueOnce({
+        id: 'drv-fleet-1',
+        userId: 'usr-fleet-1',
+        fleetId: 'fleet-1',
+        fleet: { id: 'fleet-1', name: 'Metro Fleet', code: 'FLT-1' },
+        fullName: 'Fleet Driver',
+        phone: '+919876543210',
+        verificationStatus: VerificationStatus.VERIFIED,
+        availabilityStatus: DriverAvailability.AVAILABLE,
+        kycDocuments: {
+          profilePhotoUrl: 'https://api.adhocx.com/uploads/fleet-avatar.jpg',
+        },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    db.driver.update.mockResolvedValue({});
+
+    const uploaded = await service.uploadDocument('usr-fleet-1', {
+      documentType: 'PROFILE_PHOTO',
+      filename: 'avatar.jpg',
+      mimeType: 'image/jpeg',
+      contentBase64: Buffer.from('avatar').toString('base64'),
+    });
+
+    expect(uploaded.url).toBe('https://api.adhocx.com/uploads/fleet-avatar.jpg');
+    expect(uploaded.accessUrl).toBe(
+      'https://api.adhocx.com/uploads/fleet-avatar.jpg?exp=1999999999&sig=signed123',
+    );
+
+    const profile = await service.getProfile('usr-fleet-1');
+    expect(profile.profilePhotoUrl).toBe(
+      'https://api.adhocx.com/uploads/fleet-avatar.jpg?exp=1999999999&sig=signed123',
+    );
+  });
 });
 

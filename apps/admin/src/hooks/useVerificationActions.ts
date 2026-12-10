@@ -2,10 +2,20 @@
 
 import { useState, useCallback } from 'react';
 import { adminApi, complianceBlockersFromError } from '../lib/api/client';
-import { DigioComplianceAlert, VerificationItem } from '../lib/api/types';
+import {
+  DigioComplianceAlert,
+  VerificationItem,
+  VerificationRejectionItem,
+} from '../lib/api/types';
+import { ReviewModalMode } from '../components/verifications/VerificationReviewModal';
 
 export function useVerificationActions(
-  onStatusUpdated?: (id: string, status: 'VERIFIED' | 'REJECTED', reason?: string) => void,
+  onStatusUpdated?: (
+    id: string,
+    status: 'VERIFIED' | 'REJECTED',
+    reason?: string,
+    rejectedItems?: VerificationRejectionItem[],
+  ) => void,
 ) {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -13,11 +23,11 @@ export function useVerificationActions(
   /** Issues the API returned with a 400 COMPLIANCE_BLOCKERS on the last approval attempt. */
   const [approvalBlockers, setApprovalBlockers] = useState<{ itemId: string; issues: DigioComplianceAlert[] } | null>(null);
 
-  // Decline dialog state
-  const [isDeclineModalOpen, setIsDeclineModalOpen] = useState<boolean>(false);
-  const [declineTarget, setDeclineTarget] = useState<VerificationItem | null>(null);
-  const [selectedPresetReason, setSelectedPresetReason] = useState<string>('');
-  const [customDeclineNotes, setCustomDeclineNotes] = useState<string>('');
+  // Unified review checklist modal state (used for both Approve and Reject)
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState<boolean>(false);
+  const [reviewModalMode, setReviewModalMode] = useState<ReviewModalMode>('APPROVE');
+  const [reviewTarget, setReviewTarget] = useState<VerificationItem | null>(null);
+  const [reviewOverrideReason, setReviewOverrideReason] = useState<string>('');
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -26,8 +36,33 @@ export function useVerificationActions(
     }, 4000);
   }, []);
 
+  const openApproveReview = useCallback((item: VerificationItem, overrideReason?: string) => {
+    setReviewTarget(item);
+    setReviewModalMode('APPROVE');
+    setReviewOverrideReason(overrideReason || '');
+    setIsReviewModalOpen(true);
+  }, []);
+
+  const openDeclineDialog = useCallback((item: VerificationItem) => {
+    setReviewTarget(item);
+    setReviewModalMode('REJECT');
+    setReviewOverrideReason('');
+    setIsReviewModalOpen(true);
+  }, []);
+
+  const closeReviewModal = useCallback(() => {
+    setIsReviewModalOpen(false);
+    setReviewTarget(null);
+    setReviewOverrideReason('');
+  }, []);
+
   const approveApplication = useCallback(
-    async (item: VerificationItem, notes?: string, overrideReason?: string) => {
+    async (
+      item: VerificationItem,
+      notes?: string,
+      overrideReason?: string,
+      verifiedChecklist?: string[],
+    ) => {
       setIsProcessing(true);
       setActionError(null);
 
@@ -37,9 +72,14 @@ export function useVerificationActions(
             item.id,
             notes || 'Verified and approved by Super Admin',
             overrideReason || 'Approved by admin override',
+            verifiedChecklist,
           );
         } else if (item.entityType === 'VENDOR') {
-          await adminApi.verifyVendor(item.id, notes || 'Verified and approved by Super Admin');
+          await adminApi.verifyVendor(
+            item.id,
+            notes || 'Verified and approved by Super Admin',
+            verifiedChecklist,
+          );
         } else if (item.entityType === 'FLEET') {
           await adminApi.updateFleetStatus(item.id, 'ACTIVE', notes || 'Approved via Verification Center');
         } else {
@@ -49,6 +89,7 @@ export function useVerificationActions(
 
         onStatusUpdated?.(item.id, 'VERIFIED');
         setApprovalBlockers(null);
+        closeReviewModal();
         showToast(`Successfully approved ${item.name} (${item.entityType})`);
         return true;
       } catch (err: any) {
@@ -56,7 +97,7 @@ export function useVerificationActions(
         if (blockers) {
           setApprovalBlockers({ itemId: item.id, issues: blockers });
           setActionError(err.message || 'Compliance blockers must be resolved or overridden with a reason');
-          showToast(`${item.name} has compliance blockers: open the application and add an override reason to approve.`);
+          showToast(`${item.name} has compliance blockers: add an override reason to approve.`);
           return false;
         }
         setActionError(err.message || 'Verification update failed');
@@ -66,70 +107,61 @@ export function useVerificationActions(
         setIsProcessing(false);
       }
     },
-    [onStatusUpdated, showToast],
+    [onStatusUpdated, showToast, closeReviewModal],
   );
 
-  const openDeclineDialog = useCallback((item: VerificationItem) => {
-    setDeclineTarget(item);
-    setSelectedPresetReason('Blurry or unreadable Driving License image');
-    setCustomDeclineNotes('');
-    setIsDeclineModalOpen(true);
-  }, []);
+  const rejectApplication = useCallback(
+    async (
+      item: VerificationItem,
+      reason: string,
+      rejectedItems: VerificationRejectionItem[],
+    ) => {
+      const cleanReason =
+        reason.trim() ||
+        'Application details do not meet platform verification standards.';
 
-  const closeDeclineDialog = useCallback(() => {
-    setIsDeclineModalOpen(false);
-    setDeclineTarget(null);
-    setSelectedPresetReason('');
-    setCustomDeclineNotes('');
-  }, []);
+      setIsProcessing(true);
+      setActionError(null);
 
-  const confirmDecline = useCallback(async () => {
-    if (!declineTarget) return;
+      try {
+        if (item.entityType === 'DRIVER') {
+          await adminApi.rejectDriver(item.id, cleanReason, rejectedItems);
+        } else if (item.entityType === 'FLEET') {
+          await adminApi.updateFleetStatus(item.id, 'INACTIVE', cleanReason);
+        } else {
+          await adminApi.rejectVendor(item.id, cleanReason, rejectedItems);
+        }
 
-    const fullReason = customDeclineNotes.trim()
-      ? `${selectedPresetReason}: ${customDeclineNotes.trim()}`
-      : selectedPresetReason || 'Application details do not meet platform verification standards.';
-
-    setIsProcessing(true);
-    setActionError(null);
-
-    try {
-      if (declineTarget.entityType === 'DRIVER') {
-        await adminApi.rejectDriver(declineTarget.id, fullReason);
-      } else if (declineTarget.entityType === 'FLEET') {
-        await adminApi.updateFleetStatus(declineTarget.id, 'INACTIVE', fullReason);
-      } else {
-        await adminApi.rejectVendor(declineTarget.id, fullReason);
+        onStatusUpdated?.(item.id, 'REJECTED', cleanReason, rejectedItems);
+        showToast(`Declined application for ${item.name}. Feedback sent to user.`);
+        closeReviewModal();
+        return true;
+      } catch (err: any) {
+        setActionError(err.message || 'Decline update failed');
+        showToast(`Failed to decline ${item.name}: ${err.message || 'Server error'}`);
+        closeReviewModal();
+        return false;
+      } finally {
+        setIsProcessing(false);
       }
-
-      onStatusUpdated?.(declineTarget.id, 'REJECTED', fullReason);
-      showToast(`Declined application for ${declineTarget.name}. Feedback sent to user.`);
-      closeDeclineDialog();
-      return true;
-    } catch (err: any) {
-      setActionError(err.message || 'Decline update failed');
-      showToast(`Failed to decline ${declineTarget.name}: ${err.message || 'Server error'}`);
-      closeDeclineDialog();
-      return false;
-    } finally {
-      setIsProcessing(false);
-    }
-  }, [declineTarget, selectedPresetReason, customDeclineNotes, onStatusUpdated, showToast, closeDeclineDialog]);
+    },
+    [onStatusUpdated, showToast, closeReviewModal],
+  );
 
   return {
     isProcessing,
     actionError,
     toastMessage,
-    isDeclineModalOpen,
-    declineTarget,
-    selectedPresetReason,
-    setSelectedPresetReason,
-    customDeclineNotes,
-    setCustomDeclineNotes,
-    approveApplication,
+    isReviewModalOpen,
+    reviewModalMode,
+    setReviewModalMode,
+    reviewTarget,
+    reviewOverrideReason,
     approvalBlockers,
+    openApproveReview,
     openDeclineDialog,
-    closeDeclineDialog,
-    confirmDecline,
+    closeReviewModal,
+    approveApplication,
+    rejectApplication,
   };
 }

@@ -87,30 +87,6 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
     }
   }
 
-  /// Converts relative, base64, localhost, or CDN image paths into fully-qualified URLs.
-  static String resolveDocumentUrl(String? rawUrl) {
-    if (rawUrl == null || rawUrl.trim().isEmpty) return '';
-    final trimmed = rawUrl.trim();
-
-    if (trimmed.startsWith('data:image')) {
-      return trimmed;
-    }
-
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      if (trimmed.contains('localhost') || trimmed.contains('127.0.0.1')) {
-        return trimmed.replaceAll(
-          RegExp(r'http://(localhost|127\.0\.0\.1)(:\d+)?'),
-          'https://api.adhocx.com',
-        );
-      }
-      return trimmed;
-    }
-
-    final cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
-    final apiBase = ApiClient.instance.baseUrl.replaceAll('/api/v1', '');
-    return '$apiBase$cleanPath';
-  }
-
   Widget _buildSectionCard({
     required bool isDark,
     required String title,
@@ -222,20 +198,28 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
       setState(() => _isUploadingPhoto = true);
       final bytes = await image.readAsBytes();
 
+      final lower = image.name.toLowerCase();
+      final mimeType = (image.mimeType != null && image.mimeType!.contains('/'))
+          ? image.mimeType!
+          : (lower.endsWith('.png')
+              ? 'image/png'
+              : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg'));
+
       final res = await DriverService.instance.uploadProfilePhoto(
         fileBytes: bytes,
         fileName: image.name.isNotEmpty ? image.name : 'profile_photo.jpg',
-        mimeType: image.mimeType ?? 'image/jpeg',
+        mimeType: mimeType,
       );
 
-      final uploadedUrl = (res is Map && res['url'] != null)
-          ? res['url'].toString()
-          : (res is Map && res['data'] is Map && res['data']['url'] != null)
-              ? res['data']['url'].toString()
-              : null;
+      final uploadedUrl = _firstNonEmptyPhoto([
+        res is Map ? res['accessUrl'] : null,
+        res is Map ? res['url'] : null,
+        res is Map && res['data'] is Map ? res['data']['accessUrl'] : null,
+        res is Map && res['data'] is Map ? res['data']['url'] : null,
+      ]);
 
       if (!mounted) return;
-      if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
+      if (uploadedUrl != null) {
         setState(() {
           if (_profile != null) {
             _profile!['profilePhotoUrl'] = uploadedUrl;
@@ -336,17 +320,18 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         (driverProf?['kycDocuments'] is Map ? driverProf!['kycDocuments'] as Map : null) ??
         (vendorProf?['kycDocuments'] is Map ? vendorProf!['kycDocuments'] as Map : null);
 
-    final rawPhoto = _profile?['profilePhotoUrl']?.toString() ??
-        _profile?['photoUrl']?.toString() ??
-        kycDocs?['profilePhotoUrl']?.toString() ??
-        user?.effectivePhotoUrl ??
-        user?.photoUrl ??
-        driverProf?['profilePhotoUrl']?.toString() ??
-        vendorProf?['logoUrl']?.toString() ??
-        (onboarding.profilePhotoUrl != null && onboarding.profilePhotoUrl!.isNotEmpty ? onboarding.profilePhotoUrl : null) ??
-        (onboarding.selfieUrl != null && onboarding.selfieUrl!.isNotEmpty ? onboarding.selfieUrl : null);
-
-    final profilePhotoUrl = resolveDocumentUrl(rawPhoto);
+    final rawPhoto = _firstNonEmptyPhoto([
+      _profile?['profilePhotoUrl'],
+      _profile?['photoUrl'],
+      _extractProfilePhotoFromDocs(_profile?['documents']),
+      kycDocs?['profilePhotoUrl'],
+      user?.effectivePhotoUrl,
+      user?.photoUrl,
+      driverProf?['profilePhotoUrl'],
+      vendorProf?['logoUrl'],
+      onboarding.profilePhotoUrl,
+      onboarding.selfieUrl,
+    ]);
 
     final rawVerification = (_profile?['verificationStatus'] ?? driverProf?['verificationStatus'] ?? vendorProf?['verificationStatus'] ?? 'PENDING').toString().toUpperCase();
     final isVerified = rawVerification == 'VERIFIED' || rawVerification == 'APPROVED';
@@ -502,7 +487,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                                                 )
                                               : AppProfileAvatar(
                                                   radius: 36,
-                                                  imageUrl: profilePhotoUrl,
+                                                  imageUrl: rawPhoto,
                                                   name: name,
                                                   isDark: isDark,
                                                 ),
@@ -898,6 +883,26 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         ),
       ),
     );
+  }
+
+  static String? _firstNonEmptyPhoto(List<dynamic> candidates) {
+    for (final c in candidates) {
+      if (c == null) continue;
+      final s = c.toString().trim();
+      if (s.isNotEmpty && s != 'null' && s != 'undefined') return s;
+    }
+    return null;
+  }
+
+  static String? _extractProfilePhotoFromDocs(dynamic docs) {
+    if (docs is! List) return null;
+    for (final doc in docs) {
+      if (doc is Map && doc['documentType']?.toString().toUpperCase() == 'PROFILE_PHOTO') {
+        final url = _firstNonEmptyPhoto([doc['fileUrl'], doc['url']]);
+        if (url != null) return url;
+      }
+    }
+    return null;
   }
 
   Widget _buildMetricTile({

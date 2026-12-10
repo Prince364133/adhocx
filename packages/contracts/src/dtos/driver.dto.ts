@@ -2,6 +2,7 @@ import { IsDateString, IsEnum, IsIn, IsLatitude, IsLongitude, IsNumber, IsOption
 import { Transform, Type } from 'class-transformer';
 import { DriverAvailability, VerificationStatus } from '../enums';
 import { GeoLocationDto } from './common.dto';
+import { VerificationRejectionItemDto } from './admin.dto';
 
 export class UpdateAvailabilityDto {
   @Transform(({ value, obj }) => {
@@ -242,6 +243,7 @@ export class DriverProfileDto {
   /** ISO timestamp until which the driver receives no new offers (anti-cherry-picking pause). */
   cooldownUntil?: string;
   rejectionReason?: string;
+  rejectedItems?: VerificationRejectionItemDto[];
   currentLocation?: GeoLocationDto;
   dlFrontUrl?: string;
   dlBackUrl?: string;
@@ -475,6 +477,7 @@ export class UploadDocumentDto {
 
 export class UploadDocumentResponseDto {
   url!: string;
+  accessUrl?: string;
   filename!: string;
   size!: number;
   checksum!: string;

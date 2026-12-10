@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/utils/name_utils.dart';
+import 'auth_service.dart';
 import 'digio_service.dart';
 
 enum OnboardingStepTarget {
@@ -101,6 +102,116 @@ class OnboardingProvider extends ChangeNotifier {
   bool _insuranceVerifiedDigitally = false;
   OnboardingStepTarget? _pendingMissingTarget;
   String? _pendingMissingBanner;
+  List<VerificationRejectedItem> _rejectedItems = [];
+  final Set<String> _resolvedRejectedKeys = <String>{};
+
+  bool get isResubmissionMode => _rejectedItems.isNotEmpty;
+  List<VerificationRejectedItem> get rejectedItems => List.unmodifiable(_rejectedItems);
+  Set<String> get resolvedRejectedKeys => Set.unmodifiable(_resolvedRejectedKeys);
+
+  static String canonicalRejectedKey(String rawKey) {
+    final upper = rawKey.trim().toUpperCase();
+    if (upper == 'DL_FRONT' || upper == 'DRIVING_LICENSE_FRONT') return 'DRIVING_LICENSE';
+    if (upper == 'AADHAAR_FRONT' || upper == 'AADHAAR' || upper == 'AADHAR') return 'AADHAR_FRONT';
+    if (upper == 'AADHAAR_BACK') return 'AADHAR_BACK';
+    if (upper == 'PAN') return 'PAN_CARD';
+    if (upper == 'SELFIE') return 'PROFILE_PHOTO';
+    if (upper == 'RC_BOOK') return 'RC_FRONT';
+    return upper;
+  }
+
+  bool isItemRejected(String key) {
+    final norm = canonicalRejectedKey(key);
+    return _rejectedItems.any((e) => canonicalRejectedKey(e.key) == norm);
+  }
+
+  bool isAnyItemRejected(List<String> keys) => keys.any(isItemRejected);
+
+  String? rejectionNoteFor(String key) {
+    final norm = canonicalRejectedKey(key);
+    for (final item in _rejectedItems) {
+      if (canonicalRejectedKey(item.key) == norm) return item.note;
+    }
+    return null;
+  }
+
+  bool isItemResolved(String key) => _resolvedRejectedKeys.contains(canonicalRejectedKey(key));
+
+  bool get areAllRejectedItemsResolved =>
+      _rejectedItems.every((e) => _resolvedRejectedKeys.contains(canonicalRejectedKey(e.key)));
+
+  void setRejectedItems(List<VerificationRejectedItem> items, {bool resetResolved = true, bool notify = true}) {
+    _rejectedItems = List<VerificationRejectedItem>.from(items);
+    if (resetResolved) _resolvedRejectedKeys.clear();
+    if (notify) notifyListeners();
+  }
+
+  void clearRejectedItems({bool notify = true}) {
+    _rejectedItems = [];
+    _resolvedRejectedKeys.clear();
+    if (notify) notifyListeners();
+  }
+
+  void markRejectedItemResolved(String key, {bool notify = true}) {
+    final norm = canonicalRejectedKey(key);
+    if (!isItemRejected(norm)) return;
+    if (_resolvedRejectedKeys.add(norm) && notify) {
+      notifyListeners();
+    }
+  }
+
+  static OnboardingStepTarget stepForRejectedItem(VerificationRejectedItem item) {
+    final key = canonicalRejectedKey(item.key);
+    final cat = item.category.trim().toUpperCase();
+    if (cat == 'BASIC_DETAILS' ||
+        const {
+          'FULL_NAME',
+          'PHONE',
+          'EMAIL',
+          'DATE_OF_BIRTH',
+          'GENDER',
+          'ADDRESS',
+          'EMERGENCY_CONTACT',
+        }.contains(key)) {
+      return OnboardingStepTarget.basicDetails;
+    }
+    if (cat == 'FACE_VERIFICATION' || key == 'PROFILE_PHOTO') {
+      return OnboardingStepTarget.faceVerification;
+    }
+    if (cat == 'VEHICLE_DETAIL' ||
+        cat == 'VEHICLE_DOC' ||
+        const {
+          'VEHICLE_DETAILS',
+          'RC_FRONT',
+          'RC_BACK',
+          'INSURANCE',
+          'VEHICLE_PHOTO',
+        }.contains(key)) {
+      return OnboardingStepTarget.vehicleDetails;
+    }
+    return OnboardingStepTarget.identityDocs;
+  }
+
+  List<VerificationRejectedItem> rejectedItemsForStep(OnboardingStepTarget step) =>
+      _rejectedItems.where((i) => stepForRejectedItem(i) == step).toList();
+
+  OnboardingStepTarget? nextUnresolvedRejectedStep({OnboardingStepTarget? afterStep}) {
+    const order = [
+      OnboardingStepTarget.basicDetails,
+      OnboardingStepTarget.identityDocs,
+      OnboardingStepTarget.faceVerification,
+      OnboardingStepTarget.vehicleDetails,
+    ];
+    final startIndex = afterStep != null ? order.indexOf(afterStep) + 1 : 0;
+    for (int i = startIndex; i < order.length; i++) {
+      final step = order[i];
+      final stepItems = rejectedItemsForStep(step);
+      if (stepItems.any((item) => !isItemResolved(item.key))) {
+        return step;
+      }
+    }
+    return null;
+  }
 
   void setPendingMissingPrompt(OnboardingStepTarget target, String message) {
     _pendingMissingTarget = target;
@@ -689,6 +800,20 @@ class OnboardingProvider extends ChangeNotifier {
     fillUrl(_insuranceUrl, profile['insuranceDocUrl'], (u) => _insuranceUrl = u);
     fillUrl(_vehiclePhotoUrl, profile['vehiclePhotoUrl'], (u) => _vehiclePhotoUrl = u);
 
+    if (profile['verificationStatus']?.toString().toUpperCase() == 'REJECTED' &&
+        _rejectedItems.isEmpty &&
+        profile['rejectedItems'] is List) {
+      final parsed = (profile['rejectedItems'] as List)
+          .whereType<Map>()
+          .map((e) => VerificationRejectedItem.fromJson(Map<String, dynamic>.from(e)))
+          .where((e) => e.key.isNotEmpty)
+          .toList();
+      if (parsed.isNotEmpty) {
+        _rejectedItems = parsed;
+        changed = true;
+      }
+    }
+
     if (changed && notify) {
       notifyListeners();
     }
@@ -858,6 +983,8 @@ class OnboardingProvider extends ChangeNotifier {
     _insuranceExpiry = '';
     _pendingMissingTarget = null;
     _pendingMissingBanner = null;
+    _rejectedItems = [];
+    _resolvedRejectedKeys.clear();
     notifyListeners();
   }
 }

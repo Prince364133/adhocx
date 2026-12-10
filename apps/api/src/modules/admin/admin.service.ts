@@ -245,6 +245,11 @@ export class AdminService {
         profilePhotoUrl: await this.documentUrl(d.profilePhotoUrl || kyc.profilePhotoUrl),
         ...docs,
         kycDocuments: kyc,
+        rejectedItems:
+          d.verificationStatus === VerificationStatus.REJECTED &&
+          Array.isArray(kyc?.verificationRejection?.items)
+            ? kyc.verificationRejection.items
+            : undefined,
       };
     }));
 
@@ -447,6 +452,11 @@ export class AdminService {
       phone: driver.phone || driver.user?.phone || '',
       email: driver.user?.email || (driver.kycDocuments as any)?.email || undefined,
       fullName: sanitizeRealName(driver.fullName) || sanitizeRealName(driver.user?.fullName) || driver.phone || 'Driver Applicant',
+      rejectedItems:
+        driver.verificationStatus === VerificationStatus.REJECTED &&
+        Array.isArray((driver.kycDocuments as any)?.verificationRejection?.items)
+          ? (driver.kycDocuments as any).verificationRejection.items
+          : undefined,
       reviewHistory,
       latestApproval,
     };
@@ -486,11 +496,20 @@ export class AdminService {
       dto.notes?.trim() ||
       (blockers.length ? 'Approved by admin override' : '');
 
+    const existingKyc =
+      driver.kycDocuments && typeof driver.kycDocuments === 'object' && !Array.isArray(driver.kycDocuments)
+        ? { ...(driver.kycDocuments as Record<string, any>) }
+        : undefined;
+    if (existingKyc && 'verificationRejection' in existingKyc) {
+      delete existingKyc.verificationRejection;
+    }
+
     const updated = await this.db.driver.update({
       where: { id },
       data: {
         verificationStatus: VerificationStatus.VERIFIED,
         rejectionReason: null,
+        ...(existingKyc ? { kycDocuments: existingKyc } : {}),
       },
     });
 
@@ -526,6 +545,9 @@ export class AdminService {
         previousStatus: driver.verificationStatus,
         nextStatus: VerificationStatus.VERIFIED,
         notes: dto.notes,
+        ...(Array.isArray(dto.verifiedChecklist) && dto.verifiedChecklist.length > 0
+          ? { verifiedChecklist: dto.verifiedChecklist }
+          : {}),
         ...(digioChecksSummary ? { digioChecksSummary } : {}),
         ...(blockers.length ? { complianceOverride: { reason: overrideReason, blockers } } : {}),
       },
@@ -537,6 +559,9 @@ export class AdminService {
       previousStatus: driver.verificationStatus as VerificationStatus,
       newStatus: VerificationStatus.VERIFIED,
       reason: overrideReason || dto.notes || undefined,
+      ...(Array.isArray(dto.verifiedChecklist) && dto.verifiedChecklist.length > 0
+        ? { metadata: { verifiedChecklist: dto.verifiedChecklist } }
+        : {}),
     });
 
     if (this.notifications) {
@@ -645,11 +670,34 @@ export class AdminService {
       VerificationStatus.REJECTED,
     );
 
+    const existingKyc =
+      driver.kycDocuments && typeof driver.kycDocuments === 'object' && !Array.isArray(driver.kycDocuments)
+        ? { ...(driver.kycDocuments as Record<string, any>) }
+        : {};
+    const rejectedItems = Array.isArray(dto.rejectedItems)
+      ? dto.rejectedItems.map((it) => ({
+          key: it.key,
+          label: it.label,
+          category: it.category,
+          ...(it.note ? { note: it.note } : {}),
+        }))
+      : [];
+    const updatedKyc: Record<string, any> = {
+      ...existingKyc,
+      verificationRejection: {
+        reason: dto.reason,
+        items: rejectedItems,
+        rejectedAt: new Date().toISOString(),
+        rejectedBy: adminId,
+      },
+    };
+
     const updated = await this.db.driver.update({
       where: { id },
       data: {
         verificationStatus: VerificationStatus.REJECTED,
         rejectionReason: dto.reason,
+        kycDocuments: updatedKyc,
       },
     });
 
@@ -662,6 +710,7 @@ export class AdminService {
         previousStatus: driver.verificationStatus,
         nextStatus: VerificationStatus.REJECTED,
         reason: dto.reason,
+        ...(rejectedItems.length > 0 ? { rejectedItems } : {}),
       },
     });
     await this.recordKycHistory({
@@ -671,6 +720,7 @@ export class AdminService {
       previousStatus: driver.verificationStatus as VerificationStatus,
       newStatus: VerificationStatus.REJECTED,
       reason: dto.reason,
+      ...(rejectedItems.length > 0 ? { metadata: { rejectedItems } } : {}),
     });
 
     if (this.notifications) {
@@ -1146,6 +1196,12 @@ export class AdminService {
       gstNumber: v.gstNumber,
       address: v.address,
       verificationStatus: v.verificationStatus,
+      rejectionReason: v.rejectionReason || undefined,
+      rejectedItems:
+        v.verificationStatus === VerificationStatus.REJECTED &&
+        Array.isArray((v.kycDocuments as any)?.verificationRejection?.items)
+          ? (v.kycDocuments as any).verificationRejection.items
+          : undefined,
       requirementsCount: v.requirements?.length || 0,
       createdAt: v.createdAt.toISOString(),
       updatedAt: v.updatedAt.toISOString(),
@@ -2280,12 +2336,21 @@ export class AdminService {
       throw new NotFoundException('Vendor not found');
     }
 
+    const existingKyc =
+      vendor.kycDocuments && typeof vendor.kycDocuments === 'object' && !Array.isArray(vendor.kycDocuments)
+        ? { ...(vendor.kycDocuments as Record<string, any>) }
+        : undefined;
+    if (existingKyc && 'verificationRejection' in existingKyc) {
+      delete existingKyc.verificationRejection;
+    }
+
     const updated = await this.db.vendor.update({
       where: { id },
       data: {
         verificationStatus: VerificationStatus.VERIFIED,
         rejectionReason: null,
         approvedAt: new Date(),
+        ...(existingKyc ? { kycDocuments: existingKyc } : {}),
       },
     });
 
@@ -2298,6 +2363,9 @@ export class AdminService {
         previousStatus: vendor.verificationStatus,
         nextStatus: VerificationStatus.VERIFIED,
         notes: dto.notes,
+        ...(Array.isArray(dto.verifiedChecklist) && dto.verifiedChecklist.length > 0
+          ? { verifiedChecklist: dto.verifiedChecklist }
+          : {}),
       },
     });
 
@@ -2325,11 +2393,34 @@ export class AdminService {
       throw new NotFoundException('Vendor not found');
     }
 
+    const existingKyc =
+      vendor.kycDocuments && typeof vendor.kycDocuments === 'object' && !Array.isArray(vendor.kycDocuments)
+        ? { ...(vendor.kycDocuments as Record<string, any>) }
+        : {};
+    const rejectedItems = Array.isArray(dto.rejectedItems)
+      ? dto.rejectedItems.map((it) => ({
+          key: it.key,
+          label: it.label,
+          category: it.category,
+          ...(it.note ? { note: it.note } : {}),
+        }))
+      : [];
+    const updatedKyc: Record<string, any> = {
+      ...existingKyc,
+      verificationRejection: {
+        reason: dto.reason,
+        items: rejectedItems,
+        rejectedAt: new Date().toISOString(),
+        rejectedBy: adminId,
+      },
+    };
+
     const updated = await this.db.vendor.update({
       where: { id },
       data: {
         verificationStatus: VerificationStatus.REJECTED,
         rejectionReason: dto.reason,
+        kycDocuments: updatedKyc,
       },
     });
 
@@ -2342,6 +2433,7 @@ export class AdminService {
         previousStatus: vendor.verificationStatus,
         nextStatus: VerificationStatus.REJECTED,
         reason: dto.reason,
+        ...(rejectedItems.length > 0 ? { rejectedItems } : {}),
       },
     });
 

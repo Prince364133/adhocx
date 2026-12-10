@@ -96,10 +96,11 @@ export class VendorsService {
       existingKyc = existingVendor.kycDocuments;
     }
 
+    const { verificationRejection: _clearedRejection, ...preservedKyc } = existingKyc;
     const updatedKyc = {
-      ...existingKyc,
+      ...preservedKyc,
       companyDetails: {
-        ...(existingKyc.companyDetails || {}),
+        ...(preservedKyc.companyDetails || {}),
         ...extraDetails,
       },
     };

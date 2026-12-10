@@ -304,6 +304,24 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                 <strong>Reason Sent to Applicant:</strong>{" "}
                 {item.rejectionReason}
               </div>
+              {Array.isArray(item.rejectedItems) && item.rejectedItems.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {item.rejectedItems.map((ri) => (
+                    <span
+                      key={ri.key}
+                      className="text-xs font-semibold px-2 py-0.5 rounded"
+                      style={{
+                        background: "rgba(244, 63, 94, 0.16)",
+                        color: "#f43f5e",
+                        border: "1px solid rgba(244, 63, 94, 0.35)",
+                      }}
+                    >
+                      {ri.label}
+                      {ri.note ? `: ${ri.note}` : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

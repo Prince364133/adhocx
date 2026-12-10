@@ -15,6 +15,10 @@ class AppDocumentUploadTile extends StatelessWidget {
   final bool isVerifiedDigitally;
   final String? verifiedBadgeLabel;
   final String? verifiedSubtitle;
+  final bool isRejected;
+  final bool isReuploaded;
+  final bool isPreserved;
+  final String? rejectionNote;
   final VoidCallback onUploadTap;
 
   const AppDocumentUploadTile({
@@ -29,39 +33,53 @@ class AppDocumentUploadTile extends StatelessWidget {
     this.isVerifiedDigitally = false,
     this.verifiedBadgeLabel,
     this.verifiedSubtitle,
+    this.isRejected = false,
+    this.isReuploaded = false,
+    this.isPreserved = false,
+    this.rejectionNote,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bool isSatisfied = isUploaded || isVerifiedDigitally;
+    final bool effectiveDigitalVerified = isVerifiedDigitally && !isRejected;
+    final bool isSatisfied = isUploaded || effectiveDigitalVerified;
     final greenColor =
         isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark;
     const amberColor = AppColors.warningText;
-    final Color statusBorderColor = isVerifiedDigitally
-        ? greenColor
-        : (isUploaded
-            ? AppColors.warning
-            : (isDark ? AppColors.borderDark : AppColors.borderLight));
-    final Color statusIconBgColor = isVerifiedDigitally
-        ? (isDark
-            ? AppColors.accentGreenLight.withValues(alpha: 0.15)
-            : AppColors.successContainer)
-        : (isUploaded
-            ? AppColors.warning.withValues(alpha: 0.14)
-            : (isDark
-                ? AppColors.surfaceElevatedDark
-                : AppColors.surfaceElevatedLight));
-    final Color statusIconColor = isVerifiedDigitally
-        ? greenColor
-        : (isUploaded
-            ? amberColor
-            : (isDark ? AppColors.primaryLight : AppColors.primary));
+    final bool needsReupload = isRejected && !isReuploaded;
+    final Color statusBorderColor = needsReupload
+        ? AppColors.error
+        : ((effectiveDigitalVerified || isPreserved || isReuploaded)
+            ? greenColor
+            : (isUploaded
+                ? AppColors.warning
+                : (isDark ? AppColors.borderDark : AppColors.borderLight)));
+    final Color statusIconBgColor = needsReupload
+        ? AppColors.error.withValues(alpha: 0.14)
+        : ((effectiveDigitalVerified || isPreserved || isReuploaded)
+            ? (isDark
+                ? AppColors.accentGreenLight.withValues(alpha: 0.15)
+                : AppColors.successContainer)
+            : (isUploaded
+                ? AppColors.warning.withValues(alpha: 0.14)
+                : (isDark
+                    ? AppColors.surfaceElevatedDark
+                    : AppColors.surfaceElevatedLight)));
+    final Color statusIconColor = needsReupload
+        ? AppColors.error
+        : ((effectiveDigitalVerified || isPreserved || isReuploaded)
+            ? greenColor
+            : (isUploaded
+                ? amberColor
+                : (isDark ? AppColors.primaryLight : AppColors.primary)));
+
+    final bool disableTap = isUploading || effectiveDigitalVerified || isPreserved;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: (isUploading || isVerifiedDigitally) ? null : onUploadTap,
+        onTap: disableTap ? null : onUploadTap,
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: Container(
           padding: const EdgeInsets.symmetric(
@@ -69,15 +87,17 @@ class AppDocumentUploadTile extends StatelessWidget {
             vertical: AppSpacing.md,
           ),
           decoration: BoxDecoration(
-            color: isVerifiedDigitally
-                ? (isDark
-                    ? greenColor.withValues(alpha: 0.08)
-                    : AppColors.successContainer.withValues(alpha: 0.45))
-                : (isDark ? AppColors.surfaceDark : AppColors.surfaceLight),
+            color: needsReupload
+                ? AppColors.error.withValues(alpha: isDark ? 0.10 : 0.05)
+                : ((effectiveDigitalVerified || isPreserved || isReuploaded)
+                    ? (isDark
+                        ? greenColor.withValues(alpha: 0.08)
+                        : AppColors.successContainer.withValues(alpha: 0.45))
+                    : (isDark ? AppColors.surfaceDark : AppColors.surfaceLight)),
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
               color: statusBorderColor,
-              width: isSatisfied ? 1.5 : 1,
+              width: (isSatisfied || needsReupload) ? 1.5 : 1,
             ),
           ),
           child: Row(
@@ -115,24 +135,35 @@ class AppDocumentUploadTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      isVerifiedDigitally
-                          ? (verifiedSubtitle ??
-                              'Verified via DigiLocker — already uploaded')
-                          : isSatisfied
-                              ? (uploadedFileName ?? 'Uploaded — pending review')
-                              : subtitle,
+                      needsReupload
+                          ? (rejectionNote?.isNotEmpty == true
+                              ? rejectionNote!
+                              : 'Flagged by reviewer — please re-upload')
+                          : isReuploaded
+                              ? 'Re-uploaded — ready to submit'
+                              : isPreserved
+                                  ? 'Preserved — no re-upload needed'
+                                  : effectiveDigitalVerified
+                                      ? (verifiedSubtitle ??
+                                          'Verified via DigiLocker — already uploaded')
+                                      : isSatisfied
+                                          ? (uploadedFileName ?? 'Uploaded — pending review')
+                                          : subtitle,
                       style: AppTypography.caption(
-                        color: isVerifiedDigitally
-                            ? greenColor
-                            : isSatisfied
-                                ? AppColors.warningText
-                                : (isDark
-                                    ? AppColors.textSecondaryDark
-                                    : AppColors.textSecondaryLight),
-                        fontWeight:
-                            isSatisfied ? FontWeight.w600 : FontWeight.normal,
+                        color: needsReupload
+                            ? AppColors.error
+                            : ((effectiveDigitalVerified || isPreserved || isReuploaded)
+                                ? greenColor
+                                : isSatisfied
+                                    ? AppColors.warningText
+                                    : (isDark
+                                        ? AppColors.textSecondaryDark
+                                        : AppColors.textSecondaryLight)),
+                        fontWeight: (isSatisfied || needsReupload)
+                            ? FontWeight.w600
+                            : FontWeight.normal,
                       ),
-                      maxLines: 1,
+                      maxLines: needsReupload ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -149,7 +180,46 @@ class AppDocumentUploadTile extends StatelessWidget {
                     color: isDark ? AppColors.primaryLight : AppColors.primary,
                   ),
                 )
-              else if (isVerifiedDigitally)
+              else if (needsReupload)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+                  ),
+                  child: Text(
+                    'Re-Upload',
+                    style: AppTypography.caption(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              else if (isReuploaded || isPreserved)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: greenColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: greenColor.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.check_circle_rounded, size: 13, color: greenColor),
+                      const SizedBox(width: 4),
+                      Text(
+                        isReuploaded ? 'Updated' : 'Preserved',
+                        style: AppTypography.caption(
+                          color: greenColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (effectiveDigitalVerified)
                 Container(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 9, vertical: 5),

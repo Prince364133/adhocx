@@ -52,6 +52,7 @@ import {
 } from "../../common";
 import { isLocalTestOtpEnabled } from "./test-otp.policy";
 import { runSafeTelemetry } from "../../common/utils/telemetry-safe.util";
+import { StorageService } from "../../common/storage/storage.service";
 
 const CORE_USER_SELECT = {
   id: true,
@@ -105,7 +106,22 @@ export class AuthService implements OnModuleInit {
     private readonly notifications: NotificationsService,
     @Optional() private readonly locations?: LocationsService,
     @Optional() private readonly referralsService?: ReferralsService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
+
+  private async resolveDocumentAccessUrl(raw?: string | null): Promise<string | undefined> {
+    if (!raw || typeof raw !== 'string') return undefined;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return undefined;
+    if (this.storage?.getDocumentAccessUrl) {
+      try {
+        return (await this.storage.getDocumentAccessUrl(trimmed)) || trimmed;
+      } catch {
+        return trimmed;
+      }
+    }
+    return trimmed;
+  }
 
   async onModuleInit() {
     try {
@@ -2339,7 +2355,8 @@ export class AuthService implements OnModuleInit {
       ({ isOnboarded, isApproved } = this.resolveOnboardingFlags(user));
     }
 
-    const profilePhoto = (user?.driver?.kycDocuments as any)?.profilePhotoUrl || (user?.vendor?.kycDocuments as any)?.logoUrl || undefined;
+    const rawProfilePhoto = (user?.driver?.kycDocuments as any)?.profilePhotoUrl || (user?.vendor?.kycDocuments as any)?.logoUrl || undefined;
+    const profilePhoto = await this.resolveDocumentAccessUrl(rawProfilePhoto);
     const driverFleetId = (user?.driver as any)?.fleetId || undefined;
 
     if (user?.driver && driverFleetId && (this.db as any).fleetNotification?.create) {
@@ -2442,10 +2459,13 @@ export class AuthService implements OnModuleInit {
       sanitizeRealName(user.vendor?.fullName) ||
       undefined;
     const driverKyc = (user.driver?.kycDocuments as Record<string, any>) || {};
-    const effectivePhoto =
-      driverKyc.profilePhotoUrl ||
-      (user.vendor?.kycDocuments as any)?.logoUrl ||
-      undefined;
+    const signedDriverPhoto = await this.resolveDocumentAccessUrl(
+      driverKyc.profilePhotoUrl,
+    );
+    const signedVendorLogo = await this.resolveDocumentAccessUrl(
+      (user.vendor?.kycDocuments as any)?.logoUrl,
+    );
+    const effectivePhoto = signedDriverPhoto || signedVendorLogo || undefined;
     const effectiveDlFront =
       user.driver?.dlFrontUrl || driverKyc.dlFrontUrl || undefined;
 
@@ -2519,6 +2539,11 @@ export class AuthService implements OnModuleInit {
             gstNumber: user.vendor.gstNumber || undefined,
             verificationStatus: user.vendor.verificationStatus,
             rejectionReason: (user.vendor as any).rejectionReason || undefined,
+            rejectedItems:
+              user.vendor.verificationStatus === 'REJECTED' &&
+              Array.isArray((user.vendor.kycDocuments as any)?.verificationRejection?.items)
+                ? (user.vendor.kycDocuments as any).verificationRejection.items
+                : undefined,
             ...((user.vendor.kycDocuments as any)?.companyDetails || {}),
           }
         : undefined,
@@ -2539,7 +2564,12 @@ export class AuthService implements OnModuleInit {
                 }
               : { walletBalance: Number(user.driver.walletBalance || 0) }),
             rejectionReason: (user.driver as any).rejectionReason || undefined,
-            profilePhotoUrl: driverKyc.profilePhotoUrl || undefined,
+            rejectedItems:
+              user.driver.verificationStatus === 'REJECTED' &&
+              Array.isArray(driverKyc?.verificationRejection?.items)
+                ? driverKyc.verificationRejection.items
+                : undefined,
+            profilePhotoUrl: signedDriverPhoto || undefined,
             dlFrontUrl: effectiveDlFront,
             dateOfBirth: driverKyc.dateOfBirth || undefined,
             gender: driverKyc.gender || undefined,

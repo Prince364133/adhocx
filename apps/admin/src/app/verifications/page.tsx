@@ -8,7 +8,7 @@ import { VerificationStatsHeader } from "../../components/verifications/Verifica
 import { VerificationFilterBar } from "../../components/verifications/VerificationFilterBar";
 import { VerificationCard } from "../../components/verifications/VerificationCard";
 import { VerificationDetailModal } from "../../components/verifications/VerificationDetailModal";
-import { DeclineReasonModal } from "../../components/verifications/DeclineReasonModal";
+import { VerificationReviewModal } from "../../components/verifications/VerificationReviewModal";
 import { useVerificationCenter } from "../../hooks/useVerificationCenter";
 import { useVerificationActions } from "../../hooks/useVerificationActions";
 
@@ -43,17 +43,17 @@ function VerificationCenterContent() {
   const {
     isProcessing,
     toastMessage,
-    isDeclineModalOpen,
-    declineTarget,
-    selectedPresetReason,
-    setSelectedPresetReason,
-    customDeclineNotes,
-    setCustomDeclineNotes,
+    isReviewModalOpen,
+    reviewModalMode,
+    setReviewModalMode,
+    reviewTarget,
+    reviewOverrideReason,
     approveApplication,
+    rejectApplication,
     approvalBlockers,
+    openApproveReview,
     openDeclineDialog,
-    closeDeclineDialog,
-    confirmDecline,
+    closeReviewModal,
   } = useVerificationActions(updateItemStatus);
 
   return (
@@ -157,7 +157,7 @@ function VerificationCenterContent() {
                 key={item.id}
                 item={item}
                 onSelect={(selected) => setSelectedItem(selected)}
-                onApproveQuick={(target) => approveApplication(target)}
+                onApproveQuick={(target) => openApproveReview(target)}
                 onDeclineQuick={(target) => openDeclineDialog(target)}
               />
             ))}
@@ -170,7 +170,7 @@ function VerificationCenterContent() {
         item={selectedItem}
         onClose={() => setSelectedItem(null)}
         onApprove={(target, overrideReason) =>
-          approveApplication(target, undefined, overrideReason)
+          openApproveReview(target, overrideReason)
         }
         onDecline={(target) => openDeclineDialog(target)}
         isProcessing={isProcessing}
@@ -184,17 +184,28 @@ function VerificationCenterContent() {
         }
       />
 
-      {/* 5. Decline Reason Dialog */}
-      <DeclineReasonModal
-        isOpen={isDeclineModalOpen}
-        target={declineTarget}
-        presetReason={selectedPresetReason}
-        onPresetReasonChange={setSelectedPresetReason}
-        customNotes={customDeclineNotes}
-        onCustomNotesChange={setCustomDeclineNotes}
-        onConfirm={confirmDecline}
-        onClose={closeDeclineDialog}
+      {/* 5. Review Checklist Modal (Approve & Reject) */}
+      <VerificationReviewModal
+        isOpen={isReviewModalOpen}
+        mode={reviewModalMode}
+        target={reviewTarget}
         isProcessing={isProcessing}
+        initialOverrideReason={reviewOverrideReason}
+        approvalBlockers={
+          approvalBlockers &&
+          reviewTarget &&
+          approvalBlockers.itemId === reviewTarget.id
+            ? approvalBlockers.issues
+            : undefined
+        }
+        onModeChange={setReviewModalMode}
+        onConfirmApprove={({ item, notes, overrideReason, verifiedChecklist }) =>
+          approveApplication(item, notes, overrideReason, verifiedChecklist)
+        }
+        onConfirmReject={({ item, reason, rejectedItems }) =>
+          rejectApplication(item, reason, rejectedItems)
+        }
+        onClose={closeReviewModal}
       />
     </main>
   );

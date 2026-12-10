@@ -106,6 +106,24 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
       return;
     }
 
+    // When re-applying after a rejection, ensure every flagged item was updated/reviewed.
+    if (onboarding.isResubmissionMode && !onboarding.areAllRejectedItemsResolved) {
+      final firstUnresolved = onboarding.nextUnresolvedRejectedStep();
+      final unresolvedLabels = onboarding.rejectedItems
+          .where((item) => !onboarding.isItemResolved(item.key))
+          .map((item) => item.label)
+          .toList();
+      final msg =
+          'Please update/re-upload the remaining flagged item(s): ${unresolvedLabels.join(", ")}';
+      setState(() => _inlineErrorMessage = msg);
+      AppToast.showError(msg, context: context);
+      if (firstUnresolved != null) {
+        onboarding.setPendingMissingPrompt(firstUnresolved, msg);
+        _navigateToStep(firstUnresolved);
+      }
+      return;
+    }
+
     if (!_isConfirmed) {
       const msg = 'Please confirm that the information provided is genuine.';
       setState(() => _inlineErrorMessage = msg);
@@ -220,6 +238,7 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
       }
 
       if (mounted) {
+        onboarding.clearRejectedItems(notify: false);
         AppToast.showSuccess(
           'KYC Application submitted to AdhocX!',
           context: context,
@@ -429,6 +448,131 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+
+                  // ── Section 0A: Scoped Resubmission Summary ──────────────
+                  if (onboarding.isResubmissionMode) ...[
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      backgroundColor:
+                          isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                      borderColor: onboarding.areAllRejectedItemsResolved
+                          ? (isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark)
+                          : AppColors.warning,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                onboarding.areAllRejectedItemsResolved
+                                    ? Icons.check_circle_outline_rounded
+                                    : Icons.assignment_late_outlined,
+                                color: onboarding.areAllRejectedItemsResolved
+                                    ? (isDark
+                                        ? AppColors.accentGreenLight
+                                        : AppColors.accentGreenDark)
+                                    : AppColors.warningText,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  onboarding.areAllRejectedItemsResolved
+                                      ? 'All Flagged Items Updated'
+                                      : 'Re-Submission Checklist',
+                                  style: AppTypography.body(
+                                    color: isDark
+                                        ? AppColors.textPrimaryDark
+                                        : AppColors.textPrimaryLight,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          ...onboarding.rejectedItems.map((item) {
+                            final resolved = onboarding.isItemResolved(item.key);
+                            final stepTarget =
+                                OnboardingProvider.stepForRejectedItem(item);
+                            final statusColor = resolved
+                                ? (isDark
+                                    ? AppColors.accentGreenLight
+                                    : AppColors.accentGreenDark)
+                                : AppColors.error;
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: InkWell(
+                                onTap: () => _navigateToStep(stepTarget),
+                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: statusColor.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                                    border: Border.all(
+                                      color: statusColor.withValues(alpha: 0.3),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        resolved
+                                            ? Icons.check_circle_rounded
+                                            : Icons.upload_file_rounded,
+                                        size: 18,
+                                        color: statusColor,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.label,
+                                              style: AppTypography.body(
+                                                color: isDark
+                                                    ? AppColors.textPrimaryDark
+                                                    : AppColors.textPrimaryLight,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            if (item.note != null &&
+                                                item.note!.trim().isNotEmpty)
+                                              Text(
+                                                item.note!.trim(),
+                                                style: AppTypography.caption(
+                                                  color: isDark
+                                                      ? AppColors.textSecondaryDark
+                                                      : AppColors.textSecondaryLight,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        resolved ? 'Updated' : 'Fix',
+                                        style: AppTypography.caption(
+                                          color: statusColor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
                         ],
                       ),
                     ),

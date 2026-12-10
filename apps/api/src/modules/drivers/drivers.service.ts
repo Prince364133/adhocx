@@ -400,6 +400,10 @@ export class DriversService {
         ...(kyc.profilePhotoUrl ? [{ id: 'doc_profile', documentType: 'PROFILE_PHOTO', title: 'Profile Photo', fileUrl: await this.storage.getDocumentAccessUrl(kyc.profilePhotoUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
       ];
 
+      const signedProfilePhotoUrl = kyc.profilePhotoUrl
+        ? (await this.storage.getDocumentAccessUrl?.(kyc.profilePhotoUrl)) || kyc.profilePhotoUrl
+        : undefined;
+
       const driverId = 'DRV' + (driver.id.replace(/-/g, '').substring(0, 6).toUpperCase());
 
       return {
@@ -441,6 +445,11 @@ export class DriversService {
             ? new Date(driver.cooldownUntil).toISOString()
             : undefined,
         rejectionReason: driver.rejectionReason || undefined,
+        rejectedItems:
+          driver.verificationStatus === VerificationStatus.REJECTED &&
+          Array.isArray(kyc?.verificationRejection?.items)
+            ? kyc.verificationRejection.items
+            : undefined,
         currentLocation: driver.currentLat && driver.currentLng ? {
           latitude: Number(driver.currentLat),
           longitude: Number(driver.currentLng),
@@ -460,7 +469,7 @@ export class DriversService {
         aadharFrontUrl: driver.aadharFrontUrl || undefined,
         aadharBackUrl: driver.aadharBackUrl || undefined,
         panDocUrl: driver.panDocUrl || undefined,
-        profilePhotoUrl: kyc.profilePhotoUrl || undefined,
+        profilePhotoUrl: signedProfilePhotoUrl,
         dateOfBirth: kyc.dateOfBirth || undefined,
         gender: kyc.gender || undefined,
         address: kyc.address || undefined,
@@ -1157,8 +1166,9 @@ export class DriversService {
           });
         }
       }
+      const { verificationRejection: _clearedRejection, ...preservedKyc } = existingKyc;
       const updatedKyc = {
-        ...existingKyc,
+        ...preservedKyc,
         ...(dto.fleetCode !== undefined && !fleetCodeInput
           ? { draftFleetCode: undefined, draftFleetName: undefined }
           : {}),
@@ -1539,8 +1549,12 @@ export class DriversService {
       this.logger.error(`[DOC UPLOAD PERSIST ERROR] Failed saving ${docType} for user ${userId}: ${err.message}`);
     }
 
+    const accessUrl =
+      (await this.storage.getDocumentAccessUrl?.(stored.url)) || stored.url;
+
     return {
       url: stored.url,
+      accessUrl,
       filename: stored.filename,
       size: stored.size,
       checksum: stored.checksum,

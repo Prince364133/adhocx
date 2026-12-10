@@ -474,6 +474,7 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
       }
 
       onboarding.setDocumentUrl(docType, uploadedUrl);
+      onboarding.markRejectedItemResolved(docType);
 
       // Background OCR & quality check for Vehicle RC image upload
       if (docType == 'RC_FRONT' && normalizedExt != 'pdf') {
@@ -567,6 +568,29 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
       return;
     }
 
+    if (onboarding.isResubmissionMode) {
+      final pendingDocs = <String>[];
+      if (onboarding.isItemRejected('RC_FRONT') &&
+          !onboarding.isItemResolved('RC_FRONT')) {
+        pendingDocs.add('Vehicle RC (Front)');
+      }
+      if (onboarding.isItemRejected('RC_BACK') &&
+          !onboarding.isItemResolved('RC_BACK')) {
+        pendingDocs.add('Vehicle RC (Back) / Commercial Permit');
+      }
+      if (onboarding.isItemRejected('INSURANCE') &&
+          !onboarding.isItemResolved('INSURANCE')) {
+        pendingDocs.add('Commercial Insurance Certificate');
+      }
+      if (pendingDocs.isNotEmpty) {
+        final msg =
+            'Please re-upload the flagged document(s): ${pendingDocs.join(", ")}';
+        setState(() => _inlineErrorMessage = msg);
+        AppToast.showError(msg, context: context);
+        return;
+      }
+    }
+
     final plate = _plateController.text.trim().toUpperCase();
     final year = _yearController.text.trim();
     final color = _colorController.text.trim();
@@ -610,6 +634,8 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
         if (onboarding.gender.isNotEmpty) 'gender': onboarding.gender,
       });
 
+      onboarding.markRejectedItemResolved('VEHICLE_DETAILS', notify: false);
+
       // Refresh live session from backend so auth provider reflects saved draft
       UserModel? updatedUser;
       try {
@@ -621,9 +647,34 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
 
       if (mounted) {
         AppToast.showSuccess(
-          'Vehicle details saved. Review all sections to submit for verification.',
+          onboarding.isResubmissionMode
+              ? 'Vehicle updates saved. Please review and re-submit your verification.'
+              : 'Vehicle details saved. Review all sections to submit for verification.',
           context: context,
         );
+        if (onboarding.isResubmissionMode) {
+          final nextStep = onboarding.nextUnresolvedRejectedStep(
+                afterStep: OnboardingStepTarget.vehicleDetails,
+              ) ??
+              onboarding.nextUnresolvedRejectedStep();
+          if (nextStep != null && nextStep != OnboardingStepTarget.vehicleDetails) {
+            switch (nextStep) {
+              case OnboardingStepTarget.basicDetails:
+                context.push(AppRoutes.onboardingPersonalScreen);
+                break;
+              case OnboardingStepTarget.identityDocs:
+                context.push(AppRoutes.onboardingDocumentsScreen);
+                break;
+              case OnboardingStepTarget.faceVerification:
+                context.push(AppRoutes.onboardingFaceVerificationScreen);
+                break;
+              case OnboardingStepTarget.vehicleDetails:
+                context.push(AppRoutes.onboardingReviewScreen);
+                break;
+            }
+            return;
+          }
+        }
         context.push(AppRoutes.onboardingReviewScreen);
       }
     } catch (e) {
@@ -729,6 +780,83 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                             ),
                             const SizedBox(height: AppSpacing.md),
                           ],
+
+                          // ── Resubmission Action Banner ─────────────────────
+                          Builder(
+                            builder: (context) {
+                              final stepFlags = onboarding.rejectedItemsForStep(
+                                OnboardingStepTarget.vehicleDetails,
+                              );
+                              if (!onboarding.isResubmissionMode || stepFlags.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(AppSpacing.md),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.warning.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(AppRadius.md),
+                                    border: Border.all(
+                                      color: AppColors.warning.withValues(alpha: 0.45),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.assignment_late_outlined,
+                                            color: AppColors.warningText,
+                                            size: 18,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              'Action Needed: Re-upload Flagged Vehicle Items',
+                                              style: AppTypography.body(
+                                                color: isDark
+                                                    ? AppColors.textPrimaryDark
+                                                    : AppColors.textPrimaryLight,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      ...stepFlags.map(
+                                        (flag) => Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: Text(
+                                            flag.note != null && flag.note!.trim().isNotEmpty
+                                                ? '• ${flag.label}: ${flag.note!.trim()}'
+                                                : '• ${flag.label}',
+                                            style: AppTypography.caption(
+                                              color: isDark
+                                                  ? AppColors.textSecondaryDark
+                                                  : AppColors.textSecondaryLight,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Other previously submitted details and documents remain preserved.',
+                                        style: AppTypography.caption(
+                                          color: isDark
+                                              ? AppColors.textMutedDark
+                                              : AppColors.textMutedLight,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
 
                           // ── Vehicle Category ───────────────────────────────
                           Text(
@@ -868,14 +996,17 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                     ),
                                   );
                                 }).toList(),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setState(() {
-                                      _category = val;
-                                    });
-                                    _syncCategoryToProvider(val);
-                                  }
-                                },
+                                onChanged: (onboarding.isResubmissionMode &&
+                                        !onboarding.isItemRejected('VEHICLE_DETAILS'))
+                                    ? null
+                                    : (val) {
+                                        if (val != null) {
+                                          setState(() {
+                                            _category = val;
+                                          });
+                                          _syncCategoryToProvider(val);
+                                        }
+                                      },
                               ),
                             ),
                           ),
@@ -888,6 +1019,9 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                             icon: Icons.badge_outlined,
                             hint: 'e.g. HR 26 AB 1234',
                             isDark: isDark,
+                            readOnly: onboarding.isResubmissionMode &&
+                                !onboarding.isItemRejected('VEHICLE_DETAILS') &&
+                                _plateController.text.trim().isNotEmpty,
                             validator: (val) {
                               if (val == null || val.trim().length < 6) {
                                 return 'Please enter valid registration plate number';
@@ -904,6 +1038,9 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                             icon: Icons.directions_car_outlined,
                             hint: 'e.g. Maruti Swift Dzire',
                             isDark: isDark,
+                            readOnly: onboarding.isResubmissionMode &&
+                                !onboarding.isItemRejected('VEHICLE_DETAILS') &&
+                                _modelNameController.text.trim().isNotEmpty,
                             validator: (val) {
                               if (val == null || val.trim().length < 2) {
                                 return 'Please enter vehicle model name';
@@ -924,6 +1061,9 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                   keyboardType: TextInputType.number,
                                   hint: 'e.g. 2022',
                                   isDark: isDark,
+                                  readOnly: onboarding.isResubmissionMode &&
+                                      !onboarding.isItemRejected('VEHICLE_DETAILS') &&
+                                      _yearController.text.trim().isNotEmpty,
                                   validator: (val) {
                                     final trim = (val ?? '').trim();
                                     final parsed = RegExp(r'^\d{4}$').hasMatch(trim)
@@ -945,6 +1085,9 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                   icon: Icons.palette_outlined,
                                   hint: 'e.g. White',
                                   isDark: isDark,
+                                  readOnly: onboarding.isResubmissionMode &&
+                                      !onboarding.isItemRejected('VEHICLE_DETAILS') &&
+                                      _colorController.text.trim().isNotEmpty,
                                   validator: (val) {
                                     if (val == null || val.trim().length < 2) {
                                       return 'Enter color';
@@ -975,18 +1118,34 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                               final bool rcDigitallyVerified =
                                   vDocs['rc'] == true || onboarding.isRcVerifiedDigitally;
 
+                              final bool isResubmission = onboarding.isResubmissionMode;
+                              final bool rcFrontRejected =
+                                  isResubmission && onboarding.isItemRejected('RC_FRONT');
+                              final bool rcBackRejected =
+                                  isResubmission && onboarding.isItemRejected('RC_BACK');
+                              final bool insRejected =
+                                  isResubmission && onboarding.isItemRejected('INSURANCE');
+
+                              final bool rcFrontUploaded =
+                                  onboarding.rcFrontUrl != null || onboarding.rcBookUrl != null;
+                              final bool rcBackUploaded = onboarding.rcBackUrl != null;
+                              final bool insUploaded = onboarding.insuranceUrl != null;
+
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   _buildUploadTile(
                                     title: 'Vehicle RC Photo (Front) *',
                                     isDark: isDark,
-                                    isUploaded: onboarding.rcFrontUrl != null ||
-                                        onboarding.rcBookUrl != null,
+                                    isUploaded: rcFrontUploaded,
                                     isVerifiedDigitally: rcDigitallyVerified,
                                     verifiedBadgeLabel: 'DigiLocker',
                                     verifiedSubtitle:
                                         'Verified via DigiLocker — already uploaded',
+                                    isRejected: rcFrontRejected,
+                                    isReuploaded: rcFrontRejected && onboarding.isItemResolved('RC_FRONT'),
+                                    isPreserved: isResubmission && !rcFrontRejected && (rcFrontUploaded || rcDigitallyVerified),
+                                    rejectionNote: onboarding.rejectionNoteFor('RC_FRONT'),
                                     isUploading: _uploadingState['RC_FRONT'] ?? false,
                                     onTap: () => _showDocumentSourcePicker(
                                         'RC_FRONT', 'Vehicle RC Photo (Front)'),
@@ -995,11 +1154,15 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                   _buildUploadTile(
                                     title: 'Vehicle RC (Back) / Commercial Permit *',
                                     isDark: isDark,
-                                    isUploaded: onboarding.rcBackUrl != null,
+                                    isUploaded: rcBackUploaded,
                                     isVerifiedDigitally: rcDigitallyVerified,
                                     verifiedBadgeLabel: 'DigiLocker',
                                     verifiedSubtitle:
                                         'Verified via DigiLocker — already uploaded',
+                                    isRejected: rcBackRejected,
+                                    isReuploaded: rcBackRejected && onboarding.isItemResolved('RC_BACK'),
+                                    isPreserved: isResubmission && !rcBackRejected && (rcBackUploaded || rcDigitallyVerified),
+                                    rejectionNote: onboarding.rejectionNoteFor('RC_BACK'),
                                     isUploading: _uploadingState['RC_BACK'] ?? false,
                                     onTap: () => _showDocumentSourcePicker(
                                         'RC_BACK', 'Vehicle RC (Back) / Permit'),
@@ -1008,7 +1171,11 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                   _buildUploadTile(
                                     title: 'Commercial Insurance Certificate *',
                                     isDark: isDark,
-                                    isUploaded: onboarding.insuranceUrl != null,
+                                    isUploaded: insUploaded,
+                                    isRejected: insRejected,
+                                    isReuploaded: insRejected && onboarding.isItemResolved('INSURANCE'),
+                                    isPreserved: isResubmission && !insRejected && insUploaded,
+                                    rejectionNote: onboarding.rejectionNoteFor('INSURANCE'),
                                     isUploading: _uploadingState['INSURANCE'] ?? false,
                                     onTap: () => _showDocumentSourcePicker(
                                         'INSURANCE', 'Insurance Certificate'),
@@ -1046,6 +1213,7 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
     required bool isDark,
     String? hint,
     TextInputType? keyboardType,
+    bool readOnly = false,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -1062,6 +1230,8 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
         TextFormField(
           controller: controller,
           keyboardType: keyboardType,
+          readOnly: readOnly,
+          enabled: !readOnly,
           validator: validator,
           style: AppTypography.body(
             color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
@@ -1111,46 +1281,84 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
     required bool isUploading,
     required VoidCallback onTap,
     bool isVerifiedDigitally = false,
+    bool isRejected = false,
+    bool isReuploaded = false,
+    bool isPreserved = false,
+    String? rejectionNote,
     String verifiedBadgeLabel = 'DigiLocker',
     String verifiedSubtitle = 'Verified via DigiLocker — already uploaded',
   }) {
-    final bool isSatisfied = isUploaded || isVerifiedDigitally;
+    final bool effectiveDigitalLock = isVerifiedDigitally && !isRejected;
+    final bool isSatisfied = isUploaded || effectiveDigitalLock;
     final Color greenColor =
         isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark;
     const Color amberColor = AppColors.warningText;
-    final Color borderColor = isVerifiedDigitally
-        ? greenColor
-        : (isUploaded
-            ? AppColors.warning
-            : (isDark ? AppColors.borderDark : AppColors.borderLight));
-    final Color iconBgColor = isVerifiedDigitally
-        ? AppColors.accentGreenDark.withValues(alpha: 0.15)
-        : (isUploaded
-            ? AppColors.warning.withValues(alpha: 0.14)
-            : (isDark
-                ? AppColors.surfaceElevatedDark
-                : AppColors.primary.withValues(alpha: 0.08)));
-    final Color iconColor = isVerifiedDigitally
-        ? greenColor
-        : (isUploaded
-            ? amberColor
-            : (isDark ? AppColors.primaryLight : AppColors.primary));
+    final bool needsReupload = isRejected && !isReuploaded;
+    final bool lockTile = isUploading || effectiveDigitalLock || (isPreserved && !isRejected);
+
+    final Color borderColor = needsReupload
+        ? AppColors.error
+        : (isReuploaded || effectiveDigitalLock || isPreserved)
+            ? greenColor
+            : (isUploaded
+                ? AppColors.warning
+                : (isDark ? AppColors.borderDark : AppColors.borderLight));
+    final Color iconBgColor = needsReupload
+        ? AppColors.error.withValues(alpha: 0.14)
+        : (isReuploaded || effectiveDigitalLock || isPreserved)
+            ? AppColors.accentGreenDark.withValues(alpha: 0.15)
+            : (isUploaded
+                ? AppColors.warning.withValues(alpha: 0.14)
+                : (isDark
+                    ? AppColors.surfaceElevatedDark
+                    : AppColors.primary.withValues(alpha: 0.08)));
+    final Color iconColor = needsReupload
+        ? AppColors.error
+        : (isReuploaded || effectiveDigitalLock || isPreserved)
+            ? greenColor
+            : (isUploaded
+                ? amberColor
+                : (isDark ? AppColors.primaryLight : AppColors.primary));
+
+    final String subtitleText = needsReupload
+        ? (rejectionNote != null && rejectionNote.trim().isNotEmpty
+            ? 'Action needed: ${rejectionNote.trim()}'
+            : 'Flagged by reviewer — tap to re-upload')
+        : isReuploaded
+            ? 'Re-uploaded — tap to replace if needed'
+            : effectiveDigitalLock
+                ? verifiedSubtitle
+                : isPreserved
+                    ? 'Preserved from previous submission'
+                    : (isUploaded
+                        ? 'Uploaded — pending review'
+                        : 'PDF or JPG/PNG up to 10MB');
+
+    final Color subtitleColor = needsReupload
+        ? AppColors.error
+        : (isReuploaded || effectiveDigitalLock || isPreserved)
+            ? greenColor
+            : (isUploaded
+                ? amberColor
+                : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight));
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: (isUploading || isVerifiedDigitally) ? null : onTap,
+        onTap: lockTile ? null : onTap,
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: isVerifiedDigitally
-                ? AppColors.accentGreenDark.withValues(alpha: isDark ? 0.14 : 0.06)
-                : (isDark ? AppColors.surfaceDark : AppColors.surfaceLight),
+            color: needsReupload
+                ? AppColors.error.withValues(alpha: isDark ? 0.12 : 0.05)
+                : (isReuploaded || effectiveDigitalLock)
+                    ? AppColors.accentGreenDark.withValues(alpha: isDark ? 0.14 : 0.06)
+                    : (isDark ? AppColors.surfaceDark : AppColors.surfaceLight),
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
               color: borderColor,
-              width: isSatisfied ? 1.5 : 1,
+              width: (isSatisfied || needsReupload) ? 1.5 : 1,
             ),
           ),
           child: Row(
@@ -1162,9 +1370,11 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                 ),
                 child: Icon(
-                  isVerifiedDigitally
-                      ? Icons.check_circle_rounded
-                      : (isUploaded ? Icons.description_outlined : Icons.cloud_upload_outlined),
+                  needsReupload
+                      ? Icons.error_outline_rounded
+                      : (isReuploaded || effectiveDigitalLock || isPreserved)
+                          ? Icons.check_circle_rounded
+                          : (isUploaded ? Icons.description_outlined : Icons.cloud_upload_outlined),
                   color: iconColor,
                   size: 22,
                 ),
@@ -1182,18 +1392,10 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                       ),
                     ),
                     Text(
-                      isVerifiedDigitally
-                          ? verifiedSubtitle
-                          : (isUploaded
-                              ? 'Uploaded — pending review'
-                              : 'PDF or JPG/PNG up to 10MB'),
+                      subtitleText,
                       style: AppTypography.caption(
-                        color: isVerifiedDigitally
-                            ? greenColor
-                            : (isUploaded
-                                ? amberColor
-                                : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight)),
-                        fontWeight: isSatisfied ? FontWeight.w600 : FontWeight.normal,
+                        color: subtitleColor,
+                        fontWeight: (isSatisfied || needsReupload) ? FontWeight.w600 : FontWeight.normal,
                       ),
                     ),
                   ],
@@ -1205,7 +1407,41 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                   height: 24,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              else if (isVerifiedDigitally)
+              else if (needsReupload)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+                  ),
+                  child: const Text(
+                    'Re-Upload',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.error,
+                    ),
+                  ),
+                )
+              else if (isReuploaded)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: greenColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    border: Border.all(color: greenColor.withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    'Updated',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: greenColor,
+                    ),
+                  ),
+                )
+              else if (effectiveDigitalLock)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
@@ -1227,6 +1463,23 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                         ),
                       ),
                     ],
+                  ),
+                )
+              else if (isPreserved)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: greenColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: greenColor.withValues(alpha: 0.35)),
+                  ),
+                  child: Text(
+                    'Preserved',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: greenColor,
+                    ),
                   ),
                 )
               else if (isUploaded)

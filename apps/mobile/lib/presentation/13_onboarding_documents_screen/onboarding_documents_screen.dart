@@ -316,6 +316,7 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
       }
 
       onboarding.setDocumentUrl(docType, uploadedUrl);
+      onboarding.markRejectedItemResolved(docType);
 
       // Background Digio AI check (non-blocking) for Selfie Liveness & Aadhaar OCR + Masking
       if (docType == 'PROFILE_PHOTO') {
@@ -662,6 +663,30 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
     }
 
     setState(() => _inlineErrorMessage = null);
+
+    if (onboarding.isResubmissionMode) {
+      final flaggedDocs = ['DRIVING_LICENSE', 'AADHAR_FRONT', 'AADHAR_BACK', 'PAN_CARD']
+          .where((k) => onboarding.isItemRejected(k) && !onboarding.isItemResolved(k))
+          .toList();
+      if (flaggedDocs.isNotEmpty) {
+        final msg = 'Please re-upload the flagged document(s) highlighted in red before continuing.';
+        setState(() => _inlineErrorMessage = msg);
+        AppToast.showError(msg, context: context);
+        return;
+      }
+      final nextStep = onboarding.nextUnresolvedRejectedStep(
+        afterStep: OnboardingStepTarget.identityDocs,
+      );
+      if (nextStep == OnboardingStepTarget.faceVerification) {
+        context.push(AppRoutes.onboardingFaceVerificationScreen);
+      } else if (nextStep == OnboardingStepTarget.vehicleDetails) {
+        context.push(AppRoutes.onboardingVehicleScreen);
+      } else {
+        context.push(AppRoutes.onboardingReviewScreen);
+      }
+      return;
+    }
+
     // In-app Face Verification captures live selfie before Vehicle Details
     context.push(AppRoutes.onboardingFaceVerificationScreen);
   }
@@ -741,6 +766,46 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
                         _buildDigioAssistantBanner(context, onboarding, isDark),
                         const SizedBox(height: AppSpacing.md),
 
+                        if (onboarding.isResubmissionMode) ...[
+                          Builder(
+                            builder: (_) {
+                              final stepFlags = onboarding.rejectedItemsForStep(OnboardingStepTarget.identityDocs);
+                              if (stepFlags.isEmpty) return const SizedBox.shrink();
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(AppRadius.md),
+                                  border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Re-Upload Required Documents',
+                                      style: TextStyle(
+                                        color: AppColors.error,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    ...stepFlags.map(
+                                      (f) => Text(
+                                        '• ${f.label}${f.note != null ? ": ${f.note}" : ""}',
+                                        style: AppTypography.caption(
+                                          color: isDark ? AppColors.errorContainer : AppColors.error,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+
                         // ── Inline Red Alert Banner ──────────────────────────
                         if (_inlineErrorMessage != null) ...[
                           Container(
@@ -780,6 +845,12 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
                           isVerifiedDigitally: dlDigitallyVerified,
                           verifiedBadgeLabel: 'DigiLocker',
                           verifiedSubtitle: 'Verified via DigiLocker — already uploaded',
+                          isRejected: onboarding.isItemRejected('DRIVING_LICENSE'),
+                          isReuploaded: onboarding.isItemResolved('DRIVING_LICENSE'),
+                          isPreserved: onboarding.isResubmissionMode &&
+                              !onboarding.isItemRejected('DRIVING_LICENSE') &&
+                              (onboarding.drivingLicenseUrl != null || dlDigitallyVerified),
+                          rejectionNote: onboarding.rejectionNoteFor('DRIVING_LICENSE'),
                           isUploading: _uploadingState['DRIVING_LICENSE'] ?? false,
                           onUploadTap: () =>
                               _showImageSourcePicker('DRIVING_LICENSE', 'Driving License'),
@@ -795,6 +866,12 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
                           isVerifiedDigitally: aadhaarDigitallyVerified,
                           verifiedBadgeLabel: 'DigiLocker',
                           verifiedSubtitle: 'Verified via DigiLocker — already uploaded',
+                          isRejected: onboarding.isItemRejected('AADHAR_FRONT'),
+                          isReuploaded: onboarding.isItemResolved('AADHAR_FRONT'),
+                          isPreserved: onboarding.isResubmissionMode &&
+                              !onboarding.isItemRejected('AADHAR_FRONT') &&
+                              (onboarding.aadharFrontUrl != null || aadhaarDigitallyVerified),
+                          rejectionNote: onboarding.rejectionNoteFor('AADHAR_FRONT'),
                           isUploading: _uploadingState['AADHAR_FRONT'] ?? false,
                           onUploadTap: () =>
                               _showImageSourcePicker('AADHAR_FRONT', 'Aadhaar Card (Front)'),
@@ -810,6 +887,12 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
                           isVerifiedDigitally: aadhaarDigitallyVerified,
                           verifiedBadgeLabel: 'DigiLocker',
                           verifiedSubtitle: 'Verified via DigiLocker — already uploaded',
+                          isRejected: onboarding.isItemRejected('AADHAR_BACK'),
+                          isReuploaded: onboarding.isItemResolved('AADHAR_BACK'),
+                          isPreserved: onboarding.isResubmissionMode &&
+                              !onboarding.isItemRejected('AADHAR_BACK') &&
+                              (onboarding.aadharBackUrl != null || aadhaarDigitallyVerified),
+                          rejectionNote: onboarding.rejectionNoteFor('AADHAR_BACK'),
                           isUploading: _uploadingState['AADHAR_BACK'] ?? false,
                           onUploadTap: () =>
                               _showImageSourcePicker('AADHAR_BACK', 'Aadhaar Card (Back)'),
@@ -825,6 +908,12 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen>
                           isVerifiedDigitally: panDigitallyVerified,
                           verifiedBadgeLabel: 'DigiLocker',
                           verifiedSubtitle: 'Verified via DigiLocker — already uploaded',
+                          isRejected: onboarding.isItemRejected('PAN_CARD'),
+                          isReuploaded: onboarding.isItemResolved('PAN_CARD'),
+                          isPreserved: onboarding.isResubmissionMode &&
+                              !onboarding.isItemRejected('PAN_CARD') &&
+                              (onboarding.panCardUrl != null || panDigitallyVerified),
+                          rejectionNote: onboarding.rejectionNoteFor('PAN_CARD'),
                           isUploading: _uploadingState['PAN_CARD'] ?? false,
                           onUploadTap: () =>
                               _showImageSourcePicker('PAN_CARD', 'PAN Card (Front)'),
