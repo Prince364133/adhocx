@@ -4096,7 +4096,7 @@ export class AdminService {
       const vendorCharge = Number(meta.vendorChargeInr ?? fine + refund) || 0;
       return {
         tripId: trip.id,
-        cancelledAt: (trip.cancelledAt ?? event?.createdAt).toISOString(),
+        cancelledAt: (trip.cancelledAt ?? event?.createdAt ?? trip.updatedAt ?? trip.createdAt).toISOString(),
         cancelledByRole: trip.cancelledByRole ?? meta.cancelledByRole ?? null,
         cancellationReason: trip.cancellationReason ?? meta.reason ?? null,
         vendorId: trip.vendorId ?? trip.requirement?.vendorId ?? null,
