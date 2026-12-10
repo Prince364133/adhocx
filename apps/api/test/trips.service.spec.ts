@@ -737,7 +737,7 @@ describe('TripsService Unit Tests', () => {
         service.cancelTrip('trip-post-2', 'usr-vnd-1', UserRole.VENDOR, { reason: 'Cancel test' }),
       ).rejects.toThrow(BadRequestException);
 
-      // Case 2: <= 100m away -> ₹100 fine + ₹900 vendor refund + ₹100 driver compensation
+      // Case 2: <= 100m away -> ₹100 fine (₹50 driver share + ₹50 platform) + ₹900 vendor refund
       db.trip.findUnique.mockResolvedValueOnce(baseTrip);
       let tx: any;
       db.$transaction.mockImplementation(async (cb: any) => {
@@ -754,8 +754,11 @@ describe('TripsService Unit Tests', () => {
             count: jest.fn().mockResolvedValue(0),
           },
           assignment: { update: jest.fn() },
-          driver: { update: jest.fn().mockResolvedValue({ id: 'drv-1', walletBalance: 100 }), updateMany: jest.fn() },
-          vendor: { update: jest.fn().mockResolvedValue({ id: 'vnd-1', escrowBalance: 900 }) },
+          driver: { update: jest.fn().mockResolvedValue({ id: 'drv-1', walletBalance: 50 }), updateMany: jest.fn() },
+          vendor: {
+            update: jest.fn().mockResolvedValue({ id: 'vnd-1', escrowBalance: 900 }),
+            findUnique: jest.fn().mockResolvedValue({ id: 'vnd-1', escrowBalance: 900 }),
+          },
           ledgerEntry: { create: jest.fn() },
           requirement: {
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -772,13 +775,14 @@ describe('TripsService Unit Tests', () => {
         expect.objectContaining({ data: { escrowBalance: { increment: 900 } } }),
       );
       expect(tx.driver.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ walletBalance: { increment: 100 } }) }),
+        expect.objectContaining({ data: expect.objectContaining({ walletBalance: { increment: 50 } }) }),
       );
       const ledgerRefs = tx.ledgerEntry.create.mock.calls.map((c: any) => c[0].data);
       expect(ledgerRefs).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ accountType: 'VENDOR', amount: 900, referenceType: 'TRIP_POST_OTP_CANCEL_REFUND' }),
-          expect.objectContaining({ accountType: 'DRIVER', amount: 100, referenceType: 'DRIVER_CANCEL_COMPENSATION' }),
+          expect.objectContaining({ accountType: 'VENDOR', entryType: 'DEBIT', amount: 100, referenceType: 'TRIP_CANCELLATION_FINE' }),
+          expect.objectContaining({ accountType: 'DRIVER', amount: 50, referenceType: 'DRIVER_CANCEL_COMPENSATION' }),
         ]),
       );
     });

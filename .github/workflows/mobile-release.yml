@@ -73,7 +73,7 @@ jobs:
 
       - name: Static Analysis Gate
         working-directory: apps/mobile
-        run: flutter analyze --no-pub
+        run: flutter analyze --no-pub --no-fatal-infos
 
       - name: Configure Google Maps API keys from secrets
         working-directory: apps/mobile

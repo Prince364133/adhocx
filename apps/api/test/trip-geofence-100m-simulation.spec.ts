@@ -404,7 +404,7 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
     expect(cancelled.cancelledByRole).toBe(UserRole.VENDOR);
     expect(cancelled.cancellationFineAmount).toBe(100);
     expect(cancelled.cancellationRefundAmount).toBe(900);
-    // Fleet-attached driver personal wallet must remain untouched; ₹100 goes to FLEET ledger
+    // Fleet-attached driver personal wallet must remain untouched; ₹50 (50% driver share) goes to FLEET ledger
     expect(dbState.driver.walletBalance).toBe(0);
     expect(dbState.vendor.escrowBalance).toBe(2900);
     expect(dbState.ledger).toEqual(
@@ -413,8 +413,15 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
           accountType: 'FLEET',
           accountId: 'flt-sim-1',
           entryType: 'CREDIT',
-          amount: 100,
+          amount: 50,
           referenceType: 'DRIVER_CANCEL_COMPENSATION',
+        }),
+        expect.objectContaining({
+          accountType: 'VENDOR',
+          accountId: 'vnd-sim-1',
+          entryType: 'DEBIT',
+          amount: 100,
+          referenceType: 'TRIP_CANCELLATION_FINE',
         }),
         expect.objectContaining({
           accountType: 'VENDOR',
