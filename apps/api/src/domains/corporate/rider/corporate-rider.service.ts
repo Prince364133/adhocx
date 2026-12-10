@@ -467,33 +467,34 @@ export class CorporateRiderService {
       .toISOString()
       .slice(0, 7);
 
-    let created: { id: string };
-    try {
-      created = await this.db.corporateNoShowReactivationRequest.create({
-        data: {
-          tenantId: emp.tenantId,
-          monthKey,
-          employeeId: emp.id,
-          pendingEmployeeId: emp.id,
-          explanation: cleanExplanation,
-        },
-        select: {
-          id: true,
-          status: true,
-          explanation: true,
-          submittedAt: true,
-          reviewedAt: true,
-          managerNotes: true,
-        },
-      });
-    } catch (error) {
-      if ((error as { code?: string })?.code === 'P2002') {
-        throw new ConflictException(
-          'A reactivation request is already pending manager review',
-        );
+    const created = await (async () => {
+      try {
+        return await this.db.corporateNoShowReactivationRequest.create({
+          data: {
+            tenantId: emp.tenantId,
+            monthKey,
+            employeeId: emp.id,
+            pendingEmployeeId: emp.id,
+            explanation: cleanExplanation,
+          },
+          select: {
+            id: true,
+            status: true,
+            explanation: true,
+            submittedAt: true,
+            reviewedAt: true,
+            managerNotes: true,
+          },
+        });
+      } catch (error) {
+        if ((error as { code?: string })?.code === 'P2002') {
+          throw new ConflictException(
+            'A reactivation request is already pending manager review',
+          );
+        }
+        throw error;
       }
-      throw error;
-    }
+    })();
 
     if (emp.managerUserId && this.notifications) {
       await this.notifications

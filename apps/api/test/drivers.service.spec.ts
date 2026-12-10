@@ -336,7 +336,8 @@ describe('DriversService Unit Tests', () => {
     expect(breakdown.scoreHistory.length).toBeGreaterThanOrEqual(3);
     const revEntry = breakdown.scoreHistory.find((h) => h.id === 'rev_rev-1');
     expect(revEntry).toBeDefined();
-    expect(revEntry?.delta).toBe('+2.0 pts');
+    expect(revEntry?.delta).toBe('Rating');
+    expect(revEntry?.type).toBe('INFO');
     expect(revEntry?.title).toContain('Smooth ride');
 
     const tripEntry = breakdown.scoreHistory.find((h) => h.id === 'trip_trip-1');

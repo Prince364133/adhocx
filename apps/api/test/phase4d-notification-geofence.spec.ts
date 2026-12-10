@@ -17,6 +17,11 @@ describe('Phase 4d: Strict realtime channel authorization', () => {
   const driverUser = { id: 'user-driver', role: UserRole.DRIVER };
   const vendorUser = { id: 'user-vendor', role: UserRole.VENDOR };
   const adminUser = { id: 'user-admin', role: UserRole.ADMIN };
+  const corpAdmin = {
+    id: 'user-corp-admin',
+    role: UserRole.CORPORATE_ADMIN,
+    corporateTenantId: 'tenant-1',
+  };
   const corpManager = {
     id: 'user-corp-mgr',
     role: UserRole.CORPORATE_MANAGER,
@@ -82,9 +87,10 @@ describe('Phase 4d: Strict realtime channel authorization', () => {
   });
 
   it('enforces corporate tenant scoping', async () => {
-    await expect(service.authorizeRealtimeChannel(corpManager, 'corporate:tenant-1')).resolves.toBe('corporate:tenant-1');
-    await expect(service.authorizeRealtimeChannel(corpManager, 'corporate:tenant-1:sos')).resolves.toBe('corporate:tenant-1:sos');
-    await expect(service.authorizeRealtimeChannel(corpManager, 'corporate:tenant-2')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.authorizeRealtimeChannel(corpAdmin, 'corporate:tenant-1')).resolves.toBe('corporate:tenant-1');
+    await expect(service.authorizeRealtimeChannel(corpAdmin, 'corporate:tenant-1:sos')).resolves.toBe('corporate:tenant-1:sos');
+    await expect(service.authorizeRealtimeChannel(corpAdmin, 'corporate:tenant-2')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.authorizeRealtimeChannel(corpManager, 'corporate:tenant-1')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.authorizeRealtimeChannel(driverUser, 'corporate:tenant-1')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(service.authorizeRealtimeChannel(adminUser, 'corporate:tenant-2')).resolves.toBe('corporate:tenant-2');
   });
