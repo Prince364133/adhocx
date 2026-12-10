@@ -65,7 +65,28 @@ void main() {
         'accuracyM': 12.0,
         'source': 'GPS',
         'recordedAt': now.toIso8601String(),
+        'heading': 0.0,
+        'speedKph': 0.0,
       });
+    });
+
+    test('omits heading/speedKph when the fix reports them as unavailable (-1)', () {
+      final p = Position(
+        latitude: 28.6,
+        longitude: 77.2,
+        timestamp: now,
+        accuracy: 10,
+        altitude: 0,
+        altitudeAccuracy: 0,
+        heading: -1,
+        headingAccuracy: 0,
+        speed: -1,
+        speedAccuracy: 0,
+      );
+      final payload = DriverService.heartbeatPayload(DispatchFix(p, DispatchFixSource.gps));
+      expect(payload.containsKey('heading'), isFalse);
+      expect(payload.containsKey('speedKph'), isFalse);
+      expect(payload['source'], 'GPS');
     });
 
     test('sends nothing when there is no fix', () async {

@@ -90,6 +90,25 @@ export enum OfferStatus {
   CANCELLED = 'CANCELLED',
 }
 
+export enum RequirementDispatchPolicy {
+  AUTOMATIC = 'AUTOMATIC',
+  MANUAL = 'MANUAL',
+  AUTOMATIC_THEN_MANUAL = 'AUTOMATIC_THEN_MANUAL',
+  PAUSED = 'PAUSED',
+}
+
+export enum ManualQueueReason {
+  MANUAL_MODE = 'MANUAL_MODE',
+  AUTOMATION_DISABLED = 'AUTOMATION_DISABLED',
+  AUTO_EXHAUSTED = 'AUTO_EXHAUSTED',
+  LEGACY_NO_DRIVER = 'LEGACY_NO_DRIVER',
+}
+
+export enum OfferSource {
+  AUTOMATIC = 'AUTOMATIC',
+  OPS_MANUAL = 'OPS_MANUAL',
+}
+
 export enum AssignmentStatus {
   PENDING = 'PENDING',
   CONFIRMED = 'CONFIRMED',

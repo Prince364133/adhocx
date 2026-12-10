@@ -11,6 +11,8 @@ import {
   OfferResponseDto,
   OfferQueryDto,
   OfferStatus,
+  OfferSource,
+  ManualQueueReason,
   RequirementStatus,
   AssignmentStatus,
   TripStatus,
@@ -239,6 +241,8 @@ export class OffersService {
       reportingTime: o.requirement.reportingTime.toISOString(),
       offeredRate: Number(o.offeredRate),
       status: effectiveStatus,
+      source: (o.source as OfferSource | undefined) ?? OfferSource.AUTOMATIC,
+      waveNumber: o.waveNumber,
       expiresAt: o.expiresAt.toISOString(),
       expiresInSeconds,
       vendorOrganizationName: o.requirement.vendor?.organizationName,
@@ -349,7 +353,12 @@ export class OffersService {
 
       await tx.requirement.update({
         where: { id: requirement.id },
-        data: { status: newStatus },
+        data: {
+          status: newStatus,
+          ...(newStatus === RequirementStatus.FULFILLED
+            ? { manualQueueAt: null, manualQueueReason: null }
+            : {}),
+        },
       });
 
       // Create Assignment record
@@ -562,8 +571,20 @@ export class OffersService {
         requirementId: txResult.requirement.id,
         assignmentId: txResult.assignment.id,
         tripId: txResult.trip.id,
+        source: offer.source ?? OfferSource.AUTOMATIC,
       },
     });
+
+    if ((offer.source ?? OfferSource.AUTOMATIC) === OfferSource.OPS_MANUAL) {
+      this.notifications.emitEvent('ops:manual-dispatch', 'MANUAL_OFFER_ACCEPTED', {
+        offerId,
+        requirementId: txResult.requirement.id,
+        driverId: driver.id,
+        tripId: txResult.trip.id,
+        assignmentId: txResult.assignment.id,
+        status: txResult.newStatus,
+      });
+    }
 
     this.logger.log(
       `Offer ${offerId} accepted by driver ${driver.id}. Requirement ${txResult.requirement.id} status is now ${txResult.newStatus}`,
@@ -587,6 +608,8 @@ export class OffersService {
       reportingTime: offer.requirement.reportingTime.toISOString(),
       offeredRate: Number(txResult.updatedOffer.offeredRate),
       status: OfferStatus.ACCEPTED,
+      source: (txResult.updatedOffer.source as OfferSource | undefined) ?? OfferSource.AUTOMATIC,
+      waveNumber: txResult.updatedOffer.waveNumber,
       expiresAt: txResult.updatedOffer.expiresAt.toISOString(),
       createdAt: txResult.updatedOffer.createdAt.toISOString(),
     };
@@ -658,10 +681,28 @@ export class OffersService {
       },
     });
 
-    // Replace the declined offer (dispatch keeps live offers within budget; wave timers untouched)
-    this.dispatchService.dispatchRequirement(offer.requirementId).catch((err) => {
-      this.logger.warn(`Redispatch after decline failed for requirement ${offer.requirementId}: ${err.message}`);
-    });
+    if ((offer.source ?? OfferSource.AUTOMATIC) === OfferSource.OPS_MANUAL) {
+      if (!offer.requirement.manualQueueAt) {
+        await this.db.requirement.update({
+          where: { id: offer.requirementId },
+          data: {
+            manualQueueAt: new Date(),
+            manualQueueReason: (offer.requirement.manualQueueReason as ManualQueueReason | null) ?? ManualQueueReason.MANUAL_MODE,
+          },
+        });
+      }
+      this.notifications.emitEvent('ops:manual-dispatch', 'MANUAL_OFFER_DECLINED', {
+        offerId,
+        requirementId: offer.requirementId,
+        driverId: driver.id,
+        reason: reason ?? 'DECLINED_BY_DRIVER',
+      });
+    } else {
+      // Replace the declined offer (dispatch keeps live offers within budget; wave timers untouched)
+      this.dispatchService.dispatchRequirement(offer.requirementId).catch((err) => {
+        this.logger.warn(`Redispatch after decline failed for requirement ${offer.requirementId}: ${err.message}`);
+      });
+    }
 
     const declinedOut = {
       id: updated.id,
@@ -681,6 +722,8 @@ export class OffersService {
       reportingTime: offer.requirement.reportingTime.toISOString(),
       offeredRate: Number(updated.offeredRate),
       status: OfferStatus.DECLINED,
+      source: (updated.source as OfferSource | undefined) ?? OfferSource.AUTOMATIC,
+      waveNumber: updated.waveNumber,
       expiresAt: updated.expiresAt.toISOString(),
       createdAt: updated.createdAt.toISOString(),
     };

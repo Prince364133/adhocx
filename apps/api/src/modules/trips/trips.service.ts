@@ -982,7 +982,12 @@ export class TripsService {
     }
 
     // 2. Keep the dispatch spatial index fresh (dispatch re-checks availability in the DB).
-    this.locations?.indexDriverLocation(trip.driverId, latitude, longitude, trip.vehicleType as string).catch(() => undefined);
+    this.locations
+      ?.indexDriverLocation(trip.driverId, latitude, longitude, trip.vehicleType as string, {
+        ...(hasHeading ? { heading: Number(dto.heading) } : {}),
+        ...(hasSpeed ? { speedKph: Math.round(Number(dto.speed) * 3.6) } : {}),
+      })
+      .catch(() => undefined);
 
     // 3. Vendor channel (unchanged contract)
     this.notifications.emitEvent(`vendor:${trip.vendorId}`, 'TRIP_LOCATION_UPDATE', {

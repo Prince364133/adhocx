@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, NotFoundException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { Subject, Observable, filter, map, interval, merge } from 'rxjs';
@@ -2888,6 +2888,31 @@ export class NotificationsService implements OnModuleInit {
     };
     this.logger.debug(`📡 [SSE EVENT] Channel: ${channel} | Event: ${event}`);
     this.eventBus.next(realtimeEvent);
+  }
+
+  /**
+   * Authorize a `/notifications/events?channel=` subscription for non-corporate channels.
+   * ADMIN/OPS are unrestricted; everyone else may only subscribe to:
+   * `user:{self}`, `broadcast:*`, or `driver:{id}`/`vendor:{id}` they own.
+   * Corporate channels are handled by the controller (JWT tenant binding).
+   */
+  async canAccessChannel(channel: string, userId: string, role?: string): Promise<void> {
+    if (role === UserRole.ADMIN || role === UserRole.OPS) return;
+    if (channel === `user:${userId}` || channel.startsWith('broadcast:')) return;
+    if (!this.db) throw new ForbiddenException('Not authorized for this channel');
+
+    const own = channel.match(/^(driver|vendor):([0-9a-fA-F-]{36})$/);
+    if (own) {
+      const kind = own[1]!;
+      const id = own[2]!;
+      const owner =
+        kind === 'driver'
+          ? await this.db.driver.findFirst({ where: { id, userId }, select: { id: true } })
+          : await this.db.vendor.findFirst({ where: { id, userId }, select: { id: true } });
+      if (owner) return;
+    }
+
+    throw new ForbiddenException('Not authorized for this channel');
   }
 
   /**

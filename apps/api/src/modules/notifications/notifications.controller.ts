@@ -43,10 +43,10 @@ export class NotificationsController {
     summary:
       "Subscribe to real-time events stream via Server-Sent Events (SSE)",
   })
-  streamEvents(
+  async streamEvents(
     @CurrentUser() user: AuthUserDto,
     @Query("channel") channel?: string,
-  ): Observable<{ data: RealtimeEvent }> {
+  ): Promise<Observable<{ data: RealtimeEvent }>> {
     const targetChannel = channel || `user:${user.id}`;
     if (targetChannel.startsWith("corporate:")) {
       const tenantBoundUser = user as AuthUserDto & {
@@ -71,6 +71,12 @@ export class NotificationsController {
           "You cannot subscribe to this corporate event channel.",
         );
       }
+    } else {
+      await this.notificationsService.canAccessChannel(
+        targetChannel,
+        user.id,
+        user.role,
+      );
     }
     return this.notificationsService.getEventStream(targetChannel);
   }

@@ -47,6 +47,20 @@ export class DriverLocationPingDto {
   @IsOptional()
   @IsDateString()
   recordedAt?: string;
+
+  /** Compass heading of the fix in degrees (0-360). */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  heading?: number;
+
+  /** Ground speed in km/h. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(300)
+  speedKph?: number;
 }
 
 export class KycSubmissionDto {

@@ -1,6 +1,6 @@
+import 'reflect-metadata';
 import { IsInt, IsNumber, IsOptional, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
-
 export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;

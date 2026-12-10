@@ -526,13 +526,20 @@ class DriverService {
   }
 
   /// Body for `POST /drivers/location`.
-  static Map<String, dynamic> heartbeatPayload(DispatchFix fix) => {
-        'latitude': fix.position.latitude,
-        'longitude': fix.position.longitude,
-        'accuracyM': fix.position.accuracy,
-        'source': fix.source.wire,
-        'recordedAt': fix.position.timestamp.toUtc().toIso8601String(),
-      };
+  static Map<String, dynamic> heartbeatPayload(DispatchFix fix) {
+    final p = fix.position;
+    final payload = <String, dynamic>{
+      'latitude': p.latitude,
+      'longitude': p.longitude,
+      'accuracyM': p.accuracy,
+      'source': fix.source.wire,
+      'recordedAt': p.timestamp.toUtc().toIso8601String(),
+    };
+    // Geolocator reports -1 when heading/speed are unavailable.
+    if (p.heading >= 0) payload['heading'] = p.heading;
+    if (p.speed >= 0) payload['speedKph'] = (p.speed * 3.6 * 10).round() / 10;
+    return payload;
+  }
 
   /// Idle-driver location heartbeat (AVAILABLE, not on a trip). See [DriverLocationHeartbeat].
   Future<dynamic> sendLocationHeartbeat(DispatchFix fix) async {

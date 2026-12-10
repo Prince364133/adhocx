@@ -407,10 +407,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             driverVehicle = VehicleUtils.extractVehicleType(AuthService.instance.currentUser?.driverProfile);
           }
 
-          // 3. Check for direct dispatch offers strictly matching driver vehicle type
+          // 3. Check for direct dispatch offers strictly matching driver vehicle type.
+          // OPS_MANUAL offers are exempt: ops audited the assignment (incl. vehicle override).
           final sentOffers = offers.where((o) {
             final st = o['status'];
             if (st != 'SENT' && st != null) return false;
+            if (o['source']?.toString() == 'OPS_MANUAL' || o['manualOverride'] == true) return true;
             final reqMap = o['requirement'] as Map<String, dynamic>?;
             final reqVType = (reqMap?['vehicleType'] ?? o['vehicleType'])?.toString();
             return VehicleUtils.isCompatible(

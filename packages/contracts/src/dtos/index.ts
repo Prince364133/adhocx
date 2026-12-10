@@ -20,3 +20,4 @@ export * from './digio.dto';
 export * from './feature-flag.dto';
 export * from './fleet.dto';
 export * from './fleet-portal';
+export * from './manual-dispatch.dto';

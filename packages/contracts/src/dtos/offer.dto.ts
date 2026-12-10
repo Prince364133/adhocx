@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
-import { OfferStatus } from '../enums';
+import { OfferSource, OfferStatus } from '../enums';
 import { GeoLocationDto } from './common.dto';
 
 export class OfferResponseDto {
@@ -12,6 +12,8 @@ export class OfferResponseDto {
   reportingTime!: string;
   offeredRate!: number;
   status!: OfferStatus;
+  source?: OfferSource;
+  waveNumber?: number;
   expiresAt!: string;
   expiresInSeconds?: number;
   vendorOrganizationName?: string;
