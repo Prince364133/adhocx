@@ -472,7 +472,7 @@ export default function CorporateAiAssistant() {
                 fontSize: '0.8rem',
                 color: 'var(--marketing-text-muted)'
               }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#5728B2', animation: 'ping 1s cubic-bezier(0, 0, 0.2, 1) infinite' }}></span>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--marketing-link-color, #5728B2)', animation: 'ping 1s cubic-bezier(0, 0, 0.2, 1) infinite' }}></span>
                 <span style={{ display: 'inline-flex', alignItems: 'center' }}>
                   <span>Adhoc</span><span style={{ color: '#FF5F09', fontWeight: 700 }}>X</span><span style={{ marginLeft: '4px' }}>Advisor is typing...</span>
                 </span>

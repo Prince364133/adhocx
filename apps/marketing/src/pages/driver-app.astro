@@ -988,6 +988,27 @@ const breadcrumbs = [
     max-width: 38rem;
   }
 
+  @media (min-width: 1025px) {
+    .drv-hero-checks {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: clamp(0.65rem, 1.1vw, 1.05rem);
+      max-width: none;
+      margin-top: 0.45rem;
+    }
+
+    .drv-check-item {
+      gap: 0.4rem;
+      font-size: clamp(0.7rem, 0.85vw, 0.78rem);
+    }
+
+    .drv-check-icon {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
   .drv-check-item {
     display: inline-flex;
     align-items: center;

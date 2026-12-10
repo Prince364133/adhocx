@@ -25,6 +25,19 @@ interface Props {
 }
 
 const { name, size = 20, class: className = '', color = 'currentColor' } = Astro.props;
+
+const DARK_MODE_ICON_COLOR_MAP: Record<string, string> = {
+  '#047857': 'var(--marketing-text-047857, #047857)',
+  '#15803D': 'var(--marketing-text-15803d, #15803D)',
+  '#16A34A': 'var(--marketing-text-16a34a, #16A34A)',
+  '#1D4ED8': 'var(--marketing-text-1d4ed8, #1D4ED8)',
+  '#5728B2': 'var(--marketing-text-5728b2, #5728B2)',
+  '#5B21B6': 'var(--marketing-text-5b21b6, #5B21B6)',
+  '#B45309': 'var(--marketing-text-b45309, #B45309)',
+  '#C2410C': 'var(--marketing-text-c2410c, #C2410C)',
+};
+
+const resolvedColor = DARK_MODE_ICON_COLOR_MAP[color.toUpperCase()] ?? color;
 ---
 
 <svg
@@ -33,7 +46,7 @@ const { name, size = 20, class: className = '', color = 'currentColor' } = Astro
   height={size}
   viewBox="0 0 24 24"
   fill="none"
-  stroke={color}
+  stroke={resolvedColor}
   stroke-width="2"
   stroke-linecap="round"
   stroke-linejoin="round"
