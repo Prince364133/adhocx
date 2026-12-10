@@ -116,6 +116,13 @@ export class FleetEarningsResponseDto {
     /** Driver's share of cancellation charges earned on this fleet's trips. */
     cancellationEarnings?: number;
   }>;
+  cancellationCompensations?: Array<{
+    tripId: string;
+    driverId: string;
+    driverName: string;
+    amount: number;
+    receivedAt: string;
+  }>;
   recentTrips?: Array<{
     tripId: string;
     driverId: string;

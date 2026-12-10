@@ -34,12 +34,20 @@ export class StartTripDto {
   @ValidateNested()
   @Type(() => GeoLocationDto)
   currentLocation!: GeoLocationDto;
+
+  @IsOptional()
+  @IsNumber()
+  accuracyM?: number;
 }
 
 export class CompleteTripDto {
   @ValidateNested()
   @Type(() => GeoLocationDto)
   currentLocation!: GeoLocationDto;
+
+  @IsOptional()
+  @IsNumber()
+  accuracyM?: number;
 
   @IsOptional()
   @IsNumber()

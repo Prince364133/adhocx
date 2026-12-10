@@ -115,6 +115,7 @@ function makeWorld(drivers: SimDriver[]) {
     quantity: 1,
     assignedQuantity: 0,
     dispatchWaves: 0,
+    dispatchAttempt: 1,
     pickupLat: PICKUP.lat,
     pickupLng: PICKUP.lng,
     dropLat: 28.5355,
@@ -126,6 +127,7 @@ function makeWorld(drivers: SimDriver[]) {
     status: RequirementStatus.POSTED,
     offers,
   };
+  const dispatchWaveLogs: any[] = [];
   const db: any = {
     requirement: {
       findUnique: jest.fn(async () => requirement),
@@ -140,7 +142,15 @@ function makeWorld(drivers: SimDriver[]) {
       findMany: jest.fn(async () => offers),
       updateMany: jest.fn(async () => ({ count: 0 })),
     },
+    dispatchWave: {
+      create: jest.fn(async ({ data }: any) => {
+        const row = { id: `wave-${dispatchWaveLogs.length + 1}`, ...data, dispatchedAt: new Date() };
+        dispatchWaveLogs.push(row);
+        return row;
+      }),
+    },
     driver: {
+      findUnique: jest.fn(async ({ where }: any) => rows.find((r) => r.id === where.id) ?? null),
       findMany: jest.fn(async ({ where, take }: any = {}) => {
         let out = rows.filter((r) => {
           if (where?.id?.in && !where.id.in.includes(r.id)) return false;
@@ -155,7 +165,7 @@ function makeWorld(drivers: SimDriver[]) {
       }),
     },
   };
-  return { db, offers, requirement };
+  return { db, offers, requirement, dispatchWaveLogs };
 }
 
 function build(drivers: SimDriver[], redis: FakeRedis | null) {
@@ -262,25 +272,25 @@ describe(`Dispatch radius simulation (limit ${LIMIT_KM} km)`, () => {
 
   it('S7 road cap: 8 km straight line but 10.4 km by road → offered without a road cap, not with DISPATCH_MAX_PICKUP_ROAD_KM=10', async () => {
     const drivers = [{ id: 'road-8', real: east(8), stored: east(8), lastLocationAt: fresh() }];
-    expect((await run('S7a no road cap', drivers, undefined, { waves: 4 })).map((o) => o.driverId)).toEqual(['road-8']);
+    expect((await run('S7a no road cap', drivers)).map((o) => o.driverId)).toEqual(['road-8']);
     process.env.DISPATCH_MAX_PICKUP_ROAD_KM = '10';
     try {
-      expect(await run('S7b road cap 10 km', drivers, undefined, { waves: 4 })).toEqual([]);
+      expect(await run('S7b road cap 10 km', drivers)).toEqual([]);
     } finally {
       delete process.env.DISPATCH_MAX_PICKUP_ROAD_KM;
     }
   });
 
-  it('S8 waves grow 2 → 4 → 6 → 8 → 10 km: a 9.5 km driver is reached at wave 5 (widening within the dispatch), a 10.5 km driver never', async () => {
-    expect([1, 2, 3, 4, 5].map((w) => waveSearchRadiusKm(w, 5, 10))).toEqual([2, 4, 6, 8, 10]);
+  it('S8 three waves grow from one third of the pickup radius to 10 km, while a 10.5 km driver is never offered', async () => {
+    expect([1, 2, 3].map((w) => waveSearchRadiusKm(w, 3, 10))).toEqual([10 / 3, 20 / 3, 10]);
     expect(kRingForRadiusKm(10)).toBe(15);
     const drivers = [
       { id: 'edge-9.5', real: east(9.5), stored: east(9.5), lastLocationAt: fresh() },
       { id: 'out-10.5', real: east(10.5), stored: east(10.5), lastLocationAt: fresh() },
     ];
-    // Dispatching at wave 4 (8 km) finds nobody, widens to wave 5 (10 km) in the same call.
-    expect((await run('S8 from wave 4', drivers, undefined, { waves: 3 })).map((o) => o.driverId)).toEqual(['edge-9.5']);
-    expect((await run('S8 wave 5 (10 km)', drivers, undefined, { waves: 4 })).map((o) => o.driverId)).toEqual(['edge-9.5']);
+    // Empty earlier waves widen the same dispatch to the final 10 km wave.
+    expect((await run('S8 from wave 2', drivers, undefined, { waves: 1 })).map((o) => o.driverId)).toEqual(['edge-9.5']);
+    expect((await run('S8 wave 3 (10 km)', drivers, undefined, { waves: 2 })).map((o) => o.driverId)).toEqual(['edge-9.5']);
   });
 
   it('S9 Postgres-only lookup (Redis down): a stale row (45 min) is not dispatchable, a fresh one is', async () => {
@@ -291,7 +301,7 @@ describe(`Dispatch radius simulation (limit ${LIMIT_KM} km)`, () => {
         { id: 'db-fresh-6', real: east(6), stored: east(6), lastLocationAt: fresh() },
       ],
       undefined,
-      { redis: false, waves: 4 },
+      { redis: false },
     );
     expect(offered.map((o) => o.driverId)).toEqual(['db-fresh-6']);
   });
@@ -345,9 +355,55 @@ describe(`Dispatch radius simulation (limit ${LIMIT_KM} km)`, () => {
     await locations.indexDriverLocation('at-6', east(6).lat, east(6).lng, 'SEDAN');
     world.requirement.dispatchWaves = 0;
     await svc.dispatchRequirement('req-1');
-    expect(world.offers.map((o) => [o.driverId, o.waveNumber])).toEqual([['at-6', 3]]);
+    expect(world.offers.map((o) => [o.driverId, o.waveNumber])).toEqual([['at-6', 2]]);
     expect(world.requirement.status).not.toBe(RequirementStatus.NO_DRIVER_AVAILABLE);
-    expect(world.requirement.dispatchWaves).toBe(3);
+    expect(world.requirement.dispatchWaves).toBe(2);
+    expect(world.dispatchWaveLogs.map((w) => [w.attemptNumber, w.waveNumber, w.outcome])).toEqual([
+      [1, 1, 'NO_SUPPLY'],
+      [1, 2, 'OFFERS_SENT'],
+    ]);
+  });
+
+  it('defaults to three automatic waves and records every no-supply radius before enabling retry', async () => {
+    const configuredWaves = process.env.DISPATCH_MAX_WAVES;
+    delete process.env.DISPATCH_MAX_WAVES;
+    try {
+      const { svc, world } = build([], new FakeRedis());
+      await svc.dispatchRequirement('req-1');
+
+      expect(world.requirement.status).toBe(RequirementStatus.NO_DRIVER_AVAILABLE);
+      expect(world.requirement.dispatchWaves).toBe(3);
+      expect(world.dispatchWaveLogs.map((w) => [w.attemptNumber, w.waveNumber, w.outcome])).toEqual([
+        [1, 1, 'NO_SUPPLY'],
+        [1, 2, 'NO_SUPPLY'],
+        [1, 3, 'NO_SUPPLY'],
+      ]);
+    } finally {
+      if (configuredWaves === undefined) delete process.env.DISPATCH_MAX_WAVES;
+      else process.env.DISPATCH_MAX_WAVES = configuredWaves;
+    }
+  });
+
+  it('preserves wave history and tags a manual retry as a new attempt', async () => {
+    const drivers = [{ id: 'retry-driver', real: east(1), stored: east(1), lastLocationAt: fresh() }];
+    const { svc, world, locations } = build(drivers, new FakeRedis());
+    await locations.indexDriverLocation('retry-driver', east(1).lat, east(1).lng, 'SEDAN');
+    await svc.dispatchRequirement('req-1');
+    world.offers[0].status = 'EXPIRED';
+    world.requirement.status = RequirementStatus.NO_DRIVER_AVAILABLE;
+    world.requirement.dispatchAttempt = 2;
+    world.requirement.dispatchWaves = 0;
+
+    await svc.dispatchRequirement('req-1', true);
+
+    expect(world.dispatchWaveLogs.map((w) => [w.attemptNumber, w.waveNumber])).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+    expect(world.offers.map((o) => [o.attemptNumber, o.waveNumber])).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
   });
 
   it('S13 trust ordering is monotonic: trust 82 beats 72 at equal distance (no low-trust boost by default)', async () => {

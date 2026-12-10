@@ -4042,44 +4042,72 @@ export class AdminService {
       startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     }
 
-    const events = await this.db.tripEvent.findMany({
+    const cancelledTrips = await this.db.trip.findMany({
       where: {
-        eventType: 'TRIP_CANCELLED',
-        createdAt: { gte: startDate, lte: endDate },
+        status: 'CANCELLED',
+        cancelledAt: { gte: startDate, lte: endDate },
       },
       include: {
-        trip: {
-          include: {
-            requirement: { include: { vendor: { include: { user: true } } } },
-            driver: { include: { user: true } },
-          },
-        },
+        requirement: { include: { vendor: { include: { user: true } } } },
+        driver: { include: { user: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { cancelledAt: 'desc' },
       take: 200,
     });
+    const tripIds = cancelledTrips.map((trip: any) => trip.id);
+    const [events, compensationEntries] = await Promise.all([
+      tripIds.length
+        ? this.db.tripEvent.findMany({
+            where: { eventType: 'TRIP_CANCELLED', tripId: { in: tripIds } },
+            orderBy: { createdAt: 'desc' },
+          })
+        : Promise.resolve([]),
+      tripIds.length
+        ? this.db.ledgerEntry.findMany({
+            where: {
+              accountType: { in: ['DRIVER', 'FLEET'] },
+              referenceType: 'DRIVER_CANCEL_COMPENSATION',
+              referenceId: { in: tripIds },
+            },
+          })
+        : Promise.resolve([]),
+    ]);
 
-    const trips = events.map((e: any) => {
-      const meta = (e.metadata ?? {}) as Record<string, any>;
-      const fine = Number(meta.fineAmountInr ?? e.trip?.cancellationFineAmount ?? 0) || 0;
-      const refund = Number(meta.refundAmountInr ?? e.trip?.cancellationRefundAmount ?? 0) || 0;
-      const driverShare = Number(meta.driverShareInr ?? meta.driverCompensationInr ?? 0) || 0;
+    const eventByTrip = new Map<string, any>();
+    for (const event of events as any[]) {
+      if (!eventByTrip.has(event.tripId)) eventByTrip.set(event.tripId, event);
+    }
+    const shareByTrip = new Map<string, number>();
+    for (const entry of compensationEntries as any[]) {
+      shareByTrip.set(
+        entry.referenceId,
+        (shareByTrip.get(entry.referenceId) || 0) + Number(entry.amount || 0),
+      );
+    }
+
+    const trips = cancelledTrips.map((trip: any) => {
+      const event = eventByTrip.get(trip.id);
+      const meta = (event?.metadata ?? {}) as Record<string, any>;
+      const fine = Number(trip.cancellationFineAmount ?? meta.fineAmountInr ?? 0) || 0;
+      const refund = Number(trip.cancellationRefundAmount ?? meta.refundAmountInr ?? 0) || 0;
+      const driverShare =
+        Number(shareByTrip.get(trip.id) ?? meta.driverShareInr ?? meta.driverCompensationInr ?? 0) || 0;
       const platformShare = Number(meta.platformShareInr ?? Math.max(0, fine - driverShare)) || 0;
       const vendorCharge = Number(meta.vendorChargeInr ?? fine + refund) || 0;
       return {
-        tripId: e.tripId,
-        cancelledAt: e.createdAt.toISOString(),
-        cancelledByRole: meta.cancelledByRole ?? e.trip?.cancelledByRole ?? null,
-        cancellationReason: e.trip?.cancellationReason ?? meta.reason ?? null,
-        vendorId: e.trip?.vendorId ?? e.trip?.requirement?.vendorId ?? null,
+        tripId: trip.id,
+        cancelledAt: (trip.cancelledAt ?? event?.createdAt).toISOString(),
+        cancelledByRole: trip.cancelledByRole ?? meta.cancelledByRole ?? null,
+        cancellationReason: trip.cancellationReason ?? meta.reason ?? null,
+        vendorId: trip.vendorId ?? trip.requirement?.vendorId ?? null,
         vendorName:
-          e.trip?.requirement?.vendor?.organizationName ??
-          e.trip?.requirement?.vendor?.fullName ??
-          e.trip?.requirement?.vendor?.user?.fullName ??
+          trip.requirement?.vendor?.organizationName ??
+          trip.requirement?.vendor?.fullName ??
+          trip.requirement?.vendor?.user?.fullName ??
           null,
-        driverId: e.trip?.driverId ?? null,
-        driverName: e.trip?.driver?.fullName ?? e.trip?.driver?.user?.fullName ?? null,
-        driverFleetId: e.trip?.driver?.fleetId ?? null,
+        driverId: trip.driverId ?? null,
+        driverName: trip.driver?.fullName ?? trip.driver?.user?.fullName ?? null,
+        driverFleetId: trip.driver?.fleetId ?? null,
         vendorChargeInr: vendorCharge,
         fineInr: fine,
         refundInr: refund,

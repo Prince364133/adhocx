@@ -216,6 +216,15 @@ describe('DriverBehaviorService (acceptance rate & anti-cherry-picking)', () => 
     expect(drivers.get('drv-1').acceptanceRate).toBe(50);
   });
 
+  it('surfaces accounting database failures instead of silently succeeding', async () => {
+    db.offer.updateMany.mockImplementationOnce(async () => {
+      throw new Error('offer marker write failed');
+    });
+    const input = { ...newOffer(OfferStatus.DECLINED), outcome: 'DECLINED' as const };
+
+    await expect(service.recordOutcome(input)).rejects.toThrow('offer marker write failed');
+  });
+
   it('shadow mode tracks AR but applies no trust penalty or cooldown', async () => {
     process.env.AR_PENALTY_MODE = 'shadow';
     for (let i = 0; i < 3; i++) await record(OfferStatus.DECLINED, 'DECLINED');

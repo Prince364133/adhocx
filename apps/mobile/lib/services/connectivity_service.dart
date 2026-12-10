@@ -24,8 +24,8 @@ class ConnectivityService extends ChangeNotifier {
     Stream<List<ConnectivityResult>>? connectivityStream,
     Future<List<ConnectivityResult>> Function()? connectivityCheck,
     ReachabilityProbe? reachabilityProbe,
-    Duration probeTimeout = const Duration(seconds: 5),
-    Duration debounce = const Duration(milliseconds: 600),
+    Duration probeTimeout = const Duration(seconds: 2),
+    Duration debounce = const Duration(milliseconds: 250),
     bool autoStart = true,
   })  : _connectivityStream = connectivityStream,
         _connectivityCheck = connectivityCheck,
@@ -56,8 +56,9 @@ class ConnectivityService extends ChangeNotifier {
   StreamSubscription<List<ConnectivityResult>>? _subscription;
   Timer? _debounceTimer;
   bool _disposed = false;
+  int _probeGeneration = 0;
 
-  bool _isOnline = true;
+  bool _isOnline = false;
   bool _isChecking = false;
   bool _hasCompletedFirstCheck = false;
 
@@ -68,8 +69,7 @@ class ConnectivityService extends ChangeNotifier {
   bool get isChecking => _isChecking;
 
   void _start() {
-    final stream = _connectivityStream ??
-        Connectivity().onConnectivityChanged;
+    final stream = _connectivityStream ?? Connectivity().onConnectivityChanged;
     _subscription = stream.listen(
       _onConnectivityChanged,
       onError: (Object e) {
@@ -83,12 +83,15 @@ class ConnectivityService extends ChangeNotifier {
 
   void _onConnectivityChanged(List<ConnectivityResult> results) {
     if (_disposed) return;
-    final hasInterface =
-        results.any((r) => r != ConnectivityResult.none);
+    _probeGeneration++;
+    _debounceTimer?.cancel();
+    final hasInterface = results.any((r) => r != ConnectivityResult.none);
     if (!hasInterface) {
       // Interface fully down — mark offline immediately, no probe needed.
-      _debounceTimer?.cancel();
+      _isChecking = false;
+      _hasCompletedFirstCheck = true;
       _setOnline(false);
+      notifyListeners();
       return;
     }
     // Interface exists but may be a dead/captive link — verify with a probe.
@@ -97,24 +100,32 @@ class ConnectivityService extends ChangeNotifier {
 
   void _scheduleProbe() {
     _debounceTimer?.cancel();
+    final generation = ++_probeGeneration;
     _debounceTimer = Timer(_debounce, () {
-      unawaited(_runProbe(reason: 'connectivity-change'));
+      unawaited(
+        _runProbe(generation: generation, reason: 'connectivity-change'),
+      );
     });
   }
 
-  Future<void> _runProbe({required String reason}) async {
-    if (_disposed || _isChecking) return;
+  Future<void> _runProbe({
+    required int generation,
+    required String reason,
+  }) async {
+    if (_disposed || generation != _probeGeneration) return;
     _isChecking = true;
+    notifyListeners();
     var online = false;
     try {
       online = await _probe().timeout(_probeTimeout);
     } catch (_) {
       online = false;
     }
+    if (_disposed || generation != _probeGeneration) return;
     _isChecking = false;
-    if (_disposed) return;
     _hasCompletedFirstCheck = true;
     _setOnline(online);
+    notifyListeners();
     debugPrint('[ConnectivityService] probe ($reason) => online=$online');
   }
 
@@ -128,25 +139,31 @@ class ConnectivityService extends ChangeNotifier {
   /// runs the reachability probe. Used by the offline screen's RETRY button.
   Future<void> recheckNow() async {
     if (_disposed) return;
+    _debounceTimer?.cancel();
+    final generation = ++_probeGeneration;
     _isChecking = true;
     notifyListeners();
     try {
       final check = _connectivityCheck ?? Connectivity().checkConnectivity;
       final results = await check();
-      final hasInterface =
-          results.any((r) => r != ConnectivityResult.none);
+      if (_disposed || generation != _probeGeneration) return;
+      final hasInterface = results.any((r) => r != ConnectivityResult.none);
       if (!hasInterface) {
         _setOnline(false);
         return;
       }
       final online = await _probe().timeout(_probeTimeout);
+      if (_disposed || generation != _probeGeneration) return;
       _setOnline(online);
     } catch (_) {
+      if (_disposed || generation != _probeGeneration) return;
       _setOnline(false);
     } finally {
-      _isChecking = false;
-      _hasCompletedFirstCheck = true;
-      notifyListeners();
+      if (!_disposed && generation == _probeGeneration) {
+        _isChecking = false;
+        _hasCompletedFirstCheck = true;
+        notifyListeners();
+      }
     }
   }
 
@@ -164,9 +181,12 @@ class ConnectivityService extends ChangeNotifier {
   /// emitted a new event yet.
   void reportHttpResponse() {
     if (_disposed) return;
-    if (!_isOnline) {
-      _setOnline(true);
-    }
+    _debounceTimer?.cancel();
+    _probeGeneration++;
+    _isChecking = false;
+    _hasCompletedFirstCheck = true;
+    _setOnline(true);
+    notifyListeners();
   }
 
   /// Default probe: hits the API liveness endpoint. Any HTTP response counts
@@ -175,7 +195,7 @@ class ConnectivityService extends ChangeNotifier {
     try {
       final res = await http
           .get(Uri.parse('https://api.adhocx.com/api/v1/health/live'))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 2));
       return res.statusCode > 0;
     } catch (_) {
       return false;

@@ -412,6 +412,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
     // Wave budget: automatic waves are capped; a manual retry starts a fresh budget.
     const wavesSoFar = isRetry ? 0 : Math.max(0, Math.floor(Number(requirement.dispatchWaves) || 0));
+    const attemptNumber = Math.max(1, Math.floor(Number(requirement.dispatchAttempt) || 1));
     if (wavesSoFar >= DispatchConfig.maxWaves) {
       if (liveOffers > 0) return noop(requirement.status as RequirementStatus);
       return this.markSupplyExhausted(requirement, remaining, 'wave_limit');
@@ -599,22 +600,14 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     let currentWaveNumber = Math.min(wavesSoFar + 1, maxWaves);
     let lastWaveRadiusKm = waveSearchRadiusKm(currentWaveNumber, maxWaves, maxPickupRadiusKm);
     let eligibleCandidates: ScoredCandidate[] = [];
-    // Bounded: at most maxWaves searches per dispatch.
-    for (let attempt = 0; attempt < maxWaves; attempt++) {
-      lastWaveRadiusKm = waveSearchRadiusKm(currentWaveNumber, maxWaves, maxPickupRadiusKm);
-      eligibleCandidates = await collectEligible(lastWaveRadiusKm);
-      if (eligibleCandidates.length > 0 || currentWaveNumber >= maxWaves) break;
-      currentWaveNumber++;
-    }
-
-    if (eligibleCandidates.length === 0) {
-      this.logger.warn(`No eligible drivers found for requirement ${requirementId}`);
-      await runSafeTelemetry(this.logger, `DispatchWave.noSupply(${requirementId})`, () =>
+    const recordNoSupplyWave = async (waveNumber: number, radiusKm: number) =>
+      runSafeTelemetry(this.logger, `DispatchWave.noSupply(${requirementId}:${attemptNumber}:${waveNumber})`, () =>
         (this.db as any).dispatchWave?.create({
           data: {
             requirementId,
-            waveNumber: currentWaveNumber,
-            radiusKm: lastWaveRadiusKm,
+            attemptNumber,
+            waveNumber,
+            radiusKm,
             candidatesFound: 0,
             offersSent: 0,
             outcome: 'NO_SUPPLY',
@@ -622,11 +615,28 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           },
         }),
       );
+    // Bounded: at most maxWaves searches per dispatch.
+    for (let attempt = 0; attempt < maxWaves; attempt++) {
+      lastWaveRadiusKm = waveSearchRadiusKm(currentWaveNumber, maxWaves, maxPickupRadiusKm);
+      eligibleCandidates = await collectEligible(lastWaveRadiusKm);
+      if (eligibleCandidates.length > 0 || currentWaveNumber >= maxWaves) break;
+      await recordNoSupplyWave(currentWaveNumber, lastWaveRadiusKm);
+      currentWaveNumber++;
+    }
+
+    if (eligibleCandidates.length === 0) {
+      this.logger.warn(`No eligible drivers found for requirement ${requirementId}`);
+      await recordNoSupplyWave(currentWaveNumber, lastWaveRadiusKm);
       if (liveOffers > 0) {
         // Offers are still counting down; their wave job will cascade again when they lapse.
         return noop(requirement.status as RequirementStatus);
       }
-      return this.markSupplyExhausted(requirement, remaining, 'no_supply');
+      return this.markSupplyExhausted(
+        requirement,
+        remaining,
+        'no_supply',
+        currentWaveNumber,
+      );
     }
 
     let waveLimit = Math.min(eligibleCandidates.length, offerBudget);
@@ -674,7 +684,13 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       }
       if (eligibleCandidates.length === 0) {
         if (liveOffers > 0) return noop(requirement.status as RequirementStatus);
-        return this.markSupplyExhausted(requirement, remaining, 'no_supply');
+        await recordNoSupplyWave(currentWaveNumber, lastWaveRadiusKm);
+        return this.markSupplyExhausted(
+          requirement,
+          remaining,
+          'no_supply',
+          currentWaveNumber,
+        );
       }
       waveLimit = Math.min(eligibleCandidates.length, offerBudget);
     }
@@ -769,6 +785,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
             vehicleType: requirement.vehicleType,
             offeredRate: driverOfferedRate,
             status: OfferStatus.SENT,
+            attemptNumber,
             expiresAt,
             waveNumber,
             distanceKm: candidate.roadDistanceKm,
@@ -782,9 +799,14 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         const isFleetCandidate = isFleetDriverRecord(driverRecord);
 
         this.notifications.emitEvent(`driver:${driverId}`, 'OFFER_RECEIVED', {
+          type: 'TRIP_OFFER',
           offerId: offer.id,
           id: offer.id,
+          driverId,
           requirementId,
+          attemptNumber,
+          waveNumber,
+          status: OfferStatus.SENT,
           vehicleType: requirement.vehicleType,
           ...(isFleetCandidate
             ? { isFleetDriver: true }
@@ -831,9 +853,14 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
             : `Guaranteed net payout of ₹${driverOfferedRate.toFixed(2)} for ${requirement.vehicleType} pickup at ${sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location')} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`,
           type: NotificationType.TRIP_OFFER,
           data: {
+            type: 'TRIP_OFFER',
             offerId: offer.id,
             id: offer.id,
+            driverId,
             requirementId,
+            status: OfferStatus.SENT,
+            attemptNumber,
+            waveNumber,
             vehicleType: String(requirement.vehicleType),
             ...(isFleetCandidate ? {} : { rate: String(driverOfferedRate) }),
             h3Cell: h3PickupCell,
@@ -893,6 +920,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       (this.db as any).dispatchWave?.create({
         data: {
           requirementId,
+          attemptNumber,
           waveNumber,
           radiusKm: lastWaveRadiusKm,
           candidatesFound: eligibleCandidates.length,
@@ -954,6 +982,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     requirement: { id: string; vendorId: string; assignedQuantity: number; quantity: number; status: string },
     remaining: number,
     reason: 'no_supply' | 'wave_limit',
+    dispatchWaves?: number,
   ): Promise<DispatchResult> {
     const message =
       reason === 'wave_limit'
@@ -963,7 +992,10 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     if (requirement.assignedQuantity === 0) {
       await this.db.requirement.update({
         where: { id: requirement.id },
-        data: { status: RequirementStatus.NO_DRIVER_AVAILABLE },
+        data: {
+          status: RequirementStatus.NO_DRIVER_AVAILABLE,
+          ...(dispatchWaves !== undefined ? { dispatchWaves } : {}),
+        },
       });
       this.notifications.emitEvent(`vendor:${requirement.vendorId}`, 'REQUIREMENT_NO_DRIVERS', {
         requirementId: requirement.id,

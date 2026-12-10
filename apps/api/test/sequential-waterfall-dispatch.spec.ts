@@ -297,18 +297,33 @@ describe('Uber-Grade Sequential Waterfall Dispatch & Ring Expansion (4-Device Te
   });
 
   describe('Concentric Progressive H3 Spatial Ring Expansion', () => {
-    it('expands the search per wave inside the configured pickup radius (2 → 10 km by default), never beyond it', async () => {
+    it('expands the search per wave inside the configured pickup radius (~3.3 → 10 km over three waves)', async () => {
       locationsService.findNearbyDriversByH3.mockResolvedValue([]);
       locationsService.findNearbyDrivers.mockResolvedValue([]);
       db.driver.findMany.mockResolvedValue([]);
 
-      // Wave 1 (defaults: 5 waves, 10 km radius): radius 10 × 1/5 = 2 km; H3 disk k = 3 covers it.
+      // Wave 1 of 3 starts at one third of the 10 km pickup radius.
       await service.dispatchRequirement('req-suv-1');
-      expect(locationsService.findNearbyDriversByH3).toHaveBeenCalledWith(17.4435, 78.3772, 3, 'SUV', 2);
-      expect(locationsService.findNearbyDrivers).toHaveBeenCalledWith(17.4435, 78.3772, 2, 'SUV');
+      expect(locationsService.findNearbyDriversByH3).toHaveBeenCalledWith(
+        17.4435,
+        78.3772,
+        kRingForRadiusKm(10 / 3),
+        'SUV',
+        10 / 3,
+      );
+      expect(locationsService.findNearbyDrivers).toHaveBeenCalledWith(
+        17.4435,
+        78.3772,
+        10 / 3,
+        'SUV',
+      );
 
       // Every wave stays within the radius; the last wave searches exactly the radius.
-      expect([1, 2, 3, 4, 5].map((w) => waveSearchRadiusKm(w, 5, 10))).toEqual([2, 4, 6, 8, 10]);
+      expect([1, 2, 3].map((w) => waveSearchRadiusKm(w, 3, 10))).toEqual([
+        10 / 3,
+        20 / 3,
+        10,
+      ]);
       expect(kRingForRadiusKm(10)).toBe(15);
     });
   });

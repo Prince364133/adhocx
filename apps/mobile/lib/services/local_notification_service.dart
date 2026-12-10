@@ -204,6 +204,47 @@ class LocalNotificationService {
         (data != null && data.containsKey('offerId') && data['offerId'] != null);
   }
 
+  static String? resolvePickupAddress(Map<String, dynamic> payload) {
+    final requirement = payload['requirement'];
+    final requirementMap = requirement is Map ? requirement : null;
+    final candidates = <Object?>[
+      payload['pickupAddress'],
+      _addressFrom(payload['pickupLocation']),
+      _addressFrom(payload['pickup']),
+      requirementMap?['pickupAddress'],
+      _addressFrom(requirementMap?['pickupLocation']),
+    ];
+
+    for (final candidate in candidates) {
+      if (candidate is! String) continue;
+      final address = candidate.trim();
+      if (address.isEmpty ||
+          RegExp(r'^-?\d{1,3}(?:\.\d+)?\s*,\s*-?\d{1,3}(?:\.\d+)?$')
+                  .hasMatch(address) ||
+          RegExp(r'\b(?:lat(?:itude)?|lng|lon(?:gitude)?)\s*[:=]',
+                  caseSensitive: false)
+              .hasMatch(address)) {
+        continue;
+      }
+      return address;
+    }
+    return null;
+  }
+
+  static Object? _addressFrom(Object? value) {
+    if (value is String) return value;
+    if (value is Map) return value['address'];
+    return null;
+  }
+
+  static int _notificationIdForOffer(String offerId) {
+    var hash = 0x811c9dc5;
+    for (final unit in utf8.encode(offerId)) {
+      hash = ((hash ^ unit) * 0x01000193) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
+
   /// Display a standard heads-up operational/chat notification using calm single-chime channel.
   Future<void> showOperationalNotification({
     required String title,
@@ -263,6 +304,7 @@ class LocalNotificationService {
     required String title,
     required String body,
     String? payload,
+    String? offerId,
   }) async {
     if (kIsWeb) return;
     try {
@@ -302,7 +344,9 @@ class LocalNotificationService {
         iOS: darwinDetails,
       );
 
-      final id = DateTime.now().millisecondsSinceEpoch % 100000;
+      final id = offerId == null || offerId.trim().isEmpty
+          ? DateTime.now().millisecondsSinceEpoch % 100000
+          : _notificationIdForOffer(offerId);
       await _plugin.show(
         id: id,
         title: title,
@@ -313,6 +357,15 @@ class LocalNotificationService {
       debugPrint('🔔 [NOTIFICATION DISPLAYED] $title - $body');
     } catch (e) {
       debugPrint('⚠️ [NOTIFICATION ERROR] Could not show notification: $e');
+    }
+  }
+
+  Future<void> cancelIncomingRideNotification(String offerId) async {
+    if (kIsWeb || offerId.trim().isEmpty) return;
+    try {
+      await _plugin.cancel(id: _notificationIdForOffer(offerId));
+    } catch (e) {
+      debugPrint('⚠️ [NOTIFICATION ERROR] Could not cancel offer notification: $e');
     }
   }
 

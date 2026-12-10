@@ -5,6 +5,7 @@ import '../../core/networking/api_client.dart';
 import '../../services/auth_service.dart';
 import '../../services/global_dispatch_overlay_service.dart';
 import './floating_requirement_history_button.dart';
+import './user_app_navigation.dart';
 
 class UserAppScaffold extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -73,6 +74,9 @@ class _UserAppScaffoldState extends State<UserAppScaffold> with WidgetsBindingOb
                 onTap: () => widget.navigationShell.goBranch(1),
               ),
           ],
+        ),
+        bottomNavigationBar: UserAppNavigation(
+          navigationShell: widget.navigationShell,
         ),
       ),
     );

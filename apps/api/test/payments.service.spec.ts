@@ -306,6 +306,57 @@ describe('PaymentsService Unit Tests', () => {
     expect(txs[0].amount).toBe(5000);
   });
 
+  it('returns only the current vendor cancellation charge and refund ledger rows', async () => {
+    const createdAt = new Date('2026-12-09T10:00:00Z');
+    db.vendor.findUnique.mockResolvedValue({ id: 'vendor-1' });
+    db.ledgerEntry = {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 'fine-1',
+          referenceId: 'trip-1',
+          referenceType: 'TRIP_CANCELLATION_FINE',
+          entryType: 'DEBIT',
+          amount: 100,
+          description: 'Cancellation charge',
+          createdAt,
+        },
+      ]),
+    };
+
+    const entries = await service.getVendorCancellationLedger('vendor-user-1');
+
+    expect(db.vendor.findUnique).toHaveBeenCalledWith({
+      where: { userId: 'vendor-user-1' },
+      select: { id: true },
+    });
+    expect(db.ledgerEntry.findMany).toHaveBeenCalledWith({
+      where: {
+        accountId: 'vendor-1',
+        accountType: 'VENDOR',
+        referenceType: {
+          in: [
+            'TRIP_CANCELLATION_FINE',
+            'TRIP_POST_OTP_CANCEL_REFUND',
+            'TRIP_PRE_OTP_CANCEL_REFUND',
+          ],
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    expect(entries).toEqual([
+      {
+        id: 'fine-1',
+        tripId: 'trip-1',
+        entryType: 'DEBIT',
+        amount: 100,
+        description: 'Cancellation charge',
+        status: 'COMPLETED',
+        createdAt: createdAt.toISOString(),
+      },
+    ]);
+  });
+
   it('normalizes whitespace and accidental quotes in Razorpay env secrets and translates 400 Access Denied cleanly', async () => {
     process.env.RAZORPAY_KEY_ID = ' "rzp_live_trimmed123"\r\n ';
     process.env.RAZORPAY_KEY_SECRET = " 'secret_trimmed_456'\r\n ";

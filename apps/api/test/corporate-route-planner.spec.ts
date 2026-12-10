@@ -107,9 +107,9 @@ describe('Corporate ETS - Route Planner Engine & Spatial Clustering Suite', () =
     (geocodingAdapter as any).apiKey = 'test-google-maps-key';
     jest
       .spyOn(geocodingAdapter as any, 'fetchGoogleGeocode')
-      .mockImplementation(async (address: string) => ({
-        ...geocodingFixture(address),
-        matchedAddress: address,
+      .mockImplementation(async (...args: unknown[]) => ({
+        ...geocodingFixture(String(args[0])),
+        matchedAddress: String(args[0]),
         partialMatch: false,
         isRealGeocode: true,
       }));

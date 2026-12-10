@@ -14,6 +14,7 @@ import {
   DevicePlatform,
   NotificationType,
   UserRole,
+  UserStatus,
   DriverAvailability,
   VerificationStatus,
   RegisterDeviceTokenDto,
@@ -1076,6 +1077,116 @@ export class NotificationsService implements OnModuleInit {
   /**
    * Send notification to a specific user across all their active devices + In-App storage + SSE event.
    */
+  private async validateTripOfferNotification(
+    userId: string,
+    payload: {
+      title: string;
+      body: string;
+      data?: Record<string, any>;
+      actionUrl?: string;
+    },
+  ): Promise<boolean> {
+    const db = this.db;
+    if (!db) {
+      this.logger.error('Cannot validate TRIP_OFFER notification without database access');
+      return false;
+    }
+
+    const data = payload.data;
+    const offerId = typeof data?.offerId === 'string' ? data.offerId.trim() : '';
+    const driverId = typeof data?.driverId === 'string' ? data.driverId.trim() : '';
+    const requirementId =
+      typeof data?.requirementId === 'string' ? data.requirementId.trim() : '';
+    const expiresAt =
+      typeof data?.expiresAt === 'string' ? new Date(data.expiresAt) : null;
+    const pickupAddress =
+      typeof data?.pickupAddress === 'string' ? data.pickupAddress.trim() : '';
+    const expectedRoute = offerId ? `/offers/${offerId}` : '';
+    const coordinateOnlyAddress =
+      /^-?\d{1,3}(?:\.\d+)?\s*,\s*-?\d{1,3}(?:\.\d+)?$/.test(pickupAddress);
+    const labeledCoordinates =
+      /\b(?:lat(?:itude)?|lng|lon(?:gitude)?)\s*[:=]/i.test(pickupAddress);
+
+    if (
+      typeof payload.title !== 'string' ||
+      payload.title.trim().length === 0 ||
+      payload.title.length > 140 ||
+      typeof payload.body !== 'string' ||
+      payload.body.trim().length === 0 ||
+      payload.body.length > 500 ||
+      data?.type !== 'TRIP_OFFER' ||
+      data.status !== 'SENT' ||
+      !offerId ||
+      offerId.length > 128 ||
+      (data.id !== undefined && data.id !== offerId) ||
+      !driverId ||
+      driverId.length > 128 ||
+      !requirementId ||
+      requirementId.length > 128 ||
+      !expiresAt ||
+      !Number.isFinite(expiresAt.getTime()) ||
+      expiresAt.getTime() <= Date.now() ||
+      !pickupAddress ||
+      pickupAddress.length > 200 ||
+      coordinateOnlyAddress ||
+      labeledCoordinates ||
+      data.route !== expectedRoute ||
+      payload.actionUrl !== expectedRoute
+    ) {
+      this.logger.warn(`Rejected malformed TRIP_OFFER notification for user ${userId}`);
+      return false;
+    }
+
+    try {
+      const driver = await db.driver.findFirst({
+        where: { userId },
+        select: {
+          id: true,
+          availabilityStatus: true,
+          verificationStatus: true,
+          user: { select: { role: true, status: true } },
+        },
+      });
+      if (
+        !driver ||
+        driver.id !== driverId ||
+        driver.availabilityStatus !== DriverAvailability.AVAILABLE ||
+        driver.verificationStatus !== VerificationStatus.VERIFIED ||
+        driver.user?.role !== UserRole.DRIVER ||
+        driver.user?.status !== UserStatus.ACTIVE
+      ) {
+        this.logger.warn(`Rejected TRIP_OFFER notification for unverified driver ${userId}`);
+        return false;
+      }
+
+      const offer = await db.offer.findFirst({
+        where: {
+          id: offerId,
+          driverId,
+          requirementId,
+          status: 'SENT',
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true, expiresAt: true },
+      });
+      if (
+        !offer ||
+        new Date(offer.expiresAt).getTime() !== expiresAt.getTime()
+      ) {
+        this.logger.warn(`Rejected stale or mismatched TRIP_OFFER notification for user ${userId}`);
+        return false;
+      }
+    } catch (error) {
+      this.logger.error(
+        `Could not verify TRIP_OFFER notification target for user ${userId}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+      return false;
+    }
+
+    return true;
+  }
+
   async sendPushToUser(
     userId: string,
     payload: {
@@ -1089,6 +1200,18 @@ export class NotificationsService implements OnModuleInit {
       idempotencyKey?: string;
     },
   ): Promise<PushSendResult> {
+    if (
+      payload.type === NotificationType.TRIP_OFFER &&
+      !(await this.validateTripOfferNotification(userId, payload))
+    ) {
+      return {
+        success: false,
+        totalTokens: 0,
+        successCount: 0,
+        failureCount: 1,
+      };
+    }
+
     // Check idempotency if key provided
     if (payload.idempotencyKey && this.queue) {
       const isDupe = await this.queue.isDuplicate(payload.idempotencyKey);
@@ -1102,7 +1225,11 @@ export class NotificationsService implements OnModuleInit {
       }
     }
 
-    return this.sendPushToUserSync(userId, payload);
+    return this.sendPushToUserSync(
+      userId,
+      payload,
+      payload.type === NotificationType.TRIP_OFFER,
+    );
   }
 
   private async sendPushToUserSync(
@@ -1117,12 +1244,27 @@ export class NotificationsService implements OnModuleInit {
       saveInApp?: boolean;
       idempotencyKey?: string;
     },
+    tripOfferAlreadyValidated = false,
   ): Promise<PushSendResult> {
+    const { type = NotificationType.SYSTEM, data = {} } = payload;
+    if (
+      type === NotificationType.TRIP_OFFER &&
+      !tripOfferAlreadyValidated &&
+      !(await this.validateTripOfferNotification(userId, payload))
+    ) {
+      return {
+        success: false,
+        totalTokens: 0,
+        successCount: 0,
+        failureCount: 1,
+      };
+    }
+
     const rawTitle = payload.title;
     const rawBody = payload.body;
     const title = this.queue ? this.queue.sanitizeText(rawTitle) : rawTitle;
     const body = this.queue ? this.queue.sanitizeText(rawBody) : rawBody;
-    const { type = NotificationType.SYSTEM, data = {}, imageUrl, actionUrl, saveInApp = true, idempotencyKey } = payload;
+    const { imageUrl, actionUrl, saveInApp = true, idempotencyKey } = payload;
     const effectiveActionUrl = actionUrl || (data && (data.actionUrl || data.route)) || '';
 
     // Check user notification preferences if DB available
@@ -1161,23 +1303,14 @@ export class NotificationsService implements OnModuleInit {
             allowPush = false;
           }
         }
-      } catch {}
-
-      // Strict Offline Driver Check: If this is a TRIP_OFFER, ensure driver is not OFFLINE
-      if (type === NotificationType.TRIP_OFFER) {
-        try {
-          const driver = await this.db.driver.findFirst({
-            where: { userId },
-            select: { availabilityStatus: true },
-          });
-          if (driver && driver.availabilityStatus === DriverAvailability.OFFLINE) {
-            this.logger.log(`Skipping TRIP_OFFER push to driver ${userId} because driver is OFFLINE`);
-            allowPush = false;
-          }
-        } catch (err: any) {
-          this.logger.warn(`Failed driver status check for push: ${err.message}`);
-        }
+      } catch (error) {
+        allowPush = false;
+        this.logger.error(
+          `Failed to verify notification preferences for ${userId}; push suppressed fail-closed`,
+          error instanceof Error ? error.stack : undefined,
+        );
       }
+
     }
 
     const notificationKey = idempotencyKey || randomUUID();

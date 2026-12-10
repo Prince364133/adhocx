@@ -25,6 +25,8 @@ import {
 import { adminApi } from "../../lib/api/client";
 import {
   FinanceDashboardData,
+  FinanceCancellationChargeReport,
+  FinanceCancellationChargeTrip,
   FinanceTransactionItem,
   FinanceDriverItem,
   FinanceSettlementReportItem,
@@ -57,6 +59,7 @@ type SubTab =
   | "TRANSACTIONS"
   | "DRIVERS"
   | "SETTLEMENTS"
+  | "CANCELLATIONS"
   | "REFUNDS"
   | "CORP_BILLING";
 type TimeframeTab = "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
@@ -79,6 +82,9 @@ export default function FinanceDashboardPage() {
 
   // Data state
   const [data, setData] = useState<FinanceDashboardData | null>(null);
+  const [cancellationCharges, setCancellationCharges] =
+    useState<FinanceCancellationChargeReport | null>(null);
+  const [cancellationChargesError, setCancellationChargesError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState<Date>(new Date());
@@ -117,15 +123,30 @@ export default function FinanceDashboardPage() {
       setApiError(null);
 
       try {
-        const [res, syncRes] = await Promise.all([
+        const cancellationReportPromise = adminApi
+          .getCancellationCharges({
+            range: showCustomRange ? "CUSTOM" : dateRange,
+            startDate: showCustomRange && customStart ? customStart : undefined,
+            endDate: showCustomRange && customEnd ? customEnd : undefined,
+          })
+          .catch((err: any) => {
+            setCancellationChargesError(
+              err?.message || "Unable to load cancellation charge reporting.",
+            );
+            return null;
+          });
+        const [res, syncRes, cancellationReport] = await Promise.all([
           adminApi.getFinanceDashboard({
             range: dateRange,
             startDate: showCustomRange && customStart ? customStart : undefined,
             endDate: showCustomRange && customEnd ? customEnd : undefined,
           }),
           adminApi.getFinanceSyncStatus().catch(() => null),
+          cancellationReportPromise,
         ]);
         setData(res);
+        setCancellationCharges(cancellationReport);
+        if (cancellationReport) setCancellationChargesError(null);
         if (syncRes) {
           setSyncStatus(syncRes);
           setLastSyncTime(new Date(syncRes.lastSyncAt));
@@ -1129,6 +1150,11 @@ export default function FinanceDashboardPage() {
             icon: Wallet,
           },
           {
+            id: "CANCELLATIONS",
+            label: `Cancellation Charges (${cancellationCharges?.totals.totalCancellations || 0})`,
+            icon: DollarSign,
+          },
+          {
             id: "REFUNDS",
             label: `Refunds & Deductions (${data?.refunds?.length || 0})`,
             icon: AlertTriangle,
@@ -1767,6 +1793,125 @@ export default function FinanceDashboardPage() {
               },
             ]}
           />
+        </Card>
+      )}
+
+      {/* ─────────────────────────────────────────────────────────────
+       * CANCELLATION CHARGES AND SPLIT
+       * ───────────────────────────────────────────────────────────── */}
+      {activeTab === "CANCELLATIONS" && (
+        <Card>
+          <div className="mb-5" style={{ paddingTop: "0.15rem" }}>
+            <h3 className="font-bold text-primary m-0" style={{ fontSize: "1.06rem" }}>
+              Vendor Cancellation Charges
+            </h3>
+            <p className="text-muted text-compact mt-compact">
+              Trip-linked vendor charges, refunds, and the 50/50 driver/fleet and AdhocX allocation.
+            </p>
+          </div>
+
+          {cancellationChargesError && (
+            <div role="alert" className="mb-4 text-danger">
+              {cancellationChargesError}
+              <Button variant="secondary" onClick={() => loadData(true)}>
+                Retry
+              </Button>
+            </div>
+          )}
+
+          {cancellationCharges && (
+            <>
+              <div
+                className="mb-5"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))",
+                  gap: "0.75rem",
+                }}
+              >
+                {[
+                  ["Vendor charged", cancellationCharges.totals.totalChargedToVendors],
+                  ["Vendor refunded", cancellationCharges.totals.totalRefundedToVendors],
+                  ["Cancellation fees", cancellationCharges.totals.totalCancellationFees],
+                  ["Driver / fleet share", cancellationCharges.totals.totalDriverShare],
+                  ["AdhocX share", cancellationCharges.totals.totalPlatformProfit],
+                ].map(([label, amount]) => (
+                  <div key={label} className="card-tight">
+                    <div className="text-muted text-compact">{label}</div>
+                    <div className="font-bold text-primary mt-compact">
+                      {formatINR(Number(amount))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <DataTable
+                data={cancellationCharges.trips}
+                keyExtractor={(trip) => trip.tripId}
+                emptyTitle="No cancellation charges in this period"
+                emptySubtitle="Chargeable cancellations and refunds will appear here with their ledger split."
+                columns={[
+                  {
+                    header: "CANCELLED",
+                    accessor: (trip: FinanceCancellationChargeTrip) => (
+                      <span className="text-sm text-muted">
+                        {new Date(trip.cancelledAt).toLocaleDateString("en-IN")}
+                      </span>
+                    ),
+                  },
+                  {
+                    header: "TRIP",
+                    accessor: (trip: FinanceCancellationChargeTrip) => (
+                      <span className="text-mono text-brand">{trip.tripId}</span>
+                    ),
+                  },
+                  {
+                    header: "VENDOR",
+                    accessor: (trip: FinanceCancellationChargeTrip) => (
+                      <span className="font-semibold text-primary">
+                        {trip.vendorName || trip.vendorId || "—"}
+                      </span>
+                    ),
+                  },
+                  {
+                    header: "DRIVER / FLEET",
+                    accessor: (trip: FinanceCancellationChargeTrip) => (
+                      <span className="text-secondary">
+                        {trip.driverName || trip.driverId || "—"}
+                        {trip.driverFleetId ? " · Fleet" : ""}
+                      </span>
+                    ),
+                  },
+                  {
+                    header: "VENDOR CHARGED",
+                    accessor: (trip: FinanceCancellationChargeTrip) => formatINR(trip.vendorChargeInr),
+                  },
+                  {
+                    header: "REFUND",
+                    accessor: (trip: FinanceCancellationChargeTrip) => formatINR(trip.refundInr),
+                  },
+                  {
+                    header: "FEE",
+                    accessor: (trip: FinanceCancellationChargeTrip) => formatINR(trip.fineInr),
+                  },
+                  {
+                    header: "DRIVER / FLEET SHARE",
+                    accessor: (trip: FinanceCancellationChargeTrip) => formatINR(trip.driverShareInr),
+                  },
+                  {
+                    header: "ADHOCX SHARE",
+                    accessor: (trip: FinanceCancellationChargeTrip) => formatINR(trip.platformShareInr),
+                  },
+                ]}
+              />
+            </>
+          )}
+
+          {!cancellationCharges && !cancellationChargesError && (
+            <div className="text-muted text-compact">
+              {loading ? "Loading cancellation charge report…" : "No cancellation report available."}
+            </div>
+          )}
         </Card>
       )}
 

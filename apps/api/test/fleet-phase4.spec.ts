@@ -127,8 +127,14 @@ describe('Fleet Portal Operations, Earnings, Incentives & Shifts (Phase 4)', () 
             { driverId: 'd2', totalDriverEarnings: 800, driverRate: 800, createdAt },
           ]),
         },
+        fleetShortfallRecord: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        digioVerification: {
+          findFirst: jest.fn().mockResolvedValue(null),
+        },
         fleetPayoutRequest: {
-          findMany: jest.fn().mockResolvedValue([{ amount: 500 }]),
+          findMany: jest.fn().mockResolvedValue([{ amount: 500, status: 'REQUESTED' }]),
         },
       };
 
@@ -140,9 +146,63 @@ describe('Fleet Portal Operations, Earnings, Incentives & Shifts (Phase 4)', () 
 
       const csv = await service.exportEarningsCsv('fleet-1', {});
       expect(csv).toContain(
-        'Driver ID,Driver Name,Completed Trips,On-Demand Earnings (INR),Corporate ETS Earnings (INR),Total Earnings (INR)',
+        'Driver ID,Driver Name,Phone,Vehicle Plate,Completed Trips,Cancelled Trips,Gross Fare (INR),On-Demand Earnings (INR),Corporate ETS Earnings (INR),Net Earnings (INR)',
       );
       expect(csv).toContain('"Rohan ""Speed"" Verma"');
+    });
+
+    it('returns fleet cancellation compensation as trip-linked, fleet-scoped entries', async () => {
+      const receivedAt = new Date('2026-12-09T10:00:00.000Z');
+      const db: any = {
+        driver: {
+          findMany: jest.fn().mockResolvedValue([
+            { id: 'd1', fullName: 'Fleet Driver', phone: '9999999999' },
+          ]),
+        },
+        trip: {
+          findMany: jest.fn().mockImplementation(({ where }: any) => {
+            if (where?.status === 'CANCELLED') return Promise.resolve([{ driverId: 'd1' }]);
+            if (where?.id?.in) {
+              return Promise.resolve([{ id: 'trip-1', driverId: 'd1' }]);
+            }
+            return Promise.resolve([]);
+          }),
+        },
+        ledgerEntry: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              referenceId: 'trip-1',
+              amount: 50,
+              createdAt: receivedAt,
+            },
+          ]),
+        },
+        fleetPayoutRequest: { findMany: jest.fn().mockResolvedValue([]) },
+        fleetShortfallRecord: { findMany: jest.fn().mockResolvedValue([]) },
+        digioVerification: { findFirst: jest.fn().mockResolvedValue(null) },
+      };
+
+      const service = new FleetFinanceService(db);
+      const result = await service.getEarnings('fleet-1', {});
+
+      expect(result.cancellationCompensations).toEqual([
+        {
+          tripId: 'trip-1',
+          driverId: 'd1',
+          driverName: 'Fleet Driver',
+          amount: 50,
+          receivedAt: receivedAt.toISOString(),
+        },
+      ]);
+      expect(db.ledgerEntry.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            accountType: 'FLEET',
+            accountId: 'fleet-1',
+            referenceType: 'DRIVER_CANCEL_COMPENSATION',
+          }),
+        }),
+      );
     });
 
     it('rejects non-positive or over-balance payouts inside atomic transaction', async () => {
@@ -157,6 +217,9 @@ describe('Fleet Portal Operations, Earnings, Incentives & Shifts (Phase 4)', () 
       const db: any = {
         $transaction: jest.fn().mockImplementation(async (cb) => cb(txMock)),
         auditLog: { create: jest.fn().mockResolvedValue({}) },
+        digioVerification: {
+          findFirst: jest.fn().mockResolvedValue(null),
+        },
       };
 
       const service = new FleetFinanceService(db);

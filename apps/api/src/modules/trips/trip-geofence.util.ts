@@ -16,6 +16,10 @@ export const TripGeofenceConfig = {
   get maxLocationAgeSec(): number {
     return Math.max(15, envNum(process.env.TRIP_GEOFENCE_MAX_AGE_SEC, 90));
   },
+  /** Maximum accepted horizontal accuracy for explicit or cached enforcement fixes (metres). */
+  get maxLocationAccuracyM(): number {
+    return Math.max(1, envNum(process.env.TRIP_GEOFENCE_MAX_ACCURACY_M, 100));
+  },
   /** Poll interval (ms) for background TripGeofenceMonitorService job. */
   get pollIntervalMs(): number {
     return Math.max(1000, envNum(process.env.TRIP_GEOFENCE_POLL_MS, 10_000));
@@ -29,9 +33,7 @@ export const TripGeofenceConfig = {
     return Math.max(0, envNum(process.env.POST_OTP_DRIVER_COMPENSATION_INR, 100));
   },
   /** Percentage of the cancellation fine shared with the driver/fleet; the remainder is platform profit. */
-  get cancellationDriverSharePercent(): number {
-    return Math.min(100, Math.max(0, envNum(process.env.CANCELLATION_DRIVER_SHARE_PCT, 50)));
-  },
+  cancellationDriverSharePercent: 50,
 };
 
 /**
@@ -53,7 +55,7 @@ export function computeCancellationChargeSplit(
 }
 
 export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  return Math.round(haversineKm(lat1, lng1, lat2, lng2) * 1000);
+  return haversineKm(lat1, lng1, lat2, lng2) * 1000;
 }
 
 /** WGS-84 coordinate sanity check. Out-of-range values would produce NaN distances. */

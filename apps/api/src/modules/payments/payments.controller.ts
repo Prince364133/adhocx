@@ -133,6 +133,15 @@ export class PaymentsController {
     return this.paymentsService.getVendorWalletTransactions(user.id);
   }
 
+  @Get('wallet/cancellation-ledger')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.VENDOR)
+  @ApiOperation({ summary: 'Get read-only cancellation charges and refunds for the current vendor' })
+  async getVendorCancellationLedger(@CurrentUser() user: AuthUserDto) {
+    return this.paymentsService.getVendorCancellationLedger(user.id);
+  }
+
   @Get()
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)

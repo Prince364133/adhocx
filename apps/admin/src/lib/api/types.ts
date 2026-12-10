@@ -2004,6 +2004,38 @@ export interface FinanceRefundItem {
   date: string;
 }
 
+export interface FinanceCancellationChargeTrip {
+  tripId: string;
+  cancelledAt: string;
+  cancelledByRole: string | null;
+  cancellationReason: string | null;
+  vendorId: string | null;
+  vendorName: string | null;
+  driverId: string | null;
+  driverName: string | null;
+  driverFleetId: string | null;
+  vendorChargeInr: number;
+  fineInr: number;
+  refundInr: number;
+  driverShareInr: number;
+  platformShareInr: number;
+}
+
+export interface FinanceCancellationChargeReport {
+  range: string;
+  startDate: string;
+  endDate: string;
+  totals: {
+    totalCancellations: number;
+    totalChargedToVendors: number;
+    totalRefundedToVendors: number;
+    totalCancellationFees: number;
+    totalDriverShare: number;
+    totalPlatformProfit: number;
+  };
+  trips: FinanceCancellationChargeTrip[];
+}
+
 export interface FinanceRevenueBreakdownItem {
   category: string;
   revenue: number;

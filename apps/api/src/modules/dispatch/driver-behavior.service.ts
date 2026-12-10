@@ -84,82 +84,90 @@ export class DriverBehaviorService {
     }
 
     try {
-      // Mark the offer as part of the rolling window (idempotent: only first marker wins).
-      const marked = await this.db.offer.updateMany({
-        where: { id: input.offerId, countsForAr: false },
-        data: { countsForAr: true, respondedAt: new Date() },
-      });
-      if (marked.count === 0) {
-        return { ...decision, counted: false, penalized: false, reason: 'already_counted' };
-      }
-
-      if (input.outcome === 'ACCEPTED') {
-        await this.db.driver.update({
-          where: { id: input.driverId },
-          data: {
-            acceptedOffers: { increment: 1 },
-            consecutiveDeclines: 0,
-            ...(mode === 'enforce' ? { trustScore: { increment: DispatchConfig.acceptReward } } : {}),
-          },
+      const account = async (tx: any) => {
+        const marked = await tx.offer.updateMany({
+          where: { id: input.offerId, countsForAr: false },
+          data: { countsForAr: true, respondedAt: new Date() },
         });
-      } else {
-        const applyPenalty = decision.penalized && mode === 'enforce';
-        const updated = await this.db.driver.update({
-          where: { id: input.driverId },
-          data: {
-            declinedOffers: { increment: 1 },
-            ...(decision.penalized ? { consecutiveDeclines: { increment: 1 } } : {}),
-            ...(applyPenalty ? { trustScore: { decrement: DispatchConfig.declinePenalty } } : {}),
-          },
-          select: { consecutiveDeclines: true, cooldownLevel: true, lastCooldownAt: true },
-        });
+        if (marked.count === 0) {
+          return { ...decision, counted: false, penalized: false, reason: 'already_counted' };
+        }
 
-        if (decision.penalized && updated.consecutiveDeclines >= DispatchConfig.consecutiveDeclineLimit) {
-          if (mode === 'enforce') {
-            decision.cooldownApplied = await this.applyCooldown(input.driverId, updated.cooldownLevel, updated.lastCooldownAt);
-          } else {
-            this.logger.log(`[shadow] Driver ${input.driverId} would enter cooldown (${updated.consecutiveDeclines} nearby skips)`);
-            await this.db.driver.updateMany({
-              where: { id: input.driverId, consecutiveDeclines: { gte: DispatchConfig.consecutiveDeclineLimit } },
-              data: { consecutiveDeclines: 0 },
-            });
+        if (input.outcome === 'ACCEPTED') {
+          await tx.driver.update({
+            where: { id: input.driverId },
+            data: {
+              acceptedOffers: { increment: 1 },
+              consecutiveDeclines: 0,
+              ...(mode === 'enforce' ? { trustScore: { increment: DispatchConfig.acceptReward } } : {}),
+            },
+          });
+        } else {
+          const applyPenalty = decision.penalized && mode === 'enforce';
+          const updated = await tx.driver.update({
+            where: { id: input.driverId },
+            data: {
+              declinedOffers: { increment: 1 },
+              ...(decision.penalized ? { consecutiveDeclines: { increment: 1 } } : {}),
+              ...(applyPenalty ? { trustScore: { decrement: DispatchConfig.declinePenalty } } : {}),
+            },
+            select: { consecutiveDeclines: true, cooldownLevel: true, lastCooldownAt: true },
+          });
+
+          if (decision.penalized && updated.consecutiveDeclines >= DispatchConfig.consecutiveDeclineLimit) {
+            if (mode === 'enforce') {
+              decision.cooldownApplied = await this.applyCooldown(tx, input.driverId, updated.cooldownLevel, updated.lastCooldownAt);
+            } else {
+              this.logger.log(`[shadow] Driver ${input.driverId} would enter cooldown (${updated.consecutiveDeclines} nearby skips)`);
+              await tx.driver.updateMany({
+                where: { id: input.driverId, consecutiveDeclines: { gte: DispatchConfig.consecutiveDeclineLimit } },
+                data: { consecutiveDeclines: 0 },
+              });
+            }
           }
         }
-      }
 
-      await this.clampTrust(input.driverId);
-      await this.refreshAcceptanceRate(input.driverId);
+        await this.clampTrust(input.driverId, tx);
+        await this.refreshAcceptanceRate(input.driverId, tx);
 
-      if (mode === 'shadow' && decision.penalized) {
-        this.logger.log(`[shadow] Driver ${input.driverId} would lose ${DispatchConfig.declinePenalty} trust for ${input.outcome} on offer ${input.offerId}`);
+        if (mode === 'shadow' && decision.penalized) {
+          this.logger.log(`[shadow] Driver ${input.driverId} would lose ${DispatchConfig.declinePenalty} trust for ${input.outcome} on offer ${input.offerId}`);
+        }
+        return decision;
+      };
+
+      if (typeof this.db.$transaction === 'function') {
+        return await this.db.$transaction(account);
       }
+      return await account(this.db);
     } catch (err: any) {
-      this.logger.warn(`Behaviour accounting failed for offer ${input.offerId}: ${err.message}`);
+      this.logger.error(`Behaviour accounting failed for offer ${input.offerId}: ${err.message}`);
+      throw err instanceof Error ? err : new Error(`Behaviour accounting failed for offer ${input.offerId}`);
     }
-
-    return decision;
   }
 
   /** Recompute AR from the last N counted offers (DB is the source of truth). */
-  async refreshAcceptanceRate(driverId: string): Promise<number> {
-    const recent = await this.db.offer.findMany({
+  async refreshAcceptanceRate(driverId: string, tx?: any): Promise<number> {
+    const db = tx ?? this.db;
+    const recent = await db.offer.findMany({
       where: { driverId, countsForAr: true },
       orderBy: { respondedAt: 'desc' },
       take: DispatchConfig.arWindow,
       select: { status: true },
     });
-    const accepted = recent.filter((o) => o.status === OfferStatus.ACCEPTED).length;
+    const accepted = recent.filter((o: { status: OfferStatus }) => o.status === OfferStatus.ACCEPTED).length;
     const rate = recent.length === 0 ? 100 : Number(((accepted / recent.length) * 100).toFixed(1));
-    await this.db.driver.update({ where: { id: driverId }, data: { acceptanceRate: rate } });
+    await db.driver.update({ where: { id: driverId }, data: { acceptanceRate: rate } });
     return rate;
   }
 
-  private async clampTrust(driverId: string): Promise<void> {
-    await this.db.driver.updateMany({ where: { id: driverId, trustScore: { gt: 100 } }, data: { trustScore: 100 } });
-    await this.db.driver.updateMany({ where: { id: driverId, trustScore: { lt: 0 } }, data: { trustScore: 0 } });
+  private async clampTrust(driverId: string, tx?: any): Promise<void> {
+    const db = tx ?? this.db;
+    await db.driver.updateMany({ where: { id: driverId, trustScore: { gt: 100 } }, data: { trustScore: 100 } });
+    await db.driver.updateMany({ where: { id: driverId, trustScore: { lt: 0 } }, data: { trustScore: 0 } });
   }
 
-  private async applyCooldown(driverId: string, currentLevel: number, lastCooldownAt: Date | null): Promise<boolean> {
+  private async applyCooldown(tx: any, driverId: string, currentLevel: number, lastCooldownAt: Date | null): Promise<boolean> {
     const ladder = DispatchConfig.cooldownLadderMinutes;
     const repeatWithinDay = lastCooldownAt && Date.now() - new Date(lastCooldownAt).getTime() < 24 * 60 * 60 * 1000;
     const level = repeatWithinDay ? Math.min(currentLevel + 1, ladder.length - 1) : 0;
@@ -168,7 +176,7 @@ export class DriverBehaviorService {
     const cooldownUntil = new Date(now.getTime() + minutes * 60 * 1000);
 
     // Conditional claim: only one concurrent outcome may convert the streak into a cooldown.
-    const claimed = await this.db.driver.updateMany({
+    const claimed = await tx.driver.updateMany({
       where: { id: driverId, consecutiveDeclines: { gte: DispatchConfig.consecutiveDeclineLimit } },
       data: { consecutiveDeclines: 0, cooldownUntil, cooldownLevel: level, lastCooldownAt: now },
     });

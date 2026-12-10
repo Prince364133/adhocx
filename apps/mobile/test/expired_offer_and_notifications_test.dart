@@ -1,17 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:adhocx/presentation/dispatch_overlay/incoming_requirement_bottom_sheet.dart';
 import 'package:adhocx/presentation/notifications_screen/notifications_feed_screen.dart';
 import 'package:adhocx/presentation/opportunities_screen/opportunity_offer_screen.dart';
+import 'package:adhocx/routes/app_routes.dart';
+import 'package:adhocx/services/local_notification_service.dart';
 import 'package:adhocx/theme/app_colors.dart';
+
+Future<GoRouter> _pumpOfferRoute(
+  WidgetTester tester,
+  Map<String, dynamic> offer,
+) async {
+  final router = GoRouter(
+    initialLocation: '/offer-test',
+    routes: [
+      GoRoute(
+        path: '/offer-test',
+        builder: (_, __) => OpportunityOfferScreen(offer: offer),
+      ),
+      GoRoute(
+        path: AppRoutes.homeScreen,
+        builder: (_, __) => const Scaffold(
+          body: Center(child: Text('HOME_ROUTE')),
+        ),
+      ),
+    ],
+  );
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  return router;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() {
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(
       const MethodChannel('PonnamKarthik/fluttertoast'),
       (MethodCall call) async => true,
@@ -26,8 +53,39 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
+  group('Incoming offer notification address', () {
+    test('prefers a human-readable address over coordinate strings', () {
+      expect(
+        LocalNotificationService.resolvePickupAddress({
+          'pickupAddress': '28.6139, 77.2090',
+          'pickupLocation': {
+            'latitude': 28.6139,
+            'longitude': 77.2090,
+            'address': 'Connaught Place, New Delhi',
+          },
+        }),
+        'Connaught Place, New Delhi',
+      );
+    });
+
+    test('does not expose coordinate-only location data as an address', () {
+      expect(
+        LocalNotificationService.resolvePickupAddress({
+          'pickupAddress': 'latitude=28.6139, longitude=77.2090',
+          'pickupLocation': {
+            'latitude': 28.6139,
+            'longitude': 77.2090,
+          },
+        }),
+        isNull,
+      );
+    });
+  });
+
   group('OpportunityOfferScreen expired & active handling', () {
-    testWidgets('shows Expired instead of timer and hides ACCEPT/DECLINE when expiresAt is in the past', (tester) async {
+    testWidgets(
+        'immediately leaves the offer page when expiresAt is in the past',
+        (tester) async {
       final expiredOffer = <String, dynamic>{
         'id': 'offer-expired-1',
         'offerId': 'offer-expired-1',
@@ -38,36 +96,22 @@ void main() {
         'tripDistanceKm': 30.75,
         'tripEtaMinutes': 52,
         'expiresInSeconds': '18',
-        'expiresAt': DateTime.now().subtract(const Duration(hours: 15)).toIso8601String(),
+        'expiresAt': DateTime.now()
+            .subtract(const Duration(hours: 15))
+            .toIso8601String(),
       };
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: OpportunityOfferScreen(offer: expiredOffer),
-        ),
-      );
-      await tester.pump();
+      final router = await _pumpOfferRoute(tester, expiredOffer);
+      addTearDown(router.dispose);
+      await tester.pumpAndSettle();
 
-      expect(find.text('Expired'), findsOneWidget);
-      expect(find.text('Offer status'), findsOneWidget);
-      expect(find.text('MIN   SEC'), findsNothing);
-      expect(find.text('Offer expires in'), findsNothing);
-      expect(find.text('ACCEPT'), findsNothing);
-      expect(find.text('DECLINE'), findsNothing);
-
-      await tester.scrollUntilVisible(find.text('GO BACK'), 150, scrollable: find.byType(Scrollable).first);
-      expect(find.text('GO BACK'), findsOneWidget);
-
-      // Verifies real notification/offer details replace hardcoded 12.4 km / 28 min / ₹--
-      await tester.scrollUntilVisible(find.text('30.8 km'), -150, scrollable: find.byType(Scrollable).first);
-      expect(find.text('30.8 km'), findsOneWidget);
-      expect(find.text('52 min'), findsOneWidget);
-      expect(find.text('₹1020'), findsOneWidget);
-      expect(find.text('12.4 km'), findsNothing);
-      expect(find.text('28 min'), findsNothing);
+      expect(find.text('HOME_ROUTE'), findsOneWidget);
+      expect(find.byType(OpportunityOfferScreen), findsNothing);
     });
 
-    testWidgets('shows Accepted badge instead of timer when offer was already accepted', (tester) async {
+    testWidgets(
+        'immediately leaves the offer page when offer was already accepted',
+        (tester) async {
       final acceptedOffer = <String, dynamic>{
         'id': 'offer-accepted-1',
         'status': 'ACCEPTED',
@@ -77,52 +121,47 @@ void main() {
         'offeredRate': 950,
       };
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: OpportunityOfferScreen(offer: acceptedOffer),
-        ),
-      );
-      await tester.pump();
+      final router = await _pumpOfferRoute(tester, acceptedOffer);
+      addTearDown(router.dispose);
+      await tester.pumpAndSettle();
 
-      expect(find.text('Accepted'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('GO BACK'), 150, scrollable: find.byType(Scrollable).first);
-      expect(find.text('GO BACK'), findsOneWidget);
-      expect(find.text('ACCEPT'), findsNothing);
-      expect(find.text('DECLINE'), findsNothing);
+      expect(find.text('HOME_ROUTE'), findsOneWidget);
+      expect(find.byType(OpportunityOfferScreen), findsNothing);
     });
 
-    testWidgets('transitions live countdown to Expired when timer reaches zero', (tester) async {
+    testWidgets('immediately leaves the offer page when countdown reaches zero',
+        (tester) async {
       final shortOffer = <String, dynamic>{
         'id': 'offer-live-expiring-1',
         'vehicleType': 'SUV',
         'pickupAddress': 'Madhapur, Hyderabad',
         'dropAddress': 'Shamshabad Airport, Hyderabad',
         'offeredRate': 1850,
-        'expiresAt': DateTime.now().add(const Duration(seconds: 2)).toIso8601String(),
+        'expiresAt':
+            DateTime.now().add(const Duration(seconds: 2)).toIso8601String(),
       };
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: OpportunityOfferScreen(offer: shortOffer),
-        ),
-      );
+      final router = await _pumpOfferRoute(tester, shortOffer);
+      addTearDown(router.dispose);
       await tester.pump();
 
       expect(find.text('Offer expires in'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('ACCEPT'), 150, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.text('ACCEPT'), 150,
+          scrollable: find.byType(Scrollable).first);
       expect(find.text('ACCEPT'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
 
-      expect(find.text('GO BACK'), findsOneWidget);
-      expect(find.text('ACCEPT'), findsNothing);
-      await tester.scrollUntilVisible(find.text('Expired'), -150, scrollable: find.byType(Scrollable).first);
-      expect(find.text('Expired'), findsOneWidget);
+      expect(find.text('HOME_ROUTE'), findsOneWidget);
+      expect(find.byType(OpportunityOfferScreen), findsNothing);
     });
   });
 
   group('IncomingRequirementBottomSheet expired guard', () {
-    testWidgets('shows 0 remaining, OFFER EXPIRED, and disables ACCEPT TRIP when expiresAt is in the past', (tester) async {
+    testWidgets(
+        'shows 0 remaining, OFFER EXPIRED, and disables ACCEPT TRIP when expiresAt is in the past',
+        (tester) async {
       final pastOffer = <String, dynamic>{
         'id': 'offer-sheet-expired-1',
         'offeredRate': 1100,
@@ -131,7 +170,9 @@ void main() {
         'dropAddress': 'Kokapet, Hyderabad',
         'tripDistanceKm': 30.6,
         'expiresInSeconds': '18',
-        'expiresAt': DateTime.now().subtract(const Duration(minutes: 5)).toIso8601String(),
+        'expiresAt': DateTime.now()
+            .subtract(const Duration(minutes: 5))
+            .toIso8601String(),
       };
 
       await tester.pumpWidget(
@@ -158,7 +199,9 @@ void main() {
       expect(acceptButton.onPressed, isNull);
     });
 
-    testWidgets('overlay acceptance keeps the shared sheet available after a request failure', (tester) async {
+    testWidgets(
+        'overlay acceptance keeps the shared sheet available after a request failure',
+        (tester) async {
       var attempts = 0;
       var accepted = false;
       final offer = <String, dynamic>{
@@ -204,7 +247,9 @@ void main() {
       expect(acceptButton.onPressed, isNotNull);
     });
 
-    testWidgets('overlay acceptance invokes completion only after a successful request', (tester) async {
+    testWidgets(
+        'overlay acceptance invokes completion only after a successful request',
+        (tester) async {
       var accepted = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -256,7 +301,9 @@ void main() {
           ),
         ];
 
-    testWidgets('deletes individual notification via delete icon and persists synthetic dismissal', (tester) async {
+    testWidgets(
+        'deletes individual notification via delete icon and persists synthetic dismissal',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: NotificationsFeedScreen(initialNotifications: sampleItems()),
@@ -277,10 +324,12 @@ void main() {
       expect(find.text('System Announcement'), findsOneWidget);
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getStringList('dismissed_synthetic_notifications'), contains('offer_abc'));
+      expect(prefs.getStringList('dismissed_synthetic_notifications'),
+          contains('offer_abc'));
     });
 
-    testWidgets('Clear All removes all notifications after confirmation', (tester) async {
+    testWidgets('Clear All removes all notifications after confirmation',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: NotificationsFeedScreen(initialNotifications: sampleItems()),
@@ -302,8 +351,10 @@ void main() {
       expect(find.text('System Announcement'), findsNothing);
 
       final prefs = await SharedPreferences.getInstance();
-      final dismissed = prefs.getStringList('dismissed_synthetic_notifications') ?? [];
-      expect(dismissed, containsAll(['offer_abc', 'sys_notice_1', 'sys_welcome']));
+      final dismissed =
+          prefs.getStringList('dismissed_synthetic_notifications') ?? [];
+      expect(
+          dismissed, containsAll(['offer_abc', 'sys_notice_1', 'sys_welcome']));
     });
   });
 }

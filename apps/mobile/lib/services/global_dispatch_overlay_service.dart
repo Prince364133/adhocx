@@ -494,7 +494,10 @@ class GlobalDispatchOverlayService {
             _closedOfferIds.add(offerId);
             _emitOfferDismissed(offerId, 'overlay-action');
             DispatchSoundPlayer.stopAlert();
-            LocalNotificationService.instance.cancelAll();
+            unawaited(
+              LocalNotificationService.instance
+                  .cancelIncomingRideNotification(offerId),
+            );
           }
           if (outcome == 'accepted') {
             DriverService.instance.notifyTripChanged(status: 'ASSIGNED');
@@ -584,26 +587,29 @@ class GlobalDispatchOverlayService {
     // 1. Trigger audible chime and repeating attention vibration
     DispatchSoundPlayer.playIncomingOfferAlert();
 
-    // 2. Trigger heads-up notification with sound & vibration
+    final isAppForeground =
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     final isFleetDriver = AuthService.instance.currentUser?.isFleetDriver == true;
-    final pickup = (req?['pickupLocation'] ?? offerData['pickupLocation'] ?? 'Pickup available').toString();
+    final pickup =
+        LocalNotificationService.resolvePickupAddress(offerData) ??
+            'Pickup location available';
     final rate = isFleetDriver ? '' : (offerData['offeredRate'] ?? req?['ratePerVehicle'] ?? '').toString();
     final bodyText = rate.isNotEmpty ? '₹$rate • Pickup: $pickup' : 'Pickup: $pickup';
     final payloadMap = {
+      ...offerData,
       'type': 'TRIP_OFFER',
       'offerId': offerId,
       'id': offerId,
       'route': '/offers/$offerId',
-      ...offerData,
     };
-    LocalNotificationService.instance.showIncomingRideNotification(
-      title: 'New Ride Requirement Available!',
-      body: bodyText,
-      payload: jsonEncode(payloadMap),
-    );
-
-    final isAppForeground =
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    final notificationFuture = isAppForeground
+        ? null
+        : LocalNotificationService.instance.showIncomingRideNotification(
+            title: 'New Ride Requirement Available!',
+            body: bodyText,
+            payload: jsonEncode(payloadMap),
+            offerId: offerId,
+          );
     var offerDeliveredToOverlay = false;
 
     // Show one offer surface at a time: use the system overlay only while the app is backgrounded.
@@ -611,7 +617,11 @@ class GlobalDispatchOverlayService {
       if (!isAppForeground &&
           !kIsWeb &&
           defaultTargetPlatform == TargetPlatform.android) {
-        final isOverlayActive = await FlutterOverlayWindow.isActive();
+        var isOverlayActive = await FlutterOverlayWindow.isActive();
+        if (!isOverlayActive) {
+          await startAssistiveBubble();
+          isOverlayActive = await FlutterOverlayWindow.isActive();
+        }
         if (isOverlayActive) {
           await FlutterOverlayWindow.shareData(jsonEncode({
             'type': 'OFFER_RECEIVED',
@@ -625,6 +635,14 @@ class GlobalDispatchOverlayService {
       debugPrint('⚠️ [OverlayService] ShareData with floating bubble failed: $e');
     }
 
+    if (notificationFuture != null) {
+      await notificationFuture;
+      if (offerDeliveredToOverlay) {
+        await LocalNotificationService.instance
+            .cancelIncomingRideNotification(offerId);
+      }
+    }
+
     // 4. Delivery receipt: the driver actually saw this offer (unseen expiries are not penalized)
     if (offerId.isNotEmpty) {
       unawaited(DriverService.instance.markOfferSeen(offerId));
@@ -636,6 +654,7 @@ class GlobalDispatchOverlayService {
       } else {
         _isShowingOffer = false;
         _activeOfferId = null;
+        DispatchSoundPlayer.stopAlert();
         debugPrint('ℹ️ [OverlayService] App is backgrounded without an active floating overlay for offer $offerId');
       }
       return null;
@@ -645,6 +664,15 @@ class GlobalDispatchOverlayService {
     if (context == null || !context.mounted) {
       _isShowingOffer = false;
       _activeOfferId = null;
+      DispatchSoundPlayer.stopAlert();
+      unawaited(
+        LocalNotificationService.instance.showIncomingRideNotification(
+          title: 'New Ride Requirement Available!',
+          body: bodyText,
+          payload: jsonEncode(payloadMap),
+          offerId: offerId,
+        ),
+      );
       debugPrint('ℹ️ [OverlayService] No active app context for offer $offerId; relying on overlay/notification');
       return null;
     }
@@ -672,11 +700,19 @@ class GlobalDispatchOverlayService {
     final effectiveId = offerId ?? _activeOfferId;
     if (effectiveId != null && effectiveId.isNotEmpty) {
       _closedOfferIds.add(effectiveId);
+      unawaited(
+        LocalNotificationService.instance
+            .cancelIncomingRideNotification(effectiveId),
+      );
     }
     _emitOfferDismissed(effectiveId, reason);
 
-    if (!_isShowingOffer) return;
     if (offerId != null && _activeOfferId != null && _activeOfferId != offerId) {
+      return;
+    }
+    DispatchSoundPlayer.stopAlert();
+    if (!_isShowingOffer) {
+      _activeOfferId = null;
       return;
     }
 
@@ -696,8 +732,6 @@ class GlobalDispatchOverlayService {
     _isShowingOffer = false;
     _isInAppOfferSheet = false;
     _activeOfferId = null;
-    DispatchSoundPlayer.stopAlert();
-    LocalNotificationService.instance.cancelAll();
   }
 
   void _handleTripChatEvent(Map<String, dynamic> payload) {
@@ -858,8 +892,11 @@ class GlobalDispatchOverlayService {
         break;
       case 'OFFER_EXPIRED':
       case 'OFFER_CANCELLED':
+      case 'OFFER_ACCEPTED':
+      case 'OFFER_DECLINED':
+      case 'OFFER_WITHDRAWN':
         final offId = payload['offerId'] as String?;
-        dismissCurrentOffer(offerId: offId);
+        dismissCurrentOffer(offerId: offId, reason: event.toLowerCase());
         break;
       case 'DRIVER_COOLDOWN':
         final minutes = payload['cooldownMinutes']?.toString() ?? '3';

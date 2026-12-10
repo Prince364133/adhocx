@@ -42,6 +42,13 @@ function formatINR(value: number): string {
   return `₹${Math.round(value || 0).toLocaleString('en-IN')}`;
 }
 
+function formatINRPrecise(value: number): string {
+  return `₹${(value || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
 export default function FleetEarningsPage() {
   const user = getStoredFleetUser();
   const isOwner = user?.role === 'FLEET_OWNER';
@@ -50,7 +57,9 @@ export default function FleetEarningsPage() {
   const [periodMode, setPeriodMode] = useState<'THIS_MONTH' | 'PREV_MONTH' | 'CUSTOM'>('THIS_MONTH');
   const [from, setFrom] = useState(() => getMonthRange(0).from);
   const [to, setTo] = useState(() => getMonthRange(0).to);
-  const [activeTab, setActiveTab] = useState<'payouts' | 'drivers' | 'trips' | 'shortfall'>(
+  const [activeTab, setActiveTab] = useState<
+    'payouts' | 'drivers' | 'trips' | 'cancellations' | 'shortfall'
+  >(
     isOwner ? 'payouts' : 'drivers',
   );
 
@@ -576,6 +585,13 @@ export default function FleetEarningsPage() {
             >
               Trip Ledger ({earnings?.recentTrips?.length || 0})
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('cancellations')}
+              className={`fleet-tab ${activeTab === 'cancellations' ? 'is-active' : ''}`}
+            >
+              Cancellation Compensation ({earnings?.cancellationCompensations?.length || 0})
+            </button>
             {isOwner && (
               <button
                 type="button"
@@ -777,6 +793,44 @@ export default function FleetEarningsPage() {
                         </td>
                         <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--color-success)' }}>
                           {formatINR(t.driverEarnings)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          )}
+
+          {activeTab === 'cancellations' && (
+            (earnings?.cancellationCompensations || []).length === 0 ? (
+              <div style={{ padding: '0.75rem' }}>
+                <EmptyState
+                  title="No Cancellation Compensation"
+                  description="The fleet's 50% share of eligible vendor cancellation fees will be listed here by trip."
+                />
+              </div>
+            ) : (
+              <div className="fleet-table-wrap">
+                <table className="fleet-table">
+                  <thead>
+                    <tr>
+                      <th>Driver</th>
+                      <th>Trip</th>
+                      <th>Credited to Fleet</th>
+                      <th style={{ textAlign: 'right' }}>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {earnings?.cancellationCompensations?.map((entry) => (
+                      <tr key={`${entry.tripId}:${entry.driverId}`}>
+                        <td>{entry.driverName}</td>
+                        <td className="text-mono">{entry.tripId}</td>
+                        <td style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                          {new Date(entry.receivedAt).toLocaleString('en-IN')}
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--color-success)' }}>
+                          {formatINRPrecise(entry.amount)}
                         </td>
                       </tr>
                     ))}

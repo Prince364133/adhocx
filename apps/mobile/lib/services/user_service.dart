@@ -352,6 +352,12 @@ class UserService {
     return response is List ? response : [];
   }
 
+  Future<List<dynamic>> getCancellationLedger() async {
+    await _ensureSession();
+    final response = await _api.get('/payments/wallet/cancellation-ledger');
+    return response is List ? response : [];
+  }
+
   // Booker / User Trips
   Future<List<dynamic>> getTrips({String? status, bool force = true}) async {
     await _ensureSession();

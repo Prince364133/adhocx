@@ -52,6 +52,7 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
     final onboarding = context.read<OnboardingProvider>();
     if (trimmed.isEmpty) {
       onboarding.clearFleetCode();
+      onboarding.setReferralCode('');
       setState(() {
         _referrerValidationMessage = null;
         _isReferralValid = false;
@@ -674,9 +675,7 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
           // Preserve pre-linked fleet code from sign-up banner
         } else {
           onboarding.clearFleetCode();
-          effectiveReferral = rawCodeInput.isNotEmpty
-              ? rawCodeInput
-              : onboarding.referralCode.trim();
+          effectiveReferral = rawCodeInput;
           onboarding.setReferralCode(effectiveReferral);
         }
 

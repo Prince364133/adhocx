@@ -557,7 +557,12 @@ class AppRoutes {
     // Automatic redirect from legacy /vendor/* paths to /user/*
     if (currentPath.startsWith('/vendor/')) {
       final rewritten = currentPath.replaceFirst('/vendor/', '/user/');
-      if (user != null && user.isVerified && user.isUser && !FeatureFlags.isVendorWalletEnabled && isVendorWalletPath(rewritten)) {
+      if (user != null &&
+          user.isVerified &&
+          user.isUser &&
+          !FeatureFlags.isVendorWalletEnabled &&
+          isVendorWalletPath(rewritten) &&
+          rewritten != userPaymentsScreen) {
         return userHomeScreen;
       }
       return rewritten;
@@ -720,7 +725,10 @@ class AppRoutes {
     }
 
     // Hide Wallet / Payments routes from Vendor (User) access while keeping Driver Earnings untouched
-    if (user.isUser && !FeatureFlags.isVendorWalletEnabled && isVendorWalletPath(currentPath)) {
+    if (user.isUser &&
+        !FeatureFlags.isVendorWalletEnabled &&
+        isVendorWalletPath(currentPath) &&
+        currentPath != userPaymentsScreen) {
       return userHomeScreen;
     }
 

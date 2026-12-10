@@ -32,8 +32,14 @@ describe('Phase 4a — cancellation charge 50/50 split', () => {
     expect(floored.platformShareInr).toBe(100);
   });
 
-  it('defaults the driver share to 50% and is env-configurable', () => {
+  it('keeps the driver share fixed at 50%', () => {
     expect(TripGeofenceConfig.cancellationDriverSharePercent).toBe(50);
+  });
+
+  it('preserves the full fine to the cent for odd-cent values', () => {
+    const split = computeCancellationChargeSplit(99.99, 50);
+    expect(split).toEqual({ driverShareInr: 50, platformShareInr: 49.99 });
+    expect(Number((split.driverShareInr + split.platformShareInr).toFixed(2))).toBe(99.99);
   });
 });
 
@@ -105,6 +111,71 @@ describe('Phase 4a — vendor wallet ledger visibility', () => {
 
 describe('Phase 4a — admin cancellation charge tracking', () => {
   it('aggregates per-trip vendor charge, driver share, platform profit and refunds', async () => {
+    const cancelledAt = new Date('2026-12-09T10:00:00Z');
+    const cancelledTrip = {
+      id: 'trip-1',
+      cancelledAt,
+      vendorId: 'vendor-1',
+      driverId: 'driver-1',
+      cancellationReason: 'Changed plan',
+      cancelledByRole: 'VENDOR',
+      cancellationFineAmount: 100,
+      cancellationRefundAmount: 400,
+      requirement: {
+        vendor: {
+          organizationName: 'Acme Corp',
+          user: { fullName: 'Acme Corp' },
+        },
+      },
+      driver: { fullName: 'Driver One', user: { fullName: 'Driver One' }, fleetId: null },
+    };
+    const db: any = {
+      trip: { findMany: jest.fn().mockResolvedValue([cancelledTrip]) },
+      tripEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      ledgerEntry: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            referenceId: 'trip-1',
+            amount: 50,
+          },
+        ]),
+      },
+    };
+
+    const svc = new AdminService(db, {} as any);
+    const result: any = await svc.getCancellationCharges('30D');
+
+    expect(db.trip.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: 'CANCELLED' }),
+        orderBy: { cancelledAt: 'desc' },
+      }),
+    );
+    expect(db.tripEvent.findMany).toHaveBeenCalledWith({
+      where: { eventType: 'TRIP_CANCELLED', tripId: { in: ['trip-1'] } },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(result.totals.totalCancellations).toBe(1);
+    expect(result.totals.totalCancellationFees).toBe(100);
+    expect(result.totals.totalDriverShare).toBe(50);
+    expect(result.totals.totalPlatformProfit).toBe(50);
+    expect(result.totals.totalRefundedToVendors).toBe(400);
+    expect(result.totals.totalChargedToVendors).toBe(500);
+
+    expect(result.trips).toHaveLength(1);
+    expect(result.trips[0]).toMatchObject({
+      tripId: 'trip-1',
+      vendorName: 'Acme Corp',
+      driverName: 'Driver One',
+      cancelledByRole: 'VENDOR',
+      fineInr: 100,
+      driverShareInr: 50,
+      platformShareInr: 50,
+    });
+  });
+
+  it('uses event metadata only as a fallback for older cancellation records', async () => {
+    const cancelledAt = new Date('2026-12-09T10:00:00Z');
     const events = [
       {
         id: 'ev1',
@@ -138,27 +209,42 @@ describe('Phase 4a — admin cancellation charge tracking', () => {
         },
       },
     ];
-
     const db: any = {
+      trip: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'trip-1',
+            cancelledAt,
+            vendorId: 'vendor-1',
+            driverId: 'driver-1',
+            cancellationReason: null,
+            cancelledByRole: null,
+            cancellationFineAmount: null,
+            cancellationRefundAmount: null,
+            requirement: {
+              vendor: {
+                organizationName: 'Acme Corp',
+                user: { fullName: 'Acme Corp' },
+              },
+            },
+            driver: {
+              fullName: 'Driver One',
+              user: { fullName: 'Driver One' },
+              fleetId: null,
+            },
+          },
+        ]),
+      },
       tripEvent: { findMany: jest.fn().mockResolvedValue(events) },
+      ledgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const svc = new AdminService(db, {} as any);
     const result: any = await svc.getCancellationCharges('30D');
 
-    expect(result.totals.totalCancellations).toBe(1);
-    expect(result.totals.totalCancellationFees).toBe(100);
-    expect(result.totals.totalDriverShare).toBe(50);
-    expect(result.totals.totalPlatformProfit).toBe(50);
-    expect(result.totals.totalRefundedToVendors).toBe(400);
-    expect(result.totals.totalChargedToVendors).toBe(500);
-
-    expect(result.trips).toHaveLength(1);
     expect(result.trips[0]).toMatchObject({
       tripId: 'trip-1',
-      vendorName: 'Acme Corp',
-      driverName: 'Driver One',
-      cancelledByRole: 'VENDOR',
       fineInr: 100,
+      refundInr: 400,
       driverShareInr: 50,
       platformShareInr: 50,
     });

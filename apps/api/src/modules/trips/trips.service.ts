@@ -684,7 +684,7 @@ export class TripsService {
     validateTripTransition(trip.status as TripStatus, TripStatus.ARRIVED);
 
     const effectiveCoords = resolveEffectiveTripCoordinates(trip);
-    const livePos = await this.resolveTripPosition(trip, dto?.currentLocation);
+    const livePos = await this.resolveTripPosition(trip, dto?.currentLocation, dto?.accuracyM);
     const radiusM = TripGeofenceConfig.radiusMeters;
 
     if (effectiveCoords.pickupLat !== null && effectiveCoords.pickupLng !== null) {
@@ -1095,7 +1095,7 @@ export class TripsService {
     validateTripTransition(trip.status as TripStatus, TripStatus.COMPLETED);
 
     const effectiveCoords = resolveEffectiveTripCoordinates(trip);
-    const livePos = await this.resolveTripPosition(trip, dto?.currentLocation);
+    const livePos = await this.resolveTripPosition(trip, dto?.currentLocation, dto?.accuracyM);
     const radiusM = TripGeofenceConfig.radiusMeters;
 
     if (effectiveCoords.dropLat !== null && effectiveCoords.dropLng !== null) {
@@ -1573,7 +1573,7 @@ export class TripsService {
     const refundInr = shouldRefundVendor
       ? Math.max(0, Number((perTripVendorChargeInr - fineInr).toFixed(2)))
       : 0;
-    // 50/50 split: driver/fleet share vs AdhocX platform profit (configurable via CANCELLATION_DRIVER_SHARE_PCT).
+    // The contractual split is fixed at 50/50; platform receives any rounding remainder.
     const chargeSplit = computeCancellationChargeSplit(fineInr, TripGeofenceConfig.cancellationDriverSharePercent);
     const driverCompInr = isChargeableCancel ? chargeSplit.driverShareInr : 0;
     const platformShareInr = isChargeableCancel ? chargeSplit.platformShareInr : 0;
@@ -2432,13 +2432,18 @@ export class TripsService {
   private async resolveTripPosition(
     trip: any,
     explicitPos?: { latitude?: number; longitude?: number },
+    explicitAccuracyM?: number,
   ): Promise<{ latitude: number; longitude: number } | null> {
     const exLat = explicitPos?.latitude;
     const exLng = explicitPos?.longitude;
     if (
       exLat !== undefined &&
       exLng !== undefined &&
-      isValidLatLng(Number(exLat), Number(exLng))
+      isValidLatLng(Number(exLat), Number(exLng)) &&
+      explicitAccuracyM !== undefined &&
+      Number.isFinite(explicitAccuracyM) &&
+      explicitAccuracyM >= 0 &&
+      explicitAccuracyM <= TripGeofenceConfig.maxLocationAccuracyM
     ) {
       return { latitude: Number(exLat), longitude: Number(exLng) };
     }

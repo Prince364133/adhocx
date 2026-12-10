@@ -367,6 +367,7 @@ model Requirement {
   totalAmount      Decimal           @map("total_amount") @db.Decimal(12, 2)
   status           RequirementStatus @default(POSTED)
   dispatchWaves    Int               @default(0) @map("dispatch_waves")
+  dispatchAttempt  Int               @default(1) @map("dispatch_attempt")
   notes            String?
   /// Corporate tenant that raised this booking via the portal (null for vendor-app bookings).
   corporateTenantId String?          @map("corporate_tenant_id") @db.Uuid
@@ -412,6 +413,7 @@ model Offer {
   declineReason String?     @map("decline_reason") @db.VarChar(160)
   // Dispatch-time snapshot used for behaviour decisions (never recomputed from live GPS)
   waveNumber    Int         @default(1) @map("wave_number")
+  attemptNumber Int         @default(1) @map("attempt_number")
   distanceKm    Float?      @map("distance_km")
   etaMinutes    Int?        @map("eta_minutes")
   // Set when the driver app displayed the offer; unseen expiries are not held against the driver
@@ -3048,6 +3050,7 @@ model TripPosition {
 model DispatchWave {
   id              String    @id @default(uuid()) @db.Uuid
   requirementId   String    @map("requirement_id") @db.Uuid
+  attemptNumber   Int       @default(1) @map("attempt_number")
   waveNumber      Int       @map("wave_number")
   radiusKm        Float     @map("radius_km")
   candidatesFound Int       @default(0) @map("candidates_found")
@@ -3059,6 +3062,7 @@ model DispatchWave {
   requirement Requirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
 
   @@index([requirementId, waveNumber])
+  @@index([requirementId, attemptNumber, waveNumber])
   @@index([dispatchedAt])
   @@map("dispatch_waves")
 }

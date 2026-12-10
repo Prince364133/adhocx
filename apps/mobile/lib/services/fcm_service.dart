@@ -12,42 +12,106 @@ import './global_dispatch_overlay_service.dart';
 import '../routes/app_routes.dart';
 import '../utils/dispatch_sound_player.dart';
 
+const _terminalOfferStatuses = {
+  'ACCEPTED',
+  'DECLINED',
+  'CANCELLED',
+  'WITHDRAWN',
+  'SUPERSEDED',
+  'FAILED',
+  'EXPIRED',
+};
+
+const _terminalOfferTypes = {
+  'OFFER_EXPIRED',
+  'OFFER_CANCELLED',
+  'OFFER_ACCEPTED',
+  'OFFER_DECLINED',
+  'OFFER_WITHDRAWN',
+};
+
 /// Top-level background message handler required by FirebaseMessaging
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   debugPrint('📬 [FCM BACKGROUND MESSAGE] ${message.messageId} - ${message.data}');
-  final type = message.data['type']?.toString();
-  if (type == 'TRIP_OFFER' || type == 'NEW_OFFER' || message.data.containsKey('offerId')) {
-    // 1. Continuous repeating hardware vibration pattern
-    try {
-      final hasVib = await Vibration.hasVibrator();
-      if (hasVib == true) {
-        await Vibration.vibrate(
-          pattern: [0, 800, 400, 800, 400],
-          repeat: 0,
-        );
-      }
-    } catch (_) {}
+  final type = message.data['type']?.toString().toUpperCase();
+  final status = message.data['status']?.toString().toUpperCase();
+  final offerId =
+      (message.data['offerId'] ?? message.data['id'])?.toString().trim();
 
-    // 2. Forward to Floating Assistive Bubble if active on Android
+  if ((_terminalOfferStatuses.contains(status) ||
+          _terminalOfferTypes.contains(type)) &&
+      offerId != null &&
+      offerId.isNotEmpty) {
+    try {
+      await Vibration.cancel();
+    } catch (error) {
+      debugPrint('⚠️ [FCM BACKGROUND MESSAGE] Could not stop vibration: $error');
+    }
+    await DispatchSoundPlayer.stopAlert();
+    await LocalNotificationService.instance
+        .cancelIncomingRideNotification(offerId);
+
     try {
       final isActive = await FlutterOverlayWindow.isActive();
+      if (isActive) {
+        await FlutterOverlayWindow.shareData(jsonEncode({
+          'type': 'DISMISS_OFFER',
+          'offerId': offerId,
+        }));
+      }
+    } catch (error) {
+      debugPrint('⚠️ [FCM BACKGROUND MESSAGE] Could not dismiss overlay: $error');
+    }
+    return;
+  }
+
+  final isOffer = type == 'TRIP_OFFER' ||
+      type == 'NEW_OFFER' ||
+      message.data['offerId'] != null;
+  if (isOffer) {
+    final expiresAt = DateTime.tryParse(message.data['expiresAt']?.toString() ?? '');
+    if (offerId == null ||
+        offerId.isEmpty ||
+        status != 'SENT' ||
+        expiresAt == null ||
+        !expiresAt.isAfter(DateTime.now())) {
+      debugPrint('🚫 [FCM BACKGROUND MESSAGE] Ignoring malformed or terminal offer');
+      return;
+    }
+
+    var offerDeliveredToOverlay = false;
+    try {
+      var isActive = await FlutterOverlayWindow.isActive();
+      if (!isActive) {
+        await GlobalDispatchOverlayService.instance.startAssistiveBubble();
+        isActive = await FlutterOverlayWindow.isActive();
+      }
       if (isActive) {
         await FlutterOverlayWindow.shareData(jsonEncode({
           'type': 'OFFER_RECEIVED',
           ...message.data,
         }));
+        offerDeliveredToOverlay = true;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('⚠️ [FCM BACKGROUND MESSAGE] Overlay presentation failed: $e');
+    }
 
-    // 3. Heads-up full-screen call-style notification
-    final title = message.notification?.title ?? message.data['title'] ?? '🚖 New Trip Requirement Available!';
-    final body = message.notification?.body ?? message.data['body'] ?? 'Tap to view and accept guaranteed payout trip.';
-    await LocalNotificationService.instance.showIncomingRideNotification(
-      title: title,
-      body: body,
-      payload: jsonEncode(message.data),
-    );
+    if (!offerDeliveredToOverlay) {
+      final title = message.notification?.title ??
+          message.data['title'] ??
+          'New Trip Requirement Available!';
+      final body = message.notification?.body ??
+          message.data['body'] ??
+          'Tap to view and accept the trip offer.';
+      await LocalNotificationService.instance.showIncomingRideNotification(
+        title: title,
+        body: body,
+        payload: jsonEncode(message.data),
+        offerId: offerId,
+      );
+    }
   }
 }
 
@@ -129,6 +193,20 @@ class FcmService {
           final title = message.notification?.title ?? message.data['title'] ?? 'AdhocX Notification';
           final body = message.notification?.body ?? message.data['body'] ?? 'You have a new update';
           final type = message.data['type']?.toString();
+          final normalizedType = type?.toUpperCase();
+          final status = message.data['status']?.toString().toUpperCase();
+          final offerId =
+              (message.data['offerId'] ?? message.data['id'])?.toString().trim();
+          if ((_terminalOfferStatuses.contains(status) ||
+                  _terminalOfferTypes.contains(normalizedType)) &&
+              offerId != null &&
+              offerId.isNotEmpty) {
+            GlobalDispatchOverlayService.instance.dismissCurrentOffer(
+              offerId: offerId,
+              reason: status ?? normalizedType!.toLowerCase(),
+            );
+            return;
+          }
           final isUrgentOffer = LocalNotificationService.isUrgentOfferNotification(type, message.data);
 
           if (isUrgentOffer) {

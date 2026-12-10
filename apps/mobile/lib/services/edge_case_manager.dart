@@ -101,6 +101,12 @@ class EdgeCaseManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setNetworkChecking(bool checking) {
+    if (_isCheckingNetwork == checking) return;
+    _isCheckingNetwork = checking;
+    notifyListeners();
+  }
+
   /// Live-probing retry used by the offline screen. Runs a fresh interface +
   /// reachability check and only clears the offline state when the probe
   /// actually succeeds.
@@ -116,4 +122,3 @@ class EdgeCaseManager extends ChangeNotifier {
     }
   }
 }
-

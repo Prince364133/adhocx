@@ -272,17 +272,20 @@ export class FleetFinanceService {
 
     // Attribute fleet-ledger cancellation compensation entries to drivers via their trips.
     const cancellationEarningsByDriver = new Map<string, number>();
+    const cancellationDriverByTrip = new Map<string, string>();
     if (cancelCompEntries.length > 0) {
       const compTripIds = cancelCompEntries.map((e: any) => e.referenceId).filter(Boolean);
       const compTrips: Array<{ id: string; driverId: string }> = compTripIds.length
         ? await this.db.trip.findMany({
-            where: { id: { in: compTripIds } },
+            where: { id: { in: compTripIds }, driverId: { in: driverIds } },
             select: { id: true, driverId: true },
           })
         : [];
-      const driverByTrip = new Map(compTrips.map((t) => [t.id, t.driverId]));
+      for (const trip of compTrips) {
+        cancellationDriverByTrip.set(trip.id, trip.driverId);
+      }
       for (const e of cancelCompEntries as any[]) {
-        const driverId = driverByTrip.get(e.referenceId);
+        const driverId = cancellationDriverByTrip.get(e.referenceId);
         if (!driverId) continue;
         const amt = Number(e.amount || 0);
         cancellationEarningsByDriver.set(
@@ -295,6 +298,18 @@ export class FleetFinanceService {
       (sum, v) => sum + v,
       0,
     );
+    const cancellationCompensations = cancelCompEntries.flatMap((entry: any) => {
+      const driverId = cancellationDriverByTrip.get(entry.referenceId);
+      if (!driverId) return [];
+      const driver = driverMap.get(driverId);
+      return [{
+        tripId: entry.referenceId,
+        driverId,
+        driverName: driver?.fullName || 'Fleet Driver',
+        amount: Number(entry.amount || 0),
+        receivedAt: entry.createdAt.toISOString(),
+      }];
+    });
 
     const monthlyMap = new Map<string, { grossEarnings: number; trips: number }>();
     const driverTotals = new Map<
@@ -484,6 +499,7 @@ export class FleetFinanceService {
       averageEarningPerTrip,
       shortfallCompensationTotal,
       totalCancellationEarnings,
+      cancellationCompensations,
       bankAccount,
       sourceBreakdown: {
         onDemand: onDemandTotal,

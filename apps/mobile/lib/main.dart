@@ -215,9 +215,10 @@ void main() async {
 }
 
 void _syncNetworkOnlineState() {
-  EdgeCaseManager.instance.setNetworkOnline(
-    ConnectivityService.instance.isOnline,
-  );
+  final connectivity = ConnectivityService.instance;
+  EdgeCaseManager.instance
+    ..setNetworkOnline(connectivity.isOnline)
+    ..setNetworkChecking(connectivity.isChecking);
 }
 
 class MyApp extends StatelessWidget {

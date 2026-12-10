@@ -495,7 +495,7 @@ class DriverService {
 
   Future<dynamic> markArrived(String tripId, {double? lat, double? lng}) async {
     await _ensureDriverSession();
-    final loc = await _requireTripLocation(lat, lng);
+    final loc = await _requireTripLocationFix(lat, lng);
     final res = await _api.post(
       '/trips/$tripId/arrive',
       body: {
@@ -503,6 +503,7 @@ class DriverService {
           'latitude': loc.$1,
           'longitude': loc.$2,
         },
+        'accuracyM': loc.$3,
       },
     );
     notifyTripChanged(tripId: tripId, status: 'ARRIVED');
@@ -526,7 +527,7 @@ class DriverService {
     double? lng,
   }) async {
     await _ensureDriverSession();
-    final loc = await _requireTripLocation(lat, lng);
+    final loc = await _requireTripLocationFix(lat, lng);
     final res = await _api.post(
       '/trips/$tripId/start',
       body: {
@@ -535,6 +536,7 @@ class DriverService {
           'latitude': loc.$1,
           'longitude': loc.$2,
         },
+        'accuracyM': loc.$3,
       },
     );
     notifyTripChanged(tripId: tripId, status: 'IN_PROGRESS');
@@ -543,11 +545,11 @@ class DriverService {
 
   /// Resolves the location a trip start/complete must carry: the caller's coordinates, else a
   /// dispatch-quality fix. Never a hardcoded city (that put drivers tens of km from where they are).
-  Future<(double, double)> _requireTripLocation(double? lat, double? lng) async {
-    if (lat != null && lng != null) return (lat, lng);
+  Future<(double, double, double?)> _requireTripLocationFix(double? lat, double? lng) async {
+    if (lat != null && lng != null) return (lat, lng, null);
     final fix = await PermissionService.instance.getDispatchPosition();
     if (fix == null) throw const LocationUnavailableException();
-    return (fix.latitude, fix.longitude);
+    return (fix.latitude, fix.longitude, fix.accuracy);
   }
 
   /// Body for `POST /drivers/location`.
@@ -587,7 +589,7 @@ class DriverService {
     double? lng,
   }) async {
     await _ensureDriverSession();
-    final loc = await _requireTripLocation(lat, lng);
+    final loc = await _requireTripLocationFix(lat, lng);
     final res = await _api.post(
       '/trips/$tripId/complete',
       body: {
@@ -597,6 +599,7 @@ class DriverService {
           'latitude': loc.$1,
           'longitude': loc.$2,
         },
+        'accuracyM': loc.$3,
       },
     );
     notifyTripChanged(tripId: tripId, status: 'COMPLETED');

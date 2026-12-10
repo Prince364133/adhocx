@@ -4,7 +4,12 @@ import { NotificationQueueService } from "../src/modules/notifications/notificat
 import { RedisService } from "../src/redis/redis.service";
 import { DatabaseService } from "../src/database/database.service";
 import { ConfigService } from "@nestjs/config";
-import { DevicePlatform, NotificationType, UserRole } from "@adhocx/contracts";
+import {
+  DevicePlatform,
+  NotificationType,
+  UserRole,
+  UserStatus,
+} from "@adhocx/contracts";
 import { firstValueFrom } from "rxjs";
 import * as firebaseApp from "firebase-admin/app";
 import * as firebaseMessaging from "firebase-admin/messaging";
@@ -86,6 +91,17 @@ describe("NotificationsService", () => {
           .mockImplementation(({ create, update }) =>
             Promise.resolve({ id: "pref-1", ...create, ...update }),
           ),
+      },
+      driver: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: "drv-1",
+          availabilityStatus: "AVAILABLE",
+          verificationStatus: "VERIFIED",
+          user: { role: UserRole.DRIVER, status: UserStatus.ACTIVE },
+        }),
+      },
+      offer: {
+        findFirst: jest.fn(),
       },
       notificationCampaign: {
         create: jest
@@ -1170,11 +1186,27 @@ describe("NotificationsService", () => {
       expect(chatMsg.android.notification.channelId).toBe("adhocx_operational_alerts");
       expect(chatMsg.android.notification.sound).toBe("default");
 
+      const expiresAt = new Date(Date.now() + 30_000);
+      mockDb.offer.findFirst.mockResolvedValue({
+        id: "off-1",
+        expiresAt,
+      });
       await service.sendPushToUser("usr-1", {
         title: "New Trip Offer",
         body: "Accept within 30s",
         type: NotificationType.TRIP_OFFER,
-        data: { type: "TRIP_OFFER", offerId: "off-1" },
+        actionUrl: "/offers/off-1",
+        data: {
+          type: "TRIP_OFFER",
+          offerId: "off-1",
+          id: "off-1",
+          driverId: "drv-1",
+          requirementId: "req-1",
+          status: "SENT",
+          expiresAt: expiresAt.toISOString(),
+          pickupAddress: "MG Road",
+          route: "/offers/off-1",
+        },
       });
 
       const offerMsg = sendEachForMulticast.mock.calls[1][0];
@@ -1183,6 +1215,151 @@ describe("NotificationsService", () => {
     } finally {
       jest.restoreAllMocks();
     }
+  });
+
+  it("rejects malformed or mismatched trip-offer notifications before storing or emitting them", async () => {
+    const emitSpy = jest.spyOn(service, "emitEvent");
+
+    const malformed = await service.sendPushToUser("usr-1", {
+      title: "New Trip Offer",
+      body: "Accept now",
+      type: NotificationType.TRIP_OFFER,
+      data: { type: "TRIP_OFFER", offerId: "off-1" },
+    });
+
+    expect(malformed.success).toBe(false);
+    expect(mockDb.notification.create).not.toHaveBeenCalled();
+    expect(emitSpy).not.toHaveBeenCalled();
+
+    const expiresAt = new Date(Date.now() + 30_000);
+    const mismatchedOfferId = await service.sendPushToUser("usr-1", {
+      title: "New Trip Offer",
+      body: "Accept now",
+      type: NotificationType.TRIP_OFFER,
+      actionUrl: "/offers/off-1",
+      data: {
+        type: "TRIP_OFFER",
+        offerId: "off-1",
+        id: "another-offer",
+        driverId: "drv-1",
+        requirementId: "req-1",
+        status: "SENT",
+        expiresAt: expiresAt.toISOString(),
+        pickupAddress: "MG Road",
+        route: "/offers/off-1",
+      },
+    });
+
+    expect(mismatchedOfferId.success).toBe(false);
+    expect(mockDb.driver.findFirst).not.toHaveBeenCalled();
+
+    mockDb.driver.findFirst.mockResolvedValueOnce({
+      id: "another-driver",
+      availabilityStatus: "AVAILABLE",
+      verificationStatus: "VERIFIED",
+      user: { role: UserRole.DRIVER, status: UserStatus.ACTIVE },
+    });
+    const wrongTarget = await service.sendPushToUser("usr-1", {
+      title: "New Trip Offer",
+      body: "Accept now",
+      type: NotificationType.TRIP_OFFER,
+      actionUrl: "/offers/off-1",
+      data: {
+        type: "TRIP_OFFER",
+        offerId: "off-1",
+        id: "off-1",
+        driverId: "drv-1",
+        requirementId: "req-1",
+        status: "SENT",
+        expiresAt: expiresAt.toISOString(),
+        pickupAddress: "MG Road",
+        route: "/offers/off-1",
+      },
+    });
+
+    expect(wrongTarget.success).toBe(false);
+    expect(mockDb.notification.create).not.toHaveBeenCalled();
+    expect(emitSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects trip offers for inactive, unverified, or non-driver accounts", async () => {
+    const expiresAt = new Date(Date.now() + 30_000);
+    const payload = {
+      title: "New Trip Offer",
+      body: "Accept now",
+      type: NotificationType.TRIP_OFFER,
+      actionUrl: "/offers/off-1",
+      data: {
+        type: "TRIP_OFFER",
+        offerId: "off-1",
+        id: "off-1",
+        driverId: "drv-1",
+        requirementId: "req-1",
+        status: "SENT",
+        expiresAt: expiresAt.toISOString(),
+        pickupAddress: "MG Road",
+        route: "/offers/off-1",
+      },
+    };
+    const rejectedDrivers = [
+      {
+        id: "drv-1",
+        availabilityStatus: "AVAILABLE",
+        verificationStatus: "PENDING",
+        user: { role: UserRole.DRIVER, status: UserStatus.ACTIVE },
+      },
+      {
+        id: "drv-1",
+        availabilityStatus: "AVAILABLE",
+        verificationStatus: "VERIFIED",
+        user: { role: UserRole.DRIVER, status: UserStatus.SUSPENDED },
+      },
+      {
+        id: "drv-1",
+        availabilityStatus: "AVAILABLE",
+        verificationStatus: "VERIFIED",
+        user: { role: UserRole.VENDOR, status: UserStatus.ACTIVE },
+      },
+    ];
+
+    for (const driver of rejectedDrivers) {
+      mockDb.driver.findFirst.mockResolvedValueOnce(driver);
+      const result = await service.sendPushToUser("usr-1", payload);
+      expect(result.success).toBe(false);
+    }
+
+    expect(mockDb.offer.findFirst).not.toHaveBeenCalled();
+    expect(mockDb.notification.create).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the driver or offer status cannot be verified", async () => {
+    const expiresAt = new Date(Date.now() + 30_000);
+    const payload = {
+      title: "New Trip Offer",
+      body: "Accept now",
+      type: NotificationType.TRIP_OFFER,
+      actionUrl: "/offers/off-1",
+      data: {
+        type: "TRIP_OFFER",
+        offerId: "off-1",
+        id: "off-1",
+        driverId: "drv-1",
+        requirementId: "req-1",
+        status: "SENT",
+        expiresAt: expiresAt.toISOString(),
+        pickupAddress: "MG Road",
+        route: "/offers/off-1",
+      },
+    };
+
+    mockDb.driver.findFirst.mockRejectedValueOnce(new Error("database unavailable"));
+    const unavailableDriverCheck = await service.sendPushToUser("usr-1", payload);
+    expect(unavailableDriverCheck.success).toBe(false);
+
+    mockDb.offer.findFirst.mockResolvedValueOnce(null);
+    const missingOffer = await service.sendPushToUser("usr-1", payload);
+    expect(missingOffer.success).toBe(false);
+    expect(mockDb.notification.create).not.toHaveBeenCalled();
   });
 
   it("attaches matching notificationKey to both SSE NEW_NOTIFICATION payload and FCM push data for foreground deduplication", async () => {

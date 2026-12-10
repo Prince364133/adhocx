@@ -797,6 +797,40 @@ export class PaymentsService {
     });
   }
 
+  async getVendorCancellationLedger(vendorUserId: string) {
+    const vendor = await this.db.vendor.findUnique({
+      where: { userId: vendorUserId },
+      select: { id: true },
+    });
+    if (!vendor) return [];
+
+    const entries = await this.db.ledgerEntry.findMany({
+      where: {
+        accountId: vendor.id,
+        accountType: 'VENDOR',
+        referenceType: {
+          in: [
+            'TRIP_CANCELLATION_FINE',
+            'TRIP_POST_OTP_CANCEL_REFUND',
+            'TRIP_PRE_OTP_CANCEL_REFUND',
+          ],
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+
+    return entries.map((entry) => ({
+      id: entry.id,
+      tripId: entry.referenceId,
+      entryType: entry.entryType,
+      amount: Number(entry.amount),
+      description: entry.description,
+      status: 'COMPLETED',
+      createdAt: entry.createdAt.toISOString(),
+    }));
+  }
+
   /**
    * Get all payments across the platform for administrative audit.
    */

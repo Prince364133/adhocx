@@ -43,9 +43,21 @@ class _UserAppNavigationState extends State<UserAppNavigation> {
     ),
   ];
 
-  List<_UserTabSpec> get _visibleTabs => FeatureFlags.isVendorWalletEnabled
-      ? _tabs
-      : _tabs.where((tab) => tab.branchIndex != 2).toList(growable: false);
+  List<_UserTabSpec> get _visibleTabs {
+    if (FeatureFlags.isVendorWalletEnabled) return _tabs;
+    return _tabs
+        .map(
+          (tab) => tab.branchIndex == 2
+              ? const _UserTabSpec(
+                  label: 'Cancellation History',
+                  icon: Icons.receipt_long_outlined,
+                  selectedIcon: Icons.receipt_long,
+                  branchIndex: 2,
+                )
+              : tab,
+        )
+        .toList(growable: false);
+  }
 
   void _syncSelectedVisualIndex() {
     final tabs = _visibleTabs;

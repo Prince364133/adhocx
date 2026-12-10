@@ -19,6 +19,23 @@ import { haversineMeters } from '../src/modules/trips/trip-geofence.util';
  * 5. Vendor address amendment dynamic re-pricing + wallet debit/refund deltas
  */
 describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
+  it('compares unrounded distance at the exact 100m boundary', () => {
+    const lat = PICKUP.lat;
+    let low = 0;
+    let high = 0.0015;
+    for (let i = 0; i < 50; i++) {
+      const mid = (low + high) / 2;
+      if (haversineMeters(lat, PICKUP.lng, lat + mid, PICKUP.lng) <= 100) low = mid;
+      else high = mid;
+    }
+    const at100 = lat + low;
+    const at99_99 = lat + low - 0.0000001;
+    const at100_01 = lat + high + 0.0000001;
+
+    expect(haversineMeters(lat, PICKUP.lng, at99_99, PICKUP.lng)).toBeLessThanOrEqual(100);
+    expect(haversineMeters(lat, PICKUP.lng, at100, PICKUP.lng)).toBeLessThanOrEqual(100);
+    expect(haversineMeters(lat, PICKUP.lng, at100_01, PICKUP.lng)).toBeGreaterThan(100);
+  });
   let monitor: TripGeofenceMonitorService;
   let tripsService: TripsService;
   let notifications: any;

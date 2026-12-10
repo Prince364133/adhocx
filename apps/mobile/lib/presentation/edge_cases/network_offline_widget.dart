@@ -78,6 +78,10 @@ class _OfflineScreen extends StatelessWidget {
       listenable: EdgeCaseManager.instance,
       builder: (context, _) {
         final checking = EdgeCaseManager.instance.isCheckingNetwork;
+        final title = checking ? 'Checking your connection' : 'You are offline';
+        final message = checking
+            ? 'Checking for an active internet connection. This should only take a moment.'
+            : 'No active internet connection detected. Turn on your Wi-Fi or mobile data to continue using AdhocX.';
         return Container(
           width: double.infinity,
           height: double.infinity,
@@ -101,7 +105,7 @@ class _OfflineScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'You are offline',
+                title,
                 style: AppTypography.h2(
                   color: titleColor,
                   fontWeight: FontWeight.bold,
@@ -109,7 +113,7 @@ class _OfflineScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'No active internet connection detected. Turn on your Wi-Fi or mobile data to continue using AdhocX.',
+                message,
                 style: AppTypography.body(color: bodyColor),
                 textAlign: TextAlign.center,
               ),

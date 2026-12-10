@@ -52,9 +52,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       AppToast.showError('Please enter a new password', context: context);
       return;
     }
-    if (password.length < 6) {
+    if (password.length < 8) {
       _formKey.currentState?.validate();
-      AppToast.showError('Password must be at least 6 characters long', context: context);
+      AppToast.showError('Password must be at least 8 characters long', context: context);
       return;
     }
 

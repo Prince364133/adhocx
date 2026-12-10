@@ -111,12 +111,12 @@ void main() {
       expect(FeatureFlags.isVendorWalletEnabled, isFalse);
     });
 
-    test('AppRoutes.resolveRedirect blocks all vendor payment routes for VENDOR and USER roles', () {
+    test('AppRoutes permits read-only cancellation history but blocks vendor payment routes', () {
       for (final role in const ['VENDOR', 'USER']) {
         final vendor = _verifiedVendor(role: role);
         expect(
           AppRoutes.resolveRedirect(vendor, AppRoutes.userPaymentsScreen),
-          AppRoutes.userHomeScreen,
+          isNull,
         );
         expect(
           AppRoutes.resolveRedirect(vendor, AppRoutes.userPaymentHistoryScreen),
@@ -144,7 +144,7 @@ void main() {
         );
         expect(
           AppRoutes.resolveRedirect(vendor, '/vendor/payments'),
-          AppRoutes.userHomeScreen,
+          AppRoutes.userPaymentsScreen,
         );
         expect(
           AppRoutes.resolveRedirect(vendor, AppRoutes.userHomeScreen),
@@ -170,7 +170,7 @@ void main() {
       );
     });
 
-    testWidgets('UserAppNavigation hides Payments tab for Vendor while keeping Home, Requirements, Trips, and Profile functional', (tester) async {
+    testWidgets('UserAppNavigation exposes cancellation history while keeping wallet payments hidden', (tester) async {
       final router = GoRouter(
         initialLocation: AppRoutes.userHomeScreen,
         routes: [
@@ -190,14 +190,6 @@ void main() {
                   GoRoute(
                     path: AppRoutes.userRequirementsScreen,
                     builder: (_, __) => const Center(child: Text('Vendor Reqs')),
-                  ),
-                ],
-              ),
-              StatefulShellBranch(
-                routes: [
-                  GoRoute(
-                    path: AppRoutes.userTripsScreen,
-                    builder: (_, __) => const Center(child: Text('Vendor Trips')),
                   ),
                 ],
               ),
@@ -232,9 +224,9 @@ void main() {
 
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Requirements'), findsOneWidget);
-      expect(find.text('Trips'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
       expect(find.text('Payments'), findsNothing);
+      expect(find.text('Cancellation History'), findsOneWidget);
       expect(find.text('Vendor Home'), findsOneWidget);
 
       await tester.tap(find.text('Profile'));

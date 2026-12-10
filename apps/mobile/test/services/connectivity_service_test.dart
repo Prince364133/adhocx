@@ -34,7 +34,9 @@ void main() {
     tearDown(() async {
       service.dispose();
       await controller.close();
-      EdgeCaseManager.instance.setNetworkOnline(true);
+      EdgeCaseManager.instance
+        ..setNetworkOnline(true)
+        ..setNetworkChecking(false);
     });
 
     test('marks offline immediately when connectivity emits none', () async {
@@ -46,6 +48,77 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       expect(service.isOnline, isFalse);
+    });
+
+    test('stays offline until the initial reachability check succeeds',
+        () async {
+      service.dispose();
+      final probeStarted = Completer<void>();
+      final probeResultCompleter = Completer<bool>();
+      service = ConnectivityService(
+        connectivityStream: controller.stream,
+        connectivityCheck: () async => [ConnectivityResult.wifi],
+        reachabilityProbe: () {
+          if (!probeStarted.isCompleted) probeStarted.complete();
+          return probeResultCompleter.future;
+        },
+        autoStart: false,
+      );
+
+      expect(service.isOnline, isFalse);
+      expect(service.hasCompletedFirstCheck, isFalse);
+
+      final recheck = service.recheckNow();
+      await probeStarted.future;
+      expect(service.isOnline, isFalse);
+      expect(service.isChecking, isTrue);
+
+      probeResultCompleter.complete(true);
+      await recheck;
+      expect(service.isOnline, isTrue);
+      expect(service.hasCompletedFirstCheck, isTrue);
+    });
+
+    test('a stale online probe cannot overwrite a newer interface-down event',
+        () async {
+      service.dispose();
+      final probeStarted = Completer<void>();
+      final probeResultCompleter = Completer<bool>();
+      service = ConnectivityService(
+        connectivityStream: controller.stream,
+        connectivityCheck: () async => [ConnectivityResult.wifi],
+        reachabilityProbe: () {
+          if (!probeStarted.isCompleted) probeStarted.complete();
+          return probeResultCompleter.future;
+        },
+      );
+
+      await probeStarted.future;
+      controller.add([ConnectivityResult.none]);
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isOnline, isFalse);
+
+      probeResultCompleter.complete(true);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(service.isOnline, isFalse);
+      expect(service.hasCompletedFirstCheck, isTrue);
+    });
+
+    test('a timed-out reachability probe resolves to offline', () async {
+      service.dispose();
+      service = ConnectivityService(
+        connectivityStream: controller.stream,
+        connectivityCheck: () async => [ConnectivityResult.wifi],
+        reachabilityProbe: () => Completer<bool>().future,
+        probeTimeout: const Duration(milliseconds: 10),
+        autoStart: false,
+      );
+
+      await service.recheckNow();
+
+      expect(service.isOnline, isFalse);
+      expect(service.isChecking, isFalse);
+      expect(service.hasCompletedFirstCheck, isTrue);
     });
 
     test('detects dead Wi-Fi via probe failure and recovers on recheckNow',
@@ -66,6 +139,19 @@ void main() {
       await service.recheckNow();
 
       expect(service.isOnline, isTrue);
+    });
+
+    test(
+        'transport failures probe offline and an HTTP response restores online',
+        () async {
+      probeResult = false;
+      service.reportTransportFailure();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(service.isOnline, isFalse);
+
+      service.reportHttpResponse();
+      expect(service.isOnline, isTrue);
+      expect(service.hasCompletedFirstCheck, isTrue);
     });
 
     testWidgets('root offline overlay renders immediately when offline',
@@ -96,6 +182,25 @@ void main() {
       expect(find.text('HOME_SCREEN'), findsNothing);
       expect(find.text('You are offline'), findsOneWidget);
       expect(find.text('RETRY CONNECTION'), findsOneWidget);
+    });
+
+    testWidgets('root offline gate shows checking state during initial probe',
+        (tester) async {
+      EdgeCaseManager.instance
+        ..setNetworkOnline(false)
+        ..setNetworkChecking(true);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: NetworkOfflineWidget(isBannerOnly: false),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Checking your connection'), findsOneWidget);
+      expect(find.text('You are offline'), findsNothing);
     });
   });
 }

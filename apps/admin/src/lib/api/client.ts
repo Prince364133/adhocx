@@ -102,6 +102,7 @@ import {
   DigioAdminDriverSuiteResult,
   DigioComplianceAlert,
   FinanceDashboardData,
+  FinanceCancellationChargeReport,
   FinanceTransactionItem,
   DriverFinancialHistoryDetail,
   PayoutTripBreakdownItem,
@@ -1308,6 +1309,21 @@ export const adminApi = {
 
   getFinanceSyncStatus: () =>
     apiClient<FinanceSyncStatusResponse>("/admin/finance/sync-status"),
+
+  getCancellationCharges: (params?: {
+    range?: string;
+    startDate?: string;
+    endDate?: string;
+  }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.range) searchParams.append("range", params.range);
+    if (params?.startDate) searchParams.append("startDate", params.startDate);
+    if (params?.endDate) searchParams.append("endDate", params.endDate);
+    const query = searchParams.toString() ? `?${searchParams.toString()}` : "";
+    return apiClient<FinanceCancellationChargeReport>(
+      `/admin/finance/cancellation-charges${query}`,
+    );
+  },
 
   retryFailedTransaction: (type: string, id: string) =>
     apiClient<{

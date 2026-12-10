@@ -105,6 +105,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
               setState(() => _requirement = Map<String, dynamic>.from(match));
             }
           }
+
         }
       }
     } catch (e) {
@@ -379,124 +380,8 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
   Widget _buildDispatchWavesSection({
     required List<Map<String, dynamic>> waveLogs,
     required bool isDark,
-  }) {
-    if (waveLogs.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Icon(Icons.waves_rounded, size: 18, color: AppColors.primary),
-            const SizedBox(width: 6),
-            Text(
-              'Dispatch Waves (${waveLogs.length})',
-              style: AppTypography.h4(
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ...waveLogs.map((w) {
-          final waveNumber = _parseNum(w['waveNumber'], 0).toInt();
-          final radiusKm = _parseNum(w['radiusKm'], 0);
-          final candidates = _parseNum(w['candidatesFound'], 0).toInt();
-          final offersSent = _parseNum(w['offersSent'], 0).toInt();
-          final outcome = w['outcome']?.toString() ?? 'DISPATCHED';
-          final dispatchedAt = DateTime.tryParse(w['dispatchedAt']?.toString() ?? '');
-
-          final (outcomeLabel, outcomeColor) = switch (outcome) {
-            'OFFERS_SENT' => ('Offers Sent', AppColors.primary),
-            'NO_SUPPLY' => ('No Drivers in Range', AppColors.warning),
-            'NO_OFFERS' => ('No Offers Created', AppColors.warning),
-            'EXPIRED' => ('Expired', AppColors.slate400),
-            'ACCEPTED' => ('Driver Accepted', AppColors.success),
-            _ => (outcome, AppColors.slate400),
-          };
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    'W$waveNumber',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Wave $waveNumber • ${radiusKm.toStringAsFixed(0)} km radius',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$candidates candidates found • $offersSent offer${offersSent == 1 ? '' : 's'} sent'
-                        '${dispatchedAt != null ? ' • ${_formatWaveTime(dispatchedAt)}' : ''}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: outcomeColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  child: Text(
-                    outcomeLabel,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: outcomeColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }),
-      ],
-    );
-  }
-
-  String _formatWaveTime(DateTime dt) {
-    final local = dt.toLocal();
-    final hh = local.hour.toString().padLeft(2, '0');
-    final mm = local.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
-  }
+  }) =>
+      DispatchWaveHistorySection(waveLogs: waveLogs, isDark: isDark);
 
   Widget _buildApproachedDriversSection({
     required List offers,
@@ -504,15 +389,18 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     required bool isSearching,
     required bool isNoDriver,
   }) {
-    // Extract unique approached driver names (with the wave they were offered in)
-    final uniqueDrivers = <({String name, int wave})>[];
+    // Keep the latest attempt/wave for each driver in the summary list.
+    final uniqueDrivers = <({String name, int attempt, int wave})>[];
     for (final o in offers) {
       if (o is Map) {
         final raw = o['driverName'] ?? (o['driver'] is Map ? o['driver']['fullName'] : null);
         final name = raw?.toString().trim();
+        final attempt = o['attemptNumber'] is num
+            ? (o['attemptNumber'] as num).toInt()
+            : 1;
         final wave = o['waveNumber'] is num ? (o['waveNumber'] as num).toInt() : 1;
         if (name != null && name.isNotEmpty && !uniqueDrivers.any((d) => d.name == name)) {
-          uniqueDrivers.add((name: name, wave: wave));
+          uniqueDrivers.add((name: name, attempt: attempt, wave: wave));
         }
       }
     }
@@ -627,7 +515,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Offered in Wave ${driver.wave}',
+                            'Offered in Attempt ${driver.attempt}, Wave ${driver.wave}',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
@@ -1714,5 +1602,142 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
       ),
     );
   }
+}
+
+class DispatchWaveHistorySection extends StatelessWidget {
+  final List<Map<String, dynamic>> waveLogs;
+  final bool isDark;
+
+  const DispatchWaveHistorySection({
+    super.key,
+    required this.waveLogs,
+    required this.isDark,
+  });
+
+  String _formatWaveTime(DateTime dt) {
+    final local = dt.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (waveLogs.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.waves_rounded, size: 18, color: AppColors.primary),
+            const SizedBox(width: 6),
+            Text(
+              'Dispatch Waves (${waveLogs.length})',
+              style: AppTypography.h4(
+                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ...waveLogs.map((wave) {
+          final attemptNumber = _parseDispatchNumber(wave['attemptNumber'], 1).toInt();
+          final waveNumber = _parseDispatchNumber(wave['waveNumber'], 0).toInt();
+          final radiusKm = _parseDispatchNumber(wave['radiusKm'], 0);
+          final candidates = _parseDispatchNumber(wave['candidatesFound'], 0).toInt();
+          final offersSent = _parseDispatchNumber(wave['offersSent'], 0).toInt();
+          final outcome = wave['outcome']?.toString() ?? 'DISPATCHED';
+          final dispatchedAt = DateTime.tryParse(wave['dispatchedAt']?.toString() ?? '');
+
+          final (outcomeLabel, outcomeColor) = switch (outcome) {
+            'OFFERS_SENT' => ('Offers Sent', AppColors.primary),
+            'NO_SUPPLY' => ('No Drivers in Range', AppColors.warning),
+            'NO_OFFERS' => ('No Offers Created', AppColors.warning),
+            'EXPIRED' => ('Expired', AppColors.slate400),
+            'ACCEPTED' => ('Driver Accepted', AppColors.success),
+            _ => (outcome, AppColors.slate400),
+          };
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    'W$waveNumber',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Attempt $attemptNumber • Wave $waveNumber • ${radiusKm.toStringAsFixed(0)} km radius',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$candidates candidates found • $offersSent offer${offersSent == 1 ? '' : 's'} sent'
+                        '${dispatchedAt != null ? ' • ${_formatWaveTime(dispatchedAt)}' : ''}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: outcomeColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Text(
+                    outcomeLabel,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: outcomeColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+num _parseDispatchNumber(Object? value, num fallback) {
+  if (value is num) return value;
+  return num.tryParse(value?.toString() ?? '') ?? fallback;
 }
 

@@ -7,7 +7,6 @@ import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/global_dispatch_overlay_service.dart';
-import '../../services/local_notification_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -67,7 +66,6 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
     if (_offerUiClosed) return;
     _offerUiClosed = true;
     DispatchSoundPlayer.stopAlert();
-    LocalNotificationService.instance.cancelAll();
     final offerId = _extractOfferId(_activeOffer);
     GlobalDispatchOverlayService.instance
         .dismissCurrentOffer(offerId: offerId, reason: reason);
@@ -258,7 +256,6 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
       // service so the offer cannot resurrect.
       _offerUiClosed = true;
       DispatchSoundPlayer.stopAlert();
-      LocalNotificationService.instance.cancelAll();
       GlobalDispatchOverlayService.instance.dismissCurrentOffer(
         offerId: _extractOfferId(_activeOffer),
         reason: 'disposed',

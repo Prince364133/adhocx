@@ -25,7 +25,7 @@ export const DispatchConfig = {
   },
   /** Automatic waves allowed before the requirement is marked NO_DRIVER_AVAILABLE (manual retry resets). */
   get maxWaves(): number {
-    return Math.max(1, num(process.env.DISPATCH_MAX_WAVES, 5));
+    return Math.max(1, Math.floor(num(process.env.DISPATCH_MAX_WAVES, 3)));
   },
   /** Scheduler poll cadence for due wave timeouts. */
   get schedulerPollMs(): number {

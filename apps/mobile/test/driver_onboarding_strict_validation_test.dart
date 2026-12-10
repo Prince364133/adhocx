@@ -365,6 +365,7 @@ void main() {
         'vehicleColor': 'Silver',
         'modelYear': '2025',
         'fleetCode': 'FLT-CNGQK7',
+        'referralCode': 'OWN-SHARE-CODE',
         'dlFrontUrl': 'https://cdn.example.com/dl.jpg',
         'profilePhotoUrl': 'https://cdn.example.com/selfie.jpg',
       }, notify: false);
@@ -378,9 +379,13 @@ void main() {
       expect(p.registrationNumber, 'TS08XY9999');
       expect(p.color, 'Silver');
       expect(p.modelYear, '2025');
-      expect(p.fleetCode, 'FLT-CNGQK7');
+      expect(p.fleetCode, isEmpty);
+      expect(p.referralCode, isEmpty);
       expect(p.drivingLicenseUrl, 'https://cdn.example.com/dl.jpg');
       expect(p.profilePhotoUrl, 'https://cdn.example.com/selfie.jpg');
+
+      p.setFleetCode('FLT-CNGQK7');
+      expect(p.fleetCode, 'FLT-CNGQK7');
     });
   });
 

@@ -630,7 +630,12 @@ export class RequirementsService {
           },
         },
         dispatchWaveLogs: {
-          orderBy: { waveNumber: 'asc' },
+          orderBy: [
+            { attemptNumber: 'asc' },
+            { waveNumber: 'asc' },
+            { dispatchedAt: 'asc' },
+            { id: 'asc' },
+          ],
         },
         pricingSnapshot: true,
       },
@@ -685,8 +690,10 @@ export class RequirementsService {
       ...baseDto,
       remainingQuantity: requirement.quantity - requirement.assignedQuantity,
       offersCount: requirement.offers.length,
+      dispatchAttempt: requirement.dispatchAttempt ?? 1,
       driversApproachedCount: requirement.offers.length,
       waveLogs: (requirement.dispatchWaveLogs ?? []).map((w: any) => ({
+        attemptNumber: w.attemptNumber ?? 1,
         waveNumber: w.waveNumber,
         radiusKm: w.radiusKm,
         candidatesFound: w.candidatesFound,
@@ -720,6 +727,7 @@ export class RequirementsService {
           vehiclePlate: o.driver?.vehiclePlate || primaryVehicle?.registrationNumber || '—',
           offeredRate: hideDriverPayout ? undefined : Number(o.offeredRate),
           waveNumber: o.waveNumber ?? 1,
+          attemptNumber: o.attemptNumber ?? 1,
           status: o.status,
           createdAt: o.createdAt.toISOString(),
           expiresAt: o.expiresAt.toISOString(),
@@ -759,20 +767,24 @@ export class RequirementsService {
       throw new ForbiddenException('Not authorized to retry this requirement');
     }
 
-    if (
-      requirement.status === RequirementStatus.COMPLETED ||
-      requirement.status === RequirementStatus.CANCELLED
-    ) {
-      throw new BadRequestException(`Cannot retry requirement in ${requirement.status} status`);
+    if (requirement.status !== RequirementStatus.NO_DRIVER_AVAILABLE) {
+      throw new BadRequestException(
+        'Retry is available only after automatic dispatch waves are exhausted',
+      );
     }
 
-    await this.db.requirement.update({
-      where: { id },
+    const retryClaim = await this.db.requirement.updateMany({
+      where: { id, status: RequirementStatus.NO_DRIVER_AVAILABLE },
       data: {
         status: RequirementStatus.DISPATCHING,
+        dispatchAttempt: { increment: 1 },
+        dispatchWaves: 0,
         updatedAt: new Date(),
       },
     });
+    if (retryClaim.count !== 1) {
+      throw new BadRequestException('Requirement dispatch retry is already in progress');
+    }
 
     try {
       await this.dispatchService.dispatchRequirement(id, true);

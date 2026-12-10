@@ -27,16 +27,17 @@ class NetworkOfflineOverlay extends StatelessWidget {
               color: AppColors.error.withAlpha(p.isDark ? 38 : 26),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.wifi_off_rounded,
+            child: Icon(
+              checking ? Icons.wifi_rounded : Icons.wifi_off_rounded,
               size: 56,
               color: AppColors.error,
             ),
           ),
           illustrationGap: AppSpacing.xxl,
-          title: 'You are offline',
-          message:
-              'No active internet connection detected. Turn on your Wi-Fi or mobile data to continue using AdhocX.',
+          title: checking ? 'Checking your connection' : 'You are offline',
+          message: checking
+              ? 'Checking for an active internet connection. This should only take a moment.'
+              : 'No active internet connection detected. Turn on your Wi-Fi or mobile data to continue using AdhocX.',
           actions: [
             EmployeePrimaryButton(
               label: checking ? 'CHECKING…' : 'RETRY CONNECTION',

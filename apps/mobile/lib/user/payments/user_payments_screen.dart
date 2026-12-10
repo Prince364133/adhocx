@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import './user_payment_details_screen.dart';
 import '../../routes/app_routes.dart';
+import '../../core/config/feature_flags.dart';
 import '../../services/razorpay_checkout_service.dart';
 import '../../services/user_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -9,6 +10,7 @@ import '../../shared/theme/app_radius.dart';
 import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_typography.dart';
 import '../../core/utils/app_toast.dart';
+import './widgets/vendor_cancellation_ledger_section.dart';
 
 class UserPaymentsScreen extends StatefulWidget {
   final bool openTopUpOnLoad;
@@ -24,12 +26,18 @@ class _UserPaymentsScreenState extends State<UserPaymentsScreen> {
   Map<String, dynamic>? _walletData;
   List<dynamic> _transactions = [];
   String? _errorMessage;
+  bool _isCancellationLedgerLoading = true;
+  List<Map<String, dynamic>> _cancellationEntries = [];
+  String? _cancellationLedgerError;
 
   @override
   void initState() {
     super.initState();
-    _loadWallet();
-    if (widget.openTopUpOnLoad) {
+    if (FeatureFlags.isVendorWalletEnabled) {
+      _loadWallet();
+    }
+    _loadCancellationLedger();
+    if (widget.openTopUpOnLoad && FeatureFlags.isVendorWalletEnabled) {
       _scheduleAutoTopUp();
     }
   }
@@ -37,10 +45,48 @@ class _UserPaymentsScreenState extends State<UserPaymentsScreen> {
   @override
   void didUpdateWidget(covariant UserPaymentsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.openTopUpOnLoad && !oldWidget.openTopUpOnLoad) {
+    if (widget.openTopUpOnLoad &&
+        !oldWidget.openTopUpOnLoad &&
+        FeatureFlags.isVendorWalletEnabled) {
       _didAutoOpenTopUp = false;
       _scheduleAutoTopUp();
     }
+  }
+
+  Future<void> _loadCancellationLedger() async {
+    setState(() {
+      _isCancellationLedgerLoading = true;
+      _cancellationLedgerError = null;
+    });
+
+    try {
+      final response = await UserService.instance.getCancellationLedger();
+      if (mounted) {
+        setState(() {
+          _cancellationEntries = response
+              .whereType<Map>()
+              .map((entry) => Map<String, dynamic>.from(entry))
+              .toList();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _cancellationLedgerError =
+              e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isCancellationLedgerLoading = false);
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (!FeatureFlags.isVendorWalletEnabled) {
+      await _loadCancellationLedger();
+      return;
+    }
+    await Future.wait([_loadWallet(), _loadCancellationLedger()]);
   }
 
   void _scheduleAutoTopUp() {
@@ -89,6 +135,7 @@ class _UserPaymentsScreenState extends State<UserPaymentsScreen> {
   }
 
   void _showTopUpDialog() {
+    if (!FeatureFlags.isVendorWalletEnabled) return;
     final amountController = TextEditingController(text: '5000');
     final couponController = TextEditingController();
     bool isProcessing = false;
@@ -483,6 +530,7 @@ class _UserPaymentsScreenState extends State<UserPaymentsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isVendorWalletEnabled = FeatureFlags.isVendorWalletEnabled;
 
     final balance = (_walletData?['walletBalance'] as num?)?.toDouble() ?? (_walletData?['balance'] as num?)?.toDouble() ?? 0.0;
     final escrowHeld = (_walletData?['escrowBalance'] as num?)?.toDouble() ?? (_walletData?['escrowHeld'] as num?)?.toDouble() ?? 0.0;
@@ -507,7 +555,7 @@ class _UserPaymentsScreenState extends State<UserPaymentsScreen> {
           ),
         ),
         title: Text(
-          'AdhocX Wallet',
+          isVendorWalletEnabled ? 'AdhocX Wallet' : 'Cancellation History',
           style: AppTypography.h2(
             color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
             fontWeight: FontWeight.bold,
@@ -515,13 +563,29 @@ class _UserPaymentsScreenState extends State<UserPaymentsScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: _loadWallet,
+            onPressed: _refresh,
             icon: Icon(Icons.refresh, color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
           ),
         ],
       ),
       body: SafeArea(
-        child: _isLoading
+        child: !isVendorWalletEnabled
+            ? RefreshIndicator(
+                onRefresh: _loadCancellationLedger,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  children: [
+                    VendorCancellationLedgerSection(
+                      entries: _cancellationEntries,
+                      isLoading: _isCancellationLedgerLoading,
+                      errorMessage: _cancellationLedgerError,
+                      onRetry: _loadCancellationLedger,
+                    ),
+                  ],
+                ),
+              )
+            : _isLoading
             ? const Center(child: CircularProgressIndicator())
             : _errorMessage != null
                 ? Center(
@@ -794,6 +858,13 @@ class _UserPaymentsScreenState extends State<UserPaymentsScreen> {
                                 );
                               },
                             ),
+                          const SizedBox(height: AppSpacing.xl),
+                          VendorCancellationLedgerSection(
+                            entries: _cancellationEntries,
+                            isLoading: _isCancellationLedgerLoading,
+                            errorMessage: _cancellationLedgerError,
+                            onRetry: _loadCancellationLedger,
+                          ),
                         ],
                       ),
                     ),

@@ -166,6 +166,7 @@ export class RequirementQueryDto {
 export class RequirementDetailResponseDto extends RequirementResponseDto {
   remainingQuantity!: number;
   offersCount!: number;
+  dispatchAttempt?: number;
   offers?: Array<{
     id: string;
     requirementId: string;
@@ -181,6 +182,8 @@ export class RequirementDetailResponseDto extends RequirementResponseDto {
     offeredRate?: number;
     /** Dispatch wave this offer belonged to (1-based). */
     waveNumber?: number;
+    /** Manual dispatch retry number this offer belonged to (1-based). */
+    attemptNumber?: number;
     status: string;
     createdAt: string;
     expiresAt: string;
@@ -190,8 +193,9 @@ export class RequirementDetailResponseDto extends RequirementResponseDto {
   searchEndedAt?: string | null;
   searchDurationMinutes?: number;
   driversApproachedCount?: number;
-  /** Per-wave dispatch audit log (radius, candidates, offers sent, outcome). */
+  /** Per-attempt wave dispatch audit log (radius, candidates, offers sent, outcome). */
   waveLogs?: Array<{
+    attemptNumber: number;
     waveNumber: number;
     radiusKm: number;
     candidatesFound: number;
