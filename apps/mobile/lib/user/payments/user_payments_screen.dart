@@ -680,8 +680,11 @@ class _UserPaymentsScreenState extends State<UserPaymentsScreen> {
                                 final status = (item['status'] as String? ?? 'COMPLETED').toUpperCase();
                                 final desc = item['description'] as String? ?? 'Wallet transaction';
                                 final refType = item['referenceType'] as String? ?? '';
-                                final isCancelled = status == 'CANCELLED' || refType.contains('CANCEL') || desc.toLowerCase().contains('cancel');
-                                final isFailed = status == 'FAILED' || refType.contains('FAIL') || desc.toLowerCase().contains('fail');
+                                // Only wallet top-up lifecycle entries can be CANCELLED/FAILED;
+                                // trip cancellation charges/refunds are completed movements.
+                                final isTopUp = refType.startsWith('WALLET_TOPUP');
+                                final isCancelled = isTopUp && (status == 'CANCELLED' || refType.contains('CANCEL') || desc.toLowerCase().contains('cancel'));
+                                final isFailed = isTopUp && (status == 'FAILED' || refType.contains('FAIL') || desc.toLowerCase().contains('fail'));
                                 final isCredit = type == 'CREDIT' && !isCancelled && !isFailed;
                                 final amount = (item['amount'] as num?)?.toDouble() ?? 0.0;
                                 final dateStr = item['createdAt'] as String? ?? '';

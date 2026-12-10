@@ -87,6 +87,8 @@ export class FleetEarningsResponseDto {
   activeDrivers?: number;
   averageEarningPerTrip?: number;
   shortfallCompensationTotal?: number;
+  /** Total cancellation-charge compensation credited to this fleet's drivers (fleet-visible only). */
+  totalCancellationEarnings?: number;
   bankAccount?: FleetBankAccountDto;
   sourceBreakdown?: {
     onDemand: number;
@@ -111,6 +113,8 @@ export class FleetEarningsResponseDto {
     lastTripAt?: string;
     onDemandEarnings?: number;
     corporateEtsEarnings?: number;
+    /** Driver's share of cancellation charges earned on this fleet's trips. */
+    cancellationEarnings?: number;
   }>;
   recentTrips?: Array<{
     tripId: string;

@@ -5,11 +5,11 @@ import {
   Patch,
   Delete,
   Body,
-  ForbiddenException,
   Param,
   ParseUUIDPipe,
   Query,
   Headers,
+  Req,
   Sse,
   UseGuards,
 } from "@nestjs/common";
@@ -28,6 +28,7 @@ import {
   NotificationInteractionDto,
 } from "@adhocx/contracts";
 import { NotificationsService, RealtimeEvent } from "./notifications.service";
+import { SseChannelGuard } from "./sse-channel.guard";
 
 @ApiTags("Realtime & Notifications")
 @Controller("notifications")
@@ -38,7 +39,7 @@ export class NotificationsController {
 
   @Sse("events")
   @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, SseChannelGuard)
   @ApiOperation({
     summary:
       "Subscribe to real-time events stream via Server-Sent Events (SSE)",
@@ -46,32 +47,12 @@ export class NotificationsController {
   streamEvents(
     @CurrentUser() user: AuthUserDto,
     @Query("channel") channel?: string,
+    @Req() request?: { sseChannel?: string },
   ): Observable<{ data: RealtimeEvent }> {
-    const targetChannel = channel || `user:${user.id}`;
-    if (targetChannel.startsWith("corporate:")) {
-      const tenantBoundUser = user as AuthUserDto & {
-        corporateTenantId?: string;
-      };
-      const ownTenantChannel = tenantBoundUser.corporateTenantId
-        ? `corporate:${tenantBoundUser.corporateTenantId}`
-        : null;
-      const canReadAnyTenant =
-        user.role === UserRole.ADMIN || user.role === UserRole.OPS;
-      const canReadOwnTenant =
-        user.role === UserRole.CORPORATE_ADMIN ||
-        user.role === UserRole.CORPORATE_MANAGER;
-      if (
-        !canReadAnyTenant &&
-        (!canReadOwnTenant ||
-          !ownTenantChannel ||
-          (targetChannel !== ownTenantChannel &&
-            !targetChannel.startsWith(`${ownTenantChannel}:`)))
-      ) {
-        throw new ForbiddenException(
-          "You cannot subscribe to this corporate event channel.",
-        );
-      }
-    }
+    // SseChannelGuard has already authorized the requested channel against
+    // the caller's identity; fall back to the personal user channel.
+    const targetChannel =
+      request?.sseChannel ?? channel ?? `user:${user.id}`;
     return this.notificationsService.getEventStream(targetChannel);
   }
 

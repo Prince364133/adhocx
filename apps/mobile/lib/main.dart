@@ -22,6 +22,8 @@ import './presentation/language_selection_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import './services/edge_case_manager.dart';
+import './services/connectivity_service.dart';
+import './presentation/edge_cases/network_offline_widget.dart';
 import './services/local_notification_service.dart';
 import './services/fcm_service.dart';
 import './core/networking/api_client.dart';
@@ -153,6 +155,15 @@ void main() async {
     AppLogger.debug('Permission initialization skipped: $e', tag: 'MAIN');
   }
 
+  // Initialize live connectivity monitoring and mirror it into EdgeCaseManager
+  // so every offline-aware widget (banners, screens, root gate) reacts instantly.
+  try {
+    ConnectivityService.instance.addListener(_syncNetworkOnlineState);
+    _syncNetworkOnlineState();
+  } catch (e) {
+    AppLogger.debug('Connectivity service init skipped: $e', tag: 'MAIN');
+  }
+
   // Initialize FCM Push Notifications and sync device token with backend
   try {
     final token = await ApiClient.instance.getToken();
@@ -203,6 +214,12 @@ void main() async {
   );
 }
 
+void _syncNetworkOnlineState() {
+  EdgeCaseManager.instance.setNetworkOnline(
+    ConnectivityService.instance.isOnline,
+  );
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -239,7 +256,21 @@ class MyApp extends StatelessWidget {
               data: mediaQuery.copyWith(textScaler: safeScaler),
               child: DefaultTextStyle.merge(
                 overflow: TextOverflow.ellipsis,
-                child: child ?? const SizedBox.shrink(),
+                child: ListenableBuilder(
+                  listenable: EdgeCaseManager.instance,
+                  builder: (context, _) {
+                    final online = EdgeCaseManager.instance.isNetworkOnline;
+                    return Stack(
+                      children: [
+                        child ?? const SizedBox.shrink(),
+                        if (!online)
+                          const Positioned.fill(
+                            child: NetworkOfflineWidget(isBannerOnly: false),
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
             );
           },

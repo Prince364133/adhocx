@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -131,11 +132,19 @@ class FcmService {
           final isUrgentOffer = LocalNotificationService.isUrgentOfferNotification(type, message.data);
 
           if (isUrgentOffer) {
-            DispatchSoundPlayer.playIncomingOfferAlert();
-            LocalNotificationService.instance.showIncomingRideNotification(
-              title: title,
-              body: body,
-              payload: jsonEncode(message.data),
+            // Foreground urgent offer: route through the dispatch overlay
+            // service so the driver gets the ringing alert AND the offer UI
+            // instantly (full offer page in-app, floating sheet + heads-up
+            // notification when backgrounded). FCM+SSE duplicates for the
+            // same offerId are deduplicated inside the service.
+            final offerPayload = <String, dynamic>{
+              'type': 'TRIP_OFFER',
+              ...message.data,
+            };
+            offerPayload['id'] ??= offerPayload['offerId'];
+            offerPayload['offerId'] ??= offerPayload['id'];
+            unawaited(
+              GlobalDispatchOverlayService.instance.showIncomingOffer(offerPayload),
             );
             return;
           }

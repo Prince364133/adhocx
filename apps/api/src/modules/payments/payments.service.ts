@@ -328,7 +328,14 @@ export class PaymentsService {
 
     let totalSpent = 0;
     for (const e of entries) {
-      if (e.entryType === 'DEBIT' && e.referenceType !== 'WALLET_TOPUP_CANCELLED' && e.referenceType !== 'WALLET_TOPUP_FAILED') {
+      // TRIP_CANCELLATION_FINE is an informational debit: the spend was already counted
+      // in the original booking debit, so it must not be double-counted here.
+      if (
+        e.entryType === 'DEBIT' &&
+        e.referenceType !== 'WALLET_TOPUP_CANCELLED' &&
+        e.referenceType !== 'WALLET_TOPUP_FAILED' &&
+        e.referenceType !== 'TRIP_CANCELLATION_FINE'
+      ) {
         totalSpent += Number(e.amount);
       }
     }
@@ -764,10 +771,13 @@ export class PaymentsService {
         cleanDesc = cleanDesc.replace(/Wallet top-up/i, 'Wallet Top-up');
       }
 
+      // Only wallet top-up lifecycle entries can be CANCELLED/FAILED; trip cancellation
+      // charges and refunds are completed ledger movements, not failed/cancelled payments.
+      const isTopUpEntry = typeof e.referenceType === 'string' && e.referenceType.startsWith('WALLET_TOPUP');
       let status = 'COMPLETED';
-      if (e.referenceType === 'WALLET_TOPUP_CANCELLED' || cleanDesc.toLowerCase().includes('cancel')) {
+      if (isTopUpEntry && (e.referenceType === 'WALLET_TOPUP_CANCELLED' || cleanDesc.toLowerCase().includes('cancel'))) {
         status = 'CANCELLED';
-      } else if (e.referenceType === 'WALLET_TOPUP_FAILED' || cleanDesc.toLowerCase().includes('fail')) {
+      } else if (isTopUpEntry && (e.referenceType === 'WALLET_TOPUP_FAILED' || cleanDesc.toLowerCase().includes('fail'))) {
         status = 'FAILED';
       }
 

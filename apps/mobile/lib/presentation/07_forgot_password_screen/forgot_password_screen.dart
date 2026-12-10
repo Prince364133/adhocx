@@ -75,6 +75,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         phone: phoneE164,
         channel: 'SMS',
         isRegister: false,
+        purpose: 'PASSWORD_RESET',
       );
 
       if (mounted) {

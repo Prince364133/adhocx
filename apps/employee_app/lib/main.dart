@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'repositories/http_employee_auth_repository.dart';
 import 'repositories/http_employee_rider_repository.dart';
+import 'services/connectivity_service.dart';
 import 'services/employee_api_client.dart';
 import 'state/employee_auth_provider.dart';
 import 'state/employee_data_provider.dart';
@@ -13,6 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Warm the connectivity singleton so monitoring starts before first frame.
+  ConnectivityService.instance;
 
   final apiClient = EmployeeApiClient();
   final authRepository = HttpEmployeeAuthRepository(client: apiClient);

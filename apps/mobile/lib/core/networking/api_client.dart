@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../services/connectivity_service.dart';
 import '../utils/app_logger.dart';
+import 'socket_exception_stub.dart'
+    if (dart.library.io) 'socket_exception_io.dart';
 
 class ApiException implements Exception {
   final int statusCode;
@@ -248,6 +252,47 @@ class ApiClient {
     }
   }
 
+  /// Wraps transport calls so connectivity state stays live: any HTTP response
+  /// proves reachability; SocketException / ClientException / timeouts trigger
+  /// an immediate offline re-probe.
+  Future<http.Response> _sendTracked(
+    Future<http.Response> Function() send,
+  ) async {
+    try {
+      final res = await send();
+      ConnectivityService.instance.reportHttpResponse();
+      return res;
+    } on SocketException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    } on http.ClientException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    } on TimeoutException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    }
+  }
+
+  Future<http.StreamedResponse> _sendStreamTracked(
+    Future<http.StreamedResponse> Function() send,
+  ) async {
+    try {
+      final res = await send();
+      ConnectivityService.instance.reportHttpResponse();
+      return res;
+    } on SocketException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    } on http.ClientException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    } on TimeoutException {
+      ConnectivityService.instance.reportTransportFailure();
+      rethrow;
+    }
+  }
+
   bool _isNonRefreshableEndpoint(String endpoint) {
     final ep = endpoint.trim().toLowerCase();
     return ep == '/auth/refresh' ||
@@ -291,11 +336,11 @@ class ApiClient {
       final uri = Uri.parse('$baseUrl/auth/refresh');
       final sw = Stopwatch()..start();
       AppLogger.httpReq('POST', uri.toString());
-      final res = await http.post(
+      final res = await _sendTracked(() => http.post(
         uri,
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
         body: jsonEncode({'refreshToken': refresh}),
-      ).timeout(const Duration(seconds: 15));
+      ).timeout(const Duration(seconds: 15)));
       sw.stop();
       AppLogger.httpRes(res.statusCode, 'POST', uri.toString(), sw.elapsed, body: res.body);
 
@@ -411,9 +456,9 @@ class ApiClient {
     final requestGen = _tokenGeneration;
     final sw = Stopwatch()..start();
     AppLogger.httpReq('GET', uri.toString());
-    final response = await http.get(uri, headers: headers).timeout(
+    final response = await _sendTracked(() => http.get(uri, headers: headers).timeout(
       const Duration(seconds: 15),
-    );
+    ));
     sw.stop();
     AppLogger.httpRes(response.statusCode, 'GET', uri.toString(), sw.elapsed, body: response.body);
 
@@ -423,7 +468,7 @@ class ApiClient {
         final retryHeaders = await _getHeaders(endpoint: endpoint);
         final retrySw = Stopwatch()..start();
         AppLogger.httpReq('GET (RETRY)', uri.toString());
-        final retryRes = await http.get(uri, headers: retryHeaders).timeout(const Duration(seconds: 15));
+        final retryRes = await _sendTracked(() => http.get(uri, headers: retryHeaders).timeout(const Duration(seconds: 15)));
         retrySw.stop();
         AppLogger.httpRes(retryRes.statusCode, 'GET (RETRY)', uri.toString(), retrySw.elapsed, body: retryRes.body);
         return _handleResponse(retryRes);
@@ -444,11 +489,11 @@ class ApiClient {
     final sw = Stopwatch()..start();
     AppLogger.httpReq('POST', uri.toString(), body: body);
 
-    final response = await http.post(
+    final response = await _sendTracked(() => http.post(
       uri,
       headers: headers,
       body: body != null ? jsonEncode(body) : null,
-    ).timeout(timeout);
+    ).timeout(timeout));
     sw.stop();
     AppLogger.httpRes(response.statusCode, 'POST', uri.toString(), sw.elapsed, body: response.body);
 
@@ -458,11 +503,11 @@ class ApiClient {
         final retryHeaders = await _getHeaders(endpoint: endpoint);
         final retrySw = Stopwatch()..start();
         AppLogger.httpReq('POST (RETRY)', uri.toString(), body: body);
-        final retryRes = await http.post(
+        final retryRes = await _sendTracked(() => http.post(
           uri,
           headers: retryHeaders,
           body: body != null ? jsonEncode(body) : null,
-        ).timeout(timeout);
+        ).timeout(timeout));
         retrySw.stop();
         AppLogger.httpRes(retryRes.statusCode, 'POST (RETRY)', uri.toString(), retrySw.elapsed, body: retryRes.body);
         final result = _handleResponse(retryRes);
@@ -483,11 +528,11 @@ class ApiClient {
     final sw = Stopwatch()..start();
     AppLogger.httpReq('PATCH', uri.toString(), body: body);
 
-    final response = await http.patch(
+    final response = await _sendTracked(() => http.patch(
       uri,
       headers: headers,
       body: body != null ? jsonEncode(body) : null,
-    ).timeout(const Duration(seconds: 15));
+    ).timeout(const Duration(seconds: 15)));
     sw.stop();
     AppLogger.httpRes(response.statusCode, 'PATCH', uri.toString(), sw.elapsed, body: response.body);
 
@@ -497,11 +542,11 @@ class ApiClient {
         final retryHeaders = await _getHeaders(endpoint: endpoint);
         final retrySw = Stopwatch()..start();
         AppLogger.httpReq('PATCH (RETRY)', uri.toString(), body: body);
-        final retryRes = await http.patch(
+        final retryRes = await _sendTracked(() => http.patch(
           uri,
           headers: retryHeaders,
           body: body != null ? jsonEncode(body) : null,
-        ).timeout(const Duration(seconds: 15));
+        ).timeout(const Duration(seconds: 15)));
         retrySw.stop();
         AppLogger.httpRes(retryRes.statusCode, 'PATCH (RETRY)', uri.toString(), retrySw.elapsed, body: retryRes.body);
         final result = _handleResponse(retryRes);
@@ -522,9 +567,9 @@ class ApiClient {
     final sw = Stopwatch()..start();
     AppLogger.httpReq('DELETE', uri.toString());
 
-    final response = await http.delete(uri, headers: headers).timeout(
+    final response = await _sendTracked(() => http.delete(uri, headers: headers).timeout(
       const Duration(seconds: 15),
-    );
+    ));
     sw.stop();
     AppLogger.httpRes(response.statusCode, 'DELETE', uri.toString(), sw.elapsed, body: response.body);
 
@@ -534,7 +579,7 @@ class ApiClient {
         final retryHeaders = await _getHeaders(endpoint: endpoint);
         final retrySw = Stopwatch()..start();
         AppLogger.httpReq('DELETE (RETRY)', uri.toString());
-        final retryRes = await http.delete(uri, headers: retryHeaders).timeout(const Duration(seconds: 15));
+        final retryRes = await _sendTracked(() => http.delete(uri, headers: retryHeaders).timeout(const Duration(seconds: 15)));
         retrySw.stop();
         AppLogger.httpRes(retryRes.statusCode, 'DELETE (RETRY)', uri.toString(), retrySw.elapsed, body: retryRes.body);
         final result = _handleResponse(retryRes);
@@ -589,7 +634,7 @@ class ApiClient {
 
     final sw = Stopwatch()..start();
     AppLogger.httpReq('MULTIPART POST', uri.toString(), body: {'fileName': fileName, 'fileSize': fileBytes.length, 'fields': fields});
-    final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
+    final streamedResponse = await _sendStreamTracked(() => request.send().timeout(const Duration(seconds: 30)));
     final response = await http.Response.fromStream(streamedResponse);
     sw.stop();
     AppLogger.httpRes(response.statusCode, 'MULTIPART POST', uri.toString(), sw.elapsed, body: response.body);
@@ -613,7 +658,7 @@ class ApiClient {
             contentType: mediaType,
           ),
         );
-        final retryStreamed = await retryRequest.send().timeout(const Duration(seconds: 30));
+        final retryStreamed = await _sendStreamTracked(() => retryRequest.send().timeout(const Duration(seconds: 30)));
         final retryResponse = await http.Response.fromStream(retryStreamed);
         final retryResult = _handleResponse(retryResponse);
         invalidateCache();

@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, NotFoundException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { Subject, Observable, filter, map, interval, merge } from 'rxjs';
@@ -2888,6 +2888,137 @@ export class NotificationsService implements OnModuleInit {
     };
     this.logger.debug(`📡 [SSE EVENT] Channel: ${channel} | Event: ${event}`);
     this.eventBus.next(realtimeEvent);
+  }
+
+  /**
+   * Authorizes an SSE channel subscription against the caller's identity.
+   *
+   * Realtime channels carry sensitive payloads (trip OTPs, dispatch offers,
+   * SOS alerts, chat messages), so a client may only subscribe to channels
+   * that belong to them:
+   *  - `user:<id>`        → only the caller's own user id
+   *  - `driver:<id>`      → only the caller's own Driver profile
+   *  - `vendor:<id>`      → only the caller's own Vendor profile
+   *  - `employee:<id>`    → only the caller's own corporateEmployeeId
+   *  - `corporate:<tid>`  → tenant-bound corporate roles (existing rules)
+   *  - `trip:<id>`        → driver or vendor participant of that trip
+   *  - `route:<id>`       → corporate ops roles only
+   *  - `admin:*`          → ADMIN / OPS only
+   *  - `broadcast:all`    → ADMIN / OPS only (already merged into every stream)
+   * Anything else is rejected.
+   */
+  async authorizeRealtimeChannel(
+    user: {
+      id: string;
+      role?: string;
+      corporateTenantId?: string;
+      corporateEmployeeId?: string;
+      corporateRole?: string;
+    },
+    requestedChannel?: string,
+  ): Promise<string> {
+    const requested = (requestedChannel ?? '').trim();
+    const ownUserChannel = `user:${user.id}`;
+    if (!requested || requested === 'events') {
+      return ownUserChannel;
+    }
+
+    const sep = requested.indexOf(':');
+    const prefix = sep === -1 ? requested : requested.slice(0, sep);
+    const id = sep === -1 ? '' : requested.slice(sep + 1);
+
+    const deny = (): never => {
+      throw new ForbiddenException('You cannot subscribe to this realtime channel.');
+    };
+
+    const isAdminOps = user.role === UserRole.ADMIN || user.role === UserRole.OPS;
+    const isCorporateOps =
+      user.role === UserRole.CORPORATE_ADMIN || user.role === UserRole.CORPORATE_MANAGER;
+
+    switch (prefix) {
+      case 'user':
+        return id === user.id ? requested : deny();
+
+      case 'driver': {
+        const driver = this.db?.driver
+          ? await this.db.driver
+              .findUnique({ where: { userId: user.id }, select: { id: true } })
+              .catch(() => null)
+          : null;
+        return driver && id === driver.id ? requested : deny();
+      }
+
+      case 'vendor': {
+        const vendor = this.db?.vendor
+          ? await this.db.vendor
+              .findUnique({ where: { userId: user.id }, select: { id: true } })
+              .catch(() => null)
+          : null;
+        return vendor && id === vendor.id ? requested : deny();
+      }
+
+      case 'employee':
+        return user.corporateEmployeeId && id === user.corporateEmployeeId
+          ? requested
+          : deny();
+
+      case 'corporate': {
+        const ownTenantChannel = user.corporateTenantId
+          ? `corporate:${user.corporateTenantId}`
+          : null;
+        const canReadAnyTenant = isAdminOps;
+        const canReadOwnTenant = isCorporateOps;
+        if (
+          !canReadAnyTenant &&
+          (!canReadOwnTenant ||
+            !ownTenantChannel ||
+            (requested !== ownTenantChannel &&
+              !requested.startsWith(`${ownTenantChannel}:`)))
+        ) {
+          return deny();
+        }
+        return requested;
+      }
+
+      case 'trip': {
+        if (!this.db?.trip || !id) return deny();
+        const trip = await this.db.trip
+          .findUnique({
+            where: { id },
+            select: {
+              driver: { select: { userId: true } },
+              requirement: {
+                select: {
+                  vendor: { select: { userId: true } },
+                  corporateTenantId: true,
+                },
+              },
+            },
+          })
+          .catch(() => null);
+        if (!trip) return deny();
+        const isDriver = trip.driver?.userId === user.id;
+        const isVendor = trip.requirement?.vendor?.userId === user.id;
+        const isCorporateTenant =
+          Boolean(user.corporateTenantId) &&
+          trip.requirement?.corporateTenantId === user.corporateTenantId &&
+          (isCorporateOps || user.role === UserRole.EMPLOYEE);
+        return isDriver || isVendor || isCorporateTenant ? requested : deny();
+      }
+
+      case 'route':
+        // Corporate route telemetry/SOS channels are ops-facing only.
+        return isAdminOps || isCorporateOps ? requested : deny();
+
+      case 'admin':
+        return isAdminOps ? requested : deny();
+
+      case 'broadcast':
+        return requested === 'broadcast:all' && isAdminOps ? requested : deny();
+
+      default:
+        return deny();
+  }
   }
 
   /**

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { PickupRadiusConfig } from '../dispatch/pickup-radius';
+import { DispatchConfig } from '../dispatch/dispatch.config';
 import { RedisService } from '../../redis/redis.service';
 import {
   DriverProfileDto,
@@ -1135,7 +1136,13 @@ export class DriversService {
       }
     }
 
-    const fleetCodeInput = dto.fleetCode?.trim() || existingKyc.draftFleetCode?.trim();
+    // An explicitly submitted empty fleetCode means the user cleared the
+    // field — do NOT fall back to the stored draft in that case, otherwise a
+    // once-entered fleet code can never be removed and keeps auto-applying.
+    const fleetCodeInput =
+      dto.fleetCode === undefined
+        ? existingKyc.draftFleetCode?.trim()
+        : dto.fleetCode.trim();
     const resolvedFleet = fleetCodeInput
       ? await this.resolveValidFleetByCode(fleetCodeInput)
       : null;
@@ -1152,6 +1159,9 @@ export class DriversService {
       }
       const updatedKyc = {
         ...existingKyc,
+        ...(dto.fleetCode !== undefined && !fleetCodeInput
+          ? { draftFleetCode: undefined, draftFleetName: undefined }
+          : {}),
         ...(profilePhotoUrl ? { profilePhotoUrl } : {}),
         ...(rcFrontUrl ? { rcFrontUrl } : {}),
         ...(rcBackUrl ? { rcBackUrl } : {}),
@@ -1551,6 +1561,19 @@ export class DriversService {
           take: 20,
           orderBy: { createdAt: 'desc' },
         },
+        offers: {
+          take: 20,
+          orderBy: { respondedAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            distanceKm: true,
+            seenAt: true,
+            countsForAr: true,
+            respondedAt: true,
+            createdAt: true,
+          },
+        },
       },
     });
 
@@ -1567,7 +1590,7 @@ export class DriversService {
           averageRating: 5.0,
           totalTrips: 0,
         },
-        include: { user: true, trips: true, reviewsReceived: true },
+        include: { user: true, trips: true, reviewsReceived: true, offers: true },
       });
     }
 
@@ -1579,9 +1602,12 @@ export class DriversService {
     // Enforce rookie shield floor of 85.0
     const currentScore = isRookie ? Math.max(85.0, Math.min(100.0, rawScore)) : Math.min(100.0, Math.max(0.0, rawScore));
 
-    // Real trip counts from loaded relation or model counters
+    // Real trip counts from loaded relation or model counters.
+    // Only DRIVER-initiated cancellations count against the driver; vendor/admin
+    // cancellations are neutral (the driver showed up and shares no fault).
     const completedTrips = driver.trips?.filter((t) => t.status === 'COMPLETED').length ?? 0;
-    const cancelledTrips = driver.trips?.filter((t) => t.status === 'CANCELLED').length ?? 0;
+    const cancelledTrips =
+      driver.trips?.filter((t) => t.status === 'CANCELLED' && t.cancelledByRole === 'DRIVER').length ?? 0;
     const effectiveCompletedTrips = Math.max(totalTrips, completedTrips);
     const totalRecordedTrips = effectiveCompletedTrips + cancelledTrips;
 
@@ -1727,43 +1753,64 @@ export class DriversService {
 
     const scoreHistory: TrustScoreHistoryItemDto[] = [];
 
-    // 1. Live passenger reviews
+    // Reviews affect the Customer Rating pillar, not trustScore points — show them as INFO.
     if (driver.reviewsReceived && driver.reviewsReceived.length > 0) {
       for (const review of driver.reviewsReceived) {
         const rating = review.rating;
         const feedbackSnippet = review.feedback ? ` ("${review.feedback.slice(0, 35).trim()}")` : '';
-        if (rating === 5) {
+        scoreHistory.push({
+          id: `rev_${review.id}`,
+          delta: 'Rating',
+          type: 'INFO',
+          title: `${rating}-Star Passenger Feedback${feedbackSnippet}`,
+          date: review.createdAt.toISOString(),
+          tripId: review.tripId,
+        });
+      }
+    }
+
+    // Dispatch offer outcomes — the only offer-level trustScore movements
+    // (+acceptReward on accept, -declinePenalty on counted nearby skips).
+    const nearbyKm = DispatchConfig.nearbyKm;
+    const acceptReward = DispatchConfig.acceptReward;
+    const declinePenalty = DispatchConfig.declinePenalty;
+    if (driver.offers && driver.offers.length > 0) {
+      for (const offer of driver.offers as any[]) {
+        const status = String(offer.status ?? '').toUpperCase();
+        const isNearby = offer.distanceKm != null && Number(offer.distanceKm) <= nearbyKm;
+        const date = (offer.respondedAt || offer.createdAt)?.toISOString?.() ?? new Date().toISOString();
+        if (status === 'ACCEPTED') {
           scoreHistory.push({
-            id: `rev_${review.id}`,
-            delta: '+2.0 pts',
+            id: `offer_${offer.id}`,
+            delta: `+${acceptReward} pts`,
             type: 'BONUS',
-            title: `5-Star Passenger Feedback${feedbackSnippet}`,
-            date: review.createdAt.toISOString(),
-            tripId: review.tripId,
+            title: 'Dispatch Offer Accepted',
+            date,
           });
-        } else if (rating === 4) {
+        } else if (status === 'DECLINED') {
+          const penalized = offer.countsForAr === true && isNearby;
           scoreHistory.push({
-            id: `rev_${review.id}`,
-            delta: '+1.0 pts',
-            type: 'BONUS',
-            title: `4-Star Passenger Feedback${feedbackSnippet}`,
-            date: review.createdAt.toISOString(),
-            tripId: review.tripId,
+            id: `offer_${offer.id}`,
+            delta: penalized ? `-${declinePenalty} pts` : 'No change',
+            type: penalized ? 'PENALTY' : 'INFO',
+            title: penalized ? 'Nearby Dispatch Offer Declined' : 'Dispatch Offer Declined',
+            date,
           });
-        } else if (rating <= 2) {
+        } else if (status === 'EXPIRED') {
+          const penalized = offer.countsForAr === true && offer.seenAt != null && isNearby;
           scoreHistory.push({
-            id: `rev_${review.id}`,
-            delta: '-2.0 pts',
-            type: 'PENALTY',
-            title: `Low Passenger Rating (${rating} Stars)${feedbackSnippet}`,
-            date: review.createdAt.toISOString(),
-            tripId: review.tripId,
+            id: `offer_${offer.id}`,
+            delta: penalized ? `-${declinePenalty} pts` : 'No change',
+            type: penalized ? 'PENALTY' : 'INFO',
+            title: penalized ? 'Nearby Dispatch Offer Expired (Unanswered)' : 'Dispatch Offer Expired',
+            date,
           });
         }
       }
     }
 
-    // 2. Real driver trips
+    // Real driver trips — only driver-initiated cancellations deduct points (-5.0);
+    // vendor/admin cancellations are neutral and shown as INFO.
     if (driver.trips && driver.trips.length > 0) {
       for (const trip of driver.trips) {
         if (trip.status === 'COMPLETED') {
@@ -1778,11 +1825,14 @@ export class DriversService {
             tripId: trip.id,
           });
         } else if (trip.status === 'CANCELLED') {
+          const cancelledByDriver = trip.cancelledByRole === 'DRIVER';
           scoreHistory.push({
             id: `trip_${trip.id}`,
-            delta: '-3.0 pts',
-            type: 'PENALTY',
-            title: 'Trip Cancelled',
+            delta: cancelledByDriver ? '-5.0 pts' : 'No change',
+            type: cancelledByDriver ? 'PENALTY' : 'INFO',
+            title: cancelledByDriver
+              ? 'Trip Cancelled by Driver'
+              : `Trip Cancelled by ${(trip.cancelledByRole || 'counterparty').toString()} (no trust impact)`,
             date: (trip.cancelledAt || trip.updatedAt || trip.createdAt).toISOString(),
             tripId: trip.id,
           });
@@ -1790,22 +1840,22 @@ export class DriversService {
       }
     }
 
-    // 3. Cooldown penalty if recorded
+    // Cooldown restricts dispatch eligibility; it does not move trustScore points.
     if (driver.lastCooldownAt) {
       scoreHistory.push({
         id: `cd_${driver.id}_${driver.lastCooldownAt.getTime()}`,
-        delta: `-${driver.cooldownLevel >= 2 ? '5.0' : '3.0'} pts`,
-        type: 'PENALTY',
+        delta: 'Cooldown',
+        type: 'INFO',
         title: `Dispatch Cooldown (Level ${driver.cooldownLevel + 1}) - Consecutive Skips`,
         date: driver.lastCooldownAt.toISOString(),
       });
     }
 
-    // 4. Genuine Milestones
+    // Milestones are recognition badges — they do not add trustScore points.
     if (totalTrips >= 50) {
       scoreHistory.push({
         id: `ms_${driver.id}_50`,
-        delta: '+5.0 pts',
+        delta: 'Milestone',
         type: 'MILESTONE',
         title: '50-Trip Consistency Milestone',
         date: (driver.trips?.[0]?.completedAt || driver.updatedAt || driver.createdAt).toISOString(),
@@ -1813,7 +1863,7 @@ export class DriversService {
     } else if (totalTrips >= 10) {
       scoreHistory.push({
         id: `ms_${driver.id}_10`,
-        delta: '+5.0 pts',
+        delta: 'Milestone',
         type: 'MILESTONE',
         title: '10-Trip Completion Milestone',
         date: (driver.trips?.[0]?.completedAt || driver.updatedAt || driver.createdAt).toISOString(),
@@ -1841,9 +1891,9 @@ export class DriversService {
         improvementTips.push('Avoid cancelling accepted trips to maintain a 30/30 Trip Completion score.');
       }
       if (totalRecordedTrips < 10) {
-        improvementTips.push(`Complete ${10 - totalRecordedTrips} more rides to unlock the 10-Ride Completion Milestone (+5.0 pts).`);
+        improvementTips.push(`Complete ${10 - totalRecordedTrips} more rides to unlock the 10-Ride Completion Milestone.`);
       } else if (totalRecordedTrips < 50) {
-        improvementTips.push(`Complete ${50 - totalRecordedTrips} more rides to unlock the 50-Ride Consistency Milestone (+5.0 pts).`);
+        improvementTips.push(`Complete ${50 - totalRecordedTrips} more rides to unlock the 50-Ride Consistency Milestone.`);
       } else {
         improvementTips.push('Maintain your consistent performance to keep Wave 1 priority dispatch status.');
       }

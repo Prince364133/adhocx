@@ -68,12 +68,10 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
 
     try {
       final authService = context.read<AuthService>();
-      await authService.verifyOtp(
+      await authService.verifyPasswordResetOtp(
         phone: widget.phone,
         email: widget.email,
         otp: _otp,
-        role: 'DRIVER',
-        isRegister: false,
       );
 
       if (mounted) {

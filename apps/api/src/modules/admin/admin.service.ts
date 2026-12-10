@@ -3924,6 +3924,113 @@ export class AdminService {
   }
 
   /**
+   * Cancellation charge analytics: per-trip breakdown of what was charged to the vendor,
+   * the driver/fleet share, refunds, and the AdhocX platform profit.
+   */
+  async getCancellationCharges(range = '30D', customStart?: string, customEnd?: string) {
+    const now = new Date();
+    let startDate: Date;
+    let endDate = now;
+
+    if (range === '7D') {
+      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (range === 'THIS_MONTH') {
+      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    } else if (range === 'LAST_MONTH') {
+      startDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      endDate = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+    } else if (range === '90D') {
+      startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+    } else if (range === '1Y') {
+      startDate = new Date(now.getFullYear(), 0, 1);
+    } else if (range === 'CUSTOM' && customStart) {
+      startDate = new Date(customStart);
+      if (customEnd) endDate = new Date(customEnd);
+    } else {
+      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    }
+
+    const events = await this.db.tripEvent.findMany({
+      where: {
+        eventType: 'TRIP_CANCELLED',
+        createdAt: { gte: startDate, lte: endDate },
+      },
+      include: {
+        trip: {
+          include: {
+            requirement: { include: { vendor: { include: { user: true } } } },
+            driver: { include: { user: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+
+    const trips = events.map((e: any) => {
+      const meta = (e.metadata ?? {}) as Record<string, any>;
+      const fine = Number(meta.fineAmountInr ?? e.trip?.cancellationFineAmount ?? 0) || 0;
+      const refund = Number(meta.refundAmountInr ?? e.trip?.cancellationRefundAmount ?? 0) || 0;
+      const driverShare = Number(meta.driverShareInr ?? meta.driverCompensationInr ?? 0) || 0;
+      const platformShare = Number(meta.platformShareInr ?? Math.max(0, fine - driverShare)) || 0;
+      const vendorCharge = Number(meta.vendorChargeInr ?? fine + refund) || 0;
+      return {
+        tripId: e.tripId,
+        cancelledAt: e.createdAt.toISOString(),
+        cancelledByRole: meta.cancelledByRole ?? e.trip?.cancelledByRole ?? null,
+        cancellationReason: e.trip?.cancellationReason ?? meta.reason ?? null,
+        vendorId: e.trip?.vendorId ?? e.trip?.requirement?.vendorId ?? null,
+        vendorName:
+          e.trip?.requirement?.vendor?.organizationName ??
+          e.trip?.requirement?.vendor?.fullName ??
+          e.trip?.requirement?.vendor?.user?.fullName ??
+          null,
+        driverId: e.trip?.driverId ?? null,
+        driverName: e.trip?.driver?.fullName ?? e.trip?.driver?.user?.fullName ?? null,
+        driverFleetId: e.trip?.driver?.fleetId ?? null,
+        vendorChargeInr: vendorCharge,
+        fineInr: fine,
+        refundInr: refund,
+        driverShareInr: driverShare,
+        platformShareInr: platformShare,
+      };
+    });
+
+    const totals = trips.reduce(
+      (acc, t) => {
+        acc.totalCancellations += 1;
+        acc.totalChargedToVendors += t.vendorChargeInr;
+        acc.totalRefundedToVendors += t.refundInr;
+        acc.totalCancellationFees += t.fineInr;
+        acc.totalDriverShare += t.driverShareInr;
+        acc.totalPlatformProfit += t.platformShareInr;
+        return acc;
+      },
+      {
+        totalCancellations: 0,
+        totalChargedToVendors: 0,
+        totalRefundedToVendors: 0,
+        totalCancellationFees: 0,
+        totalDriverShare: 0,
+        totalPlatformProfit: 0,
+      },
+    );
+
+    const round2 = (n: number) => Number(n.toFixed(2));
+    for (const k of Object.keys(totals) as Array<keyof typeof totals>) {
+      totals[k] = round2(totals[k]);
+    }
+
+    return {
+      range,
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+      totals,
+      trips,
+    };
+  }
+
+  /**
    * Get production-ready business analytics and trends data for selected date filter.
    */
   async getAnalyticsTrends(range = '30D', customStart?: string, customEnd?: string) {

@@ -17,6 +17,7 @@ import { LocationsService } from '../locations/locations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { isFleetDriverRecord } from '../../common/utils/fleet-isolation.util';
+import { sanitizeStopAddress } from '../../common/utils/address.util';
 import { RedisService } from '../../redis/redis.service';
 import { GoogleMapsService } from '../locations/google-maps.service';
 import { DispatchSchedulerService } from './dispatch-scheduler.service';
@@ -155,8 +156,8 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       const alertPayload = {
         requirementId: requirement.id,
         vehicleType: requirement.vehicleType,
-        pickupAddress: requirement.pickupAddress,
-        dropAddress: requirement.dropAddress,
+        pickupAddress: sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location'),
+        dropAddress: sanitizeStopAddress(requirement.dropAddress, 'Drop Location'),
         reportingTime: requirement.reportingTime.toISOString(),
         secondsRemaining: 30,
         message: 'Hey, we are initiating your ride dispatch and finding drivers in 30 seconds.',
@@ -792,17 +793,17 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
                 offeredEarnings: `₹${driverOfferedRate.toFixed(2)} Net Guaranteed`,
               }),
           h3PickupCell,
-          pickupAddress: requirement.pickupAddress,
-          dropAddress: requirement.dropAddress,
+          pickupAddress: sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location'),
+          dropAddress: sanitizeStopAddress(requirement.dropAddress, 'Drop Location'),
           pickupLocation: {
             latitude: pickupLat,
             longitude: pickupLng,
-            address: requirement.pickupAddress,
+            address: sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location'),
           },
           dropLocation: {
             latitude: dropLat,
             longitude: dropLng,
-            address: requirement.dropAddress,
+            address: sanitizeStopAddress(requirement.dropAddress, 'Drop Location'),
           },
           pickupLat,
           pickupLng,
@@ -826,8 +827,8 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         await this.notifications.sendPushToUser(targetUserId, {
           title: '🚖 New Trip Offer Available!',
           body: isFleetCandidate
-            ? `New fleet dispatch for ${requirement.vehicleType} pickup at ${requirement.pickupAddress} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`
-            : `Guaranteed net payout of ₹${driverOfferedRate.toFixed(2)} for ${requirement.vehicleType} pickup at ${requirement.pickupAddress} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`,
+            ? `New fleet dispatch for ${requirement.vehicleType} pickup at ${sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location')} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`
+            : `Guaranteed net payout of ₹${driverOfferedRate.toFixed(2)} for ${requirement.vehicleType} pickup at ${sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location')} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`,
           type: NotificationType.TRIP_OFFER,
           data: {
             offerId: offer.id,
@@ -836,8 +837,8 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
             vehicleType: String(requirement.vehicleType),
             ...(isFleetCandidate ? {} : { rate: String(driverOfferedRate) }),
             h3Cell: h3PickupCell,
-            pickupAddress: requirement.pickupAddress,
-            dropAddress: requirement.dropAddress,
+            pickupAddress: sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location'),
+            dropAddress: sanitizeStopAddress(requirement.dropAddress, 'Drop Location'),
             distanceKm: String(tripRoute.distanceKm),
             tripDistanceKm: String(tripRoute.distanceKm),
             tripEtaMinutes: String(tripRoute.durationMinutes),

@@ -40,7 +40,7 @@ class LocalNotificationService {
     }
 
     try {
-      const androidSettings = AndroidInitializationSettings('adhocx_notification_mark');
+      const androidSettings = AndroidInitializationSettings('ic_stat_adhocx');
       const darwinSettings = DarwinInitializationSettings(
         requestAlertPermission: true,
         requestBadgePermission: true,
@@ -221,8 +221,8 @@ class LocalNotificationService {
         _operationalChannelId,
         _operationalChannelName,
         channelDescription: _operationalChannelDesc,
-        icon: 'adhocx_notification_mark',
-        largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        icon: 'ic_stat_adhocx',
+        largeIcon: DrawableResourceAndroidBitmap('notification_icon'),
         color: Color(0xFF5728B2),
         importance: Importance.high,
         priority: Priority.high,
@@ -274,8 +274,8 @@ class LocalNotificationService {
         _urgentDispatchChannelId,
         _urgentDispatchChannelName,
         channelDescription: _urgentDispatchChannelDesc,
-        icon: 'adhocx_notification_mark',
-        largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        icon: 'ic_stat_adhocx',
+        largeIcon: const DrawableResourceAndroidBitmap('notification_icon'),
         color: const Color(0xFF5728B2),
         importance: Importance.max,
         priority: Priority.high,
@@ -332,8 +332,8 @@ class LocalNotificationService {
         _updatesChannelId,
         _updatesChannelName,
         channelDescription: _updatesChannelDesc,
-        icon: 'adhocx_notification_mark',
-        largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        icon: 'ic_stat_adhocx',
+        largeIcon: DrawableResourceAndroidBitmap('notification_icon'),
         color: Color(0xFF5728B2),
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,

@@ -483,6 +483,7 @@ class AuthService {
     bool isRegister = false,
     String? fullName,
     String? companyName,
+    String? purpose,
   }) async {
     final response = await _api.post(
       '/auth/otp/request',
@@ -494,6 +495,7 @@ class AuthService {
         'isRegister': isRegister,
         if (fullName != null) 'fullName': fullName,
         if (companyName != null) 'companyName': companyName,
+        if (purpose != null && purpose.isNotEmpty) 'purpose': purpose,
       },
     );
     return response is Map ? response : {'message': 'OTP sent successfully'};
@@ -508,6 +510,7 @@ class AuthService {
     bool isRegister = false,
     String? fullName,
     String? referralCode,
+    String? purpose,
   }) async {
     dynamic response;
     try {
@@ -521,6 +524,7 @@ class AuthService {
           'isRegister': isRegister,
           if (fullName != null) 'fullName': fullName,
           if (referralCode != null && referralCode.trim().isNotEmpty) 'referralCode': referralCode.trim(),
+          if (purpose != null && purpose.isNotEmpty) 'purpose': purpose,
         },
       );
     } catch (e) {
@@ -536,6 +540,7 @@ class AuthService {
             if (role != null && role.isNotEmpty) 'role': role,
             'isRegister': isRegister,
             if (fullName != null) 'fullName': fullName,
+            if (purpose != null && purpose.isNotEmpty) 'purpose': purpose,
           },
         );
       } else {
@@ -698,6 +703,28 @@ class AuthService {
       await _persistCurrentUser(_currentUser!.copyWith(hasPassword: true));
     }
     return response;
+  }
+
+  /// Verify a password-recovery OTP (`purpose: PASSWORD_RESET`).
+  ///
+  /// The backend binds the code to the recovery flow and returns a
+  /// recovery-only result — no session tokens are issued, so nothing is
+  /// persisted here. On success the caller proceeds to reset the password.
+  Future<void> verifyPasswordResetOtp({
+    String? phone,
+    String? email,
+    required String otp,
+  }) async {
+    await _api.post(
+      '/auth/otp/verify',
+      body: {
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (email != null && email.isNotEmpty) 'email': email,
+        'otp': otp,
+        'isRegister': false,
+        'purpose': 'PASSWORD_RESET',
+      },
+    );
   }
 
   /// Reset Password with Verified OTP

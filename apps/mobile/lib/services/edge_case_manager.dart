@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'connectivity_service.dart';
 import 'permission_service.dart';
 
 /// Centralized Manager controlling and simulating system edge cases:
@@ -15,11 +16,13 @@ class EdgeCaseManager extends ChangeNotifier {
   bool _isNetworkOnline = true;
   bool _isSessionValid = true;
   bool _showLocationDisclosureModal = false;
+  bool _isCheckingNetwork = false;
 
   bool get isLocationPermissionGranted => _isLocationPermissionGranted;
   bool get isLocationAvailable => _isLocationAvailable;
   bool get isNetworkOnline => _isNetworkOnline;
   bool get isSessionValid => _isSessionValid;
+  bool get isCheckingNetwork => _isCheckingNetwork;
   bool get shouldShowLocationDisclosureModal => !_isLocationPermissionGranted && _showLocationDisclosureModal;
 
   /// Initialize with real device permission states.
@@ -90,9 +93,27 @@ class EdgeCaseManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  void retryNetworkConnection() {
-    _isNetworkOnline = true;
+  /// Authoritative network state setter driven by [ConnectivityService].
+  /// UI should never toggle this directly except in debug/simulation tools.
+  void setNetworkOnline(bool online) {
+    if (_isNetworkOnline == online) return;
+    _isNetworkOnline = online;
     notifyListeners();
+  }
+
+  /// Live-probing retry used by the offline screen. Runs a fresh interface +
+  /// reachability check and only clears the offline state when the probe
+  /// actually succeeds.
+  Future<void> retryNetworkConnection() async {
+    if (_isCheckingNetwork) return;
+    _isCheckingNetwork = true;
+    notifyListeners();
+    try {
+      await ConnectivityService.instance.recheckNow();
+    } finally {
+      _isCheckingNetwork = false;
+      notifyListeners();
+    }
   }
 }
 

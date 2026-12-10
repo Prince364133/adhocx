@@ -83,11 +83,11 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
     super.initState();
     _calculateInitialExpiry();
     _resolveRoadDistanceAndEta();
+    // NOTE: the dispatch alert chime/vibration is owned solely by
+    // GlobalDispatchOverlayService.showIncomingOffer — do not replay it here
+    // or the alert would start twice for the same offer.
     if (_secondsRemaining > 0) {
       _startCountdown();
-      if (!widget.overlayPresentation) {
-        DispatchSoundPlayer.playIncomingOfferAlert();
-      }
     } else if (widget.overlayPresentation) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onOverlayExpired?.call();

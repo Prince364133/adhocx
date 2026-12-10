@@ -476,6 +476,16 @@ export default function FleetEarningsPage() {
               {shortfalls.length} recorded claim(s)
             </div>
           </div>
+
+          <div className="fleet-card-tight">
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>Cancellation Earnings</div>
+            <div style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: '0.25rem', color: 'var(--color-success)' }}>
+              {formatINR(earnings?.totalCancellationEarnings ?? 0)}
+            </div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+              Driver share of vendor cancellation charges
+            </div>
+          </div>
         </section>
       )}
 
@@ -693,6 +703,7 @@ export default function FleetEarningsPage() {
                       <th>Vehicle</th>
                       <th>Completed</th>
                       <th>Cancelled</th>
+                      <th>Cancel. Charges</th>
                       <th>Gross Fare</th>
                       <th>Avg / Trip</th>
                       <th style={{ textAlign: 'right' }}>Net Earnings</th>
@@ -713,6 +724,9 @@ export default function FleetEarningsPage() {
                         </td>
                         <td>{d.trips}</td>
                         <td style={{ color: 'var(--text-muted)' }}>{d.cancelledTrips ?? 0}</td>
+                        <td style={{ color: 'var(--color-success)', fontWeight: 600 }}>
+                          {formatINR(d.cancellationEarnings ?? 0)}
+                        </td>
                         <td>{formatINR(d.grossFare ?? d.earnings)}</td>
                         <td style={{ color: 'var(--text-secondary)' }}>{formatINR(d.avgPerTrip ?? 0)}</td>
                         <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatINR(d.earnings)}</td>

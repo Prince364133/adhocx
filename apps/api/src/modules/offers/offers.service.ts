@@ -24,6 +24,7 @@ import { DispatchService } from '../dispatch/dispatch.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { isFleetDriverRecord, redactPricingFieldsForFleetDriver } from '../../common/utils/fleet-isolation.util';
+import { sanitizeStopAddress } from '../../common/utils/address.util';
 import { DriverBehaviorService } from '../dispatch/driver-behavior.service';
 import { GoogleMapsService } from '../locations/google-maps.service';
 
@@ -220,12 +221,12 @@ export class OffersService {
       pickupLocation: {
         latitude: pLat,
         longitude: pLng,
-        address: o.requirement.pickupAddress,
+        address: sanitizeStopAddress(o.requirement.pickupAddress, 'Pickup Location'),
       },
       dropLocation: {
         latitude: dLat,
         longitude: dLng,
-        address: o.requirement.dropAddress,
+        address: sanitizeStopAddress(o.requirement.dropAddress, 'Drop Location'),
       },
       pickupLat: pLat,
       pickupLng: pLng,
@@ -410,10 +411,10 @@ export class OffersService {
           vendorId: requirement.vendorId,
           driverId: driver.id,
           vehicleType: requirement.vehicleType,
-          pickupAddress: requirement.pickupAddress,
+          pickupAddress: sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location'),
           dropAddress: customRouteStops.length
             ? customRouteStops[customRouteStops.length - 1].address
-            : requirement.dropAddress,
+            : sanitizeStopAddress(requirement.dropAddress, 'Drop Location'),
           reportingTime: requirement.reportingTime,
           status: TripStatus.ASSIGNED,
           otp: startOtp,
@@ -511,8 +512,8 @@ export class OffersService {
     this.notifications.emitEvent(`driver:${driver.id}`, 'ASSIGNMENT_CONFIRMED', {
       assignmentId: txResult.assignment.id,
       tripId: txResult.trip.id,
-      pickupAddress: txResult.requirement.pickupAddress,
-      dropAddress: txResult.requirement.dropAddress,
+      pickupAddress: sanitizeStopAddress(txResult.requirement.pickupAddress, 'Pickup Location'),
+      dropAddress: sanitizeStopAddress(txResult.requirement.dropAddress, 'Drop Location'),
       reportingTime: txResult.requirement.reportingTime.toISOString(),
       startOtp: txResult.trip.otp,
     });
@@ -520,7 +521,7 @@ export class OffersService {
     // FCM Push to Driver: Assignment Confirmed
     this.notifications.sendPushToUser(driverUserId, {
       title: '✅ Ride Assignment Confirmed!',
-      body: `Task confirmed for pickup at ${txResult.requirement.pickupAddress}. Tap to view route and start trip.`,
+      body: `Task confirmed for pickup at ${sanitizeStopAddress(txResult.requirement.pickupAddress, 'Pickup Location')}. Tap to view route and start trip.`,
       type: NotificationType.TRIP_ASSIGNED,
       data: {
         tripId: txResult.trip.id,
@@ -577,12 +578,12 @@ export class OffersService {
       pickupLocation: {
         latitude: Number(offer.requirement.pickupLat),
         longitude: Number(offer.requirement.pickupLng),
-        address: offer.requirement.pickupAddress,
+        address: sanitizeStopAddress(offer.requirement.pickupAddress, 'Pickup Location'),
       },
       dropLocation: {
         latitude: Number(offer.requirement.dropLat),
         longitude: Number(offer.requirement.dropLng),
-        address: offer.requirement.dropAddress,
+        address: sanitizeStopAddress(offer.requirement.dropAddress, 'Drop Location'),
       },
       reportingTime: offer.requirement.reportingTime.toISOString(),
       offeredRate: Number(txResult.updatedOffer.offeredRate),
@@ -671,12 +672,12 @@ export class OffersService {
       pickupLocation: {
         latitude: Number(offer.requirement.pickupLat),
         longitude: Number(offer.requirement.pickupLng),
-        address: offer.requirement.pickupAddress,
+        address: sanitizeStopAddress(offer.requirement.pickupAddress, 'Pickup Location'),
       },
       dropLocation: {
         latitude: Number(offer.requirement.dropLat),
         longitude: Number(offer.requirement.dropLng),
-        address: offer.requirement.dropAddress,
+        address: sanitizeStopAddress(offer.requirement.dropAddress, 'Drop Location'),
       },
       reportingTime: offer.requirement.reportingTime.toISOString(),
       offeredRate: Number(updated.offeredRate),

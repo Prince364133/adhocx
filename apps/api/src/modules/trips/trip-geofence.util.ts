@@ -28,10 +28,44 @@ export const TripGeofenceConfig = {
   get postOtpDriverCompensationInr(): number {
     return Math.max(0, envNum(process.env.POST_OTP_DRIVER_COMPENSATION_INR, 100));
   },
+  /** Percentage of the cancellation fine shared with the driver/fleet; the remainder is platform profit. */
+  get cancellationDriverSharePercent(): number {
+    return Math.min(100, Math.max(0, envNum(process.env.CANCELLATION_DRIVER_SHARE_PCT, 50)));
+  },
 };
+
+/**
+ * Splits a cancellation fine between the driver/fleet and the platform.
+ * `driverShareInr + platformShareInr === fineInr` (platform keeps the rounding remainder).
+ */
+export function computeCancellationChargeSplit(
+  fineInr: number,
+  driverSharePercent: number,
+): { driverShareInr: number; platformShareInr: number } {
+  const fine = Math.max(0, Number(fineInr.toFixed(2)));
+  if (fine <= 0) return { driverShareInr: 0, platformShareInr: 0 };
+  const pct = Math.min(100, Math.max(0, driverSharePercent));
+  const driverShareInr = Math.min(fine, Math.round(fine * (pct / 100) * 100) / 100);
+  return {
+    driverShareInr,
+    platformShareInr: Number((fine - driverShareInr).toFixed(2)),
+  };
+}
 
 export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   return Math.round(haversineKm(lat1, lng1, lat2, lng2) * 1000);
+}
+
+/** WGS-84 coordinate sanity check. Out-of-range values would produce NaN distances. */
+export function isValidLatLng(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
 }
 
 export interface EffectiveTripCoordinates {
@@ -45,13 +79,27 @@ export function resolveEffectiveTripCoordinates(trip: any): EffectiveTripCoordin
   const toCoord = (val: unknown): number | null => {
     if (val === null || val === undefined || val === '') return null;
     const n = Number(val);
-    return Number.isFinite(n) && n !== 0 ? n : null;
+    // Reject non-finite, zero, and out-of-range coordinates so corrupt data
+    // can never yield a NaN distance that silently bypasses geofence checks.
+    if (!Number.isFinite(n) || n === 0) return null;
+    return n;
   };
 
-  const pickupLat = toCoord(trip?.pickupLat) ?? toCoord(trip?.requirement?.pickupLat);
-  const pickupLng = toCoord(trip?.pickupLng) ?? toCoord(trip?.requirement?.pickupLng);
-  const dropLat = toCoord(trip?.dropLat) ?? toCoord(trip?.requirement?.dropLat);
-  const dropLng = toCoord(trip?.dropLng) ?? toCoord(trip?.requirement?.dropLng);
+  let pickupLat = toCoord(trip?.pickupLat) ?? toCoord(trip?.requirement?.pickupLat);
+  let pickupLng = toCoord(trip?.pickupLng) ?? toCoord(trip?.requirement?.pickupLng);
+  let dropLat = toCoord(trip?.dropLat) ?? toCoord(trip?.requirement?.dropLat);
+  let dropLng = toCoord(trip?.dropLng) ?? toCoord(trip?.requirement?.dropLng);
+
+  // Pair-level range validation: a coordinate pair outside WGS-84 bounds is
+  // corrupt and must be treated as missing rather than producing NaN math.
+  if (pickupLat === null || pickupLng === null || !isValidLatLng(pickupLat, pickupLng)) {
+    pickupLat = null;
+    pickupLng = null;
+  }
+  if (dropLat === null || dropLng === null || !isValidLatLng(dropLat, dropLng)) {
+    dropLat = null;
+    dropLng = null;
+  }
 
   return { pickupLat, pickupLng, dropLat, dropLng };
 }

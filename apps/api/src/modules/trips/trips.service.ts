@@ -46,8 +46,10 @@ import { LiveVehicleTelemetryPayload } from '@adhocx/contracts';
 import { TripGeofenceMonitorService } from './trip-geofence-monitor.service';
 import {
   TripGeofenceConfig,
+  computeCancellationChargeSplit,
   computeTripGeofenceStatus,
   haversineMeters,
+  isValidLatLng,
   resolveEffectiveTripCoordinates,
   resolvePerTripVendorChargeInr,
 } from './trip-geofence.util';
@@ -699,13 +701,13 @@ export class TripsService {
         effectiveCoords.pickupLat,
         effectiveCoords.pickupLng,
       );
-      if (distMeters > radiusM) {
+      if (!Number.isFinite(distMeters) || distMeters > radiusM) {
         throw new BadRequestException({
           statusCode: 400,
           code: 'OUTSIDE_100M_GEOFENCE',
-          distanceMeters: distMeters,
+          distanceMeters: Number.isFinite(distMeters) ? distMeters : null,
           maxRadiusMeters: radiusM,
-          message: `Arrival blocked: you are ${distMeters}m away from the pickup location (must be within ${radiusM}m).`,
+          message: `Arrival blocked: you are ${Number.isFinite(distMeters) ? distMeters : 'an unknown distance'}m away from the pickup location (must be within ${radiusM}m).`,
         });
       }
     }
@@ -872,6 +874,8 @@ export class TripsService {
       tripId: id,
       startedAt: now.toISOString(),
       pickupLocation: dto.currentLocation,
+      pickupAddress: updated.requirement?.pickupAddress,
+      dropAddress: updated.requirement?.dropAddress,
     });
     this.notifications.emitEvent(`driver:${trip.driverId}`, 'TRIP_STARTED', { tripId: id });
     this.notifications.emitEvent(`user:${driverUserId}`, 'TRIP_STARTED', { tripId: id });
@@ -1108,13 +1112,13 @@ export class TripsService {
         effectiveCoords.dropLat,
         effectiveCoords.dropLng,
       );
-      if (distMeters > radiusM) {
+      if (!Number.isFinite(distMeters) || distMeters > radiusM) {
         throw new BadRequestException({
           statusCode: 400,
           code: 'OUTSIDE_100M_GEOFENCE',
-          distanceMeters: distMeters,
+          distanceMeters: Number.isFinite(distMeters) ? distMeters : null,
           maxRadiusMeters: radiusM,
-          message: `Completion blocked: you are ${distMeters}m away from destination (must be within ${radiusM}m).`,
+          message: `Completion blocked: you are ${Number.isFinite(distMeters) ? distMeters : 'an unknown distance'}m away from destination (must be within ${radiusM}m).`,
         });
       }
     }
@@ -1542,7 +1546,7 @@ export class TripsService {
           effectiveCoords.pickupLat,
           effectiveCoords.pickupLng,
         );
-        if (pickupDistanceAtCancelM > radiusM) {
+        if (!Number.isFinite(pickupDistanceAtCancelM) || pickupDistanceAtCancelM > radiusM) {
           await this.db.trip
             .updateMany({
               where: { id, postOtpLeftPickupRadiusAt: null },
@@ -1561,15 +1565,18 @@ export class TripsService {
     }
 
     const perTripVendorChargeInr = resolvePerTripVendorChargeInr(trip);
-    const fineInr = isPostOtp && role === UserRole.VENDOR
+    // Corporate postpaid bookings hold no prepaid escrow, so no cancellation fine can be charged.
+    const isChargeableCancel = isPostOtp && role === UserRole.VENDOR && !isCorporatePostpaid;
+    const fineInr = isChargeableCancel
       ? Math.min(TripGeofenceConfig.postOtpVendorCancelFineInr, perTripVendorChargeInr || TripGeofenceConfig.postOtpVendorCancelFineInr)
       : 0;
     const refundInr = shouldRefundVendor
       ? Math.max(0, Number((perTripVendorChargeInr - fineInr).toFixed(2)))
       : 0;
-    const driverCompInr = isPostOtp && role === UserRole.VENDOR
-      ? Math.min(TripGeofenceConfig.postOtpDriverCompensationInr, fineInr)
-      : 0;
+    // 50/50 split: driver/fleet share vs AdhocX platform profit (configurable via CANCELLATION_DRIVER_SHARE_PCT).
+    const chargeSplit = computeCancellationChargeSplit(fineInr, TripGeofenceConfig.cancellationDriverSharePercent);
+    const driverCompInr = isChargeableCancel ? chargeSplit.driverShareInr : 0;
+    const platformShareInr = isChargeableCancel ? chargeSplit.platformShareInr : 0;
 
     const updated = await this.db.$transaction(async (tx) => {
       // 1. Claim the cancellation atomically: loses cleanly to a concurrent complete/cancel
@@ -1640,6 +1647,27 @@ export class TripsService {
             description: isPostOtp
               ? `Post-OTP cancellation refund for trip ${trip.id.slice(-6)} (Fare ₹${perTripVendorChargeInr}, Fine ₹${fineInr}, Refund ₹${refundInr})`
               : `Full pre-OTP cancellation refund for trip ${trip.id.slice(-6)} (₹${refundInr})`,
+          },
+        });
+      }
+
+      // Cancellation fine ledger entry: the fine was retained from the prepaid hold at booking,
+      // so the balance does not move again — this entry makes the charge visible on the wallet.
+      if (fineInr > 0 && trip.vendorId) {
+        const vendorAfter = await tx.vendor.findUnique({
+          where: { id: trip.vendorId },
+          select: { escrowBalance: true },
+        });
+        await tx.ledgerEntry.create({
+          data: {
+            accountType: 'VENDOR',
+            accountId: trip.vendorId,
+            entryType: 'DEBIT',
+            amount: fineInr,
+            balanceAfter: vendorAfter?.escrowBalance ?? 0,
+            referenceType: 'TRIP_CANCELLATION_FINE',
+            referenceId: trip.id,
+            description: `Cancellation charge ₹${fineInr} for trip ${trip.id.slice(-6)} (post-OTP vendor cancel). ₹${driverCompInr} shared with driver, ₹${platformShareInr} platform fee.`,
           },
         });
       }
@@ -1720,6 +1748,9 @@ export class TripsService {
           fineAmountInr: fineInr,
           refundAmountInr: refundInr,
           driverCompensationInr: driverCompInr,
+          driverShareInr: driverCompInr,
+          platformShareInr,
+          vendorChargeInr: perTripVendorChargeInr,
           pickupDistanceAtCancelM,
         },
       },
@@ -2404,7 +2435,11 @@ export class TripsService {
   ): Promise<{ latitude: number; longitude: number } | null> {
     const exLat = explicitPos?.latitude;
     const exLng = explicitPos?.longitude;
-    if (exLat !== undefined && exLng !== undefined && Number.isFinite(Number(exLat)) && Number.isFinite(Number(exLng))) {
+    if (
+      exLat !== undefined &&
+      exLng !== undefined &&
+      isValidLatLng(Number(exLat), Number(exLng))
+    ) {
       return { latitude: Number(exLat), longitude: Number(exLng) };
     }
     if (this.geofenceMonitor) {
@@ -2413,7 +2448,7 @@ export class TripsService {
     }
     const dbLat = trip?.driver?.currentLat !== undefined && trip?.driver?.currentLat !== null ? Number(trip.driver.currentLat) : NaN;
     const dbLng = trip?.driver?.currentLng !== undefined && trip?.driver?.currentLng !== null ? Number(trip.driver.currentLng) : NaN;
-    if (!Number.isFinite(dbLat) || !Number.isFinite(dbLng)) return null;
+    if (!isValidLatLng(dbLat, dbLng)) return null;
     if (trip?.driver?.lastLocationAt) {
       const ageMs = Date.now() - new Date(trip.driver.lastLocationAt).getTime();
       if (ageMs > TripGeofenceConfig.maxLocationAgeSec * 1000) return null;
@@ -2445,7 +2480,8 @@ export class TripsService {
     const driverPos =
       overrideDriverPos !== undefined
         ? overrideDriverPos
-        : (t.driver?.currentLat != null && t.driver?.currentLng != null
+        : (t.driver?.currentLat != null && t.driver?.currentLng != null &&
+              isValidLatLng(Number(t.driver.currentLat), Number(t.driver.currentLng))
             ? { latitude: Number(t.driver.currentLat), longitude: Number(t.driver.currentLng) }
             : null);
     const geofence = computeTripGeofenceStatus(t, driverPos, role);

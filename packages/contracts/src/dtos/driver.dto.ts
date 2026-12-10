@@ -493,7 +493,7 @@ export class TrustScoreMetricItemDto {
 export class TrustScoreHistoryItemDto {
   id!: string;
   delta!: string;
-  type!: 'BONUS' | 'PENALTY' | 'MILESTONE' | 'TRIP_COMPLETE';
+  type!: 'BONUS' | 'PENALTY' | 'MILESTONE' | 'TRIP_COMPLETE' | 'INFO';
   title!: string;
   date!: string;
   tripId?: string;

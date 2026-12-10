@@ -6,10 +6,13 @@ import '../../core/networking/api_client.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
+import '../../services/local_notification_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../../utils/dispatch_sound_player.dart';
 
 /// Screen 3: Time-Sensitive New Trip Offer matching exact design mockup.
 class OpportunityOfferScreen extends StatefulWidget {
@@ -36,6 +39,9 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
   bool _isExpired = false;
   String? _terminalStatus;
   Map<String, dynamic>? _activeOffer;
+  StreamSubscription<Map<String, dynamic>>? _offerDismissedSub;
+  bool _offerUiClosed = false;
+  bool _terminateScheduled = false;
 
   @override
   void initState() {
@@ -43,6 +49,34 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
     _activeOffer = widget.offer != null ? Map<String, dynamic>.from(widget.offer!) : null;
     _applyOfferState(_activeOffer);
     _loadOfferDetails();
+    // Auto-close the moment the dispatch service dismisses this offer
+    // (remote cancel, wave expiry, duplicate dismissal, etc.).
+    _offerDismissedSub =
+        GlobalDispatchOverlayService.instance.onOfferDismissed.listen((event) {
+      final dismissedId = event['offerId']?.toString();
+      final myId = _extractOfferId(_activeOffer);
+      if (dismissedId == null || dismissedId == myId) {
+        _terminateOfferUi(reason: event['reason']?.toString() ?? 'dismissed');
+      }
+    });
+  }
+
+  /// Silences the alert, clears notifications, notifies the dispatch service
+  /// and leaves the offer page immediately. Idempotent.
+  void _terminateOfferUi({String reason = 'terminated'}) {
+    if (_offerUiClosed) return;
+    _offerUiClosed = true;
+    DispatchSoundPlayer.stopAlert();
+    LocalNotificationService.instance.cancelAll();
+    final offerId = _extractOfferId(_activeOffer);
+    GlobalDispatchOverlayService.instance
+        .dismissCurrentOffer(offerId: offerId, reason: reason);
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.homeScreen);
+    }
   }
 
   String? _extractOfferId(Map<String, dynamic>? offer) {
@@ -217,6 +251,19 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _offerDismissedSub?.cancel();
+    if (!_offerUiClosed) {
+      // Leaving the page any other way (back button, navigation) still counts
+      // as dismissing the offer: stop the alert and release the dispatch
+      // service so the offer cannot resurrect.
+      _offerUiClosed = true;
+      DispatchSoundPlayer.stopAlert();
+      LocalNotificationService.instance.cancelAll();
+      GlobalDispatchOverlayService.instance.dismissCurrentOffer(
+        offerId: _extractOfferId(_activeOffer),
+        reason: 'disposed',
+      );
+    }
     super.dispose();
   }
 
@@ -233,13 +280,7 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
       } catch (_) {}
     }
     Fluttertoast.showToast(msg: 'Trip offer declined');
-    if (mounted) {
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(AppRoutes.homeScreen);
-      }
-    }
+    _terminateOfferUi(reason: 'declined');
   }
 
   void _acceptOffer() async {
@@ -257,7 +298,7 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
             msg: 'Trip accepted! Your trip is available on Home.',
             backgroundColor: AppColors.accentGreenDark,
           );
-          context.go(AppRoutes.homeScreen);
+          _terminateOfferUi(reason: 'accepted');
         }
         return;
       } catch (err) {
@@ -275,6 +316,9 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
             msg: isExpiredErr ? 'This trip offer has expired' : 'Accept failed: $msg',
             backgroundColor: AppColors.error,
           );
+          if (isExpiredErr) {
+            _terminateOfferUi(reason: 'expired');
+          }
         }
         return;
       }
@@ -330,6 +374,16 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
     final formattedSecs = (_secondsRemaining % 60).toString().padLeft(2, '0');
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isInactive = _isExpired || _terminalStatus != null;
+
+    // Any terminal state (timer hit 0, server-reported expiry/accept/decline)
+    // closes the offer page on the next frame — ringing and notifications are
+    // already silenced by _terminateOfferUi.
+    if (isInactive && !_offerUiClosed && !_terminateScheduled) {
+      _terminateScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _terminateOfferUi(reason: 'inactive');
+      });
+    }
     final String? inactiveLabel = _isExpired ? 'Expired' : (_terminalStatus != null ? _formatTerminalStatus(_terminalStatus!) : null);
     final Color bannerAccent = _isExpired
         ? AppColors.error

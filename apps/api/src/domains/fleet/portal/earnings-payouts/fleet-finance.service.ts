@@ -195,7 +195,7 @@ export class FleetFinanceService {
           }
         : {};
 
-    const [periodTrips, cancelledTrips, lifetimeTrips, payoutRequests, shortfalls, bankAccount] =
+    const [periodTrips, cancelledTrips, lifetimeTrips, payoutRequests, shortfalls, bankAccount, cancelCompEntries] =
       await Promise.all([
         driverIds.length
           ? this.db.trip.findMany({
@@ -251,12 +251,50 @@ export class FleetFinanceService {
           select: { compensationAmount: true },
         }),
         this.getBankAccount(fleetId),
+        // Cancellation-charge compensation is credited to the FLEET ledger account;
+        // resolve each entry's trip to attribute the earnings to the right driver.
+        (this.db as any).ledgerEntry?.findMany
+          ? (this.db as any).ledgerEntry.findMany({
+              where: {
+                accountType: 'FLEET',
+                accountId: fleetId,
+                referenceType: 'DRIVER_CANCEL_COMPENSATION',
+                ...dateFilter,
+              },
+            })
+          : Promise.resolve([]),
       ]);
 
     const cancelledByDriver = new Map<string, number>();
     for (const c of cancelledTrips) {
       cancelledByDriver.set(c.driverId, (cancelledByDriver.get(c.driverId) || 0) + 1);
     }
+
+    // Attribute fleet-ledger cancellation compensation entries to drivers via their trips.
+    const cancellationEarningsByDriver = new Map<string, number>();
+    if (cancelCompEntries.length > 0) {
+      const compTripIds = cancelCompEntries.map((e: any) => e.referenceId).filter(Boolean);
+      const compTrips: Array<{ id: string; driverId: string }> = compTripIds.length
+        ? await this.db.trip.findMany({
+            where: { id: { in: compTripIds } },
+            select: { id: true, driverId: true },
+          })
+        : [];
+      const driverByTrip = new Map(compTrips.map((t) => [t.id, t.driverId]));
+      for (const e of cancelCompEntries as any[]) {
+        const driverId = driverByTrip.get(e.referenceId);
+        if (!driverId) continue;
+        const amt = Number(e.amount || 0);
+        cancellationEarningsByDriver.set(
+          driverId,
+          (cancellationEarningsByDriver.get(driverId) || 0) + amt,
+        );
+      }
+    }
+    const totalCancellationEarnings = Array.from(cancellationEarningsByDriver.values()).reduce(
+      (sum, v) => sum + v,
+      0,
+    );
 
     const monthlyMap = new Map<string, { grossEarnings: number; trips: number }>();
     const driverTotals = new Map<
@@ -394,6 +432,19 @@ export class FleetFinanceService {
       (sum, s) => sum + Number(s.compensationAmount || 0),
       0,
     );
+    // Ensure drivers whose only fleet income is cancellation compensation still appear.
+    for (const driverId of cancellationEarningsByDriver.keys()) {
+      if (!driverTotals.has(driverId)) {
+        driverTotals.set(driverId, {
+          trips: 0,
+          grossFare: 0,
+          earnings: 0,
+          onDemandEarnings: 0,
+          corporateEtsEarnings: 0,
+        });
+      }
+    }
+
     const completedTrips = periodTrips.length;
     const activeDrivers = driverTotals.size;
     const averageEarningPerTrip =
@@ -432,6 +483,7 @@ export class FleetFinanceService {
       activeDrivers,
       averageEarningPerTrip,
       shortfallCompensationTotal,
+      totalCancellationEarnings,
       bankAccount,
       sourceBreakdown: {
         onDemand: onDemandTotal,
@@ -457,6 +509,7 @@ export class FleetFinanceService {
             lastTripAt: v.lastTripAt,
             onDemandEarnings: v.onDemandEarnings,
             corporateEtsEarnings: v.corporateEtsEarnings,
+            cancellationEarnings: cancellationEarningsByDriver.get(driverId) || 0,
           };
         })
         .sort((a, b) => b.earnings - a.earnings),
