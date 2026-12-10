@@ -139,13 +139,18 @@ export class TelemetryStreamHub implements OnModuleDestroy {
   }
 
   /** Conflated fleet stream: `fixes` events (array, newest fix per route) every flush interval. */
-  openFleetStream(channel: string, ctx: TelemetryStreamContext = {}): Observable<MessageEvent> {
+  openFleetStream(
+    channel: string,
+    ctx: TelemetryStreamContext = {},
+    fixFilter?: (fix: LiveVehicleTelemetryPayload) => boolean,
+  ): Observable<MessageEvent> {
     const release = this.acquireSlot(ctx.userId);
     return new Observable<MessageEvent>((subscriber) => {
       const pending = new Map<string, LiveVehicleTelemetryPayload>();
       const detach = this.attach(channel, (fix) => {
         const key = fix.routeId;
         if (!key) return;
+        if (fixFilter && !fixFilter(fix)) return;
         const prev = pending.get(key);
         if (prev && Number(prev.recordedAt) > Number(fix.recordedAt)) return;
         pending.set(key, fix);

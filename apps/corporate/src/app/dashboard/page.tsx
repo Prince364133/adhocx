@@ -4,7 +4,7 @@ import React, { FormEvent, useEffect, useState } from 'react';
 import { AlertCircle, CalendarDays, Car, CheckCircle2, Map as MapIcon, Users, XCircle } from 'lucide-react';
 import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
 import { MetricCard } from '../../components/common/Cards/MetricCard';
-import { analyticsApi, tenantApi } from '../../lib/api/corporate';
+import { analyticsApi, employeeApi, tenantApi } from '../../lib/api/corporate';
 import type { Dashboard } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 
@@ -167,7 +167,8 @@ function DailyTripsChart({ data }: { data: DailyTripCount[] }) {
 }
 
 export default function CompanyOverviewPage() {
-  const { tenantId, status } = useSession();
+  const { tenantId, status, claims } = useSession();
+  const isManager = claims?.role?.toUpperCase() === 'CORPORATE_MANAGER';
   const [dateRange, setDateRange] = useState<DateRange>(createInitialRange);
   const [appliedRange, setAppliedRange] = useState<DateRange>(dateRange);
   const [data, setData] = useState<DashboardData | null>(null);
@@ -193,16 +194,20 @@ export default function CompanyOverviewPage() {
       analyticsApi.dashboard({ tenantId, ...appliedRange }),
       analyticsApi.tripsReport({ tenantId, ...appliedRange }),
       tenantApi.get(tenantId),
+      isManager ? employeeApi.list(tenantId, { page: 1, limit: 1 }) : Promise.resolve(null),
     ])
-      .then(([dashboard, report, tenant]) => {
+      .then(([dashboard, report, tenant, managerEmployees]) => {
         if (report.truncated) {
           throw new Error('The trips report exceeded its 50,000-row limit, so daily trip frequency cannot be shown accurately for this date range.');
         }
         if (report.rows.length !== dashboard.trips.total) {
           throw new Error('The trips report did not match the dashboard total. Refresh the dashboard before relying on this chart.');
         }
-        if (typeof tenant._count?.employees !== 'number') {
-          throw new Error('The tenant API response did not include the employee count.');
+        const totalEmployees = isManager
+          ? managerEmployees?.pagination.total
+          : tenant._count?.employees;
+        if (typeof totalEmployees !== 'number') {
+          throw new Error('The employee count was unavailable for this account.');
         }
 
         const tripCountByDate = new Map<string, number>();
@@ -221,7 +226,7 @@ export default function CompanyOverviewPage() {
         if (active) {
           setData({
             dashboard,
-            totalEmployees: tenant._count.employees,
+            totalEmployees,
             dailyTrips,
           });
         }
@@ -236,7 +241,7 @@ export default function CompanyOverviewPage() {
     return () => {
       active = false;
     };
-  }, [tenantId, status, appliedRange, refreshKey]);
+  }, [tenantId, status, appliedRange, refreshKey, isManager]);
 
   function applyDateRange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

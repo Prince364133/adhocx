@@ -9,6 +9,7 @@ export interface AnalyticsQuery {
   tenantId?: string;
   officeId?: string;
   officeScope?: string[] | null;
+  managerUserId?: string;
   allowFleetWide?: boolean;
   from?: string;
   to?: string;
@@ -21,6 +22,7 @@ export interface AnalyticsFilter {
   tenantId?: string;
   officeId?: string;
   officeScope?: string[];
+  managerUserId?: string;
   from: string;
   to: string;
   fromDate: Date;
@@ -81,6 +83,7 @@ export function buildAnalyticsFilter(q: AnalyticsQuery): AnalyticsFilter {
     tenantId: q.tenantId || undefined,
     officeId: q.officeId || undefined,
     officeScope,
+    managerUserId: q.managerUserId || undefined,
     from: q.from as string,
     to: q.to as string,
     fromDate,

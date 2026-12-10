@@ -18,6 +18,8 @@ import {
 /** Caller scope resolved by the controller. ADMIN: no tenant restriction. */
 export interface TrackingScope {
   tenantId?: string | null;
+  /** CORPORATE_MANAGER: only routes that carry stops for this manager's employees. */
+  managerUserId?: string | null;
 }
 
 export const PLAYBACK_DEFAULT_LIMIT = 1000;
@@ -92,6 +94,9 @@ export class CorporateTrackingService {
       where: {
         status: { in: ['DISPATCHING', 'ASSIGNED', 'IN_TRANSIT'] as any },
         ...(tenantScoped ? { tenantId: scope.tenantId ?? '__none__' } : {}),
+        ...(scope.managerUserId
+          ? { stops: { some: { employee: { managerUserId: scope.managerUserId } } } }
+          : {}),
       },
       select: {
         id: true,
@@ -120,6 +125,18 @@ export class CorporateTrackingService {
     // On-demand trips have no corporate tenant: only unscoped (ops/admin) callers ever see them.
     if (!tenantScoped) out.push(...(await this.activeTripSnapshot(now)));
     return out;
+  }
+
+  /** Route ids a CORPORATE_MANAGER may see live fixes for (routes carrying their employees' stops). */
+  async listManagerRouteIds(tenantId: string, managerUserId: string): Promise<Set<string>> {
+    const rows: Array<{ id: string }> = await this.db.corporateRoute.findMany({
+      where: {
+        tenantId,
+        stops: { some: { employee: { managerUserId } } },
+      },
+      select: { id: true },
+    });
+    return new Set(rows.map((r) => r.id));
   }
 
   /**

@@ -10,6 +10,8 @@ import {
 } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../../modules/audit/audit.service';
+import { NotificationsService } from '../../../modules/notifications/notifications.service';
+import { NotificationType } from '@adhocx/contracts';
 import { H3Service } from '../../../modules/locations/h3.service';
 import { GoogleGeocodingAdapter } from '../routing/google-geocoding.adapter';
 
@@ -33,6 +35,7 @@ export interface ListAddressRequestsQuery {
   page?: number;
   limit?: number;
   officeScope?: string[] | null;
+  managerUserId?: string;
 }
 
 const MAX_ADDRESS_LENGTH = 500;
@@ -62,6 +65,7 @@ export class CorporateAddressRequestService {
     private readonly audit: AuditService,
     private readonly h3Service: H3Service,
     @Optional() private readonly geocoder?: GoogleGeocodingAdapter,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async reverseGeocodeAddress(
@@ -250,6 +254,19 @@ export class CorporateAddressRequestService {
       metadata: { employeeId: emp.id, tenantId: emp.tenantId },
     });
 
+    if (emp.managerUserId && this.notifications) {
+      await this.notifications
+        .sendPushToUser(emp.managerUserId, {
+          title: 'Address change request',
+          body: `${emp.fullName ?? 'An employee'} requested an address change.`,
+          type: NotificationType.SYSTEM,
+          saveInApp: true,
+          actionUrl: '/manager/employees',
+          data: { requestId: created.id, employeeId: emp.id },
+        })
+        .catch((err) => this.logger.warn(`Failed to notify manager of address request: ${err?.message ?? err}`));
+    }
+
     return this.serialize(created);
   }
 
@@ -285,15 +302,18 @@ export class CorporateAddressRequestService {
     }
     if (query?.employeeId) where.employeeId = query.employeeId;
 
+    const employeeWhere: Record<string, unknown> = {};
+    if (query?.managerUserId) employeeWhere.managerUserId = query.managerUserId;
     const officeScope = query?.officeScope ?? null;
     if (officeScope) {
       if (query?.officeId && !officeScope.includes(query.officeId)) {
         throw new ForbiddenException('Office is outside your corporate office scope');
       }
-      where.employee = { officeId: query?.officeId ? query.officeId : { in: officeScope } };
+      employeeWhere.officeId = query?.officeId ? query.officeId : { in: officeScope };
     } else if (query?.officeId) {
-      where.employee = { officeId: query.officeId };
+      employeeWhere.officeId = query.officeId;
     }
+    if (Object.keys(employeeWhere).length > 0) where.employee = employeeWhere;
 
     const [total, items] = await Promise.all([
       this.db.corporateAddressRequest.count({ where }),
@@ -322,7 +342,12 @@ export class CorporateAddressRequestService {
     };
   }
 
-  private async loadRequestForDecision(tenantId: string, requestId: string, officeScope?: string[] | null) {
+  private async loadRequestForDecision(
+    tenantId: string,
+    requestId: string,
+    officeScope?: string[] | null,
+    managerUserId?: string,
+  ) {
     const request = await this.db.corporateAddressRequest.findFirst({
       where: { id: requestId, tenantId },
       include: {
@@ -340,6 +365,9 @@ export class CorporateAddressRequestService {
     if (officeScope && request.employee?.officeId && !officeScope.includes(request.employee.officeId)) {
       throw new ForbiddenException('Request belongs to an office outside your corporate office scope');
     }
+    if (managerUserId && request.employee?.managerUserId !== managerUserId) {
+      throw new ForbiddenException('Request belongs to an employee outside your team');
+    }
     return request;
   }
 
@@ -353,8 +381,9 @@ export class CorporateAddressRequestService {
     requestId: string,
     actorUserId: string | undefined,
     officeScope?: string[] | null,
+    managerUserId?: string,
   ) {
-    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope);
+    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope, managerUserId);
     if (request.status !== 'PENDING') {
       throw new ConflictException(`Address request is already ${request.status}`);
     }
@@ -428,6 +457,8 @@ export class CorporateAddressRequestService {
       metadata: { employeeId: employee.id, tenantId },
     });
 
+    await this.notifyRequestEmployee(employee, true, null);
+
     return this.serialize(updated);
   }
 
@@ -442,8 +473,9 @@ export class CorporateAddressRequestService {
     actorUserId: string | undefined,
     dto: RejectAddressRequestDto | undefined,
     officeScope?: string[] | null,
+    managerUserId?: string,
   ) {
-    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope);
+    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope, managerUserId);
     if (request.status !== 'PENDING') {
       throw new ConflictException(`Address request is already ${request.status}`);
     }
@@ -478,7 +510,29 @@ export class CorporateAddressRequestService {
       metadata: { employeeId: request.employeeId, tenantId, rejectionReason: reason },
     });
 
+    await this.notifyRequestEmployee(request.employee, false, reason);
+
     return this.serialize(updated);
+  }
+
+  private async notifyRequestEmployee(
+    employee: { userId?: string | null; fullName?: string | null } | null | undefined,
+    approved: boolean,
+    reason?: string | null,
+  ) {
+    if (!employee?.userId || !this.notifications) return;
+    await this.notifications
+      .sendPushToUser(employee.userId, {
+        title: approved ? 'Address change approved' : 'Address change rejected',
+        body: approved
+          ? 'Your address change request was approved.'
+          : `Your address change request was rejected${reason ? `: ${reason}` : '.'}`,
+        type: NotificationType.SYSTEM,
+        saveInApp: true,
+        actionUrl: '/dashboard',
+        data: { kind: 'address-request', status: approved ? 'APPROVED' : 'REJECTED' },
+      })
+      .catch((err) => this.logger.warn(`Failed to notify employee of address decision: ${err?.message ?? err}`));
   }
 
   private async tryGeocode(addressText: string): Promise<{ lat: number; lng: number } | null> {

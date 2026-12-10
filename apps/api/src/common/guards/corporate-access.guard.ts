@@ -47,6 +47,12 @@ interface ResolvedResource {
   routeDriverUserId?: string | null;
   /** request / stop: the employee who owns it. */
   employeeId?: string | null;
+  /** request / ticket / stop / employee: the owning employee's manager (CORPORATE_MANAGER scope). */
+  employeeManagerUserId?: string | null;
+  /** ticket: author of a company-wide (employee-less) ticket. */
+  ticketRaisedByUserId?: string | null;
+  /** route: caller is a CORPORATE_MANAGER with at least one stop on this route. */
+  managerHasEmployeeStop?: boolean;
   /** route (EMPLOYEE callers only): caller has a stop on this route. */
   employeeOnRoute?: boolean;
   /** driver: the User id that owns this Driver row. */
@@ -267,17 +273,26 @@ export class CorporateAccessGuard implements CanActivate {
     switch (meta.kind) {
       case 'route': {
         const employeeId: string | undefined = role === UserRole.EMPLOYEE ? user.corporateEmployeeId : undefined;
+        const managerUserId: string | undefined =
+          role === UserRole.CORPORATE_MANAGER ? String(user.id || user.sub || '') || undefined : undefined;
         const route: any = await this.db.corporateRoute.findUnique({
           where: { id },
           select: {
             id: true,
             ...routeAccessSelect,
-            ...(employeeId
-              ? { stops: { where: { employeeId }, select: { id: true }, take: 1 } }
+            ...(employeeId || managerUserId
+              ? {
+                  stops: {
+                    where: employeeId ? { employeeId } : { employee: { managerUserId } },
+                    select: { id: true },
+                    take: 1,
+                  },
+                }
               : {}),
           },
         });
         if (!route) return null;
+        const hasCallerStop = Array.isArray(route.stops) && route.stops.length > 0;
         return {
           id: route.id,
           tenantId: route.tenantId,
@@ -285,13 +300,20 @@ export class CorporateAccessGuard implements CanActivate {
           tenant: route.tenant ?? null,
           routeDriverId: route.driverId,
           routeDriverUserId: route.driver?.userId ?? null,
-          employeeOnRoute: Array.isArray(route.stops) && route.stops.length > 0,
+          employeeOnRoute: employeeId ? hasCallerStop : undefined,
+          managerHasEmployeeStop: managerUserId ? hasCallerStop : undefined,
         };
       }
       case 'stop': {
         const stop: any = await this.db.corporateRouteStop.findUnique({
           where: { id },
-          select: { id: true, routeId: true, employeeId: true, route: { select: routeAccessSelect } },
+          select: {
+            id: true,
+            routeId: true,
+            employeeId: true,
+            employee: { select: { managerUserId: true } },
+            route: { select: routeAccessSelect },
+          },
         });
         if (!stop) return null;
         // Nested /routes/:id/stops/:stopId — the stop must belong to that route.
@@ -305,6 +327,7 @@ export class CorporateAccessGuard implements CanActivate {
           routeDriverId: stop.route?.driverId ?? null,
           routeDriverUserId: stop.route?.driver?.userId ?? null,
           employeeId: stop.employeeId,
+          employeeManagerUserId: stop.employee?.managerUserId ?? null,
         };
       }
       case 'sos': {
@@ -329,8 +352,9 @@ export class CorporateAccessGuard implements CanActivate {
             id: true,
             tenantId: true,
             employeeId: true,
+            raisedByUserId: true,
             tenant: { select: TENANT_SELECT },
-            employee: { select: { officeId: true } },
+            employee: { select: { officeId: true, managerUserId: true } },
           },
         });
         return ticket
@@ -340,6 +364,8 @@ export class CorporateAccessGuard implements CanActivate {
               officeId: ticket.employee?.officeId ?? null,
               tenant: ticket.tenant ?? null,
               employeeId: ticket.employeeId,
+              employeeManagerUserId: ticket.employee?.managerUserId ?? null,
+              ticketRaisedByUserId: ticket.raisedByUserId ?? null,
             }
           : null;
       }
@@ -351,7 +377,7 @@ export class CorporateAccessGuard implements CanActivate {
             tenantId: true,
             employeeId: true,
             tenant: { select: TENANT_SELECT },
-            employee: { select: { officeId: true } },
+            employee: { select: { officeId: true, managerUserId: true } },
           },
         });
         return req
@@ -361,6 +387,7 @@ export class CorporateAccessGuard implements CanActivate {
               officeId: req.employee?.officeId ?? null,
               tenant: req.tenant ?? null,
               employeeId: req.employeeId,
+              employeeManagerUserId: req.employee?.managerUserId ?? null,
             }
           : null;
       }
@@ -373,8 +400,17 @@ export class CorporateAccessGuard implements CanActivate {
         return office ? { ...this.tenantOwned(office)!, officeId: office.id } : null;
       }
       case 'employee': {
-        const emp: any = await this.db.corporateEmployee.findUnique({ where: { id }, select: OFFICE_OWNED_SELECT });
-        return emp ? { ...this.tenantOwned(emp)!, employeeId: emp.id } : null;
+        const emp: any = await this.db.corporateEmployee.findUnique({
+          where: { id },
+          select: { ...OFFICE_OWNED_SELECT, managerUserId: true },
+        });
+        return emp
+          ? {
+              ...this.tenantOwned(emp)!,
+              employeeId: emp.id,
+              employeeManagerUserId: emp.managerUserId ?? null,
+            }
+          : null;
       }
       case 'tenant': {
         const tenant: any = await this.db.corporateTenant.findUnique({ where: { id }, select: TENANT_SELECT });
@@ -418,6 +454,9 @@ export class CorporateAccessGuard implements CanActivate {
       if (officeScope && res.officeId && !officeScope.includes(res.officeId)) {
         throw new ForbiddenException('Resource belongs to an office outside your corporate office scope');
       }
+      if (role === UserRole.CORPORATE_MANAGER) {
+        this.assertManagerEmployeeScope(meta.kind, res, user);
+      }
       return;
     }
 
@@ -430,6 +469,47 @@ export class CorporateAccessGuard implements CanActivate {
     }
 
     throw new ForbiddenException('Access denied');
+  }
+
+  /**
+   * CORPORATE_MANAGER callers only ever reach resources that involve their own
+   * employees (`CorporateEmployee.managerUserId === caller`). Routes qualify when
+   * at least one stop belongs to their team; company-wide tickets only when the
+   * manager authored them. Tenant/office-level resources are unaffected.
+   */
+  private assertManagerEmployeeScope(kind: string, res: ResolvedResource, user: any): void {
+    const managerId = String(user?.id || user?.sub || '');
+    if (!managerId) {
+      throw new ForbiddenException('Manager identity is required');
+    }
+    switch (kind) {
+      case 'employee':
+      case 'request':
+      case 'stop':
+        if (res.employeeManagerUserId !== managerId) {
+          throw new ForbiddenException('Resource belongs to an employee outside your team');
+        }
+        return;
+      case 'ticket':
+        if (res.employeeId) {
+          if (res.employeeManagerUserId !== managerId) {
+            throw new ForbiddenException('Resource belongs to an employee outside your team');
+          }
+          return;
+        }
+        if (res.ticketRaisedByUserId !== managerId) {
+          throw new ForbiddenException('Access denied to this ticket');
+        }
+        return;
+      case 'route':
+      case 'sos':
+        if (!res.managerHasEmployeeStop) {
+          throw new ForbiddenException('Route has no stops for your team');
+        }
+        return;
+      default:
+        return;
+    }
   }
 
   private async authorizeDriver(

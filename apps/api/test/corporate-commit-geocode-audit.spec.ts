@@ -311,6 +311,91 @@ describe('2026-11-11 audit: boarding OTP visibility on GET /corporate/routes/:id
     const res: any = await controller.getRouteById('r1', undefined, { user: { role } });
     expect('boardingOtp' in res.stops[0]).toBe(visible);
   });
+
+  it('only loads direct-report route stops for a corporate manager', async () => {
+    const scopedDb: any = {
+      corporateRoute: { findFirst: jest.fn().mockResolvedValue(routeRow) },
+    };
+    const scopedController = new CorporateRoutingController({} as any, scopedDb);
+
+    await scopedController.getRouteById('r1', undefined, {
+      user: { id: 'manager-1', role: 'CORPORATE_MANAGER' },
+    });
+
+    expect(scopedDb.corporateRoute.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: 'r1',
+          stops: { some: { employee: { managerUserId: 'manager-1' } } },
+        },
+        include: expect.objectContaining({
+          stops: expect.objectContaining({
+            where: { employee: { managerUserId: 'manager-1' } },
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('limits the route list for legacy CORP_MANAGER tokens to direct reports', async () => {
+    const scopedDb: any = {
+      corporateRoute: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const scopedController = new CorporateRoutingController({} as any, scopedDb);
+
+    await scopedController.listPortalRoutes(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { user: { id: 'manager-1', role: 'CORP_MANAGER' } },
+    );
+
+    expect(scopedDb.corporateRoute.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          stops: { some: { employee: { managerUserId: 'manager-1' } } },
+        },
+        include: expect.objectContaining({
+          stops: expect.objectContaining({
+            where: { employee: { managerUserId: 'manager-1' } },
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('does not return an unscoped route list when a manager identity is missing', async () => {
+    const scopedDb: any = {
+      corporateRoute: { findMany: jest.fn() },
+    };
+    const scopedController = new CorporateRoutingController({} as any, scopedDb);
+
+    await expect(
+      scopedController.listPortalRoutes(
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { user: { role: 'CORP_MANAGER' } },
+      ),
+    ).rejects.toThrow('Authenticated corporate manager identity is missing');
+    expect(scopedDb.corporateRoute.findMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('2026-11-11 audit: onboarding', () => {

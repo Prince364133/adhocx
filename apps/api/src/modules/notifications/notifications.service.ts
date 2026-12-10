@@ -9,6 +9,7 @@ import { getMessaging, MulticastMessage } from 'firebase-admin/messaging';
 import { DatabaseService } from '../../database/database.service';
 import { NotificationQueueService } from './notification-queue.service';
 import { Msg91Service } from './msg91.service';
+import { isCorporateManagerRole } from '../../common/utils/corporate-manager';
 import {
   DevicePlatform,
   NotificationType,
@@ -2921,6 +2922,12 @@ export class NotificationsService implements OnModuleInit {
     const ownUserChannel = `user:${user.id}`;
     if (!requested || requested === 'events') {
       return ownUserChannel;
+    }
+
+    if (isCorporateManagerRole(user.role) && requested !== ownUserChannel) {
+      throw new ForbiddenException(
+        'Managers may only subscribe to their own notification channel.',
+      );
     }
 
     const sep = requested.indexOf(':');

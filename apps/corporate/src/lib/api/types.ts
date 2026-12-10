@@ -498,6 +498,7 @@ export interface ShiftTemplate {
   logoutTime: string;
   weekdays?: number[];
   employeeIds?: string[];
+  managerUserId?: string | null;
   isOvernight: boolean;
   isActive: boolean;
   status?: string;

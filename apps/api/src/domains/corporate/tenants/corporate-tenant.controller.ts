@@ -59,13 +59,13 @@ import {
   CorporateNoShowService,
   NoShowReactivationDecisionDto,
 } from '../no-shows/corporate-no-show.service';
+import { corporateManagerUserId } from '../../../common/utils/corporate-manager';
 
 const CORPORATE_PORTAL_ROLES = [UserRole.ADMIN, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER] as const;
 
 /** Office scope bound by CorporateAccessGuard (null = all offices / platform admin). */
 const scopeOf = (req: any): string[] | null => req?.corporateOfficeScope ?? null;
-const managerOf = (req: any): string | undefined =>
-  req?.user?.role === UserRole.CORPORATE_MANAGER ? req?.user?.id ?? req?.user?.sub : undefined;
+const managerOf = (req: any): string | undefined => corporateManagerUserId(req?.user);
 
 @ApiTags('Corporate ETS - Tenants, Offices & Employees')
 @ApiBearerAuth()
@@ -697,6 +697,7 @@ export class CorporateTenantController {
       page: page ? parseInt(page, 10) : undefined,
       limit: limit ? parseInt(limit, 10) : undefined,
       officeScope: scopeOf(req),
+      managerUserId: managerOf(req),
     });
   }
 
@@ -718,6 +719,7 @@ export class CorporateTenantController {
       requestId,
       req.user?.id || req.user?.sub,
       scopeOf(req),
+      managerOf(req),
     );
   }
 
@@ -741,6 +743,7 @@ export class CorporateTenantController {
       req.user?.id || req.user?.sub,
       body,
       scopeOf(req),
+      managerOf(req),
     );
   }
 
@@ -849,6 +852,7 @@ export class CorporateTenantController {
       page: page ? parseInt(page, 10) : undefined,
       limit: limit ? parseInt(limit, 10) : undefined,
       officeScope: scopeOf(req),
+      managerUserId: managerOf(req),
     });
   }
 
@@ -871,6 +875,7 @@ export class CorporateTenantController {
       req.user?.id || req.user?.sub,
       body,
       scopeOf(req),
+      managerOf(req),
     );
   }
 
@@ -891,6 +896,7 @@ export class CorporateTenantController {
       req.user?.id || req.user?.sub,
       body,
       scopeOf(req),
+      managerOf(req),
     );
   }
 }

@@ -3,11 +3,14 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
-import { UserRole } from '@adhocx/contracts';
+import { NotificationType, UserRole } from '@adhocx/contracts';
 import { AuditService } from '../../../modules/audit/audit.service';
 import { DatabaseService } from '../../../database/database.service';
+import { NotificationsService } from '../../../modules/notifications/notifications.service';
 import { CorporateTenantService } from './corporate-tenant.service';
 
 const REQUEST_STATUSES = ['PENDING', 'PROCESSING', 'APPROVED', 'REJECTED'] as const;
@@ -22,10 +25,13 @@ export interface ManualTripRequestInput {
 
 @Injectable()
 export class CorporateManagerRequestsService {
+  private readonly logger = new Logger(CorporateManagerRequestsService.name);
+
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
     private readonly tenantService: CorporateTenantService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   async submitIdUnblockRequest(userId: string) {
@@ -65,6 +71,12 @@ export class CorporateManagerRequestsService {
       entityType: 'CORPORATE_MANAGER_REQUEST',
       metadata: { tenantId: employee.tenantId, employeeId: employee.id },
     });
+    await this.notifyEmployeeManager(employee, {
+      title: 'ID unblock request',
+      body: `${employee.fullName ?? 'An employee'} submitted an ID unblock request.`,
+      actionUrl: '/manager/updates-approvals',
+      data: { requestId: request.id, type: 'ID_UNBLOCK' },
+    });
     return request;
   }
 
@@ -103,6 +115,12 @@ export class CorporateManagerRequestsService {
       entityId: request.id,
       entityType: 'CORPORATE_MANAGER_REQUEST',
       metadata: { tenantId: employee.tenantId, employeeId: employee.id },
+    });
+    await this.notifyEmployeeManager(employee, {
+      title: 'Address change request',
+      body: `${employee.fullName ?? 'An employee'} requested an address change.`,
+      actionUrl: '/manager/updates-approvals',
+      data: { requestId: request.id, type: 'ADDRESS_CHANGE' },
     });
     return request;
   }
@@ -240,6 +258,12 @@ export class CorporateManagerRequestsService {
       entityType: 'CORPORATE_MANAGER_REQUEST',
       metadata: { tenantId: employee.tenantId, employeeId: employee.id, scheduledDate: date, scheduledTime: time },
     });
+    await this.notifyEmployeeManager(employee, {
+      title: 'Manual trip request',
+      body: `${employee.fullName ?? 'An employee'} requested a manual trip on ${date} ${time}.`,
+      actionUrl: '/manager/updates-approvals',
+      data: { requestId: request.id, type: 'MANUAL_TRIP', scheduledDate: date },
+    });
     return request;
   }
 
@@ -371,6 +395,21 @@ export class CorporateManagerRequestsService {
         entityType: 'CORPORATE_MANAGER_REQUEST',
         metadata: { tenantId, employeeId: request.employeeId, requestType: request.type },
       });
+      if (request.employee?.userId && this.notifications) {
+        const approved = decision === 'APPROVE';
+        await this.notifications
+          .sendPushToUser(request.employee.userId, {
+            title: approved ? 'Request approved' : 'Request rejected',
+            body: approved
+              ? `Your ${request.type.toLowerCase().replace(/_/g, ' ')} request was approved.`
+              : `Your ${request.type.toLowerCase().replace(/_/g, ' ')} request was rejected${notes?.trim() ? `: ${notes.trim()}` : '.'}`,
+            type: NotificationType.SYSTEM,
+            saveInApp: true,
+            actionUrl: '/dashboard',
+            data: { kind: 'manager-request', requestType: request.type, status: updated.status },
+          })
+          .catch((err) => this.logger.warn(`Failed to notify employee of request decision: ${err?.message ?? err}`));
+      }
       return updated;
     } catch (error) {
       await this.db.corporateManagerRequest.updateMany({
@@ -394,6 +433,7 @@ export class CorporateManagerRequestsService {
         isActive: true,
         accessBlockedByNoShows: true,
         managerUserId: true,
+        fullName: true,
         locations: {
           select: { addressText: true },
           orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
@@ -413,6 +453,28 @@ export class CorporateManagerRequestsService {
     });
     if (!manager) throw new ForbiddenException('The signed-in manager does not belong to this corporate tenant');
     return manager.id;
+  }
+
+  private async notifyEmployeeManager(
+    employee: { id: string; managerUserId?: string | null; fullName?: string | null },
+    notification: {
+      title: string;
+      body: string;
+      actionUrl: string;
+      data?: Record<string, unknown>;
+    },
+  ) {
+    if (!employee.managerUserId || !this.notifications) return;
+    await this.notifications
+      .sendPushToUser(employee.managerUserId, {
+        title: notification.title,
+        body: notification.body,
+        type: NotificationType.SYSTEM,
+        saveInApp: true,
+        actionUrl: notification.actionUrl,
+        data: { ...notification.data, employeeId: employee.id },
+      })
+      .catch((err) => this.logger.warn(`Failed to notify manager: ${err?.message ?? err}`));
   }
 
   private isValidDate(value: string) {

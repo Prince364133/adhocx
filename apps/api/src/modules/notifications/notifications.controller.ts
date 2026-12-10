@@ -5,6 +5,7 @@ import {
   Patch,
   Delete,
   Body,
+  ForbiddenException,
   Param,
   ParseUUIDPipe,
   Query,
@@ -29,6 +30,7 @@ import {
 } from "@adhocx/contracts";
 import { NotificationsService, RealtimeEvent } from "./notifications.service";
 import { SseChannelGuard } from "./sse-channel.guard";
+import { isCorporateManagerRole } from "../../common/utils/corporate-manager";
 
 @ApiTags("Realtime & Notifications")
 @Controller("notifications")
@@ -50,9 +52,15 @@ export class NotificationsController {
     @Req() request?: { sseChannel?: string },
   ): Observable<{ data: RealtimeEvent }> {
     // SseChannelGuard has already authorized the requested channel against
-    // the caller's identity; fall back to the personal user channel.
+    // the caller's identity; fall back to the personal user channel and also
+    // enforce corporate manager isolation if invoked directly.
     const targetChannel =
       request?.sseChannel ?? channel ?? `user:${user.id}`;
+    if (isCorporateManagerRole(user.role) && targetChannel !== `user:${user.id}`) {
+      throw new ForbiddenException(
+        "Managers may only subscribe to their own notification channel.",
+      );
+    }
     return this.notificationsService.getEventStream(targetChannel);
   }
 

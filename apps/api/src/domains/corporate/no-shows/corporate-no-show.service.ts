@@ -5,9 +5,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { NotificationType } from '@adhocx/contracts';
 import { DatabaseService } from '../../../database/database.service';
 import { AuditService } from '../../../modules/audit/audit.service';
+import { NotificationsService } from '../../../modules/notifications/notifications.service';
 import { IST_OFFSET_MINUTES } from '../replanning/cutoff-policy';
 
 export const NO_SHOW_MONTHLY_LIMIT = 3;
@@ -29,6 +32,7 @@ export interface ListReactivationQuery {
   page?: number;
   limit?: number;
   officeScope?: string[] | null;
+  managerUserId?: string;
 }
 
 /**
@@ -64,6 +68,7 @@ export class CorporateNoShowService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -428,7 +433,7 @@ export class CorporateNoShowService {
         isActive: true,
         tenant: { status: 'ACTIVE' },
       },
-      select: { id: true, tenantId: true, officeId: true },
+      select: { id: true, tenantId: true, officeId: true, managerUserId: true, fullName: true },
     });
     if (!employee) {
       throw new NotFoundException(`Employee profile not found for user ${userId}`);
@@ -537,6 +542,19 @@ export class CorporateNoShowService {
       metadata: { employeeId: emp.id, tenantId: emp.tenantId, monthKey: state.monthKey },
     });
 
+    if (emp.managerUserId && this.notifications) {
+      await this.notifications
+        .sendPushToUser(emp.managerUserId, {
+          title: 'No-show reactivation request',
+          body: `${emp.fullName ?? 'An employee'} requested no-show access reactivation for ${state.monthKey}.`,
+          type: NotificationType.SYSTEM,
+          saveInApp: true,
+          actionUrl: '/manager/updates-approvals',
+          data: { requestId: created.id, monthKey: state.monthKey, employeeId: emp.id },
+        })
+        .catch((err) => this.logger.warn(`Failed to notify manager of reactivation request: ${err?.message ?? err}`));
+    }
+
     return this.serializeRequest(created);
   }
 
@@ -559,17 +577,18 @@ export class CorporateNoShowService {
     if (query?.employeeId) where.employeeId = query.employeeId;
     if (query?.monthKey) where.monthKey = String(query.monthKey);
 
+    const employeeWhere: Record<string, unknown> = {};
+    if (query?.managerUserId) employeeWhere.managerUserId = query.managerUserId;
     const officeScope = query?.officeScope ?? null;
     if (officeScope) {
       if (query?.officeId && !officeScope.includes(query.officeId)) {
         throw new ForbiddenException('Office is outside your corporate office scope');
       }
-      where.employee = {
-        officeId: query?.officeId ? query.officeId : { in: officeScope },
-      };
+      employeeWhere.officeId = query?.officeId ? query.officeId : { in: officeScope };
     } else if (query?.officeId) {
-      where.employee = { officeId: query.officeId };
+      employeeWhere.officeId = query.officeId;
     }
+    if (Object.keys(employeeWhere).length > 0) where.employee = employeeWhere;
 
     const page = Math.max(1, query?.page ?? 1);
     const limit = Math.min(100, Math.max(1, query?.limit ?? 20));
@@ -620,10 +639,11 @@ export class CorporateNoShowService {
     tenantId: string,
     requestId: string,
     officeScope?: string[] | null,
+    managerUserId?: string,
   ) {
     const request = await this.db.corporateNoShowReactivationRequest.findFirst({
       where: { id: requestId, tenantId },
-      include: { employee: { select: { id: true, officeId: true } } },
+      include: { employee: { select: { id: true, officeId: true, managerUserId: true, userId: true, fullName: true } } },
     });
     if (!request) {
       throw new NotFoundException(
@@ -637,6 +657,11 @@ export class CorporateNoShowService {
     ) {
       throw new ForbiddenException(
         'Request belongs to an office outside your corporate office scope',
+      );
+    }
+    if (managerUserId && request.employee?.managerUserId !== managerUserId) {
+      throw new ForbiddenException(
+        'Request belongs to an employee outside your team',
       );
     }
     return request;
@@ -669,8 +694,9 @@ export class CorporateNoShowService {
     actorUserId: string,
     dto?: NoShowReactivationDecisionDto,
     officeScope?: string[] | null,
+    managerUserId?: string,
   ) {
-    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope);
+    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope, managerUserId);
     const currentMonthKey = CorporateNoShowService.istMonthKey();
 
     if (request.monthKey !== currentMonthKey) {
@@ -736,6 +762,8 @@ export class CorporateNoShowService {
       },
     });
 
+    await this.notifyRequestEmployee(request, 'APPROVED', remarks);
+
     return this.serializeRequest(updated);
   }
 
@@ -746,8 +774,9 @@ export class CorporateNoShowService {
     actorUserId: string,
     dto?: NoShowReactivationDecisionDto,
     officeScope?: string[] | null,
+    managerUserId?: string,
   ) {
-    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope);
+    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope, managerUserId);
     const currentMonthKey = CorporateNoShowService.istMonthKey();
 
     if (request.monthKey !== currentMonthKey) {
@@ -794,6 +823,30 @@ export class CorporateNoShowService {
       metadata: { tenantId, employeeId: request.employeeId, monthKey: request.monthKey },
     });
 
+    await this.notifyRequestEmployee(request, 'REJECTED', remarks);
+
     return this.serializeRequest(updated);
+  }
+
+  private async notifyRequestEmployee(
+    request: { id: string; monthKey?: string | null; employee?: { userId?: string | null; fullName?: string | null } | null },
+    decision: 'APPROVED' | 'REJECTED',
+    remarks?: string | null,
+  ) {
+    const userId = request.employee?.userId;
+    if (!userId || !this.notifications) return;
+    const approved = decision === 'APPROVED';
+    await this.notifications
+      .sendPushToUser(userId, {
+        title: approved ? 'Reactivation approved' : 'Reactivation rejected',
+        body: approved
+          ? `Your no-show reactivation request for ${request.monthKey ?? 'this month'} was approved.`
+          : `Your no-show reactivation request was rejected${remarks ? `: ${remarks}` : '.'}`,
+        type: NotificationType.SYSTEM,
+        saveInApp: true,
+        actionUrl: '/no-shows',
+        data: { requestId: request.id, monthKey: request.monthKey, status: decision },
+      })
+      .catch((err) => this.logger.warn(`Failed to notify employee of reactivation decision: ${err?.message ?? err}`));
   }
 }

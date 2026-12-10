@@ -579,6 +579,41 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       expect(result).toMatchObject({ status: 'APPROVED' });
     });
 
+    it('restricts reactivation requests and reviews to the acting manager’s employees', async () => {
+      mockDb.corporateNoShowReactivationRequest.findMany.mockResolvedValue([]);
+      await riderService.listNoShowReactivationRequests(
+        mockTenant.id,
+        'PENDING',
+        'manager-1',
+      );
+      expect(mockDb.corporateNoShowReactivationRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: 'PENDING',
+            employee: { tenantId: mockTenant.id, managerUserId: 'manager-1' },
+          },
+        }),
+      );
+
+      mockDb.corporateNoShowReactivationRequest.updateMany.mockResolvedValue({ count: 1 });
+      mockDb.corporateNoShowReactivationRequest.findUnique.mockResolvedValue({ id: 'reactivation-1' });
+      await riderService.reviewNoShowReactivationRequest(
+        mockTenant.id,
+        'reactivation-1',
+        'manager-1',
+        'REJECTED',
+        undefined,
+        'manager-1',
+      );
+      expect(mockDb.corporateNoShowReactivationRequest.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            employee: { tenantId: mockTenant.id, managerUserId: 'manager-1' },
+          }),
+        }),
+      );
+    });
+
     it('snapshots monthly noShowCountAtDecision and clears block flags on APPROVED review', async () => {
       mockDb.corporateNoShowReactivationRequest.updateMany.mockResolvedValue({
         count: 1,

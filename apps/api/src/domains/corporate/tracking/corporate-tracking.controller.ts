@@ -15,7 +15,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { Observable } from 'rxjs';
+import { Observable, from } from 'rxjs';
+import { mergeMap } from 'rxjs/operators';
 import { UserRole } from '@adhocx/contracts';
 import { JwtAuthGuard } from '../../../common/guards/auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -33,7 +34,13 @@ const TENANT_BOUND_ROLES = new Set<string>([UserRole.CORPORATE_ADMIN, UserRole.C
 /** Tenant-bound callers are pinned to the tenant in their token (guard already checked the route). */
 export function trackingScopeOf(req: any): TrackingScope {
   const role = String(req?.user?.role ?? '').toUpperCase();
-  return TENANT_BOUND_ROLES.has(role) ? { tenantId: req?.user?.corporateTenantId ?? null } : {};
+  if (!TENANT_BOUND_ROLES.has(role)) return {};
+  const managerUserId =
+    role === UserRole.CORPORATE_MANAGER ? String(req?.user?.id || req?.user?.sub || '') || undefined : undefined;
+  return {
+    tenantId: req?.user?.corporateTenantId ?? null,
+    ...(managerUserId ? { managerUserId } : {}),
+  };
 }
 
 @ApiTags('Corporate ETS - Tracking, Timeline & Playback')
@@ -130,6 +137,16 @@ export class CorporateTrackingController {
     if ('tenantId' in scope && !scope.tenantId) throw new ForbiddenException('No corporate tenant on this account');
     const requestedTenantId = scope.tenantId ?? tenantId;
     const channel = requestedTenantId ? TelemetryChannels.tenantFleet(requestedTenantId) : TelemetryChannels.opsFleet;
+    if (scope.managerUserId && scope.tenantId) {
+      // Managers only receive fixes for routes carrying their own employees' stops.
+      return from(
+        this.tracking.listManagerRouteIds(scope.tenantId, scope.managerUserId),
+      ).pipe(
+        mergeMap((routeIds) =>
+          this.hub.openFleetStream(channel, streamContext(req), (fix) => routeIds.has(fix.routeId)),
+        ),
+      );
+    }
     return this.hub.openFleetStream(channel, streamContext(req));
   }
 

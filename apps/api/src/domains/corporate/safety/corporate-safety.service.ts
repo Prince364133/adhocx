@@ -464,8 +464,12 @@ export class CorporateSafetyService {
     tenantId?: string;
     activeOnly?: boolean;
     limit?: number;
+    managerUserId?: string;
   }) {
     const where: any = {};
+    if (query?.managerUserId) {
+      where.route = { stops: { some: { employee: { managerUserId: query.managerUserId } } } };
+    }
     if (query?.status) {
       where.status = query.status;
     } else if (query?.activeOnly) {

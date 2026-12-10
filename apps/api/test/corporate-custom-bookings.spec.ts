@@ -57,6 +57,51 @@ describe('Corporate Custom Bookings & Postpaid Guardrails', () => {
         }),
       );
     });
+
+    it('combines manager team scope with search instead of replacing either filter', async () => {
+      const db: any = {
+        corporateEmployee: {
+          findMany: jest.fn().mockResolvedValue([{ id: 'report-1' }]),
+        },
+        requirement: {
+          count: jest.fn().mockResolvedValue(0),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+      };
+      const service = new CorporateCustomBookingsService(db, {} as any, {} as any, {} as any);
+
+      await service.listBookings(
+        'tenant-1',
+        { search: 'airport' } as CorporateBookingQueryDto,
+        'manager-1',
+      );
+
+      expect(db.requirement.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            corporateTenantId: 'tenant-1',
+            OR: [
+              { riderEmployeeId: { in: ['report-1'] } },
+              {
+                customBookingItinerary: {
+                  path: ['passengers'],
+                  array_contains: [{ id: 'report-1' }],
+                },
+              },
+            ],
+            AND: [
+              {
+                OR: [
+                  { pickupAddress: { contains: 'airport', mode: 'insensitive' } },
+                  { dropAddress: { contains: 'airport', mode: 'insensitive' } },
+                  { notes: { contains: 'airport', mode: 'insensitive' } },
+                ],
+              },
+            ],
+          },
+        }),
+      );
+    });
   });
 
   describe('ValidationPipe compatibility with CorporateAccessGuard tenantId injection', () => {

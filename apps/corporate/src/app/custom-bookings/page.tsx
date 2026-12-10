@@ -366,6 +366,7 @@ function CustomBookingsInner() {
 function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantId: string; onClose: () => void; onBookingCreated: (closeDrawer?: boolean) => void }) {
   const [categories, setCategories] = useState<Array<{ vehicleType: string; categoryLabel?: string; maxSeats?: number; seatingCapacity?: string }>>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeeLoadError, setEmployeeLoadError] = useState<string | null>(null);
   const [employeeSearch, setEmployeeSearch] = useState('');
   const [riderLocations, setRiderLocations] = useState<EmployeeLocation[]>([]);
 
@@ -454,10 +455,38 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
       .vehicleCategories()
       .then((cats) => setCategories((cats || []).filter((c) => c.isActive !== false)))
       .catch(() => setCategories([]));
-    void employeeApi
-      .list(tenantId, { isActive: 'true', limit: 200 })
-      .then((res: any) => setEmployees(Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : []))
-      .catch(() => setEmployees([]));
+    let active = true;
+    const loadActiveEmployees = async () => {
+      const firstPage = await employeeApi.list(tenantId, {
+        isActive: 'true',
+        page: 1,
+        limit: 100,
+      });
+      const remainingPages = await Promise.all(
+        Array.from({ length: Math.max(0, firstPage.pagination.totalPages - 1) }, (_, index) =>
+          employeeApi.list(tenantId, {
+            isActive: 'true',
+            page: index + 2,
+            limit: 100,
+          }),
+        ),
+      );
+      return [...firstPage.items, ...remainingPages.flatMap((page) => page.items)];
+    };
+    setEmployeeLoadError(null);
+    void loadActiveEmployees()
+      .then((items) => {
+        if (active) setEmployees(items);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setEmployees([]);
+          setEmployeeLoadError(error instanceof Error ? error.message : 'Unable to load employees.');
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [tenantId]);
 
   const capacityForVehicle = (selectedType: string) => {
@@ -1097,7 +1126,8 @@ function BookingDrawerContent({ tenantId, onClose, onBookingCreated }: { tenantI
                     {employee.fullName} ({employee.employeeCode})
                   </label>
                 ))}
-                {!employees.length && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>No active employees found. You can still book for guests.</span>}
+                {employeeLoadError && <span role="alert" style={{ fontSize: 12, color: 'var(--color-danger-text, #B91C1C)' }}>{employeeLoadError}</span>}
+                {!employeeLoadError && !employees.length && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>No active employees found. You can still book for guests.</span>}
                 {!!employees.length && !filteredEmployees.length && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>No employees match your search.</span>}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>

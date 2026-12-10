@@ -192,13 +192,35 @@ export class CorporateShiftTemplateService {
     if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
       throw new ForbiddenException('Manager identity is required to list shift templates');
     }
-    return this.db.corporateShiftTemplate.findMany({
+    const employeeIds = actorRole === UserRole.CORPORATE_MANAGER
+      ? (await this.db.corporateEmployee.findMany({
+          where: { tenantId, managerUserId: actorUserId },
+          select: { id: true },
+        })).map((employee: { id: string }) => employee.id)
+      : undefined;
+    if (employeeIds && employeeIds.length === 0) return [];
+
+    const templates = await this.db.corporateShiftTemplate.findMany({
       where: {
         tenantId,
-        ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+        ...(actorRole === UserRole.CORPORATE_MANAGER
+          ? {
+              OR: [
+                { managerUserId: actorUserId },
+                { employeeIds: { hasSome: employeeIds ?? [] } },
+              ],
+            }
+          : {}),
       },
       orderBy: [{ loginTime: 'asc' }],
     });
+    if (!employeeIds) return templates;
+
+    const assignedToManager = new Set(employeeIds);
+    return templates.map((template: { employeeIds?: string[] }) => ({
+      ...template,
+      employeeIds: (template.employeeIds ?? []).filter((id) => assignedToManager.has(id)),
+    }));
   }
 
   async updateShiftTemplate(

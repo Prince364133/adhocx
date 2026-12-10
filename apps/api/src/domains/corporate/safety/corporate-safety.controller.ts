@@ -27,6 +27,7 @@ import { RolesGuard } from '../../../common/guards/roles.guard';
 import { CorporateAccessGuard } from '../../../common/guards/corporate-access.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CorporateResource, CorporateTenantScoped } from '../../../common/decorators/corporate-resource.decorator';
+import { corporateManagerUserId } from '../../../common/utils/corporate-manager';
 import { SOS_CLOSE_OUTCOMES, SosCloseOutcome, SosLifecycleNotesDto } from './safety.types';
 
 const NOTES_BODY = {
@@ -81,6 +82,7 @@ export class CorporateSafetyController {
     @Query('tenantId') tenantId?: string,
     @Query('activeOnly') activeOnly?: string,
     @Query('limit') limit?: string,
+    @Req() req?: any,
   ) {
     return this.safetyService.listSosAlerts({
       status,
@@ -88,6 +90,7 @@ export class CorporateSafetyController {
       tenantId,
       activeOnly: activeOnly === 'true',
       limit: limit ? parseInt(limit, 10) : undefined,
+      managerUserId: corporateManagerUserId(req?.user),
     });
   }
 
