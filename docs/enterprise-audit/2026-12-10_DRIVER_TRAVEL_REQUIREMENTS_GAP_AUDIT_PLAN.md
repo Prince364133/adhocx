@@ -246,17 +246,14 @@ Each phase is a separate implementation/review gate. Add or repair the automated
 
 ### Phase 8 - Cross-surface release verification
 
-**Final automated status:** API consolidated verification passed **7 suites / 97 tests**. Mobile consolidated verification passed **45 tests**. Admin and fleet typechecks passed. Shared contracts and API typecheck passed. Targeted mobile GPS analysis passed. `git diff --check` passed.
+**Latest targeted verification (commit `8e0d9fc2`):** cancellation/report API suites passed **38 tests**; the corrected 100 m lifecycle simulation passed **4 tests**; vendor cancellation Flutter suites passed **12 tests** and targeted Flutter analysis reported no issues; admin and fleet typechecks passed; fleet earnings UI passed **2 tests**. The production mobile release workflow completed successfully and generated APK/AAB/iOS outputs. Production API/EC2, fleet, and marketing deployment workflows also completed successfully.
 
-**Remaining release gates (not code-defect gaps):**
+**Remaining verification blockers:**
+- The full API CI job still fails: **14 suites / 35 tests failed**, with **135 suites / 1,749 tests passing** and 1 skipped suite. Failures include corporate lifecycle/billing/dispatch simulations, fleet endpoint matrix, Digio contract, and telemetry ingestion. The focused suites above pass, but these full-suite failures remain unclassified and must not be treated as passing.
 - Apply the dispatch-attempt Prisma migration in each deployment environment.
 - Verify and lock the production `DISPATCH_MAX_WAVES` value to 3.
 - Physical Android/iOS lifecycle testing for foreground page, background sheet/notification fallback, sound stop, notification branding/address, and offline screens.
 - Controlled multi-device timing and race simulations where OS behavior cannot be proven by unit/widget tests.
-
-- Run all focused phase suites together, API typecheck/build, relevant Flutter tests/analyze, and frontend typecheck for admin/fleet changes.
-- On real devices, verify Android notification icon, address, sound/vibration start and stop, notification tap routing, permission-denied fallback, and offline screen appearance. Verify employee app separately.
-- Run controlled multi-device dispatch simulations for three automatic waves, one manual retry, accept/decline/expiry races, and ledger reconciliation.
 - Do not release until all targeted tests pass and each test failure is classified as a code defect or a corrected fixture, not waived.
 
 ## 4. Recommended order
