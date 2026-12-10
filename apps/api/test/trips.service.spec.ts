@@ -494,6 +494,7 @@ describe('TripsService Unit Tests', () => {
         tollCharges: 150,
         parkingCharges: 40,
         currentLocation: { latitude: 17.604, longitude: 78.5714 },
+        accuracyM: 10,
       } as any);
 
       expect(tx.driver.update).toHaveBeenCalledWith(
@@ -531,6 +532,7 @@ describe('TripsService Unit Tests', () => {
 
       const result = await service.completeTrip('trip-z1', 'usr-drv-1', {
         currentLocation: { latitude: 17.604, longitude: 78.5714 },
+        accuracyM: 10,
       } as any);
 
       expect(result.status).toBe(TripStatus.COMPLETED);
@@ -625,6 +627,7 @@ describe('TripsService Unit Tests', () => {
       await expect(
         service.markArrived('trip-geo-1', 'usr-drv-1', {
           currentLocation: { latitude: 28.6159, longitude: 77.209 },
+          accuracyM: 10,
         }),
       ).rejects.toThrow(BadRequestException);
 
@@ -650,6 +653,7 @@ describe('TripsService Unit Tests', () => {
       // ~55m north of pickup -> accepted
       const res = await service.markArrived('trip-geo-1', 'usr-drv-1', {
         currentLocation: { latitude: 28.6144, longitude: 77.209 },
+        accuracyM: 10,
       });
       expect(res.status).toBe(TripStatus.ARRIVED);
       expect(notifications.sendPushToUser).toHaveBeenCalledWith(

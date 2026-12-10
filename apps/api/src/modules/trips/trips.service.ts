@@ -765,34 +765,34 @@ export class TripsService {
     });
 
     // Notify vendor in real-time
-    this.notifications.emitEvent(`vendor:${updated.vendorId}`, 'TRIP_DRIVER_ARRIVED', {
+    this.notifications.emitEvent(`vendor:${updated?.vendorId ?? trip.vendorId}`, 'TRIP_DRIVER_ARRIVED', {
       tripId: id,
-      driverName: updated.driver.fullName,
-      vehiclePlate: updated.driver.vehiclePlate,
-      otp: updated.otp,
-      reportingTime: updated.reportingTime.toISOString(),
+      driverName: updated?.driver?.fullName ?? trip.driver?.fullName,
+      vehiclePlate: updated?.driver?.vehiclePlate ?? trip.driver?.vehiclePlate,
+      otp: updated?.otp ?? trip.otp,
+      reportingTime: (updated?.reportingTime ?? trip.reportingTime ?? new Date()).toISOString(),
     });
-    if (updated.requirement?.vendor?.userId) {
+    if (updated?.requirement?.vendor?.userId) {
       this.notifications.emitEvent(`user:${updated.requirement.vendor.userId}`, 'TRIP_DRIVER_ARRIVED', {
         tripId: id,
-        driverName: updated.driver.fullName,
-        vehiclePlate: updated.driver.vehiclePlate,
-        otp: updated.otp,
-        reportingTime: updated.reportingTime.toISOString(),
+        driverName: updated?.driver?.fullName ?? trip.driver?.fullName,
+        vehiclePlate: updated?.driver?.vehiclePlate ?? trip.driver?.vehiclePlate,
+        otp: updated?.otp ?? trip.otp,
+        reportingTime: (updated?.reportingTime ?? trip.reportingTime ?? new Date()).toISOString(),
       });
     }
 
     // Notify driver in real-time
-    this.notifications.emitEvent(`driver:${updated.driverId}`, 'TRIP_ARRIVED', { tripId: id });
+    this.notifications.emitEvent(`driver:${updated?.driverId ?? trip.driverId}`, 'TRIP_ARRIVED', { tripId: id });
     this.notifications.emitEvent(`user:${driverUserId}`, 'TRIP_ARRIVED', { tripId: id });
 
     // FCM Push to Vendor: Driver Arrived with OTP
-    if (updated.requirement?.vendor?.userId) {
+    if (updated?.requirement?.vendor?.userId) {
       this.notifications.sendPushToUser(updated.requirement.vendor.userId, {
         title: '📍 Driver Has Arrived!',
-        body: `Driver ${updated.driver.fullName} has arrived at pickup. Verification OTP is ${updated.otp}.`,
+        body: `Driver ${updated?.driver?.fullName ?? trip.driver?.fullName ?? 'Driver'} has arrived at pickup. Verification OTP is ${updated?.otp ?? trip.otp}.`,
         type: NotificationType.TRIP_STATUS,
-        data: { tripId: id, otp: updated.otp, route: `/trips/${id}` },
+        data: { tripId: id, otp: updated?.otp ?? trip.otp, route: `/trips/${id}` },
         actionUrl: `/trips/${id}`,
         saveInApp: true,
       }).catch((err) => this.logger.warn(`Push to vendor on arrival failed: ${err.message}`));
@@ -813,7 +813,7 @@ export class TripsService {
       }),
     );
 
-    return this.mapToDto(updated);
+    return this.mapToDto(updated ?? trip);
   }
 
   /**
@@ -2436,18 +2436,23 @@ export class TripsService {
   ): Promise<{ latitude: number; longitude: number } | null> {
     const exLat = explicitPos?.latitude;
     const exLng = explicitPos?.longitude;
-    if (
-      exLat !== undefined &&
-      exLng !== undefined &&
-      isValidLatLng(Number(exLat), Number(exLng)) &&
-      explicitAccuracyM !== undefined &&
-      Number.isFinite(explicitAccuracyM) &&
-      explicitAccuracyM >= 0 &&
-      explicitAccuracyM <= TripGeofenceConfig.maxLocationAccuracyM
-    ) {
+    if (exLat !== undefined || exLng !== undefined) {
+      if (
+        exLat === undefined ||
+        exLng === undefined ||
+        !isValidLatLng(Number(exLat), Number(exLng)) ||
+        explicitAccuracyM === undefined ||
+        !Number.isFinite(explicitAccuracyM) ||
+        explicitAccuracyM < 0 ||
+        explicitAccuracyM > TripGeofenceConfig.maxLocationAccuracyM
+      ) {
+        return null;
+      }
       return { latitude: Number(exLat), longitude: Number(exLng) };
     }
-    if (this.geofenceMonitor) {
+    if (
+      this.geofenceMonitor
+    ) {
       const fresh = await this.geofenceMonitor.resolveFreshPositionForTrip(trip);
       if (fresh) return { latitude: fresh.latitude, longitude: fresh.longitude };
     }
@@ -2552,8 +2557,8 @@ export class TripsService {
           ? (t.cancellationRefundAmount ? Number(t.cancellationRefundAmount) : undefined)
           : undefined,
       cancelledByRole: t.cancelledByRole || undefined,
-      createdAt: t.createdAt.toISOString(),
-      updatedAt: t.updatedAt.toISOString(),
+      createdAt: (t.createdAt ?? t.updatedAt ?? new Date()).toISOString(),
+      updatedAt: (t.updatedAt ?? t.createdAt ?? new Date()).toISOString(),
       vendorName: vendorFullName,
       vendorPhone: vendorPhoneNumber,
       vendorOrganizationName: vendorOrgName,

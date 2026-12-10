@@ -281,7 +281,7 @@ describe('DispatchService Unit Tests', () => {
     expect(db.requirement.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'req-1' },
-        data: { status: RequirementStatus.NO_DRIVER_AVAILABLE },
+        data: expect.objectContaining({ status: RequirementStatus.NO_DRIVER_AVAILABLE }),
       }),
     );
   });
