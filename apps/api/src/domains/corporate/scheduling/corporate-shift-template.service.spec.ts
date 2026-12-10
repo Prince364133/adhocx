@@ -328,7 +328,8 @@ describe('CorporateShiftTemplateService manager workflows', () => {
     expect(updates).toContainEqual(expect.objectContaining({ step: 'routes', status: 'failed' }));
   });
 
-  it('does not allow a manager to update another manager’s template', async () => {
+  it('does not allow a manager to update a shift outside their visibility', async () => {
+    db.corporateEmployee.findMany.mockResolvedValue([{ id: 'employee-1' }]);
     db.corporateShiftTemplate.findFirst.mockResolvedValue(null);
 
     await expect(
@@ -345,9 +346,85 @@ describe('CorporateShiftTemplateService manager workflows', () => {
       where: {
         id: 'shift-2',
         tenantId: 'tenant-1',
-        managerUserId: 'manager-1',
+        OR: [
+          { managerUserId: 'manager-1' },
+          { employeeIds: { hasSome: ['employee-1'] } },
+        ],
       },
     });
+  });
+
+  it('lets a manager update only their own employees on a shared shift', async () => {
+    db.corporateEmployee.findMany.mockResolvedValue([{ id: 'emp-mine-1' }, { id: 'emp-mine-2' }]);
+    db.corporateEmployee.count.mockResolvedValue(1);
+    db.corporateShiftTemplate.findMany.mockResolvedValue([]);
+    const sharedShift = {
+      id: 'shift-shared',
+      tenantId: 'tenant-1',
+      managerUserId: 'manager-2',
+      name: 'Morning',
+      loginTime: '09:00',
+      logoutTime: '17:00',
+      weekdays: [1, 2, 3, 4, 5],
+      employeeIds: ['emp-mine-1', 'emp-other-1', 'emp-other-2'],
+      isOvernight: false,
+      isActive: true,
+      updatedAt: new Date('2026-01-01'),
+    };
+    db.corporateShiftTemplate.findFirst.mockResolvedValue(sharedShift);
+    db.corporateShiftTemplate.findUnique.mockResolvedValue({
+      ...sharedShift,
+      employeeIds: ['emp-other-1', 'emp-other-2', 'emp-mine-2'],
+    });
+
+    const result = await service.updateShiftTemplate(
+      'tenant-1',
+      'shift-shared',
+      { employeeIds: ['emp-mine-2'] },
+      'manager-1',
+      UserRole.CORPORATE_MANAGER,
+    );
+
+    expect(db.corporateShiftTemplate.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          employeeIds: expect.arrayContaining(['emp-other-1', 'emp-other-2', 'emp-mine-2']),
+        }),
+      }),
+    );
+    const written = db.corporateShiftTemplate.updateMany.mock.calls[0][0].data.employeeIds;
+    expect(written).toHaveLength(3);
+    expect(written).not.toContain('emp-mine-1');
+    expect(result.employeeIds).toEqual(['emp-mine-2']);
+  });
+
+  it('rejects metadata changes by a manager even on their own shift', async () => {
+    db.corporateEmployee.findMany.mockResolvedValue([{ id: 'emp-mine-1' }]);
+    db.corporateEmployee.count.mockResolvedValue(1);
+    db.corporateShiftTemplate.findFirst.mockResolvedValue({
+      id: 'shift-shared',
+      tenantId: 'tenant-1',
+      managerUserId: 'manager-1',
+      name: 'Morning',
+      loginTime: '09:00',
+      logoutTime: '17:00',
+      weekdays: [1, 2, 3, 4, 5],
+      employeeIds: ['emp-mine-1'],
+      isOvernight: false,
+      isActive: true,
+      updatedAt: new Date('2026-01-01'),
+    });
+
+    await expect(
+      service.updateShiftTemplate(
+        'tenant-1',
+        'shift-shared',
+        { name: 'Renamed', employeeIds: ['emp-mine-1'] },
+        'manager-1',
+        UserRole.CORPORATE_MANAGER,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(db.corporateShiftTemplate.updateMany).not.toHaveBeenCalled();
   });
 
   it('deletes only a manager-owned shift template and audits the deletion', async () => {

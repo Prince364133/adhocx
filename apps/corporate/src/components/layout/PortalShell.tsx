@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ContentLoadingSkeleton, PageLoadingSkeleton, SkeletonBone } from '@adhocx/ui/page-loading';
 import {
   LayoutDashboard,
@@ -292,8 +292,33 @@ function Sidebar() {
   );
 }
 
+/**
+ * A notification counts as "viewed" when the user is on the same page AND the
+ * destination's primary resource param (first query param, e.g. ?ticket=, ?request=)
+ * matches the current URL. Destinations without params match on path alone.
+ */
+function notificationDestinationMatchesLocation(
+  destination: string,
+  pathname: string,
+  searchParams: URLSearchParams,
+): boolean {
+  try {
+    const url = new URL(destination, window.location.origin);
+    const destPath = url.pathname.replace(/\/+$/, '') || '/';
+    const currentPath = pathname.replace(/\/+$/, '') || '/';
+    if (destPath !== currentPath) return false;
+    const firstParam = url.searchParams.keys().next().value as string | undefined;
+    if (!firstParam) return true;
+    return url.searchParams.get(firstParam) === searchParams.get(firstParam);
+  } catch {
+    return false;
+  }
+}
+
 function TopBar() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { user, tenant, tenantError, logout, status, corporateRole } = useSession();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -463,6 +488,39 @@ function TopBar() {
       );
     }
   }
+
+  // Auto mark-as-read: when the user views the resource a notification points
+  // to (e.g. opens a ticket from Employee Support instead of clicking the
+  // notification), mark it read. Works for every notification type.
+  const autoReadKeyRef = useRef('');
+  useEffect(() => {
+    const unread = notifications.filter((item) => !item.isRead);
+    if (unread.length === 0 || !pathname) return;
+    const currentSearch = new URLSearchParams(searchParams?.toString() ?? '');
+    const toMark = unread.filter((item) => {
+      const destination = resolveNotificationDestination(item);
+      return destination
+        ? notificationDestinationMatchesLocation(destination, pathname, currentSearch)
+        : false;
+    });
+    if (toMark.length === 0) return;
+    const markKey = `${pathname}?${currentSearch.toString()}:${toMark.map((n) => n.id).sort().join(',')}`;
+    if (autoReadKeyRef.current === markKey) return;
+    autoReadKeyRef.current = markKey;
+
+    const markedIds = new Set(toMark.map((n) => n.id));
+    setNotifications((current) =>
+      current.map((item) => (markedIds.has(item.id) ? { ...item, isRead: true } : item)),
+    );
+    setUnreadCount((current) => Math.max(0, current - toMark.length));
+    void Promise.all(
+      toMark.map((item) =>
+        notificationsApi.markRead(item.id).catch(() => {
+          // Keep the optimistic state; the next poll will reconcile.
+        }),
+      ),
+    );
+  }, [notifications, pathname, searchParams]);
 
   async function handleMarkAllNotificationsRead() {
     setMarkingAllRead(true);

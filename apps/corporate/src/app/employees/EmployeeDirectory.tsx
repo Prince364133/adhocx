@@ -1339,20 +1339,20 @@ export default function EmployeeDirectory({
               <col style={{ width: 100 }} />
               <col style={{ width: 120 }} />
               <col />
-              <col style={{ width: 130 }} />
+              {!managerAccess && <col style={{ width: 130 }} />}
               {!managerAccess && <col style={{ width: 64 }} />}
             </colgroup>
-            <thead><tr><th style={{ width: '40px' }}><input type="checkbox" checked={selectedEmployeeIds.size === employees.length && employees.length > 0} onChange={toggleSelectAll} aria-label="Select all employees" /></th><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Gender</th><th>Shift Name</th><th>Address</th><th>Manager</th>{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
+            <thead><tr><th style={{ width: '40px' }}><input type="checkbox" checked={selectedEmployeeIds.size === employees.length && employees.length > 0} onChange={toggleSelectAll} aria-label="Select all employees" /></th><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Gender</th><th>Shift Name</th><th>Address</th>{!managerAccess && <th>Manager</th>}{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
             <tbody>
-              {loading && <TableSkeletonRows columns={managerAccess ? 9 : 10} rows={8} />}
+              {loading && <TableSkeletonRows columns={managerAccess ? 8 : 10} rows={8} />}
               {!loading && loadError && (
-                <tr><td className={styles.emptyState} colSpan={managerAccess ? 9 : 10}>
+                <tr><td className={styles.emptyState} colSpan={managerAccess ? 8 : 10}>
                   <strong>Unable to load employees</strong><span>{loadError}</span>
                   <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Try again</button>
                 </td></tr>
               )}
               {!loading && !loadError && employees.length === 0 && (
-                <tr><td className={styles.emptyState} colSpan={managerAccess ? 9 : 10}>
+                <tr><td className={styles.emptyState} colSpan={managerAccess ? 8 : 10}>
                   {!managerAccess && <Users size={22} />}<strong>No employees found</strong>
                   {!managerAccess && <span>{filtersActive ? 'Try adjusting the filters.' : 'This tenant has no employee records yet.'}</span>}
                   {!managerAccess && filtersActive && <button type="button" onClick={clearFilters}>Clear filters</button>}
@@ -1396,7 +1396,7 @@ export default function EmployeeDirectory({
                       : shiftNamesByEmployee.get(employee.id)?.join(', ') || '-'}
                   </td>
                   <td className={styles.addressCell}>{employee.homeAddress || '-'}</td>
-                  <td className={styles.cellCenter}>{manager?.fullName || manager?.email || '-'}</td>
+                  {!managerAccess && <td className={styles.cellCenter}>{manager?.fullName || manager?.email || '-'}</td>}
                   {!managerAccess && <td><div className={styles.rowActions}>
                     <button type="button" className={styles.actionButton} aria-label={`Edit ${employee.fullName}`} title="Edit employee" onClick={(e) => { e.stopPropagation(); openEditor(employee); }}><Pencil size={15} /></button>
                     <button type="button" className={styles.actionButton} aria-label={`Delete ${employee.fullName}`} title="Delete employee" onClick={(e) => { e.stopPropagation(); setDeleteTarget(employee); }}><Trash2 size={15} /></button>
