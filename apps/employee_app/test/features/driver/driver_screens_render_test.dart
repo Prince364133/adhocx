@@ -25,7 +25,8 @@ final _screens = <String, Widget Function()>{
 /// Screens with an intentionally fixed backdrop (lock screen / sheet scrim).
 const _fixedBackdrop = {'Assignment notification', 'Contact driver sheet'};
 
-Future<void> _pump(WidgetTester tester, Widget screen, {bool dark = false}) async {
+Future<void> _pump(WidgetTester tester, Widget screen,
+    {bool dark = false}) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -60,10 +61,9 @@ void main() {
 
         expect(tester.takeException(), isNull);
         if (!_fixedBackdrop.contains(name)) {
-          final scaffold =
-              tester.widget<Scaffold>(find.byType(Scaffold).first);
+          final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
           expect(scaffold.backgroundColor,
-              dark ? AppColors.bgDark : AppColors.bgLight);
+              dark ? AppColors.bgDark : AppColors.employeeBackground);
         }
         await tester.pumpWidget(const SizedBox.shrink());
       });

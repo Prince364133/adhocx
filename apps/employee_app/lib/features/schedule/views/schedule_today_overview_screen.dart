@@ -111,7 +111,7 @@ class _ScheduleTodayOverviewScreenState
                   onSosTap: () => context.push(AppRoutes.safetySos),
                   onNoShowTap: () => context.push(AppRoutes.myNoShows),
                   noShowCount: features?.noShowCount ?? 0,
-                  onProfileTap: () => context.push(AppRoutes.profileDetails),
+                  onProfileTap: () => context.push(AppRoutes.profileOverview),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
                 Row(
@@ -267,7 +267,7 @@ class _ScheduleTodayOverviewScreenState
           ),
         ),
       ),
-      bottomNavigationBar: const EmployeeBottomNavBar(currentIndex: 1),
+      bottomNavigationBar: const EmployeeBottomNavBar(currentIndex: -1),
     );
   }
 

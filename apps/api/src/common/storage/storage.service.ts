@@ -1,4 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   S3Client,
@@ -81,6 +85,7 @@ export class StorageService {
   private readonly uploadDir = path.resolve(process.cwd(), 'uploads');
 
   private s3Client: S3Client | null = null;
+  private storageDriver: 'r2' | 'local' = 'local';
   private bucketName: string = '';
   private publicUrl: string = '';
 
@@ -116,27 +121,42 @@ export class StorageService {
         'https://pub-6b0e7f5bbf684bc7aa7bb5f04e679bf7.r2.dev'
       ).replace(/\/+$/, '');
 
-      if (accessKeyId && secretAccessKey && endpoint) {
-        this.s3Client = new S3Client({
-          region: 'auto',
-          endpoint,
-          credentials: {
-            accessKeyId,
-            secretAccessKey,
-          },
-        });
-        this.logger.log(
-          `Cloudflare R2 storage initialized (Bucket: ${this.bucketName})`,
-        );
-      } else {
-        this.logger.log('Using local disk storage for uploads.');
+      const driver =
+        this.configService?.get<string>('storage.driver') ||
+        process.env.STORAGE_DRIVER ||
+        (accessKeyId ? 'r2' : 'local');
+      if (driver !== 'r2' && driver !== 'local') {
+        throw new Error(`Unsupported storage driver: ${driver}`);
       }
+
+      this.storageDriver = driver;
+      if (this.storageDriver === 'local') {
+        this.logger.log('Using local disk storage for uploads.');
+        return;
+      }
+
+      if (!accessKeyId || !secretAccessKey || !endpoint) {
+        throw new Error(
+          'R2 storage is selected but its required configuration is missing.',
+        );
+      }
+
+      this.s3Client = new S3Client({
+        region: 'auto',
+        endpoint,
+        credentials: {
+          accessKeyId,
+          secretAccessKey,
+        },
+      });
+      this.logger.log(
+        `Cloudflare R2 storage initialized (Bucket: ${this.bucketName})`,
+      );
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : String(err);
-      this.logger.warn(
-        `Cloudflare R2 client init fallback to local: ${errorMsg}`,
-      );
+      this.logger.error(`Storage initialization failed: ${errorMsg}`);
       this.s3Client = null;
+      throw err;
     }
   }
 
@@ -161,8 +181,14 @@ export class StorageService {
     const safeFilename = sanitized.filename;
     const key = `documents/${safeFilename}`;
 
-    // 2. Upload to Cloudflare R2 if client is configured
-    if (this.s3Client) {
+    // 2. Upload to Cloudflare R2 when it is the selected storage driver
+    if (this.storageDriver === 'r2') {
+      if (!this.s3Client) {
+        throw new ServiceUnavailableException(
+          'Cloudflare R2 storage is unavailable.',
+        );
+      }
+
       try {
         await this.s3Client.send(
           new PutObjectCommand({
@@ -196,7 +222,10 @@ export class StorageService {
         };
       } catch (r2Error: unknown) {
         const msg = r2Error instanceof Error ? r2Error.message : String(r2Error);
-        this.logger.warn(`Cloudflare R2 upload failed (${msg}), falling back to local.`);
+        this.logger.error(`Cloudflare R2 upload failed: ${msg}`);
+        throw new ServiceUnavailableException(
+          'Cloudflare R2 upload failed. Please try again.',
+        );
       }
     }
 

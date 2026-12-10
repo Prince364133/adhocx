@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
-import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
+import 'help_support_widgets.dart';
 import 'incident_attachments.dart';
 
 /// Shared scaffold for incident / complaint / lost-property forms,
@@ -15,13 +15,11 @@ import 'incident_attachments.dart';
 class IncidentFormScreen extends StatefulWidget {
   final String title;
   final String? intro;
-  final Widget? header;
   final List<Widget> Function(BuildContext context) topFields;
   final String descriptionLabel;
   final String descriptionHint;
   final String mediaLabel;
   final String submitLabel;
-  final String submittedMessage;
   final String ticketCategory;
   final String? ticketSubject;
   final String ticketPriority;
@@ -30,13 +28,11 @@ class IncidentFormScreen extends StatefulWidget {
     super.key,
     required this.title,
     this.intro,
-    this.header,
     required this.topFields,
     required this.descriptionLabel,
     required this.descriptionHint,
-    this.mediaLabel = 'Add Photos / Video (Optional)',
+    this.mediaLabel = 'Attachments (optional)',
     required this.submitLabel,
-    required this.submittedMessage,
     this.ticketCategory = 'GENERAL_SUPPORT',
     this.ticketSubject,
     this.ticketPriority = 'MEDIUM',
@@ -51,12 +47,12 @@ class IncidentFormScreen extends StatefulWidget {
 }
 
 class _IncidentFormScreenState extends State<IncidentFormScreen> {
-  static const _maxLength = 200;
   final TextEditingController _description = TextEditingController();
   final List<TicketAttachment> _attachments = [];
   bool _submitting = false;
   bool _picking = false;
   String? _attachmentError;
+  String? _submitError;
 
   @override
   void initState() {
@@ -113,33 +109,18 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
 
   Future<void> _submit() async {
     final desc = _description.text.trim();
-    if (desc.isEmpty || _submitting) return;
+    if (_submitting) return;
 
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _submitError = null;
+    });
     final data = maybeEmployeeData(context);
     try {
       if (data == null) {
         throw StateError('Unable to verify your existing support tickets.');
       }
-      await data.loadTickets(force: true);
-      if (data.ticketsError != null) {
-        throw StateError(
-            'Could not check your existing tickets. Please retry.');
-      }
-      if (data.hasActiveSupportTicket) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'You already have an open ticket. Close it before raising another.',
-              ),
-              backgroundColor: AppColors.error,
-            ),
-          );
-        }
-        return;
-      }
-      await data.repository.createTicket(
+      final ticket = await data.repository.createTicket(
         category: widget.ticketCategory,
         subject: widget.ticketSubject ?? widget.title,
         description: desc,
@@ -148,25 +129,12 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
             .map((a) => a.toMultipartFile())
             .toList(growable: false),
       );
-      await data.loadTickets(force: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(widget.submittedMessage),
-          backgroundColor: AppColors.success,
-        ),
-      );
-      context.push(AppRoutes.myRequestsTickets);
+      context.push(AppRoutes.ticketSubmitted, extra: ticket);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Unable to submit ticket: ${e.toString().replaceFirst('Exception: ', '')}',
-          ),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      setState(() => _submitError =
+          'Unable to submit ticket: ${e.toString().replaceFirst('Exception: ', '')}');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -175,73 +143,153 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    final canSubmit = _description.text.trim().isNotEmpty && !_submitting;
+    final canSubmit = !_submitting;
 
     return Scaffold(
       backgroundColor: p.background,
-      appBar: EmployeeAppBar(title: widget.title),
+      appBar: HelpSupportAppBar(title: widget.title),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageHorizontal,
-            vertical: AppSpacing.xl,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.pageHorizontal,
+            AppSpacing.md,
+            AppSpacing.pageHorizontal,
+            AppSpacing.xl,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.header != null) ...[
-                widget.header!,
-                const SizedBox(height: AppSpacing.lg),
-              ],
               if (widget.intro != null) ...[
-                Text(widget.intro!,
-                    style: AppTypography.body(color: p.textSecondary)),
-                const SizedBox(height: AppSpacing.xxl),
-              ],
-              ...widget.topFields(context),
-              FormFieldLabel(widget.descriptionLabel),
-              TextField(
-                controller: _description,
-                maxLines: 4,
-                maxLength: _maxLength,
-                textCapitalization: TextCapitalization.sentences,
-                style: AppTypography.body(color: p.textPrimary),
-                cursorColor: p.accent,
-                decoration: InputDecoration(
-                  hintText: widget.descriptionHint,
-                  hintStyle: AppTypography.body(color: p.textMuted),
-                  counterStyle: AppTypography.micro(color: p.textMuted),
-                  filled: true,
-                  fillColor: p.surface,
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: AppRadius.borderXl,
-                    borderSide: BorderSide(color: p.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: AppRadius.borderXl,
-                    borderSide: BorderSide(color: p.accent, width: 1.5),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Text(
+                    widget.intro!,
+                    style: AppTypography.body(color: p.textSecondary),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              FormFieldLabel(widget.mediaLabel),
-              IncidentAttachmentsBar(
-                attachments: _attachments,
-                picking: _picking,
-                error: _attachmentError,
-                onAdd: _pickAttachments,
-                onRemove: _removeAttachment,
-              ),
-              const SizedBox(height: AppSpacing.xxxl),
-              EmployeePrimaryButton(
-                label: widget.submitLabel,
-                isLoading: _submitting,
-                onPressed: canSubmit ? _submit : null,
+              ],
+              if (_submitError != null) ...[
+                _SubmitErrorBanner(
+                  message: _submitError!,
+                  submitting: _submitting,
+                  onRetry: _submit,
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              HelpSupportPanel(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...widget.topFields(context),
+                    FormFieldLabel(widget.descriptionLabel),
+                    TextField(
+                      controller: _description,
+                      maxLines: 4,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: AppTypography.small(color: p.textPrimary),
+                      cursorColor: AppColors.employeeHeader,
+                      decoration: InputDecoration(
+                        hintText: widget.descriptionHint,
+                        hintStyle: AppTypography.small(color: p.textMuted),
+                        filled: true,
+                        fillColor: p.surface,
+                        contentPadding: const EdgeInsets.all(AppSpacing.md),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.borderLg,
+                          borderSide:
+                              const BorderSide(color: AppColors.employeeBorder),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.borderLg,
+                          borderSide: const BorderSide(
+                            color: AppColors.employeeHeader,
+                            width: 1.3,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Row(
+                      children: [
+                        Expanded(child: FormFieldLabel(widget.mediaLabel)),
+                        Text(
+                          '${_attachments.length}/$kMaxTicketAttachments added',
+                          style: AppTypography.caption(color: p.textSecondary),
+                        ),
+                      ],
+                    ),
+                    IncidentAttachmentsBar(
+                      attachments: _attachments,
+                      picking: _picking,
+                      error: _attachmentError,
+                      onAdd: _pickAttachments,
+                      onRemove: _removeAttachment,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    HelpSupportPrimaryButton(
+                      label: widget.submitLabel,
+                      onPressed: canSubmit ? _submit : null,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SubmitErrorBanner extends StatelessWidget {
+  final String message;
+  final bool submitting;
+  final VoidCallback onRetry;
+
+  const _SubmitErrorBanner({
+    required this.message,
+    required this.submitting,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.errorContainer,
+        borderRadius: AppRadius.borderLg,
+        border: Border.all(color: AppColors.error.withAlpha(70)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_rounded, color: AppColors.errorText, size: 18),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your details are still here. Review the error and try again.',
+                  style: AppTypography.caption(color: AppColors.errorText),
+                ),
+                Text(
+                  message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.micro(color: p.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: submitting ? null : onRetry,
+            child: Text(submitting ? 'Retrying' : 'Retry'),
+          ),
+        ],
       ),
     );
   }
@@ -259,9 +307,9 @@ class FormFieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Text(
         text,
-        style: AppTypography.small(
+        style: AppTypography.caption(
           color: p.textPrimary,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
@@ -288,21 +336,25 @@ class FormSelectField extends StatelessWidget {
       isExpanded: true,
       dropdownColor: p.surface,
       icon: Icon(Icons.keyboard_arrow_down_rounded, color: p.textSecondary),
-      style: AppTypography.bodyMedium(color: p.textPrimary),
+      style: AppTypography.small(color: p.textPrimary),
       decoration: InputDecoration(
         filled: true,
         fillColor: p.surface,
+        isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderXl,
-          borderSide: BorderSide(color: p.border),
+          borderRadius: AppRadius.borderLg,
+          borderSide: const BorderSide(color: AppColors.employeeBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderXl,
-          borderSide: BorderSide(color: p.accent, width: 1.5),
+          borderRadius: AppRadius.borderLg,
+          borderSide: const BorderSide(
+            color: AppColors.employeeHeader,
+            width: 1.3,
+          ),
         ),
       ),
       items: [
@@ -316,32 +368,42 @@ class FormSelectField extends StatelessWidget {
 }
 
 class FormValueBox extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
   final String title;
   final String? subtitle;
+  final bool showChevron;
 
   const FormValueBox({
     super.key,
     required this.icon,
     required this.title,
     this.subtitle,
+    this.showChevron = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    return AppCard(
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: AppRadius.borderLg,
+        border: Border.all(color: AppColors.employeeBorder),
+      ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: p.accent),
-          const SizedBox(width: AppSpacing.md),
+          if (icon != null) ...[
+            Icon(icon, size: 17, color: AppColors.employeeHeader),
+            const SizedBox(width: AppSpacing.md),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: AppTypography.bodyMedium(
+                  style: AppTypography.small(
                     color: p.textPrimary,
                     fontWeight: FontWeight.w600,
                   ),
@@ -352,6 +414,9 @@ class FormValueBox extends StatelessWidget {
               ],
             ),
           ),
+          if (showChevron)
+            Icon(Icons.keyboard_arrow_down_rounded,
+                color: p.textSecondary, size: 18),
         ],
       ),
     );

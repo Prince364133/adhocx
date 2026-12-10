@@ -11,6 +11,7 @@ class AppCard extends StatelessWidget {
   final bool showTapFeedback;
   final Color? backgroundColor;
   final Color? borderColor;
+  final BorderRadius? borderRadius;
   final double? width;
   final double? height;
 
@@ -22,6 +23,7 @@ class AppCard extends StatelessWidget {
     this.showTapFeedback = true,
     this.backgroundColor,
     this.borderColor,
+    this.borderRadius,
     this.width,
     this.height,
   });
@@ -29,6 +31,7 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = borderRadius ?? AppRadius.borderLg;
 
     final cardContent = Container(
       width: width,
@@ -37,7 +40,7 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundColor ??
             (isDark ? AppColors.surfaceDark : AppColors.surfaceLight),
-        borderRadius: AppRadius.borderLg,
+        borderRadius: radius,
         border: Border.all(
           color: borderColor ??
               (isDark ? AppColors.borderDark : AppColors.borderLight),
@@ -52,7 +55,7 @@ class AppCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: AppRadius.borderLg,
+          borderRadius: radius,
           splashFactory: showTapFeedback ? null : NoSplash.splashFactory,
           overlayColor: showTapFeedback
               ? null

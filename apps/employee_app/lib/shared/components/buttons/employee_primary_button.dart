@@ -35,7 +35,7 @@ class EmployeePrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = backgroundColor ?? AppColors.primary;
+    final bgColor = backgroundColor ?? AppColors.employeeHeader;
     final textColor = foregroundColor ?? Colors.white;
 
     final child = isLoading

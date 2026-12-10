@@ -32,7 +32,7 @@ final _screens = <String, Widget Function()>{
   'Cancel trip': () => const CancelTripRequestScreen(),
 };
 
-EmployeeDataProvider _seededScheduleProvider() {
+EmployeeDataProvider _seededScheduleProvider({bool canCancel = true}) {
   SharedPreferences.setMockInitialValues({});
   final mockHttp = MockClient((req) async {
     final path = req.url.path;
@@ -61,7 +61,7 @@ EmployeeDataProvider _seededScheduleProvider() {
                 'direction': 'LOGOUT',
                 'shiftTime': '6:30 PM',
                 'canReschedule': true,
-                'canCancel': true,
+                'canCancel': canCancel,
               },
             ],
           },
@@ -88,7 +88,9 @@ EmployeeDataProvider _seededScheduleProvider() {
     }
     if (path.endsWith('/reschedule') || path.endsWith('/cancel')) {
       return http.Response(
-        jsonEncode({'data': {'status': 'OK'}}),
+        jsonEncode({
+          'data': {'status': 'OK'}
+        }),
         200,
         headers: {'content-type': 'application/json'},
       );
@@ -111,12 +113,14 @@ Future<GoRouter> _pump(
   Widget screen, {
   bool dark = false,
   EmployeeDataProvider? dataProvider,
+  Object? routeExtra,
 }) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final router = GoRouter(
     initialLocation: '/screen',
+    initialExtra: routeExtra,
     routes: [
       GoRoute(path: '/screen', builder: (_, __) => screen),
       GoRoute(
@@ -144,6 +148,18 @@ Future<GoRouter> _pump(
       GoRoute(
         path: AppRoutes.tripCancelled,
         builder: (_, __) => const Scaffold(body: Text('LANDED cancelled')),
+      ),
+      GoRoute(
+        path: AppRoutes.requestChangeOptions,
+        builder: (_, __) => const RequestChangeOptionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.cancelTrip,
+        builder: (_, state) {
+          final extra = state.extra;
+          final stopId = extra is Map ? extra['stopId'] : null;
+          return Scaffold(body: Text('LANDED cancel $stopId'));
+        },
       ),
     ],
   );
@@ -175,7 +191,7 @@ void main() {
         expect(tester.takeException(), isNull);
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
         expect(scaffold.backgroundColor,
-            dark ? AppColors.bgDark : AppColors.bgLight);
+            dark ? AppColors.bgDark : AppColors.employeeBackground);
       });
     });
   }
@@ -190,6 +206,67 @@ void main() {
 
     expect(find.text('Change Drop Time'), findsOneWidget);
     expect(find.text('New Drop Time'), findsOneWidget);
+  });
+
+  testWidgets('trip details show selected trip data above centered cancel',
+      (tester) async {
+    final provider = _seededScheduleProvider();
+    final selectedTrip = <String, dynamic>{
+      'requestId': 'req-1',
+      'stopId': 'stop-1',
+      'date': '2026-11-18',
+      'direction': 'LOGOUT',
+      'shiftTime': '18:30',
+      'pickupTime': '18:30',
+      'pickupLocation': {'addressText': 'Madhapur Pickup'},
+      'officeDestination': {'name': 'AdhocX Main Office'},
+      'officeArrivalTime': '19:00',
+      'canCancel': true,
+    };
+    final router = await _pump(
+      tester,
+      const ShiftDetailsOvernightScreen(),
+      dataProvider: provider,
+      routeExtra: selectedTrip,
+    );
+    addTearDown(router.dispose);
+
+    expect(find.text('Request change'), findsNothing);
+    expect(find.text('Cancel trip'), findsOneWidget);
+    expect(find.text('Madhapur Pickup'), findsOneWidget);
+    expect(find.text('AdhocX Main Office'), findsWidgets);
+
+    final cancelButton = find.widgetWithText(ElevatedButton, 'Cancel trip');
+    expect((tester.getRect(cancelButton).center.dx - 180).abs(), lessThan(1));
+    expect(
+      tester.getRect(cancelButton).top,
+      greaterThan(tester.getRect(find.text('AdhocX Main Office').last).bottom),
+    );
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).bottomNavigationBar,
+      isNull,
+    );
+
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('LANDED cancel stop-1'), findsOneWidget);
+  });
+
+  testWidgets('trip cancellation stays visible but disabled when unavailable',
+      (tester) async {
+    final provider = _seededScheduleProvider(canCancel: false);
+    final router = await _pump(
+      tester,
+      const ShiftDetailsLoginScreen(),
+      dataProvider: provider,
+    );
+    addTearDown(router.dispose);
+
+    final cancelButton = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Cancel trip'),
+    );
+    expect(cancelButton.onPressed, isNull);
   });
 
   testWidgets('change request proceeds through submitted and pending screens',
@@ -221,7 +298,8 @@ void main() {
     expect(find.text('6:30 PM'), findsOneWidget);
   });
 
-  testWidgets('unavailable reschedule shows an error and never creates a ticket',
+  testWidgets(
+      'unavailable reschedule shows an error and never creates a ticket',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final ticketPosts = <http.Request>[];
@@ -298,7 +376,8 @@ void main() {
     );
   });
 
-  testWidgets('ticket-creating change request refreshes the provider ticket list',
+  testWidgets(
+      'ticket-creating change request refreshes the provider ticket list',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final ticketPosts = <http.Request>[];
@@ -309,7 +388,9 @@ void main() {
         if (req.method == 'POST') {
           ticketPosts.add(req);
           return http.Response(
-            jsonEncode({'data': {'id': 'ticket-1'}}),
+            jsonEncode({
+              'data': {'id': 'ticket-1'}
+            }),
             200,
             headers: {'content-type': 'application/json'},
           );

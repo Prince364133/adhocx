@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:adhocx_employee/features/driver/profiles/contact_driver_actions.dart';
 import 'package:provider/provider.dart';
-import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/maps/map_env.dart';
@@ -320,12 +319,12 @@ class TripHeadline extends StatelessWidget {
   }
 }
 
-/// Compact driver row: avatar, name, rating, optional plate, and a working
-/// call button (opens the contact-driver sheet).
+/// Compact driver row: avatar, name, rating, optional plate, and a call action.
 class TripDriverRow extends StatelessWidget {
   final String name;
   final String? rating;
   final String? vehicleNumber;
+  final String? phone;
   final double avatarRadius;
 
   const TripDriverRow({
@@ -333,6 +332,7 @@ class TripDriverRow extends StatelessWidget {
     required this.name,
     required this.rating,
     this.vehicleNumber,
+    this.phone,
     this.avatarRadius = 24,
   });
 
@@ -408,13 +408,14 @@ class TripDriverRow extends StatelessWidget {
               ],
             ),
           ),
-          EmployeeIconButton(
-            icon: Icons.phone,
-            tooltip: 'Call driver',
-            backgroundColor: p.accentTint,
-            iconColor: p.accent,
-            onPressed: () => context.push(AppRoutes.contactDriverSheet),
-          ),
+          if (phone?.trim().isNotEmpty == true)
+            EmployeeIconButton(
+              icon: Icons.phone,
+              tooltip: 'Call driver',
+              backgroundColor: p.accentTint,
+              iconColor: p.accent,
+              onPressed: () => launchDriverCall(context, phone),
+            ),
         ],
       ),
     );

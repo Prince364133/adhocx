@@ -5,10 +5,10 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-} from '@nestjs/common';
-import { DatabaseService } from '../../../database/database.service';
-import { AuditService } from '../../../modules/audit/audit.service';
-import { IST_OFFSET_MINUTES } from '../replanning/cutoff-policy';
+} from "@nestjs/common";
+import { DatabaseService } from "../../../database/database.service";
+import { AuditService } from "../../../modules/audit/audit.service";
+import { IST_OFFSET_MINUTES } from "../replanning/cutoff-policy";
 
 export const NO_SHOW_MONTHLY_LIMIT = 3;
 const MAX_REASON_LENGTH = 1000;
@@ -78,7 +78,7 @@ export class CorporateNoShowService {
 
   /** UTC instants [start, end) covering the given IST month key. */
   static istMonthBounds(monthKey: string): { start: Date; end: Date } {
-    const [y, m] = monthKey.split('-').map(Number);
+    const [y, m] = monthKey.split("-").map(Number);
     if (!y || !m || m < 1 || m > 12) {
       throw new BadRequestException(`Invalid monthKey ${monthKey}`);
     }
@@ -96,7 +96,7 @@ export class CorporateNoShowService {
     const { start, end } = CorporateNoShowService.istMonthBounds(monthKey);
     return {
       employeeId,
-      status: 'NO_SHOW' as const,
+      status: "NO_SHOW" as const,
       route: { tenantId },
       OR: [
         { actualDepartureTime: { gte: start, lt: end } },
@@ -140,9 +140,9 @@ export class CorporateNoShowService {
         tenantId,
         employeeId,
         monthKey,
-        status: 'APPROVED',
+        status: "APPROVED",
       },
-      orderBy: { reviewedAt: 'desc' },
+      orderBy: { reviewedAt: "desc" },
       select: { noShowCountAtDecision: true },
     });
     return latest?.noShowCountAtDecision ?? 0;
@@ -269,7 +269,7 @@ export class CorporateNoShowService {
 
     const [counts, approvals, flaggedEmployees] = await Promise.all([
       db.corporateRouteStop.groupBy({
-        by: ['employeeId'],
+        by: ["employeeId"],
         where: CorporateNoShowService.noShowMonthWhere(
           { in: unique },
           tenantId,
@@ -282,9 +282,9 @@ export class CorporateNoShowService {
           tenantId,
           employeeId: { in: unique },
           monthKey,
-          status: 'APPROVED',
+          status: "APPROVED",
         },
-        orderBy: { reviewedAt: 'desc' },
+        orderBy: { reviewedAt: "desc" },
         select: {
           employeeId: true,
           noShowCountAtDecision: true,
@@ -371,15 +371,13 @@ export class CorporateNoShowService {
     return {
       id: stop.id,
       date: eventAt ? new Date(eventAt).toISOString().slice(0, 10) : null,
-      time: eventAt
-        ? new Date(eventAt).toISOString().slice(11, 16)
-        : null,
+      time: eventAt ? new Date(eventAt).toISOString().slice(11, 16) : null,
       tripType: stop.stopType,
       direction: stop.route?.direction ?? null,
       routeId: stop.routeId,
       shiftDate: stop.route?.shiftDate ?? null,
       reason: stop.noShowReason ?? null,
-      status: 'NO_SHOW',
+      status: "NO_SHOW",
     };
   }
 
@@ -388,23 +386,33 @@ export class CorporateNoShowService {
     const currentMonthKey = CorporateNoShowService.istMonthKey();
     await this.expireStalePending(emp.tenantId, emp.id);
 
-    const [state, stops, latestRequest] = await Promise.all([
-      this.getBlockState(emp.tenantId, emp.id),
-      this.db.corporateRouteStop.findMany({
-        where: CorporateNoShowService.noShowMonthWhere(
-          emp.id,
-          emp.tenantId,
-          currentMonthKey,
-        ) as any,
-        orderBy: { actualDepartureTime: 'desc' },
-        take: 100,
-        include: { route: { select: { direction: true, shiftDate: true } } },
-      }),
-      this.db.corporateNoShowReactivationRequest.findFirst({
-        where: { tenantId: emp.tenantId, employeeId: emp.id, monthKey: currentMonthKey },
-        orderBy: { submittedAt: 'desc' },
-      }),
-    ]);
+    const [state, stops, latestRequest, reactivationRequests] =
+      await Promise.all([
+        this.getBlockState(emp.tenantId, emp.id),
+        this.db.corporateRouteStop.findMany({
+          where: CorporateNoShowService.noShowMonthWhere(
+            emp.id,
+            emp.tenantId,
+            currentMonthKey,
+          ) as any,
+          orderBy: { actualDepartureTime: "desc" },
+          take: 100,
+          include: { route: { select: { direction: true, shiftDate: true } } },
+        }),
+        this.db.corporateNoShowReactivationRequest.findFirst({
+          where: {
+            tenantId: emp.tenantId,
+            employeeId: emp.id,
+            monthKey: currentMonthKey,
+          },
+          orderBy: { submittedAt: "desc" },
+        }),
+        this.db.corporateNoShowReactivationRequest.findMany({
+          where: { tenantId: emp.tenantId, employeeId: emp.id },
+          orderBy: { submittedAt: "desc" },
+          take: 100,
+        }),
+      ]);
 
     return {
       monthKey: state.monthKey,
@@ -414,6 +422,9 @@ export class CorporateNoShowService {
       persistentBlock: state.persistentBlock,
       history: stops.map((s: any) => this.serializeNoShowStop(s)),
       reactivation: latestRequest ? this.serializeRequest(latestRequest) : null,
+      reactivationRequests: reactivationRequests.map((request: any) =>
+        this.serializeRequest(request),
+      ),
     };
   }
 
@@ -426,12 +437,14 @@ export class CorporateNoShowService {
       where: {
         userId,
         isActive: true,
-        tenant: { status: 'ACTIVE' },
+        tenant: { status: "ACTIVE" },
       },
       select: { id: true, tenantId: true, officeId: true },
     });
     if (!employee) {
-      throw new NotFoundException(`Employee profile not found for user ${userId}`);
+      throw new NotFoundException(
+        `Employee profile not found for user ${userId}`,
+      );
     }
     return employee;
   }
@@ -441,7 +454,8 @@ export class CorporateNoShowService {
     const submittedAt = request.submittedAt ?? request.createdAt ?? null;
     const reviewedAt = request.reviewedAt ?? request.decidedAt ?? null;
     const reviewedById = request.reviewedById ?? request.decidedById ?? null;
-    const managerNotes = request.managerNotes ?? request.decisionRemarks ?? null;
+    const managerNotes =
+      request.managerNotes ?? request.decisionRemarks ?? null;
     return {
       id: request.id,
       tenantId: request.tenantId,
@@ -474,10 +488,10 @@ export class CorporateNoShowService {
       where: {
         tenantId,
         ...(employeeId ? { employeeId } : {}),
-        status: 'PENDING',
+        status: "PENDING",
         monthKey: { not: currentMonthKey },
       },
-      data: { status: 'EXPIRED', pendingEmployeeId: null },
+      data: { status: "EXPIRED", pendingEmployeeId: null },
     });
     return result.count;
   }
@@ -485,7 +499,7 @@ export class CorporateNoShowService {
   /** POST /corporate/me/no-show-reactivation */
   async submitReactivation(userId: string, reason: string) {
     const emp = await this.resolveEmployee(userId);
-    const trimmed = (reason ?? '').trim();
+    const trimmed = (reason ?? "").trim();
     if (trimmed.length < MIN_REASON_LENGTH) {
       throw new BadRequestException(
         `reason must be at least ${MIN_REASON_LENGTH} characters`,
@@ -502,20 +516,23 @@ export class CorporateNoShowService {
     const state = await this.getBlockState(emp.tenantId, emp.id);
     if (!state.blocked) {
       throw new BadRequestException(
-        'Reactivation can only be requested while transportation access is blocked',
+        "Reactivation can only be requested while transportation access is blocked",
       );
     }
 
-    const existingPending = await this.db.corporateNoShowReactivationRequest.findFirst({
-      where: {
-        tenantId: emp.tenantId,
-        employeeId: emp.id,
-        monthKey: state.monthKey,
-        status: 'PENDING',
-      },
-    });
+    const existingPending =
+      await this.db.corporateNoShowReactivationRequest.findFirst({
+        where: {
+          tenantId: emp.tenantId,
+          employeeId: emp.id,
+          monthKey: state.monthKey,
+          status: "PENDING",
+        },
+      });
     if (existingPending) {
-      throw new ConflictException('A reactivation request is already pending for this month');
+      throw new ConflictException(
+        "A reactivation request is already pending for this month",
+      );
     }
 
     const created = await this.db.corporateNoShowReactivationRequest.create({
@@ -525,16 +542,20 @@ export class CorporateNoShowService {
         pendingEmployeeId: emp.id,
         monthKey: state.monthKey,
         explanation: trimmed,
-        status: 'PENDING',
+        status: "PENDING",
       },
     });
 
     await this.audit.log({
-      action: 'CORPORATE_NO_SHOW_REACTIVATION_SUBMITTED',
+      action: "CORPORATE_NO_SHOW_REACTIVATION_SUBMITTED",
       userId,
       entityId: created.id,
-      entityType: 'CORPORATE_NO_SHOW_REACTIVATION_REQUEST',
-      metadata: { employeeId: emp.id, tenantId: emp.tenantId, monthKey: state.monthKey },
+      entityType: "CORPORATE_NO_SHOW_REACTIVATION_REQUEST",
+      metadata: {
+        employeeId: emp.id,
+        tenantId: emp.tenantId,
+        monthKey: state.monthKey,
+      },
     });
 
     return this.serializeRequest(created);
@@ -551,7 +572,7 @@ export class CorporateNoShowService {
     const where: any = { tenantId };
     if (query?.status) {
       const status = String(query.status).toUpperCase();
-      if (!['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'].includes(status)) {
+      if (!["PENDING", "APPROVED", "REJECTED", "EXPIRED"].includes(status)) {
         throw new BadRequestException(`Invalid status ${query.status}`);
       }
       where.status = status;
@@ -562,7 +583,9 @@ export class CorporateNoShowService {
     const officeScope = query?.officeScope ?? null;
     if (officeScope) {
       if (query?.officeId && !officeScope.includes(query.officeId)) {
-        throw new ForbiddenException('Office is outside your corporate office scope');
+        throw new ForbiddenException(
+          "Office is outside your corporate office scope",
+        );
       }
       where.employee = {
         officeId: query?.officeId ? query.officeId : { in: officeScope },
@@ -577,7 +600,7 @@ export class CorporateNoShowService {
       this.db.corporateNoShowReactivationRequest.count({ where }),
       this.db.corporateNoShowReactivationRequest.findMany({
         where,
-        orderBy: { submittedAt: 'desc' },
+        orderBy: { submittedAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
         include: {
@@ -636,7 +659,7 @@ export class CorporateNoShowService {
       !officeScope.includes(request.employee.officeId)
     ) {
       throw new ForbiddenException(
-        'Request belongs to an office outside your corporate office scope',
+        "Request belongs to an office outside your corporate office scope",
       );
     }
     return request;
@@ -670,20 +693,24 @@ export class CorporateNoShowService {
     dto?: NoShowReactivationDecisionDto,
     officeScope?: string[] | null,
   ) {
-    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope);
+    const request = await this.loadRequestForDecision(
+      tenantId,
+      requestId,
+      officeScope,
+    );
     const currentMonthKey = CorporateNoShowService.istMonthKey();
 
     if (request.monthKey !== currentMonthKey) {
       // Persist the expiry, then refuse the stale decision.
       await this.db.corporateNoShowReactivationRequest.updateMany({
-        where: { id: request.id, status: 'PENDING' },
-        data: { status: 'EXPIRED', pendingEmployeeId: null },
+        where: { id: request.id, status: "PENDING" },
+        data: { status: "EXPIRED", pendingEmployeeId: null },
       });
       throw new ConflictException(
         `Reactivation request ${requestId} expired at the end of month ${request.monthKey}`,
       );
     }
-    if (request.status !== 'PENDING') {
+    if (request.status !== "PENDING") {
       throw new ConflictException(
         `Reactivation request ${requestId} is already ${request.status}`,
       );
@@ -694,9 +721,9 @@ export class CorporateNoShowService {
     const updated = await this.db.$transaction(async (tx: any) => {
       // Atomic claim: only one concurrent decision can move PENDING -> APPROVED.
       const claim = await tx.corporateNoShowReactivationRequest.updateMany({
-        where: { id: request.id, status: 'PENDING' },
+        where: { id: request.id, status: "PENDING" },
         data: {
-          status: 'APPROVED',
+          status: "APPROVED",
           pendingEmployeeId: null,
           reviewedById: actorUserId,
           reviewedAt: new Date(),
@@ -714,20 +741,22 @@ export class CorporateNoShowService {
         currentMonthKey,
         tx,
       );
-      const updatedRequest = await tx.corporateNoShowReactivationRequest.update({
-        where: { id: request.id },
-        data: { noShowCountAtDecision: monthlyCount },
-      });
+      const updatedRequest = await tx.corporateNoShowReactivationRequest.update(
+        {
+          where: { id: request.id },
+          data: { noShowCountAtDecision: monthlyCount },
+        },
+      );
       // Approval is the ONLY action that lifts the persistent block.
       await this.clearBlockFlag(tenantId, request.employeeId, tx);
       return updatedRequest;
     });
 
     await this.audit.log({
-      action: 'CORPORATE_NO_SHOW_REACTIVATION_APPROVED',
+      action: "CORPORATE_NO_SHOW_REACTIVATION_APPROVED",
       userId: actorUserId,
       entityId: request.id,
-      entityType: 'CORPORATE_NO_SHOW_REACTIVATION_REQUEST',
+      entityType: "CORPORATE_NO_SHOW_REACTIVATION_REQUEST",
       metadata: {
         tenantId,
         employeeId: request.employeeId,
@@ -747,19 +776,23 @@ export class CorporateNoShowService {
     dto?: NoShowReactivationDecisionDto,
     officeScope?: string[] | null,
   ) {
-    const request = await this.loadRequestForDecision(tenantId, requestId, officeScope);
+    const request = await this.loadRequestForDecision(
+      tenantId,
+      requestId,
+      officeScope,
+    );
     const currentMonthKey = CorporateNoShowService.istMonthKey();
 
     if (request.monthKey !== currentMonthKey) {
       await this.db.corporateNoShowReactivationRequest.updateMany({
-        where: { id: request.id, status: 'PENDING' },
-        data: { status: 'EXPIRED', pendingEmployeeId: null },
+        where: { id: request.id, status: "PENDING" },
+        data: { status: "EXPIRED", pendingEmployeeId: null },
       });
       throw new ConflictException(
         `Reactivation request ${requestId} expired at the end of month ${request.monthKey}`,
       );
     }
-    if (request.status !== 'PENDING') {
+    if (request.status !== "PENDING") {
       throw new ConflictException(
         `Reactivation request ${requestId} is already ${request.status}`,
       );
@@ -768,9 +801,9 @@ export class CorporateNoShowService {
     const remarks = this.cleanRemarks(dto);
 
     const claim = await this.db.corporateNoShowReactivationRequest.updateMany({
-      where: { id: request.id, status: 'PENDING' },
+      where: { id: request.id, status: "PENDING" },
       data: {
-        status: 'REJECTED',
+        status: "REJECTED",
         pendingEmployeeId: null,
         reviewedById: actorUserId,
         reviewedAt: new Date(),
@@ -782,16 +815,22 @@ export class CorporateNoShowService {
         `Reactivation request ${requestId} was already decided`,
       );
     }
-    const updated = await this.db.corporateNoShowReactivationRequest.findUnique({
-      where: { id: request.id },
-    });
+    const updated = await this.db.corporateNoShowReactivationRequest.findUnique(
+      {
+        where: { id: request.id },
+      },
+    );
 
     await this.audit.log({
-      action: 'CORPORATE_NO_SHOW_REACTIVATION_REJECTED',
+      action: "CORPORATE_NO_SHOW_REACTIVATION_REJECTED",
       userId: actorUserId,
       entityId: request.id,
-      entityType: 'CORPORATE_NO_SHOW_REACTIVATION_REQUEST',
-      metadata: { tenantId, employeeId: request.employeeId, monthKey: request.monthKey },
+      entityType: "CORPORATE_NO_SHOW_REACTIVATION_REQUEST",
+      metadata: {
+        tenantId,
+        employeeId: request.employeeId,
+        monthKey: request.monthKey,
+      },
     });
 
     return this.serializeRequest(updated);

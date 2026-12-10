@@ -37,6 +37,8 @@ class LiveTrackingOverviewScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
+        final driverPhone =
+            driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
         final rating = driver?['rating']?.toString();
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString() ??
@@ -121,6 +123,7 @@ class LiveTrackingOverviewScreen extends StatelessWidget {
                           name: driverName,
                           rating: rating,
                           vehicleNumber: vehicleInfo,
+                          phone: driverPhone,
                         ),
                         const SizedBox(height: AppSpacing.xl),
                         EmployeePrimaryButton(
@@ -133,7 +136,7 @@ class LiveTrackingOverviewScreen extends StatelessWidget {
                     ),
             ),
           ),
-          bottomNavigationBar: const EmployeeBottomNavBar(currentIndex: 2),
+          bottomNavigationBar: const EmployeeBottomNavBar(currentIndex: -1),
         );
       },
     );

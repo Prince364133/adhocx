@@ -233,7 +233,8 @@ void main() {
     expect(find.text('Lost property form'), findsOneWidget);
   });
 
-  testWidgets('open ticket disables all new ticket categories', (tester) async {
+  testWidgets('category choices remain enabled for backend validation',
+      (tester) async {
     final provider = providerWithTicketStatus('IN_PROGRESS');
     final router = GoRouter(
       initialLocation: AppRoutes.raiseSupportTicket,
@@ -259,14 +260,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text(
-          'You already have an open ticket. Close it before raising another.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Report an Incident'));
+    expect(find.text('You already have an open ticket.'), findsNothing);
+    await tester.tap(find.text('Report an incident'));
     await tester.pumpAndSettle();
-    expect(find.text('Incident form'), findsNothing);
+    expect(find.text('Incident form'), findsOneWidget);
   });
 
   testWidgets('closed ticket details omit the conversation', (tester) async {

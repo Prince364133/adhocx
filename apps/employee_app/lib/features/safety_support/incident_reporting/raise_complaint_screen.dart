@@ -14,26 +14,27 @@ class RaiseComplaintScreen extends StatefulWidget {
 
 class _RaiseComplaintScreenState extends State<RaiseComplaintScreen> {
   static const _categories = [
-    'Driver Behavior',
-    'AC / Vehicle Cleanliness',
-    'Rash Driving',
-    'Billing / Roster Issue',
-    'Safety Escort Missing',
-    'Other Concern',
+    'Late cab arrival',
+    'Driver behavior',
+    'AC / vehicle cleanliness',
+    'Billing / roster issue',
+    'Safety escort missing',
+    'Other concern',
   ];
   String _category = _categories.first;
 
   String get _apiCategory {
     switch (_category) {
-      case 'Driver Behavior':
+      case 'Driver behavior':
         return 'DRIVER_BEHAVIOR';
-      case 'AC / Vehicle Cleanliness':
+      case 'AC / vehicle cleanliness':
         return 'VEHICLE_CONDITION';
-      case 'Rash Driving':
-      case 'Safety Escort Missing':
+      case 'Safety escort missing':
         return 'SAFETY_CONCERN';
-      case 'Billing / Roster Issue':
+      case 'Billing / roster issue':
         return 'BILLING';
+      case 'Late cab arrival':
+        return 'CAB_DELAY';
       default:
         return 'OTHER';
     }
@@ -59,29 +60,28 @@ class _RaiseComplaintScreenState extends State<RaiseComplaintScreen> {
         : formatScheduleDayLabel(DateTime.now());
 
     return IncidentFormScreen(
-      title: 'Raise a Complaint',
+      title: 'Raise a complaint',
       ticketCategory: _apiCategory,
       ticketSubject: 'Complaint: $_category',
       topFields: (context) => [
-        const FormFieldLabel('Complaint Category *'),
+        const FormFieldLabel('Complaint category *'),
         FormSelectField(
           value: _category,
           options: _categories,
           onChanged: (v) => setState(() => _category = v),
         ),
-        const SizedBox(height: AppSpacing.xl),
-        const FormFieldLabel('Related Trip'),
+        const SizedBox(height: AppSpacing.lg),
+        const FormFieldLabel('Related trip (optional)'),
         FormValueBox(
-          icon: Icons.directions_car_filled_rounded,
+          icon: null,
           title: tripTitle,
           subtitle: tripSubtitle,
         ),
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: AppSpacing.lg),
       ],
       descriptionLabel: 'Details *',
       descriptionHint: 'Share details of your concern...',
-      submitLabel: 'Submit Complaint',
-      submittedMessage: 'Complaint submitted to Transport Manager.',
+      submitLabel: 'Submit ticket',
     );
   }
 }

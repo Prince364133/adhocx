@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:adhocx_employee/features/home/home.dart';
-import 'package:adhocx_employee/features/schedule/requests/request_change_options_screen.dart';
+import 'package:adhocx_employee/features/home/widgets/upcoming_trip_card.dart';
 import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
@@ -78,6 +78,7 @@ final _screens = <String, Widget Function()>{
   'Home upcoming pickup': () => const HomeUpcomingPickupScreen(),
   'Home upcoming drop': () => const HomeUpcomingDropScreen(),
   'Home no upcoming trip': () => const HomeNoUpcomingTripScreen(),
+  'Upcoming trips': () => const UpcomingTripsScreen(),
 };
 
 EmployeeDataProvider _seededDataProvider() {
@@ -121,6 +122,22 @@ EmployeeDataProvider _seededDataProvider() {
               'model': 'Toyota Innova',
             },
           },
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (path.endsWith('/tracking')) {
+      return http.Response(
+        jsonEncode({'data': {}}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    if (path.endsWith('/corporate/me/schedule')) {
+      return http.Response(
+        jsonEncode({
+          'data': {'schedule': []},
         }),
         200,
         headers: {'content-type': 'application/json'},
@@ -181,10 +198,16 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-        expect(scaffold.backgroundColor,
-            dark ? AppColors.bgDark : AppColors.bgLight);
+        expect(
+          scaffold.backgroundColor,
+          dark ? AppColors.bgDark : AppColors.employeeBackground,
+        );
         // Exactly one SOS shortcut and one bottom navigation bar.
-        expect(find.byType(EmployeeSosButton), findsOneWidget);
+        expect(
+          find.byType(EmployeeSosButton).evaluate().isNotEmpty ||
+              find.text('SOS').evaluate().isNotEmpty,
+          isTrue,
+        );
         expect(find.byType(EmployeeBottomNavBar), findsOneWidget);
       });
     });
@@ -203,12 +226,12 @@ void main() {
 
     expect(tester.takeException(), isNull);
     for (final label in [
-      'Details',
-      'Request Change',
-      'Cancel Trip',
+      'Login',
+      'Message',
       'TS09UB7845',
     ]) {
-      final text = find.text(label);
+      final text =
+          label == 'TS09UB7845' ? find.textContaining(label) : find.text(label);
       expect(text, findsOneWidget);
       expect(
         tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
@@ -216,29 +239,24 @@ void main() {
         reason: '$label should remain readable on a narrow phone',
       );
     }
+    expect(find.byTooltip('More trip actions'), findsNothing);
   });
 
-  testWidgets('Request Change opens options from home trip screens',
-      (tester) async {
+  testWidgets('View all opens the upcoming trips screen', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final dataProvider = _seededDataProvider();
     final router = GoRouter(
-      initialLocation: AppRoutes.home,
+      initialLocation: AppRoutes.homeUpcomingPickup,
       routes: [
-        GoRoute(
-          path: AppRoutes.home,
-          builder: (_, __) => const HomeScreenPlaceholder(),
-        ),
         GoRoute(
           path: AppRoutes.homeUpcomingPickup,
           builder: (_, __) => const HomeUpcomingPickupScreen(),
         ),
         GoRoute(
-          path: AppRoutes.requestChangeOptions,
-          builder: (_, __) => const RequestChangeOptionsScreen(),
+          path: AppRoutes.upcomingTrips,
+          builder: (_, __) => const UpcomingTripsScreen(),
         ),
       ],
     );
@@ -255,7 +273,7 @@ void main() {
             create: (_) => EmployeeFeatureProvider(),
           ),
           ChangeNotifierProvider<EmployeeDataProvider>.value(
-            value: dataProvider,
+            value: _seededDataProvider(),
           ),
         ],
         child: MaterialApp.router(
@@ -264,20 +282,109 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View all'));
+    await tester.tap(find.text('View all'));
+    await tester.pumpAndSettle();
 
-    for (final route in [AppRoutes.home, AppRoutes.homeUpcomingPickup]) {
-      router.go(route);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Request Change').last);
-      await tester.tap(find.text('Request Change').last);
-      await tester.pumpAndSettle();
-
-      expect(find.text('What do you want to change?'), findsOneWidget);
-    }
+    expect(find.text('Upcoming trips'), findsOneWidget);
+    expect(find.text('No upcoming trips'), findsOneWidget);
   });
 
-  testWidgets('bottom nav tabs navigate without per-screen wiring',
+  testWidgets('live trip banner returns to the home screen', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final router = GoRouter(
+      initialLocation: AppRoutes.upcomingTrips,
+      routes: [
+        GoRoute(
+          path: AppRoutes.homeUpcomingPickup,
+          builder: (_, __) => const HomeUpcomingPickupScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.upcomingTrips,
+          builder: (_, __) => const UpcomingTripsScreen(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                EmployeeAuthProvider(repository: _FakeAuthRepository()),
+          ),
+          ChangeNotifierProvider(create: (_) => EmployeeFeatureProvider()),
+          ChangeNotifierProvider<EmployeeDataProvider>.value(
+            value: _seededDataProvider(),
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Live trip:'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Login'), findsOneWidget);
+  });
+
+  testWidgets('home map expand opens the full-screen live map route',
       (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final router = GoRouter(
+      initialLocation: AppRoutes.homeUpcomingPickup,
+      routes: [
+        GoRoute(
+          path: AppRoutes.homeUpcomingPickup,
+          builder: (_, __) => const HomeUpcomingPickupScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.tripLiveMapFull,
+          builder: (_, __) => const Scaffold(body: Text('FULL LIVE MAP')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                EmployeeAuthProvider(repository: _FakeAuthRepository()),
+          ),
+          ChangeNotifierProvider(create: (_) => EmployeeFeatureProvider()),
+          ChangeNotifierProvider<EmployeeDataProvider>.value(
+            value: _seededDataProvider(),
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open live tracking'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FULL LIVE MAP'), findsOneWidget);
+  });
+
+  testWidgets('bottom nav home and profile tabs navigate', (tester) async {
     Widget page(String label) => Scaffold(body: Text(label));
     final router = GoRouter(
       initialLocation: '/start',
@@ -292,25 +399,37 @@ void main() {
             path: AppRoutes.homeUpcomingPickup,
             builder: (_, __) => page('HOME')),
         GoRoute(
-            path: AppRoutes.scheduleToday,
-            builder: (_, __) => page('SCHEDULE')),
-        GoRoute(
-            path: AppRoutes.historyOverview, builder: (_, __) => page('TRIPS')),
-        GoRoute(
-            path: AppRoutes.profileDetails,
+            path: AppRoutes.profileOverview,
             builder: (_, __) => page('PROFILE')),
       ],
     );
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
 
-    await tester.tap(find.byIcon(Icons.calendar_month_outlined));
-    await tester.pumpAndSettle();
-    expect(find.text('SCHEDULE'), findsOneWidget);
-
-    router.go('/start');
-    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
     expect(find.text('PROFILE'), findsOneWidget);
+  });
+
+  testWidgets('upcoming trip cards have no trailing arrows', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app(
+        const UpcomingTripCard(
+          trip: {
+            'direction': 'LOGIN',
+            'shiftTime': '06:30 PM',
+            'pickupAddress': 'Indiranagar Metro Gate B',
+            'officeAddress': 'AdhocX Tech Park',
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Login'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
   });
 }

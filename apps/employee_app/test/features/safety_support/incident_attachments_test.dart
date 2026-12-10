@@ -253,6 +253,30 @@ void main() {
           );
         }
         if (req.method == 'POST' && path.endsWith('/corporate/me/tickets')) {
+          if (existingOpenTicket) {
+            return http.Response(
+              jsonEncode({
+                'error': {
+                  'message':
+                      'You already have an open support ticket. Wait until it is closed before creating another.',
+                }
+              }),
+              409,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          if ((body['description'] as String).trim().length < 15) {
+            return http.Response(
+              jsonEncode({
+                'error': {
+                  'message': 'Description must be at least 15 characters'
+                }
+              }),
+              400,
+              headers: {'content-type': 'application/json'},
+            );
+          }
           return http.Response(
             jsonEncode({
               'data': {'id': 'ticket-plain-1', 'status': 'OPEN'}
@@ -275,7 +299,6 @@ void main() {
         descriptionLabel: 'Description *',
         descriptionHint: 'Describe what happened...',
         submitLabel: 'Submit Report',
-        submittedMessage: 'Incident reported successfully.',
         ticketCategory: 'OTHER',
         ticketSubject: 'Incident',
         attachmentPicker: picker,
@@ -288,8 +311,8 @@ void main() {
         routes: [
           GoRoute(path: '/form', builder: (_, __) => screen),
           GoRoute(
-            path: AppRoutes.myRequestsTickets,
-            builder: (_, __) => const Scaffold(body: Text('LANDED tickets')),
+            path: AppRoutes.ticketSubmitted,
+            builder: (_, __) => const Scaffold(body: Text('LANDED submitted')),
           ),
         ],
       );
@@ -308,8 +331,11 @@ void main() {
       return (requests: requests, provider: provider);
     }
 
-    Future<void> enterDescription(WidgetTester tester) async {
-      await tester.enterText(find.byType(TextField).first, 'Something broke');
+    Future<void> enterDescription(
+      WidgetTester tester, {
+      String value = 'Something broke',
+    }) async {
+      await tester.enterText(find.byType(TextField).first, value);
       await tester.pump();
     }
 
@@ -386,7 +412,7 @@ void main() {
       final body = utf8.decode(post.bodyBytes, allowMalformed: true);
       expect(body, contains('name="attachments"; filename="photo.png"'));
       expect(body, contains('Something broke'));
-      expect(find.text('LANDED tickets'), findsOneWidget);
+      expect(find.text('LANDED submitted'), findsOneWidget);
     });
 
     testWidgets('submit without attachments keeps legacy JSON endpoint',
@@ -400,11 +426,29 @@ void main() {
       final post = captured.requests.lastWhere((r) => r.method == 'POST');
       expect(post.url.path, endsWith('/corporate/me/tickets'));
       expect(post.headers['Content-Type'], 'application/json');
-      expect(find.text('LANDED tickets'), findsOneWidget);
+      expect(find.text('LANDED submitted'), findsOneWidget);
     });
 
-    testWidgets('an open ticket prevents another form submission',
+    testWidgets('short descriptions are sent to the backend for validation',
         (tester) async {
+      final captured = await pumpForm(tester);
+      await enterDescription(tester, value: 'no comfort');
+      await tester.tap(find.text('Submit Report'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(
+        captured.requests.where((request) => request.method == 'POST'),
+        hasLength(1),
+      );
+      expect(
+        find.textContaining('Description must be at least 15 characters'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('backend rejects a second open ticket', (tester) async {
       final captured = await pumpForm(tester, existingOpenTicket: true);
       await enterDescription(tester);
       await tester.tap(find.text('Submit Report'));
@@ -414,11 +458,10 @@ void main() {
 
       expect(
         captured.requests.where((request) => request.method == 'POST'),
-        isEmpty,
+        hasLength(1),
       );
       expect(
-        find.text(
-            'You already have an open ticket. Close it before raising another.'),
+        find.textContaining('You already have an open support ticket.'),
         findsOneWidget,
       );
     });

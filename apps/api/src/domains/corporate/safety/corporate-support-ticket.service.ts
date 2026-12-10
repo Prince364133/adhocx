@@ -1,5 +1,15 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, HttpException, HttpStatus, Logger, NotFoundException, Optional } from '@nestjs/common';
-import { randomUUID } from 'crypto';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  HttpException,
+  HttpStatus,
+  Logger,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
+import { randomUUID } from "crypto";
 import {
   CorporateTicketCategory,
   CorporateTicketCommentVisibility,
@@ -7,13 +17,16 @@ import {
   CorporateTicketStatus,
   NotificationType,
   UserRole,
-} from '@adhocx/contracts';
-import { DatabaseService } from '../../../database/database.service';
-import { NotificationsService } from '../../../modules/notifications/notifications.service';
-import { AuditService } from '../../../modules/audit/audit.service';
-import { RedisService } from '../../../redis/redis.service';
-import { StorageService } from '../../../common/storage/storage.service';
-import { CreateSupportTicketDto, SupportTicketResponse } from '../rider/corporate-rider.types';
+} from "@adhocx/contracts";
+import { DatabaseService } from "../../../database/database.service";
+import { NotificationsService } from "../../../modules/notifications/notifications.service";
+import { AuditService } from "../../../modules/audit/audit.service";
+import { RedisService } from "../../../redis/redis.service";
+import { StorageService } from "../../../common/storage/storage.service";
+import {
+  CreateSupportTicketDto,
+  SupportTicketResponse,
+} from "../rider/corporate-rider.types";
 import {
   AssignCorporateTicketDto,
   CorporateTicketActivityResponse,
@@ -23,7 +36,7 @@ import {
   SupportTicketListQuery,
   TicketAttachmentInput,
   TICKET_ALLOWED_TRANSITIONS,
-} from './safety.types';
+} from "./safety.types";
 
 export interface SupportTicketActor {
   userId?: string;
@@ -74,33 +87,56 @@ export class CorporateSupportTicketService {
   ): Promise<SupportTicketResponse> {
     const ticketTenantId = employee?.tenantId ?? tenantId;
     if (!ticketTenantId) {
-      throw new BadRequestException('tenantId is required to create a support ticket');
+      throw new BadRequestException(
+        "tenantId is required to create a support ticket",
+      );
     }
     const subject = dto.subject?.trim();
     const description = dto.description?.trim();
     if (!subject) {
-      throw new BadRequestException('Ticket title is required');
+      throw new BadRequestException("Ticket title is required");
     }
     if (subject.length > 200) {
-      throw new BadRequestException('Ticket title must be 200 characters or fewer');
+      throw new BadRequestException(
+        "Ticket title must be 200 characters or fewer",
+      );
     }
     if (!description) {
-      throw new BadRequestException('Description is required');
+      throw new BadRequestException("Description is required");
     }
-    if (description.length > 10_000) {
-      throw new BadRequestException('Description must be 10,000 characters or fewer');
+    const isEmployee = actor?.role === UserRole.EMPLOYEE;
+    if (isEmployee && description.length < 15) {
+      throw new BadRequestException(
+        "Description must be at least 15 characters",
+      );
+    }
+    const maxDescriptionLength = isEmployee ? 500 : 10_000;
+    if (description.length > maxDescriptionLength) {
+      const maxDescriptionLabel = isEmployee ? "500" : "10,000";
+      throw new BadRequestException(
+        `Description must be ${maxDescriptionLabel} characters or fewer`,
+      );
     }
     if (!Object.values(CorporateTicketCategory).includes(dto.category)) {
-      throw new BadRequestException('A valid ticket category is required');
+      throw new BadRequestException("A valid ticket category is required");
     }
-    if (!Object.values(CorporateTicketPriority).includes(dto.priority || CorporateTicketPriority.MEDIUM)) {
-      throw new BadRequestException('A valid ticket priority is required');
+    if (
+      !Object.values(CorporateTicketPriority).includes(
+        dto.priority || CorporateTicketPriority.MEDIUM,
+      )
+    ) {
+      throw new BadRequestException("A valid ticket priority is required");
     }
     if (attachments.length > 5) {
-      throw new BadRequestException('A ticket can have at most 5 images');
+      throw new BadRequestException("A ticket can have at most 5 images");
     }
     if (actor?.userId) {
-      await this.consumeRateLimit(`support:create:${actor.userId}`, 'SUPPORT_TICKET_CREATE_LIMIT', 5, 3600);
+      await this.consumeRateLimit(
+        `support:create:${actor.userId}`,
+        "SUPPORT_TICKET_CREATE_LIMIT",
+        5,
+        3600,
+      );
     }
 
     if (idempotencyKey) {
@@ -108,10 +144,15 @@ export class CorporateSupportTicketService {
         where: { idempotencyKey },
       });
       if (prior) {
-        if (prior.tenantId !== ticketTenantId) throw new ConflictException('Idempotency key already used');
-        if (attachments.length) throw new ConflictException('Ticket submission already processed; retry without attachments');
+        if (prior.tenantId !== ticketTenantId)
+          throw new ConflictException("Idempotency key already used");
+        if (attachments.length)
+          throw new ConflictException(
+            "Ticket submission already processed; retry without attachments",
+          );
         const safePrior: any = { ...prior };
-        if (actor?.role !== 'ADMIN' && actor?.role !== 'OPS') delete safePrior.adminNotes;
+        if (actor?.role !== "ADMIN" && actor?.role !== "OPS")
+          delete safePrior.adminNotes;
         return safePrior as SupportTicketResponse;
       }
     }
@@ -121,31 +162,47 @@ export class CorporateSupportTicketService {
         where: {
           employeeId: employee.id,
           status: {
-            notIn: [CorporateTicketStatus.RESOLVED, CorporateTicketStatus.CLOSED],
+            notIn: [
+              CorporateTicketStatus.RESOLVED,
+              CorporateTicketStatus.CLOSED,
+            ],
           },
         },
         select: { id: true },
       });
       if (activeTicket) {
-        throw new ConflictException('You already have an open support ticket. Wait until it is closed before creating another.');
+        throw new ConflictException(
+          "You already have an open support ticket. Wait until it is closed before creating another.",
+        );
       }
     }
 
-    if (dto.routeId && typeof this.db.corporateRoute?.findUnique === 'function') {
+    if (
+      dto.routeId &&
+      typeof this.db.corporateRoute?.findUnique === "function"
+    ) {
       const targetRoute: any = await this.db.corporateRoute.findUnique({
         where: { id: dto.routeId },
         select: { id: true, tenantId: true },
       });
       if (!targetRoute || targetRoute.tenantId !== ticketTenantId) {
-        throw new ForbiddenException('Selected route does not belong to this corporate tenant');
+        throw new ForbiddenException(
+          "Selected route does not belong to this corporate tenant",
+        );
       }
-      if (actor?.role === 'EMPLOYEE' && employee?.id && typeof this.db.corporateRouteStop?.findFirst === 'function') {
+      if (
+        actor?.role === "EMPLOYEE" &&
+        employee?.id &&
+        typeof this.db.corporateRouteStop?.findFirst === "function"
+      ) {
         const ownStop = await this.db.corporateRouteStop.findFirst({
           where: { routeId: dto.routeId, employeeId: employee.id },
           select: { id: true },
         });
         if (!ownStop) {
-          throw new ForbiddenException('You can only link tickets to your own assigned routes');
+          throw new ForbiddenException(
+            "You can only link tickets to your own assigned routes",
+          );
         }
       }
     }
@@ -164,7 +221,7 @@ export class CorporateSupportTicketService {
           stopId: dto.stopId ?? null,
           category: dto.category,
           priority,
-          status: 'OPEN',
+          status: "OPEN",
           subject,
           description,
           raisedByUserId: actor?.userId,
@@ -177,8 +234,8 @@ export class CorporateSupportTicketService {
           data: {
             ticketId: created.id,
             performedBy: actor.userId,
-            action: 'CREATED',
-            description: 'Ticket created',
+            action: "CREATED",
+            description: "Ticket created",
             visibility: CorporateTicketCommentVisibility.PUBLIC,
           },
         });
@@ -194,7 +251,7 @@ export class CorporateSupportTicketService {
       return created;
     });
 
-    this.notifications.emitEvent('admin:support', 'CORPORATE_TICKET_CREATED', {
+    this.notifications.emitEvent("admin:support", "CORPORATE_TICKET_CREATED", {
       ticketId: ticket.id,
       ticketNumber: ticket.ticketNumber,
       tenantId: ticketTenantId,
@@ -206,14 +263,23 @@ export class CorporateSupportTicketService {
     this.notifyTenantSupportUsers(
       ticketTenantId,
       `New support ticket ${ticket.ticketNumber}`,
-      ticket.subject || 'A new support ticket was raised.',
-      { ticketId: ticket.id, ticketNumber: ticket.ticketNumber, kind: 'ticket_created' },
+      ticket.subject || "A new support ticket was raised.",
+      {
+        ticketId: ticket.id,
+        ticketNumber: ticket.ticketNumber,
+        kind: "ticket_created",
+      },
       actor?.role,
     );
 
     if (!actor || actor.role === UserRole.EMPLOYEE) {
       await this.notifyTicketCounterparty(
-        { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: ticketTenantId, employeeId: employee?.id ?? null },
+        {
+          id: ticket.id,
+          ticketNumber: ticket.ticketNumber,
+          tenantId: ticketTenantId,
+          employeeId: employee?.id ?? null,
+        },
         actor ?? { role: UserRole.EMPLOYEE },
         {
           title: `New support ticket ${ticket.ticketNumber}`,
@@ -226,12 +292,17 @@ export class CorporateSupportTicketService {
 
     if (actor) {
       await this.audit.log({
-        action: 'CORPORATE_SUPPORT_TICKET_CREATED',
+        action: "CORPORATE_SUPPORT_TICKET_CREATED",
         userId: actor.userId,
         actorRole: actor.role,
         entityId: ticket.id,
-        entityType: 'CORPORATE_SUPPORT_TICKET',
-        metadata: { tenantId: ticketTenantId, employeeId: employee?.id ?? null, priority, category: dto.category },
+        entityType: "CORPORATE_SUPPORT_TICKET",
+        metadata: {
+          tenantId: ticketTenantId,
+          employeeId: employee?.id ?? null,
+          priority,
+          category: dto.category,
+        },
       });
     }
 
@@ -263,22 +334,29 @@ export class CorporateSupportTicketService {
           })
         : null;
     if (employeeId && !employee) {
-      throw new BadRequestException('A valid employee must be selected for this ticket');
+      throw new BadRequestException(
+        "A valid employee must be selected for this ticket",
+      );
     }
-    if (actor.role === 'EMPLOYEE') {
+    if (actor.role === "EMPLOYEE") {
       if (!employee) {
-        throw new ForbiddenException('No corporate employee profile is linked to this account');
+        throw new ForbiddenException(
+          "No corporate employee profile is linked to this account",
+        );
       }
       if (employee.userId !== actor.userId) {
-        throw new ForbiddenException('Employees may only raise tickets for themselves');
+        throw new ForbiddenException(
+          "Employees may only raise tickets for themselves",
+        );
       }
     }
     if (tenantId && employee && employee.tenantId !== tenantId) {
-      throw new ForbiddenException('Employee belongs to another tenant');
+      throw new ForbiddenException("Employee belongs to another tenant");
     }
-    const effectiveTenantId = employee?.tenantId ?? tenantId ?? actor.corporateTenantId;
+    const effectiveTenantId =
+      employee?.tenantId ?? tenantId ?? actor.corporateTenantId;
     if (!effectiveTenantId) {
-      throw new BadRequestException('tenantId is required for this ticket');
+      throw new BadRequestException("tenantId is required for this ticket");
     }
     if (
       !employee &&
@@ -287,57 +365,96 @@ export class CorporateSupportTicketService {
       actor.role !== UserRole.CORPORATE_ADMIN &&
       actor.role !== UserRole.CORPORATE_MANAGER
     ) {
-      throw new ForbiddenException('This role cannot create company-wide tickets');
+      throw new ForbiddenException(
+        "This role cannot create company-wide tickets",
+      );
     }
-    return this.createTicket(employee, dto, actor, attachments, idempotencyKey, effectiveTenantId);
+    return this.createTicket(
+      employee,
+      dto,
+      actor,
+      attachments,
+      idempotencyKey,
+      effectiveTenantId,
+    );
   }
 
-  async findIdempotentTicket(key: string | undefined, tenantId: string | undefined, actor: SupportTicketActor) {
+  async findIdempotentTicket(
+    key: string | undefined,
+    tenantId: string | undefined,
+    actor: SupportTicketActor,
+  ) {
     if (!key) return null;
-    if (key.length > 64) throw new BadRequestException('Idempotency-Key must be 64 characters or fewer');
+    if (key.length > 64)
+      throw new BadRequestException(
+        "Idempotency-Key must be 64 characters or fewer",
+      );
     const prior = await this.db.corporateSupportTicket.findUnique({
       where: { idempotencyKey: key },
     });
     if (!prior) return null;
-    if (prior.tenantId !== tenantId || (actor.role === 'EMPLOYEE' && prior.raisedByUserId !== actor.userId)) {
-      throw new ConflictException('Idempotency key already used');
+    if (
+      prior.tenantId !== tenantId ||
+      (actor.role === "EMPLOYEE" && prior.raisedByUserId !== actor.userId)
+    ) {
+      throw new ConflictException("Idempotency key already used");
     }
     return this.getTicket(prior.id, actor);
   }
 
-  private async consumeRateLimit(key: string, envName: string, defaultLimit: number, defaultWindow: number) {
+  private async consumeRateLimit(
+    key: string,
+    envName: string,
+    defaultLimit: number,
+    defaultWindow: number,
+  ) {
     if (!this.redis) return;
     const limit = Number(process.env[envName] || defaultLimit);
-    const windowSeconds = Number(process.env.SUPPORT_RATE_LIMIT_WINDOW_SECONDS || defaultWindow);
-    if (!Number.isInteger(limit) || limit < 1 || !Number.isInteger(windowSeconds) || windowSeconds < 1) {
-      throw new Error('Support rate-limit configuration must use positive integer limits and windows');
+    const windowSeconds = Number(
+      process.env.SUPPORT_RATE_LIMIT_WINDOW_SECONDS || defaultWindow,
+    );
+    if (
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      !Number.isInteger(windowSeconds) ||
+      windowSeconds < 1
+    ) {
+      throw new Error(
+        "Support rate-limit configuration must use positive integer limits and windows",
+      );
     }
     const result = await this.redis.checkRateLimit(key, limit, windowSeconds);
     if (!result.allowed) {
-      throw new HttpException(`Too many support requests. Try again in ${result.resetAfter} seconds.`, HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        `Too many support requests. Try again in ${result.resetAfter} seconds.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
   }
 
-  async listTickets(query: SupportTicketListQuery = {}, actor?: SupportTicketActor): Promise<SupportTicketResponse[]> {
+  async listTickets(
+    query: SupportTicketListQuery = {},
+    actor?: SupportTicketActor,
+  ): Promise<SupportTicketResponse[]> {
     const where: Record<string, unknown> = {};
     if (query.tenantId) where.tenantId = query.tenantId;
     if (query.employeeId) where.employeeId = query.employeeId;
-    else if (query.employeeTickets === 'only') where.employeeId = { not: null };
-    else if (query.employeeTickets === 'exclude') where.employeeId = null;
+    else if (query.employeeTickets === "only") where.employeeId = { not: null };
+    else if (query.employeeTickets === "exclude") where.employeeId = null;
     if (query.status) where.status = query.status;
     if (query.priority) where.priority = query.priority;
     if (query.category) where.category = query.category;
     if (query.search && query.search.trim()) {
       const q = query.search.trim();
       where.OR = [
-        { ticketNumber: { contains: q, mode: 'insensitive' } },
-        { subject: { contains: q, mode: 'insensitive' } },
-        { description: { contains: q, mode: 'insensitive' } },
-        { tenant: { name: { contains: q, mode: 'insensitive' } } },
-        { tenant: { code: { contains: q, mode: 'insensitive' } } },
-        { employee: { fullName: { contains: q, mode: 'insensitive' } } },
+        { ticketNumber: { contains: q, mode: "insensitive" } },
+        { subject: { contains: q, mode: "insensitive" } },
+        { description: { contains: q, mode: "insensitive" } },
+        { tenant: { name: { contains: q, mode: "insensitive" } } },
+        { tenant: { code: { contains: q, mode: "insensitive" } } },
+        { employee: { fullName: { contains: q, mode: "insensitive" } } },
         { employee: { phoneNumber: { contains: q } } },
-        { employee: { employeeCode: { contains: q, mode: 'insensitive' } } },
+        { employee: { employeeCode: { contains: q, mode: "insensitive" } } },
       ];
     }
     if (query.from || query.to) {
@@ -346,12 +463,16 @@ export class CorporateSupportTicketService {
         ...(query.to ? { lte: query.to } : {}),
       };
     }
-    const limit = Number.isFinite(query.limit) ? Math.min(200, Math.max(1, Number(query.limit))) : 50;
-    const offset = Number.isFinite(query.offset) ? Math.max(0, Number(query.offset)) : 0;
+    const limit = Number.isFinite(query.limit)
+      ? Math.min(200, Math.max(1, Number(query.limit)))
+      : 50;
+    const offset = Number.isFinite(query.offset)
+      ? Math.max(0, Number(query.offset))
+      : 0;
 
     const tickets: any[] = await this.db.corporateSupportTicket.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       take: limit,
       skip: offset,
       include: {
@@ -368,7 +489,9 @@ export class CorporateSupportTicketService {
       },
     });
 
-    const assigneeIds = Array.from(new Set(tickets.map((t) => t.assignedToUserId).filter(Boolean)));
+    const assigneeIds = Array.from(
+      new Set(tickets.map((t) => t.assignedToUserId).filter(Boolean)),
+    );
     const assignees =
       assigneeIds.length > 0 && this.db.user?.findMany
         ? await this.db.user.findMany({
@@ -378,7 +501,9 @@ export class CorporateSupportTicketService {
         : [];
     const assigneeMap = new Map((assignees || []).map((u: any) => [u.id, u]));
 
-    const raisedByIds = Array.from(new Set(tickets.map((t) => t.raisedByUserId).filter(Boolean)));
+    const raisedByIds = Array.from(
+      new Set(tickets.map((t) => t.raisedByUserId).filter(Boolean)),
+    );
     const raisedByUsers =
       raisedByIds.length > 0 && this.db.user?.findMany
         ? await this.db.user.findMany({
@@ -386,19 +511,28 @@ export class CorporateSupportTicketService {
             select: { id: true, fullName: true, email: true, role: true },
           })
         : [];
-    const raisedByMap = new Map((raisedByUsers || []).map((u: any) => [u.id, u]));
+    const raisedByMap = new Map(
+      (raisedByUsers || []).map((u: any) => [u.id, u]),
+    );
 
-    const resolvedByIds = Array.from(new Set(tickets.map((t) => t.resolvedByUserId).filter(Boolean)));
-    const resolvedByUsers = resolvedByIds.length > 0 && this.db.user?.findMany
-      ? await this.db.user.findMany({
-          where: { id: { in: resolvedByIds } },
-          select: { id: true, fullName: true, email: true, role: true },
-        })
-      : [];
-    const resolvedByMap = new Map((resolvedByUsers || []).map((u: any) => [u.id, u]));
+    const resolvedByIds = Array.from(
+      new Set(tickets.map((t) => t.resolvedByUserId).filter(Boolean)),
+    );
+    const resolvedByUsers =
+      resolvedByIds.length > 0 && this.db.user?.findMany
+        ? await this.db.user.findMany({
+            where: { id: { in: resolvedByIds } },
+            select: { id: true, fullName: true, email: true, role: true },
+          })
+        : [];
+    const resolvedByMap = new Map(
+      (resolvedByUsers || []).map((u: any) => [u.id, u]),
+    );
 
-    const canSeeInternal = actor?.role === 'ADMIN' || actor?.role === 'OPS';
-    const routeIds = Array.from(new Set(tickets.map((t) => t.routeId).filter(Boolean)));
+    const canSeeInternal = actor?.role === "ADMIN" || actor?.role === "OPS";
+    const routeIds = Array.from(
+      new Set(tickets.map((t) => t.routeId).filter(Boolean)),
+    );
     const routes =
       routeIds.length > 0 && this.db.corporateRoute?.findMany
         ? await this.db.corporateRoute.findMany({
@@ -425,56 +559,81 @@ export class CorporateSupportTicketService {
                   make: true,
                 },
               },
-              office: { select: { id: true, name: true, code: true, addressText: true } },
+              office: {
+                select: { id: true, name: true, code: true, addressText: true },
+              },
             },
           })
         : [];
     const routeMap = new Map((routes || []).map((r: any) => [r.id, r]));
 
-    const stopIds = Array.from(new Set(tickets.map((t) => t.stopId).filter(Boolean)));
-    const stops = stopIds.length > 0 && this.db.corporateRouteStop?.findMany
-      ? await this.db.corporateRouteStop.findMany({
-          where: { id: { in: stopIds } },
-          select: {
-            id: true,
-            routeId: true,
-            stopSequence: true,
-            stopType: true,
-            employeeId: true,
-            addressText: true,
-            employeeName: true,
-            employeePhone: true,
-            plannedEta: true,
-            actualArrivalTime: true,
-            actualDepartureTime: true,
-            status: true,
-            employee: { select: { id: true, fullName: true, employeeCode: true, phoneNumber: true, email: true } },
-          },
-        })
-      : [];
+    const stopIds = Array.from(
+      new Set(tickets.map((t) => t.stopId).filter(Boolean)),
+    );
+    const stops =
+      stopIds.length > 0 && this.db.corporateRouteStop?.findMany
+        ? await this.db.corporateRouteStop.findMany({
+            where: { id: { in: stopIds } },
+            select: {
+              id: true,
+              routeId: true,
+              stopSequence: true,
+              stopType: true,
+              employeeId: true,
+              addressText: true,
+              employeeName: true,
+              employeePhone: true,
+              plannedEta: true,
+              actualArrivalTime: true,
+              actualDepartureTime: true,
+              status: true,
+              employee: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  employeeCode: true,
+                  phoneNumber: true,
+                  email: true,
+                },
+              },
+            },
+          })
+        : [];
     const stopMap = new Map((stops || []).map((s: any) => [s.id, s]));
 
     const mapped = tickets.map((t) => {
       const rawRoute = t.routeId ? routeMap.get(t.routeId) || null : null;
-      const route = rawRoute && rawRoute.tenantId === t.tenantId ? rawRoute : null;
+      const route =
+        rawRoute && rawRoute.tenantId === t.tenantId ? rawRoute : null;
       const driver = route?.driver
         ? {
             id: route.driver.id,
-            name: route.driver.user?.fullName || route.driver.fullName || 'Driver',
+            name:
+              route.driver.user?.fullName || route.driver.fullName || "Driver",
             phone: canSeeInternal ? route.driver.user?.phone || null : null,
             email: canSeeInternal ? route.driver.user?.email || null : null,
-            vehiclePlate: route.vehicle?.registrationNumber || route.driver.vehiclePlate || null,
+            vehiclePlate:
+              route.vehicle?.registrationNumber ||
+              route.driver.vehiclePlate ||
+              null,
           }
         : null;
 
       const stopRec = t.stopId ? stopMap.get(t.stopId) || null : null;
-      const stop = stopRec && route && stopRec.routeId === t.routeId ? stopRec : null;
+      const stop =
+        stopRec && route && stopRec.routeId === t.routeId ? stopRec : null;
 
       const item: any = {
         ...t,
-        assignedToUser: t.assignedToUserId ? assigneeMap.get(t.assignedToUserId) || null : null,
-        raisedByUser: t.raisedByUserId ? raisedByMap.get(t.raisedByUserId) || null : null,
-        resolvedByUser: t.resolvedByUserId ? resolvedByMap.get(t.resolvedByUserId) || null : null,
+        assignedToUser: t.assignedToUserId
+          ? assigneeMap.get(t.assignedToUserId) || null
+          : null,
+        raisedByUser: t.raisedByUserId
+          ? raisedByMap.get(t.raisedByUserId) || null
+          : null,
+        resolvedByUser: t.resolvedByUserId
+          ? resolvedByMap.get(t.resolvedByUserId) || null
+          : null,
         route: route ? { ...route, driver } : null,
         driver,
         stop,
@@ -495,12 +654,23 @@ export class CorporateSupportTicketService {
     return mapped as SupportTicketResponse[];
   }
 
-  async ticketSummary(query: Pick<SupportTicketListQuery, 'tenantId' | 'employeeId'> = {}) {
+  async ticketSummary(
+    query: Pick<SupportTicketListQuery, "tenantId" | "employeeId"> = {},
+  ) {
     const where = {
       ...(query.tenantId ? { tenantId: query.tenantId } : {}),
       ...(query.employeeId ? { employeeId: query.employeeId } : {}),
     };
-    const [total, open, reopened, assigned, inProgress, waitingForCorporate, resolved, closed] = await Promise.all([
+    const [
+      total,
+      open,
+      reopened,
+      assigned,
+      inProgress,
+      waitingForCorporate,
+      resolved,
+      closed,
+    ] = await Promise.all([
       this.db.corporateSupportTicket.count({ where }),
       this.db.corporateSupportTicket.count({
         where: { ...where, status: CorporateTicketStatus.OPEN },
@@ -537,7 +707,10 @@ export class CorporateSupportTicketService {
           assignedTeam: null,
           assignedToUserId: null,
           status: {
-            notIn: [CorporateTicketStatus.RESOLVED, CorporateTicketStatus.CLOSED],
+            notIn: [
+              CorporateTicketStatus.RESOLVED,
+              CorporateTicketStatus.CLOSED,
+            ],
           },
         },
       }),
@@ -549,10 +722,12 @@ export class CorporateSupportTicketService {
   }
 
   /** Tickets of one employee, newest first (rider self-service). */
-  async listEmployeeTickets(employeeId: string): Promise<SupportTicketResponse[]> {
+  async listEmployeeTickets(
+    employeeId: string,
+  ): Promise<SupportTicketResponse[]> {
     const tickets = await this.db.corporateSupportTicket.findMany({
       where: { employeeId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
     const unreadFlags = await this.computeTicketUnreadFlags(tickets);
     return tickets.map(({ adminNotes: _adminNotes, ...ticket }) => ({
@@ -568,7 +743,11 @@ export class CorporateSupportTicketService {
    * table, so both are considered. Corporate audience never sees internal items.
    */
   private async computeTicketUnreadFlags(
-    tickets: Array<{ id: string; corporateMessagesReadAt?: Date | null; adminMessagesReadAt?: Date | null }>,
+    tickets: Array<{
+      id: string;
+      corporateMessagesReadAt?: Date | null;
+      adminMessagesReadAt?: Date | null;
+    }>,
   ): Promise<Map<string, { corporate: boolean; admin: boolean }>> {
     const result = new Map<string, { corporate: boolean; admin: boolean }>();
     if (!tickets.length) return result;
@@ -580,7 +759,8 @@ export class CorporateSupportTicketService {
             select: { ticketId: true, isInternal: true, createdAt: true },
           })
         : [],
-      typeof (this.db as any).corporateSupportTicketComment?.findMany === 'function'
+      typeof (this.db as any).corporateSupportTicketComment?.findMany ===
+      "function"
         ? (this.db as any).corporateSupportTicketComment.findMany({
             where: { ticketId: { in: ticketIds } },
             select: { ticketId: true, visibility: true, createdAt: true },
@@ -588,15 +768,36 @@ export class CorporateSupportTicketService {
         : [],
     ]);
 
-    const isPublicComment = (row: any) => row.visibility === CorporateTicketCommentVisibility.PUBLIC;
+    const isPublicComment = (row: any) =>
+      row.visibility === CorporateTicketCommentVisibility.PUBLIC;
     for (const ticket of tickets) {
       result.set(ticket.id, {
         corporate:
-          this.hasUnreadRow(messageRows, ticket.id, ticket.corporateMessagesReadAt, (row: any) => !row.isInternal) ||
-          this.hasUnreadRow(commentRows, ticket.id, ticket.corporateMessagesReadAt, isPublicComment),
+          this.hasUnreadRow(
+            messageRows,
+            ticket.id,
+            ticket.corporateMessagesReadAt,
+            (row: any) => !row.isInternal,
+          ) ||
+          this.hasUnreadRow(
+            commentRows,
+            ticket.id,
+            ticket.corporateMessagesReadAt,
+            isPublicComment,
+          ),
         admin:
-          this.hasUnreadRow(messageRows, ticket.id, ticket.adminMessagesReadAt, () => true) ||
-          this.hasUnreadRow(commentRows, ticket.id, ticket.adminMessagesReadAt, () => true),
+          this.hasUnreadRow(
+            messageRows,
+            ticket.id,
+            ticket.adminMessagesReadAt,
+            () => true,
+          ) ||
+          this.hasUnreadRow(
+            commentRows,
+            ticket.id,
+            ticket.adminMessagesReadAt,
+            () => true,
+          ),
       });
     }
     return result;
@@ -609,7 +810,12 @@ export class CorporateSupportTicketService {
     predicate: (row: T) => boolean,
   ): boolean {
     const threshold = cursor ? cursor.getTime() : 0;
-    return rows.some((row) => row.ticketId === ticketId && row.createdAt.getTime() > threshold && predicate(row));
+    return rows.some(
+      (row) =>
+        row.ticketId === ticketId &&
+        row.createdAt.getTime() > threshold &&
+        predicate(row),
+    );
   }
 
   async getEmployeeIdForUser(userId: string): Promise<string> {
@@ -617,7 +823,10 @@ export class CorporateSupportTicketService {
       where: { userId },
       select: { id: true },
     });
-    if (!employee) throw new ForbiddenException('No corporate employee profile is linked to this account');
+    if (!employee)
+      throw new ForbiddenException(
+        "No corporate employee profile is linked to this account",
+      );
     return employee.id;
   }
 
@@ -627,18 +836,29 @@ export class CorporateSupportTicketService {
       select: { id: true, assignedTeam: true, assignedToUserId: true },
     });
     if (!ticket) throw new NotFoundException(`Support ticket ${id} not found`);
-    if (ticket.assignedToUserId !== actor.userId && ticket.assignedTeam?.toUpperCase() !== 'OPS') {
-      throw new ForbiddenException('This ticket is not assigned to your operational team');
+    if (
+      ticket.assignedToUserId !== actor.userId &&
+      ticket.assignedTeam?.toUpperCase() !== "OPS"
+    ) {
+      throw new ForbiddenException(
+        "This ticket is not assigned to your operational team",
+      );
     }
     return ticket;
   }
 
-  async getOpsTicket(id: string, actor: SupportTicketActor): Promise<SupportTicketResponse> {
+  async getOpsTicket(
+    id: string,
+    actor: SupportTicketActor,
+  ): Promise<SupportTicketResponse> {
     await this.assertOpsTicket(id, actor);
     return this.getTicket(id, actor);
   }
 
-  async getTicket(id: string, actor?: SupportTicketActor): Promise<SupportTicketResponse> {
+  async getTicket(
+    id: string,
+    actor?: SupportTicketActor,
+  ): Promise<SupportTicketResponse> {
     const ticket: any = await this.db.corporateSupportTicket.findUnique({
       where: { id },
       include: {
@@ -652,16 +872,21 @@ export class CorporateSupportTicketService {
             email: true,
           },
         },
-        comments: { orderBy: { createdAt: 'asc' } },
-        activities: { orderBy: { createdAt: 'asc' } },
-        attachments: { orderBy: { createdAt: 'asc' } },
+        comments: { orderBy: { createdAt: "asc" } },
+        activities: { orderBy: { createdAt: "asc" } },
+        attachments: { orderBy: { createdAt: "asc" } },
       },
     });
     if (!ticket) {
       throw new NotFoundException(`Support ticket ${id} not found`);
     }
 
-    const userSelect = { id: true, fullName: true, email: true, role: true } as const;
+    const userSelect = {
+      id: true,
+      fullName: true,
+      email: true,
+      role: true,
+    } as const;
     const findTicketUser = (userId?: string | null) =>
       userId && this.db.user?.findUnique
         ? this.db.user.findUnique({ where: { id: userId }, select: userSelect })
@@ -675,7 +900,7 @@ export class CorporateSupportTicketService {
     ticket.raisedByUser = raisedByUser;
     ticket.resolvedByUser = resolvedByUser;
 
-    const canSeeInternal = actor?.role === 'ADMIN' || actor?.role === 'OPS';
+    const canSeeInternal = actor?.role === "ADMIN" || actor?.role === "OPS";
     if (ticket.routeId && this.db.corporateRoute?.findUnique) {
       const routeRec: any = await this.db.corporateRoute.findUnique({
         where: { id: ticket.routeId },
@@ -701,23 +926,38 @@ export class CorporateSupportTicketService {
               make: true,
             },
           },
-          office: { select: { id: true, name: true, code: true, addressText: true } },
+          office: {
+            select: { id: true, name: true, code: true, addressText: true },
+          },
         },
       });
       if (routeRec && routeRec.tenantId === ticket.tenantId) {
         const driver = routeRec.driver
           ? {
               id: routeRec.driver.id,
-              name: routeRec.driver.user?.fullName || routeRec.driver.fullName || 'Driver',
-              phone: canSeeInternal ? routeRec.driver.user?.phone || null : null,
-              email: canSeeInternal ? routeRec.driver.user?.email || null : null,
-              vehiclePlate: routeRec.vehicle?.registrationNumber || routeRec.driver.vehiclePlate || null,
+              name:
+                routeRec.driver.user?.fullName ||
+                routeRec.driver.fullName ||
+                "Driver",
+              phone: canSeeInternal
+                ? routeRec.driver.user?.phone || null
+                : null,
+              email: canSeeInternal
+                ? routeRec.driver.user?.email || null
+                : null,
+              vehiclePlate:
+                routeRec.vehicle?.registrationNumber ||
+                routeRec.driver.vehiclePlate ||
+                null,
             }
           : null;
         ticket.route = { ...routeRec, driver };
         ticket.driver = driver;
 
-        if (ticket.stopId && typeof this.db.corporateRouteStop?.findUnique === 'function') {
+        if (
+          ticket.stopId &&
+          typeof this.db.corporateRouteStop?.findUnique === "function"
+        ) {
           const stopRec: any = await this.db.corporateRouteStop.findUnique({
             where: { id: ticket.stopId },
             select: {
@@ -733,7 +973,15 @@ export class CorporateSupportTicketService {
               actualArrivalTime: true,
               actualDepartureTime: true,
               status: true,
-              employee: { select: { id: true, fullName: true, employeeCode: true, phoneNumber: true, email: true } },
+              employee: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  employeeCode: true,
+                  phoneNumber: true,
+                  email: true,
+                },
+              },
             },
           });
           if (stopRec && stopRec.routeId === ticket.routeId) {
@@ -748,23 +996,33 @@ export class CorporateSupportTicketService {
     const ticketAttachments = ticket.attachments ?? [];
     const comments = canSeeInternal
       ? allComments
-      : allComments.filter((comment: any) => comment.visibility === CorporateTicketCommentVisibility.PUBLIC);
+      : allComments.filter(
+          (comment: any) =>
+            comment.visibility === CorporateTicketCommentVisibility.PUBLIC,
+        );
     const activities = canSeeInternal
       ? allActivities
-      : allActivities.filter((activity: any) => activity.visibility === CorporateTicketCommentVisibility.PUBLIC);
-    const attachments = await Promise.all(ticketAttachments.map(async (attachment: any) => {
-      let url = '';
-      if (this.storage) {
-        try {
-          url = await this.storage.getPrivateDocumentAccessUrl(attachment.storageReference);
-        } catch (error) {
-          this.logger.warn(
-            `Failed to sign support ticket attachment ${attachment.id}: ${error instanceof Error ? error.message : String(error)}`,
-          );
+      : allActivities.filter(
+          (activity: any) =>
+            activity.visibility === CorporateTicketCommentVisibility.PUBLIC,
+        );
+    const attachments = await Promise.all(
+      ticketAttachments.map(async (attachment: any) => {
+        let url = "";
+        if (this.storage) {
+          try {
+            url = await this.storage.getPrivateDocumentAccessUrl(
+              attachment.storageReference,
+            );
+          } catch (error) {
+            this.logger.warn(
+              `Failed to sign support ticket attachment ${attachment.id}: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
         }
-      }
-      return { ...attachment, url, storageReference: undefined };
-    }));
+        return { ...attachment, url, storageReference: undefined };
+      }),
+    );
     const result = { ...ticket, comments, activities, attachments };
     if (!canSeeInternal) delete (result as Partial<typeof result>).adminNotes;
     return result as unknown as SupportTicketResponse;
@@ -783,9 +1041,15 @@ export class CorporateSupportTicketService {
   ): void {
     // Only notify for actions coming from other portals (employee app, admin/ops).
     // Corporate portal users already see their own actions — skip self-portal noise.
-    if (actorRole === UserRole.CORPORATE_ADMIN || actorRole === UserRole.CORPORATE_MANAGER) return;
-    if (!tenantId || typeof this.db?.user?.findMany !== 'function') {
-      this.logger.warn(`Support notification skipped: tenantId=${tenantId} db.user=${Boolean(this.db?.user)}`);
+    if (
+      actorRole === UserRole.CORPORATE_ADMIN ||
+      actorRole === UserRole.CORPORATE_MANAGER
+    )
+      return;
+    if (!tenantId || typeof this.db?.user?.findMany !== "function") {
+      this.logger.warn(
+        `Support notification skipped: tenantId=${tenantId} db.user=${Boolean(this.db?.user)}`,
+      );
       return;
     }
     void Promise.resolve(
@@ -793,14 +1057,16 @@ export class CorporateSupportTicketService {
         where: {
           corporateTenantId: tenantId,
           role: { in: [UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER] },
-          status: 'ACTIVE',
+          status: "ACTIVE",
         },
         select: { id: true },
       }),
     )
       .then((users) => {
         if (!Array.isArray(users) || users.length === 0) return;
-        this.logger.log(`Support notification '${title}' -> ${users.length} tenant user(s)`);
+        this.logger.log(
+          `Support notification '${title}' -> ${users.length} tenant user(s)`,
+        );
         for (const user of users) {
           void Promise.resolve(
             this.notifications?.sendPushToUser?.(user.id, {
@@ -811,12 +1077,16 @@ export class CorporateSupportTicketService {
               saveInApp: true,
             }),
           ).catch((err) => {
-            this.logger.warn(`Support notification send failed for user ${user.id}: ${err instanceof Error ? err.message : String(err)}`);
+            this.logger.warn(
+              `Support notification send failed for user ${user.id}: ${err instanceof Error ? err.message : String(err)}`,
+            );
           });
         }
       })
       .catch((error) => {
-        this.logger.warn(`Failed to load tenant users for support notification: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.warn(
+          `Failed to load tenant users for support notification: ${error instanceof Error ? error.message : String(error)}`,
+        );
       });
   }
 
@@ -826,11 +1096,13 @@ export class CorporateSupportTicketService {
    * when the payload carries one. Falls back to the module root.
    */
   private supportNotificationUrl(data: Record<string, any>): string {
-    const ticketId = typeof data?.ticketId === 'string' ? data.ticketId : '';
-    if (!ticketId) return '/employee-support';
+    const ticketId = typeof data?.ticketId === "string" ? data.ticketId : "";
+    if (!ticketId) return "/employee-support";
     const params = new URLSearchParams({ ticket: ticketId });
-    if (typeof data?.messageId === 'string' && data.messageId) params.set('message', data.messageId);
-    if (typeof data?.activityId === 'string' && data.activityId) params.set('activity', data.activityId);
+    if (typeof data?.messageId === "string" && data.messageId)
+      params.set("message", data.messageId);
+    if (typeof data?.activityId === "string" && data.activityId)
+      params.set("activity", data.activityId);
     return `/employee-support?${params.toString()}`;
   }
 
@@ -842,11 +1114,21 @@ export class CorporateSupportTicketService {
     attachments: TicketAttachmentInput[] = [],
   ): Promise<SupportTicketResponse> {
     const trimmed = message?.trim();
-    if (!trimmed) throw new BadRequestException('Reply is required');
-    if (trimmed.length > 1000) throw new BadRequestException('Reply must be 1,000 characters or fewer');
-    if (!actor.userId) throw new ForbiddenException('An authenticated user is required to reply');
-    if (attachments.length > 5) throw new BadRequestException('A reply can have at most 5 images');
-    await this.consumeRateLimit(`support:comment:${actor.userId}`, 'SUPPORT_COMMENT_LIMIT', 30, 3600);
+    if (!trimmed) throw new BadRequestException("Reply is required");
+    if (trimmed.length > 1000)
+      throw new BadRequestException("Reply must be 1,000 characters or fewer");
+    if (!actor.userId)
+      throw new ForbiddenException(
+        "An authenticated user is required to reply",
+      );
+    if (attachments.length > 5)
+      throw new BadRequestException("A reply can have at most 5 images");
+    await this.consumeRateLimit(
+      `support:comment:${actor.userId}`,
+      "SUPPORT_COMMENT_LIMIT",
+      30,
+      3600,
+    );
 
     const ticket = await this.db.corporateSupportTicket.findUnique({
       where: { id },
@@ -872,8 +1154,14 @@ export class CorporateSupportTicketService {
         data: {
           ticketId: id,
           performedBy: actor.userId,
-          action: visibility === CorporateTicketCommentVisibility.INTERNAL ? 'INTERNAL_NOTE' : 'REPLY',
-          description: visibility === CorporateTicketCommentVisibility.INTERNAL ? 'Internal note added' : 'Ticket reply added',
+          action:
+            visibility === CorporateTicketCommentVisibility.INTERNAL
+              ? "INTERNAL_NOTE"
+              : "REPLY",
+          description:
+            visibility === CorporateTicketCommentVisibility.INTERNAL
+              ? "Internal note added"
+              : "Ticket reply added",
           visibility,
         },
       }),
@@ -888,22 +1176,33 @@ export class CorporateSupportTicketService {
           ]
         : []),
     ]);
-    await this.db.corporateSupportTicket.update({ where: { id }, data: { updatedAt: new Date() } });
+    await this.db.corporateSupportTicket.update({
+      where: { id },
+      data: { updatedAt: new Date() },
+    });
     await this.markSenderAudienceRead(id, actor);
-    const audience = visibility === CorporateTicketCommentVisibility.INTERNAL
-      ? 'admin:support'
-      : `corporate:${ticket.tenantId}:support`;
-    this.notifications.emitEvent(audience, 'CORPORATE_TICKET_UPDATED', { ticketId: id, ticketNumber: ticket.ticketNumber });
-    if (visibility === CorporateTicketCommentVisibility.PUBLIC && actor.role !== UserRole.EMPLOYEE) {
+    const audience =
+      visibility === CorporateTicketCommentVisibility.INTERNAL
+        ? "admin:support"
+        : `corporate:${ticket.tenantId}:support`;
+    this.notifications.emitEvent(audience, "CORPORATE_TICKET_UPDATED", {
+      ticketId: id,
+      ticketNumber: ticket.ticketNumber,
+    });
+    if (
+      visibility === CorporateTicketCommentVisibility.PUBLIC &&
+      actor.role !== UserRole.EMPLOYEE
+    ) {
       await this.notifyTicketOwner(
         ticket,
         `New reply on support ticket ${ticket.ticketNumber}`,
         `Support team: ${trimmed.slice(0, 120)}`,
-        { event: 'SUPPORT_TICKET_REPLY_ADDED' },
+        { event: "SUPPORT_TICKET_REPLY_ADDED" },
       );
     }
     if (visibility !== CorporateTicketCommentVisibility.INTERNAL) {
-      const preview = trimmed.length > 10 ? `${trimmed.slice(0, 10).trimEnd()}…` : trimmed;
+      const preview =
+        trimmed.length > 10 ? `${trimmed.slice(0, 10).trimEnd()}…` : trimmed;
       this.notifyTenantSupportUsers(
         ticket.tenantId,
         `New reply on ticket ${ticket.ticketNumber}`,
@@ -911,7 +1210,7 @@ export class CorporateSupportTicketService {
         {
           ticketId: id,
           ticketNumber: ticket.ticketNumber,
-          kind: 'ticket_reply',
+          kind: "ticket_reply",
           activityId: ticketActivity?.id,
         },
         actor.role,
@@ -926,12 +1225,19 @@ export class CorporateSupportTicketService {
     userIdOrActor?: string | null | undefined | SupportTicketActor,
     maybeActor?: SupportTicketActor,
   ): Promise<SupportTicketResponse> {
-    if (teamOrDto && typeof teamOrDto === 'object' && ('assignedToUserId' in teamOrDto || 'notes' in teamOrDto)) {
+    if (
+      teamOrDto &&
+      typeof teamOrDto === "object" &&
+      ("assignedToUserId" in teamOrDto || "notes" in teamOrDto)
+    ) {
       const dto = teamOrDto as AssignCorporateTicketDto;
-      const actor = (userIdOrActor as SupportTicketActor) || { role: 'ADMIN' };
-      const isPlatformStaff = actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
+      const actor = (userIdOrActor as SupportTicketActor) || { role: "ADMIN" };
+      const isPlatformStaff =
+        actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
       if (!isPlatformStaff) {
-        throw new ForbiddenException('Only platform administrators and ops staff can assign tickets');
+        throw new ForbiddenException(
+          "Only platform administrators and ops staff can assign tickets",
+        );
       }
 
       const ticket = await this.db.corporateSupportTicket.findUnique({
@@ -947,7 +1253,9 @@ export class CorporateSupportTicketService {
           select: { id: true, fullName: true, email: true, role: true },
         });
         if (!assignee) {
-          throw new NotFoundException(`Assignee user ${dto.assignedToUserId} not found`);
+          throw new NotFoundException(
+            `Assignee user ${dto.assignedToUserId} not found`,
+          );
         }
       }
 
@@ -958,7 +1266,10 @@ export class CorporateSupportTicketService {
       if (trimmedNotes) {
         data.adminNotes = trimmedNotes;
       }
-      if (ticket.status === CorporateTicketStatus.OPEN && dto.assignedToUserId) {
+      if (
+        ticket.status === CorporateTicketStatus.OPEN &&
+        dto.assignedToUserId
+      ) {
         data.status = CorporateTicketStatus.IN_PROGRESS;
       }
 
@@ -967,14 +1278,16 @@ export class CorporateSupportTicketService {
         data: data as any,
       });
 
-      this.logger.log(`Support ticket ${ticket.ticketNumber} assigned to ${dto.assignedToUserId} by ${actor.userId}`);
+      this.logger.log(
+        `Support ticket ${ticket.ticketNumber} assigned to ${dto.assignedToUserId} by ${actor.userId}`,
+      );
 
       await this.audit.log({
-        action: 'CORPORATE_SUPPORT_TICKET_ASSIGNED',
+        action: "CORPORATE_SUPPORT_TICKET_ASSIGNED",
         userId: actor.userId,
         actorRole: actor.role,
         entityId: id,
-        entityType: 'CORPORATE_SUPPORT_TICKET',
+        entityType: "CORPORATE_SUPPORT_TICKET",
         metadata: {
           ticketId: id,
           ticketNumber: ticket.ticketNumber,
@@ -985,18 +1298,22 @@ export class CorporateSupportTicketService {
         },
       });
 
-      this.notifications.emitEvent('admin:support', 'CORPORATE_TICKET_ASSIGNED', {
-        ticketId: id,
-        ticketNumber: ticket.ticketNumber,
-        assignedToUserId: dto.assignedToUserId,
-        status: updated.status,
-      });
+      this.notifications.emitEvent(
+        "admin:support",
+        "CORPORATE_TICKET_ASSIGNED",
+        {
+          ticketId: id,
+          ticketNumber: ticket.ticketNumber,
+          assignedToUserId: dto.assignedToUserId,
+          status: updated.status,
+        },
+      );
       if (updated.status !== ticket.status) {
         await this.notifyTicketStatus(ticket, ticket.status, updated.status);
       }
 
       const safeUpdated: any = { ...updated };
-      if (actor.role !== 'ADMIN' && actor.role !== 'OPS') {
+      if (actor.role !== "ADMIN" && actor.role !== "OPS") {
         delete safeUpdated.adminNotes;
       }
       return safeUpdated as SupportTicketResponse;
@@ -1004,21 +1321,26 @@ export class CorporateSupportTicketService {
 
     const team = teamOrDto as string | null | undefined;
     const userId = userIdOrActor as string | null | undefined;
-    const actor = maybeActor || { role: 'ADMIN' };
+    const actor = maybeActor || { role: "ADMIN" };
     const ticket = await this.db.corporateSupportTicket.findUnique({
       where: { id },
     });
     if (!ticket) throw new NotFoundException(`Support ticket ${id} not found`);
     const assignedTeam = team?.trim() || null;
-    if (assignedTeam && assignedTeam.length > 64) throw new BadRequestException('Assigned team must be 64 characters or fewer');
+    if (assignedTeam && assignedTeam.length > 64)
+      throw new BadRequestException(
+        "Assigned team must be 64 characters or fewer",
+      );
     const assignedToUserId = userId || null;
     if (assignedToUserId) {
       const assignee = await this.db.user.findUnique({
         where: { id: assignedToUserId },
         select: { id: true, role: true },
       });
-      if (!assignee || !['ADMIN', 'OPS'].includes(assignee.role)) {
-        throw new BadRequestException('Assignee must be an authorized Admin or OPS user');
+      if (!assignee || !["ADMIN", "OPS"].includes(assignee.role)) {
+        throw new BadRequestException(
+          "Assignee must be an authorized Admin or OPS user",
+        );
       }
     }
     const status =
@@ -1038,27 +1360,36 @@ export class CorporateSupportTicketService {
         data: {
           ticketId: id,
           performedBy: actor.userId!,
-          action: 'ASSIGNED',
+          action: "ASSIGNED",
           previousValue: ticket.assignedTeam,
           newValue: assignedTeam,
-          description: `Ticket assigned${assignedTeam ? ` to ${assignedTeam}` : ''}`,
+          description: `Ticket assigned${assignedTeam ? ` to ${assignedTeam}` : ""}`,
         },
       }),
     ]);
-    this.notifications.emitEvent('admin:support', 'CORPORATE_TICKET_ASSIGNED', {
+    this.notifications.emitEvent("admin:support", "CORPORATE_TICKET_ASSIGNED", {
       ticketId: id,
       ticketNumber: ticket.ticketNumber,
       assignedTeam,
     });
-    this.notifications.emitEvent(`corporate:${ticket.tenantId}:support`, 'CORPORATE_TICKET_UPDATED', { ticketId: id });
+    this.notifications.emitEvent(
+      `corporate:${ticket.tenantId}:support`,
+      "CORPORATE_TICKET_UPDATED",
+      { ticketId: id },
+    );
     if (status !== ticket.status) {
       await this.notifyTicketStatus(ticket, ticket.status, status);
     }
     return this.getTicket(id, actor);
   }
 
-  async changePriority(id: string, priority: CorporateTicketPriority, actor: SupportTicketActor) {
-    if (!Object.values(CorporateTicketPriority).includes(priority)) throw new BadRequestException('Invalid priority');
+  async changePriority(
+    id: string,
+    priority: CorporateTicketPriority,
+    actor: SupportTicketActor,
+  ) {
+    if (!Object.values(CorporateTicketPriority).includes(priority))
+      throw new BadRequestException("Invalid priority");
     const ticket = await this.db.corporateSupportTicket.findUnique({
       where: { id },
     });
@@ -1075,7 +1406,7 @@ export class CorporateSupportTicketService {
         data: {
           ticketId: id,
           performedBy: actor.userId!,
-          action: 'PRIORITY_CHANGED',
+          action: "PRIORITY_CHANGED",
           previousValue: ticket.priority,
           newValue: priority,
           description: `Priority changed to ${priority}`,
@@ -1089,13 +1420,16 @@ export class CorporateSupportTicketService {
     if (!actor.userId) throw new ForbiddenException();
     const tickets = await this.db.corporateSupportTicket.findMany({
       where: {
-        OR: [{ assignedTeam: { equals: 'OPS', mode: 'insensitive' } }, { assignedToUserId: actor.userId }],
+        OR: [
+          { assignedTeam: { equals: "OPS", mode: "insensitive" } },
+          { assignedToUserId: actor.userId },
+        ],
       },
       include: {
         tenant: { select: { id: true, name: true } },
         employee: { select: { id: true, fullName: true, email: true } },
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: { updatedAt: "desc" },
       take: 200,
     });
     return tickets as SupportTicketResponse[];
@@ -1112,17 +1446,22 @@ export class CorporateSupportTicketService {
     toStatus: string,
     resolutionNotes?: string,
   ): Promise<void> {
-    const statusLabel = toStatus.toLowerCase().replace(/_/g, ' ');
+    const statusLabel = toStatus.toLowerCase().replace(/_/g, " ");
     const resolved = toStatus === CorporateTicketStatus.RESOLVED;
     const body = resolved
-      ? `Your support ticket ${ticket.ticketNumber} has been resolved.${resolutionNotes ? ` ${resolutionNotes}` : ''}`
+      ? `Your support ticket ${ticket.ticketNumber} has been resolved.${resolutionNotes ? ` ${resolutionNotes}` : ""}`
       : `Your support ticket ${ticket.ticketNumber} is now ${statusLabel}.`;
 
-    await this.notifyTicketOwner(ticket, resolved ? 'Support ticket resolved' : 'Support ticket updated', body, {
-      event: 'SUPPORT_TICKET_STATUS_CHANGED',
-      fromStatus,
-      toStatus,
-    });
+    await this.notifyTicketOwner(
+      ticket,
+      resolved ? "Support ticket resolved" : "Support ticket updated",
+      body,
+      {
+        event: "SUPPORT_TICKET_STATUS_CHANGED",
+        fromStatus,
+        toStatus,
+      },
+    );
   }
 
   private async notifyTicketOwner(
@@ -1157,7 +1496,7 @@ export class CorporateSupportTicketService {
         body,
         type: NotificationType.SYSTEM,
         data: {
-          category: 'SUPPORT',
+          category: "SUPPORT",
           ...data,
           ticketId: ticket.id,
           ticketNumber: ticket.ticketNumber,
@@ -1170,23 +1509,39 @@ export class CorporateSupportTicketService {
     }
   }
 
-  async updateTicketStatus(id: string, toStatus: CorporateTicketStatus, actor: SupportTicketActor, notes?: string, allowedStatuses?: CorporateTicketStatus[]): Promise<SupportTicketResponse> {
+  async updateTicketStatus(
+    id: string,
+    toStatus: CorporateTicketStatus,
+    actor: SupportTicketActor,
+    notes?: string,
+    allowedStatuses?: CorporateTicketStatus[],
+  ): Promise<SupportTicketResponse> {
     if (!toStatus || !TICKET_STATUSES.has(toStatus)) {
-      throw new BadRequestException(`status must be one of ${[...TICKET_STATUSES].join(', ')}`);
+      throw new BadRequestException(
+        `status must be one of ${[...TICKET_STATUSES].join(", ")}`,
+      );
     }
     const ticket = await this.db.corporateSupportTicket.findUnique({
       where: { id },
     });
     if (!ticket) throw new NotFoundException(`Support ticket ${id} not found`);
-    if (allowedStatuses && !allowedStatuses.includes(toStatus)) throw new ForbiddenException('OPS cannot set this ticket status');
+    if (allowedStatuses && !allowedStatuses.includes(toStatus))
+      throw new ForbiddenException("OPS cannot set this ticket status");
     const from = ticket.status as CorporateTicketStatus;
 
     // CLOSED is terminal: no transitions and no "same status" note edits either.
     if (from === CorporateTicketStatus.CLOSED) {
-      throw new ConflictException('Ticket is closed and can no longer be changed');
+      throw new ConflictException(
+        "Ticket is closed and can no longer be changed",
+      );
     }
-    if (!TICKET_ALLOWED_TRANSITIONS[from]?.includes(toStatus) && from !== toStatus) {
-      throw new ConflictException(`Illegal ticket transition ${from} -> ${toStatus}`);
+    if (
+      !TICKET_ALLOWED_TRANSITIONS[from]?.includes(toStatus) &&
+      from !== toStatus
+    ) {
+      throw new ConflictException(
+        `Illegal ticket transition ${from} -> ${toStatus}`,
+      );
     }
     const now = new Date();
     const resolution = notes?.trim() || undefined;
@@ -1208,15 +1563,22 @@ export class CorporateSupportTicketService {
     }
 
     if (toStatus === CorporateTicketStatus.RESOLVED && !resolution) {
-      throw new BadRequestException('Resolution details are required when resolving a ticket');
+      throw new BadRequestException(
+        "Resolution details are required when resolving a ticket",
+      );
     }
     await this.db.$transaction(async (tx) => {
       const updated = await tx.corporateSupportTicket.updateMany({
         where: { id, status: from },
         data: {
           status: toStatus,
-          ...(toStatus === CorporateTicketStatus.IN_PROGRESS && (actor.role === 'ADMIN' || actor.role === 'OPS') ? { assignedToUserId: actor.userId ?? ticket.assignedToUserId } : {}),
-          ...(toStatus === CorporateTicketStatus.IN_PROGRESS && resolution ? { adminNotes: resolution } : {}),
+          ...(toStatus === CorporateTicketStatus.IN_PROGRESS &&
+          (actor.role === "ADMIN" || actor.role === "OPS")
+            ? { assignedToUserId: actor.userId ?? ticket.assignedToUserId }
+            : {}),
+          ...(toStatus === CorporateTicketStatus.IN_PROGRESS && resolution
+            ? { adminNotes: resolution }
+            : {}),
           ...(toStatus === CorporateTicketStatus.RESOLVED
             ? {
                 resolvedAt: now,
@@ -1233,13 +1595,15 @@ export class CorporateSupportTicketService {
         },
       });
       if (updated.count !== 1) {
-        throw new ConflictException(`Support ticket ${id} changed concurrently; reload and retry`);
+        throw new ConflictException(
+          `Support ticket ${id} changed concurrently; reload and retry`,
+        );
       }
       await tx.corporateSupportTicketActivity.create({
         data: {
           ticketId: id,
           performedBy: actor.userId!,
-          action: 'STATUS_CHANGED',
+          action: "STATUS_CHANGED",
           previousValue: from,
           newValue: toStatus,
           description: `Status changed from ${from} to ${toStatus}`,
@@ -1247,39 +1611,55 @@ export class CorporateSupportTicketService {
       });
     });
 
-    this.logger.log(`Support ticket ${ticket.ticketNumber} ${from} -> ${toStatus} by ${actor.userId}`);
-    this.notifications.emitEvent(`corporate:${ticket.tenantId}:support`, 'CORPORATE_TICKET_STATUS_CHANGED', {
-      ticketId: id,
-      ticketNumber: ticket.ticketNumber,
-      employeeId: ticket.employeeId,
-      fromStatus: from,
-      toStatus,
-    });
+    this.logger.log(
+      `Support ticket ${ticket.ticketNumber} ${from} -> ${toStatus} by ${actor.userId}`,
+    );
+    this.notifications.emitEvent(
+      `corporate:${ticket.tenantId}:support`,
+      "CORPORATE_TICKET_STATUS_CHANGED",
+      {
+        ticketId: id,
+        ticketNumber: ticket.ticketNumber,
+        employeeId: ticket.employeeId,
+        fromStatus: from,
+        toStatus,
+      },
+    );
     this.notifyTenantSupportUsers(
       ticket.tenantId,
       `Ticket ${ticket.ticketNumber} status changed`,
       `Status changed from ${from} to ${toStatus}.`,
-      { ticketId: id, ticketNumber: ticket.ticketNumber, kind: 'ticket_status', toStatus },
+      {
+        ticketId: id,
+        ticketNumber: ticket.ticketNumber,
+        kind: "ticket_status",
+        toStatus,
+      },
       actor.role,
     );
     if (actor.role === UserRole.EMPLOYEE) {
       await this.notifyTicketCounterparty(
-        { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: ticket.tenantId, employeeId: ticket.employeeId },
+        {
+          id: ticket.id,
+          ticketNumber: ticket.ticketNumber,
+          tenantId: ticket.tenantId,
+          employeeId: ticket.employeeId,
+        },
         actor,
         {
           title: `Ticket ${ticket.ticketNumber} updated`,
-          body: `Status changed from ${from} to ${toStatus}${resolution ? ` — ${resolution.slice(0, 140)}` : ''}`,
+          body: `Status changed from ${from} to ${toStatus}${resolution ? ` — ${resolution.slice(0, 140)}` : ""}`,
           data: { fromStatus: from, toStatus },
           idempotencyKey: `ticket-status:${id}:${toStatus}:${now.getTime()}`,
         },
       );
     }
     await this.audit.log({
-      action: 'CORPORATE_SUPPORT_TICKET_STATUS_CHANGED',
+      action: "CORPORATE_SUPPORT_TICKET_STATUS_CHANGED",
       userId: actor.userId,
       actorRole: actor.role,
       entityId: id,
-      entityType: 'CORPORATE_SUPPORT_TICKET',
+      entityType: "CORPORATE_SUPPORT_TICKET",
       metadata: {
         tenantId: ticket.tenantId,
         fromStatus: from,
@@ -1296,7 +1676,12 @@ export class CorporateSupportTicketService {
   /**
    * Legacy call site retained for compatibility; workflow validation is centralized above.
    */
-  async transitionStatus(id: string, toStatus: CorporateTicketStatus, actor: SupportTicketActor, notes?: string): Promise<SupportTicketResponse> {
+  async transitionStatus(
+    id: string,
+    toStatus: CorporateTicketStatus,
+    actor: SupportTicketActor,
+    notes?: string,
+  ): Promise<SupportTicketResponse> {
     return this.updateTicketStatus(id, toStatus, actor, notes);
   }
 
@@ -1307,9 +1692,19 @@ export class CorporateSupportTicketService {
    * preferences (SUPPORT type honours `supportComplaints`). Never throws.
    */
   private async notifyTicketCounterparty(
-    ticket: { id: string; ticketNumber: string; tenantId: string; employeeId?: string | null },
+    ticket: {
+      id: string;
+      ticketNumber: string;
+      tenantId: string;
+      employeeId?: string | null;
+    },
     actor: SupportTicketActor,
-    opts: { title: string; body: string; data?: Record<string, any>; idempotencyKey?: string },
+    opts: {
+      title: string;
+      body: string;
+      data?: Record<string, any>;
+      idempotencyKey?: string;
+    },
   ): Promise<void> {
     try {
       if (!ticket.employeeId) return;
@@ -1318,9 +1713,14 @@ export class CorporateSupportTicketService {
         select: { userId: true, managerUserId: true },
       });
       if (!employee) return;
-      const targetUserId = actor.role === UserRole.EMPLOYEE ? employee.managerUserId : employee.userId;
+      const targetUserId =
+        actor.role === UserRole.EMPLOYEE
+          ? employee.managerUserId
+          : employee.userId;
       if (!targetUserId) {
-        this.logger.debug(`No ticket notification target for ${ticket.ticketNumber} (actor ${actor.role})`);
+        this.logger.debug(
+          `No ticket notification target for ${ticket.ticketNumber} (actor ${actor.role})`,
+        );
         return;
       }
       const notificationData: Record<string, any> = {
@@ -1333,7 +1733,8 @@ export class CorporateSupportTicketService {
       // needs a portal deep link. Employee recipients use the mobile app and
       // must not receive portal paths.
       if (actor.role === UserRole.EMPLOYEE) {
-        notificationData.actionUrl = this.supportNotificationUrl(notificationData);
+        notificationData.actionUrl =
+          this.supportNotificationUrl(notificationData);
       }
       await this.notifications.sendPushToUser(targetUserId, {
         title: opts.title,
@@ -1343,7 +1744,9 @@ export class CorporateSupportTicketService {
         idempotencyKey: opts.idempotencyKey,
       });
     } catch (err: any) {
-      this.logger.warn(`Ticket notification failed for ${ticket.ticketNumber}: ${err?.message ?? err}`);
+      this.logger.warn(
+        `Ticket notification failed for ${ticket.ticketNumber}: ${err?.message ?? err}`,
+      );
     }
   }
 
@@ -1354,21 +1757,32 @@ export class CorporateSupportTicketService {
     ticket: { id: string; tenantId: string; employeeId: string | null },
     actor: SupportTicketActor,
   ): void {
-    const isPlatformStaff = actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
+    const isPlatformStaff =
+      actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
     if (isPlatformStaff) return;
 
-    if (actor.corporateTenantId && ticket.tenantId !== actor.corporateTenantId) {
-      throw new ForbiddenException('Cross-tenant ticket access denied');
+    if (
+      actor.corporateTenantId &&
+      ticket.tenantId !== actor.corporateTenantId
+    ) {
+      throw new ForbiddenException("Cross-tenant ticket access denied");
     }
-    if (actor.role === UserRole.EMPLOYEE && actor.corporateEmployeeId && ticket.employeeId !== actor.corporateEmployeeId) {
-      throw new ForbiddenException('Access denied to this ticket');
+    if (
+      actor.role === UserRole.EMPLOYEE &&
+      actor.corporateEmployeeId &&
+      ticket.employeeId !== actor.corporateEmployeeId
+    ) {
+      throw new ForbiddenException("Access denied to this ticket");
     }
   }
 
   /**
    * Fetches conversation messages for a ticket. Non-platform actors never see internal notes.
    */
-  async listMessages(ticketId: string, actor: SupportTicketActor): Promise<CorporateTicketMessageResponse[]> {
+  async listMessages(
+    ticketId: string,
+    actor: SupportTicketActor,
+  ): Promise<CorporateTicketMessageResponse[]> {
     const ticket = await this.db.corporateSupportTicket.findUnique({
       where: { id: ticketId },
       select: { id: true, tenantId: true, employeeId: true },
@@ -1378,7 +1792,8 @@ export class CorporateSupportTicketService {
     }
     this.assertTicketAccess(ticket, actor);
 
-    const isPlatformStaff = actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
+    const isPlatformStaff =
+      actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
     const where: Record<string, unknown> = { ticketId };
     if (!isPlatformStaff) {
       where.isInternal = false;
@@ -1387,58 +1802,75 @@ export class CorporateSupportTicketService {
     const [messages, comments] = await Promise.all([
       this.db.corporateTicketMessage.findMany({
         where: where as any,
-        orderBy: { createdAt: 'asc' },
+        orderBy: { createdAt: "asc" },
         include: {
           sender: {
             select: { id: true, fullName: true, email: true, role: true },
           },
         },
       }),
-      typeof (this.db as any).corporateSupportTicketComment?.findMany === 'function'
+      typeof (this.db as any).corporateSupportTicketComment?.findMany ===
+      "function"
         ? this.db.corporateSupportTicketComment.findMany({
             where: {
               ticketId,
-              ...(isPlatformStaff ? {} : { visibility: 'PUBLIC' }),
+              ...(isPlatformStaff ? {} : { visibility: "PUBLIC" }),
             },
-            orderBy: { createdAt: 'asc' },
+            orderBy: { createdAt: "asc" },
           })
         : Promise.resolve([]),
     ]);
 
-    const mappedMessages: CorporateTicketMessageResponse[] = messages.map((m) => ({
-      id: m.id,
-      ticketId: m.ticketId,
-      senderId: m.senderId,
-      senderRole: m.senderRole,
-      senderName: m.senderName || m.sender?.fullName || m.sender?.email || 'Support User',
-      message: m.message,
-      isInternal: m.isInternal,
-      createdAt: m.createdAt.toISOString(),
-    }));
+    const mappedMessages: CorporateTicketMessageResponse[] = messages.map(
+      (m) => ({
+        id: m.id,
+        ticketId: m.ticketId,
+        senderId: m.senderId,
+        senderRole: m.senderRole,
+        senderName:
+          m.senderName ||
+          m.sender?.fullName ||
+          m.sender?.email ||
+          "Support User",
+        message: m.message,
+        isInternal: m.isInternal,
+        createdAt: m.createdAt.toISOString(),
+      }),
+    );
 
-    const mappedComments: CorporateTicketMessageResponse[] = (comments ?? []).map((c: any) => ({
+    const mappedComments: CorporateTicketMessageResponse[] = (
+      comments ?? []
+    ).map((c: any) => ({
       id: `cmt-${c.id}`,
       ticketId: c.ticketId,
       senderId: c.userId,
-      senderRole: c.user?.role || 'CORPORATE_ADMIN',
-      senderName: c.user?.fullName || c.user?.email || 'Support User',
+      senderRole: c.user?.role || "CORPORATE_ADMIN",
+      senderName: c.user?.fullName || c.user?.email || "Support User",
       message: c.message,
-      isInternal: c.visibility === 'INTERNAL',
+      isInternal: c.visibility === "INTERNAL",
       createdAt: new Date(c.createdAt).toISOString(),
     }));
 
-    return [...mappedMessages, ...mappedComments].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    return [...mappedMessages, ...mappedComments].sort(
+      (a, b) =>
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    );
   }
 
-  async markMessagesRead(ticketId: string, actor: SupportTicketActor): Promise<void> {
+  async markMessagesRead(
+    ticketId: string,
+    actor: SupportTicketActor,
+  ): Promise<void> {
     const ticket = await this.db.corporateSupportTicket.findUnique({
       where: { id: ticketId },
       select: { id: true, tenantId: true, employeeId: true },
     });
-    if (!ticket) throw new NotFoundException(`Support ticket ${ticketId} not found`);
+    if (!ticket)
+      throw new NotFoundException(`Support ticket ${ticketId} not found`);
     this.assertTicketAccess(ticket, actor);
 
-    const isPlatformStaff = actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
+    const isPlatformStaff =
+      actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
     await this.db.corporateSupportTicket.update({
       where: { id: ticketId },
       data: {
@@ -1450,24 +1882,36 @@ export class CorporateSupportTicketService {
   }
 
   /** Advances the sender's own audience read cursor so their reply is not unread to themselves. */
-  private async markSenderAudienceRead(ticketId: string, actor: SupportTicketActor): Promise<void> {
-    const isPlatformStaff = actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
+  private async markSenderAudienceRead(
+    ticketId: string,
+    actor: SupportTicketActor,
+  ): Promise<void> {
+    const isPlatformStaff =
+      actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
     try {
       await this.db.corporateSupportTicket.update({
         where: { id: ticketId },
-        data: isPlatformStaff ? { adminMessagesReadAt: new Date() } : { corporateMessagesReadAt: new Date() },
+        data: isPlatformStaff
+          ? { adminMessagesReadAt: new Date() }
+          : { corporateMessagesReadAt: new Date() },
       });
     } catch (error) {
-      this.logger.warn(`Failed to advance ticket read cursor: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(
+        `Failed to advance ticket read cursor: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
   /**
    * Posts a reply on a ticket. Only ADMIN/OPS can post internal notes.
    */
-  async createMessage(ticketId: string, dto: CreateCorporateTicketMessageDto, actor: SupportTicketActor): Promise<CorporateTicketMessageResponse> {
-    if (!dto?.message || dto.message.trim() === '') {
-      throw new BadRequestException('Message is required and cannot be empty');
+  async createMessage(
+    ticketId: string,
+    dto: CreateCorporateTicketMessageDto,
+    actor: SupportTicketActor,
+  ): Promise<CorporateTicketMessageResponse> {
+    if (!dto?.message || dto.message.trim() === "") {
+      throw new BadRequestException("Message is required and cannot be empty");
     }
 
     const ticket = await this.db.corporateSupportTicket.findUnique({
@@ -1485,7 +1929,8 @@ export class CorporateSupportTicketService {
     }
     this.assertTicketAccess(ticket, actor);
 
-    const isPlatformStaff = actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
+    const isPlatformStaff =
+      actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
     const isInternal = isPlatformStaff && Boolean(dto.isInternal);
 
     let senderName: string | undefined;
@@ -1514,18 +1959,23 @@ export class CorporateSupportTicketService {
       }
       if (!senderUserId && this.db.user?.findFirst) {
         const fallbackUser = await this.db.user.findFirst({
-          where: { role: { in: ['ADMIN', 'OPS', 'CORPORATE_ADMIN'] } },
+          where: { role: { in: ["ADMIN", "OPS", "CORPORATE_ADMIN"] } },
           select: { id: true, fullName: true },
         });
         senderUserId = fallbackUser?.id;
-        if (!senderName) senderName = isPlatformStaff ? 'AdhocX Support Desk' : 'Corporate User';
+        if (!senderName)
+          senderName = isPlatformStaff
+            ? "AdhocX Support Desk"
+            : "Corporate User";
       }
     }
     if (!senderUserId && ticket.employeeId) {
       senderUserId = ticket.employeeId;
     }
     if (!senderUserId) {
-      throw new ForbiddenException('An authenticated user is required to reply to this ticket');
+      throw new ForbiddenException(
+        "An authenticated user is required to reply to this ticket",
+      );
     }
 
     const created = await this.db.corporateTicketMessage.create({
@@ -1541,11 +1991,11 @@ export class CorporateSupportTicketService {
     await this.markSenderAudienceRead(ticketId, actor);
 
     await this.audit.log({
-      action: 'CORPORATE_SUPPORT_TICKET_MESSAGE_ADDED',
+      action: "CORPORATE_SUPPORT_TICKET_MESSAGE_ADDED",
       userId: actor.userId,
       actorRole: actor.role,
       entityId: ticket.id,
-      entityType: 'CORPORATE_SUPPORT_TICKET',
+      entityType: "CORPORATE_SUPPORT_TICKET",
       metadata: {
         ticketId: ticket.id,
         ticketNumber: ticket.ticketNumber,
@@ -1556,42 +2006,59 @@ export class CorporateSupportTicketService {
     });
 
     if (!isInternal) {
-      this.notifications.emitEvent(`corporate:${ticket.tenantId}:support`, 'CORPORATE_TICKET_REPLY_ADDED', {
-        ticketId: ticket.id,
-        ticketNumber: ticket.ticketNumber,
-        senderRole: actor.role,
-        senderName,
-      });
+      this.notifications.emitEvent(
+        `corporate:${ticket.tenantId}:support`,
+        "CORPORATE_TICKET_REPLY_ADDED",
+        {
+          ticketId: ticket.id,
+          ticketNumber: ticket.ticketNumber,
+          senderRole: actor.role,
+          senderName,
+        },
+      );
       if (actor.role !== UserRole.EMPLOYEE) {
         const messagePreview = dto.message.trim().slice(0, 120);
         await this.notifyTicketOwner(
           ticket,
           `New reply on support ticket ${ticket.ticketNumber}`,
-          `${senderName || 'Support team'}: ${messagePreview}`,
+          `${senderName || "Support team"}: ${messagePreview}`,
           {
-            event: 'SUPPORT_TICKET_REPLY_ADDED',
+            event: "SUPPORT_TICKET_REPLY_ADDED",
             messageId: created.id,
           },
         );
       } else {
         await this.notifyTicketCounterparty(
-          { id: ticket.id, ticketNumber: ticket.ticketNumber, tenantId: ticket.tenantId, employeeId: ticket.employeeId },
+          {
+            id: ticket.id,
+            ticketNumber: ticket.ticketNumber,
+            tenantId: ticket.tenantId,
+            employeeId: ticket.employeeId,
+          },
           actor,
           {
             title: `New reply on ticket ${ticket.ticketNumber}`,
-            body: `${senderName ?? 'Support'}: ${dto.message.trim().slice(0, 140)}`,
+            body: `${senderName ?? "Support"}: ${dto.message.trim().slice(0, 140)}`,
             data: { messageId: created.id, senderRole: actor.role, senderName },
             idempotencyKey: `ticket-reply:${created.id}`,
           },
         );
       }
       const replyText = dto.message.trim();
-      const preview = replyText.length > 10 ? `${replyText.slice(0, 10).trimEnd()}…` : replyText;
+      const preview =
+        replyText.length > 10
+          ? `${replyText.slice(0, 10).trimEnd()}…`
+          : replyText;
       this.notifyTenantSupportUsers(
         ticket.tenantId,
         `New reply on ticket ${ticket.ticketNumber}`,
-        `${senderName || 'Someone'}: ${preview}`,
-        { ticketId: ticket.id, ticketNumber: ticket.ticketNumber, kind: 'ticket_reply', messageId: created.id },
+        `${senderName || "Someone"}: ${preview}`,
+        {
+          ticketId: ticket.id,
+          ticketNumber: ticket.ticketNumber,
+          kind: "ticket_reply",
+          messageId: created.id,
+        },
         actor.role,
       );
     }
@@ -1611,9 +2078,13 @@ export class CorporateSupportTicketService {
   /**
    * Reopens an eligible ticket from RESOLVED or CLOSED status into IN_PROGRESS.
    */
-  async reopenTicket(ticketId: string, dto: ReopenCorporateTicketDto, actor: SupportTicketActor): Promise<SupportTicketResponse> {
-    if (!dto?.reason || dto.reason.trim() === '') {
-      throw new BadRequestException('Reopen reason is required');
+  async reopenTicket(
+    ticketId: string,
+    dto: ReopenCorporateTicketDto,
+    actor: SupportTicketActor,
+  ): Promise<SupportTicketResponse> {
+    if (!dto?.reason || dto.reason.trim() === "") {
+      throw new BadRequestException("Reopen reason is required");
     }
 
     const ticket = await this.db.corporateSupportTicket.findUnique({
@@ -1624,13 +2095,20 @@ export class CorporateSupportTicketService {
     }
     this.assertTicketAccess(ticket, actor);
 
-    if (ticket.status !== CorporateTicketStatus.RESOLVED && ticket.status !== CorporateTicketStatus.CLOSED) {
-      throw new ConflictException(`Cannot reopen ticket in ${ticket.status} status; only RESOLVED or CLOSED tickets can be reopened`);
+    if (
+      ticket.status !== CorporateTicketStatus.RESOLVED &&
+      ticket.status !== CorporateTicketStatus.CLOSED
+    ) {
+      throw new ConflictException(
+        `Cannot reopen ticket in ${ticket.status} status; only RESOLVED or CLOSED tickets can be reopened`,
+      );
     }
 
     const fromStatus = ticket.status;
     const reopenNote = `[REOPENED by ${actor.role} on ${new Date().toISOString()}]: ${dto.reason.trim()}`;
-    const newAdminNotes = ticket.adminNotes ? `${ticket.adminNotes}\n\n${reopenNote}` : reopenNote;
+    const newAdminNotes = ticket.adminNotes
+      ? `${ticket.adminNotes}\n\n${reopenNote}`
+      : reopenNote;
 
     const updated = await this.db.corporateSupportTicket.update({
       where: { id: ticketId },
@@ -1642,14 +2120,16 @@ export class CorporateSupportTicketService {
       },
     });
 
-    this.logger.log(`Support ticket ${ticket.ticketNumber} reopened from ${fromStatus} by ${actor.userId}`);
+    this.logger.log(
+      `Support ticket ${ticket.ticketNumber} reopened from ${fromStatus} by ${actor.userId}`,
+    );
 
     await this.audit.log({
-      action: 'CORPORATE_SUPPORT_TICKET_REOPENED',
+      action: "CORPORATE_SUPPORT_TICKET_REOPENED",
       userId: actor.userId,
       actorRole: actor.role,
       entityId: ticketId,
-      entityType: 'CORPORATE_SUPPORT_TICKET',
+      entityType: "CORPORATE_SUPPORT_TICKET",
       metadata: {
         ticketId,
         ticketNumber: ticket.ticketNumber,
@@ -1660,14 +2140,18 @@ export class CorporateSupportTicketService {
       },
     });
 
-    this.notifications.emitEvent(`corporate:${ticket.tenantId}:support`, 'CORPORATE_TICKET_STATUS_CHANGED', {
-      ticketId,
-      ticketNumber: ticket.ticketNumber,
-      employeeId: ticket.employeeId,
-      fromStatus,
-      toStatus: CorporateTicketStatus.IN_PROGRESS,
-      reopened: true,
-    });
+    this.notifications.emitEvent(
+      `corporate:${ticket.tenantId}:support`,
+      "CORPORATE_TICKET_STATUS_CHANGED",
+      {
+        ticketId,
+        ticketNumber: ticket.ticketNumber,
+        employeeId: ticket.employeeId,
+        fromStatus,
+        toStatus: CorporateTicketStatus.IN_PROGRESS,
+        reopened: true,
+      },
+    );
     if (actor.role !== UserRole.EMPLOYEE) {
       await this.notifyTicketStatus(
         ticket,
@@ -1678,13 +2162,13 @@ export class CorporateSupportTicketService {
     this.notifyTenantSupportUsers(
       ticket.tenantId,
       `Ticket ${ticket.ticketNumber} reopened`,
-      'A resolved ticket was reopened.',
-      { ticketId, ticketNumber: ticket.ticketNumber, kind: 'ticket_reopened' },
+      "A resolved ticket was reopened.",
+      { ticketId, ticketNumber: ticket.ticketNumber, kind: "ticket_reopened" },
       actor.role,
     );
 
     const safeUpdated: any = { ...updated };
-    if (actor.role !== 'ADMIN' && actor.role !== 'OPS') {
+    if (actor.role !== "ADMIN" && actor.role !== "OPS") {
       delete safeUpdated.adminNotes;
     }
     return safeUpdated as SupportTicketResponse;
@@ -1693,7 +2177,10 @@ export class CorporateSupportTicketService {
   /**
    * Fetches chronological activity and audit history for a support ticket.
    */
-  async getActivity(ticketId: string, actor: SupportTicketActor): Promise<CorporateTicketActivityResponse[]> {
+  async getActivity(
+    ticketId: string,
+    actor: SupportTicketActor,
+  ): Promise<CorporateTicketActivityResponse[]> {
     const ticket = await this.db.corporateSupportTicket.findUnique({
       where: { id: ticketId },
       select: { id: true, tenantId: true, employeeId: true },
@@ -1703,14 +2190,15 @@ export class CorporateSupportTicketService {
     }
     this.assertTicketAccess(ticket, actor);
 
-    const isPlatformStaff = actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
+    const isPlatformStaff =
+      actor.role === UserRole.ADMIN || actor.role === UserRole.OPS;
 
     const logs = await this.db.auditLog.findMany({
       where: {
-        entityName: 'CORPORATE_SUPPORT_TICKET',
+        entityName: "CORPORATE_SUPPORT_TICKET",
         entityId: ticketId,
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       include: {
         actor: {
           select: { id: true, fullName: true, email: true, role: true },

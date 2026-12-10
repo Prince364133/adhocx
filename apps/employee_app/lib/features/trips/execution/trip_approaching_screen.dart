@@ -29,6 +29,8 @@ class TripApproachingScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
+        final driverPhone =
+            driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
         final driverRating = driver?['rating']?.toString();
         final plate = vehicle?['registrationNumber']?.toString() ??
             vehicle?['plateNumber']?.toString();
@@ -62,6 +64,7 @@ class TripApproachingScreen extends StatelessWidget {
               name: driverName,
               rating: driverRating,
               vehicleNumber: plate,
+              phone: driverPhone,
             ),
             const SizedBox(height: AppSpacing.xxl + 4),
             const EmployeeStepTracker(currentStep: TripStep.approaching),

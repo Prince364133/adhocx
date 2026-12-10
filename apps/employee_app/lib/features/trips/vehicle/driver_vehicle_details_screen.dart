@@ -25,6 +25,8 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
+        final driverPhone =
+            driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
         final rating = driver?['rating']?.toString();
         final model = vehicle?['model']?.toString() ??
             vehicle?['vehicleType']?.toString() ??
@@ -66,6 +68,7 @@ class DriverVehicleDetailsScreen extends StatelessWidget {
                     child: TripDriverRow(
                       name: driverName,
                       rating: rating,
+                      phone: driverPhone,
                       avatarRadius: 30,
                     ),
                   ),

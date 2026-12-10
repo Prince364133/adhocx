@@ -31,7 +31,7 @@ class AppPrimaryButton extends StatelessWidget {
   Color _getBackgroundColor() {
     switch (variant) {
       case AppButtonVariant.primary:
-        return AppColors.primary;
+        return AppColors.employeeHeader;
       case AppButtonVariant.accentGreen:
         return AppColors.accentGreen;
       case AppButtonVariant.danger:
@@ -105,6 +105,8 @@ class AppPrimaryButton extends StatelessWidget {
       ),
     );
 
-    return isFullWidth ? SizedBox(width: double.infinity, child: button) : button;
+    return isFullWidth
+        ? SizedBox(width: double.infinity, child: button)
+        : button;
   }
 }

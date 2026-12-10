@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
@@ -9,8 +9,9 @@ import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
+import '../widgets/help_support_widgets.dart';
 
-/// Live Support Chat wired to GET/POST /corporate/support/tickets/:id/messages.
+/// Live support chat backed by GET/POST /corporate/support/tickets/:id/messages.
 class LiveSupportChatScreen extends StatefulWidget {
   const LiveSupportChatScreen({super.key});
 
@@ -21,14 +22,21 @@ class LiveSupportChatScreen extends StatefulWidget {
 class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
     with WidgetsBindingObserver {
   final List<Map<String, dynamic>> _messages = [];
-  final TextEditingController _msgController = TextEditingController();
-  final ScrollController _scroll = ScrollController();
+  final TextEditingController _messageController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   Timer? _pollTimer;
+  Map<String, dynamic>? _ticket;
   bool _isLoading = true;
   bool _refreshing = false;
   bool _sending = false;
   bool _isAppForeground = true;
   String? _ticketId;
+  String? _connectionError;
+
+  bool get _isClosed {
+    final status = (_ticket?['status'] ?? '').toString().toUpperCase();
+    return status == 'RESOLVED' || status == 'CLOSED';
+  }
 
   @override
   void initState() {
@@ -42,7 +50,7 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
     switch (state) {
       case AppLifecycleState.resumed:
         _isAppForeground = true;
-        if (_ticketId != null && _ticketId!.isNotEmpty) {
+        if (_ticketId != null && _ticketId!.isNotEmpty && !_isClosed) {
           _refreshMessages(silent: true);
           _startPolling();
         }
@@ -64,64 +72,87 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
 
   void _startPolling() {
     _stopPolling();
-    if (!_isAppForeground || _ticketId == null || _ticketId!.isEmpty) return;
+    if (!_isAppForeground ||
+        _isClosed ||
+        _ticketId == null ||
+        _ticketId!.isEmpty) {
+      return;
+    }
     _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       _refreshMessages(silent: true);
     });
   }
 
   Future<void> _loadMessages() async {
+    Map<String, dynamic>? ticket;
     String? ticketId;
     try {
       final extra = GoRouterState.of(context).extra;
-      if (extra is String && extra.isNotEmpty) {
+      if (extra is Map) {
+        ticket = Map<String, dynamic>.from(extra);
+        ticketId = ticket['id']?.toString() ?? ticket['ticketId']?.toString();
+      } else if (extra is String && extra.isNotEmpty) {
         ticketId = extra;
-      } else if (extra is Map && extra['id'] != null) {
-        ticketId = extra['id'].toString();
       }
-    } catch (_) {}
+    } catch (e) {
+      _connectionError = e.toString();
+    }
 
     final data = maybeEmployeeData(context);
     if (data != null) {
       if (ticketId == null || ticketId.isEmpty) {
         final tickets = await data.loadTickets();
-        if (tickets.isNotEmpty) {
-          ticketId = tickets.first['id']?.toString();
+        ticket = tickets.cast<Map<String, dynamic>?>().firstWhere(
+              (item) =>
+                  item != null &&
+                  EmployeeDataProvider.isActiveSupportTicket(item),
+              orElse: () => null,
+            );
+        ticketId = ticket?['id']?.toString();
+        if (ticketId == null && data.ticketsError != null) {
+          _connectionError = data.ticketsError;
         }
       }
       if (ticketId != null && ticketId.isNotEmpty) {
         try {
+          ticket = await data.repository.getTicketDetails(ticketId);
           final rawMessages = await data.repository.getTicketMessages(ticketId);
           _messages
             ..clear()
-            ..addAll(rawMessages
-                .whereType<Map>()
-                .map((m) => _normalizeMessage(Map<String, dynamic>.from(m))));
-        } catch (_) {}
+            ..addAll(rawMessages.whereType<Map>().map((message) =>
+                _normalizeMessage(Map<String, dynamic>.from(message))));
+          _markMessagesRead(ticketId);
+        } catch (e) {
+          _connectionError = e.toString().replaceFirst('Exception: ', '');
+        }
       }
     }
 
     if (!mounted) return;
     setState(() {
+      _ticket = ticket;
       _ticketId = ticketId;
       _isLoading = false;
     });
-    _markMessagesRead(ticketId);
     _startPolling();
     _scrollToEnd();
   }
 
-  void _markMessagesRead(String? ticketId) {
-    if (ticketId == null || ticketId.isEmpty) return;
+  void _markMessagesRead(String ticketId) {
     final data = maybeEmployeeData(context);
     if (data == null) return;
-    unawaited(data.repository.markTicketMessagesRead(ticketId).catchError((_) {}));
+    unawaited(
+        data.repository.markTicketMessagesRead(ticketId).catchError((_) {}));
   }
 
   Future<void> _refreshMessages({bool silent = false}) async {
     final data = maybeEmployeeData(context);
     final ticketId = _ticketId;
-    if (data == null || ticketId == null || ticketId.isEmpty || _refreshing) {
+    if (data == null ||
+        ticketId == null ||
+        ticketId.isEmpty ||
+        _refreshing ||
+        _isClosed) {
       return;
     }
     if (!silent && mounted) {
@@ -135,13 +166,17 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
       setState(() {
         _messages
           ..clear()
-          ..addAll(rawMessages
-              .whereType<Map>()
-              .map((m) => _normalizeMessage(Map<String, dynamic>.from(m))));
+          ..addAll(rawMessages.whereType<Map>().map((message) =>
+              _normalizeMessage(Map<String, dynamic>.from(message))));
+        _connectionError = null;
       });
       _markMessagesRead(ticketId);
-    } catch (_) {
-      // Preserve existing messages if refresh fails.
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _connectionError = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
     } finally {
       _refreshing = false;
       if (mounted && !silent) setState(() {});
@@ -149,24 +184,33 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
   }
 
   Map<String, dynamic> _normalizeMessage(Map<String, dynamic> raw) {
-    final senderRole = (raw['senderRole'] ?? raw['authorRole'] ?? '').toString().toUpperCase();
-    final isUser = senderRole == 'EMPLOYEE' || raw['sender'] == 'user';
-    final text = raw['message']?.toString() ?? raw['body']?.toString() ?? raw['text']?.toString() ?? '';
-    final time = EmployeeDataProvider.formatDisplayTime(
-      raw['createdAt']?.toString() ?? raw['time']?.toString(),
-    );
+    final senderRole =
+        (raw['senderRole'] ?? raw['authorRole'] ?? '').toString().toUpperCase();
+    final sender = raw['sender']?.toString().toLowerCase();
+    final isEmployee = senderRole == 'EMPLOYEE' ||
+        senderRole == 'USER' ||
+        sender == 'user' ||
+        sender == 'employee';
+    final createdAt = raw['createdAt']?.toString() ?? raw['time']?.toString();
+    final time = EmployeeDataProvider.formatDisplayTime(createdAt);
+    final date = EmployeeDataProvider.formatDisplayDate(createdAt);
     return {
-      'sender': isUser ? 'user' : 'support',
-      'text': text,
+      'sender': isEmployee ? 'user' : 'support',
+      'text': raw['message']?.toString() ??
+          raw['body']?.toString() ??
+          raw['text']?.toString() ??
+          '',
       'time': time.isNotEmpty ? time : 'Just now',
+      'date': date,
+      'failed': false,
     };
   }
 
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeOut,
         );
@@ -174,68 +218,80 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
     });
   }
 
-  Future<void> _sendMessage() async {
-    final text = _msgController.text.trim();
-    if (text.isEmpty || _sending) return;
+  Future<void> _sendMessage({int? retryIndex}) async {
+    if (_sending || _isClosed) return;
+    final retrying = retryIndex != null;
+    final text = retrying
+        ? _messages[retryIndex]['text'].toString()
+        : _messageController.text.trim();
+    if (text.isEmpty) return;
 
     final data = maybeEmployeeData(context);
+    if (!retrying) {
+      _messages.add({
+        'sender': 'user',
+        'text': text,
+        'time': 'Sending…',
+        'date': '',
+        'failed': false,
+      });
+      _messageController.clear();
+    } else {
+      _messages[retryIndex]['failed'] = false;
+      _messages[retryIndex]['time'] = 'Sending…';
+    }
+    final messageIndex = retrying ? retryIndex : _messages.length - 1;
     setState(() {
       _sending = true;
-      _messages.add({'sender': 'user', 'text': text, 'time': 'Sending…'});
-      _msgController.clear();
+      _connectionError = null;
     });
     _scrollToEnd();
 
     try {
-      if (data != null) {
-        var ticketId = _ticketId;
+      if (data == null) {
+        throw StateError('Support service is unavailable. Please try again.');
+      }
+      var ticketId = _ticketId;
+      if (ticketId == null || ticketId.isEmpty) {
+        final created = await data.repository.createTicket(
+          category: 'GENERAL_SUPPORT',
+          subject: 'Live Support Chat',
+          description: text,
+        );
+        ticketId = created['id']?.toString();
         if (ticketId == null || ticketId.isEmpty) {
-          final created = await data.repository.createTicket(
-            category: 'GENERAL_SUPPORT',
-            subject: 'Live Support Chat',
-            description: text,
-          );
-          ticketId = created['id']?.toString();
-          _ticketId = ticketId;
-          if (ticketId != null && ticketId.isNotEmpty) {
-            await data.repository.sendTicketMessage(ticketId, text);
-            _startPolling();
-          }
-          await data.loadTickets(force: true);
-        } else {
-          await data.repository.sendTicketMessage(ticketId, text);
+          throw StateError('The ticket was created without an ID.');
         }
-        if (ticketId != null && ticketId.isNotEmpty) {
-          final refreshed = await data.repository.getTicketMessages(ticketId);
-          if (mounted && refreshed.isNotEmpty) {
-            setState(() {
-              _messages
-                ..clear()
-                ..addAll(refreshed
-                    .whereType<Map>()
-                    .map((m) => _normalizeMessage(Map<String, dynamic>.from(m))));
-            });
-          } else if (mounted) {
-            setState(() {
-              _messages.last['time'] = 'Just now';
-            });
-          }
-        }
-      } else if (mounted) {
+        await data.repository.sendTicketMessage(ticketId, text);
+        await data.loadTickets(force: true);
+        _ticket = created;
+        _ticketId = ticketId;
+        _startPolling();
+      } else {
+        await data.repository.sendTicketMessage(ticketId, text);
+      }
+      final refreshed = await data.repository.getTicketMessages(ticketId);
+      if (!mounted) return;
+      if (refreshed.isNotEmpty) {
         setState(() {
-          _messages.last['time'] = 'Just now';
+          _messages
+            ..clear()
+            ..addAll(refreshed.whereType<Map>().map((message) =>
+                _normalizeMessage(Map<String, dynamic>.from(message))));
+        });
+      } else {
+        setState(() {
+          _messages[messageIndex]['time'] = 'Just now';
+          _messages[messageIndex]['failed'] = false;
         });
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to send message: ${e.toString().replaceFirst('Exception: ', '')}',
-            ),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        setState(() {
+          _messages[messageIndex]['time'] = 'Not sent';
+          _messages[messageIndex]['failed'] = true;
+          _connectionError = e.toString().replaceFirst('Exception: ', '');
+        });
       }
     } finally {
       if (mounted) {
@@ -249,43 +305,70 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopPolling();
-    _msgController.dispose();
-    _scroll.dispose();
+    _messageController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
+    final ticketCode = _ticket?['ticketNumber']?.toString() ??
+        _ticket?['id']?.toString() ??
+        '';
+    final rawStatus =
+        (_ticket?['status'] ?? 'OPEN').toString().replaceAll('_', ' ');
+    final status = rawStatus.isEmpty
+        ? 'Open'
+        : '${rawStatus[0].toUpperCase()}${rawStatus.substring(1).toLowerCase()}';
+    final ticketDetailsAction = _ticket == null
+        ? const <Widget>[]
+        : [
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: TextButton(
+                onPressed: () => context.push(
+                  AppRoutes.requestDetailsTracking,
+                  extra: _ticket,
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor: Colors.white.withAlpha(35),
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: AppTypography.micro(
+                    color: Colors.white,
+                    fontSize: 11,
+                  ),
+                ),
+                child: const Text('Ticket details'),
+              ),
+            ),
+          ];
 
     return Scaffold(
       backgroundColor: p.background,
-      appBar: EmployeeAppBar(
-        centerTitle: false,
-        actions: [
-          IconButton(
-            tooltip: 'Refresh messages',
-            icon: _refreshing
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: p.accent,
-                    ),
-                  )
-                : Icon(Icons.refresh_rounded, color: p.textPrimary),
-            onPressed: _refreshing ? null : () => _refreshMessages(),
-          ),
-        ],
+      appBar: HelpSupportAppBar(
         titleWidget: Row(
           children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: p.accentTint,
-              child: Icon(Icons.headset_mic_rounded, size: 18, color: p.accent),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: const BoxDecoration(
+                color: AppColors.employeeTint,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.support_agent_rounded,
+                color: AppColors.employeeHeader,
+                size: 20,
+              ),
             ),
-            const SizedBox(width: AppSpacing.sm + 2),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,188 +376,452 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
                 children: [
                   Text(
                     'AdhocX Support',
-                    style: AppTypography.h4(
-                      color: p.textPrimary,
-                      fontSize: 15,
+                    style: AppTypography.small(
+                      color: Colors.white,
+                      fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
-                    "We're here to help you",
-                    style: AppTypography.micro(color: p.textMuted),
+                    ticketCode.isEmpty
+                        ? "We're here to help you"
+                        : '#$ticketCode · $status',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.micro(color: Colors.white),
                   ),
                 ],
               ),
             ),
           ],
         ),
+        actions: ticketDetailsAction,
       ),
       body: _isLoading
-          ? const Padding(
-              padding: EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SkeletonBone(width: 220, height: 64),
-                  SizedBox(height: AppSpacing.lg),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: SkeletonBone(width: 180, height: 56),
-                  ),
-                  SizedBox(height: AppSpacing.lg),
-                  SkeletonBone(width: 260, height: 72),
-                ],
-              ),
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.employeeHeader),
             )
           : SafeArea(
+              top: false,
               child: Column(
                 children: [
+                  if (_connectionError != null && !_isClosed)
+                    _ConnectionBanner(
+                      error: _connectionError!,
+                      onRetry: () => _refreshMessages(),
+                    ),
                   Expanded(
                     child: _messages.isEmpty
-                        ? const EmployeeEmptyState(
-                            icon: Icons.chat_bubble_outline_rounded,
-                            title: 'Start a conversation',
-                            description:
-                                'Send a message below to connect with the AdhocX corporate transport desk.',
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(
+                                AppSpacing.pageHorizontal,
+                              ),
+                              child: HelpSupportPanel(
+                                child: Text(
+                                  'Your ticket has been received. You can add more details here.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.body(
+                                      color: p.textSecondary),
+                                ),
+                              ),
+                            ),
                           )
                         : ListView.builder(
-                            controller: _scroll,
-                            padding: const EdgeInsets.all(AppSpacing.xl),
+                            controller: _scrollController,
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.pageHorizontal,
+                              AppSpacing.md,
+                              AppSpacing.pageHorizontal,
+                              AppSpacing.md,
+                            ),
                             itemCount: _messages.length,
                             itemBuilder: (context, index) {
-                              final msg = _messages[index];
-                              final isUser = msg['sender'] == 'user';
-                              return Align(
-                                alignment: isUser
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                child: Container(
-                                  margin: const EdgeInsets.only(
-                                    bottom: AppSpacing.md + 2,
+                              final message = _messages[index];
+                              final previousDate = index == 0
+                                  ? null
+                                  : _messages[index - 1]['date'];
+                              final date = message['date']?.toString() ?? '';
+                              return Column(
+                                children: [
+                                  if (date.isNotEmpty && date != previousDate)
+                                    _ChatDateDivider(date: date),
+                                  _ChatMessageBubble(
+                                    message: message,
+                                    onRetry: () =>
+                                        _sendMessage(retryIndex: index),
                                   ),
-                                  constraints: BoxConstraints(
-                                    maxWidth:
-                                        MediaQuery.sizeOf(context).width * 0.75,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.lg,
-                                    vertical: AppSpacing.md,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        isUser ? AppColors.primary : p.surface,
-                                    border: isUser
-                                        ? null
-                                        : Border.all(color: p.border),
-                                    borderRadius: BorderRadius.only(
-                                      topLeft:
-                                          const Radius.circular(AppRadius.xxl),
-                                      topRight:
-                                          const Radius.circular(AppRadius.xxl),
-                                      bottomLeft: Radius.circular(isUser
-                                          ? AppRadius.xxl
-                                          : AppRadius.xs),
-                                      bottomRight: Radius.circular(isUser
-                                          ? AppRadius.xs
-                                          : AppRadius.xxl),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: isUser
-                                        ? CrossAxisAlignment.end
-                                        : CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${msg['text'] ?? ''}',
-                                        style: AppTypography.body(
-                                          color: isUser
-                                              ? Colors.white
-                                              : p.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: AppSpacing.xs),
-                                      Text(
-                                        '${msg['time'] ?? ''}',
-                                        style: AppTypography.micro(
-                                          fontSize: 10,
-                                          color: isUser
-                                              ? Colors.white.withAlpha(179)
-                                              : p.textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                ],
                               );
                             },
                           ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                      vertical: AppSpacing.sm + 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      border: Border(top: BorderSide(color: p.border)),
-                    ),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Attachments (coming soon)',
-                          icon: Icon(Icons.attach_file_rounded,
-                              color: p.textMuted),
-                          onPressed: null,
-                        ),
-                        Expanded(
-                          child: TextField(
-                            controller: _msgController,
-                            textInputAction: TextInputAction.send,
-                            textCapitalization: TextCapitalization.sentences,
-                            onSubmitted: (_) => _sendMessage(),
-                            style: AppTypography.body(color: p.textPrimary),
-                            cursorColor: p.accent,
-                            decoration: InputDecoration(
-                              hintText: 'Type a message...',
-                              hintStyle: AppTypography.body(color: p.textMuted),
-                              filled: true,
-                              fillColor: p.surfaceElevated,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.lg,
-                                vertical: AppSpacing.sm + 2,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: AppRadius.borderPill,
-                                borderSide: BorderSide.none,
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: AppRadius.borderPill,
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: AppRadius.borderPill,
-                                borderSide:
-                                    BorderSide(color: p.accent, width: 1.5),
-                              ),
+                  if (_isClosed)
+                    _ClosedTicketActions(
+                      onViewResolution: () => context.push(
+                        AppRoutes.requestDetailsTracking,
+                        extra: _ticket,
+                      ),
+                      onNewTicket: () =>
+                          context.push(AppRoutes.raiseSupportTicket),
+                    )
+                  else
+                    _MessageComposer(
+                      controller: _messageController,
+                      sending: _sending,
+                      onSend: _sendMessage,
+                      onAttach: () => ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Attachments can be added when you raise a ticket.',
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
-                        IconButton.filled(
-                          tooltip: 'Send',
-                          onPressed: _sending ? null : _sendMessage,
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                          ),
-                          icon: const Icon(Icons.send_rounded, size: 18),
-                        ),
-                      ],
                     ),
-                  ),
                 ],
               ),
             ),
+    );
+  }
+}
+
+class _ConnectionBanner extends StatelessWidget {
+  final String error;
+  final VoidCallback onRetry;
+
+  const _ConnectionBanner({required this.error, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
+      color: AppColors.warningContainer,
+      child: Row(
+        children: [
+          const Icon(Icons.signal_wifi_connected_no_internet_4_rounded,
+              size: 17, color: AppColors.warningText),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Connection unavailable. Messages will send when you’re back online.',
+                  style: AppTypography.caption(color: AppColors.warningText),
+                ),
+                Text(
+                  error,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.micro(color: AppColors.warningText),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: Text(
+              'Retry',
+              style: AppTypography.caption(color: AppColors.employeeHeader),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChatDateDivider extends StatelessWidget {
+  final String date;
+
+  const _ChatDateDivider({required this.date});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: p.surfaceElevated,
+            borderRadius: AppRadius.borderPill,
+          ),
+          child: Text(
+            date,
+            style: AppTypography.micro(color: p.textSecondary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatMessageBubble extends StatelessWidget {
+  final Map<String, dynamic> message;
+  final VoidCallback onRetry;
+
+  const _ChatMessageBubble({
+    required this.message,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    final isUser = message['sender'] == 'user';
+    final failed = message['failed'] == true;
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Column(
+          crossAxisAlignment:
+              isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Container(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.md,
+              ),
+              decoration: BoxDecoration(
+                color: failed
+                    ? AppColors.errorContainer
+                    : isUser
+                        ? AppColors.employeeHeader
+                        : p.surface,
+                border: isUser && !failed
+                    ? null
+                    : Border.all(
+                        color: failed
+                            ? AppColors.error.withAlpha(70)
+                            : AppColors.employeeBorder,
+                      ),
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(AppRadius.xl),
+                  topRight: const Radius.circular(AppRadius.xl),
+                  bottomLeft: Radius.circular(isUser ? AppRadius.xl : 4),
+                  bottomRight: Radius.circular(isUser ? 4 : AppRadius.xl),
+                ),
+              ),
+              child: Text(
+                '${message['text'] ?? ''}',
+                style: AppTypography.small(
+                  color: failed
+                      ? AppColors.errorText
+                      : isUser
+                          ? Colors.white
+                          : p.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (failed) ...[
+                  Text(
+                    'Not sent',
+                    style: AppTypography.caption(color: AppColors.errorText),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  TextButton(
+                    onPressed: onRetry,
+                    style: TextButton.styleFrom(
+                      minimumSize: Size.zero,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Retry'),
+                  ),
+                ] else ...[
+                  if (message['time'] == 'Sending…')
+                    const Icon(Icons.schedule_rounded,
+                        size: 12, color: AppColors.employeeHeader),
+                  if (message['time'] == 'Sending…')
+                    const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    '${message['time'] ?? ''}',
+                    style: AppTypography.caption(color: p.textSecondary),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MessageComposer extends StatelessWidget {
+  final TextEditingController controller;
+  final bool sending;
+  final VoidCallback onSend;
+  final VoidCallback onAttach;
+
+  const _MessageComposer({
+    required this.controller,
+    required this.sending,
+    required this.onSend,
+    required this.onAttach,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.sm,
+        AppSpacing.xs,
+        AppSpacing.sm,
+        AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: const Border(top: BorderSide(color: AppColors.employeeBorder)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Attach a file',
+              onPressed: onAttach,
+              icon: Icon(Icons.attach_file_rounded, color: p.textSecondary),
+            ),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                textInputAction: TextInputAction.send,
+                textCapitalization: TextCapitalization.sentences,
+                onSubmitted: (_) => onSend(),
+                style: AppTypography.small(color: p.textPrimary),
+                cursorColor: AppColors.employeeHeader,
+                decoration: InputDecoration(
+                  hintText: 'Write a message...',
+                  hintStyle: AppTypography.caption(color: p.textSecondary),
+                  filled: true,
+                  fillColor: p.background,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.md,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: AppRadius.borderLg,
+                    borderSide:
+                        const BorderSide(color: AppColors.employeeBorder),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: AppRadius.borderLg,
+                    borderSide: const BorderSide(
+                      color: AppColors.employeeHeader,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              width: 42,
+              height: 42,
+              margin: const EdgeInsets.only(left: AppSpacing.xs),
+              decoration: const BoxDecoration(
+                color: Color(0xFF9A75C7),
+                shape: BoxShape.circle,
+              ),
+              child: IconButton(
+                tooltip: 'Send message',
+                onPressed: sending ? null : onSend,
+                color: Colors.white,
+                icon: sending
+                    ? const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.arrow_forward_rounded, size: 19),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ClosedTicketActions extends StatelessWidget {
+  final VoidCallback onViewResolution;
+  final VoidCallback onNewTicket;
+
+  const _ClosedTicketActions({
+    required this.onViewResolution,
+    required this.onNewTicket,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.pageHorizontal,
+        AppSpacing.sm,
+        AppSpacing.pageHorizontal,
+        AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: const Border(top: BorderSide(color: AppColors.employeeBorder)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'This ticket is closed.',
+                    style: AppTypography.caption(color: p.textPrimary),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onViewResolution,
+                  child: Text(
+                    'View resolution',
+                    style: AppTypography.caption(
+                      color: AppColors.employeeHeader,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            HelpSupportPrimaryButton(
+              label: 'Raise a new ticket',
+              onPressed: onNewTicket,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

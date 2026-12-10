@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/features/schedule/widgets/schedule_widgets.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
-import 'package:adhocx_employee/shared/illustrations/safety_illustrations.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import '../widgets/incident_form.dart';
@@ -30,26 +29,24 @@ class LostPropertyScreen extends StatelessWidget {
         : formatScheduleDayLabel(DateTime.now());
 
     return IncidentFormScreen(
-      title: 'Lost Property',
-      header: const Center(child: LostPropertyBadge()),
-      intro: 'Report a lost item from your trip.',
+      title: 'Lost property',
+      intro: 'Report an item left in your cab.',
       ticketCategory: 'LOST_ITEM',
       ticketSubject: 'Lost Property Report',
       topFields: (context) => [
         const FormFieldLabel('Trip Details'),
         FormValueBox(
-          icon: Icons.apartment_rounded,
+          icon: null,
           title: tripTitle,
           subtitle: tripSubtitle,
         ),
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: AppSpacing.lg),
       ],
-      descriptionLabel: 'Item Details *',
+      descriptionLabel: 'Item details *',
       descriptionHint:
           'Describe your lost item (color, brand, distinguishing marks)…',
-      mediaLabel: 'Upload Photo (Optional)',
-      submitLabel: 'Submit Request',
-      submittedMessage: 'Lost property ticket submitted. Support team alerted.',
+      mediaLabel: 'Attachments (optional)',
+      submitLabel: 'Submit ticket',
     );
   }
 }

@@ -22,18 +22,22 @@ class AppColors {
   // ── Light Surfaces (Enterprise Clean) ─────────────────────────────────────
   static const Color bgLight = Color(0xFFF8FAFC); // Application background
   static const Color surfaceLight = Color(0xFFFFFFFF); // Pure White Card
-  static const Color surfaceElevatedLight = Color(0xFFF1F5F9); // Muted secondary
+  static const Color surfaceElevatedLight =
+      Color(0xFFF1F5F9); // Muted secondary
   static const Color surfaceLightElevated = surfaceElevatedLight;
   static const Color borderLight = Color(0xFFE2E8F0); // Light border
   static const Color borderSubtleLight = Color(0xFFCBD5E1); // Emphasized border
 
   // ── Dark Surfaces (Pure Black OLED & Neutral Gray Architecture) ───────────
   static const Color bgDark = Color(0xFF000000); // Pure OLED Black (#000000)
-  static const Color surfaceDark = Color(0xFF121212); // Clean dark gray card surface
-  static const Color surfaceElevatedDark = Color(0xFF1E1E1E); // Elevated panel / input container
+  static const Color surfaceDark =
+      Color(0xFF121212); // Clean dark gray card surface
+  static const Color surfaceElevatedDark =
+      Color(0xFF1E1E1E); // Elevated panel / input container
   static const Color surfaceDarkElevated = surfaceElevatedDark;
   static const Color borderDark = Color(0xFF262626); // Neutral dark gray border
-  static const Color borderSubtleDark = Color(0xFF333333); // Subtle dark divider
+  static const Color borderSubtleDark =
+      Color(0xFF333333); // Subtle dark divider
 
   // ── Typography Colors ─────────────────────────────────────────────────────
   static const Color textPrimaryLight = Color(0xFF0F172A); // Slate 900
@@ -41,17 +45,22 @@ class AppColors {
   static const Color textMutedLight = Color(0xFF94A3B8); // Slate 400
 
   static const Color textPrimaryDark = Color(0xFFFFFFFF); // Crisp Pure White
-  static const Color textSecondaryDark = Color(0xFFA1A1AA); // Clean Neutral Gray (Zinc/Gray 400)
-  static const Color textMutedDark = Color(0xFF71717A); // Neutral Gray (Zinc/Gray 500)
+  static const Color textSecondaryDark =
+      Color(0xFFA1A1AA); // Clean Neutral Gray (Zinc/Gray 400)
+  static const Color textMutedDark =
+      Color(0xFF71717A); // Neutral Gray (Zinc/Gray 500)
 
   // ── Semantic Feedback ────────────────────────────────────────────────────
   static const Color success = Color(0xFF16A34A); // Success 600
-  static const Color successContainer = Color(0xFFDCFCE7); // Light green container
-  static const Color successDarkContainer = Color(0xFF052E16); // Dark green container
+  static const Color successContainer =
+      Color(0xFFDCFCE7); // Light green container
+  static const Color successDarkContainer =
+      Color(0xFF052E16); // Dark green container
   static const Color successText = Color(0xFF15803D); // Green text
 
   static const Color warning = Color(0xFFD97706); // Amber 600
-  static const Color warningContainer = Color(0xFFFEF3C7); // Light amber container
+  static const Color warningContainer =
+      Color(0xFFFEF3C7); // Light amber container
   static const Color warningText = Color(0xFFB45309); // Amber text
 
   static const Color error = Color(0xFFDC2626); // Red 600
@@ -63,9 +72,11 @@ class AppColors {
   static const Color infoText = Color(0xFF0369A1); // Sky text
 
   // ── Brand & Feature Accents ──────────────────────────────────────────────
-  static const Color brandOrange = Color(0xFFFF6200); // AdhocX Brand Orange Accent
+  static const Color brandOrange =
+      Color(0xFFFF6200); // AdhocX Brand Orange Accent
   static const Color accentPurple = Color(0xFFA855F7); // Purple 500
-  static const Color starAmber = Color(0xFFF59E0B); // Amber 500 for rating stars
+  static const Color starAmber =
+      Color(0xFFF59E0B); // Amber 500 for rating stars
 
   // ── Social Auth Palette ──────────────────────────────────────────────────
   static const Color googleBlue = Color(0xFF4285F4);
@@ -105,5 +116,18 @@ class AppColors {
   static const Color brightPurple = Color(0xFF722ED1);
   static const Color softLavender = Color(0xFFF7F4FB);
   static const Color lightLavender = Color(0xFFE5DCF4);
-}
 
+  // Employee home/profile reference colours.
+  static const Color employeeHeader = Color(0xFF34006E);
+  static const Color employeeBackground = Color(0xFFFEF7FF);
+  static const Color employeeTint = Color(0xFFECDCFF);
+  static const Color employeeBorder = Color(0xFFCBC6CD);
+  static const Color employeePendingText = Color(0xFF7E5817);
+  static const Color employeePendingBackground = Color(0xFFFFF3D9);
+  static const Color employeeApprovedText = Color(0xFF1D6246);
+  static const Color employeeApprovedBackground = Color(0xFFEAF5ED);
+  static const Color employeeNoShowBackground = Color(0xFFFCFBF9);
+  static const Color employeeNoShowBorder = Color(0xFFF0F0F0);
+  static const Color employeeNoShowProgressTrack = Color(0xFFEBE6ED);
+  static const Color employeeNoShowClockTint = Color(0xFFF6E2FF);
+}

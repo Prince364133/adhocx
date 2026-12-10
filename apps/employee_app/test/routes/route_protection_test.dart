@@ -60,7 +60,7 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   @override
   Future<EmployeeUser> authenticateWithSso(String companyEmail) async => _user;
 
-    @override
+  @override
   Future<EmployeeUser> loginWithPassword({
     required String identifier,
     required String password,
@@ -402,8 +402,8 @@ void main() {
         AppRoutes.historyAnalytics,
         AppRoutes.historyFeedback,
         AppRoutes.notificationsCenter,
+        AppRoutes.profileOverview,
         AppRoutes.profileDetails,
-        AppRoutes.profileEdit,
         AppRoutes.changePassword,
         AppRoutes.manageEmergencyContacts,
         AppRoutes.emergencyContactForm,

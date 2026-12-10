@@ -1,61 +1,73 @@
-import 'reflect-metadata';
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { CorporateTicketCategory, CorporateTicketCommentVisibility, CorporateTicketPriority, CorporateTicketStatus, NotificationType, UserRole } from '@adhocx/contracts';
-import { CorporateSupportTicketService } from '../src/domains/corporate/safety/corporate-support-ticket.service';
-import { CorporateSupportTicketController } from '../src/domains/corporate/safety/corporate-support-ticket.controller';
-import { ROLES_KEY } from '../src/common/decorators/roles.decorator';
-import { CORPORATE_RESOURCE_KEY } from '../src/common/decorators/corporate-resource.decorator';
+import "reflect-metadata";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  CorporateTicketCategory,
+  CorporateTicketCommentVisibility,
+  CorporateTicketPriority,
+  CorporateTicketStatus,
+  NotificationType,
+  UserRole,
+} from "@adhocx/contracts";
+import { CorporateSupportTicketService } from "../src/domains/corporate/safety/corporate-support-ticket.service";
+import { CorporateSupportTicketController } from "../src/domains/corporate/safety/corporate-support-ticket.controller";
+import { ROLES_KEY } from "../src/common/decorators/roles.decorator";
+import { CORPORATE_RESOURCE_KEY } from "../src/common/decorators/corporate-resource.decorator";
 
-describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => {
+describe("CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)", () => {
   let service: CorporateSupportTicketService;
   let db: any;
   let notifications: any;
   let audit: any;
 
   const mockTicket = {
-    id: 'ticket-1',
-    ticketNumber: 'TCK-1001-2000',
-    tenantId: 'tenant-acme',
-    employeeId: 'emp-101',
-    raisedByUserId: 'emp-user-1',
-    category: 'CAB_DELAY',
+    id: "ticket-1",
+    ticketNumber: "TCK-1001-2000",
+    tenantId: "tenant-acme",
+    employeeId: "emp-101",
+    raisedByUserId: "emp-user-1",
+    category: "CAB_DELAY",
     priority: CorporateTicketPriority.HIGH,
     status: CorporateTicketStatus.OPEN,
-    subject: 'Cab arrived 30 mins late',
-    description: 'The driver did not reach on time.',
+    subject: "Cab arrived 30 mins late",
+    description: "The driver did not reach on time.",
     adminNotes: null,
     resolutionNotes: null,
     assignedToUserId: null,
     slaMinutes: 60,
     resolvedAt: null,
     resolvedByUserId: null,
-    createdAt: new Date('2026-11-12T00:00:00Z'),
-    updatedAt: new Date('2026-11-12T00:00:00Z'),
+    createdAt: new Date("2026-11-12T00:00:00Z"),
+    updatedAt: new Date("2026-11-12T00:00:00Z"),
   };
 
-  const adminActor = { userId: 'admin-1', role: UserRole.ADMIN };
-  const opsActor = { userId: 'ops-1', role: UserRole.OPS };
+  const adminActor = { userId: "admin-1", role: UserRole.ADMIN };
+  const opsActor = { userId: "ops-1", role: UserRole.OPS };
   const corpAdminActor = {
-    userId: 'corp-user-1',
+    userId: "corp-user-1",
     role: UserRole.CORPORATE_ADMIN,
-    corporateTenantId: 'tenant-acme',
+    corporateTenantId: "tenant-acme",
   };
   const rogueCorpActor = {
-    userId: 'corp-user-2',
+    userId: "corp-user-2",
     role: UserRole.CORPORATE_ADMIN,
-    corporateTenantId: 'tenant-other',
+    corporateTenantId: "tenant-other",
   };
   const employeeActor = {
-    userId: 'emp-user-1',
+    userId: "emp-user-1",
     role: UserRole.EMPLOYEE,
-    corporateTenantId: 'tenant-acme',
-    corporateEmployeeId: 'emp-101',
+    corporateTenantId: "tenant-acme",
+    corporateEmployeeId: "emp-101",
   };
   const rogueEmployeeActor = {
-    userId: 'emp-user-2',
+    userId: "emp-user-2",
     role: UserRole.EMPLOYEE,
-    corporateTenantId: 'tenant-acme',
-    corporateEmployeeId: 'emp-999',
+    corporateTenantId: "tenant-acme",
+    corporateEmployeeId: "emp-999",
   };
 
   beforeEach(() => {
@@ -103,22 +115,48 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
       log: jest.fn().mockResolvedValue(undefined),
     };
 
-    service = new CorporateSupportTicketService(db as any, notifications as any, audit as any);
+    service = new CorporateSupportTicketService(
+      db as any,
+      notifications as any,
+      audit as any,
+    );
   });
 
-  describe('createTicket', () => {
-    it('rejects employees who already have a non-closed ticket', async () => {
+  describe("createTicket", () => {
+    it.each([
+      ["short", "Description must be at least 15 characters"],
+      ["x".repeat(501), "Description must be 500 characters or fewer"],
+    ])(
+      "rejects employee descriptions outside the allowed length: %s",
+      async (description, message) => {
+        await expect(
+          service.createTicket(
+            { id: "emp-101", tenantId: "tenant-acme" },
+            {
+              category: CorporateTicketCategory.OTHER,
+              subject: "Commute issue",
+              description,
+            },
+            employeeActor,
+          ),
+        ).rejects.toThrow(message);
+
+        expect(db.corporateSupportTicket.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it("rejects employees who already have a non-closed ticket", async () => {
       db.corporateSupportTicket.findFirst.mockResolvedValue({
-        id: 'ticket-open',
+        id: "ticket-open",
       });
 
       await expect(
         service.createTicket(
-          { id: 'emp-101', tenantId: 'tenant-acme' },
+          { id: "emp-101", tenantId: "tenant-acme" },
           {
             category: CorporateTicketCategory.OTHER,
-            subject: 'Another issue',
-            description: 'Please help.',
+            subject: "Another issue",
+            description: "Please help with my commute issue.",
           },
           employeeActor,
         ),
@@ -126,9 +164,12 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
 
       expect(db.corporateSupportTicket.findFirst).toHaveBeenCalledWith({
         where: {
-          employeeId: 'emp-101',
+          employeeId: "emp-101",
           status: {
-            notIn: [CorporateTicketStatus.RESOLVED, CorporateTicketStatus.CLOSED],
+            notIn: [
+              CorporateTicketStatus.RESOLVED,
+              CorporateTicketStatus.CLOSED,
+            ],
           },
         },
         select: { id: true },
@@ -137,8 +178,8 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
     });
   });
 
-  describe('updateTicketStatus', () => {
-    it('sends an in-app support notification when the ticket is resolved', async () => {
+  describe("updateTicketStatus", () => {
+    it("sends an in-app support notification when the ticket is resolved", async () => {
       const inProgressTicket = {
         ...mockTicket,
         status: CorporateTicketStatus.IN_PROGRESS,
@@ -151,30 +192,30 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
         });
       db.corporateSupportTicket.updateMany.mockResolvedValue({ count: 1 });
       db.corporateEmployee.findUnique.mockResolvedValue({
-        userId: 'emp-user-1',
+        userId: "emp-user-1",
       });
       db.$transaction = jest.fn((operation: (tx: any) => Promise<unknown>) =>
         operation(db),
       );
 
       await service.updateTicketStatus(
-        'ticket-1',
+        "ticket-1",
         CorporateTicketStatus.RESOLVED,
         adminActor,
-        'The driver has been contacted.',
+        "The driver has been contacted.",
       );
 
       expect(notifications.sendPushToUser).toHaveBeenCalledWith(
-        'emp-user-1',
+        "emp-user-1",
         expect.objectContaining({
-          title: 'Support ticket resolved',
-          body: expect.stringContaining('The driver has been contacted.'),
+          title: "Support ticket resolved",
+          body: expect.stringContaining("The driver has been contacted."),
           type: NotificationType.SYSTEM,
           data: expect.objectContaining({
-            category: 'SUPPORT',
-            event: 'SUPPORT_TICKET_STATUS_CHANGED',
-            ticketId: 'ticket-1',
-            ticketNumber: 'TCK-1001-2000',
+            category: "SUPPORT",
+            event: "SUPPORT_TICKET_STATUS_CHANGED",
+            ticketId: "ticket-1",
+            ticketNumber: "TCK-1001-2000",
             toStatus: CorporateTicketStatus.RESOLVED,
           }),
         }),
@@ -183,88 +224,102 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
     });
   });
 
-  describe('listMessages', () => {
+  describe("listMessages", () => {
     const rawMessages = [
       {
-        id: 'msg-1',
-        ticketId: 'ticket-1',
-        senderId: 'emp-user-1',
-        senderRole: 'EMPLOYEE',
-        senderName: 'John Doe',
-        message: 'Where is the cab?',
+        id: "msg-1",
+        ticketId: "ticket-1",
+        senderId: "emp-user-1",
+        senderRole: "EMPLOYEE",
+        senderName: "John Doe",
+        message: "Where is the cab?",
         isInternal: false,
-        createdAt: new Date('2026-11-12T00:05:00Z'),
+        createdAt: new Date("2026-11-12T00:05:00Z"),
         sender: {
-          id: 'emp-user-1',
-          fullName: 'John Doe',
-          email: 'john@acme.com',
-          role: 'EMPLOYEE',
+          id: "emp-user-1",
+          fullName: "John Doe",
+          email: "john@acme.com",
+          role: "EMPLOYEE",
         },
       },
       {
-        id: 'msg-2',
-        ticketId: 'ticket-1',
-        senderId: 'admin-1',
-        senderRole: 'ADMIN',
-        senderName: 'Admin Super',
-        message: 'Internal: Escalating to vendor dispatch.',
+        id: "msg-2",
+        ticketId: "ticket-1",
+        senderId: "admin-1",
+        senderRole: "ADMIN",
+        senderName: "Admin Super",
+        message: "Internal: Escalating to vendor dispatch.",
         isInternal: true,
-        createdAt: new Date('2026-11-12T00:10:00Z'),
+        createdAt: new Date("2026-11-12T00:10:00Z"),
         sender: {
-          id: 'admin-1',
-          fullName: 'Admin Super',
-          email: 'admin@adhocx.com',
-          role: 'ADMIN',
+          id: "admin-1",
+          fullName: "Admin Super",
+          email: "admin@adhocx.com",
+          role: "ADMIN",
         },
       },
     ];
 
-    it('should return all messages including internal notes for platform ADMIN', async () => {
+    it("should return all messages including internal notes for platform ADMIN", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
       db.corporateTicketMessage.findMany.mockResolvedValue(rawMessages);
 
-      const res = await service.listMessages('ticket-1', adminActor);
+      const res = await service.listMessages("ticket-1", adminActor);
 
       expect(res).toHaveLength(2);
-      expect(res[0].message).toBe('Where is the cab?');
-      expect(res[1].message).toBe('Internal: Escalating to vendor dispatch.');
-      expect(db.corporateTicketMessage.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { ticketId: 'ticket-1' } }));
+      expect(res[0].message).toBe("Where is the cab?");
+      expect(res[1].message).toBe("Internal: Escalating to vendor dispatch.");
+      expect(db.corporateTicketMessage.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { ticketId: "ticket-1" } }),
+      );
     });
 
-    it('should filter out internal notes for corporate users', async () => {
+    it("should filter out internal notes for corporate users", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
-      db.corporateTicketMessage.findMany.mockImplementation(({ where }: any) => {
-        return Promise.resolve(rawMessages.filter((m) => (where.isInternal !== undefined ? m.isInternal === where.isInternal : true)));
-      });
+      db.corporateTicketMessage.findMany.mockImplementation(
+        ({ where }: any) => {
+          return Promise.resolve(
+            rawMessages.filter((m) =>
+              where.isInternal !== undefined
+                ? m.isInternal === where.isInternal
+                : true,
+            ),
+          );
+        },
+      );
 
-      const res = await service.listMessages('ticket-1', corpAdminActor);
+      const res = await service.listMessages("ticket-1", corpAdminActor);
 
       expect(db.corporateTicketMessage.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { ticketId: 'ticket-1', isInternal: false },
+          where: { ticketId: "ticket-1", isInternal: false },
         }),
       );
       expect(res.every((m: any) => m.isInternal === false)).toBe(true);
 
       // Verify employee actor can also list their messages
-      const empRes = await service.listMessages('ticket-1', employeeActor);
+      const empRes = await service.listMessages("ticket-1", employeeActor);
       expect(empRes).toBeDefined();
     });
 
-    it('should reject access if a corporate user attempts to read another tenant ticket', async () => {
+    it("should reject access if a corporate user attempts to read another tenant ticket", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
 
-      await expect(service.listMessages('ticket-1', rogueCorpActor)).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.listMessages("ticket-1", rogueCorpActor),
+      ).rejects.toThrow(ForbiddenException);
     });
 
-    it('should reject access if an employee attempts to read another employee ticket', async () => {
+    it("should reject access if an employee attempts to read another employee ticket", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
 
-      await expect(service.listMessages('ticket-1', rogueEmployeeActor)).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.listMessages("ticket-1", rogueEmployeeActor),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
-  describe('ticket unread state', () => {
+  describe("ticket unread state", () => {
     const unreadTicket = {
       ...mockTicket,
       corporateMessagesReadAt: null,
@@ -284,10 +339,14 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
       db.corporateSupportTicketComment.findMany.mockResolvedValue([]);
     });
 
-    it('should flag unread when a legacy comment reply is newer than the audience cursor', async () => {
+    it("should flag unread when a legacy comment reply is newer than the audience cursor", async () => {
       db.corporateTicketMessage.findMany.mockResolvedValue([]);
       db.corporateSupportTicketComment.findMany.mockResolvedValue([
-        { ticketId: 'ticket-1', visibility: 'PUBLIC', createdAt: new Date('2026-11-13T00:00:00Z') },
+        {
+          ticketId: "ticket-1",
+          visibility: "PUBLIC",
+          createdAt: new Date("2026-11-13T00:00:00Z"),
+        },
       ]);
 
       const corporateResult = await service.listTickets({}, corpAdminActor);
@@ -298,10 +357,14 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
       expect(adminResult[0].unreadForAdmin).toBe(true);
     });
 
-    it('should not flag internal comments as unread for the corporate audience', async () => {
+    it("should not flag internal comments as unread for the corporate audience", async () => {
       db.corporateTicketMessage.findMany.mockResolvedValue([]);
       db.corporateSupportTicketComment.findMany.mockResolvedValue([
-        { ticketId: 'ticket-1', visibility: 'INTERNAL', createdAt: new Date('2026-11-13T00:00:00Z') },
+        {
+          ticketId: "ticket-1",
+          visibility: "INTERNAL",
+          createdAt: new Date("2026-11-13T00:00:00Z"),
+        },
       ]);
 
       const corporateResult = await service.listTickets({}, corpAdminActor);
@@ -311,16 +374,22 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
       expect(adminResult[0].unreadForAdmin).toBe(true);
     });
 
-    it('should clear the flag once the audience cursor passes the reply', async () => {
+    it("should clear the flag once the audience cursor passes the reply", async () => {
       db.corporateTicketMessage.findMany.mockResolvedValue([]);
       db.corporateSupportTicketComment.findMany.mockResolvedValue([
-        { ticketId: 'ticket-1', visibility: 'PUBLIC', createdAt: new Date('2026-11-13T00:00:00Z') },
+        {
+          ticketId: "ticket-1",
+          visibility: "PUBLIC",
+          createdAt: new Date("2026-11-13T00:00:00Z"),
+        },
       ]);
-      db.corporateSupportTicket.findMany.mockResolvedValue([{
-        ...unreadTicket,
-        corporateMessagesReadAt: new Date('2026-11-14T00:00:00Z'),
-        adminMessagesReadAt: new Date('2026-11-14T00:00:00Z'),
-      }]);
+      db.corporateSupportTicket.findMany.mockResolvedValue([
+        {
+          ...unreadTicket,
+          corporateMessagesReadAt: new Date("2026-11-14T00:00:00Z"),
+          adminMessagesReadAt: new Date("2026-11-14T00:00:00Z"),
+        },
+      ]);
 
       const result = await service.listTickets({}, corpAdminActor);
       expect(result[0].unreadForCorporate).toBe(false);
@@ -328,75 +397,97 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
     });
   });
 
-  describe('markMessagesRead', () => {
-    it('should persist a separate read cursor for each ticket audience', async () => {
+  describe("markMessagesRead", () => {
+    it("should persist a separate read cursor for each ticket audience", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
       db.corporateSupportTicket.update.mockResolvedValue(mockTicket);
 
-      await service.markMessagesRead('ticket-1', employeeActor);
-      expect(db.corporateSupportTicket.update).toHaveBeenLastCalledWith(expect.objectContaining({
-        data: expect.objectContaining({ corporateMessagesReadAt: expect.any(Date) }),
-      }));
+      await service.markMessagesRead("ticket-1", employeeActor);
+      expect(db.corporateSupportTicket.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            corporateMessagesReadAt: expect.any(Date),
+          }),
+        }),
+      );
 
-      await service.markMessagesRead('ticket-1', adminActor);
-      expect(db.corporateSupportTicket.update).toHaveBeenLastCalledWith(expect.objectContaining({
-        data: expect.objectContaining({ adminMessagesReadAt: expect.any(Date) }),
-      }));
+      await service.markMessagesRead("ticket-1", adminActor);
+      expect(db.corporateSupportTicket.update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            adminMessagesReadAt: expect.any(Date),
+          }),
+        }),
+      );
     });
 
-    it('should reject marking messages read for another employee ticket', async () => {
+    it("should reject marking messages read for another employee ticket", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
-      await expect(service.markMessagesRead('ticket-1', rogueEmployeeActor)).rejects.toThrow(ForbiddenException);
+      await expect(
+        service.markMessagesRead("ticket-1", rogueEmployeeActor),
+      ).rejects.toThrow(ForbiddenException);
       expect(db.corporateSupportTicket.update).not.toHaveBeenCalled();
     });
   });
 
-  describe('createMessage', () => {
-    it('should allow ADMIN to post an internal note and record audit log', async () => {
+  describe("createMessage", () => {
+    it("should allow ADMIN to post an internal note and record audit log", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
       db.user.findUnique.mockResolvedValue({
-        fullName: 'Super Admin',
-        email: 'admin@adhocx.com',
+        fullName: "Super Admin",
+        email: "admin@adhocx.com",
       });
-      db.corporateTicketMessage.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'msg-new', ...data, createdAt: new Date() }));
+      db.corporateTicketMessage.create.mockImplementation(({ data }: any) =>
+        Promise.resolve({ id: "msg-new", ...data, createdAt: new Date() }),
+      );
 
-      const res = await service.createMessage('ticket-1', { message: 'Internal operator note', isInternal: true }, adminActor);
+      const res = await service.createMessage(
+        "ticket-1",
+        { message: "Internal operator note", isInternal: true },
+        adminActor,
+      );
 
       expect(res.isInternal).toBe(true);
       expect(db.corporateTicketMessage.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            message: 'Internal operator note',
+            message: "Internal operator note",
             isInternal: true,
-            senderRole: 'ADMIN',
+            senderRole: "ADMIN",
           }),
         }),
       );
       expect(audit.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          action: 'CORPORATE_SUPPORT_TICKET_MESSAGE_ADDED',
-          entityType: 'CORPORATE_SUPPORT_TICKET',
-          entityId: 'ticket-1',
+          action: "CORPORATE_SUPPORT_TICKET_MESSAGE_ADDED",
+          entityType: "CORPORATE_SUPPORT_TICKET",
+          entityId: "ticket-1",
         }),
       );
       // Internal notes do NOT emit customer notifications
-      expect(notifications.emitEvent).not.toHaveBeenCalledWith(expect.stringContaining('support'), 'CORPORATE_TICKET_REPLY_ADDED', expect.anything());
+      expect(notifications.emitEvent).not.toHaveBeenCalledWith(
+        expect.stringContaining("support"),
+        "CORPORATE_TICKET_REPLY_ADDED",
+        expect.anything(),
+      );
     });
 
-    it('should strictly force isInternal=false when a corporate user posts a message', async () => {
+    it("should strictly force isInternal=false when a corporate user posts a message", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
       db.corporateEmployee.findUnique.mockResolvedValue({
-        userId: 'emp-user-1',
+        userId: "emp-user-1",
       });
       db.user.findUnique.mockResolvedValue({
-        fullName: 'Acme Manager',
-        email: 'mgr@acme.com',
+        fullName: "Acme Manager",
+        email: "mgr@acme.com",
       });
-      db.corporateTicketMessage.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'msg-corp', ...data, createdAt: new Date() }));
+      db.corporateTicketMessage.create.mockImplementation(({ data }: any) =>
+        Promise.resolve({ id: "msg-corp", ...data, createdAt: new Date() }),
+      );
 
       const res = await service.createMessage(
-        'ticket-1',
-        { message: 'Please update on cab ETA', isInternal: true }, // sneaky internal request
+        "ticket-1",
+        { message: "Please update on cab ETA", isInternal: true }, // sneaky internal request
         corpAdminActor,
       );
 
@@ -409,89 +500,99 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
           }),
         }),
       );
-      expect(notifications.emitEvent).toHaveBeenCalledWith('corporate:tenant-acme:support', 'CORPORATE_TICKET_REPLY_ADDED', expect.anything());
+      expect(notifications.emitEvent).toHaveBeenCalledWith(
+        "corporate:tenant-acme:support",
+        "CORPORATE_TICKET_REPLY_ADDED",
+        expect.anything(),
+      );
       expect(notifications.sendPushToUser).toHaveBeenCalledWith(
-        'emp-user-1',
+        "emp-user-1",
         expect.objectContaining({
-          title: 'New reply on support ticket TCK-1001-2000',
-          body: 'Acme Manager: Please update on cab ETA',
+          title: "New reply on support ticket TCK-1001-2000",
+          body: "Acme Manager: Please update on cab ETA",
           type: NotificationType.SYSTEM,
           data: expect.objectContaining({
-            category: 'SUPPORT',
-            event: 'SUPPORT_TICKET_REPLY_ADDED',
-            ticketId: 'ticket-1',
-            messageId: 'msg-corp',
+            category: "SUPPORT",
+            event: "SUPPORT_TICKET_REPLY_ADDED",
+            ticketId: "ticket-1",
+            messageId: "msg-corp",
           }),
         }),
       );
       expect(db.corporateEmployee.findUnique).not.toHaveBeenCalled();
     });
 
-    it('does not notify the employee when they send a message', async () => {
+    it("does not notify the employee when they send a message", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
       db.user.findUnique.mockResolvedValue({
-        fullName: 'John Doe',
-        email: 'john@acme.com',
+        fullName: "John Doe",
+        email: "john@acme.com",
       });
       db.corporateTicketMessage.create.mockImplementation(({ data }: any) =>
-        Promise.resolve({ id: 'msg-employee', ...data, createdAt: new Date() }),
+        Promise.resolve({ id: "msg-employee", ...data, createdAt: new Date() }),
       );
 
       await service.createMessage(
-        'ticket-1',
-        { message: 'Any update?' },
+        "ticket-1",
+        { message: "Any update?" },
         employeeActor,
       );
 
       expect(notifications.sendPushToUser).not.toHaveBeenCalled();
     });
 
-    it('should reject empty message with BadRequestException', async () => {
-      await expect(service.createMessage('ticket-1', { message: '   ' }, adminActor)).rejects.toThrow(BadRequestException);
+    it("should reject empty message with BadRequestException", async () => {
+      await expect(
+        service.createMessage("ticket-1", { message: "   " }, adminActor),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
-  describe('addComment', () => {
+  describe("addComment", () => {
     beforeEach(() => {
       db.$transaction = jest.fn().mockResolvedValue([]);
-      db.corporateSupportTicketComment.create.mockResolvedValue({ id: 'comment-1' });
-      db.corporateSupportTicketActivity.create.mockResolvedValue({ id: 'activity-1' });
+      db.corporateSupportTicketComment.create.mockResolvedValue({
+        id: "comment-1",
+      });
+      db.corporateSupportTicketActivity.create.mockResolvedValue({
+        id: "activity-1",
+      });
       db.corporateSupportTicket.update.mockResolvedValue(mockTicket);
-      jest.spyOn(service, 'getTicket').mockResolvedValue(mockTicket as any);
+      jest.spyOn(service, "getTicket").mockResolvedValue(mockTicket as any);
     });
 
-    it('sends an in-app notification for a public support-team reply', async () => {
+    it("sends an in-app notification for a public support-team reply", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
 
       await service.addComment(
-        'ticket-1',
-        'We are checking this issue.',
+        "ticket-1",
+        "We are checking this issue.",
         opsActor,
         CorporateTicketCommentVisibility.PUBLIC,
       );
 
       expect(notifications.sendPushToUser).toHaveBeenCalledWith(
-        'emp-user-1',
+        "emp-user-1",
         expect.objectContaining({
-          title: 'New reply on support ticket TCK-1001-2000',
-          body: 'Support team: We are checking this issue.',
+          title: "New reply on support ticket TCK-1001-2000",
+          body: "Support team: We are checking this issue.",
           type: NotificationType.SYSTEM,
           data: expect.objectContaining({
-            category: 'SUPPORT',
-            event: 'SUPPORT_TICKET_REPLY_ADDED',
-            ticketId: 'ticket-1',
-            ticketNumber: 'TCK-1001-2000',
+            category: "SUPPORT",
+            event: "SUPPORT_TICKET_REPLY_ADDED",
+            ticketId: "ticket-1",
+            ticketNumber: "TCK-1001-2000",
           }),
         }),
       );
     });
 
-    it('does not notify employees about internal support notes', async () => {
+    it("does not notify employees about internal support notes", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
 
       await service.addComment(
-        'ticket-1',
-        'Internal triage note.',
+        "ticket-1",
+        "Internal triage note.",
         opsActor,
         CorporateTicketCommentVisibility.INTERNAL,
       );
@@ -500,86 +601,106 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
     });
   });
 
-  describe('assignTicket', () => {
-    it('should allow ADMIN to assign ticket and transition OPEN to IN_PROGRESS', async () => {
+  describe("assignTicket", () => {
+    it("should allow ADMIN to assign ticket and transition OPEN to IN_PROGRESS", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue({
         ...mockTicket,
-        status: 'OPEN',
+        status: "OPEN",
       });
       db.user.findUnique.mockResolvedValue({
-        id: 'agent-1',
-        fullName: 'Agent Sarah',
-        role: 'OPS',
+        id: "agent-1",
+        fullName: "Agent Sarah",
+        role: "OPS",
       });
       db.corporateEmployee.findUnique.mockResolvedValue({
-        userId: 'emp-user-1',
+        userId: "emp-user-1",
       });
       db.corporateSupportTicket.update.mockResolvedValue({
         ...mockTicket,
-        assignedToUserId: 'agent-1',
-        status: 'IN_PROGRESS',
+        assignedToUserId: "agent-1",
+        status: "IN_PROGRESS",
       });
 
-      const res = await service.assignTicket('ticket-1', { assignedToUserId: 'agent-1', notes: 'Assigned to Shift Lead' }, adminActor);
+      const res = await service.assignTicket(
+        "ticket-1",
+        { assignedToUserId: "agent-1", notes: "Assigned to Shift Lead" },
+        adminActor,
+      );
 
-      expect(res.assignedToUserId).toBe('agent-1');
+      expect(res.assignedToUserId).toBe("agent-1");
       expect(notifications.sendPushToUser).toHaveBeenCalledWith(
-        'emp-user-1',
+        "emp-user-1",
         expect.objectContaining({
           type: NotificationType.SYSTEM,
           data: expect.objectContaining({
-            category: 'SUPPORT',
-            event: 'SUPPORT_TICKET_STATUS_CHANGED',
+            category: "SUPPORT",
+            event: "SUPPORT_TICKET_STATUS_CHANGED",
             toStatus: CorporateTicketStatus.IN_PROGRESS,
           }),
         }),
       );
 
       // Verify OPS actor can also assign
-      const opsRes = await service.assignTicket('ticket-1', { assignedToUserId: 'agent-1', notes: 'Assigned by ops' }, opsActor);
-      expect(opsRes.assignedToUserId).toBe('agent-1');
+      const opsRes = await service.assignTicket(
+        "ticket-1",
+        { assignedToUserId: "agent-1", notes: "Assigned by ops" },
+        opsActor,
+      );
+      expect(opsRes.assignedToUserId).toBe("agent-1");
       expect(db.corporateSupportTicket.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'ticket-1' },
+          where: { id: "ticket-1" },
           data: expect.objectContaining({
-            assignedToUserId: 'agent-1',
-            status: 'IN_PROGRESS',
-            adminNotes: 'Assigned to Shift Lead',
+            assignedToUserId: "agent-1",
+            status: "IN_PROGRESS",
+            adminNotes: "Assigned to Shift Lead",
           }),
         }),
       );
       expect(audit.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          action: 'CORPORATE_SUPPORT_TICKET_ASSIGNED',
-          entityId: 'ticket-1',
+          action: "CORPORATE_SUPPORT_TICKET_ASSIGNED",
+          entityId: "ticket-1",
         }),
       );
     });
 
-    it('should reject non-platform users from assigning tickets', async () => {
-      await expect(service.assignTicket('ticket-1', { assignedToUserId: 'agent-1' }, corpAdminActor)).rejects.toThrow(ForbiddenException);
+    it("should reject non-platform users from assigning tickets", async () => {
+      await expect(
+        service.assignTicket(
+          "ticket-1",
+          { assignedToUserId: "agent-1" },
+          corpAdminActor,
+        ),
+      ).rejects.toThrow(ForbiddenException);
     });
 
-    it('should reject if assignee user does not exist', async () => {
+    it("should reject if assignee user does not exist", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
       db.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.assignTicket('ticket-1', { assignedToUserId: 'non-existent' }, adminActor)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.assignTicket(
+          "ticket-1",
+          { assignedToUserId: "non-existent" },
+          adminActor,
+        ),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
-  describe('reopenTicket', () => {
-    it('should reopen a RESOLVED ticket to IN_PROGRESS and clear resolution fields', async () => {
+  describe("reopenTicket", () => {
+    it("should reopen a RESOLVED ticket to IN_PROGRESS and clear resolution fields", async () => {
       const resolvedTicket = {
         ...mockTicket,
         status: CorporateTicketStatus.RESOLVED,
         resolvedAt: new Date(),
-        resolvedByUserId: 'admin-1',
-        adminNotes: 'Initial fix notes',
+        resolvedByUserId: "admin-1",
+        adminNotes: "Initial fix notes",
       };
       db.corporateSupportTicket.findUnique.mockResolvedValue(resolvedTicket);
       db.corporateEmployee.findUnique.mockResolvedValue({
-        userId: 'emp-user-1',
+        userId: "emp-user-1",
       });
       db.corporateSupportTicket.update.mockResolvedValue({
         ...resolvedTicket,
@@ -588,15 +709,19 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
         resolvedByUserId: null,
       });
 
-      const res = await service.reopenTicket('ticket-1', { reason: 'Customer reported recurrent delay on same route' }, corpAdminActor);
+      const res = await service.reopenTicket(
+        "ticket-1",
+        { reason: "Customer reported recurrent delay on same route" },
+        corpAdminActor,
+      );
 
       expect(res.status).toBe(CorporateTicketStatus.IN_PROGRESS);
       expect(notifications.sendPushToUser).toHaveBeenCalledWith(
-        'emp-user-1',
+        "emp-user-1",
         expect.objectContaining({
           type: NotificationType.SYSTEM,
           data: expect.objectContaining({
-            event: 'SUPPORT_TICKET_STATUS_CHANGED',
+            event: "SUPPORT_TICKET_STATUS_CHANGED",
             fromStatus: CorporateTicketStatus.RESOLVED,
             toStatus: CorporateTicketStatus.IN_PROGRESS,
           }),
@@ -604,116 +729,135 @@ describe('CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)', () => 
       );
       expect(db.corporateSupportTicket.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'ticket-1' },
+          where: { id: "ticket-1" },
           data: expect.objectContaining({
             status: CorporateTicketStatus.IN_PROGRESS,
             resolvedAt: null,
             resolvedByUserId: null,
-            adminNotes: expect.stringContaining('recurrent delay on same route'),
+            adminNotes: expect.stringContaining(
+              "recurrent delay on same route",
+            ),
           }),
         }),
       );
       expect(audit.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          action: 'CORPORATE_SUPPORT_TICKET_REOPENED',
-          entityId: 'ticket-1',
+          action: "CORPORATE_SUPPORT_TICKET_REOPENED",
+          entityId: "ticket-1",
         }),
       );
     });
 
-    it('should reject reopening a ticket that is already OPEN', async () => {
+    it("should reject reopening a ticket that is already OPEN", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue({
         ...mockTicket,
         status: CorporateTicketStatus.OPEN,
       });
 
-      await expect(service.reopenTicket('ticket-1', { reason: 'Already open' }, adminActor)).rejects.toThrow(ConflictException);
+      await expect(
+        service.reopenTicket(
+          "ticket-1",
+          { reason: "Already open" },
+          adminActor,
+        ),
+      ).rejects.toThrow(ConflictException);
     });
 
-    it('should reject empty reopen reason', async () => {
-      await expect(service.reopenTicket('ticket-1', { reason: '  ' }, adminActor)).rejects.toThrow(BadRequestException);
+    it("should reject empty reopen reason", async () => {
+      await expect(
+        service.reopenTicket("ticket-1", { reason: "  " }, adminActor),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
-  describe('getActivity', () => {
-    it('should return sanitized audit activity for corporate roles', async () => {
+  describe("getActivity", () => {
+    it("should return sanitized audit activity for corporate roles", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
       db.auditLog.findMany.mockResolvedValue([
         {
-          id: 'log-1',
-          action: 'CORPORATE_SUPPORT_TICKET_STATUS_CHANGED',
-          actorId: 'admin-1',
-          actorRole: 'ADMIN',
-          createdAt: new Date('2026-11-12T01:00:00Z'),
+          id: "log-1",
+          action: "CORPORATE_SUPPORT_TICKET_STATUS_CHANGED",
+          actorId: "admin-1",
+          actorRole: "ADMIN",
+          createdAt: new Date("2026-11-12T01:00:00Z"),
           payload: {
-            fromStatus: 'OPEN',
-            toStatus: 'IN_PROGRESS',
-            adminNotes: 'Internal confidential note',
+            fromStatus: "OPEN",
+            toStatus: "IN_PROGRESS",
+            adminNotes: "Internal confidential note",
           },
           actor: {
-            id: 'admin-1',
-            fullName: 'Admin User',
-            email: 'admin@adhocx.com',
-            role: 'ADMIN',
+            id: "admin-1",
+            fullName: "Admin User",
+            email: "admin@adhocx.com",
+            role: "ADMIN",
           },
         },
       ]);
 
-      const res = await service.getActivity('ticket-1', corpAdminActor);
+      const res = await service.getActivity("ticket-1", corpAdminActor);
 
       expect(res).toHaveLength(1);
-      expect(res[0].action).toBe('CORPORATE_SUPPORT_TICKET_STATUS_CHANGED');
+      expect(res[0].action).toBe("CORPORATE_SUPPORT_TICKET_STATUS_CHANGED");
       // Verify confidential adminNotes was sanitized for corporate role
       expect(res[0].metadata?.adminNotes).toBeUndefined();
     });
 
-    it('should preserve full metadata for platform ADMIN', async () => {
+    it("should preserve full metadata for platform ADMIN", async () => {
       db.corporateSupportTicket.findUnique.mockResolvedValue(mockTicket);
       db.auditLog.findMany.mockResolvedValue([
         {
-          id: 'log-1',
-          action: 'CORPORATE_SUPPORT_TICKET_STATUS_CHANGED',
-          actorId: 'admin-1',
-          actorRole: 'ADMIN',
-          createdAt: new Date('2026-11-12T01:00:00Z'),
+          id: "log-1",
+          action: "CORPORATE_SUPPORT_TICKET_STATUS_CHANGED",
+          actorId: "admin-1",
+          actorRole: "ADMIN",
+          createdAt: new Date("2026-11-12T01:00:00Z"),
           payload: {
-            fromStatus: 'OPEN',
-            toStatus: 'IN_PROGRESS',
-            adminNotes: 'Internal confidential note',
+            fromStatus: "OPEN",
+            toStatus: "IN_PROGRESS",
+            adminNotes: "Internal confidential note",
           },
           actor: {
-            id: 'admin-1',
-            fullName: 'Admin User',
-            email: 'admin@adhocx.com',
-            role: 'ADMIN',
+            id: "admin-1",
+            fullName: "Admin User",
+            email: "admin@adhocx.com",
+            role: "ADMIN",
           },
         },
       ]);
 
-      const res = await service.getActivity('ticket-1', adminActor);
+      const res = await service.getActivity("ticket-1", adminActor);
 
       expect(res).toHaveLength(1);
-      expect(res[0].metadata?.adminNotes).toBe('Internal confidential note');
+      expect(res[0].metadata?.adminNotes).toBe("Internal confidential note");
     });
   });
 
-  describe('CorporateSupportTicketController Decorators & Guard Inspection', () => {
-    it('should have proper Roles and CorporateResource annotations on all support endpoints', () => {
+  describe("CorporateSupportTicketController Decorators & Guard Inspection", () => {
+    it("should have proper Roles and CorporateResource annotations on all support endpoints", () => {
       const controller = CorporateSupportTicketController.prototype;
 
-      const listMessagesRoles = Reflect.getMetadata(ROLES_KEY, controller.listMessages);
-      const listMessagesRes = Reflect.getMetadata(CORPORATE_RESOURCE_KEY, controller.listMessages);
+      const listMessagesRoles = Reflect.getMetadata(
+        ROLES_KEY,
+        controller.listMessages,
+      );
+      const listMessagesRes = Reflect.getMetadata(
+        CORPORATE_RESOURCE_KEY,
+        controller.listMessages,
+      );
       expect(listMessagesRoles).toContain(UserRole.ADMIN);
       expect(listMessagesRoles).toContain(UserRole.CORPORATE_ADMIN);
       expect(listMessagesRoles).toContain(UserRole.EMPLOYEE);
       expect(listMessagesRes).toEqual({
-        kind: 'ticket',
-        param: 'id',
-        from: 'params',
-        driverMode: 'assigned',
+        kind: "ticket",
+        param: "id",
+        from: "params",
+        driverMode: "assigned",
       });
 
-      const assignRoles = Reflect.getMetadata(ROLES_KEY, controller.assignTicket);
+      const assignRoles = Reflect.getMetadata(
+        ROLES_KEY,
+        controller.assignTicket,
+      );
       expect(assignRoles).toContain(UserRole.ADMIN);
       expect(assignRoles).toContain(UserRole.OPS);
       expect(assignRoles).not.toContain(UserRole.CORPORATE_ADMIN);

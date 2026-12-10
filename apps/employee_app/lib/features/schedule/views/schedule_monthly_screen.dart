@@ -170,8 +170,15 @@ class _ScheduleMonthlyScreenState extends State<ScheduleMonthlyScreen> {
                   onTap: () {
                     setState(() => _selectedDay = day);
                     if (dayTrips.isNotEmpty) {
+                      final isDrop = ['LOGOUT', 'DROP'].contains(
+                        (dayTrips.first['direction'] ?? '')
+                            .toString()
+                            .toUpperCase(),
+                      );
                       context.push(
-                        AppRoutes.shiftDetailsLogin,
+                        isDrop
+                            ? AppRoutes.shiftDetailsOvernight
+                            : AppRoutes.shiftDetailsLogin,
                         extra: dayTrips.first,
                       );
                     }
@@ -219,10 +226,17 @@ class _ScheduleMonthlyScreenState extends State<ScheduleMonthlyScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: AppCard(
-                onTap: () => context.push(
-                  AppRoutes.shiftDetailsLogin,
-                  extra: item,
-                ),
+                onTap: () {
+                  final isDrop = ['LOGOUT', 'DROP'].contains(
+                    (item['direction'] ?? '').toString().toUpperCase(),
+                  );
+                  context.push(
+                    isDrop
+                        ? AppRoutes.shiftDetailsOvernight
+                        : AppRoutes.shiftDetailsLogin,
+                    extra: item,
+                  );
+                },
                 child: ScheduleLegRow(
                   isDrop: ['LOGOUT', 'DROP'].contains(
                     (item['direction'] ?? '').toString().toUpperCase(),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
@@ -9,8 +8,9 @@ import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
+import '../widgets/help_support_widgets.dart';
 
-/// Request Details & Tracking backed by GET /corporate/support/tickets/:id.
+/// Ticket details backed by GET /corporate/support/tickets/:id.
 class RequestDetailsTrackingScreen extends StatefulWidget {
   const RequestDetailsTrackingScreen({super.key});
 
@@ -22,13 +22,8 @@ class RequestDetailsTrackingScreen extends StatefulWidget {
 class _RequestDetailsTrackingScreenState
     extends State<RequestDetailsTrackingScreen> {
   Map<String, dynamic>? _ticket;
-  final TextEditingController _messageController = TextEditingController();
-  List<Map<String, dynamic>> _messages = const [];
   bool _loading = true;
-  bool _loadingMessages = false;
-  bool _sendingMessage = false;
   String? _ticketError;
-  String? _messagesError;
 
   @override
   void initState() {
@@ -37,31 +32,34 @@ class _RequestDetailsTrackingScreenState
   }
 
   Future<void> _loadTicket() async {
-    Map<String, dynamic>? initial;
+    Map<String, dynamic>? ticket;
     String? ticketId;
     try {
       final extra = GoRouterState.of(context).extra;
       if (extra is Map) {
-        initial = Map<String, dynamic>.from(extra);
-        ticketId = initial['id']?.toString() ?? initial['ticketId']?.toString();
+        ticket = Map<String, dynamic>.from(extra);
+        ticketId = ticket['id']?.toString() ?? ticket['ticketId']?.toString();
       } else if (extra is String && extra.isNotEmpty) {
         ticketId = extra;
       }
-    } catch (_) {}
+    } catch (e) {
+      _ticketError = e.toString();
+    }
 
     final data = maybeEmployeeData(context);
     if (data != null) {
       if (ticketId == null || ticketId.isEmpty) {
         final tickets = await data.loadTickets();
         if (tickets.isNotEmpty) {
-          initial = tickets.first;
-          ticketId = initial['id']?.toString();
+          ticket = tickets.first;
+          ticketId = ticket['id']?.toString();
+        } else if (data.ticketsError != null) {
+          _ticketError = data.ticketsError;
         }
       }
       if (ticketId != null && ticketId.isNotEmpty) {
         try {
-          final detailed = await data.repository.getTicketDetails(ticketId);
-          initial = detailed;
+          ticket = await data.repository.getTicketDetails(ticketId);
         } catch (e) {
           _ticketError = e.toString().replaceFirst('Exception: ', '');
         }
@@ -70,122 +68,70 @@ class _RequestDetailsTrackingScreenState
 
     if (mounted) {
       setState(() {
-        _ticket = initial;
+        _ticket = ticket;
         _loading = false;
       });
-      if (ticketId != null &&
-          ticketId.isNotEmpty &&
-          initial != null &&
-          EmployeeDataProvider.isActiveSupportTicket(initial)) {
-        await _loadMessages(ticketId);
-      }
     }
-  }
-
-  Future<void> _loadMessages(String ticketId) async {
-    final data = maybeEmployeeData(context);
-    if (data == null) return;
-    setState(() {
-      _loadingMessages = true;
-      _messagesError = null;
-    });
-    try {
-      final rawMessages = await data.repository.getTicketMessages(ticketId);
-      if (!mounted) return;
-      setState(() {
-        _messages = rawMessages
-            .whereType<Map>()
-            .map((message) => _normalizeMessage(
-                  Map<String, dynamic>.from(message),
-                ))
-            .toList();
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _messagesError = e.toString().replaceFirst('Exception: ', '');
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _loadingMessages = false);
-    }
-  }
-
-  Map<String, dynamic> _normalizeMessage(Map<String, dynamic> raw) {
-    final senderRole =
-        (raw['senderRole'] ?? raw['authorRole'] ?? '').toString().toUpperCase();
-    final sender = raw['sender']?.toString().toLowerCase();
-    final isEmployee = senderRole == 'EMPLOYEE' ||
-        senderRole == 'USER' ||
-        sender == 'user' ||
-        sender == 'employee';
-    final time = EmployeeDataProvider.formatDisplayTime(
-      raw['createdAt']?.toString() ?? raw['time']?.toString(),
-    );
-    return {
-      'isEmployee': isEmployee,
-      'text': raw['message']?.toString() ??
-          raw['body']?.toString() ??
-          raw['text']?.toString() ??
-          '',
-      'time': time,
-    };
-  }
-
-  Future<void> _sendMessage() async {
-    final text = _messageController.text.trim();
-    final ticketId = _ticket?['id']?.toString();
-    final data = maybeEmployeeData(context);
-    if (text.isEmpty || ticketId == null || ticketId.isEmpty || data == null) {
-      return;
-    }
-    setState(() {
-      _sendingMessage = true;
-      _messagesError = null;
-    });
-    try {
-      await data.repository.sendTicketMessage(ticketId, text);
-      _messageController.clear();
-      await _loadMessages(ticketId);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _messagesError =
-              'Could not send your message: ${e.toString().replaceFirst('Exception: ', '')}';
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _sendingMessage = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     if (_loading) {
-      return const EmployeeLoadingScaffold(
-        appBar: EmployeeAppBar(title: 'Request Details'),
-        skeletonLayout: SkeletonLayout.tickets,
+      return Scaffold(
+        backgroundColor: p.background,
+        appBar: const HelpSupportAppBar(title: 'Ticket details'),
+        body: const Center(
+          child: CircularProgressIndicator(color: AppColors.employeeHeader),
+        ),
       );
     }
-    final p = EmployeePalette.of(context);
     final ticket = _ticket;
-
     if (ticket == null) {
       return Scaffold(
         backgroundColor: p.background,
-        appBar: const EmployeeAppBar(title: 'Request Details'),
-        body: const SafeArea(
-          child: EmployeeEmptyState(
-            icon: Icons.confirmation_number_outlined,
-            title: 'No ticket selected',
-            description:
-                'Submit a support ticket or select one from My Requests.',
+        appBar: const HelpSupportAppBar(title: 'Ticket details'),
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+              child: HelpSupportPanel(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.error_outline_rounded,
+                        color: AppColors.errorText, size: 32),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Couldn’t load ticket details',
+                      style: AppTypography.small(
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (_ticketError != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        _ticketError!,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.caption(color: p.textSecondary),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    HelpSupportPrimaryButton(
+                      label: 'Try again',
+                      onPressed: () {
+                        setState(() {
+                          _loading = true;
+                          _ticketError = null;
+                        });
+                        _loadTicket();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -196,419 +142,475 @@ class _RequestDetailsTrackingScreenState
         (ticketId.length > 8
             ? ticketId.substring(0, 8).toUpperCase()
             : ticketId);
-    final subject = ticket['subject']?.toString() ??
-        (ticket['category']?.toString() ?? 'Support Request')
+    final subject = ticket['subject']?.toString().trim().isNotEmpty == true
+        ? ticket['subject'].toString()
+        : (ticket['category']?.toString() ?? 'Support request')
             .replaceAll('_', ' ');
-    final statusRaw = (ticket['status'] ?? 'OPEN').toString().toUpperCase();
-    final statusLabel = statusRaw.replaceAll('_', ' ');
-    final createdAt = [
-      EmployeeDataProvider.formatDisplayDate(ticket['createdAt']?.toString()),
-      EmployeeDataProvider.formatDisplayTime(ticket['createdAt']?.toString()),
-    ].where((s) => s.isNotEmpty).join(', ');
-    final description = ticket['description']?.toString() ?? '';
+    final status = (ticket['status'] ?? 'OPEN').toString().toUpperCase();
+    final statusLabel = status.replaceAll('_', ' ');
+    final createdAt = ticket['createdAt']?.toString();
+    final submittedDate = EmployeeDataProvider.formatDisplayDate(createdAt);
+    final submittedTime = EmployeeDataProvider.formatDisplayTime(createdAt);
+    final submitted = [
+      submittedDate,
+      submittedTime,
+    ].where((part) => part.isNotEmpty).join(', ');
+    final category = _categoryLabel(ticket['category']?.toString());
+    final description = ticket['description']?.toString().trim() ?? '';
+    final isClosed = status == 'RESOLVED' || status == 'CLOSED';
+    final isInProgress = status == 'IN_PROGRESS' ||
+        status == 'WAITING_FOR_CORPORATE' ||
+        status == 'ASSIGNED';
+    final progressTime =
+        isInProgress ? _formatTime(ticket['updatedAt']?.toString()) : 'Pending';
+    final closedTime = isClosed
+        ? _formatTime(
+            (ticket['resolvedAt'] ?? ticket['closedAt'] ?? ticket['updatedAt'])
+                ?.toString(),
+          )
+        : 'Pending';
+    final resolution = ticket['resolutionNotes']?.toString().trim() ?? '';
     final attachments = (ticket['attachments'] as List?)
             ?.whereType<Map>()
-            .map((a) => Map<String, dynamic>.from(a))
-            .where((a) => (a['url']?.toString() ?? '').isNotEmpty)
+            .map((item) => Map<String, dynamic>.from(item))
             .toList() ??
         const <Map<String, dynamic>>[];
-    final resolutionNotes = ticket['resolutionNotes']?.toString().trim() ?? '';
-    final isResolved = statusRaw == 'RESOLVED' || statusRaw == 'CLOSED';
-    final showConversation = EmployeeDataProvider.isActiveSupportTicket(ticket);
-    final isInProgress = statusRaw == 'IN_PROGRESS' ||
-        statusRaw == 'WAITING_FOR_CORPORATE' ||
-        statusRaw == 'ASSIGNED';
-    final data = maybeEmployeeData(context);
-
-    Widget meta(String label, String value) => Row(
-          children: [
-            Text(label, style: AppTypography.caption(color: p.textMuted)),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: AppTypography.small(
-                  color: p.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        );
+    final relatedTrip = ticket['relatedTrip'] ?? ticket['trip'];
+    final relatedTripLabel = relatedTrip is Map
+        ? (relatedTrip['label'] ??
+                relatedTrip['tripLabel'] ??
+                relatedTrip['routeName'] ??
+                relatedTrip['routeId'])
+            ?.toString()
+        : relatedTrip?.toString();
+    final unreadCount = int.tryParse(
+          (ticket['unreadForEmployee'] ?? ticket['unreadCount'] ?? 0)
+              .toString(),
+        ) ??
+        0;
 
     return Scaffold(
       backgroundColor: p.background,
-      appBar: const EmployeeAppBar(title: 'Request Details'),
+      appBar: const HelpSupportAppBar(title: 'Ticket details'),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageHorizontal,
-            vertical: AppSpacing.lg,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.pageHorizontal,
+            AppSpacing.md,
+            AppSpacing.pageHorizontal,
+            AppSpacing.md,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppCard(
+          children: [
+            HelpSupportPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          subject,
+                          style: AppTypography.small(
+                            color: p.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      HelpSupportStatusChip(status: statusLabel),
+                    ],
+                  ),
+                  if (ticketCode.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '#$ticketCode',
+                      style: AppTypography.caption(color: p.textSecondary),
+                    ),
+                  ],
+                  const Divider(
+                    color: AppColors.employeeBorder,
+                    height: AppSpacing.xxl,
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _DetailMeta(
+                          label: 'Category',
+                          value: category,
+                        ),
+                      ),
+                      Expanded(
+                        child: _DetailMeta(
+                          label: 'Submitted',
+                          value: submitted.isEmpty ? '—' : submitted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (relatedTripLabel?.isNotEmpty == true) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    _DetailMeta(
+                      label: 'Related trip',
+                      value: relatedTripLabel!,
+                    ),
+                  ],
+                  if (_ticketError != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Showing saved ticket details. Refresh failed: $_ticketError',
+                      style: AppTypography.caption(color: AppColors.errorText),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (isClosed) ...[
+              const SizedBox(height: AppSpacing.md),
+              _OutcomeCard(
+                closedAt: closedTime,
+                resolution: resolution,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            HelpSupportPanel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ticket progress',
+                    style: AppTypography.small(
+                      color: p.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _ProgressRow(
+                    icon: Icons.check_rounded,
+                    complete: true,
+                    title: 'Received',
+                    time: submitted.isEmpty ? 'Submitted' : submitted,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _ProgressRow(
+                    icon: isInProgress || isClosed
+                        ? Icons.more_horiz_rounded
+                        : Icons.circle_outlined,
+                    complete: isInProgress || isClosed,
+                    title: 'In progress',
+                    time: isInProgress || isClosed ? progressTime : 'Pending',
+                    subtitle: isInProgress ? 'Support is working on it.' : null,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _ProgressRow(
+                    icon:
+                        isClosed ? Icons.check_rounded : Icons.circle_outlined,
+                    complete: isClosed,
+                    title: 'Closed',
+                    time: closedTime,
+                  ),
+                ],
+              ),
+            ),
+            if (description.isNotEmpty || attachments.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              HelpSupportPanel(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: p.accentTint,
-                            borderRadius: AppRadius.borderLg,
-                          ),
-                          child: Icon(Icons.flag_rounded,
-                              color: p.accent, size: 20),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(
-                            subject,
-                            style: AppTypography.h4(
-                              color: p.textPrimary,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        EmployeeStatusBadge.fromString(statusLabel),
-                      ],
-                    ),
-                    Divider(color: p.border, height: AppSpacing.xxl),
-                    if (ticketCode.isNotEmpty) ...[
-                      meta('Request ID', ticketCode),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    if (createdAt.isNotEmpty) ...[
-                      meta('Created On', createdAt),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                    meta(
-                      'Category',
-                      (ticket['category'] ?? 'GENERAL_SUPPORT')
-                          .toString()
-                          .replaceAll('_', ' '),
-                    ),
-                    if (_ticketError != null) ...[
-                      Divider(color: p.border, height: AppSpacing.xxl),
-                      Text(
-                        'Ticket details could not be refreshed: $_ticketError',
-                        style: AppTypography.caption(color: AppColors.error),
-                      ),
-                    ],
                     if (description.isNotEmpty) ...[
-                      Divider(color: p.border, height: AppSpacing.xxl),
                       Text(
                         'Description',
-                        style: AppTypography.caption(
-                          color: p.textMuted,
-                          fontWeight: FontWeight.w600,
+                        style: AppTypography.small(
+                          color: p.textPrimary,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         description,
-                        style: AppTypography.body(color: p.textPrimary),
+                        style: AppTypography.small(color: p.textPrimary),
                       ),
                     ],
-                    if (resolutionNotes.isNotEmpty) ...[
-                      Divider(color: p.border, height: AppSpacing.xxl),
-                      Text(
-                        'Resolution Notes',
-                        style: AppTypography.caption(
-                          color: p.textMuted,
-                          fontWeight: FontWeight.w600,
+                    if (attachments.isNotEmpty) ...[
+                      if (description.isNotEmpty)
+                        const Divider(
+                          color: AppColors.employeeBorder,
+                          height: AppSpacing.xxl,
                         ),
+                      Text(
+                        'Attachments (${attachments.length})',
+                        style: AppTypography.caption(color: p.textSecondary),
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        resolutionNotes,
-                        style: AppTypography.body(color: p.textPrimary),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (attachments.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xl),
-                TripSectionCard(
-                  title: 'Attachments',
-                  child: Wrap(
-                    spacing: AppSpacing.sm + 2,
-                    runSpacing: AppSpacing.sm + 2,
-                    children: [
-                      for (final attachment in attachments)
-                        _TicketAttachmentThumb(attachment: attachment),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.xl),
-              TripSectionCard(
-                title: 'Ticket Progress',
-                child: TripTimeline(
-                  dotSize: 18,
-                  entries: [
-                    TripTimelineEntry(
-                      dotColor: AppColors.success,
-                      dotChild: const Icon(Icons.check,
-                          size: 12, color: Colors.white),
-                      title: 'Request Received',
-                      subtitle: createdAt.isNotEmpty ? createdAt : 'Submitted',
-                    ),
-                    TripTimelineEntry(
-                      dotColor: isResolved
-                          ? AppColors.success
-                          : (isInProgress ? AppColors.primary : p.border),
-                      dotChild: isResolved
-                          ? const Icon(Icons.check,
-                              size: 12, color: Colors.white)
-                          : Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                      title: 'Under Review',
-                      emphasise: !isResolved,
-                      subtitle: 'Our support desk is reviewing your request.',
-                    ),
-                    TripTimelineEntry(
-                      dotColor: isResolved ? AppColors.success : p.border,
-                      dotChild: isResolved
-                          ? const Icon(Icons.check,
-                              size: 12, color: Colors.white)
-                          : null,
-                      title: 'Resolution Update',
-                      subtitle: resolutionNotes.isNotEmpty
-                          ? resolutionNotes
-                          : (isResolved
-                              ? 'This request has been resolved.'
-                              : "You'll be notified once it's resolved."),
-                    ),
-                  ],
-                ),
-              ),
-              if (showConversation) ...[
-                const SizedBox(height: AppSpacing.xl),
-                TripSectionCard(
-                  title: 'Conversation',
-                  description:
-                      'Messages between you and the AdhocX support team.',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_loadingMessages)
-                        const Padding(
-                          padding: EdgeInsets.all(AppSpacing.lg),
-                          child: Center(
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      else if (_messagesError != null)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _messagesError!,
-                              style:
-                                  AppTypography.caption(color: AppColors.error),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            TextButton.icon(
-                              onPressed: ticketId.isEmpty
-                                  ? null
-                                  : () => _loadMessages(ticketId),
-                              icon: const Icon(Icons.refresh_rounded),
-                              label: const Text('Try again'),
-                            ),
-                          ],
-                        )
-                      else if (_messages.isEmpty)
-                        Text(
-                          'No messages yet. Send a message to continue this ticket.',
-                          style: AppTypography.caption(color: p.textMuted),
-                        )
-                      else
-                        for (final message in _messages) ...[
-                          _TicketMessageBubble(message: message),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                      if (ticketId.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _messageController,
-                                textInputAction: TextInputAction.send,
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                onSubmitted: (_) => _sendMessage(),
-                                style: AppTypography.body(color: p.textPrimary),
-                                decoration: InputDecoration(
-                                  hintText: 'Write a reply...',
-                                  filled: true,
-                                  fillColor: p.surfaceElevated,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.md,
-                                    vertical: AppSpacing.sm + 2,
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: AppRadius.borderPill,
-                                    borderSide: BorderSide.none,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            IconButton.filled(
-                              tooltip: 'Send reply',
-                              onPressed: _sendingMessage || data == null
-                                  ? null
-                                  : _sendMessage,
-                              style: IconButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                              ),
-                              icon: _sendingMessage
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Icon(Icons.send_rounded, size: 18),
-                            ),
-                          ],
-                        ),
+                      for (final attachment in attachments) ...[
+                        _AttachmentItem(attachment: attachment),
+                        const SizedBox(height: AppSpacing.xs),
                       ],
                     ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TicketMessageBubble extends StatelessWidget {
-  final Map<String, dynamic> message;
-
-  const _TicketMessageBubble({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = EmployeePalette.of(context);
-    final isEmployee = message['isEmployee'] == true;
-    return Align(
-      alignment: isEmployee ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm + 2,
-        ),
-        decoration: BoxDecoration(
-          color: isEmployee ? AppColors.primary : p.surface,
-          border: isEmployee ? null : Border.all(color: p.border),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment:
-              isEmployee ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Text(
-              message['text']?.toString() ?? '',
-              style: AppTypography.body(
-                color: isEmployee ? Colors.white : p.textPrimary,
-              ),
-            ),
-            if ((message['time']?.toString() ?? '').isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                message['time'].toString(),
-                style: AppTypography.micro(
-                  color: isEmployee ? Colors.white70 : p.textMuted,
+                  ],
                 ),
               ),
             ],
           ],
         ),
       ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.pageHorizontal,
+            AppSpacing.sm,
+            AppSpacing.pageHorizontal,
+            AppSpacing.md,
+          ),
+          child: HelpSupportPrimaryButton(
+            label:
+                'Open conversation${unreadCount > 0 ? '  ·  $unreadCount new reply' : ''}',
+            icon: Icons.chat_rounded,
+            outlined: isClosed,
+            onPressed: () => context.push(
+              AppRoutes.liveSupportChat,
+              extra: ticket,
+            ),
+          ),
+        ),
+      ),
     );
+  }
+
+  static String _categoryLabel(String? value) {
+    final category = (value ?? 'GENERAL_SUPPORT').toUpperCase();
+    if (category.contains('LOST')) return 'Lost property';
+    if (category.contains('COMPLAINT')) return 'Complaint';
+    if (category.contains('INCIDENT') || category.contains('SAFETY')) {
+      return 'Incident';
+    }
+    return category
+        .toLowerCase()
+        .split('_')
+        .map((part) => part.isEmpty
+            ? part
+            : '${part[0].toUpperCase()}${part.substring(1)}')
+        .join(' ');
+  }
+
+  static String _formatTime(String? raw) {
+    final date = EmployeeDataProvider.formatDisplayDate(raw);
+    final time = EmployeeDataProvider.formatDisplayTime(raw);
+    return [date, time].where((part) => part.isNotEmpty).join(', ');
   }
 }
 
-/// Tappable attachment thumbnail. The backend returns a short-lived signed
-/// URL per attachment; tapping opens it in the browser / image viewer.
-class _TicketAttachmentThumb extends StatelessWidget {
-  final Map<String, dynamic> attachment;
+class _DetailMeta extends StatelessWidget {
+  final String label;
+  final String value;
 
-  const _TicketAttachmentThumb({required this.attachment});
-
-  Future<void> _open() async {
-    final url = attachment['url']?.toString() ?? '';
-    if (url.isEmpty) return;
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
+  const _DetailMeta({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    final name = attachment['fileName']?.toString() ?? 'Attachment';
-    final url = attachment['url']?.toString() ?? '';
-    return Tooltip(
-      message: name,
-      child: InkWell(
-        onTap: _open,
-        borderRadius: AppRadius.borderXl,
-        child: ClipRRect(
-          borderRadius: AppRadius.borderXl,
-          child: Image.network(
-            url,
-            width: 72,
-            height: 72,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
-              width: 72,
-              height: 72,
-              color: p.surfaceElevated,
-              child: Icon(Icons.broken_image_outlined, color: p.textMuted),
-            ),
-            loadingBuilder: (_, child, progress) => progress == null
-                ? child
-                : Container(
-                    width: 72,
-                    height: 72,
-                    color: p.surfaceElevated,
-                    child: Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: p.accent,
-                        ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppTypography.caption(color: p.textSecondary)),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          value,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.small(
+            color: p.textPrimary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProgressRow extends StatelessWidget {
+  final IconData icon;
+  final bool complete;
+  final String title;
+  final String time;
+  final String? subtitle;
+
+  const _ProgressRow({
+    required this.icon,
+    required this.complete,
+    required this.title,
+    required this.time,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 25,
+          height: 25,
+          decoration: BoxDecoration(
+            color: complete ? AppColors.successContainer : p.surfaceElevated,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            size: 14,
+            color: complete ? AppColors.successText : p.textSecondary,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: AppTypography.small(
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
+                  Text(time,
+                      style: AppTypography.caption(color: p.textSecondary)),
+                ],
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: AppTypography.caption(color: p.textSecondary),
+                ),
+              ],
+            ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _OutcomeCard extends StatelessWidget {
+  final String closedAt;
+  final String resolution;
+
+  const _OutcomeCard({required this.closedAt, required this.resolution});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.successContainer,
+        borderRadius: AppRadius.borderXl,
+        border: Border.all(color: AppColors.success.withAlpha(55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Outcome: Resolved',
+                  style: AppTypography.small(
+                    color: AppColors.successText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                closedAt.isEmpty ? 'Closed' : 'Closed $closedAt',
+                style: AppTypography.caption(color: AppColors.successText),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            resolution.isEmpty
+                ? 'Your request has been reviewed and resolved by the support team.'
+                : 'Support remarks: $resolution',
+            style: AppTypography.caption(color: AppColors.successText),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AttachmentItem extends StatelessWidget {
+  final Map<String, dynamic> attachment;
+
+  const _AttachmentItem({required this.attachment});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    final name = (attachment['originalName'] ??
+            attachment['fileName'] ??
+            attachment['name'] ??
+            'Attachment')
+        .toString();
+    final sizeBytes = int.tryParse(
+          (attachment['size'] ?? attachment['sizeBytes'] ?? '').toString(),
+        ) ??
+        0;
+    final size = sizeBytes > 0
+        ? sizeBytes < 1024 * 1024
+            ? '${(sizeBytes / 1024).round()} KB'
+            : '${(sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
+        : '';
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: AppRadius.borderLg,
+        border: Border.all(color: AppColors.employeeBorder),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: AppColors.employeeTint,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.insert_drive_file_rounded,
+              color: AppColors.employeeHeader,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption(color: p.textPrimary),
+                ),
+                if (size.isNotEmpty)
+                  Text(
+                    size,
+                    style: AppTypography.caption(color: p.textSecondary),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

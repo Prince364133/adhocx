@@ -35,6 +35,7 @@ class AppRoutes {
   static const String homeUpcomingPickup = '/home/upcoming-pickup';
   static const String homeUpcomingDrop = '/home/upcoming-drop';
   static const String homeNoTrips = '/home/no-trips';
+  static const String upcomingTrips = '/home/upcoming-trips';
   static const String tripPlanning = '/trips/planning';
   static const String tripAssigned = '/trips/assigned';
   static const String tripApproaching = '/trips/approaching';
@@ -118,6 +119,7 @@ class AppRoutes {
   static const String safetyLostProperty = '/safety/lost-property';
   static const String safetyMyRequests = '/safety/my-requests';
   static const String safetyRaiseSupportTicket = '/safety/raise-ticket';
+  static const String safetyTicketSubmitted = '/safety/ticket-submitted';
   static const String safetyRequestDetails = '/safety/request-details';
   static const String safetyRequestResolved = '/safety/request-resolved';
   static const String safetyEmergencyContacts = '/safety/emergency-contacts';
@@ -130,8 +132,8 @@ class AppRoutes {
   static const String historyAnalytics = '/history/analytics';
   static const String historyFeedback = '/history/feedback';
   static const String notificationsCenter = '/notifications';
+  static const String profileOverview = '/profile';
   static const String profileDetails = '/profile/details';
-  static const String profileEdit = '/profile/edit';
   static const String changePassword = '/profile/change-password';
   static const String manageEmergencyContacts = '/profile/manage-contacts';
   static const String emergencyContactForm = '/profile/manage-contacts/form';
@@ -143,6 +145,8 @@ class AppRoutes {
   static const String logoutConfirm = '/logout-confirm';
   static const String deleteAccount = '/delete-account';
   static const String myNoShows = '/no-shows';
+  static const String noShowReactivationRequests =
+      '/no-shows/reactivation-requests';
   static const String addressRequestStatus = '/profile/address-request';
   static const String addressUpdateForm = '/profile/address-update-form';
   static const String manualTripRequest = '/requests/manual-trip';
@@ -156,6 +160,7 @@ class AppRoutes {
   static const String lostProperty = safetyLostProperty;
   static const String myRequestsTickets = safetyMyRequests;
   static const String raiseSupportTicket = safetyRaiseSupportTicket;
+  static const String ticketSubmitted = safetyTicketSubmitted;
   static const String requestDetailsTracking = safetyRequestDetails;
   static const String requestResolved = safetyRequestResolved;
   static const String emergencyContacts = safetyEmergencyContacts;
@@ -166,7 +171,6 @@ class AppRoutes {
   static const String tripSummaryAnalytics = historyAnalytics;
   static const String tripFeedbackForm = historyFeedback;
   static const String profileMyDetails = profileDetails;
-  static const String editProfile = profileEdit;
   static const String notificationPreferences = settingsNotifications;
   static const String selectLanguage = settingsLanguage;
   static const String privacyData = settingsPrivacy;
@@ -320,6 +324,9 @@ class AppRoutes {
         GoRoute(
             path: homeNoTrips,
             builder: (context, state) => const HomeNoUpcomingTripScreen()),
+        GoRoute(
+            path: upcomingTrips,
+            builder: (context, state) => const UpcomingTripsScreen()),
         GoRoute(
             path: tripPlanning,
             builder: (context, state) => const TripPlanningScreen()),
@@ -583,6 +590,9 @@ class AppRoutes {
             path: safetyRaiseSupportTicket,
             builder: (context, state) => const RaiseSupportTicketScreen()),
         GoRoute(
+            path: safetyTicketSubmitted,
+            builder: (context, state) => const TicketSubmittedScreen()),
+        GoRoute(
             path: safetyRequestDetails,
             builder: (context, state) => const RequestDetailsTrackingScreen()),
         GoRoute(
@@ -617,11 +627,11 @@ class AppRoutes {
             path: notificationsCenter,
             builder: (context, state) => const NotificationsCenterScreen()),
         GoRoute(
-            path: profileDetails,
-            builder: (context, state) => const ProfileMyDetailsScreen()),
+            path: profileOverview,
+            builder: (context, state) => const ProfileOverviewScreen()),
         GoRoute(
-            path: profileEdit,
-            builder: (context, state) => const EditProfileScreen()),
+            path: profileDetails,
+            builder: (context, state) => const EmployeeDetailsScreen()),
         GoRoute(
             path: changePassword,
             builder: (context, state) => const ChangePasswordScreen()),
@@ -640,6 +650,10 @@ class AppRoutes {
         GoRoute(
           path: myNoShows,
           builder: (context, state) => const MyNoShowsScreen(),
+        ),
+        GoRoute(
+          path: noShowReactivationRequests,
+          builder: (context, state) => const NoShowReactivationRequestsScreen(),
         ),
         GoRoute(
           path: addressRequestStatus,
