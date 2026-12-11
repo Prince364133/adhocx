@@ -166,7 +166,13 @@ describe('OffersService Unit Tests', () => {
     );
     // Never writes a stale absolute assignedQuantity (only status after atomic increment)
     expect(tx.requirement.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: RequirementStatus.FULFILLED } }),
+      expect.objectContaining({
+        data: {
+          status: RequirementStatus.FULFILLED,
+          manualQueueAt: null,
+          manualQueueReason: null,
+        },
+      }),
     );
     expect(db.offer.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({

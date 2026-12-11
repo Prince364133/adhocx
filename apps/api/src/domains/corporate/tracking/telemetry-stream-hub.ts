@@ -144,16 +144,34 @@ export class TelemetryStreamHub implements OnModuleDestroy {
     ctx: TelemetryStreamContext = {},
     fixFilter?: (fix: LiveVehicleTelemetryPayload) => boolean,
   ): Observable<MessageEvent> {
+    return this.openKeyedStream(channel, ctx, (fix) => fix.routeId, fixFilter);
+  }
+
+  /**
+   * Conflated stream keyed by an arbitrary id (routeId for fleets, driverId for the ops driver
+   * map): `fixes` events carry a JSON array with the newest fix per key, flushed every interval.
+   */
+  openKeyedStream<T = LiveVehicleTelemetryPayload>(
+    channel: string,
+    ctx: TelemetryStreamContext = {},
+    keyOf: (fix: T) => string | undefined,
+    _fixFilter?: (fix: T) => boolean,
+  ): Observable<MessageEvent> {
     const release = this.acquireSlot(ctx.userId);
     return new Observable<MessageEvent>((subscriber) => {
-      const pending = new Map<string, LiveVehicleTelemetryPayload>();
+      const pending = new Map<string, T>();
+      const tsOf = (f: unknown) => {
+        const t = f as { recordedAt?: unknown; updatedAt?: unknown };
+        return Number(t?.recordedAt ?? t?.updatedAt) || 0;
+      };
       const detach = this.attach(channel, (fix) => {
-        const key = fix.routeId;
+        const f = fix as unknown as T;
+        const key = keyOf(f);
         if (!key) return;
         if (fixFilter && !fixFilter(fix)) return;
         const prev = pending.get(key);
-        if (prev && Number(prev.recordedAt) > Number(fix.recordedAt)) return;
-        pending.set(key, fix);
+        if (prev && tsOf(prev) > tsOf(f)) return;
+        pending.set(key, f);
       });
       const flush = (force = false) => {
         if (pending.size === 0) return;

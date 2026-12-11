@@ -1,4 +1,16 @@
-import type { LiveVehicleTelemetryPayload, OnboardCorporateCompanyDto } from '@adhocx/contracts';
+import type {
+  LiveVehicleTelemetryPayload,
+  OnboardCorporateCompanyDto,
+  OpsDispatchConfigDto,
+  OpsManualDispatchMetricsDto,
+  OpsManualRequirementDetailDto,
+  OpsManualRequirementListItemDto,
+  OpsOnlineDriverDto,
+  OpsManualOfferResponseDto,
+  UpdateOpsDispatchConfigDto,
+  CreateOpsManualOfferDto,
+  CancelOpsManualOfferDto,
+} from '@adhocx/contracts';
 import {
   CorporateTenantOption,
   OnboardCorporateCompanyResponse,
@@ -1060,4 +1072,132 @@ export const opsApi = {
       body: JSON.stringify(payload),
     });
   },
+
+  // ── Ops Manual Dispatch ──
+  getManualDispatchConfig: (): Promise<OpsDispatchConfigDto> =>
+    request<OpsDispatchConfigDto>('/ops/manual-dispatch/config'),
+
+  updateManualDispatchConfig: (payload: UpdateOpsDispatchConfigDto): Promise<OpsDispatchConfigDto> =>
+    request<OpsDispatchConfigDto>('/ops/manual-dispatch/config', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getManualDispatchRequirements: (params: {
+    queue?: 'NEEDS_MANUAL' | 'ALL_ACTIVE' | 'OFFERS_PENDING' | 'COMPLETED';
+    search?: string;
+    vehicleType?: string;
+    batchId?: string;
+    status?: string;
+    dispatchPolicy?: string;
+    includeCompleted?: 'true' | 'false';
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{ items: OpsManualRequirementListItemDto[]; total: number; page: number; pageSize: number }> => {
+    const q = new URLSearchParams();
+    if (params.queue) q.set('queue', params.queue);
+    if (params.search?.trim()) q.set('search', params.search.trim());
+    if (params.vehicleType?.trim()) q.set('vehicleType', params.vehicleType.trim());
+    if (params.batchId?.trim()) q.set('batchId', params.batchId.trim());
+    if (params.status) q.set('status', params.status);
+    if (params.dispatchPolicy) q.set('dispatchPolicy', params.dispatchPolicy);
+    if (params.includeCompleted) q.set('includeCompleted', params.includeCompleted);
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    const suffix = q.size ? `?${q.toString()}` : '';
+    return request(`/ops/manual-dispatch/requirements${suffix}`);
+  },
+
+  getManualDispatchRequirement: (requirementId: string): Promise<OpsManualRequirementDetailDto> =>
+    request<OpsManualRequirementDetailDto>(`/ops/manual-dispatch/requirements/${encodeURIComponent(requirementId)}`),
+
+  getManualDispatchOnlineDrivers: (params: {
+    search?: string;
+    vehicleType?: string;
+    availabilityStatus?: string;
+    verificationStatus?: string;
+    freshness?: 'LIVE' | 'STALE' | 'OFFLINE';
+    nearRequirementId?: string;
+    includeOffline?: 'true' | 'false';
+    minLat?: number;
+    maxLat?: number;
+    minLng?: number;
+    maxLng?: number;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{ items: OpsOnlineDriverDto[]; total: number; page: number; pageSize: number }> => {
+    const q = new URLSearchParams();
+    if (params.search?.trim()) q.set('search', params.search.trim());
+    if (params.vehicleType?.trim()) q.set('vehicleType', params.vehicleType.trim());
+    if (params.availabilityStatus) q.set('availabilityStatus', params.availabilityStatus);
+    if (params.verificationStatus) q.set('verificationStatus', params.verificationStatus);
+    if (params.freshness) q.set('freshness', params.freshness);
+    if (params.nearRequirementId) q.set('nearRequirementId', params.nearRequirementId);
+    if (params.includeOffline) q.set('includeOffline', params.includeOffline);
+    if (params.minLat !== undefined) q.set('minLat', String(params.minLat));
+    if (params.maxLat !== undefined) q.set('maxLat', String(params.maxLat));
+    if (params.minLng !== undefined) q.set('minLng', String(params.minLng));
+    if (params.maxLng !== undefined) q.set('maxLng', String(params.maxLng));
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    const suffix = q.size ? `?${q.toString()}` : '';
+    return request(`/ops/manual-dispatch/online-drivers${suffix}`);
+  },
+
+  searchManualDispatchDrivers: (params: {
+    search?: string;
+    vehicleType?: string;
+    availabilityStatus?: string;
+    verificationStatus?: string;
+    freshness?: 'LIVE' | 'STALE' | 'OFFLINE';
+    nearRequirementId?: string;
+    includeOffline?: 'true' | 'false';
+    page?: number;
+    limit?: number;
+  } = {}): Promise<{ items: OpsOnlineDriverDto[]; total: number; page: number; pageSize: number }> => {
+    const q = new URLSearchParams();
+    if (params.search?.trim()) q.set('search', params.search.trim());
+    if (params.vehicleType?.trim()) q.set('vehicleType', params.vehicleType.trim());
+    if (params.availabilityStatus) q.set('availabilityStatus', params.availabilityStatus);
+    if (params.verificationStatus) q.set('verificationStatus', params.verificationStatus);
+    if (params.freshness) q.set('freshness', params.freshness);
+    if (params.nearRequirementId) q.set('nearRequirementId', params.nearRequirementId);
+    if (params.includeOffline) q.set('includeOffline', params.includeOffline);
+    if (params.page) q.set('page', String(params.page));
+    if (params.limit) q.set('limit', String(params.limit));
+    const suffix = q.size ? `?${q.toString()}` : '';
+    return request(`/ops/manual-dispatch/drivers/search${suffix}`);
+  },
+
+  getManualDispatchDriverBrief: (driverId: string, nearRequirementId?: string): Promise<OpsOnlineDriverDto> => {
+    const suffix = nearRequirementId ? `?nearRequirementId=${encodeURIComponent(nearRequirementId)}` : '';
+    return request<OpsOnlineDriverDto>(`/ops/manual-dispatch/drivers/${encodeURIComponent(driverId)}/brief${suffix}`);
+  },
+
+  createManualDispatchOffer: (
+    requirementId: string,
+    payload: CreateOpsManualOfferDto,
+  ): Promise<OpsManualOfferResponseDto> =>
+    request<OpsManualOfferResponseDto>(`/ops/manual-dispatch/requirements/${encodeURIComponent(requirementId)}/offers`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  cancelManualDispatchOffer: (
+    offerId: string,
+    payload: CancelOpsManualOfferDto = {},
+  ): Promise<unknown> =>
+    request(`/ops/manual-dispatch/offers/${encodeURIComponent(offerId)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  resumeManualDispatchAutomation: (requirementId: string): Promise<unknown> =>
+    request(`/ops/manual-dispatch/requirements/${encodeURIComponent(requirementId)}/resume-automation`, {
+      method: 'POST',
+      body: '{}',
+    }),
+
+  getManualDispatchMetrics: (): Promise<OpsManualDispatchMetricsDto & { streams?: { channels: number; sinks: number; streamsByUser: number } }> =>
+    request('/ops/manual-dispatch/metrics'),
 };

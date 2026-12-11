@@ -568,14 +568,20 @@ class GlobalDispatchOverlayService {
     }
 
     // Keep an incoming offer aligned with the driver's registered category.
-    final driverProf = AuthService.instance.currentUser?.driverProfile;
-    final driverV = VehicleUtils.extractVehicleType(driverProf);
+    // OPS_MANUAL offers are exempt: ops explicitly audited the assignment (including any
+    // vehicle-mismatch override) before the offer was created.
     final req = offerData['requirement'] as Map<String, dynamic>?;
-    final reqV = (req?['vehicleType'] ?? offerData['vehicleType'])?.toString();
+    final isOpsManualOffer = offerData['source']?.toString() == 'OPS_MANUAL' ||
+        offerData['manualOverride'] == true;
+    if (!isOpsManualOffer) {
+      final driverProf = AuthService.instance.currentUser?.driverProfile;
+      final driverV = VehicleUtils.extractVehicleType(driverProf);
+      final reqV = (req?['vehicleType'] ?? offerData['vehicleType'])?.toString();
 
-    if (!VehicleUtils.isCompatible(driverVehicle: driverV, requiredVehicle: reqV)) {
-      debugPrint('🚫 [OverlayService] Dropping incoming offer $offerId: vehicle mismatch (driver: $driverV, req: $reqV)');
-      return null;
+      if (!VehicleUtils.isCompatible(driverVehicle: driverV, requiredVehicle: reqV)) {
+        debugPrint('🚫 [OverlayService] Dropping incoming offer $offerId: vehicle mismatch (driver: $driverV, req: $reqV)');
+        return null;
+      }
     }
 
     _isShowingOffer = true;

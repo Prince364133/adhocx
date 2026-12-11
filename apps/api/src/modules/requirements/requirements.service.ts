@@ -22,14 +22,18 @@ import {
   AssignmentStatus,
   VerificationStatus,
   OfferStatus,
+  OfferSource,
   FulfillmentMode,
   PaymentStatus,
   UserRole,
+  RequirementDispatchPolicy,
+  ManualQueueReason,
   validateRequirementTransition,
 } from '@adhocx/contracts';
 import { DatabaseService } from '../../database/database.service';
 import { DispatchService } from '../dispatch/dispatch.service';
 import { DispatchSchedulerService } from '../dispatch/dispatch-scheduler.service';
+import { OpsDispatchConfigService } from '../dispatch/ops-dispatch-config.service';
 import { DistancePricingService } from '../pricing/distance-pricing.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
@@ -50,6 +54,7 @@ export class RequirementsService {
     private readonly audit: AuditService,
     @Inject(forwardRef(() => DistancePricingService)) private readonly distancePricing: DistancePricingService,
     @Optional() private readonly scheduler?: DispatchSchedulerService,
+    @Optional() private readonly opsDispatchConfig?: OpsDispatchConfigService,
   ) {}
 
   /**
@@ -101,6 +106,8 @@ export class RequirementsService {
     }
 
     const mode = dto.fulfillmentMode || FulfillmentMode.DIRECT_DISPATCH;
+    const dispatchPolicy =
+      (await this.opsDispatchConfig?.policyForNewRequirement()) ?? RequirementDispatchPolicy.AUTOMATIC;
 
     let pricingSnapshotData: any;
     const quoteId = dto.quoteId || dto.zonalQuoteId; // zonalQuoteId: field name sent by older app builds
@@ -254,6 +261,7 @@ export class RequirementsService {
         data: {
           vendorId,
           fulfillmentMode: mode,
+          dispatchPolicy,
           vehicleType: dto.vehicleType as any,
           quantity: dto.quantity || 1,
           assignedQuantity: 0,
@@ -360,7 +368,33 @@ export class RequirementsService {
       });
     }
 
-    {
+    if (dispatchPolicy === RequirementDispatchPolicy.MANUAL || dispatchPolicy === RequirementDispatchPolicy.PAUSED) {
+      const isManual = dispatchPolicy === RequirementDispatchPolicy.MANUAL;
+      const queued = await this.db.requirement.update({
+        where: { id: requirement.id },
+        data: isManual
+          ? {
+              status: RequirementStatus.DISPATCHING,
+              manualQueueAt: new Date(),
+              manualQueueReason: ManualQueueReason.MANUAL_MODE,
+            }
+          : { status: RequirementStatus.POSTED },
+      });
+      Object.assign(requirement, queued);
+
+      this.notifications.emitEvent(`vendor:${vendor.id}`, isManual ? 'REQUIREMENT_MANUAL_QUEUE' : 'REQUIREMENT_POSTED', {
+        requirementId: requirement.id,
+        status: queued.status,
+        dispatchPolicy,
+        manualQueueReason: queued.manualQueueReason ?? undefined,
+      });
+      if (isManual) {
+        this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_NEEDS_MANUAL', {
+          requirementId: requirement.id,
+          manualQueueReason: ManualQueueReason.MANUAL_MODE,
+        });
+      }
+    } else {
       const reportingTimeMs = requirement.reportingTime.getTime();
       const nowMs = Date.now();
       // Respect the determined isScheduled flag (never force Ride Now into scheduled)
@@ -662,6 +696,7 @@ export class RequirementsService {
 
     if (
       !hasActiveSentOffers &&
+      !requirement.manualQueueAt &&
       ageMinutes > 15 &&
       (requirement.status === RequirementStatus.POSTED ||
         requirement.status === RequirementStatus.DISPATCHING)
@@ -729,6 +764,8 @@ export class RequirementsService {
           waveNumber: o.waveNumber ?? 1,
           attemptNumber: o.attemptNumber ?? 1,
           status: o.status,
+          source: (o.source as OfferSource | undefined) ?? undefined,
+          waveNumber: o.waveNumber ?? undefined,
           createdAt: o.createdAt.toISOString(),
           expiresAt: o.expiresAt.toISOString(),
           respondedAt: o.respondedAt ? o.respondedAt.toISOString() : undefined,
@@ -1211,6 +1248,9 @@ export class RequirementsService {
       totalAmount: Number(r.totalAmount),
       status: r.status as RequirementStatus,
       dispatchWaves: Number(r.dispatchWaves ?? 0),
+      dispatchPolicy: r.dispatchPolicy as RequirementDispatchPolicy | undefined,
+      manualQueueAt: r.manualQueueAt ? new Date(r.manualQueueAt).toISOString() : null,
+      manualQueueReason: (r.manualQueueReason as ManualQueueReason | null) ?? null,
       notes: r.notes || undefined,
       isScheduled,
       hasEscort,

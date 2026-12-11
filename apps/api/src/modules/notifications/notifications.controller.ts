@@ -46,7 +46,7 @@ export class NotificationsController {
     summary:
       "Subscribe to real-time events stream via Server-Sent Events (SSE)",
   })
-  streamEvents(
+  async streamEvents(
     @CurrentUser() user: AuthUserDto,
     @Query("channel") channel?: string,
     @Req() request?: { sseChannel?: string },

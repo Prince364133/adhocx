@@ -20,6 +20,7 @@ import {
   Shield,
   ShieldAlert,
   Truck,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { opsApi } from '../../lib/api/opsClient';
@@ -115,6 +116,11 @@ const OPERATIONS_ITEMS: NavItem[] = [
     href: '/assignments',
     label: 'Assignments',
     icon: <Truck size={18} />,
+  },
+  {
+    href: '/manual-dispatch',
+    label: 'Manual Dispatch',
+    icon: <UserCheck size={18} />,
   },
   {
     href: '/test-optimization',

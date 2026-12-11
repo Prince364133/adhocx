@@ -359,6 +359,14 @@ html.dark .code-tag,
   animation: ops-shimmer 1.4s ease-in-out infinite;
 }
 
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.ops-spin {
+  animation: spin 0.9s linear infinite;
+}
+
 /* ── Scrollbars ── */
 ::-webkit-scrollbar {
   width: 6px;

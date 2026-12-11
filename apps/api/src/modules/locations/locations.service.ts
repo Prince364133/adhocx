@@ -3,7 +3,23 @@ import { PickupRadiusConfig } from '../dispatch/pickup-radius';
 import { VerificationStatus, DriverAvailability } from '@adhocx/contracts';
 import { DatabaseService } from '../../database/database.service';
 import { RedisService } from '../../redis/redis.service';
+import { RedisPubSubService } from '../../redis/redis-pubsub.service';
 import { H3Service } from './h3.service';
+
+/** Pub/Sub channel carrying every indexed driver fix (idle heartbeats + trip pings) for ops live maps. */
+export const OPS_DRIVER_TELEMETRY_CHANNEL = 'telemetry:ops:drivers';
+
+export interface OpsDriverFix {
+  driverId: string;
+  lat: number;
+  lng: number;
+  heading?: number;
+  speedKph?: number;
+  accuracyM?: number;
+  vehicleType?: string;
+  /** Server receive time, epoch ms. */
+  updatedAt: number;
+}
 
 export interface NearbyDriverResult {
   driverId: string;
@@ -54,6 +70,7 @@ export class LocationsService {
     private readonly db: DatabaseService,
     private readonly h3: H3Service,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly pubsub?: RedisPubSubService,
   ) {}
 
   /**
@@ -125,6 +142,7 @@ export class LocationsService {
     latitude: number,
     longitude: number,
     vehicleType?: string,
+    motion?: { heading?: number; speedKph?: number; accuracyM?: number },
   ): Promise<void> {
     // Compute current H3 Cell at Resolution 8
     const currentH3Cell = this.h3.latLngToCell(latitude, longitude, H3Service.DEFAULT_RESOLUTION);
@@ -164,6 +182,9 @@ export class LocationsService {
             lng: longitude,
             h3Cell: currentH3Cell,
             vehicleType: vehicleType || 'DEFAULT',
+            ...(motion?.heading !== undefined ? { heading: motion.heading } : {}),
+            ...(motion?.speedKph !== undefined ? { speedKph: motion.speedKph } : {}),
+            ...(motion?.accuracyM !== undefined ? { accuracyM: motion.accuracyM } : {}),
             updatedAt: Date.now(),
           }),
         );
@@ -173,6 +194,19 @@ export class LocationsService {
         this.logger.warn(`Redis GEO/H3 write error for driver ${driverId}: ${err.message}`);
       }
     }
+
+    // Fan the fix out to ops live maps (batched: one PUBLISH per channel per window).
+    const fix: OpsDriverFix = {
+      driverId,
+      lat: latitude,
+      lng: longitude,
+      ...(motion?.heading !== undefined ? { heading: motion.heading } : {}),
+      ...(motion?.speedKph !== undefined ? { speedKph: motion.speedKph } : {}),
+      ...(motion?.accuracyM !== undefined ? { accuracyM: motion.accuracyM } : {}),
+      ...(vehicleType ? { vehicleType } : {}),
+      updatedAt: Date.now(),
+    };
+    this.pubsub?.publishBatched(OPS_DRIVER_TELEMETRY_CHANNEL, fix);
 
     this.logger.debug(`Updated location for driver ${driverId}: (${latitude}, ${longitude}) -> H3: ${currentH3Cell}`);
   }
@@ -251,6 +285,46 @@ export class LocationsService {
 
   private vehicleMatches(metaVehicle: string | undefined, wanted?: string): boolean {
     return !wanted || !metaVehicle || metaVehicle === 'DEFAULT' || metaVehicle === wanted;
+  }
+
+  /**
+   * Latest indexed fix (position + motion) for the given drivers, keyed by driver id.
+   * Unlike the dispatch path there is no freshness cutoff — ops surfaces classify
+   * LIVE/STALE/OFFLINE themselves. Empty map when Redis is unavailable.
+   */
+  async getDriverLocationMeta(
+    driverIds: string[],
+  ): Promise<Map<string, { lat: number; lng: number; heading?: number; speedKph?: number; accuracyM?: number; updatedAt?: number }>> {
+    const out = new Map<string, { lat: number; lng: number; heading?: number; speedKph?: number; accuracyM?: number; updatedAt?: number }>();
+    const client = this.redis?.getClient();
+    if (!client || driverIds.length === 0) return out;
+    try {
+      const pipeline = client.pipeline();
+      for (const id of driverIds) pipeline.get(`${this.DRIVER_META_KEY}${id}`);
+      const results = await pipeline.exec();
+      driverIds.forEach((id, i) => {
+        const [, raw] = results?.[i] ?? [null, null];
+        if (typeof raw !== 'string') return;
+        try {
+          const meta = JSON.parse(raw);
+          const lat = Number(meta?.lat);
+          const lng = Number(meta?.lng);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+          const updatedAt = Number(meta.updatedAt);
+          const entry: { lat: number; lng: number; heading?: number; speedKph?: number; accuracyM?: number; updatedAt?: number } = { lat, lng };
+          if (Number.isFinite(Number(meta.heading))) entry.heading = Number(meta.heading);
+          if (Number.isFinite(Number(meta.speedKph))) entry.speedKph = Number(meta.speedKph);
+          if (Number.isFinite(Number(meta.accuracyM))) entry.accuracyM = Number(meta.accuracyM);
+          if (Number.isFinite(updatedAt)) entry.updatedAt = updatedAt;
+          out.set(id, entry);
+        } catch {
+          // malformed meta — skip
+        }
+      });
+    } catch {
+      // Redis unavailable — callers fall back to DB positions
+    }
+    return out;
   }
 
   /**

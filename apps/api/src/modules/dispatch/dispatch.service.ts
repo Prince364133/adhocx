@@ -6,6 +6,9 @@ import { ModuleRef } from '@nestjs/core';
 import {
   RequirementStatus,
   OfferStatus,
+  OfferSource,
+  RequirementDispatchPolicy,
+  ManualQueueReason,
   TripStatus,
   UserStatus,
   VerificationStatus,
@@ -22,6 +25,7 @@ import { RedisService } from '../../redis/redis.service';
 import { GoogleMapsService } from '../locations/google-maps.service';
 import { DispatchSchedulerService } from './dispatch-scheduler.service';
 import { DriverBehaviorService } from './driver-behavior.service';
+import { OpsDispatchConfigService } from './ops-dispatch-config.service';
 import { DispatchConfig } from './dispatch.config';
 import type { DistancePricingService } from '../pricing/distance-pricing.service';
 
@@ -79,6 +83,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     @Optional() private readonly scheduler?: DispatchSchedulerService,
     @Optional() private readonly behavior?: DriverBehaviorService,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly opsDispatchConfig?: OpsDispatchConfigService,
   ) {}
 
   /**
@@ -93,6 +98,93 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     } catch {
       return null;
     }
+  }
+
+  private async opsConfig() {
+    return (
+      (await this.opsDispatchConfig?.getConfig()) ?? {
+        key: 'global',
+        automationEnabled: true,
+        manualAssignmentEnabled: false,
+        manualOfferTtlSeconds: 120,
+        effectivePolicy: RequirementDispatchPolicy.AUTOMATIC,
+        updatedByUserId: null,
+        createdAt: new Date(0).toISOString(),
+        updatedAt: new Date(0).toISOString(),
+      }
+    );
+  }
+
+  private hasLiveManualOffer(requirement: { offers?: Array<{ source?: string | null; status?: string | null; expiresAt?: Date | string | null }> }): boolean {
+    const nowMs = Date.now();
+    return (requirement.offers ?? []).some(
+      (o) =>
+        o.source === OfferSource.OPS_MANUAL &&
+        o.status === OfferStatus.SENT &&
+        o.expiresAt &&
+        new Date(o.expiresAt).getTime() > nowMs,
+    );
+  }
+
+  private async queueRequirementForManual(
+    requirement: {
+      id: string;
+      vendorId: string;
+      status: string;
+      assignedQuantity: number;
+      manualQueueAt?: Date | string | null;
+      manualQueueReason?: ManualQueueReason | string | null;
+    },
+    reason: ManualQueueReason,
+  ): Promise<RequirementStatus> {
+    const newlyQueued = !requirement.manualQueueAt;
+    const nextStatus =
+      requirement.assignedQuantity > 0
+        ? RequirementStatus.PARTIALLY_FULFILLED
+        : RequirementStatus.DISPATCHING;
+
+    const updated = await this.db.requirement.update({
+      where: { id: requirement.id },
+      data: {
+        status: nextStatus,
+        manualQueueAt: requirement.manualQueueAt ? new Date(requirement.manualQueueAt) : new Date(),
+        manualQueueReason: (requirement.manualQueueReason as ManualQueueReason | null) ?? reason,
+      },
+    });
+
+    if (newlyQueued) {
+      this.notifications.emitEvent(`vendor:${requirement.vendorId}`, 'REQUIREMENT_MANUAL_QUEUE', {
+        requirementId: requirement.id,
+        status: updated.status,
+        manualQueueReason: updated.manualQueueReason,
+        remainingQuantity: Math.max(0, (requirement as any).quantity - requirement.assignedQuantity),
+      });
+      this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_NEEDS_MANUAL', {
+        requirementId: requirement.id,
+        manualQueueReason: updated.manualQueueReason,
+        status: updated.status,
+      });
+    }
+    return updated.status as RequirementStatus;
+  }
+
+  private async shouldBypassAutomation(requirement: any): Promise<RequirementStatus | null> {
+    const policy = requirement.dispatchPolicy as RequirementDispatchPolicy | undefined;
+    if (policy === RequirementDispatchPolicy.MANUAL || policy === RequirementDispatchPolicy.PAUSED) {
+      return requirement.status as RequirementStatus;
+    }
+    if (requirement.manualQueueAt || this.hasLiveManualOffer(requirement)) {
+      return requirement.status as RequirementStatus;
+    }
+
+    const config = await this.opsConfig();
+    if (!config.automationEnabled) {
+      if (config.manualAssignmentEnabled) {
+        await this.queueRequirementForManual(requirement, ManualQueueReason.AUTOMATION_DISABLED);
+      }
+      return requirement.status as RequirementStatus;
+    }
+    return null;
   }
 
   onModuleInit() {
@@ -230,7 +322,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   async rehydratePendingWaveTimers(): Promise<void> {
     if (!this.scheduler) return;
     const activeSentOffers = await this.db.offer.findMany({
-      where: { status: OfferStatus.SENT },
+      where: { status: OfferStatus.SENT, source: { not: OfferSource.OPS_MANUAL } },
       select: { requirementId: true, waveNumber: true, expiresAt: true },
     });
 
@@ -302,9 +394,19 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         requirementId: offer.requirementId,
         reason: 'Offer timed out',
       });
+      if (offer.source === OfferSource.OPS_MANUAL) {
+        this.notifications.emitEvent('ops:manual-dispatch', 'MANUAL_OFFER_EXPIRED', {
+          offerId: offer.id,
+          requirementId: offer.requirementId,
+          driverId: offer.driverId,
+        });
+      }
     }
 
     const requirementIds = Array.from(new Set(reaped.map((o) => o.requirementId)));
+    const manualExpiredRequirementIds = new Set(
+      reaped.filter((o) => o.source === OfferSource.OPS_MANUAL).map((o) => o.requirementId),
+    );
     const redispatchedReqIds: string[] = [];
     for (const reqId of requirementIds) {
       try {
@@ -315,6 +417,14 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           req.status !== RequirementStatus.COMPLETED &&
           req.status !== RequirementStatus.CANCELLED
         ) {
+          const policy = req.dispatchPolicy as RequirementDispatchPolicy | undefined;
+          if (policy === RequirementDispatchPolicy.MANUAL || policy === RequirementDispatchPolicy.PAUSED || req.manualQueueAt) {
+            continue;
+          }
+          if (manualExpiredRequirementIds.has(reqId)) {
+            await this.queueRequirementForManual(req, ManualQueueReason.MANUAL_MODE);
+            continue;
+          }
           await this.dispatchRequirement(reqId);
           redispatchedReqIds.push(reqId);
         }
@@ -403,6 +513,12 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         data: { status: RequirementStatus.FULFILLED },
       });
       return noop(RequirementStatus.FULFILLED);
+    }
+
+    const bypassStatus = await this.shouldBypassAutomation(requirement);
+    if (bypassStatus) {
+      this.logger.debug(`Requirement ${requirementId} bypasses automatic dispatch (policy=${requirement.dispatchPolicy}, manualQueueAt=${requirement.manualQueueAt ?? 'null'})`);
+      return noop(bypassStatus);
     }
 
     const nowMs = Date.now();
@@ -786,6 +902,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
             offeredRate: driverOfferedRate,
             status: OfferStatus.SENT,
             attemptNumber,
+            source: OfferSource.AUTOMATIC,
             expiresAt,
             waveNumber,
             distanceKm: candidate.roadDistanceKm,
@@ -979,7 +1096,16 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async markSupplyExhausted(
-    requirement: { id: string; vendorId: string; assignedQuantity: number; quantity: number; status: string },
+    requirement: {
+      id: string;
+      vendorId: string;
+      assignedQuantity: number;
+      quantity: number;
+      status: string;
+      dispatchPolicy?: string | null;
+      manualQueueAt?: Date | string | null;
+      manualQueueReason?: string | null;
+    },
     remaining: number,
     reason: 'no_supply' | 'wave_limit',
     dispatchWaves?: number,
@@ -988,6 +1114,49 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       reason === 'wave_limit'
         ? 'No driver accepted after several dispatch rounds. Tap retry to search again.'
         : 'No eligible drivers currently available in the area.';
+
+    const config = await this.opsConfig();
+    const policy = requirement.dispatchPolicy as RequirementDispatchPolicy | undefined;
+    const canQueueManual =
+      config.manualAssignmentEnabled &&
+      (policy === RequirementDispatchPolicy.AUTOMATIC ||
+        policy === RequirementDispatchPolicy.AUTOMATIC_THEN_MANUAL ||
+        policy === undefined);
+
+    if (canQueueManual && !requirement.manualQueueAt) {
+      const nextStatus =
+        requirement.assignedQuantity > 0
+          ? RequirementStatus.PARTIALLY_FULFILLED
+          : RequirementStatus.DISPATCHING;
+      await this.db.requirement.update({
+        where: { id: requirement.id },
+        data: {
+          status: nextStatus,
+          manualQueueAt: new Date(),
+          manualQueueReason: ManualQueueReason.AUTO_EXHAUSTED,
+        },
+      });
+      this.notifications.emitEvent(`vendor:${requirement.vendorId}`, 'REQUIREMENT_MANUAL_QUEUE', {
+        requirementId: requirement.id,
+        status: nextStatus,
+        manualQueueReason: ManualQueueReason.AUTO_EXHAUSTED,
+        remainingQuantity: remaining,
+        message: 'Automatic dispatch could not find a driver. Ops manual assignment is now searching for a driver.',
+      });
+      this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_NEEDS_MANUAL', {
+        requirementId: requirement.id,
+        manualQueueReason: ManualQueueReason.AUTO_EXHAUSTED,
+        status: nextStatus,
+        reason,
+        remainingQuantity: remaining,
+      });
+      return {
+        requirementId: requirement.id,
+        offersCreated: 0,
+        status: nextStatus,
+        driverIds: [],
+      };
+    }
 
     if (requirement.assignedQuantity === 0) {
       await this.db.requirement.update({

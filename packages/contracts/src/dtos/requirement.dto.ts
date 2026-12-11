@@ -13,7 +13,13 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { RequirementStatus, FulfillmentMode } from '../enums';
+import {
+  ManualQueueReason,
+  OfferSource,
+  RequirementDispatchPolicy,
+  RequirementStatus,
+  FulfillmentMode,
+} from '../enums';
 import { GeoLocationDto } from './common.dto';
 
 export class CreateRequirementDto {
@@ -116,6 +122,9 @@ export class RequirementResponseDto {
   status!: RequirementStatus;
   /** Number of dispatch waves fired so far (0 before the first wave). */
   dispatchWaves?: number;
+  dispatchPolicy?: RequirementDispatchPolicy;
+  manualQueueAt?: string | null;
+  manualQueueReason?: ManualQueueReason | null;
   notes?: string;
   isScheduled?: boolean;
   scheduledTriggerTime?: string;
@@ -185,6 +194,8 @@ export class RequirementDetailResponseDto extends RequirementResponseDto {
     /** Manual dispatch retry number this offer belonged to (1-based). */
     attemptNumber?: number;
     status: string;
+    source?: OfferSource;
+    waveNumber?: number;
     createdAt: string;
     expiresAt: string;
     respondedAt?: string;

@@ -303,20 +303,24 @@ export class DriversService {
       return { indexed: false, reason };
     }
 
-    await this.locations?.indexDriverLocation(driver.id, dto.latitude, dto.longitude, driver.vehicleType ?? undefined);
+    const heading = typeof dto.heading === 'number' && Number.isFinite(dto.heading)
+      ? ((dto.heading % 360) + 360) % 360
+      : undefined;
+    const speedKph = typeof dto.speedKph === 'number' && Number.isFinite(dto.speedKph)
+      ? Math.round(dto.speedKph * 10) / 10
+      : undefined;
+    const gpsAccuracyM = typeof dto.accuracyM === 'number' ? dto.accuracyM : undefined;
+
+    await this.locations?.indexDriverLocation(driver.id, dto.latitude, dto.longitude, driver.vehicleType ?? undefined, {
+      ...(heading !== undefined ? { heading } : {}),
+      ...(speedKph !== undefined ? { speedKph } : {}),
+      ...(gpsAccuracyM !== undefined ? { accuracyM: gpsAccuracyM } : {}),
+    });
     if (await this.shouldPersistLocation(driver.id)) {
       await this.db.driver.update({
         where: { id: driver.id },
         data: { currentLat: dto.latitude, currentLng: dto.longitude, lastLocationAt: at },
       });
-      const motionDto = dto as any;
-      const heading = typeof motionDto.heading === 'number' ? motionDto.heading : undefined;
-      const speedKph = typeof motionDto.speedKph === 'number'
-        ? motionDto.speedKph
-        : typeof motionDto.speed === 'number'
-          ? Math.round(motionDto.speed * 3.6 * 10) / 10
-          : undefined;
-      const gpsAccuracyM = typeof dto.accuracyM === 'number' ? dto.accuracyM : undefined;
       if (heading !== undefined || speedKph !== undefined || gpsAccuracyM !== undefined) {
         await runSafeTelemetry(this.logger, `Driver.motion(${driver.id})`, () =>
           (this.db.driver as any).update({
