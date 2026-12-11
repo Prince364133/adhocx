@@ -245,6 +245,8 @@ export function setAdminSession(
   localStorage.setItem("adhocx_admin_user", JSON.stringify(user));
   // Synchronize cookie for Next.js server-side middleware (7 days)
   document.cookie = `adhocx_admin_token=${encodeURIComponent(token)}; path=/; max-age=${7 * 24 * 3600}; SameSite=Lax`;
+  // Dispatch event to notify components of user data change
+  window.dispatchEvent(new Event("adminUserUpdated"));
 }
 
 export function clearAdminSession(): void {

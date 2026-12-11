@@ -63,7 +63,9 @@ export default function ShiftManagementPage() {
   const { tenantId, corporateRole, user } = useSession();
   const canCreateShifts = corporateRole === 'CORP_SUPER_ADMIN' || corporateRole === 'TRANSPORT';
   const isCorporateManager = user?.role === 'CORPORATE_MANAGER';
-  const canManageShift = (shift: ShiftTemplate) =>
+  const canEditShift = (shift: ShiftTemplate) =>
+    canCreateShifts && (!isCorporateManager || !!shift.managerUserId || (shift.employeeIds?.length ?? 0) > 0);
+  const canDeleteShift = (shift: ShiftTemplate) =>
     canCreateShifts && (!isCorporateManager || shift.managerUserId === user?.id);
   const [shifts, setShifts] = useState<ShiftTemplate[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -87,6 +89,7 @@ export default function ShiftManagementPage() {
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [assignedOnly, setAssignedOnly] = useState(false);
   const [baselineFormKey, setBaselineFormKey] = useState<string | null>(null);
+  const managerEditOnly = isCorporateManager && editingId !== null;
   const savingRef = useRef(false);
   const [form, setForm] = useState({
     name: '',
@@ -533,6 +536,7 @@ export default function ShiftManagementPage() {
                       <span>Template name <span className={styles.required}>*</span></span>
                       <input
                         value={form.name}
+                        disabled={managerEditOnly}
                         onChange={(event) => {
                           setForm((current) => ({ ...current, name: event.target.value }));
                           clearFieldError('name');
@@ -548,6 +552,7 @@ export default function ShiftManagementPage() {
                       <span>Status</span>
                       <select
                         value={form.isActive ? 'ACTIVE' : 'INACTIVE'}
+                        disabled={managerEditOnly}
                         onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.value === 'ACTIVE' }))}
                       >
                         <option value="ACTIVE">Active</option>
@@ -573,6 +578,7 @@ export default function ShiftManagementPage() {
                         <input
                           type="time"
                           value={form.loginTime}
+                          disabled={managerEditOnly}
                           onChange={(event) => {
                             setForm((current) => ({ ...current, loginTime: event.target.value }));
                             clearFieldError('loginTime');
@@ -590,6 +596,7 @@ export default function ShiftManagementPage() {
                         <input
                           type="time"
                           value={form.logoutTime}
+                          disabled={managerEditOnly}
                           onChange={(event) => {
                             setForm((current) => ({ ...current, logoutTime: event.target.value }));
                             clearFieldError('logoutTime');
@@ -625,6 +632,7 @@ export default function ShiftManagementPage() {
                           key={day}
                           type="button"
                           aria-pressed={selected}
+                          disabled={managerEditOnly}
                           className={`${styles.dayChip} ${selected ? styles.dayChipSelected : ''}`}
                           onClick={() => toggleWeekday(day)}
                         >
@@ -1167,8 +1175,9 @@ export default function ShiftManagementPage() {
                         </span>
                       </td>
                       <td style={{ padding: '9px 14px', textAlign: 'right' }}>
-                        {canManageShift(shift) && (
+                        {(canEditShift(shift) || canDeleteShift(shift)) && (
                           <div className={styles.rowActions}>
+                          {canEditShift(shift) && (
                           <button
                             type="button"
                             className={styles.rowActionButton}
@@ -1193,6 +1202,8 @@ export default function ShiftManagementPage() {
                           >
                             <Pencil size={15} aria-hidden="true" />
                           </button>
+                          )}
+                          {canDeleteShift(shift) && (
                           <button
                             type="button"
                             className={styles.rowActionButton}
@@ -1207,6 +1218,7 @@ export default function ShiftManagementPage() {
                           >
                             <Trash2 size={15} aria-hidden="true" />
                           </button>
+                          )}
                           </div>
                         )}
                       </td>

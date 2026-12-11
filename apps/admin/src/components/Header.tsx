@@ -98,6 +98,19 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
     if (user) {
       setAdminUser(user);
     }
+
+    // Listen for user data updates (e.g., after session verification refreshes data)
+    const handleUserUpdate = () => {
+      const updatedUser = getStoredAdminUser();
+      if (updatedUser) {
+        setAdminUser(updatedUser);
+      }
+    };
+
+    window.addEventListener("adminUserUpdated", handleUserUpdate);
+    return () => {
+      window.removeEventListener("adminUserUpdated", handleUserUpdate);
+    };
   }, []);
 
   const handleLogout = async () => {

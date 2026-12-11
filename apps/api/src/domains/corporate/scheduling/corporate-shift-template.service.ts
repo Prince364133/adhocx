@@ -193,10 +193,7 @@ export class CorporateShiftTemplateService {
       throw new ForbiddenException('Manager identity is required to list shift templates');
     }
     const employeeIds = actorRole === UserRole.CORPORATE_MANAGER
-      ? (await this.db.corporateEmployee.findMany({
-          where: { tenantId, managerUserId: actorUserId },
-          select: { id: true },
-        })).map((employee: { id: string }) => employee.id)
+      ? await this.managerEmployeeIds(tenantId, actorUserId!)
       : undefined;
     if (employeeIds && employeeIds.length === 0) return [];
 
@@ -233,11 +230,23 @@ export class CorporateShiftTemplateService {
     if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
       throw new ForbiddenException('Manager identity is required to update a shift template');
     }
+    const isManager = actorRole === UserRole.CORPORATE_MANAGER;
+    const managerEmployeeIds = isManager
+      ? await this.managerEmployeeIds(tenantId, actorUserId!)
+      : undefined;
+    const managerEmployeeIdSet = new Set(managerEmployeeIds ?? []);
     const current = await this.db.corporateShiftTemplate.findFirst({
       where: {
         id: shiftId,
         tenantId,
-        ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+        ...(isManager
+          ? {
+              OR: [
+                { managerUserId: actorUserId },
+                { employeeIds: { hasSome: managerEmployeeIds ?? [] } },
+              ],
+            }
+          : {}),
       },
     });
     if (!current) throw new NotFoundException('Shift template not found');
@@ -264,19 +273,46 @@ export class CorporateShiftTemplateService {
     }
 
     const currentEmployeeIds = new Set(current.employeeIds ?? []);
-    const employeeIds = input.employeeIds
-      ? [...new Set(input.employeeIds)]
-      : [...currentEmployeeIds];
-    await this.validateEmployees(tenantId, employeeIds, actorUserId, actorRole);
-    const newlyAssignedEmployeeIds = employeeIds.filter((id) => !currentEmployeeIds.has(id));
+    const submittedEmployeeIds = input.employeeIds ? [...new Set(input.employeeIds)] : undefined;
+    // A manager may only change their own employees' slots; employees belonging
+    // to other managers (or to no manager) keep their existing assignments.
+    const employeeIds = isManager && submittedEmployeeIds !== undefined
+      ? [
+          ...new Set([
+            ...(current.employeeIds ?? []).filter((id) => !managerEmployeeIdSet.has(id)),
+            ...submittedEmployeeIds,
+          ]),
+        ]
+      : submittedEmployeeIds ?? [...currentEmployeeIds];
+    await this.validateEmployees(
+      tenantId,
+      isManager ? (submittedEmployeeIds ?? []) : employeeIds,
+      actorUserId,
+      actorRole,
+    );
+    const newlyAssignedEmployeeIds = (submittedEmployeeIds ?? []).filter((id) => !currentEmployeeIds.has(id));
     await this.assertNoShiftAssignmentConflicts(tenantId, newlyAssignedEmployeeIds, shiftId);
+
+    if (isManager) {
+      const metadataChanged =
+        name !== current.name ||
+        loginTime !== current.loginTime ||
+        logoutTime !== current.logoutTime ||
+        weekdays.join(',') !== [...(current.weekdays ?? [])].sort((a, b) => a - b).join(',') ||
+        isOvernight !== current.isOvernight ||
+        (input.isActive !== undefined && input.isActive !== current.isActive);
+      if (metadataChanged) {
+        throw new ForbiddenException(
+          'Managers can only update employee assignments on a shift',
+        );
+      }
+    }
 
     const updated = await this.db.corporateShiftTemplate.updateMany({
       where: {
         id: shiftId,
         tenantId,
         updatedAt: current.updatedAt,
-        ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
       },
       data: {
         name,
@@ -303,6 +339,12 @@ export class CorporateShiftTemplateService {
     });
     if (template.isActive && template.employeeIds?.length) {
       await this.generateDemandAndPlan(template.id);
+    }
+    if (isManager) {
+      return {
+        ...template,
+        employeeIds: (template.employeeIds ?? []).filter((id) => managerEmployeeIdSet.has(id)),
+      };
     }
     return template;
   }
@@ -726,6 +768,14 @@ export class CorporateShiftTemplateService {
         ? { routesCreated: 0, error: routePlanningFailureReason([error?.message ?? String(error)]) }
         : { routesCreated: 0 };
     }
+  }
+
+  private async managerEmployeeIds(tenantId: string, managerUserId: string): Promise<string[]> {
+    const rows = await this.db.corporateEmployee.findMany({
+      where: { tenantId, managerUserId },
+      select: { id: true },
+    });
+    return rows.map((employee: { id: string }) => employee.id);
   }
 
   private async validateEmployees(

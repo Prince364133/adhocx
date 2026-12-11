@@ -11,6 +11,8 @@ import {
   adminApi,
   getStoredAdminToken,
   clearAdminSession,
+  setAdminSession,
+  getStoredAdminRefreshToken,
 } from "../lib/api/client";
 import { Loader2 } from "lucide-react";
 
@@ -38,7 +40,13 @@ export const AdminShell: React.FC<{ children: React.ReactNode }> = ({
     }
 
     try {
-      await adminApi.verifyAdminSession();
+      const response = await adminApi.verifyAdminSession();
+      // Update localStorage with fresh user data from the server
+      // This ensures Header and Sidebar display the correct user info on page reload
+      if (response?.user) {
+        const refreshToken = getStoredAdminRefreshToken();
+        setAdminSession(token, response.user, refreshToken || undefined);
+      }
       setIsVerifying(false);
       setErrorMessage(null);
     } catch (error) {
