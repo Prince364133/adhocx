@@ -97,6 +97,15 @@ export class CorporateCustomBookingsController {
     );
   }
 
+  @Get('vendor-id')
+  @Roles(...BOOKING_ROLES)
+  @CorporateTenantScoped()
+  @CorporatePermission('bookings:read')
+  @ApiOperation({ summary: 'Get the vendor ID for SSE event subscription' })
+  async getVendorId(@Query('tenantId') tenantId: string | undefined, @Req() req: any) {
+    return this.bookings.getVendorId(this.tenantId(req, tenantId));
+  }
+
   @Get('bookings')
   @Roles(...BOOKING_ROLES)
   @CorporateTenantScoped()

@@ -100,6 +100,12 @@ export class CorporateCustomBookingsService {
     return this.distancePricing.createVendorQuote(dto, vendorUserId);
   }
 
+  /** Get the vendor ID for SSE event subscription. */
+  async getVendorId(tenantId: string) {
+    const { vendor } = await this.getTenantVendor(tenantId);
+    return { vendorId: vendor.id };
+  }
+
   /** Vendor-visible rate card for the portal's price preview. */
   async getRateCard(vehicleCategory?: string) {
     return this.distancePricing.getActiveVendorRateCard(vehicleCategory || 'ALL');
