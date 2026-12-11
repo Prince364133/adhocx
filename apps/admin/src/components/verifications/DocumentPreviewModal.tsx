@@ -261,10 +261,70 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
 
       {/* Document Viewport */}
       <div
-        className="w-full bg-base border flex items-center justify-center overflow-auto p-6"
+        className="w-full bg-base border flex items-center justify-center overflow-auto p-6 relative"
         style={{ maxWidth: "960px", maxHeight: "75vh", borderRadius: "12px" }}
         onClick={(e) => e.stopPropagation()}
       >
+        {totalDocs > 1 && onNavigate && (
+          <button
+            type="button"
+            onClick={() => hasPrev && onNavigate(resolvedIndex - 1)}
+            disabled={!hasPrev}
+            aria-label="Previous document"
+            title="Previous Document (Left Arrow)"
+            style={{
+              position: "absolute",
+              left: "14px",
+              top: "50%",
+              transform: "translateY(-50%)",
+              zIndex: 10,
+              width: "44px",
+              height: "44px",
+              borderRadius: "9999px",
+              background: "rgba(15, 23, 42, 0.85)",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: hasPrev ? "pointer" : "not-allowed",
+              opacity: hasPrev ? 1 : 0.3,
+              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.45)",
+            }}
+          >
+            <ChevronLeft size={24} />
+          </button>
+        )}
+        {totalDocs > 1 && onNavigate && (
+          <button
+            type="button"
+            onClick={() => hasNext && onNavigate(resolvedIndex + 1)}
+            disabled={!hasNext}
+            aria-label="Next document"
+            title="Next Document (Right Arrow)"
+            style={{
+              position: "absolute",
+              right: "14px",
+              top: "50%",
+              transform: "translateY(-50%)",
+              zIndex: 10,
+              width: "44px",
+              height: "44px",
+              borderRadius: "9999px",
+              background: "rgba(15, 23, 42, 0.85)",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: hasNext ? "pointer" : "not-allowed",
+              opacity: hasNext ? 1 : 0.3,
+              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.45)",
+            }}
+          >
+            <ChevronRight size={24} />
+          </button>
+        )}
         <div
           className="flex flex-col items-center"
           style={{
