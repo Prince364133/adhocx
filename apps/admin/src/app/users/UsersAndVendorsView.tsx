@@ -48,15 +48,17 @@ import {
   Input,
   Select,
   Textarea,
+  Card,
 } from "../../components/common";
 import { VendorIntelligenceSection } from "../../components/vendors/VendorIntelligenceSection";
 import { User360Drawer } from "../../components/users/User360Drawer";
 
 const VENDOR_STATUS_TABS = [
   { id: "ALL", label: "All Accounts" },
-  { id: "PENDING", label: "Pending Approval" },
-  { id: "VERIFIED", label: "Verified" },
-  { id: "REJECTED", label: "Rejected" },
+  { id: "VERIFIED", label: "Approved" },
+  { id: "UNDER_REVIEW", label: "Under Review" },
+  { id: "PENDING", label: "Incomplete" },
+  { id: "REJECTED", label: "Declined" },
   { id: "SUSPENDED", label: "Suspended" },
 ];
 
@@ -98,6 +100,8 @@ export default function UsersAndVendorsView({
   // Vendor listing state
   const [vendorTab, setVendorTab] = useState("ALL");
   const [vendorSearch, setVendorSearch] = useState("");
+  const [vendorPage, setVendorPage] = useState(1);
+  const VENDOR_PAGE_SIZE = 20;
   const [vendors, setVendors] = useState<VendorListItem[]>([]);
   const [vendorsLoading, setVendorsLoading] = useState(true);
 
@@ -268,6 +272,16 @@ export default function UsersAndVendorsView({
         (v.gstNumber && v.gstNumber.toLowerCase().includes(q)),
     );
   }, [vendors, vendorSearch]);
+
+  const paginatedVendors = useMemo(() => {
+    const start = (vendorPage - 1) * VENDOR_PAGE_SIZE;
+    return filteredVendors.slice(start, start + VENDOR_PAGE_SIZE);
+  }, [filteredVendors, vendorPage]);
+
+  const vendorTotalPages = Math.max(
+    1,
+    Math.ceil(filteredVendors.length / VENDOR_PAGE_SIZE),
+  );
 
   // Open Full-Page Vendor Details
   async function handleOpenVendorDetails(vendor: VendorListItem) {
@@ -2126,17 +2140,14 @@ export default function UsersAndVendorsView({
         subtitle="Lifecycle oversight of corporate vendor organizations, enterprise fleet partners, and transport providers across the AdhocX platform"
         liveStatus="Accounts Active"
         actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            {sectionSwitcher}
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setIsOnboardVendorOpen(true)}
-              leftIcon={<Plus size={15} />}
-            >
-              Onboard Vendor
-            </Button>
-          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setIsOnboardVendorOpen(true)}
+            leftIcon={<Plus size={15} />}
+          >
+            Onboard Vendor
+          </Button>
         }
       />
 
@@ -2151,37 +2162,57 @@ export default function UsersAndVendorsView({
 
       {/* CORPORATE VENDORS TABLE */}
       <div>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-          <div className="flex-1">
-            <FilterBar
-              tabs={VENDOR_STATUS_TABS}
-              activeTab={vendorTab}
-              onTabChange={setVendorTab}
-              search={vendorSearch}
-              onSearchChange={setVendorSearch}
-              searchPlaceholder="Search by company name, contact, phone, or email..."
-            />
+        <Card padding="md" style={{ marginBottom: "1rem" }}>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="min-w-0" style={{ flex: "1 1 280px" }}>
+              <Input
+                aria-label="Search vendors"
+                placeholder="Search by company name, contact, phone, or email..."
+                value={vendorSearch}
+                leftIcon={<Search size={16} />}
+                onChange={(e) => {
+                  setVendorSearch(e.target.value);
+                  setVendorPage(1);
+                }}
+                wrapperClassName="!mb-0"
+              />
+            </div>
+            <div style={{ width: "auto", minWidth: 170 }}>
+              <Select
+                aria-label="Filter vendors by status"
+                value={vendorTab}
+                onChange={(e) => {
+                  setVendorTab(e.target.value);
+                  setVendorPage(1);
+                }}
+                options={VENDOR_STATUS_TABS.map((t) => ({
+                  value: t.id,
+                  label: t.label,
+                }))}
+                wrapperClassName="!mb-0"
+              />
+            </div>
+            <span className="text-secondary text-base">
+              {filteredVendors.length} vendors
+            </span>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => setIsOnboardVendorOpen(true)}
-              leftIcon={<Plus size={15} />}
-            >
-              Onboard Vendor
-            </Button>
-          </div>
-        </div>
+        </Card>
 
         <DataTable
           columns={vendorColumns}
-          data={filteredVendors}
+          data={paginatedVendors}
           keyExtractor={(u) => u.id}
           loading={vendorsLoading}
           onRowClick={(u) => handleOpenVendorDetails(u)}
           emptyTitle="No corporate vendor accounts found"
           emptySubtitle={`No vendor organizations match the filter criteria "${vendorTab}".`}
+          pagination={{
+            currentPage: vendorPage,
+            totalPages: vendorTotalPages,
+            totalItems: filteredVendors.length,
+            pageSize: VENDOR_PAGE_SIZE,
+            onPageChange: setVendorPage,
+          }}
         />
       </div>
 

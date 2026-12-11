@@ -70,6 +70,7 @@ export default function FleetListPage() {
   // Filters & Pagination
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [payoutStatusFilter, setPayoutStatusFilter] = useState("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -146,6 +147,7 @@ export default function FleetListPage() {
       const res = await adminApi.listFleets({
         search: searchQuery.trim() || undefined,
         status: statusFilter,
+        payoutStatus: payoutStatusFilter,
         page: currentPage,
         limit: 15,
       });
@@ -161,7 +163,7 @@ export default function FleetListPage() {
     } finally {
       if (!isSilent) setLoading(false);
     }
-  }, [searchQuery, statusFilter, currentPage]);
+  }, [searchQuery, statusFilter, payoutStatusFilter, currentPage]);
 
   useEffect(() => {
     void fetchFleets();
@@ -625,9 +627,30 @@ export default function FleetListPage() {
           setCurrentPage(1);
         }}
         tabVariant="segments"
+        extraFilters={
+          <select
+            value={payoutStatusFilter}
+            aria-label="Filter by Settlement & Payout status"
+            onChange={(e) => {
+              setPayoutStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="form-select text-xs"
+            style={{ width: "auto", minWidth: "180px", height: "32px" }}
+          >
+            <option value="ALL">All Settlement & Payout</option>
+            <option value="REQUESTED">Payout: Requested</option>
+            <option value="UNDER_REVIEW">Payout: Under Review</option>
+            <option value="APPROVED">Payout: Approved</option>
+            <option value="SETTLED">Payout: Settled</option>
+            <option value="REJECTED">Payout: Rejected</option>
+            <option value="NONE">No Payout Record</option>
+          </select>
+        }
         onReset={() => {
           setSearchQuery("");
           setStatusFilter("ALL");
+          setPayoutStatusFilter("ALL");
           setCurrentPage(1);
         }}
       />

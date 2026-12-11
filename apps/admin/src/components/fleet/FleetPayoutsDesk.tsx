@@ -270,12 +270,30 @@ export const FleetPayoutsDesk: React.FC = () => {
       />
 
       <FilterBar
-        tabs={PAYOUT_STATUS_TABS}
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          setPage(1);
-        }}
+        extraFilters={
+          <label className="text-xs text-muted flex items-center gap-1.5">
+            <span>Status</span>
+            <select
+              className="form-select"
+              style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+              value={activeTab}
+              onChange={(e) => {
+                setActiveTab(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter fleet payouts by status"
+            >
+              {PAYOUT_STATUS_TABS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                  {t.id === "ALL"
+                    ? ` (${payouts.length})`
+                    : ` (${payouts.filter((p) => p.status === t.id).length})`}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search reference code, fleet name, or fleet code..."

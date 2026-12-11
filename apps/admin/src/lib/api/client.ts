@@ -2243,6 +2243,7 @@ export const adminApi = {
       priority?: CorporateTicketPriority;
       category?: string;
       search?: string;
+      employeeTickets?: "only" | "exclude";
       limit?: number;
       offset?: number;
     } = {},
@@ -2253,6 +2254,7 @@ export const adminApi = {
     if (params.priority) q.set("priority", params.priority);
     if (params.category) q.set("category", params.category);
     if (params.search) q.set("search", params.search);
+    if (params.employeeTickets) q.set("employeeTickets", params.employeeTickets);
     q.set("limit", String(params.limit ?? 100));
     if (params.offset) q.set("offset", String(params.offset));
     return apiClient<CorporateSupportTicket[]>(
@@ -2679,12 +2681,15 @@ export const adminApi = {
   listFleets: (params?: {
     search?: string;
     status?: string;
+    payoutStatus?: string;
     page?: number;
     limit?: number;
   }) => {
     const q = new URLSearchParams();
     if (params?.search) q.set("search", params.search);
     if (params?.status && params.status !== "ALL") q.set("status", params.status);
+    if (params?.payoutStatus && params.payoutStatus !== "ALL")
+      q.set("payoutStatus", params.payoutStatus);
     if (params?.page) q.set("page", String(params.page));
     if (params?.limit) q.set("limit", String(params.limit));
     const qs = q.toString() ? `?${q.toString()}` : "";

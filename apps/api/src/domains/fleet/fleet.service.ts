@@ -84,6 +84,14 @@ export class FleetService {
       ];
     }
 
+    if (query.payoutStatus && query.payoutStatus !== 'ALL') {
+      if (query.payoutStatus === 'NONE') {
+        where.payoutRequests = { none: {} };
+      } else {
+        where.payoutRequests = { some: { status: query.payoutStatus } };
+      }
+    }
+
     const [fleets, totalCount, totalFleets, activeFleets, inactiveFleets, totalFleetDrivers] =
       await Promise.all([
         this.db.fleet.findMany({
