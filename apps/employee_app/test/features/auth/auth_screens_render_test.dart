@@ -111,12 +111,12 @@ void main() {
 
         expect(tester.takeException(), isNull);
 
-        // Page background follows the Driver token for the active mode
+        // Page background follows the employee palette for the active mode
         // (splash keeps its brand gradient surface).
         if (name != 'Splash') {
           final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
           expect(scaffold.backgroundColor,
-              dark ? AppColors.bgDark : AppColors.bgLight);
+              dark ? AppColors.bgDark : AppColors.employeeBackground);
         }
 
         // Dispose (cancels splash timer / entrance animations).

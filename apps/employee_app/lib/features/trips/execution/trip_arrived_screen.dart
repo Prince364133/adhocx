@@ -83,6 +83,8 @@ class TripArrivedScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
+        final driverPhone =
+            driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
         final driverRating = driver?['rating']?.toString();
 
         return TripStageScaffold(
@@ -100,6 +102,7 @@ class TripArrivedScreen extends StatelessWidget {
             TripDriverRow(
               name: driverName,
               rating: driverRating,
+              phone: driverPhone,
               avatarRadius: 20,
             ),
             const SizedBox(height: AppSpacing.xxl),

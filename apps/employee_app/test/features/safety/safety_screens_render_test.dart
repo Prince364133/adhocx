@@ -30,6 +30,7 @@ final _screens = <String, Widget Function()>{
   'Raise support ticket': () => const RaiseSupportTicketScreen(),
   'Request details': () => const RequestDetailsTrackingScreen(),
   'Request resolved': () => const RequestResolvedScreen(),
+  'Ticket submitted': () => const TicketSubmittedScreen(),
 };
 
 /// Emergency surfaces keep a fixed backdrop in both modes.
@@ -166,7 +167,10 @@ void main() {
         if (!_fixedBackdrop.contains(name)) {
           final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
           expect(scaffold.backgroundColor,
-              dark ? AppColors.bgDark : AppColors.bgLight);
+              dark ? AppColors.bgDark : AppColors.employeeBackground);
+        }
+        if (name == 'Live chat') {
+          expect(find.byIcon(Icons.attach_file_rounded), findsOneWidget);
         }
         await tester.pumpWidget(const SizedBox.shrink());
       });
@@ -234,6 +238,6 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Driver skipped my stop');
     await tester.pump();
     expect(submit().onPressed, isNotNull);
-    expect(find.text('22/200'), findsOneWidget);
+    expect(find.text('22/500'), findsOneWidget);
   });
 }

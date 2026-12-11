@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:adhocx_employee/routes/app_routes.dart';
+import 'package:adhocx_employee/features/driver/profiles/contact_driver_actions.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
@@ -12,19 +10,6 @@ import 'package:adhocx_employee/theme/employee_palette.dart';
 /// Driver Details backed by live nextTrip + tracking APIs.
 class DriverDetailsScreen extends StatelessWidget {
   const DriverDetailsScreen({super.key});
-
-  Future<void> _call(BuildContext context, String phone) async {
-    final clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
-    if (clean.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Driver contact number not available yet.')),
-      );
-      return;
-    }
-    final uri = Uri.parse('tel:$clean');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +132,7 @@ class DriverDetailsScreen extends StatelessWidget {
                         child: EmployeePrimaryButton(
                           label: 'Call',
                           icon: Icons.call_rounded,
-                          onPressed: () => _call(context, phone),
+                          onPressed: () => launchDriverCall(context, phone),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.md),
@@ -157,8 +142,7 @@ class DriverDetailsScreen extends StatelessWidget {
                           icon: Icons.chat_bubble_outline_rounded,
                           textColor: p.accent,
                           borderColor: p.accent,
-                          onPressed: () =>
-                              context.push(AppRoutes.contactDriverSheet),
+                          onPressed: () => launchDriverMessage(context, phone),
                         ),
                       ),
                     ],

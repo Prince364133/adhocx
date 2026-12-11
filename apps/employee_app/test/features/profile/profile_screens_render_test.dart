@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:adhocx_employee/features/profile_settings/profile_settings.dart';
+import 'package:adhocx_employee/features/profile_settings/profile/profile_overview_screen.dart';
 import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
@@ -70,8 +73,8 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
 }
 
 final _screens = <String, Widget Function()>{
-  'Profile': () => const ProfileMyDetailsScreen(),
-  'Edit profile': () => const EditProfileScreen(),
+  'Profile': () => const ProfileOverviewScreen(),
+  'Employee details': () => const EmployeeDetailsScreen(),
   'Settings': () => const SettingsOverviewScreen(),
   'Language': () => const SelectLanguageScreen(),
   'Privacy': () => const PrivacyDataScreen(),
@@ -89,7 +92,7 @@ final _screens = <String, Widget Function()>{
 late ThemeProvider _theme;
 
 Future<void> _pump(WidgetTester tester, Widget screen,
-    {bool dark = false}) async {
+    {bool dark = false, String tripsResponse = '{"data":[]}'}) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -99,7 +102,7 @@ Future<void> _pump(WidgetTester tester, Widget screen,
     client: EmployeeApiClient(
       httpClient: MockClient(
         (_) async => http.Response(
-          '{"data":[]}',
+          tripsResponse,
           200,
           headers: {'content-type': 'application/json'},
         ),
@@ -111,6 +114,14 @@ Future<void> _pump(WidgetTester tester, Widget screen,
     initialLocation: '/screen',
     routes: [
       GoRoute(path: '/screen', builder: (_, __) => screen),
+      GoRoute(
+        path: AppRoutes.tripHistoryOverview,
+        builder: (_, __) => const TripHistoryOverviewScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.profileDetails,
+        builder: (_, __) => const EmployeeDetailsScreen(),
+      ),
       for (final r in [AppRoutes.welcome, AppRoutes.settingsOverview])
         GoRoute(path: r, builder: (_, __) => landed(r)),
     ],
@@ -145,8 +156,10 @@ void main() {
         await _pump(tester, build(), dark: dark);
         expect(tester.takeException(), isNull);
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-        expect(scaffold.backgroundColor,
-            dark ? AppColors.bgDark : AppColors.bgLight);
+        expect(
+          scaffold.backgroundColor,
+          dark ? AppColors.bgDark : AppColors.employeeBackground,
+        );
       });
     });
   }
@@ -163,58 +176,184 @@ void main() {
     expect(find.text('LANDED ${AppRoutes.welcome}'), findsOneWidget);
   });
 
-  testWidgets('Appearance control updates the theme preference',
+  testWidgets('Settings no longer contains an Appearance module',
       (tester) async {
     await _pump(tester, const SettingsOverviewScreen());
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-    expect(_theme.themeMode, ThemeMode.dark);
+    expect(find.text('Appearance'), findsNothing);
+    expect(find.text('Language'), findsOneWidget);
   });
 
-  testWidgets('Profile removes redundant options and toggles appearance',
+  testWidgets('one profile toggle shows the opposite theme icon',
       (tester) async {
-    await _pump(tester, const ProfileMyDetailsScreen());
+    await _pump(tester, const ProfileOverviewScreen());
 
     expect(find.text('Settings'), findsNothing);
     expect(find.text('Language'), findsNothing);
-    expect(find.text('Change Password'), findsOneWidget);
-    expect(find.byTooltip('Light appearance'), findsOneWidget);
-    expect(find.byTooltip('Dark appearance'), findsOneWidget);
+    expect(find.text('Change Password'), findsNothing);
+    expect(find.text('Privacy & Terms'), findsNothing);
+    expect(find.byTooltip('Switch to dark mode'), findsOneWidget);
+    expect(find.byTooltip('Switch to light mode'), findsNothing);
 
-    await tester.tap(find.byTooltip('Dark appearance'));
+    await tester.tap(find.byTooltip('Switch to dark mode'));
     await tester.pumpAndSettle();
     expect(_theme.themeMode, ThemeMode.dark);
+    expect(find.byTooltip('Switch to light mode'), findsOneWidget);
+    expect(find.byTooltip('Switch to dark mode'), findsNothing);
 
-    await tester.tap(find.byTooltip('Light appearance'));
+    await tester.tap(find.byTooltip('Switch to light mode'));
     await tester.pumpAndSettle();
     expect(_theme.themeMode, ThemeMode.light);
   });
 
-  testWidgets('Edit Profile shows the first name initial without a camera action',
+  testWidgets('Profile omits employee details and appearance modules',
       (tester) async {
-    await _pump(tester, const EditProfileScreen());
+    await _pump(tester, const ProfileOverviewScreen());
 
-    await tester.enterText(find.byType(TextField).first, 'Nanda Teamate');
-    await tester.pump();
-
-    final avatar = find.byType(CircleAvatar).first;
-    expect(
-      find.descendant(of: avatar, matching: find.text('N')),
-      findsOneWidget,
-    );
-    expect(find.byIcon(Icons.camera_alt_rounded), findsNothing);
+    expect(find.text('Edit Profile'), findsNothing);
+    expect(find.text('Employee details'), findsNothing);
+    expect(find.text('Appearance'), findsNothing);
+    expect(find.text('Trip History'), findsOneWidget);
+    expect(find.text('Change Password'), findsNothing);
+    expect(find.text('Privacy & Terms'), findsNothing);
+    expect(find.text('Employee ID'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('Profile header shows a name initial with no photo edit action',
-      (tester) async {
-    await _pump(tester, const ProfileMyDetailsScreen());
-
-    final avatar = find.byType(CircleAvatar).first;
+  test(
+      'profile address formats building, locality and pincode on separate lines',
+      () {
     expect(
-      find.descendant(of: avatar, matching: find.text('C')),
-      findsOneWidget,
+      formatProfileAddress(
+        'Door 12, Lake View Apartments, Koramangala, Bengaluru, Karnataka, 560034',
+      ),
+      'Door 12, Lake View Apartments\nKoramangala, Bengaluru, Karnataka\n560034',
     );
-    expect(find.byTooltip('Edit profile photo'), findsNothing);
-    expect(find.byIcon(Icons.edit_rounded), findsNothing);
+  });
+
+  testWidgets('Trip History opens from Profile and returns with back',
+      (tester) async {
+    await _pump(tester, const ProfileOverviewScreen());
+
+    await tester.ensureVisible(find.text('Trip History'));
+    await tester.tap(find.text('Trip History'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trip History'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile'), findsWidgets);
+    expect(find.text('Edit Profile'), findsNothing);
+  });
+
+  testWidgets('Trip History exposes only All, Completed and Cancelled filters',
+      (tester) async {
+    await _pump(tester, const TripHistoryOverviewScreen());
+
+    expect(find.byTooltip('Trip analytics'), findsNothing);
+    expect(find.text('Trip Summary'), findsNothing);
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.text('Pickup'), findsNothing);
+    expect(find.text('Drop'), findsNothing);
+
+    await tester.tap(find.text('Completed'));
+    await tester.pumpAndSettle();
+    final selectedCompletedTab = tester.widget<Semantics>(
+      find
+          .ancestor(
+            of: find.text('Completed'),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.selected != null,
+            ),
+          )
+          .first,
+    );
+    expect(selectedCompletedTab.properties.selected, isTrue);
+  });
+
+  testWidgets('Trip History only includes completed and cancelled trips',
+      (tester) async {
+    final tripsResponse = jsonEncode({
+      'data': [
+        {
+          'stopId': 'completed-stop',
+          'routeId': 'completed-route',
+          'routeStatus': 'COMPLETED',
+          'status': 'BOARDED',
+          'shiftDate': '2026-12-08',
+          'shiftTime': '08:45',
+          'direction': 'LOGIN',
+          'pickupAddress': 'Completed home',
+          'destinationAddress': 'Completed office',
+        },
+        {
+          'stopId': 'cancelled-stop',
+          'routeId': 'cancelled-route',
+          'routeStatus': 'CANCELLED',
+          'status': 'CANCELLED',
+          'shiftDate': '2026-12-07',
+          'shiftTime': '18:30',
+          'direction': 'LOGOUT',
+          'pickupAddress': 'Cancelled home',
+          'destinationAddress': 'Cancelled office',
+        },
+        {
+          'stopId': 'no-show-stop',
+          'routeId': 'no-show-route',
+          'routeStatus': 'COMPLETED',
+          'status': 'NO_SHOW',
+          'shiftDate': '2026-12-06',
+          'shiftTime': '08:45',
+          'direction': 'LOGIN',
+          'pickupAddress': 'No-show home',
+          'destinationAddress': 'No-show office',
+        },
+        {
+          'stopId': 'scheduled-stop',
+          'routeId': 'scheduled-route',
+          'routeStatus': 'PLANNED',
+          'status': 'PENDING',
+          'shiftDate': '2026-12-05',
+          'shiftTime': '08:45',
+          'direction': 'LOGIN',
+          'pickupAddress': 'Scheduled home',
+          'destinationAddress': 'Scheduled office',
+        },
+        {
+          'stopId': 'assigned-stop',
+          'routeId': 'assigned-route',
+          'routeStatus': 'ASSIGNED',
+          'status': 'PENDING',
+          'shiftDate': '2026-12-04',
+          'shiftTime': '08:45',
+          'direction': 'LOGIN',
+          'pickupAddress': 'Assigned home',
+          'destinationAddress': 'Assigned office',
+        },
+      ],
+    });
+    await _pump(
+      tester,
+      const TripHistoryOverviewScreen(),
+      tripsResponse: tripsResponse,
+    );
+
+    expect(find.text('Completed home → Completed office'), findsOneWidget);
+    expect(find.text('Cancelled home → Cancelled office'), findsOneWidget);
+    expect(find.text('No-show home → No-show office'), findsNothing);
+    expect(find.text('Scheduled home → Scheduled office'), findsNothing);
+    expect(find.text('Assigned home → Assigned office'), findsNothing);
+
+    await tester.tap(find.text('Completed').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Completed home → Completed office'), findsOneWidget);
+    expect(find.text('Cancelled home → Cancelled office'), findsNothing);
+
+    await tester.tap(find.text('Cancelled').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Cancelled home → Cancelled office'), findsOneWidget);
+    expect(find.text('Completed home → Completed office'), findsNothing);
   });
 }

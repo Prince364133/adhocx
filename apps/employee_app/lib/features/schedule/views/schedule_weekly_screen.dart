@@ -109,13 +109,19 @@ class _ScheduleWeeklyScreenState extends State<ScheduleWeeklyScreen> {
               final iso = EmployeeDataProvider.formatIsoDate(dayDate);
               final dayTrips =
                   _weekItems.where((e) => e['date'] == iso).toList();
+              final firstTrip = dayTrips.isNotEmpty ? dayTrips.first : null;
+              final isDrop = ['LOGOUT', 'DROP'].contains(
+                (firstTrip?['direction'] ?? '').toString().toUpperCase(),
+              );
               return Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
                 child: AppCard(
                   onTap: dayTrips.isNotEmpty
                       ? () => context.push(
-                            AppRoutes.shiftDetailsLogin,
-                            extra: dayTrips.first,
+                            isDrop
+                                ? AppRoutes.shiftDetailsOvernight
+                                : AppRoutes.shiftDetailsLogin,
+                            extra: firstTrip,
                           )
                       : null,
                   padding: const EdgeInsets.symmetric(

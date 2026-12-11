@@ -87,17 +87,16 @@ void main() {
         expect(tester.takeException(), isNull);
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
         expect(scaffold.backgroundColor,
-            dark ? AppColors.bgDark : AppColors.bgLight);
+            dark ? AppColors.bgDark : AppColors.employeeBackground);
       });
     });
   }
 
-  testWidgets('driver call button opens the contact-driver sheet',
+  testWidgets('driver call is unavailable without a contact number',
       (tester) async {
     await _pump(tester, const TripAssignedScreen());
-    await tester.tap(find.byTooltip('Call driver'));
-    await tester.pumpAndSettle();
-    expect(find.text('LANDED ${AppRoutes.contactDriverSheet}'), findsOneWidget);
+    expect(find.byTooltip('Call driver'), findsNothing);
+    expect(find.text('LANDED ${AppRoutes.contactDriverSheet}'), findsNothing);
   });
 
   testWidgets('"Provide Feedback" opens post-trip feedback screen',

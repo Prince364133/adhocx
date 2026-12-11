@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../../../repositories/http_employee_rider_repository.dart';
 import '../../../shared/components/components.dart';
-import '../../../shared/maps/map_env.dart';
+import '../../../shared/components/map/employee_map_canvas.dart';
 import '../../../state/employee_feature_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
@@ -43,6 +43,7 @@ class _AddressUpdateRequestScreenState
   bool _requesting = false;
   bool _locating = false;
   bool _geocodingAddress = false;
+  bool _mapMoving = false;
   Timer? _addressLookupTimer;
   GoogleMapController? _mapController;
   LatLng _mapCenter = const LatLng(20.5937, 78.9629);
@@ -192,7 +193,10 @@ class _AddressUpdateRequestScreenState
         ),
       );
       if (!mounted) return;
-      await _selectPoint(LatLng(position.latitude, position.longitude));
+      await _selectPoint(
+        LatLng(position.latitude, position.longitude),
+        moveCamera: true,
+      );
     } catch (error) {
       if (mounted) setState(() => _mapError = error.toString());
     } finally {
@@ -200,8 +204,15 @@ class _AddressUpdateRequestScreenState
     }
   }
 
-  void _onMapTap(LatLng point) {
-    unawaited(_selectPoint(point));
+  void _onMapMoveStarted() {
+    _addressLookupTimer?.cancel();
+    _geocodeRequestId++;
+    if (!mounted) return;
+    setState(() {
+      _mapMoving = true;
+      _selectedPoint = null;
+      _geocodingAddress = false;
+    });
   }
 
   Future<void> _openFullMap() async {
@@ -215,14 +226,27 @@ class _AddressUpdateRequestScreenState
       ),
     );
     if (selectedPoint != null && mounted) {
-      await _selectPoint(selectedPoint);
+      await _selectPoint(selectedPoint, moveCamera: true);
     }
   }
 
-  Future<void> _selectPoint(LatLng point) async {
+  Future<void> _selectPoint(LatLng point, {bool moveCamera = false}) async {
     if (!mounted) return;
     _addressLookupTimer?.cancel();
     final requestId = ++_geocodeRequestId;
+    if (moveCamera && _mapController != null) {
+      setState(() {
+        _mapCenter = point;
+        _selectedPoint = null;
+        _mapMoving = true;
+        _geocodingAddress = false;
+        _mapError = null;
+      });
+      await _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(point, 16),
+      );
+      return;
+    }
     for (final field in _autofilledFields) {
       if (!_manuallyEditedFields.contains(field)) {
         _controllerFor(field).clear();
@@ -230,15 +254,12 @@ class _AddressUpdateRequestScreenState
     }
     _autofilledFields.clear();
     setState(() {
+      _mapCenter = point;
       _selectedPoint = point;
+      _mapMoving = false;
       _geocodingAddress = true;
       _mapError = null;
     });
-    unawaited(
-      _mapController?.animateCamera(CameraUpdate.newLatLngZoom(point, 16)) ??
-          Future<void>.value(),
-    );
-
     try {
       final address = await context
           .read<HttpEmployeeRiderRepository>()
@@ -381,6 +402,7 @@ class _AddressUpdateRequestScreenState
   Future<void> _submit() async {
     if (_submitting ||
         _requesting ||
+        _mapMoving ||
         _geocodingAddress ||
         !_formKey.currentState!.validate()) {
       return;
@@ -543,37 +565,18 @@ class _AddressUpdateRequestScreenState
                           child: Stack(
                             children: [
                               Positioned.fill(
-                                child: isFlutterTestEnv
-                                    ? Container(
-                                        color: p.surface,
-                                        alignment: Alignment.center,
-                                        child: const Text('Map preview'),
-                                      )
-                                    : GoogleMap(
-                                        initialCameraPosition: CameraPosition(
-                                          target: _mapCenter,
-                                          zoom: 13,
-                                        ),
-                                        onMapCreated: (controller) {
-                                          _mapController = controller;
-                                        },
-                                        onTap: _onMapTap,
-                                        markers: _selectedPoint == null
-                                            ? const <Marker>{}
-                                            : {
-                                                Marker(
-                                                  markerId: const MarkerId(
-                                                    'address-selection',
-                                                  ),
-                                                  position: _selectedPoint!,
-                                                  draggable: true,
-                                                  onDragEnd: _onMapTap,
-                                                ),
-                                              },
-                                        mapToolbarEnabled: false,
-                                        myLocationButtonEnabled: false,
-                                        zoomControlsEnabled: false,
-                                      ),
+                                child: EmployeeMapCanvas(
+                                  height: 220,
+                                  markers: const [],
+                                  initialPosition: _mapCenter,
+                                  fixedCenterPointer: true,
+                                  onMapCreated: (controller) =>
+                                      _mapController = controller,
+                                  onCameraMoveStarted: _onMapMoveStarted,
+                                  onCenterPositionChanged: (point) =>
+                                      unawaited(_selectPoint(point)),
+                                  borderRadius: 0,
+                                ),
                               ),
                               Positioned(
                                 top: AppSpacing.sm,
@@ -596,7 +599,7 @@ class _AddressUpdateRequestScreenState
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Press and hold the pin, then drag it. You can also tap the map to move it.',
+                        'Move the map beneath the fixed centre pin to choose a location.',
                         style: AppTypography.caption(color: p.textSecondary),
                       ),
                       if (_mapError != null) ...[
@@ -609,7 +612,7 @@ class _AddressUpdateRequestScreenState
                           ),
                         ),
                       ],
-                      if (_geocodingAddress) ...[
+                      if (_mapMoving || _geocodingAddress) ...[
                         const SizedBox(height: AppSpacing.sm),
                         const LinearProgressIndicator(),
                       ],
@@ -725,6 +728,7 @@ class _AddressUpdateRequestScreenState
                           _loadingSummary ||
                           _requesting ||
                           _submitting ||
+                          _mapMoving ||
                           _geocodingAddress
                       ? null
                       : _submit,

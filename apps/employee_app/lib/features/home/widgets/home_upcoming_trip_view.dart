@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
+import 'package:adhocx_employee/features/driver/profiles/contact_driver_actions.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
+import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/shared/illustrations/trip_illustrations.dart';
+import 'package:adhocx_employee/features/home/widgets/employee_home_header.dart';
+import 'package:adhocx_employee/features/home/widgets/upcoming_trip_card.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
@@ -12,6 +17,7 @@ import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
 import 'package:adhocx_employee/state/employee_feature_provider.dart';
+import 'package:adhocx_employee/features/schedule/widgets/schedule_widgets.dart';
 
 /// Home dashboard for an upcoming pickup (login) or drop (logout) trip:
 /// greeting header, hero trip card, route/stops & OTP summary, assigned driver,
@@ -52,7 +58,23 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
       dataProvider.loadProfile(force: force),
       dataProvider.loadNextTrip(force: force),
       dataProvider.loadNotifications(force: force),
+      dataProvider.loadSchedule(
+        startDate: DateTime(
+            DateTime.now().year, DateTime.now().month, DateTime.now().day),
+        endDate: DateTime(
+                DateTime.now().year, DateTime.now().month, DateTime.now().day)
+            .add(const Duration(days: 7)),
+        force: force,
+      ),
     ]);
+    final nextTrip = dataProvider.nextTrip;
+    final trackingId =
+        nextTrip?['stopId']?.toString() ?? nextTrip?['routeId']?.toString();
+    if (nextTrip?['hasActiveTrip'] == true &&
+        trackingId != null &&
+        trackingId.isNotEmpty) {
+      await dataProvider.loadTracking(tripOrStopId: trackingId, force: force);
+    }
     if (mounted) setState(() => _initialized = true);
   }
 
@@ -105,90 +127,206 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
     final nextTrip = dataProvider?.nextTrip;
     final hasActiveTrip = nextTrip?['hasActiveTrip'] == true;
 
+    final today = DateTime.now();
+    final startOfToday = DateTime(today.year, today.month, today.day);
+    final upcomingTrips = (dataProvider?.scheduleItems ??
+            const <Map<String, dynamic>>[])
+        .where((trip) {
+      final date = DateTime.tryParse(trip['date']?.toString() ?? '');
+      final status = (trip['status'] ?? '').toString().toUpperCase();
+      return date != null &&
+          !date.isBefore(startOfToday) &&
+          status != 'CANCELLED' &&
+          status != 'COMPLETED';
+    }).toList()
+      ..sort((a, b) {
+        final dateOrder = (a['date']?.toString() ?? '')
+            .compareTo(b['date']?.toString() ?? '');
+        if (dateOrder != 0) return dateOrder;
+        return (a['pickupTime']?.toString() ?? a['shiftTime']?.toString() ?? '')
+            .compareTo(
+          b['pickupTime']?.toString() ?? b['shiftTime']?.toString() ?? '',
+        );
+      });
+
     return Scaffold(
-      backgroundColor: p.background,
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () => _loadLiveData(force: true),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.pageHorizontal,
-              vertical: AppSpacing.lg,
+      backgroundColor:
+          p.isDark ? AppColors.bgDark : AppColors.employeeBackground,
+      body: Column(
+        children: [
+          Container(
+            color: AppColors.employeeHeader,
+            child: SafeArea(
+              bottom: false,
+              child: EmployeeHomeHeader(
+                name: name,
+                greeting: widget.greeting,
+                unreadCount: unreadCount,
+                noShowCount: features?.noShowCount ?? 0,
+                noShowLimit: features?.noShowLimit,
+                onNoShows: () => context.push(AppRoutes.myNoShows),
+                onNotifications: () =>
+                    context.push(AppRoutes.notificationsCenter),
+                onSos: () => context.push(AppRoutes.safetySos),
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                EmployeeGreetingHeader(
-                  name: name,
-                  greeting: widget.greeting,
-                  unreadNotificationsCount: unreadCount,
-                  onNotificationTap: () =>
-                      context.push(AppRoutes.notificationsCenter),
-                  onSosTap: () => context.push(AppRoutes.safetySos),
-                  onNoShowTap: () => context.push(AppRoutes.myNoShows),
-                  noShowCount: features?.noShowCount ?? 0,
-                  onProfileTap: () => context.push(AppRoutes.profileDetails),
-                ),
-                const SizedBox(height: AppSpacing.xxl),
-                if (dataProvider?.nextTripError != null && nextTrip == null)
-                  _HomeErrorCard(
-                    message: dataProvider!.nextTripError!,
-                    onRetry: () => _loadLiveData(force: true),
-                  )
-                else if (features?.transportationBlocked ?? false)
-                  AppCard(
-                    padding: AppSpacing.paddingXl,
-                    child: Column(
+          ),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: RefreshIndicator(
+                onRefresh: () => _loadLiveData(force: true),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.pageHorizontal,
+                    AppSpacing.lg,
+                    AppSpacing.pageHorizontal,
+                    AppSpacing.xxl,
+                  ),
+                  children: [
+                    if (dataProvider?.nextTripError != null && nextTrip == null)
+                      _HomeErrorCard(
+                        message: dataProvider!.nextTripError!,
+                        onRetry: () => _loadLiveData(force: true),
+                      )
+                    else if (features?.transportationBlocked ?? false)
+                      AppCard(
+                        padding: AppSpacing.paddingXl,
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.block_rounded,
+                              size: 40,
+                              color: AppColors.error,
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            Text(
+                              'Transportation Access Blocked',
+                              textAlign: TextAlign.center,
+                              style: AppTypography.h4(
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              'Future trips are restricted. General app access remains active.',
+                              textAlign: TextAlign.center,
+                              style: AppTypography.small(
+                                color: p.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            EmployeePrimaryButton(
+                              label: 'View My No-Shows',
+                              icon: Icons.event_busy_rounded,
+                              onPressed: () =>
+                                  context.push(AppRoutes.myNoShows),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (hasActiveTrip)
+                      _ActiveTripContent(
+                        trip: nextTrip!,
+                      )
+                    else
+                      _NoActiveTripCard(
+                        message: nextTrip?['message']?.toString() ??
+                            'No active trip right now.',
+                      ),
+                    const SizedBox(height: AppSpacing.xl),
+                    Row(
                       children: [
-                        const Icon(
-                          Icons.block_rounded,
-                          size: 40,
-                          color: AppColors.error,
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          'Transportation Access Blocked',
-                          textAlign: TextAlign.center,
-                          style: AppTypography.h4(
-                            color: AppColors.error,
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            'Upcoming trips',
+                            style: AppTypography.h4(
+                              color: p.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          'Future trips are restricted. General app access remains active.',
-                          textAlign: TextAlign.center,
-                          style: AppTypography.small(
-                            color: p.textSecondary,
+                        TextButton(
+                          onPressed: () =>
+                              context.push(AppRoutes.upcomingTrips),
+                          child: Text(
+                            'View all',
+                            style: AppTypography.caption(
+                              color: p.accent,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        EmployeePrimaryButton(
-                          label: 'View My No-Shows',
-                          icon: Icons.event_busy_rounded,
-                          onPressed: () => context.push(AppRoutes.myNoShows),
                         ),
                       ],
                     ),
-                  )
-                else if (!hasActiveTrip)
-                  _NoUpcomingTripContent(
-                    message: nextTrip?['message']?.toString() ??
-                        'No upcoming trips assigned yet.',
-                  )
-                else
-                  _ActiveTripContent(
-                    trip: nextTrip!,
-                  ),
-                const SizedBox(height: AppSpacing.xxl),
-              ],
+                    if (upcomingTrips.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: Text(
+                          'No scheduled trips found.',
+                          style: AppTypography.caption(
+                            color: p.textSecondary,
+                          ),
+                        ),
+                      )
+                    else
+                      for (final trip in upcomingTrips.take(2)) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppSpacing.sm,
+                            bottom: AppSpacing.sm,
+                          ),
+                          child: Text(
+                            _tripDateLabel(trip['date']?.toString()),
+                            style: AppTypography.caption(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ),
+                        UpcomingTripCard(
+                          trip: trip,
+                          onTap: () {
+                            final isDrop = [
+                              'LOGOUT',
+                              'DROP',
+                            ].contains(
+                              (trip['direction'] ?? '')
+                                  .toString()
+                                  .toUpperCase(),
+                            );
+                            context.push(
+                              isDrop
+                                  ? AppRoutes.shiftDetailsOvernight
+                                  : AppRoutes.shiftDetailsLogin,
+                              extra: trip,
+                            );
+                          },
+                        ),
+                      ],
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
       bottomNavigationBar: const EmployeeBottomNavBar(currentIndex: 0),
     );
+  }
+
+  static String _tripDateLabel(String? value) {
+    final date = DateTime.tryParse(value ?? '');
+    if (date == null) return '';
+    final today = DateTime.now();
+    final startOfToday = DateTime(today.year, today.month, today.day);
+    if (date.year == startOfToday.year &&
+        date.month == startOfToday.month &&
+        date.day == startOfToday.day) {
+      return 'Today · ${formatScheduleDayLabel(date)}';
+    }
+    return formatScheduleDayLabel(date);
   }
 
   static String _firstNonEmpty(List<String?> candidates) {
@@ -207,193 +345,481 @@ class _ActiveTripContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
+    EmployeeDataProvider? dataProvider;
+    try {
+      dataProvider = context.watch<EmployeeDataProvider>();
+    } catch (_) {}
+    final mapMarkers = liveTripMapMarkers({
+      'nextTrip': trip,
+      'tracking': dataProvider?.activeTracking ?? const <String, dynamic>{},
+    });
+    final tracking = dataProvider?.activeTracking;
+    final trackingEtaMinutes = tracking?['estimatedArrivalMinutes'];
+    final distanceMeters = tracking?['distanceToPickupMeters'];
+    final mapEta = trackingEtaMinutes is num
+        ? 'ETA ${trackingEtaMinutes.round()} min${distanceMeters is num ? ' · ${(distanceMeters / 1000).toStringAsFixed(1)} km' : ''}'
+        : null;
     final direction = (trip['direction'] ?? '').toString().toUpperCase();
     final isDrop = direction == 'LOGOUT' || direction == 'DROP';
-    final tripType = direction.isEmpty
-        ? 'Trip'
-        : (isDrop ? 'Office Drop (Logout)' : 'Office Pickup (Login)');
-    final routeNumber = trip['routeNumber']?.toString() ?? '';
-    final date = EmployeeDataProvider.formatDisplayDate(
-      trip['shiftDate']?.toString(),
-    );
-    final etaTime = EmployeeDataProvider.formatDisplayTime(
-      trip['plannedEta']?.toString() ?? trip['shiftTime']?.toString(),
-    );
-    final stopStatus =
-        (trip['stopStatus'] ?? trip['routeStatus'] ?? '').toString();
-    final boardingOtp = trip['boardingOtp']?.toString() ?? '';
-    final pickupLoc = trip['pickupLocation'] is Map
+    final tripType = isDrop ? 'Logout' : 'Login';
+    final pickupLocation = trip['pickupLocation'] is Map
         ? Map<String, dynamic>.from(trip['pickupLocation'] as Map)
         : null;
-    final officeDest = trip['officeDestination'] is Map
+    final officeDestination = trip['officeDestination'] is Map
         ? Map<String, dynamic>.from(trip['officeDestination'] as Map)
         : null;
-    final pickupAddress = pickupLoc?['addressText']?.toString() ?? '';
-    final officeAddress = officeDest?['name']?.toString() ??
-        officeDest?['addressText']?.toString() ??
+    final pickupAddress = pickupLocation?['addressText']?.toString() ?? '';
+    final officeAddress = officeDestination?['name']?.toString() ??
+        officeDestination?['addressText']?.toString() ??
         '';
-    final driver = trip['driver'] is Map
-        ? Map<String, dynamic>.from(trip['driver'] as Map)
-        : null;
+    final time = EmployeeDataProvider.formatDisplayTime(
+      trip['shiftTime']?.toString(),
+    );
+    final eta = EmployeeDataProvider.formatDisplayTime(
+      trip['plannedEta']?.toString(),
+    );
+    final etaMinutes = trip['etaMinutes'] ?? trackingEtaMinutes;
+    final heading = etaMinutes is num
+        ? 'Cab arriving in ${etaMinutes.round()} min'
+        : (trip['stopStatus']?.toString().toUpperCase() == 'APPROACHING'
+            ? 'Cab is approaching'
+            : isDrop
+                ? 'Logout trip'
+                : 'Login trip');
+    final otp = trip['boardingOtp']?.toString() ?? '';
+    final driverSource = trip['driver'] ?? tracking?['driver'];
+    final driver =
+        driverSource is Map ? Map<String, dynamic>.from(driverSource) : null;
     final vehicle = trip['vehicle'] is Map
         ? Map<String, dynamic>.from(trip['vehicle'] as Map)
         : null;
-    final driverName = driver?['name']?.toString() ??
-        driver?['fullName']?.toString() ??
-        'Not yet assigned';
-    final vehicleNumber = vehicle?['registrationNumber']?.toString() ??
-        vehicle?['plateNumber']?.toString() ??
-        '';
-    final vehicleModel = vehicle?['model']?.toString() ??
-        vehicle?['vehicleType']?.toString() ??
-        '';
-    final routeStops = trip['routeStops'] is List
-        ? (trip['routeStops'] as List)
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList()
-        : const <Map<String, dynamic>>[];
+    final driverPhone =
+        driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        EmployeeHeroTripCard(
-          title: routeNumber.isNotEmpty ? '$tripType • $routeNumber' : tripType,
-          date: date,
-          time: etaTime,
-          isDrop: isDrop,
-          badgeText: 'Next Trip',
-          driverName: driverName,
-          vehicleNumber: vehicleNumber,
-          primaryActionLabel: 'Track Cab',
-          onPrimaryAction: () => context.push(AppRoutes.liveTrackingOverview),
-          secondaryActionLabel: 'Details',
-          onSecondaryAction: () => context.push(AppRoutes.tripDetails),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        if (pickupAddress.isNotEmpty || officeAddress.isNotEmpty) ...[
-          AppCard(
-            padding: AppSpacing.paddingMd,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+        AppCard(
+          padding: EdgeInsets.zero,
+          borderColor: AppColors.employeeBorder,
+          borderRadius: AppRadius.borderXxl,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: AppSpacing.paddingLg,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.route_rounded, size: 18, color: p.accent),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Trip Route',
-                        style: AppTypography.small(
-                          color: p.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    Text(
+                      tripType,
+                      style: AppTypography.caption(
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (boardingOtp.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm + 2,
-                          vertical: AppSpacing.xs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.accentTint,
-                          borderRadius: AppRadius.borderPill,
-                        ),
-                        child: Text(
-                          'OTP: $boardingOtp',
-                          style: AppTypography.caption(
-                            color: p.accent,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      heading,
+                      style: AppTypography.h2(
+                        color: AppColors.employeeHeader,
+                        fontSize: 22,
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      [
+                        if (time.isNotEmpty) 'Pickup $time',
+                        if (eta.isNotEmpty) 'At the office by $eta',
+                      ].join(' · '),
+                      style: AppTypography.caption(color: p.textSecondary),
+                    ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-                if (pickupAddress.isNotEmpty)
-                  _RoutePointRow(
-                    icon: Icons.radio_button_checked,
-                    color: AppColors.success,
-                    label: isDrop ? 'Drop' : 'Pickup',
-                    address: pickupAddress,
-                  ),
-                if (pickupAddress.isNotEmpty && officeAddress.isNotEmpty)
-                  const SizedBox(height: AppSpacing.sm),
-                if (officeAddress.isNotEmpty)
-                  _RoutePointRow(
-                    icon: Icons.location_on_rounded,
-                    color: p.accent,
-                    label: isDrop ? 'Pickup' : 'Office',
-                    address: officeAddress,
-                  ),
-                if (routeStops.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    '${routeStops.length} stop${routeStops.length == 1 ? '' : 's'} on this route',
-                    style: AppTypography.caption(color: p.textSecondary),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-        ],
-        if (stopStatus.isNotEmpty) ...[
-          _DriverStatusCard(status: stopStatus),
-          const SizedBox(height: AppSpacing.lg),
-        ],
-        EmployeeDriverCard(
-          name: driverName,
-          vehicleNumber: vehicleNumber,
-          vehicleModel: vehicleModel,
-          rating: (driver?['rating'] is num)
-              ? (driver!['rating'] as num).toDouble()
-              : null,
-          isVerified: driver?['isVerified'] == true,
-          onCall: driver != null
-              ? () => context.push(AppRoutes.contactDriverSheet)
-              : null,
-          onChat: driver != null
-              ? () => context.push(AppRoutes.contactDriverSheet)
-              : null,
-          onViewDetails: () => context.push(AppRoutes.driverDetails),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        EmployeeEntrance(
-          delay: const Duration(milliseconds: 170),
-          child: EmployeePrimaryButton(
-            label: 'Track Trip',
-            icon: Icons.navigation_rounded,
-            onPressed: () => context.push(AppRoutes.liveTrackingOverview),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        EmployeeEntrance(
-          delay: const Duration(milliseconds: 230),
-          child: Row(
-            children: [
-              Expanded(
-                child: EmployeeSecondaryButton(
-                  label: 'Request Change',
-                  icon: Icons.edit_calendar_rounded,
-                  onPressed: () => context.push(AppRoutes.requestChangeOptions),
-                ),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: EmployeeSecondaryButton(
-                  label: 'Cancel Trip',
-                  icon: Icons.cancel_outlined,
-                  textColor: AppColors.error,
-                  borderColor: AppColors.error.withAlpha(110),
-                  onPressed: () => context.push(AppRoutes.cancelTrip),
+              _RoutePreviewMap(
+                pickupLabel: pickupAddress,
+                officeLabel: officeAddress,
+                markers: mapMarkers,
+                etaLabel: mapEta,
+                onExpand: () => context.push(AppRoutes.tripLiveMapFull),
+              ),
+              Padding(
+                padding: AppSpacing.paddingLg,
+                child: Column(
+                  children: [
+                    if (pickupAddress.isNotEmpty)
+                      _RoutePointRow(
+                        icon: Icons.trip_origin_rounded,
+                        color: AppColors.employeeHeader,
+                        label: isDrop ? 'Office' : 'Pickup',
+                        address: pickupAddress,
+                      ),
+                    if (pickupAddress.isNotEmpty && officeAddress.isNotEmpty)
+                      const SizedBox(height: AppSpacing.sm),
+                    if (officeAddress.isNotEmpty)
+                      _RoutePointRow(
+                        icon: Icons.location_on_rounded,
+                        color: AppColors.brandOrange,
+                        label: isDrop ? 'Drop' : 'Office',
+                        address: officeAddress,
+                      ),
+                    if (otp.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm + 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.employeeTint,
+                          borderRadius: AppRadius.borderMd,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Tell your driver before boarding',
+                                style: AppTypography.caption(
+                                  color: p.textPrimary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'PIN $otp',
+                              style: AppTypography.h4(
+                                color: AppColors.employeeHeader,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        _DriverContactCard(
+          name: driver?['name']?.toString() ??
+              driver?['fullName']?.toString() ??
+              'Driver not assigned',
+          rating: driver?['rating'],
+          vehicleModel: vehicle?['model']?.toString() ??
+              vehicle?['vehicleType']?.toString() ??
+              '',
+          vehicleNumber: vehicle?['registrationNumber']?.toString() ??
+              vehicle?['plateNumber']?.toString() ??
+              '',
+          onCall: driver == null
+              ? null
+              : () => launchDriverCall(context, driverPhone),
+          onMessage: driver == null
+              ? null
+              : () => launchDriverMessage(context, driverPhone),
+        ),
       ],
+    );
+  }
+}
+
+class _RoutePreviewMap extends StatelessWidget {
+  final String pickupLabel;
+  final String officeLabel;
+  final List<EmployeeMapMarkerSpec> markers;
+  final String? etaLabel;
+  final VoidCallback onExpand;
+
+  const _RoutePreviewMap({
+    required this.pickupLabel,
+    required this.officeLabel,
+    required this.markers,
+    required this.etaLabel,
+    required this.onExpand,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return SizedBox(
+      height: 170,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          EmployeeMapCanvas(
+            height: 170,
+            markers: markers,
+            interactive: false,
+            etaLabel: etaLabel,
+            borderRadius: 0,
+          ),
+          Positioned(
+            left: AppSpacing.md,
+            top: AppSpacing.md,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: AppRadius.borderPill,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.circle, size: 8, color: AppColors.success),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    'Route overview',
+                    style: AppTypography.micro(
+                      color: p.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            right: AppSpacing.md,
+            top: AppSpacing.md,
+            child: Material(
+              color: p.surface,
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: 'Open live tracking',
+                onPressed: onExpand,
+                icon: Icon(Icons.open_in_full_rounded, color: p.textPrimary),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
+          Positioned(
+            left: AppSpacing.md,
+            bottom: AppSpacing.md,
+            child: _MapLabel(
+              icon: Icons.trip_origin_rounded,
+              label: pickupLabel.isEmpty ? 'Pickup' : pickupLabel,
+              color: p.accent,
+            ),
+          ),
+          Positioned(
+            right: AppSpacing.md,
+            bottom: AppSpacing.md,
+            child: _MapLabel(
+              icon: Icons.location_on_rounded,
+              label: officeLabel.isEmpty ? 'Office' : officeLabel,
+              color: AppColors.brandOrange,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MapLabel extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _MapLabel({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 150),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: EmployeePalette.of(context).surface,
+          borderRadius: AppRadius.borderPill,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: AppSpacing.xs),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.micro(
+                  color: EmployeePalette.of(context).textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DriverContactCard extends StatelessWidget {
+  final String name;
+  final Object? rating;
+  final String vehicleModel;
+  final String vehicleNumber;
+  final VoidCallback? onCall;
+  final VoidCallback? onMessage;
+
+  const _DriverContactCard({
+    required this.name,
+    required this.rating,
+    required this.vehicleModel,
+    required this.vehicleNumber,
+    required this.onCall,
+    required this.onMessage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    return AppCard(
+      borderColor: AppColors.employeeBorder,
+      borderRadius: AppRadius.borderXxl,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 24,
+                backgroundColor: AppColors.employeeTint,
+                child: Icon(
+                  Icons.person_rounded,
+                  color: AppColors.employeeHeader,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodyMedium(
+                              color: p.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (rating is num) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          const Icon(Icons.star_rounded,
+                              size: 16, color: AppColors.starAmber),
+                          Text(
+                            (rating as num).toStringAsFixed(1),
+                            style: AppTypography.caption(color: p.textPrimary),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        [vehicleModel, vehicleNumber]
+                            .where((value) => value.isNotEmpty)
+                            .join(' · '),
+                        style: AppTypography.caption(color: p.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: _DriverActionButton(
+                  label: 'Call',
+                  icon: Icons.call_rounded,
+                  filled: true,
+                  onPressed: onCall,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _DriverActionButton(
+                  label: 'Message',
+                  icon: Icons.chat_rounded,
+                  onPressed: onMessage,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DriverActionButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool filled;
+  final VoidCallback? onPressed;
+
+  const _DriverActionButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.filled = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: AppRadius.borderMd,
+      side: const BorderSide(color: AppColors.employeeHeader),
+    );
+    return SizedBox(
+      height: 42,
+      child: filled
+          ? ElevatedButton.icon(
+              onPressed: onPressed,
+              icon: Icon(icon, size: 16),
+              label: Text(label),
+              style: ElevatedButton.styleFrom(
+                foregroundColor: Colors.white,
+                backgroundColor: AppColors.employeeHeader,
+                elevation: 0,
+                shape: shape,
+              ),
+            )
+          : OutlinedButton.icon(
+              onPressed: onPressed,
+              icon: Icon(icon, size: 16),
+              label: Text(label),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.employeeHeader,
+                side: const BorderSide(color: AppColors.employeeHeader),
+                shape: shape,
+              ),
+            ),
     );
   }
 }
@@ -433,10 +859,10 @@ class _RoutePointRow extends StatelessWidget {
   }
 }
 
-class _NoUpcomingTripContent extends StatelessWidget {
+class _NoActiveTripCard extends StatelessWidget {
   final String message;
 
-  const _NoUpcomingTripContent({required this.message});
+  const _NoActiveTripCard({required this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -459,24 +885,10 @@ class _NoUpcomingTripContent extends StatelessWidget {
             style: AppTypography.body(color: p.textSecondary),
           ),
           const SizedBox(height: AppSpacing.xl),
-          Row(
-            children: [
-              Expanded(
-                child: EmployeePrimaryButton(
-                  label: 'Schedule',
-                  icon: Icons.calendar_month_outlined,
-                  onPressed: () => context.go(AppRoutes.scheduleToday),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: EmployeeSecondaryButton(
-                  label: 'Trip History',
-                  icon: Icons.history_rounded,
-                  onPressed: () => context.push(AppRoutes.historyOverview),
-                ),
-              ),
-            ],
+          EmployeeSecondaryButton(
+            label: 'View Schedule',
+            icon: Icons.calendar_month_outlined,
+            onPressed: () => context.push(AppRoutes.upcomingTrips),
           ),
         ],
       ),
@@ -514,84 +926,6 @@ class _HomeErrorCard extends StatelessWidget {
             label: 'Retry',
             icon: Icons.refresh_rounded,
             onPressed: onRetry,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DriverStatusCard extends StatelessWidget {
-  final String status;
-
-  const _DriverStatusCard({required this.status});
-
-  String get _statusLabel {
-    switch (status.trim().toUpperCase()) {
-      case 'APPROACHING':
-      case 'EN_ROUTE':
-      case 'IN_TRANSIT':
-      case 'DISPATCHING':
-        return 'Approaching';
-      case 'ARRIVED':
-        return 'Arrived';
-      case 'BOARDED':
-        return 'Boarded';
-      case 'PLANNED':
-        return 'Planned';
-      default:
-        return 'Assigned';
-    }
-  }
-
-  int get _activeStep {
-    switch (_statusLabel) {
-      case 'Approaching':
-        return 1;
-      case 'Arrived':
-      case 'Boarded':
-        return 2;
-      default:
-        return 0;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = EmployeePalette.of(context);
-
-    return AppCard(
-      padding: AppSpacing.paddingMd,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.directions_car_filled_rounded,
-                  size: 18, color: p.accent),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Driver Status',
-                  style: AppTypography.small(
-                    color: p.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                _statusLabel,
-                style: AppTypography.caption(
-                  color: p.accent,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          EmployeeStepTracker(
-            currentStep: _activeStep,
-            labels: const ['Assigned', 'Approaching', 'Arrived'],
           ),
         ],
       ),

@@ -6,7 +6,7 @@ import '../../../theme/app_typography.dart';
 import 'no_show_icon_button.dart';
 
 /// Standard screen AppBar — Driver app pattern:
-/// page-background fill (bgLight / bgDark), no elevation, `arrow_back` icon,
+/// page-background fill, no elevation, `arrow_back` icon,
 /// title in AppTypography.h3 bold, light/dark aware.
 class EmployeeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
@@ -46,8 +46,8 @@ class EmployeeAppBar extends StatelessWidget implements PreferredSizeWidget {
     final effectiveFg = iconColor ??
         foregroundColor ??
         (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight);
-    final effectiveBg =
-        backgroundColor ?? (isDark ? AppColors.bgDark : AppColors.bgLight);
+    final effectiveBg = backgroundColor ??
+        (isDark ? AppColors.bgDark : AppColors.employeeBackground);
     final effectiveActions = actions ?? (trailing != null ? [trailing!] : null);
 
     return AppBar(
@@ -83,6 +83,82 @@ class EmployeeAppBar extends StatelessWidget implements PreferredSizeWidget {
                 )
               : null),
       actions: effectiveActions,
+    );
+  }
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+/// Purple feature header used by screens that share the employee reference UI.
+class EmployeeBrandedAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  final String? title;
+  final Widget? titleWidget;
+  final List<Widget> actions;
+
+  const EmployeeBrandedAppBar({
+    super.key,
+    this.title,
+    this.titleWidget,
+    this.actions = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      backgroundColor: AppColors.employeeHeader,
+      foregroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      leadingWidth: 60,
+      titleSpacing: 0,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: AppSpacing.md),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white.withAlpha(35),
+            shape: BoxShape.circle,
+          ),
+          child: Semantics(
+            button: true,
+            label: 'Back',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+              child: const Center(
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  size: 20,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      title: titleWidget ??
+          (title == null
+              ? null
+              : Text(
+                  title!,
+                  style: AppTypography.small(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                )),
+      actions: actions,
     );
   }
 

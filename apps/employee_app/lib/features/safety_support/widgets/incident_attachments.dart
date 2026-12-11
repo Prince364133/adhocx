@@ -146,25 +146,62 @@ class IncidentAttachmentsBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 72,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (var i = 0; i < attachments.length; i++)
-                _AttachmentThumb(
-                  attachment: attachments[i],
-                  onRemove: () => onRemove(i),
+        CustomPaint(
+          painter: _DashedBorderPainter(
+            color: AppColors.employeeHeader.withAlpha(150),
+            radius: AppRadius.lg,
+          ),
+          child: Material(
+            color: p.surface,
+            borderRadius: AppRadius.borderLg,
+            child: InkWell(
+              onTap: picking ? null : onAdd,
+              borderRadius: AppRadius.borderLg,
+              child: SizedBox(
+                height: 42,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (picking)
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.employeeHeader,
+                        ),
+                      )
+                    else
+                      const Icon(
+                        Icons.add_photo_alternate_rounded,
+                        size: 17,
+                        color: AppColors.employeeHeader,
+                      ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      picking ? 'Adding attachment…' : 'Add attachment',
+                      style: AppTypography.small(
+                        color: AppColors.employeeHeader,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
-              _AddTile(picking: picking, onTap: onAdd),
-            ],
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
         Text(
-          '${attachments.length}/$kMaxTicketAttachments · JPG, PNG or WEBP · up to 5 MB each',
-          style: AppTypography.micro(color: p.textMuted),
+          'JPG, PNG or WEBP up to 5 MB. Maximum $kMaxTicketAttachments files.',
+          style: AppTypography.caption(color: p.textSecondary),
         ),
+        for (var index = 0; index < attachments.length; index++) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _AttachmentRow(
+            attachment: attachments[index],
+            onRemove: () => onRemove(index),
+          ),
+        ],
         if (error != null) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -180,54 +217,65 @@ class IncidentAttachmentsBar extends StatelessWidget {
   }
 }
 
-class _AttachmentThumb extends StatelessWidget {
+class _AttachmentRow extends StatelessWidget {
   final TicketAttachment attachment;
   final VoidCallback onRemove;
 
-  const _AttachmentThumb({required this.attachment, required this.onRemove});
+  const _AttachmentRow({required this.attachment, required this.onRemove});
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.sm + 2),
-      child: Stack(
+    final size = attachment.sizeBytes < 1024 * 1024
+        ? '${(attachment.sizeBytes / 1024).round()} KB'
+        : '${(attachment.sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: AppRadius.borderLg,
+        border: Border.all(color: AppColors.employeeBorder),
+      ),
+      child: Row(
         children: [
           ClipRRect(
-            borderRadius: AppRadius.borderXl,
+            borderRadius: AppRadius.borderMd,
             child: Image.memory(
               attachment.bytes,
-              width: 60,
-              height: 60,
+              width: 44,
+              height: 44,
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => Container(
-                width: 60,
-                height: 60,
+                width: 44,
+                height: 44,
                 color: p.surfaceElevated,
-                child: Icon(Icons.image_outlined, color: p.textMuted),
+                child: Icon(Icons.insert_drive_file_rounded,
+                    color: p.textMuted, size: 20),
               ),
             ),
           ),
-          Positioned(
-            top: -4,
-            right: -4,
-            child: GestureDetector(
-              onTap: onRemove,
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: AppColors.error,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: p.background, width: 1.5),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  attachment.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption(color: p.textPrimary),
                 ),
-                child: const Icon(
-                  Icons.close_rounded,
-                  size: 12,
-                  color: Colors.white,
+                Text(
+                  '$size · Added',
+                  style: AppTypography.caption(color: p.textSecondary),
                 ),
-              ),
+              ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Remove ${attachment.name}',
+            onPressed: onRemove,
+            icon: Icon(Icons.close_rounded, color: p.textSecondary, size: 19),
           ),
         ],
       ),
@@ -235,40 +283,36 @@ class _AttachmentThumb extends StatelessWidget {
   }
 }
 
-class _AddTile extends StatelessWidget {
-  final bool picking;
-  final VoidCallback onTap;
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
 
-  const _AddTile({required this.picking, required this.onTap});
+  const _DashedBorderPainter({required this.color, required this.radius});
 
   @override
-  Widget build(BuildContext context) {
-    final p = EmployeePalette.of(context);
-    return Tooltip(
-      message: 'Add photos',
-      child: InkWell(
-        onTap: picking ? null : onTap,
-        borderRadius: AppRadius.borderXl,
-        child: Container(
-          width: 60,
-          height: 60,
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: AppRadius.borderXl,
-            border: Border.all(color: p.border),
-          ),
-          child: picking
-              ? Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: p.accent,
-                  ),
-                )
-              : Icon(Icons.add_a_photo_outlined,
-                  color: p.textMuted, size: 26),
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          Radius.circular(radius),
         ),
-      ),
-    );
+      );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + 5).clamp(0, metric.length).toDouble();
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += 9;
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
+      color != oldDelegate.color || radius != oldDelegate.radius;
 }

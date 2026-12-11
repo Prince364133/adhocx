@@ -22,6 +22,8 @@ class TripAssignedScreen extends StatelessWidget {
         final driverName = driver?['fullName']?.toString() ??
             driver?['name']?.toString() ??
             'Not yet assigned';
+        final driverPhone =
+            driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
         final driverRating = driver?['rating']?.toString();
         final model = vehicle?['model']?.toString() ??
             vehicle?['vehicleType']?.toString() ??
@@ -55,6 +57,7 @@ class TripAssignedScreen extends StatelessWidget {
             TripDriverRow(
               name: driverName,
               rating: driverRating,
+              phone: driverPhone,
             ),
             const SizedBox(height: AppSpacing.md + 2),
             TripVehicleCard(

@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_typography.dart';
 
 /// Bottom navigation — same design as the Driver app's rider navigation
 /// (apps/mobile/lib/user/widgets/user_app_navigation.dart): frosted surface,
 /// 20px top radius, top hairline border, tinted pill behind the active
-/// outlined/filled icon. Tabs: 0 Home, 1 Schedule, 2 Trips,
-/// 3 Profile.
+/// outlined/filled icon. Tabs: 0 Home, 1 Profile.
 ///
 /// Tab routing is built in ([tabRoutes], replace-style `go`) so every screen
 /// navigates identically and no tab can be left dead. Pass [onTap] only to
@@ -28,9 +28,7 @@ class EmployeeBottomNavBar extends StatelessWidget {
   /// Destination of each tab, by index.
   static const List<String> tabRoutes = [
     AppRoutes.homeUpcomingPickup,
-    AppRoutes.scheduleToday,
-    AppRoutes.historyOverview,
-    AppRoutes.profileDetails,
+    AppRoutes.profileOverview,
   ];
 
   void _handleTap(BuildContext context, int index) {
@@ -44,8 +42,6 @@ class EmployeeBottomNavBar extends StatelessWidget {
 
   static const List<_TabSpec> _tabs = [
     _TabSpec('Home', Icons.home_outlined, Icons.home),
-    _TabSpec('Schedule', Icons.calendar_month_outlined, Icons.calendar_month),
-    _TabSpec('Trips', Icons.directions_car_outlined, Icons.directions_car),
     _TabSpec('Profile', Icons.person_outline, Icons.person),
   ];
 
@@ -53,7 +49,7 @@ class EmployeeBottomNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    const activeColor = AppColors.primary;
+    const activeColor = AppColors.employeeHeader;
     final idleColor =
         isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
     Duration d(int ms) =>
@@ -69,7 +65,7 @@ class EmployeeBottomNavBar extends StatelessWidget {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
           child: Container(
-            height: 64,
+            height: 60,
             decoration: BoxDecoration(
               color: isDark
                   ? AppColors.surfaceElevatedDark.withValues(alpha: 0.92)
@@ -116,14 +112,24 @@ class EmployeeBottomNavBar extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: isActive
-                                    ? activeColor.withValues(alpha: 0.12)
+                                    ? AppColors.employeeTint
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Icon(
                                 isActive ? tab.selectedIcon : tab.icon,
                                 color: color,
-                                size: 28,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              tab.label,
+                              style: AppTypography.micro(
+                                color: color,
+                                fontWeight: isActive
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
                               ),
                             ),
                           ],

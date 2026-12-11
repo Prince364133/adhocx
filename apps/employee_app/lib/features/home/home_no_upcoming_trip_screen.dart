@@ -78,7 +78,7 @@ class _HomeNoUpcomingTripScreenState extends State<HomeNoUpcomingTripScreen> {
                       onNoShowTap: () => context.push(AppRoutes.myNoShows),
                       noShowCount: features?.noShowCount ?? 0,
                       onProfileTap: () =>
-                          context.push(AppRoutes.profileDetails),
+                          context.push(AppRoutes.profileOverview),
                     ),
                     const SizedBox(height: AppSpacing.xxl),
                     const Spacer(),

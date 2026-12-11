@@ -149,6 +149,7 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
               options: _filters,
               selectedIndex: _selectedFilter,
               onSelected: (i) => setState(() => _selectedFilter = i),
+              selectedColor: AppColors.employeeHeader,
             ),
             Expanded(
               child: RefreshIndicator(

@@ -11,5 +11,6 @@ export 'help_desk/my_requests_tickets_screen.dart';
 export 'help_desk/raise_support_ticket_screen.dart';
 export 'help_desk/request_details_tracking_screen.dart';
 export 'help_desk/request_resolved_screen.dart';
+export 'help_desk/ticket_submitted_screen.dart';
 export 'safety_center/safety_center_overview_screen.dart';
 export 'safety_center/safety_tips_guidelines_screen.dart';

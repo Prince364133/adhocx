@@ -53,6 +53,22 @@ class EmployeePermissionProvider extends ChangeNotifier {
     return _notificationsGranted;
   }
 
+  Future<bool> refreshNotificationPermission() async {
+    try {
+      if (kIsWeb) {
+        _notificationsGranted = true;
+      } else {
+        final status = await Permission.notification.status;
+        _notificationsGranted = status.isGranted;
+      }
+    } catch (e) {
+      debugPrint('[EmployeePermissionProvider] Notification status error: $e');
+      _notificationsGranted = false;
+    }
+    notifyListeners();
+    return _notificationsGranted;
+  }
+
   void skipLocation() {
     _locationGranted = false;
     notifyListeners();
@@ -63,4 +79,3 @@ class EmployeePermissionProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
-

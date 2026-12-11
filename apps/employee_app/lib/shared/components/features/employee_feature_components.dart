@@ -79,12 +79,16 @@ class FeatureSectionCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? borderColor;
+  final BorderRadiusGeometry? borderRadius;
+  final double? borderWidth;
 
   const FeatureSectionCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.borderColor,
+    this.borderRadius,
+    this.borderWidth,
   });
 
   @override
@@ -95,10 +99,10 @@ class FeatureSectionCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: AppRadius.borderLg,
+        borderRadius: borderRadius ?? AppRadius.borderLg,
         border: Border.all(
           color: borderColor ?? p.border,
-          width: borderColor == null ? 1 : 1.2,
+          width: borderWidth ?? (borderColor == null ? 1 : 1.2),
         ),
       ),
       child: child,

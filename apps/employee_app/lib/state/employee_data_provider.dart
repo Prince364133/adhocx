@@ -117,6 +117,18 @@ class EmployeeDataProvider extends ChangeNotifier {
     return request is Map ? Map<String, dynamic>.from(request) : null;
   }
 
+  List<Map<String, dynamic>> get noShowReactivationRequests {
+    final requests = _noShows?['reactivationRequests'];
+    if (requests is List) {
+      return requests
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
+    }
+    final latestRequest = noShowReactivationRequest;
+    return latestRequest == null ? const [] : [latestRequest];
+  }
+
   List<Map<String, dynamic>> get noShowHistory {
     final history = _noShows?['history'];
     if (history is! List) return const [];
@@ -660,7 +672,15 @@ class EmployeeDataProvider extends ChangeNotifier {
         await _repository.submitNoShowReactivationRequest(explanation);
     final current = _noShows;
     if (current != null) {
-      _noShows = {...current, 'reactivationRequest': request};
+      final requests = noShowReactivationRequests
+          .where((item) => item['id'] != request['id'])
+          .toList(growable: true);
+      requests.insert(0, request);
+      _noShows = {
+        ...current,
+        'reactivationRequest': request,
+        'reactivationRequests': requests,
+      };
       _notify();
     }
     return request;

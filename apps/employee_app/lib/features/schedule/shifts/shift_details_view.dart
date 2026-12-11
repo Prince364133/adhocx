@@ -1,12 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../../routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
+
+String _firstText(List<Object?> values) {
+  for (final value in values) {
+    if (value is Map) {
+      for (final key in [
+        'addressText',
+        'name',
+        'formattedAddress',
+        'fullAddress',
+      ]) {
+        final text = value[key]?.toString().trim() ?? '';
+        if (text.isNotEmpty) return text;
+      }
+    } else {
+      final text = value?.toString().trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+  }
+  return '';
+}
 
 /// Shared body of the Login / Overnight shift details screens backed by live schedule data.
 class ShiftDetailsView extends StatefulWidget {
@@ -58,47 +79,93 @@ class _ShiftDetailsViewState extends State<ShiftDetailsView> {
 
     final extraItem = _resolveRouteExtra(context);
     final scheduleItems = dataProvider?.scheduleItems ?? const [];
-    final matchedItem = extraItem ??
-        (scheduleItems.isNotEmpty
+    Map<String, dynamic>? scheduleMatch;
+    if (extraItem != null) {
+      for (final item in scheduleItems) {
+        final sameStop = extraItem['stopId'] != null &&
+            item['stopId']?.toString() == extraItem['stopId'].toString();
+        final sameRequest = extraItem['requestId'] != null &&
+            item['requestId']?.toString() == extraItem['requestId'].toString();
+        if (sameStop || sameRequest) {
+          scheduleMatch = item;
+          break;
+        }
+      }
+    }
+    final matchedItem = extraItem != null
+        ? {...?scheduleMatch, ...extraItem}
+        : scheduleItems.isNotEmpty
             ? scheduleItems.firstWhere(
-                (i) {
-                  final dir = (i['direction'] ?? '').toString().toUpperCase();
+                (item) {
+                  final direction =
+                      (item['direction'] ?? '').toString().toUpperCase();
                   return widget.preferLogout
-                      ? (dir == 'LOGOUT' || dir == 'DROP')
-                      : (dir == 'LOGIN' || dir == 'PICKUP');
+                      ? direction == 'LOGOUT' || direction == 'DROP'
+                      : direction == 'LOGIN' || direction == 'PICKUP';
                 },
                 orElse: () => scheduleItems.first,
               )
-            : null);
+            : null;
+    final stopId = matchedItem?['stopId']?.toString();
+    final hasStopId = stopId != null && stopId.isNotEmpty;
+    final canCancel = hasStopId && matchedItem?['canCancel'] != false;
 
     final profile = dataProvider?.profile;
-    final officeName = (profile?['office'] is Map
-            ? (profile!['office'] as Map)['name']?.toString()
-            : null) ??
-        matchedItem?['officeAddress']?.toString() ??
-        '';
-    final dateStr = matchedItem?['date'] != null
-        ? EmployeeDataProvider.formatDisplayDate(
-            matchedItem!['date'].toString())
+    final pickupLocation = matchedItem?['pickupLocation'] is Map
+        ? matchedItem!['pickupLocation'] as Map
+        : null;
+    final officeDestination = matchedItem?['officeDestination'] is Map
+        ? matchedItem!['officeDestination'] as Map
+        : null;
+    final defaultPickupLocation = profile?['defaultPickupLocation'] is Map
+        ? profile!['defaultPickupLocation'] as Map
+        : null;
+    final profileOffice =
+        profile?['office'] is Map ? profile!['office'] as Map : null;
+    final dateValue = matchedItem?['date'] ?? matchedItem?['shiftDate'];
+    final dateStr = dateValue != null
+        ? EmployeeDataProvider.formatDisplayDate(dateValue.toString())
         : '';
     final shiftTimeStr = EmployeeDataProvider.formatDisplayTime(
       matchedItem?['shiftTime']?.toString() ??
-          matchedItem?['pickupTime']?.toString(),
+          matchedItem?['pickupTime']?.toString() ??
+          matchedItem?['plannedEta']?.toString(),
     );
     final pickupTimeStr = EmployeeDataProvider.formatDisplayTime(
       matchedItem?['pickupTime']?.toString() ??
-          matchedItem?['shiftTime']?.toString(),
+          matchedItem?['shiftTime']?.toString() ??
+          matchedItem?['plannedEta']?.toString(),
     );
     final officeArrivalStr = EmployeeDataProvider.formatDisplayTime(
-      matchedItem?['officeArrivalTime']?.toString(),
+      matchedItem?['officeArrivalTime']?.toString() ??
+          matchedItem?['arrivalTime']?.toString() ??
+          matchedItem?['dropTime']?.toString(),
     );
-    final pickupLoc = matchedItem?['pickupAddress']?.toString() ??
-        (profile?['defaultPickupLocation'] is Map
-            ? (profile!['defaultPickupLocation'] as Map)['addressText']
-                ?.toString()
-            : null) ??
-        '';
-    final dropLoc = matchedItem?['officeAddress']?.toString() ?? officeName;
+    final pickupLoc = _firstText([
+      matchedItem?['pickupAddress'],
+      pickupLocation?['addressText'],
+      pickupLocation?['formattedAddress'],
+      defaultPickupLocation?['addressText'],
+    ]);
+    final officeName = _firstText([
+      matchedItem?['officeName'],
+      matchedItem?['officeAddress'],
+      officeDestination?['name'],
+      officeDestination?['addressText'],
+      profileOffice?['name'],
+      profileOffice?['addressText'],
+    ]);
+    final dropLoc = _firstText([
+      matchedItem?['officeAddress'],
+      officeDestination?['name'],
+      officeDestination?['addressText'],
+      profileOffice?['name'],
+      profileOffice?['addressText'],
+    ]);
+    final hasTransportDetails = pickupLoc.isNotEmpty ||
+        pickupTimeStr.isNotEmpty ||
+        dropLoc.isNotEmpty ||
+        officeArrivalStr.isNotEmpty;
 
     Widget infoRow(IconData icon, String text) => Row(
           children: [
@@ -164,62 +231,110 @@ class _ShiftDetailsViewState extends State<ShiftDetailsView> {
               const SizedBox(height: AppSpacing.md + 2),
               Center(child: widget.badge),
               const SizedBox(height: AppSpacing.xxl),
-              AppCard(
-                padding: AppSpacing.paddingXl,
-                child: Column(
-                  children: [
-                    if (dateStr.isNotEmpty)
-                      infoRow(Icons.calendar_month_outlined, dateStr),
-                    if (dateStr.isNotEmpty)
-                      Divider(color: p.border, height: AppSpacing.xxl + 4),
-                    infoRow(
-                      Icons.access_time_rounded,
-                      shiftTimeStr.isNotEmpty
-                          ? shiftTimeStr
-                          : 'No shift assigned',
+              if (matchedItem == null)
+                AppCard(
+                  child: dataProvider?.loadingSchedule == true
+                      ? const Center(child: CircularProgressIndicator())
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              dataProvider?.scheduleError != null
+                                  ? 'Unable to load trip details: ${dataProvider!.scheduleError}'
+                                  : 'Trip details are unavailable for this shift.',
+                              style: AppTypography.body(color: p.textSecondary),
+                            ),
+                            if (dataProvider?.scheduleError != null) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              EmployeeSecondaryButton(
+                                label: 'Retry',
+                                onPressed: () =>
+                                    dataProvider!.loadSchedule(force: true),
+                              ),
+                            ],
+                          ],
+                        ),
+                )
+              else ...[
+                AppCard(
+                  padding: AppSpacing.paddingXl,
+                  child: Column(
+                    children: [
+                      if (dateStr.isNotEmpty)
+                        infoRow(Icons.calendar_month_outlined, dateStr),
+                      if (dateStr.isNotEmpty)
+                        Divider(color: p.border, height: AppSpacing.xxl + 4),
+                      infoRow(
+                        Icons.access_time_rounded,
+                        shiftTimeStr.isNotEmpty
+                            ? shiftTimeStr
+                            : 'Shift time unavailable',
+                      ),
+                      if (officeName.isNotEmpty)
+                        Divider(color: p.border, height: AppSpacing.xxl + 4),
+                      if (officeName.isNotEmpty)
+                        infoRow(Icons.apartment_rounded, officeName),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxl + 4),
+                if (hasTransportDetails) ...[
+                  const EmployeeSectionHeader(
+                    title: 'Transport (Roster)',
+                    padding: EdgeInsets.zero,
+                  ),
+                  const SizedBox(height: AppSpacing.md + 2),
+                  AppCard(
+                    padding: AppSpacing.paddingXl,
+                    backgroundColor: p.surfaceElevated,
+                    child: Column(
+                      children: [
+                        if (pickupLoc.isNotEmpty || pickupTimeStr.isNotEmpty)
+                          leg(
+                            AppColors.success,
+                            pickupTimeStr.isNotEmpty
+                                ? 'Pickup • $pickupTimeStr'
+                                : 'Pickup',
+                            pickupLoc,
+                          ),
+                        if ((pickupLoc.isNotEmpty ||
+                                pickupTimeStr.isNotEmpty) &&
+                            (dropLoc.isNotEmpty || officeArrivalStr.isNotEmpty))
+                          Divider(color: p.border, height: AppSpacing.xxl + 4),
+                        if (dropLoc.isNotEmpty || officeArrivalStr.isNotEmpty)
+                          leg(
+                            AppColors.warning,
+                            officeArrivalStr.isNotEmpty
+                                ? 'Drop • $officeArrivalStr'
+                                : 'Drop',
+                            dropLoc,
+                          ),
+                      ],
                     ),
-                    if (officeName.isNotEmpty)
-                      Divider(color: p.border, height: AppSpacing.xxl + 4),
-                    if (officeName.isNotEmpty)
-                      infoRow(Icons.apartment_rounded, officeName),
-                  ],
+                  ),
+                ] else
+                  Text(
+                    'Pickup and drop-off details are not available.',
+                    style: AppTypography.body(color: p.textSecondary),
+                  ),
+              ],
+              if (hasStopId) ...[
+                const SizedBox(height: AppSpacing.xxl),
+                Center(
+                  child: SizedBox(
+                    width: 180,
+                    child: EmployeeDangerButton(
+                      label: 'Cancel trip',
+                      onPressed: canCancel
+                          ? () => context.push(
+                                AppRoutes.cancelTrip,
+                                extra: matchedItem,
+                              )
+                          : null,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xxl + 4),
-              const EmployeeSectionHeader(
-                title: 'Transport (Roster)',
-                padding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: AppSpacing.md + 2),
-              AppCard(
-                padding: AppSpacing.paddingXl,
-                backgroundColor: p.surfaceElevated,
-                child: Column(
-                  children: [
-                    if (pickupLoc.isNotEmpty || pickupTimeStr.isNotEmpty)
-                      leg(
-                        AppColors.success,
-                        pickupTimeStr.isNotEmpty
-                            ? 'Pickup • $pickupTimeStr'
-                            : 'Pickup',
-                        pickupLoc,
-                      ),
-                    if (pickupLoc.isNotEmpty ||
-                        pickupTimeStr.isNotEmpty ||
-                        dropLoc.isNotEmpty ||
-                        officeArrivalStr.isNotEmpty)
-                      Divider(color: p.border, height: AppSpacing.xxl + 4),
-                    if (dropLoc.isNotEmpty || officeArrivalStr.isNotEmpty)
-                      leg(
-                        AppColors.warning,
-                        officeArrivalStr.isNotEmpty
-                            ? 'Drop • $officeArrivalStr'
-                            : 'Drop',
-                        dropLoc,
-                      ),
-                  ],
-                ),
-              ),
+              ],
             ],
           ),
         ),

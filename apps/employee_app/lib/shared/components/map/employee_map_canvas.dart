@@ -62,6 +62,16 @@ class EmployeeMapCanvas extends StatefulWidget {
   /// Called with the final coordinate when a draggable marker is moved.
   final ValueChanged<LatLng>? onMarkerDragEnd;
 
+  /// Starts a camera at this point when no marker-based initial position exists.
+  final LatLng? initialPosition;
+
+  /// Displays a screen-fixed pin and reports the geographic point beneath it
+  /// after the camera settles.
+  final bool fixedCenterPointer;
+  final VoidCallback? onCameraMoveStarted;
+  final ValueChanged<LatLng>? onCenterPositionChanged;
+  final ValueChanged<GoogleMapController>? onMapCreated;
+
   /// Corner radius of the map container. Pass 0 for full-bleed maps.
   final double borderRadius;
 
@@ -75,6 +85,11 @@ class EmployeeMapCanvas extends StatefulWidget {
     this.etaLabel,
     this.onTap,
     this.onMarkerDragEnd,
+    this.initialPosition,
+    this.fixedCenterPointer = false,
+    this.onCameraMoveStarted,
+    this.onCenterPositionChanged,
+    this.onMapCreated,
     this.borderRadius = 18,
   });
 
@@ -85,6 +100,7 @@ class EmployeeMapCanvas extends StatefulWidget {
 class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
   GoogleMapController? _controller;
   String _fittedSignature = '';
+  Size _mapSize = Size.zero;
 
   static bool _isValidPoint(double lat, double lng) =>
       lat.isFinite &&
@@ -149,6 +165,7 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
 
   Future<void> _framePoints({bool animate = true}) async {
     final markers = _validMarkers;
+    if (widget.fixedCenterPointer) return;
     if (markers.isEmpty) return;
     _fittedSignature = _signature;
     final selected = _selectedSpec();
@@ -217,6 +234,12 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
 
   CameraPosition _initialCamera() {
     final markers = _validMarkers;
+    if (markers.isEmpty && widget.initialPosition != null) {
+      return CameraPosition(target: widget.initialPosition!, zoom: 15);
+    }
+    if (markers.isEmpty) {
+      return const CameraPosition(target: LatLng(0, 0), zoom: 2);
+    }
     final lat =
         markers.map((m) => m.latitude).reduce((a, b) => a + b) / markers.length;
     final lng = markers.map((m) => m.longitude).reduce((a, b) => a + b) /
@@ -238,7 +261,9 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
   }
 
   Widget _buildMap(BuildContext context) {
-    if (_validMarkers.isEmpty) {
+    if (_validMarkers.isEmpty &&
+        widget.initialPosition == null &&
+        !widget.fixedCenterPointer) {
       final p = EmployeePalette.of(context);
       return Container(
         color: p.surfaceElevated,
@@ -268,11 +293,16 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
         markers: _buildMarkers(),
         onMapCreated: (controller) {
           _controller = controller;
+          widget.onMapCreated?.call(controller);
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _framePoints(animate: false);
+            if (mounted && !widget.fixedCenterPointer) {
+              _framePoints(animate: false);
+            }
           });
         },
         onTap: widget.onTap,
+        onCameraMoveStarted: widget.onCameraMoveStarted,
+        onCameraIdle: _onCameraIdle,
         scrollGesturesEnabled: interactive,
         zoomGesturesEnabled: interactive,
         rotateGesturesEnabled: interactive,
@@ -284,6 +314,19 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
         buildingsEnabled: true,
       ),
     );
+  }
+
+  Future<void> _onCameraIdle() async {
+    if (!widget.fixedCenterPointer || _mapSize.isEmpty) return;
+    final controller = _controller;
+    if (controller == null) return;
+    final position = await controller.getLatLng(
+      ScreenCoordinate(
+        x: (_mapSize.width / 2).round(),
+        y: (_mapSize.height / 2).round(),
+      ),
+    );
+    if (mounted) widget.onCenterPositionChanged?.call(position);
   }
 
   @override
@@ -302,43 +345,61 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _buildMap(context),
-            if (widget.etaLabel != null)
-              Positioned(
-                top: AppSpacing.sm,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.35),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            _mapSize = Size(constraints.maxWidth, constraints.maxHeight);
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                _buildMap(context),
+                if (widget.fixedCenterPointer)
+                  IgnorePointer(
+                    child: Center(
+                      child: Transform.translate(
+                        offset: const Offset(0, -18),
+                        child: const Icon(
+                          Icons.location_on,
+                          size: 40,
+                          color: AppColors.employeeHeader,
                         ),
-                      ],
-                    ),
-                    child: Text(
-                      widget.etaLabel!,
-                      style: AppTypography.caption(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
+                if (widget.etaLabel != null)
+                  Positioned(
+                    top: AppSpacing.sm,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.employeeHeader,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.employeeHeader.withValues(alpha: 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          widget.etaLabel!,
+                          style: AppTypography.caption(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );

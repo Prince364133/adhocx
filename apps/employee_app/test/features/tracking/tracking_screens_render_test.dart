@@ -49,7 +49,7 @@ void main() {
         expect(tester.takeException(), isNull);
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
         expect(scaffold.backgroundColor,
-            dark ? AppColors.bgDark : AppColors.bgLight);
+            dark ? AppColors.bgDark : AppColors.employeeBackground);
 
         await tester.pumpWidget(const SizedBox.shrink());
       });

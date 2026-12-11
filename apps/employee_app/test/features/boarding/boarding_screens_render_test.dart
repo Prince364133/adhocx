@@ -137,7 +137,7 @@ void main() {
         // QR scanner is a camera surface: black in both modes.
         final expected = name == 'Scan QR'
             ? AppColors.bgDark
-            : (dark ? AppColors.bgDark : AppColors.bgLight);
+            : (dark ? AppColors.bgDark : AppColors.employeeBackground);
         expect(scaffold.backgroundColor, expected);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -146,7 +146,8 @@ void main() {
     });
   }
 
-  testWidgets('boarding OTP screen displays the backend-issued OTP for the driver',
+  testWidgets(
+      'boarding OTP screen displays the backend-issued OTP for the driver',
       (tester) async {
     final provider = _seededBoardingProvider(boardingOtp: '4829');
     await _pump(tester, const BoardingOtpInputScreen(), dataProvider: provider);
@@ -176,7 +177,8 @@ void main() {
     expect(find.text('LANDED ${AppRoutes.boardingSuccessful}'), findsNothing);
   });
 
-  testWidgets('missing boarding OTP shows unavailable state but still allows status check',
+  testWidgets(
+      'missing boarding OTP shows unavailable state but still allows status check',
       (tester) async {
     final provider = _seededBoardingProvider(boardingOtp: null);
     await _pump(tester, const BoardingOtpInputScreen(), dataProvider: provider);

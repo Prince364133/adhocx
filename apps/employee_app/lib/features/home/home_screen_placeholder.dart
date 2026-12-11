@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
+import 'package:adhocx_employee/features/driver/profiles/contact_driver_actions.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
@@ -72,6 +73,8 @@ class _HomeScreenPlaceholderState extends State<HomeScreenPlaceholder> {
     final driver = (hasActiveTrip && nextTrip?['driver'] is Map)
         ? Map<String, dynamic>.from(nextTrip!['driver'] as Map)
         : null;
+    final driverPhone =
+        driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
     final vehicle = (hasActiveTrip && nextTrip?['vehicle'] is Map)
         ? Map<String, dynamic>.from(nextTrip!['vehicle'] as Map)
         : null;
@@ -145,10 +148,10 @@ class _HomeScreenPlaceholderState extends State<HomeScreenPlaceholder> {
                         : null,
                     isVerified: driver?['isVerified'] == true,
                     onCall: driver != null
-                        ? () => context.push(AppRoutes.contactDriverSheet)
+                        ? () => launchDriverCall(context, driverPhone)
                         : null,
                     onChat: driver != null
-                        ? () => context.push(AppRoutes.contactDriverSheet)
+                        ? () => launchDriverMessage(context, driverPhone)
                         : null,
                     onViewDetails: () => context.push(AppRoutes.driverDetails),
                   ),

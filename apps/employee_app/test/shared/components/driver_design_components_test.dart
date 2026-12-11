@@ -1,10 +1,12 @@
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_theme.dart';
 import 'package:adhocx_employee/widgets/employee_brand_logo.dart';
 import 'package:adhocx_employee/widgets/schedule_tab_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 Future<void> _pump(
   WidgetTester tester,
@@ -42,8 +44,46 @@ double _radiusOf(ButtonStyle style) {
 }
 
 void main() {
+  testWidgets('pill filter accepts a custom selected color', (tester) async {
+    await _pump(
+      tester,
+      EmployeePillFilter(
+        options: const ['All', 'Trips'],
+        selectedIndex: 0,
+        selectedColor: AppColors.employeeHeader,
+        onSelected: (_) {},
+      ),
+    );
+
+    final selectedSegment = tester.widget<AnimatedContainer>(
+      find
+          .descendant(
+            of: find.byType(EmployeePillFilter),
+            matching: find.byType(AnimatedContainer),
+          )
+          .first,
+    );
+    expect(
+      (selectedSegment.decoration! as BoxDecoration).color,
+      AppColors.employeeHeader,
+    );
+  });
+
+  testWidgets('Material primary actions use the employee purple',
+      (tester) async {
+    await _pump(tester, const SizedBox.shrink());
+
+    expect(AppTheme.lightTheme.colorScheme.primary, AppColors.employeeHeader);
+    expect(AppTheme.darkTheme.colorScheme.primary, AppColors.employeeHeader);
+    expect(
+      AppTheme.lightTheme.elevatedButtonTheme.style!.backgroundColor!
+          .resolve({}),
+      AppColors.employeeHeader,
+    );
+  });
+
   group('Buttons follow the Driver app spec', () {
-    testWidgets('primary: compact height, 8px radius, flat, brand primary',
+    testWidgets('primary: compact height, 8px radius, flat, employee purple',
         (tester) async {
       await _pump(tester, EmployeePrimaryButton(label: 'Go', onPressed: () {}));
 
@@ -51,7 +91,17 @@ void main() {
       final style = _styleOf(tester, ElevatedButton);
       expect(_radiusOf(style), 8);
       expect(style.elevation!.resolve({}), 0);
-      expect(style.backgroundColor!.resolve({}), AppColors.primary);
+      expect(style.backgroundColor!.resolve({}), AppColors.employeeHeader);
+    });
+
+    testWidgets('shared primary action uses employee purple', (tester) async {
+      await _pump(
+        tester,
+        AppPrimaryButton(text: 'Continue', onPressed: () {}),
+      );
+
+      expect(_styleOf(tester, ElevatedButton).backgroundColor!.resolve({}),
+          AppColors.employeeHeader);
     });
 
     testWidgets('secondary: compact height, 8px radius, 1.2px border',
@@ -112,16 +162,29 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.byIcon(Icons.directions_car_outlined));
-    expect(taps, [2]);
-    expect(
-        find.byIcon(Icons.calendar_month), findsOneWidget); // filled = active
+    await tester.tap(find.byIcon(Icons.person));
+    expect(taps, [1]);
     expect(find.byIcon(Icons.home_outlined), findsOneWidget); // outlined = idle
-    expect(find.text('Home'), findsNothing);
-    expect(find.text('Schedule'), findsNothing);
-    expect(find.text('Trips'), findsNothing);
-    expect(find.text('Profile'), findsNothing);
-    expect(tester.widget<Icon>(find.byIcon(Icons.calendar_month)).size, 28);
+    expect(find.byIcon(Icons.person), findsOneWidget); // filled = active
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+    expect(tester.widget<Icon>(find.byIcon(Icons.person)).size, 20);
+  });
+
+  testWidgets('map selection keeps a fixed centre pointer', (tester) async {
+    await _pump(
+      tester,
+      const EmployeeMapCanvas(
+        height: 280,
+        markers: [],
+        initialPosition: LatLng(12.9716, 77.5946),
+        fixedCenterPointer: true,
+        borderRadius: 0,
+      ),
+    );
+
+    expect(find.byIcon(Icons.location_on), findsOneWidget);
+    expect(find.text('Tap to retry'), findsNothing);
   });
 
   testWidgets('trip cards stay tappable without press or entrance effects',
@@ -253,7 +316,10 @@ void main() {
       ));
 
       final bar = tester.widget<AppBar>(find.byType(AppBar));
-      expect(bar.backgroundColor, dark ? AppColors.bgDark : AppColors.bgLight);
+      expect(
+        bar.backgroundColor,
+        dark ? AppColors.bgDark : AppColors.employeeBackground,
+      );
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
     });
   }

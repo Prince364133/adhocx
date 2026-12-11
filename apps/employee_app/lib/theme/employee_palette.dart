@@ -22,7 +22,8 @@ class EmployeePalette {
       EmployeePalette._(Theme.of(context).brightness == Brightness.dark);
 
   /// Page background (Scaffold / AppBar).
-  Color get background => isDark ? AppColors.bgDark : AppColors.bgLight;
+  Color get background =>
+      isDark ? AppColors.bgDark : AppColors.employeeBackground;
 
   /// Cards, sheets, inputs.
   Color get surface => isDark ? AppColors.surfaceDark : AppColors.surfaceLight;

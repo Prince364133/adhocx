@@ -1,4 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { StorageService } from '../src/common/storage/storage.service';
 
 describe('StorageService', () => {
@@ -78,5 +81,56 @@ describe('StorageService', () => {
     expect(result.checksum).toBeDefined();
 
     await service.deleteFile(result.filename);
+  });
+
+  it('should use R2 and not fall back to local disk when an R2 upload fails', async () => {
+    const envKeys = [
+      'STORAGE_DRIVER',
+      'R2_ACCESS_KEY_ID',
+      'R2_SECRET_ACCESS_KEY',
+      'R2_ENDPOINT',
+    ] as const;
+    const previousEnv = Object.fromEntries(
+      envKeys.map((key) => [key, process.env[key]]),
+    );
+
+    process.env.STORAGE_DRIVER = 'r2';
+    process.env.R2_ACCESS_KEY_ID = 'test-access-key';
+    process.env.R2_SECRET_ACCESS_KEY = 'test-secret-key';
+    process.env.R2_ENDPOINT = 'https://account.r2.cloudflarestorage.com';
+
+    try {
+      const r2Service = new StorageService();
+      const send = jest
+        .fn()
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce(new Error('R2 unavailable'));
+      Reflect.set(r2Service, 's3Client', { send });
+
+      const file = {
+        buffer: Buffer.from([
+          0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00,
+          0x01, 0x01, 0x01, 0x00, 0x48, 0x00, 0x48, 0x00, 0x00, 0xff, 0xdb,
+        ]),
+        originalname: 'support-image.jpg',
+        mimetype: 'image/jpeg',
+      };
+      const result = await r2Service.saveFile(file);
+      expect(result.storageProvider).toBe('r2');
+
+      await expect(
+        r2Service.saveFile(file),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(send).toHaveBeenCalledTimes(2);
+    } finally {
+      for (const key of envKeys) {
+        const previousValue = previousEnv[key];
+        if (previousValue === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = previousValue;
+        }
+      }
+    }
   });
 });

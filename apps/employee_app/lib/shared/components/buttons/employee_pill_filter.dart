@@ -6,7 +6,7 @@ import '../../../theme/app_typography.dart';
 
 /// Segmented filter bar (Notifications, Trip History, Schedule, Requests).
 /// Driver app design (AppSegmentedControl): bordered surface container,
-/// 8px-radius selected segment in brand primary, optional count chips.
+/// 8px-radius selected segment in brand primary or a caller-provided color.
 class EmployeePillFilter extends StatelessWidget {
   final List<String> options;
   final int selectedIndex;
@@ -14,6 +14,7 @@ class EmployeePillFilter extends StatelessWidget {
   final Map<int, int>? counts;
   final EdgeInsetsGeometry padding;
   final Color? backgroundColor;
+  final Color selectedColor;
 
   const EmployeePillFilter({
     super.key,
@@ -26,6 +27,7 @@ class EmployeePillFilter extends StatelessWidget {
       vertical: AppSpacing.sm,
     ),
     this.backgroundColor,
+    this.selectedColor = AppColors.primary,
   });
 
   @override
@@ -67,7 +69,7 @@ class EmployeePillFilter extends StatelessWidget {
                       vertical: AppSpacing.sm + 2,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primary : Colors.transparent,
+                      color: isSelected ? selectedColor : Colors.transparent,
                       borderRadius: AppRadius.borderMd,
                     ),
                     child: Row(
@@ -150,7 +152,9 @@ class EmployeeIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveBg = backgroundColor ??
-        (isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceElevatedLight);
+        (isDark
+            ? AppColors.surfaceElevatedDark
+            : AppColors.surfaceElevatedLight);
     final effectiveColor = iconColor ??
         (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight);
 
