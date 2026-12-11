@@ -97,7 +97,7 @@ export class ManualDispatchController {
   @ApiOperation({ summary: 'Get driver brief for manual assignment eligibility' })
   driverBrief(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('nearRequirementId') nearRequirementId?: string,
+    @Query('nearRequirementId', new ParseUUIDPipe({ optional: true })) nearRequirementId?: string,
   ): Promise<OpsOnlineDriverDto> {
     return this.manualDispatch.driverBrief(id, nearRequirementId);
   }

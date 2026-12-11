@@ -435,6 +435,12 @@ export class RequirementsService {
       }
     }
 
+    this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_CREATED', {
+      requirementId: requirement.id,
+      status: requirement.status,
+      dispatchPolicy,
+    });
+
     return this.mapToDto({
       ...requirement,
       pricingSnapshot: pricingSnapshotData,
@@ -765,7 +771,6 @@ export class RequirementsService {
           attemptNumber: o.attemptNumber ?? 1,
           status: o.status,
           source: (o.source as OfferSource | undefined) ?? undefined,
-          waveNumber: o.waveNumber ?? undefined,
           createdAt: o.createdAt.toISOString(),
           expiresAt: o.expiresAt.toISOString(),
           respondedAt: o.respondedAt ? o.respondedAt.toISOString() : undefined,
@@ -1211,6 +1216,11 @@ export class RequirementsService {
       await this.scheduler.cancel(`schedule-notify:${id}`);
       await this.scheduler.cancel(`schedule-dispatch:${id}`);
     }
+
+    this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_CANCELLED', {
+      requirementId: id,
+      status: RequirementStatus.CANCELLED,
+    });
 
     return this.mapToDto(updated);
   }

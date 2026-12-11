@@ -1426,7 +1426,20 @@ function BookingsList(props: any) {
                     <Button variant="secondary" size="sm" disabled={actionBusy === `${b.id}:retry`} onClick={() => bookingAction(b.id, 'retry')}>Retry</Button>
                   )}
                   {cancellable(b.status) && (
-                    <Button variant="danger" size="sm" disabled={actionBusy === `${b.id}:cancel`} onClick={() => { if (confirm('Cancel this booking?')) bookingAction(b.id, 'cancel'); }}>Cancel</Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={actionBusy === `${b.id}:cancel`}
+                      onClick={() => {
+                        const manualActive = Boolean((b as any).manualQueueAt || (b as any).dispatchPolicy === 'MANUAL');
+                        const msg = manualActive
+                          ? 'Operations team is manually assigning a driver to this booking. Please do not cancel unless you no longer need it. Cancel anyway?'
+                          : 'Cancel this booking?';
+                        if (confirm(msg)) bookingAction(b.id, 'cancel');
+                      }}
+                    >
+                      Cancel
+                    </Button>
                   )}
                   {expandedId === b.id ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
                 </div>
@@ -1480,7 +1493,13 @@ function BookingDetail({ detail }: { detail: any }) {
       <div>
         <div style={labelStyle}>Assigned drivers</div>
         {drivers.length === 0 ? (
-          <div style={{ color: 'var(--text-muted)' }}>{detail?.status === 'NO_DRIVER_AVAILABLE' ? 'No driver found — retry dispatch.' : 'Searching for drivers…'}</div>
+          <div style={{ color: 'var(--text-muted)' }}>
+            {detail?.status === 'NO_DRIVER_AVAILABLE'
+              ? 'No driver found — retry dispatch.'
+              : detail?.manualQueueAt || detail?.dispatchPolicy === 'MANUAL'
+                ? 'Operations team is manually assigning a driver — please do not cancel.'
+                : 'Searching for drivers…'}
+          </div>
         ) : (
           drivers.map((d: any) => (
             <div key={d.assignmentId || d.driverId} style={{ marginBottom: 6 }}>

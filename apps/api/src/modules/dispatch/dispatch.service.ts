@@ -358,7 +358,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         expiresAt: { lte: now },
         ...(specificRequirementId ? { requirementId: specificRequirementId } : {}),
       },
-      include: { requirement: true },
+      include: { requirement: true, driver: { select: { fullName: true } } },
       take: 500,
     });
 
@@ -396,6 +396,13 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       });
       if (offer.source === OfferSource.OPS_MANUAL) {
         this.notifications.emitEvent('ops:manual-dispatch', 'MANUAL_OFFER_EXPIRED', {
+          offerId: offer.id,
+          requirementId: offer.requirementId,
+          driverId: offer.driverId,
+          driverName: (offer as any).driver?.fullName || 'Driver',
+        });
+      } else {
+        this.notifications.emitEvent('ops:manual-dispatch', 'OFFER_EXPIRED', {
           offerId: offer.id,
           requirementId: offer.requirementId,
           driverId: offer.driverId,
@@ -840,7 +847,6 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
     const offerTtlMs = DispatchConfig.offerTtlMs;
     const expiresInSeconds = Math.round(offerTtlMs / 1000);
-    const expiresAt = new Date(Date.now() + offerTtlMs);
     const dropLat = Number(requirement.dropLat || 0);
     const dropLng = Number(requirement.dropLng || 0);
 
@@ -890,6 +896,9 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       (requirement as any)?.zonalQuote?.hasEscort ||
       (typeof requirement.notes === 'string' && requirement.notes.includes('Security Escort: Required')),
     );
+
+    // Start offer TTL after routing completes so Google Maps latency doesn't consume the driver's countdown.
+    const expiresAt = new Date(Date.now() + offerTtlMs);
 
     const createdOffers = await Promise.all(
       selectedCandidates.map(async (candidate) => {
@@ -1013,6 +1022,12 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     await this.scheduler?.schedule(`wave:${requirementId}:${waveNumber}`, expiresAt.getTime() + WAVE_FIRE_GRACE_MS);
 
     this.notifications.emitEvent(`vendor:${requirement.vendorId}`, 'REQUIREMENT_DISPATCHING', {
+      requirementId,
+      status: updatedStatus,
+      offersDispatched: createdOffers.length,
+      wave: waveNumber,
+    });
+    this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_DISPATCHING', {
       requirementId,
       status: updatedStatus,
       offersDispatched: createdOffers.length,

@@ -40,7 +40,8 @@ export const RequirementQueuePanel: React.FC<Props> = ({
   loading,
   onRefresh,
 }) => {
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  // Track groups explicitly toggled by the user; multi-requirement groups start minimized by default.
+  const [groupToggles, setGroupToggles] = useState<Record<string, boolean>>({});
 
   const groups = useMemo(() => {
     const map = new Map<string, OpsManualRequirementListItemDto[]>();
@@ -58,13 +59,11 @@ export const RequirementQueuePanel: React.FC<Props> = ({
     }));
   }, [items]);
 
-  const toggleGroup = (key: string) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggleGroup = (key: string, currentlyCollapsed: boolean) => {
+    setGroupToggles((prev) => ({
+      ...prev,
+      [key]: !currentlyCollapsed,
+    }));
   };
 
   return (
@@ -157,12 +156,13 @@ export const RequirementQueuePanel: React.FC<Props> = ({
           </div>
         ) : (
           groups.map((group) => {
-            const collapsed = collapsedGroups.has(group.key);
+            const defaultCollapsed = group.items.length > 1;
+            const collapsed = groupToggles[group.key] ?? defaultCollapsed;
             return (
               <div key={group.key} style={{ marginBottom: '10px' }}>
                 <button
                   type="button"
-                  onClick={() => toggleGroup(group.key)}
+                  onClick={() => toggleGroup(group.key, collapsed)}
                   style={{
                     width: '100%',
                     display: 'flex',

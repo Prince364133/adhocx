@@ -126,11 +126,13 @@ export class OffersService {
       }
 
       // Category codes are compared directly; the database catalogue defines the available types.
+      // OPS_MANUAL offers are exempt because ops already audited any vehicle-mismatch override.
       if (driver.vehicleType) {
         const normalizeCategory = (value: unknown) =>
           String(value ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
         const dNorm = normalizeCategory(driver.vehicleType);
         offers = offers.filter((o) => {
+          if (o.source === OfferSource.OPS_MANUAL) return true;
           const reqType = normalizeCategory(o.requirement?.vehicleType || o.vehicleType);
           if (!reqType) return true;
           return dNorm === reqType;
@@ -283,12 +285,42 @@ export class OffersService {
       throw new ForbiddenException('Not authorized to accept this offer');
     }
 
+    // Idempotent accept: if this same driver already accepted this offer (e.g. double-tap or
+    // overlay + main-app race), return the accepted offer instead of throwing a false conflict.
+    if (offer.status === OfferStatus.ACCEPTED) {
+      const dtoOut = {
+        id: offer.id,
+        requirementId: offer.requirementId,
+        driverId: offer.driverId,
+        vehicleType: offer.vehicleType,
+        pickupLocation: {
+          latitude: Number(offer.requirement.pickupLat),
+          longitude: Number(offer.requirement.pickupLng),
+          address: sanitizeStopAddress(offer.requirement.pickupAddress, 'Pickup Location'),
+        },
+        dropLocation: {
+          latitude: Number(offer.requirement.dropLat),
+          longitude: Number(offer.requirement.dropLng),
+          address: sanitizeStopAddress(offer.requirement.dropAddress, 'Drop Location'),
+        },
+        reportingTime: offer.requirement.reportingTime.toISOString(),
+        offeredRate: Number(offer.offeredRate),
+        status: OfferStatus.ACCEPTED,
+        source: (offer.source as OfferSource | undefined) ?? OfferSource.AUTOMATIC,
+        waveNumber: offer.waveNumber,
+        expiresAt: offer.expiresAt.toISOString(),
+        createdAt: offer.createdAt.toISOString(),
+      };
+      return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(dtoOut as any) : dtoOut;
+    }
+
     // Validate state transition: only SENT -> ACCEPTED is legal
     validateOfferTransition(offer.status as OfferStatus, OfferStatus.ACCEPTED);
 
-    // Validate expiry (the reaper owns the SENT -> EXPIRED transition and its accounting)
+    // Validate expiry with a 2s network-transit grace (reaper owns SENT -> EXPIRED)
     const now = new Date();
-    if (now > offer.expiresAt) {
+    const acceptGraceMs = 2000;
+    if (now.getTime() > offer.expiresAt.getTime() + acceptGraceMs) {
       throw new ConflictException('This offer has expired');
     }
 
@@ -296,7 +328,7 @@ export class OffersService {
     const txResult = await this.db.$transaction(async (tx) => {
       // Claim the offer first: loses cleanly to a concurrent expiry/decline/cancel
       const claimed = await tx.offer.updateMany({
-        where: { id: offerId, status: OfferStatus.SENT, expiresAt: { gt: new Date() } },
+        where: { id: offerId, status: OfferStatus.SENT, expiresAt: { gt: new Date(Date.now() - acceptGraceMs) } },
         data: { status: OfferStatus.ACCEPTED, respondedAt: new Date() },
       });
       if (claimed.count === 0) {
@@ -581,8 +613,18 @@ export class OffersService {
         offerId,
         requirementId: txResult.requirement.id,
         driverId: driver.id,
+        driverName: driver.fullName,
         tripId: txResult.trip.id,
         assignmentId: txResult.assignment.id,
+        status: txResult.newStatus,
+      });
+    } else {
+      this.notifications.emitEvent('ops:manual-dispatch', 'OFFER_ACCEPTED', {
+        offerId,
+        requirementId: txResult.requirement.id,
+        driverId: driver.id,
+        driverName: driver.fullName,
+        tripId: txResult.trip.id,
         status: txResult.newStatus,
       });
     }
@@ -661,15 +703,18 @@ export class OffersService {
     }
     const updated = { ...offer, status: OfferStatus.DECLINED };
 
-    // Behavioural feedback uses the dispatch-time distance stored on the offer, not live GPS
-    await this.behavior?.recordOutcome({
-      offerId,
-      driverId: driver.id,
-      outcome: 'DECLINED',
-      distanceKm: offer.distanceKm,
-      seenAt: offer.seenAt ?? new Date(),
-      requirement: offer.requirement,
-    });
+    // Behavioural feedback uses the dispatch-time distance stored on the offer, not live GPS.
+    // OPS_MANUAL offers bypass auto-cooldown penalties so ops can immediately reassign if needed.
+    if ((offer.source ?? OfferSource.AUTOMATIC) !== OfferSource.OPS_MANUAL) {
+      await this.behavior?.recordOutcome({
+        offerId,
+        driverId: driver.id,
+        outcome: 'DECLINED',
+        distanceKm: offer.distanceKm,
+        seenAt: offer.seenAt ?? new Date(),
+        requirement: offer.requirement,
+      });
+    }
 
     await this.audit.log({
       userId: driverUserId,
@@ -696,9 +741,17 @@ export class OffersService {
         offerId,
         requirementId: offer.requirementId,
         driverId: driver.id,
+        driverName: driver.fullName,
         reason: reason ?? 'DECLINED_BY_DRIVER',
       });
     } else {
+      this.notifications.emitEvent('ops:manual-dispatch', 'OFFER_DECLINED', {
+        offerId,
+        requirementId: offer.requirementId,
+        driverId: driver.id,
+        driverName: driver.fullName,
+        reason: reason ?? 'DECLINED_BY_DRIVER',
+      });
       // Replace the declined offer (dispatch keeps live offers within budget; wave timers untouched)
       this.dispatchService.dispatchRequirement(offer.requirementId).catch((err) => {
         this.logger.warn(`Redispatch after decline failed for requirement ${offer.requirementId}: ${err.message}`);

@@ -170,8 +170,17 @@ export class ManualDispatchService {
     } else if (queue === 'OFFERS_PENDING') {
       where.offers = { some: { status: OfferStatus.SENT } };
       where.status = { in: OPEN_STATUSES };
-    } else if (queue === 'COMPLETED' || query.includeCompleted === 'true') {
-      where.status = { in: [...OPEN_STATUSES, RequirementStatus.FULFILLED, RequirementStatus.COMPLETED] };
+    } else if (queue === 'IN_PROGRESS') {
+      where.status = {
+        in: [RequirementStatus.PARTIALLY_FULFILLED, RequirementStatus.FULFILLED, RequirementStatus.IN_PROGRESS],
+      };
+      where.assignments = {
+        some: { trip: { status: { in: ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] } } },
+      };
+    } else if (queue === 'COMPLETED') {
+      where.status = { in: [RequirementStatus.COMPLETED] };
+    } else if (query.includeCompleted === 'true') {
+      where.status = { in: [...OPEN_STATUSES, RequirementStatus.FULFILLED, RequirementStatus.IN_PROGRESS, RequirementStatus.COMPLETED] };
     } else {
       where.status = { in: OPEN_STATUSES };
     }
@@ -204,7 +213,7 @@ export class ManualDispatchService {
 
     const now = Date.now();
     const mapped = items
-      .filter((r: any) => r.quantity > r.assignedQuantity || query.includeCompleted === 'true' || queue === 'COMPLETED')
+      .filter((r: any) => r.quantity > r.assignedQuantity || query.includeCompleted === 'true' || queue === 'COMPLETED' || queue === 'IN_PROGRESS')
       .map((r: any) => this.toListItem(r, now));
 
     return { items: mapped, total, page, pageSize: limit };
@@ -222,7 +231,6 @@ export class ManualDispatchService {
           orderBy: { createdAt: 'desc' },
         },
         assignments: {
-          where: { status: { not: 'CANCELLED' } },
           include: {
             driver: { include: { user: true, vehicles: { take: 1 } } },
             trip: { select: { id: true, status: true } },
@@ -260,15 +268,38 @@ export class ManualDispatchService {
       driverPhone: a.driver?.phone || a.driver?.user?.phone,
       vehiclePlate: a.driver?.vehiclePlate || a.driver?.vehicles?.[0]?.registrationNumber,
       tripId: a.trip?.id,
+      tripStatus: a.trip?.status,
       status: a.status,
       createdAt: a.createdAt.toISOString(),
     }));
+
+    const points = this.routePoints(requirement);
+    let encodedPolyline: string | undefined;
+    let routeDistanceKm: number | undefined;
+    let routeDurationMinutes: number | undefined;
+    if (points.length >= 2 && this.googleMaps?.computeOptimizedMultiStopRoute) {
+      try {
+        const roadRoute = await this.googleMaps.computeOptimizedMultiStopRoute(
+          points.map((p) => ({ latitude: p.latitude, longitude: p.longitude })),
+        );
+        if (roadRoute) {
+          encodedPolyline = roadRoute.encodedPolyline;
+          routeDistanceKm = roadRoute.distanceKm;
+          routeDurationMinutes = roadRoute.durationMinutes;
+        }
+      } catch {
+        // fallback to client routing if Routes API is temporarily unavailable
+      }
+    }
 
     return {
       ...base,
       offers,
       assignments,
-      routePoints: this.routePoints(requirement),
+      routePoints: points,
+      encodedPolyline,
+      routeDistanceKm,
+      routeDurationMinutes,
       customBookingItinerary: (requirement.customBookingItinerary as Record<string, unknown> | null) ?? undefined,
     };
   }
@@ -283,10 +314,21 @@ export class ManualDispatchService {
     if (query.availabilityStatus) {
       where.availabilityStatus = query.availabilityStatus;
     } else if (!includeOffline) {
-      where.availabilityStatus = { in: ['AVAILABLE', 'BUSY'] };
+      where.availabilityStatus = 'AVAILABLE';
     }
-    if (!includeOffline) where.lastLocationAt = { not: null };
-    if (query.verificationStatus) where.verificationStatus = query.verificationStatus;
+    if (!includeOffline) {
+      where.verificationStatus = query.verificationStatus ?? 'VERIFIED';
+      where.user = { status: 'ACTIVE' };
+      where.AND = where.AND ?? [];
+      where.AND.push({
+        OR: [
+          { lastLocationAt: { not: null } },
+          { currentLat: { not: null }, currentLng: { not: null } },
+        ],
+      });
+    } else if (query.verificationStatus) {
+      where.verificationStatus = query.verificationStatus;
+    }
     if (query.vehicleType) {
       where.OR = [
         { vehicleType: { equals: query.vehicleType, mode: 'insensitive' } },
@@ -357,12 +399,21 @@ export class ManualDispatchService {
     );
     if (query.freshness) items = items.filter((d) => d.locationFreshness === query.freshness);
     if (query.nearRequirementId) {
-      items = items
-        .filter((d) => d.currentLat !== undefined && d.currentLng !== undefined)
-        .sort((a, b) => (a.distanceToPickupKm ?? Infinity) - (b.distanceToPickupKm ?? Infinity));
+      if (!includeOffline) {
+        const maxRadiusKm = PickupRadiusConfig.maxPickupRadiusKm;
+        items = items.filter(
+          (d) =>
+            d.currentLat !== undefined &&
+            d.currentLng !== undefined &&
+            d.distanceToPickupKm !== undefined &&
+            d.distanceToPickupKm <= maxRadiusKm,
+        );
+      }
+      items = items.sort((a, b) => (a.distanceToPickupKm ?? Infinity) - (b.distanceToPickupKm ?? Infinity));
     }
 
-    return { items, total: query.freshness ? items.length : total, page, pageSize: limit };
+    const filteredTotal = query.freshness || (query.nearRequirementId && !includeOffline) ? items.length : total;
+    return { items, total: filteredTotal, page, pageSize: limit };
   }
 
   async searchDrivers(query: OpsDriverSearchQueryDto) {
@@ -415,6 +466,7 @@ export class ManualDispatchService {
     const idemKey = dto.idempotencyKey?.trim().slice(0, 128);
     const idemStoreKey = idemKey ? `idem:ops-manual-offer:${requirementId}:${user.id}:${idemKey}` : null;
     let idemLockKey: string | null = null;
+    let idemCompleted = false;
     if (idemStoreKey && this.redis) {
       const prior = await this.redis.get(idemStoreKey);
       if (prior) {
@@ -430,6 +482,7 @@ export class ManualDispatchService {
       }
     }
 
+    try {
     const requirement = await this.db.requirement.findUnique({
       where: { id: requirementId },
       include: {
@@ -541,8 +594,8 @@ export class ManualDispatchService {
           source: OfferSource.OPS_MANUAL,
           waveNumber: 0,
           expiresAt,
-          distanceKm: driver.currentLat != null && driver.currentLng != null
-            ? this.locations.calculateDistanceKm(pickupLat, pickupLng, Number(driver.currentLat), Number(driver.currentLng))
+          distanceKm: effLat !== undefined && effLng !== undefined
+            ? this.locations.calculateDistanceKm(pickupLat, pickupLng, effLat, effLng)
             : null,
           etaMinutes: null,
         },
@@ -644,6 +697,7 @@ export class ManualDispatchService {
       offerId: offer.id,
       requirementId,
       driverId: driver.id,
+      driverName: driver.fullName || driver.user?.fullName || 'Driver',
       expiresAt: expiresAt.toISOString(),
       offeredRate,
     });
@@ -651,7 +705,7 @@ export class ManualDispatchService {
     const updatedReq = await this.db.requirement.findUnique({ where: { id: requirementId } });
     if (idemStoreKey && this.redis) {
       await this.redis.set(idemStoreKey, offer.id, 86400);
-      if (idemLockKey) await this.redis.releaseLock(idemLockKey);
+      idemCompleted = true;
     }
     return {
       offerId: offer.id,
@@ -665,14 +719,23 @@ export class ManualDispatchService {
       requirementStatus: (updatedReq?.status as RequirementStatus) ?? requirement.status as RequirementStatus,
       remainingQuantity: Math.max(0, (updatedReq?.quantity ?? requirement.quantity) - (updatedReq?.assignedQuantity ?? requirement.assignedQuantity)),
     };
+    } finally {
+      if (idemLockKey && this.redis) {
+        await this.redis.releaseLock(idemLockKey).catch(() => undefined);
+      }
+      void idemCompleted;
+    }
   }
 
-  /** Rebuild the offer response for an idempotent replay; null when the stored offer is gone. */
+  /** Rebuild the offer response for an idempotent replay; null when the stored offer is gone or terminal/inactive. */
   private async replayManualOffer(stored: string, requirementId: string): Promise<OpsManualOfferResponseDto | null> {
     if (stored === 'PENDING') return null;
     const offer = await this.db.offer.findUnique({ where: { id: stored } });
     const req = await this.db.requirement.findUnique({ where: { id: requirementId } });
     if (!offer || !req) return null;
+    // Never replay a declined, expired, or cancelled offer when ops reassigns the same driver.
+    if (offer.status !== OfferStatus.SENT && offer.status !== OfferStatus.ACCEPTED) return null;
+    if (offer.status === OfferStatus.SENT && new Date(offer.expiresAt).getTime() <= Date.now()) return null;
     const expiresAt = new Date(offer.expiresAt);
     return {
       offerId: offer.id,
@@ -751,7 +814,10 @@ export class ManualDispatchService {
   }
 
   async cancelManualOffer(offerId: string, dto: { reason?: string }, user: AuthUserDto) {
-    const offer = await this.db.offer.findUnique({ where: { id: offerId }, include: { requirement: true } });
+    const offer = await this.db.offer.findUnique({
+      where: { id: offerId },
+      include: { requirement: true, driver: { select: { fullName: true } } },
+    });
     if (!offer) throw new NotFoundException('Offer not found');
     if (offer.source !== OfferSource.OPS_MANUAL) throw new BadRequestException('Only manual offers can be cancelled here');
     if (offer.status !== OfferStatus.SENT) throw new ConflictException(`Offer is ${offer.status}`);
@@ -779,6 +845,7 @@ export class ManualDispatchService {
       offerId,
       requirementId: offer.requirementId,
       driverId: offer.driverId,
+      driverName: offer.driver?.fullName || 'Driver',
       reason: dto.reason,
     });
     await this.audit.log({
@@ -1063,7 +1130,7 @@ export class ManualDispatchService {
     if (driver.verificationStatus !== 'VERIFIED') reasons.push('DRIVER_NOT_VERIFIED');
     if (driver.availabilityStatus === 'OFFLINE' || driver.availabilityStatus === 'UNAVAILABLE') reasons.push('DRIVER_NOT_ONLINE');
     if (driver.availabilityStatus === 'BUSY') reasons.push('DRIVER_HAS_ACTIVE_TRIP');
-    if (driver.cooldownUntil && new Date(driver.cooldownUntil).getTime() > now) reasons.push('DRIVER_IN_COOLDOWN');
+    if (driver.cooldownUntil && new Date(driver.cooldownUntil).getTime() > now) warnings.push('DRIVER_IN_COOLDOWN');
     if (locationAgeSec > PickupRadiusConfig.maxLocationAgeSec) reasons.push('LOCATION_STALE');
     if (!hasLocation) reasons.push('NO_LOCATION');
     if (driver.dlExpiry && new Date(driver.dlExpiry).getTime() <= now) reasons.push('DL_EXPIRED');

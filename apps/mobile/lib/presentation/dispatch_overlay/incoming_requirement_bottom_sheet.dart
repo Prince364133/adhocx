@@ -342,10 +342,33 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
         setState(() => _isSubmitting = false);
         final errStr = e.toString().toLowerCase();
 
-        // Edge Case: Expired or already claimed by another driver
-        if (errStr.contains('expired') || errStr.contains('fulfilled') || errStr.contains('conflict')) {
+        // Edge Case: Active trip / expired / already claimed by another driver
+        if (errStr.contains('already have an active trip')) {
           _showSafeToast(
-            'This trip was already claimed by another driver or expired.',
+            'You already have an active trip. Complete it before accepting another.',
+            backgroundColor: AppColors.warning,
+            toastLength: Toast.LENGTH_LONG,
+          );
+          if (mounted) _startCountdown();
+          return;
+        }
+        if (errStr.contains('expired')) {
+          _showSafeToast(
+            'This trip offer has expired.',
+            backgroundColor: AppColors.warning,
+            toastLength: Toast.LENGTH_LONG,
+          );
+          if (widget.overlayPresentation) {
+            widget.onOverlayExpired?.call();
+          } else {
+            Navigator.of(context).pop(false);
+            widget.onDismissed?.call();
+          }
+          return;
+        }
+        if (errStr.contains('fulfilled') || errStr.contains('no longer available') || errStr.contains('claimed')) {
+          _showSafeToast(
+            'This trip was already claimed by another driver.',
             backgroundColor: AppColors.warning,
             toastLength: Toast.LENGTH_LONG,
           );

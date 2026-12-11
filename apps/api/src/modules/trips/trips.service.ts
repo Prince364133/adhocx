@@ -785,6 +785,12 @@ export class TripsService {
     // Notify driver in real-time
     this.notifications.emitEvent(`driver:${updated?.driverId ?? trip.driverId}`, 'TRIP_ARRIVED', { tripId: id });
     this.notifications.emitEvent(`user:${driverUserId}`, 'TRIP_ARRIVED', { tripId: id });
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_DRIVER_ARRIVED', {
+      tripId: id,
+      requirementId: updated?.requirementId ?? trip.requirementId,
+      driverId: trip.driverId,
+      status: TripStatus.ARRIVED,
+    });
 
     // FCM Push to Vendor: Driver Arrived with OTP
     if (updated?.requirement?.vendor?.userId) {
@@ -879,6 +885,12 @@ export class TripsService {
     });
     this.notifications.emitEvent(`driver:${trip.driverId}`, 'TRIP_STARTED', { tripId: id });
     this.notifications.emitEvent(`user:${driverUserId}`, 'TRIP_STARTED', { tripId: id });
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_STARTED', {
+      tripId: id,
+      requirementId: updated.requirementId,
+      driverId: trip.driverId,
+      status: TripStatus.IN_PROGRESS,
+    });
 
     // FCM Push to Vendor: Trip Started
     const vendorRecord = await this.db.vendor.findUnique({
@@ -1372,6 +1384,12 @@ export class TripsService {
       tripId: id,
       ...(isFleetDriver ? {} : { totalEarnings: totalDriverEarnings }),
     });
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_COMPLETED', {
+      tripId: id,
+      requirementId: updated.requirementId,
+      driverId: updated.driverId,
+      status: TripStatus.COMPLETED,
+    });
 
     // FCM Push to Driver: hide earnings for fleet-associated drivers
     this.notifications.sendPushToUser(driverUserId, {
@@ -1828,6 +1846,14 @@ export class TripsService {
     }
 
     this.notifications.emitEvent(`driver:${updated.driverId}`, 'TRIP_CANCELLED', cancelEventPayload);
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_CANCELLED', {
+      tripId: id,
+      requirementId: updated.requirementId,
+      driverId: updated.driverId,
+      driverName: trip.driver?.fullName,
+      cancelledByRole: role,
+      status: TripStatus.CANCELLED,
+    });
     if (trip.driver?.userId) {
       this.notifications.emitEvent(`user:${trip.driver.userId}`, 'TRIP_CANCELLED', cancelEventPayload);
       this.notifications
@@ -2290,6 +2316,12 @@ export class TripsService {
     this.notifications.emitEvent(`vendor:${updated.vendorId}`, 'TRIP_NO_SHOW', {
       tripId: id,
       requirementId: updated.requirementId,
+    });
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_NO_SHOW', {
+      tripId: id,
+      requirementId: updated.requirementId,
+      driverId: trip.driverId,
+      status: TripStatus.NO_SHOW,
     });
 
     await this.audit.log({

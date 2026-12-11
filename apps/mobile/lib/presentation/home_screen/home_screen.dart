@@ -51,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _isLoading = true;
   bool _isWalletLoading = true;
   bool _isTogglingOnline = false;
+  bool _isAcceptingOffer = false;
   String? _togglingOnlineStep;
   String _driverName = 'Driver';
   double _availablePayoutBalance = 0.0;
@@ -1595,17 +1596,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Expanded(
                       flex: 2,
                       child: ElevatedButton(
-                        onPressed: () async {
-                          try {
-                            if (offerId != null) {
-                              await DriverService.instance.acceptOffer(offerId);
-                            }
-                            Fluttertoast.showToast(msg: 'Trip Accepted successfully!', backgroundColor: AppColors.accentGreenDark);
-                            _loadLiveDriverData(silent: false);
-                          } catch (e) {
-                            Fluttertoast.showToast(msg: 'Accept failed: $e', backgroundColor: AppColors.error);
-                          }
-                        },
+                        onPressed: _isAcceptingOffer
+                            ? null
+                            : () async {
+                                setState(() => _isAcceptingOffer = true);
+                                try {
+                                  if (offerId != null) {
+                                    await DriverService.instance.acceptOffer(offerId);
+                                  }
+                                  Fluttertoast.showToast(msg: 'Trip Accepted successfully!', backgroundColor: AppColors.accentGreenDark);
+                                  _loadLiveDriverData(silent: false);
+                                } catch (e) {
+                                  Fluttertoast.showToast(msg: 'Accept failed: $e', backgroundColor: AppColors.error);
+                                } finally {
+                                  if (mounted) setState(() => _isAcceptingOffer = false);
+                                }
+                              },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.accentGreenDark,
                           foregroundColor: Colors.white,
