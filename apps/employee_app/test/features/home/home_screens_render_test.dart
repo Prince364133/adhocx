@@ -181,8 +181,16 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-        expect(scaffold.backgroundColor,
-            dark ? AppColors.bgDark : AppColors.bgLight);
+        final usesRedesignedHome =
+            name == 'Home upcoming pickup' || name == 'Home upcoming drop';
+        expect(
+          scaffold.backgroundColor,
+          dark && usesRedesignedHome
+              ? const Color(0xFF0D1526)
+              : dark
+                  ? AppColors.bgDark
+                  : AppColors.bgLight,
+        );
         // Exactly one SOS shortcut and one bottom navigation bar.
         expect(find.byType(EmployeeSosButton), findsOneWidget);
         expect(find.byType(EmployeeBottomNavBar), findsOneWidget);
@@ -203,7 +211,36 @@ void main() {
 
     expect(tester.takeException(), isNull);
     for (final label in [
-      'Details',
+      'Welcome back,',
+      'Ananya Sharma',
+      'Acme Corp • HITEC City Campus',
+      'Office Pickup (Login)',
+      'Confirmed',
+      'Track Cab Live',
+      'SOS',
+      'Home',
+      'Schedule',
+      'Trips',
+      'Support',
+      'Profile',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: '$label should render');
+    }
+    for (final routeLabel in [
+      'Pickup: Madhapur Main Rd',
+      'Drop: HITEC City Campus',
+    ]) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is RichText && widget.text.toPlainText() == routeLabel,
+        ),
+        findsOneWidget,
+        reason: '$routeLabel should render',
+      );
+    }
+
+    for (final label in [
       'Request Change',
       'Cancel Trip',
       'TS09UB7845',
@@ -216,6 +253,7 @@ void main() {
         reason: '$label should remain readable on a narrow phone',
       );
     }
+    expect(find.byTooltip('Trip details'), findsOneWidget);
   });
 
   testWidgets('Request Change opens options from home trip screens',
@@ -297,6 +335,9 @@ void main() {
         GoRoute(
             path: AppRoutes.historyOverview, builder: (_, __) => page('TRIPS')),
         GoRoute(
+            path: AppRoutes.safetyOverview,
+            builder: (_, __) => page('SUPPORT')),
+        GoRoute(
             path: AppRoutes.profileDetails,
             builder: (_, __) => page('PROFILE')),
       ],
@@ -306,6 +347,12 @@ void main() {
     await tester.tap(find.byIcon(Icons.calendar_month_outlined));
     await tester.pumpAndSettle();
     expect(find.text('SCHEDULE'), findsOneWidget);
+
+    router.go('/start');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('SUPPORT'), findsOneWidget);
 
     router.go('/start');
     await tester.pumpAndSettle();

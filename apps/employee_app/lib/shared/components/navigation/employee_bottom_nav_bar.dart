@@ -8,14 +8,13 @@ import '../../../theme/app_colors.dart';
 /// Bottom navigation — same design as the Driver app's rider navigation
 /// (apps/mobile/lib/user/widgets/user_app_navigation.dart): frosted surface,
 /// 20px top radius, top hairline border, tinted pill behind the active
-/// outlined/filled icon. Tabs: 0 Home, 1 Schedule, 2 Trips,
-/// 3 Profile.
+/// outlined/filled icon. Tabs: Home, Schedule, Trips, Support, and Profile.
 ///
 /// Tab routing is built in ([tabRoutes], replace-style `go`) so every screen
 /// navigates identically and no tab can be left dead. Pass [onTap] only to
 /// intercept taps (e.g. tests).
 class EmployeeBottomNavBar extends StatelessWidget {
-  /// Active tab, or -1 on screens outside the four tabs (e.g. Safety Center).
+  /// Active tab, or -1 on screens outside the five tabs.
   final int currentIndex;
   final ValueChanged<int>? onTap;
 
@@ -30,6 +29,7 @@ class EmployeeBottomNavBar extends StatelessWidget {
     AppRoutes.homeUpcomingPickup,
     AppRoutes.scheduleToday,
     AppRoutes.historyOverview,
+    AppRoutes.safetyOverview,
     AppRoutes.profileDetails,
   ];
 
@@ -46,6 +46,11 @@ class EmployeeBottomNavBar extends StatelessWidget {
     _TabSpec('Home', Icons.home_outlined, Icons.home),
     _TabSpec('Schedule', Icons.calendar_month_outlined, Icons.calendar_month),
     _TabSpec('Trips', Icons.directions_car_outlined, Icons.directions_car),
+    _TabSpec(
+      'Support',
+      Icons.chat_bubble_outline_rounded,
+      Icons.chat_bubble_rounded,
+    ),
     _TabSpec('Profile', Icons.person_outline, Icons.person),
   ];
 
@@ -53,7 +58,7 @@ class EmployeeBottomNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    const activeColor = AppColors.primary;
+    final activeColor = isDark ? const Color(0xFF9B70FF) : AppColors.primary;
     final idleColor =
         isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
     Duration d(int ms) =>
@@ -104,15 +109,15 @@ class EmployeeBottomNavBar extends StatelessWidget {
                       onTap: () => _handleTap(context, i),
                       behavior: HitTestBehavior.opaque,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 5),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             AnimatedContainer(
                               duration: d(200),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 3,
+                                horizontal: 11,
+                                vertical: 2,
                               ),
                               decoration: BoxDecoration(
                                 color: isActive
@@ -123,7 +128,21 @@ class EmployeeBottomNavBar extends StatelessWidget {
                               child: Icon(
                                 isActive ? tab.selectedIcon : tab.icon,
                                 color: color,
-                                size: 28,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              tab.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: color,
+                                fontSize: 9,
+                                height: 1.1,
+                                fontWeight: isActive
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                               ),
                             ),
                           ],

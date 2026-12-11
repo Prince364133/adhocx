@@ -117,11 +117,12 @@ void main() {
     expect(
         find.byIcon(Icons.calendar_month), findsOneWidget); // filled = active
     expect(find.byIcon(Icons.home_outlined), findsOneWidget); // outlined = idle
-    expect(find.text('Home'), findsNothing);
-    expect(find.text('Schedule'), findsNothing);
-    expect(find.text('Trips'), findsNothing);
-    expect(find.text('Profile'), findsNothing);
-    expect(tester.widget<Icon>(find.byIcon(Icons.calendar_month)).size, 28);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Schedule'), findsOneWidget);
+    expect(find.text('Trips'), findsOneWidget);
+    expect(find.text('Support'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+    expect(tester.widget<Icon>(find.byIcon(Icons.calendar_month)).size, 20);
   });
 
   testWidgets('trip cards stay tappable without press or entrance effects',

@@ -269,7 +269,7 @@ class _ProfileMyDetailsScreenState extends State<ProfileMyDetailsScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: const EmployeeBottomNavBar(currentIndex: 3),
+      bottomNavigationBar: const EmployeeBottomNavBar(currentIndex: 4),
     );
   }
 }
