@@ -1494,6 +1494,35 @@ const vendorFaqs: FaqItem[] = [
   }
 
   @media (max-width: 640px) {
+    :global(.vnd-hero-section .lead-form-footer) {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      justify-content: center !important;
+      justify-items: stretch !important;
+      gap: 0.5rem 0.75rem !important;
+      width: 100%;
+      font-size: clamp(0.54rem, 2.4vw, 0.62rem);
+    }
+
+    :global(.vnd-hero-section .lead-trust-item) {
+      min-width: 0;
+      max-width: 100%;
+      white-space: nowrap;
+    }
+
+    :global(.vnd-hero-section .lead-trust-item:nth-child(1)) {
+      justify-self: start;
+    }
+
+    :global(.vnd-hero-section .lead-trust-item:nth-child(2)) {
+      justify-self: end;
+    }
+
+    :global(.vnd-hero-section .lead-trust-item:nth-child(3)) {
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
+
     .vnd-hero-section {
       padding: 1.65rem 0 1.85rem;
     }
