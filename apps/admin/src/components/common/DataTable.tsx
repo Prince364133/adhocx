@@ -9,8 +9,8 @@ export type { PaginationProps };
 
 export interface Column<T> {
   key?: string;
-  header?: string;
-  label?: string;
+  header?: React.ReactNode;
+  label?: React.ReactNode;
   title?: string;
   tooltip?: string;
   width?: string;

@@ -172,6 +172,34 @@ export const VerificationCard: React.FC<CardProps> = ({
                     : item.vehicleModel || "Unspecified"}
                 </span>
               </div>
+              {item.submittedAt && (
+                <div className="flex justify-between">
+                  <span className="text-muted">Joined:</span>
+                  <span className="text-secondary">
+                    {new Date(item.submittedAt).toLocaleString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              )}
+              {item.latestApproval && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted">Reviewed By:</span>
+                  <span className="text-primary font-semibold text-right">
+                    {item.latestApproval.reviewedByName} ·{" "}
+                    {new Date(item.latestApproval.reviewedAt).toLocaleString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              )}
             </>
           ) : (
             <>

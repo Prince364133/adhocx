@@ -195,7 +195,6 @@ export class RequirementDetailResponseDto extends RequirementResponseDto {
     attemptNumber?: number;
     status: string;
     source?: OfferSource;
-    waveNumber?: number;
     createdAt: string;
     expiresAt: string;
     respondedAt?: string;

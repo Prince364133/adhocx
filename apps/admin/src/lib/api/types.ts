@@ -261,6 +261,8 @@ export interface DriverListItem {
     "PENDING" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "SUSPENDED";
   availabilityStatus?: string;
   walletBalance?: number;
+  joinedAt?: string;
+  latestApproval?: DriverReviewHistoryItem | null;
   trustScore?: number;
   averageRating?: number;
   ratingCount?: number;
@@ -630,6 +632,7 @@ export interface VerificationItem {
   documents: DriverKycDocument[];
   submittedAt: string;
   updatedAt?: string;
+  latestApproval?: DriverReviewHistoryItem | null;
 }
 
 export interface RequirementListItem {

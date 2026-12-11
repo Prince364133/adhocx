@@ -132,6 +132,7 @@ export function useVerificationCenter(initialContext?: string | null) {
           documents: docs,
           submittedAt: d.createdAt || new Date().toISOString(),
           updatedAt: d.updatedAt,
+          latestApproval: d.latestApproval || null,
         };
       });
 

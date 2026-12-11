@@ -234,6 +234,75 @@ export class AdminService {
       this.db.driver.count({ where }),
     ]);
 
+    const driverIds = items.map((d: any) => d.id).filter(Boolean);
+    const approvalByDriverId = new Map<string, any>();
+
+    if (driverIds.length > 0) {
+      const client = this.db as any;
+      const [kycRows, auditRows] = await Promise.all([
+        client.kycReviewHistory?.findMany
+          ? client.kycReviewHistory
+              .findMany({
+                where: { driverId: { in: driverIds } },
+                orderBy: { createdAt: 'desc' },
+                take: driverIds.length * 3,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        this.db.auditLog?.findMany
+          ? this.db.auditLog
+              .findMany({
+                where: {
+                  entityName: 'DRIVER',
+                  entityId: { in: driverIds },
+                  action: {
+                    in: [
+                      'ADMIN_DRIVER_VERIFIED',
+                      'ADMIN_DRIVER_REJECTED',
+                      'ADMIN_DRIVER_SUSPENDED',
+                      'ADMIN_DRIVER_REACTIVATED',
+                      'OPS_DRIVER_SUSPENDED',
+                      'OPS_DRIVER_REACTIVATED',
+                    ],
+                  },
+                },
+                include: {
+                  actor: { select: { id: true, fullName: true, phone: true, role: true } },
+                },
+                orderBy: { createdAt: 'desc' },
+                take: driverIds.length * 3,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+      ]);
+
+      for (const row of kycRows || []) {
+        if (!row?.driverId || approvalByDriverId.has(row.driverId)) continue;
+        approvalByDriverId.set(row.driverId, {
+          action: row.action,
+          reviewedByName: row.reviewerName || 'AdhocX Administrator',
+          reviewedByRole: 'ADMIN',
+          reviewedAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
+          reason: row.reason || undefined,
+        });
+      }
+
+      for (const log of auditRows || []) {
+        if (!log?.entityId || approvalByDriverId.has(log.entityId)) continue;
+        const meta = log.payload && typeof log.payload === 'object' ? (log.payload as Record<string, any>) : {};
+        approvalByDriverId.set(log.entityId, {
+          action: log.action,
+          reviewedByName:
+            log.actor?.fullName ||
+            log.actor?.phone ||
+            (log.actorRole ? `AdhocX ${log.actorRole}` : 'AdhocX Administrator'),
+          reviewedByRole: log.actor?.role || log.actorRole || 'ADMIN',
+          reviewedAt: log.createdAt instanceof Date ? log.createdAt.toISOString() : String(log.createdAt),
+          reason: meta.reason || meta.complianceOverride?.reason || undefined,
+        });
+      }
+    }
+
     const mappedItems = await Promise.all(items.map(async (d: any) => {
       const kyc = d.kycDocuments && typeof d.kycDocuments === 'object' ? { ...d.kycDocuments } : {};
       const docs = await this.signDriverDocuments(d, kyc);
@@ -245,6 +314,8 @@ export class AdminService {
         profilePhotoUrl: await this.documentUrl(d.profilePhotoUrl || kyc.profilePhotoUrl),
         ...docs,
         kycDocuments: kyc,
+        joinedAt: d.createdAt instanceof Date ? d.createdAt.toISOString() : d.createdAt,
+        latestApproval: approvalByDriverId.get(d.id) || null,
         rejectedItems:
           d.verificationStatus === VerificationStatus.REJECTED &&
           Array.isArray(kyc?.verificationRejection?.items)
@@ -5681,5 +5752,39 @@ export class AdminService {
 
     this.logger.log(`Driver ${driverId} (${fullName}, ${phone}) permanently deleted by admin ${adminId}`);
     return { success: true, message: `Driver "${fullName}" permanently deleted.` };
+  }
+
+  /**
+   * Permanently delete multiple drivers and their associated user accounts.
+   */
+  async bulkDeleteDrivers(driverIds: string[], adminId: string) {
+    const uniqueIds = Array.from(
+      new Set((driverIds || []).map((id) => String(id || '').trim()).filter(Boolean)),
+    );
+    if (uniqueIds.length === 0) {
+      throw new BadRequestException('At least one driverId is required for bulk delete.');
+    }
+
+    const deletedIds: string[] = [];
+    const failed: Array<{ id: string; reason: string }> = [];
+
+    for (const id of uniqueIds) {
+      try {
+        await this.deleteDriver(id, adminId);
+        deletedIds.push(id);
+      } catch (err: any) {
+        failed.push({
+          id,
+          reason: err?.message || 'Unable to delete driver',
+        });
+      }
+    }
+
+    return {
+      success: deletedIds.length > 0 || failed.length === 0,
+      deletedCount: deletedIds.length,
+      deletedIds,
+      failed,
+    };
   }
 }

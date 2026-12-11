@@ -21,6 +21,7 @@ import {
   Download,
   Search,
   RotateCcw,
+  CheckSquare,
 } from "lucide-react";
 import {
   adminApi,
@@ -310,6 +311,10 @@ export default function DriversPage() {
     phone?: string;
   } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedDriverIds, setSelectedDriverIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
   const [editFormData, setEditFormData] = useState({
     fullName: "",
     phone: "",
@@ -417,6 +422,9 @@ export default function DriversPage() {
       ]);
       const list = Array.isArray(data) ? data : (data as any)?.items || [];
       setDrivers(list);
+      setSelectedDriverIds((prev) =>
+        prev.filter((id) => list.some((d: DriverListItem) => d.id === id)),
+      );
       if (summaryData) {
         setDriverSummary(summaryData);
       } else if (status === "ALL") {
@@ -981,7 +989,91 @@ export default function DriversPage() {
   }, [selectedDriver, selectedYear]);
 
   // Main Fleet Management Table Columns
+  async function handleExecuteBulkDelete() {
+    if (selectedDriverIds.length === 0) return;
+    setBulkDeleteLoading(true);
+    try {
+      const res = await adminApi.bulkDeleteDrivers(selectedDriverIds);
+      setAlert({
+        type: res.failed.length > 0 && res.deletedCount === 0 ? "error" : "success",
+        message:
+          res.failed.length > 0
+            ? `Deleted ${res.deletedCount} driver(s). ${res.failed.length} could not be deleted.`
+            : `Permanently deleted ${res.deletedCount} driver(s) from the database.`,
+      });
+      setSelectedDriverIds([]);
+      setSelectionMode(false);
+      setBulkDeleteOpen(false);
+      await loadDrivers(activeTab);
+    } catch (err: unknown) {
+      setAlert({
+        type: "error",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Failed to bulk delete selected drivers.",
+      });
+    } finally {
+      setBulkDeleteLoading(false);
+    }
+  }
+
+  const allFilteredSelected =
+    filteredDrivers.length > 0 &&
+    filteredDrivers.every((d) => selectedDriverIds.includes(d.id));
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      const filteredSet = new Set(filteredDrivers.map((d) => d.id));
+      setSelectedDriverIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    } else {
+      const merged = new Set([
+        ...selectedDriverIds,
+        ...filteredDrivers.map((d) => d.id),
+      ]);
+      setSelectedDriverIds(Array.from(merged));
+    }
+  };
+
+  const toggleSelectDriver = (driverId: string) => {
+    setSelectedDriverIds((prev) =>
+      prev.includes(driverId)
+        ? prev.filter((id) => id !== driverId)
+        : [...prev, driverId],
+    );
+  };
+
   const columns: Column<DriverListItem>[] = [
+    ...(selectionMode
+      ? [
+          {
+            key: "select",
+            width: "44px",
+            align: "center" as const,
+            label: (
+              <input
+                type="checkbox"
+                checked={allFilteredSelected}
+                onChange={toggleSelectAllFiltered}
+                onClick={(e) => e.stopPropagation()}
+                aria-label="Select all visible drivers"
+                style={{ width: "15px", height: "15px", cursor: "pointer" }}
+              />
+            ),
+            render: (drv: DriverListItem) => (
+              <div onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  checked={selectedDriverIds.includes(drv.id)}
+                  onChange={() => toggleSelectDriver(drv.id)}
+                  aria-label={`Select driver ${drv.fullName}`}
+                  style={{ width: "15px", height: "15px", cursor: "pointer" }}
+                />
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       key: "fullName",
       label: "Driver Name & Contact",
@@ -1038,11 +1130,59 @@ export default function DriversPage() {
     },
     {
       key: "verificationStatus",
-      label: "KYC Status",
+      label: "KYC Status & Approval",
       sortable: true,
       render: (drv) => (
-        <StatusBadge status={drv.verificationStatus} size="sm" />
+        <div className="flex flex-col gap-1">
+          <StatusBadge status={drv.verificationStatus} size="sm" />
+          {drv.latestApproval ? (
+            <div className="text-xs text-muted" style={{ lineHeight: 1.3 }}>
+              <div>
+                By <strong className="text-secondary">{drv.latestApproval.reviewedByName}</strong>
+              </div>
+              <div>
+                {new Date(drv.latestApproval.reviewedAt).toLocaleString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </div>
+            </div>
+          ) : (
+            <span className="text-xs text-muted">Not reviewed yet</span>
+          )}
+        </div>
       ),
+    },
+    {
+      key: "createdAt",
+      label: "Joined Date & Time",
+      sortable: true,
+      sortValue: (drv) => (drv.createdAt ? new Date(drv.createdAt).getTime() : 0),
+      render: (drv) => {
+        const joinedRaw = drv.joinedAt || drv.createdAt;
+        if (!joinedRaw) return <span className="text-xs text-muted">—</span>;
+        const dt = new Date(joinedRaw);
+        return (
+          <div className="text-xs">
+            <div className="font-semibold text-primary">
+              {dt.toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })}
+            </div>
+            <div className="text-muted">
+              {dt.toLocaleTimeString("en-IN", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: "availabilityStatus",
@@ -2885,11 +3025,53 @@ export default function DriversPage() {
           >
             Export CSV
           </Button>
-          <span className="text-xs font-medium text-secondary whitespace-nowrap">
-            Showing <strong>{filteredDrivers.length.toLocaleString("en-IN")}</strong> of{" "}
-            <strong>{drivers.length.toLocaleString("en-IN")}</strong> drivers
-            {driverSummary ? ` (${driverSummary.total.toLocaleString("en-IN")} total registered)` : ""}
-          </span>
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-xs font-medium text-secondary whitespace-nowrap">
+              Showing <strong>{filteredDrivers.length.toLocaleString("en-IN")}</strong> of{" "}
+              <strong>{drivers.length.toLocaleString("en-IN")}</strong> drivers
+              {driverSummary ? ` (${driverSummary.total.toLocaleString("en-IN")} total registered)` : ""}
+            </span>
+
+            {!selectionMode ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectionMode(true);
+                  setSelectedDriverIds([]);
+                }}
+                leftIcon={<CheckSquare size={14} />}
+                title="Select drivers for bulk delete"
+              >
+                Select
+              </Button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={selectedDriverIds.length === 0}
+                  onClick={() => setBulkDeleteOpen(true)}
+                  leftIcon={<Trash2 size={14} />}
+                >
+                  Delete Selected ({selectedDriverIds.length})
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSelectionMode(false);
+                    setSelectedDriverIds([]);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -2904,6 +3086,20 @@ export default function DriversPage() {
       />
 
       {deleteConfirmDialog}
+
+      <ConfirmDialog
+        isOpen={bulkDeleteOpen}
+        onClose={() => {
+          if (!bulkDeleteLoading) setBulkDeleteOpen(false);
+        }}
+        onConfirm={handleExecuteBulkDelete}
+        variant="danger"
+        title={`Permanently Delete ${selectedDriverIds.length} Selected Driver${selectedDriverIds.length === 1 ? "" : "s"}?`}
+        subtitle="Irreversible bulk database removal"
+        description={`Are you sure you want to permanently delete ${selectedDriverIds.length} selected driver account(s), their compliance documents, and active sessions from the AdhocX database?`}
+        confirmLabel={`Delete ${selectedDriverIds.length} Driver${selectedDriverIds.length === 1 ? "" : "s"}`}
+        isLoading={bulkDeleteLoading}
+      />
     </main>
   );
 }

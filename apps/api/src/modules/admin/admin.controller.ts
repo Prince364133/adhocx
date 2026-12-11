@@ -332,6 +332,17 @@ export class AdminController {
     return this.adminService.deleteUser(id, admin.id);
   }
 
+  @Post('drivers/bulk-delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Permanently delete multiple drivers and associated user accounts' })
+  @SwaggerResponse({ status: 200, description: 'Bulk driver deletion completed' })
+  async bulkDeleteDrivers(
+    @Body() body: { driverIds?: string[] },
+    @CurrentUser() admin: AuthUserDto,
+  ) {
+    return this.adminService.bulkDeleteDrivers(body?.driverIds || [], admin.id);
+  }
+
   @Delete('drivers/:id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Permanently delete driver and associated user account from database' })
