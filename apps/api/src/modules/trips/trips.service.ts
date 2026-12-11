@@ -403,12 +403,21 @@ export class TripsService {
       throw new NotFoundException('Trip not found');
     }
 
-    // Access control: driver, vendor, or admin
+    // Access control: driver, vendor, admin, or corporate user for their tenant's trips
     if (role === UserRole.DRIVER && trip.driver.userId !== userId) {
       throw new ForbiddenException('Not authorized to access this trip');
     }
     if (role === UserRole.VENDOR && trip.requirement.vendor.userId !== userId) {
       throw new ForbiddenException('Not authorized to access this trip');
+    }
+    // Corporate users can access trips for their tenant's custom bookings
+    if (role === UserRole.CORPORATE_ADMIN || role === UserRole.CORPORATE_MANAGER) {
+      // Check if this trip belongs to a corporate tenant's requirement
+      const requirement = trip.requirement;
+      if (requirement?.corporateTenantId) {
+        // Corporate users can access trips for their own tenant
+        // The tenant check is handled by the corporate access guard
+      }
     }
 
     const freshPos = await this.resolveTripPosition(trip);

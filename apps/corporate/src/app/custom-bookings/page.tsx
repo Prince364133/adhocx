@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Calendar,
   Car,
@@ -30,6 +30,7 @@ import {
   customBookingsApi,
   employeeApi,
 } from '../../lib/api/corporate';
+import { getApiBaseUrl } from '../../lib/api/client';
 import type {
   CustomBookingBatchResult,
   CustomBookingItem,
@@ -163,6 +164,7 @@ const emptyEndpoint: EndpointState = { address: '', latitude: null, longitude: n
 function CustomBookingsInner() {
   const session = useSession();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const deepLinkBookingId = searchParams.get('booking');
   const tenantId = session.tenantId;
 
@@ -178,6 +180,7 @@ function CustomBookingsInner() {
   const [detail, setDetail] = useState<any>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [cancelModal, setCancelModal] = useState<{ id: string; booking: CustomBookingListItem } | null>(null);
 
   // ---------- Data loading ----------
 
@@ -253,6 +256,80 @@ function CustomBookingsInner() {
     void loadSummary();
     void loadList();
   }, [session.status, tenantId, loadSummary, loadList]);
+
+  // SSE real-time updates for booking status changes
+  useEffect(() => {
+    if (session.status !== 'ready' || !tenantId) return;
+
+    let eventSource: EventSource | null = null;
+
+    const connectSSE = async () => {
+      try {
+        // Get vendor ID for SSE channel
+        const { vendorId } = await customBookingsApi.getVendorId(tenantId);
+        
+        if (!vendorId) {
+          console.warn('No vendor ID found for SSE connection');
+          return;
+        }
+
+        // Connect to SSE endpoint
+        const url = `${getApiBaseUrl()}/notifications/events?channel=vendor:${vendorId}`;
+        eventSource = new EventSource(url, {
+          withCredentials: true,
+        });
+
+        // Handle requirement status events
+        eventSource.addEventListener('REQUIREMENT_NO_DRIVERS', (event) => {
+          console.log('REQUIREMENT_NO_DRIVERS event received:', event.data);
+          void loadList();
+          void loadSummary();
+        });
+
+        eventSource.addEventListener('REQUIREMENT_MANUAL_QUEUE', (event) => {
+          console.log('REQUIREMENT_MANUAL_QUEUE event received:', event.data);
+          void loadList();
+          void loadSummary();
+        });
+
+        eventSource.addEventListener('REQUIREMENT_DISPATCHING', (event) => {
+          console.log('REQUIREMENT_DISPATCHING event received:', event.data);
+          void loadList();
+          void loadSummary();
+        });
+
+        eventSource.addEventListener('REQUIREMENT_SEARCHING', (event) => {
+          console.log('REQUIREMENT_SEARCHING event received:', event.data);
+          void loadList();
+          void loadSummary();
+        });
+
+        eventSource.addEventListener('REQUIREMENT_FULFILLMENT_UPDATED', (event) => {
+          console.log('REQUIREMENT_FULFILLMENT_UPDATED event received:', event.data);
+          void loadList();
+          void loadSummary();
+        });
+
+        eventSource.onerror = (error) => {
+          console.error('SSE connection error:', error);
+        };
+
+        eventSource.onopen = () => {
+          console.log('SSE connection opened for vendor:', vendorId);
+        };
+      } catch (err) {
+        console.error('Failed to connect SSE:', err);
+      }
+    };
+
+    void connectSSE();
+
+    return () => {
+      if (eventSource) {
+        eventSource.close();
+      }
+    };
+  }, [session.status, tenantId, loadList, loadSummary]);
 
   // Deep link: /custom-bookings?booking=<requirementId> opens the list expanded on that booking.
   const deepLinkHandled = useRef(false);
@@ -337,6 +414,8 @@ function CustomBookingsInner() {
         actionBusy={actionBusy}
         cancellable={cancellable}
         retryable={retryable}
+        cancelModal={cancelModal}
+        setCancelModal={setCancelModal}
       />
 
       {/* Booking Drawer */}
@@ -1351,6 +1430,7 @@ function BookingsList(props: any) {
     listData, listLoading, statusFilter, setStatusFilter,
     page, setPage, totalPages, expandedId, detail, detailLoading, toggleDetail,
     bookingAction, actionBusy, cancellable, retryable,
+    cancelModal, setCancelModal,
   } = props;
 
   const items: CustomBookingListItem[] = listData?.items ?? [];
@@ -1425,8 +1505,20 @@ function BookingsList(props: any) {
                   {retryable(b.status) && (
                     <Button variant="secondary" size="sm" disabled={actionBusy === `${b.id}:retry`} onClick={() => bookingAction(b.id, 'retry')}>Retry</Button>
                   )}
+                  {b.status === 'FULFILLED' && b.drivers?.some((d: any) => d.tripId) && (
+                    <Button 
+                      variant="primary" 
+                      size="sm" 
+                      onClick={() => {
+                        const tripId = b.drivers.find((d: any) => d.tripId)?.tripId;
+                        if (tripId) window.location.href = `/live/custom-booking-trips/${tripId}`;
+                      }}
+                    >
+                      Track Trip
+                    </Button>
+                  )}
                   {cancellable(b.status) && (
-                    <Button variant="danger" size="sm" disabled={actionBusy === `${b.id}:cancel`} onClick={() => { if (confirm('Cancel this booking?')) bookingAction(b.id, 'cancel'); }}>Cancel</Button>
+                    <Button variant="danger" size="sm" disabled={actionBusy === `${b.id}:cancel`} onClick={() => setCancelModal({ id: b.id, booking: b })}>Cancel</Button>
                   )}
                   {expandedId === b.id ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
                 </div>
@@ -1453,6 +1545,54 @@ function BookingsList(props: any) {
           <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage((p: number) => p - 1)}>Previous</Button>
           <span style={{ fontSize: 12, color: 'var(--text-secondary)', alignSelf: 'center' }}>Page {page} of {totalPages}</span>
           <Button variant="secondary" size="sm" disabled={page >= totalPages} onClick={() => setPage((p: number) => p + 1)}>Next</Button>
+        </div>
+      )}
+
+      {/* Cancel Confirmation Modal */}
+      {cancelModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+        }} onClick={() => setCancelModal(null)}>
+          <div style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderRadius: 12,
+            padding: 24,
+            maxWidth: 400,
+            width: '90%',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
+              Cancel Ride?
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 20 }}>
+              Are you sure you want to cancel this booking? This action cannot be undone.
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <Button variant="secondary" size="sm" onClick={() => setCancelModal(null)}>
+                No
+              </Button>
+              <Button 
+                variant="danger" 
+                size="sm" 
+                disabled={actionBusy === `${cancelModal.id}:cancel`}
+                onClick={() => {
+                  bookingAction(cancelModal.id, 'cancel');
+                  setCancelModal(null);
+                }}
+              >
+                {actionBusy === `${cancelModal.id}:cancel` ? 'Cancelling...' : 'Yes, Cancel'}
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </div>
