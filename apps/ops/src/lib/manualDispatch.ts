@@ -5,12 +5,13 @@ import type {
   OpsRoutePointDto,
 } from '@adhocx/contracts';
 
-export type RequirementQueue = 'NEEDS_MANUAL' | 'ALL_ACTIVE' | 'OFFERS_PENDING' | 'COMPLETED';
+export type RequirementQueue = 'NEEDS_MANUAL' | 'ALL_ACTIVE' | 'OFFERS_PENDING' | 'IN_PROGRESS' | 'COMPLETED';
 
 export const REQUIREMENT_QUEUES: Array<{ id: RequirementQueue; label: string }> = [
   { id: 'NEEDS_MANUAL', label: 'Needs Manual' },
   { id: 'ALL_ACTIVE', label: 'All Active' },
   { id: 'OFFERS_PENDING', label: 'Offers Pending' },
+  { id: 'IN_PROGRESS', label: 'In Progress' },
   { id: 'COMPLETED', label: 'Completed' },
 ];
 

@@ -3157,6 +3157,9 @@ export class NotificationsService implements OnModuleInit {
       case 'admin':
         return isAdminOps ? requested : deny();
 
+      case 'ops':
+        return isAdminOps ? requested : deny();
+
       case 'broadcast':
         return requested === 'broadcast:all' && isAdminOps ? requested : deny();
 

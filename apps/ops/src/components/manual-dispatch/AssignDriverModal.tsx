@@ -19,11 +19,20 @@ interface Props {
   onClose: () => void;
   requirement: OpsManualRequirementDetailDto | null;
   driver: OpsOnlineDriverDto | null;
+  nearbyDrivers?: OpsOnlineDriverDto[];
   config: OpsDispatchConfigDto | null;
   onCreated: () => void;
 }
 
-export const AssignDriverModal: React.FC<Props> = ({ isOpen, onClose, requirement, driver, config, onCreated }) => {
+export const AssignDriverModal: React.FC<Props> = ({
+  isOpen,
+  onClose,
+  requirement,
+  driver,
+  nearbyDrivers = [],
+  config,
+  onCreated,
+}) => {
   const toast = useToast();
   const [selectedDriver, setSelectedDriver] = useState<OpsOnlineDriverDto | null>(null);
   const [search, setSearch] = useState('');
@@ -33,11 +42,12 @@ export const AssignDriverModal: React.FC<Props> = ({ isOpen, onClose, requiremen
   const [overrideMismatch, setOverrideMismatch] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Stable per (requirement, driver, payload) so retries replay the same offer server-side.
+  // Stable per submit attempt while open; reset on modal open / creation so reassigning the same driver creates a fresh offer.
   const idemRef = useRef<{ sig: string; key: string } | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    idemRef.current = null;
     setReason('');
     setOverrideMismatch(false);
     setSearch('');
@@ -93,6 +103,21 @@ export const AssignDriverModal: React.FC<Props> = ({ isOpen, onClose, requiremen
       (!mismatchWarning || overrideMismatch),
   );
 
+  const activeNearbyList = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const sorted = [...nearbyDrivers].sort(
+      (a, b) => (a.distanceToPickupKm ?? Infinity) - (b.distanceToPickupKm ?? Infinity),
+    );
+    if (!q) return sorted;
+    return sorted.filter(
+      (d) =>
+        d.name?.toLowerCase().includes(q) ||
+        d.phone?.toLowerCase().includes(q) ||
+        d.vehiclePlate?.toLowerCase().includes(q) ||
+        d.vehicleType?.toLowerCase().includes(q),
+    );
+  }, [nearbyDrivers, search]);
+
   if (!requirement) return null;
 
   const submit = async () => {
@@ -111,6 +136,7 @@ export const AssignDriverModal: React.FC<Props> = ({ isOpen, onClose, requiremen
         idempotencyKey: idemRef.current.key,
       };
       const offer = await opsApi.createManualDispatchOffer(requirement.id, payload);
+      idemRef.current = null;
       toast.success('Manual offer sent', `${selectedDriver.name} · expires in ${offer.expiresInSeconds}s`);
       onCreated();
       onClose();
@@ -149,6 +175,7 @@ export const AssignDriverModal: React.FC<Props> = ({ isOpen, onClose, requiremen
         </div>
         <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '3px' }}>
           {d.vehicleType || 'Vehicle'} {d.vehicleModel || ''} · {d.vehiclePlate || d.registrationNumber || '—'} · ETA {formatEtaSeconds(d.etaSeconds)}
+          {d.phone ? ` · ${d.phone}` : ''}
         </div>
         <div style={{ fontSize: '10px', fontWeight: 700, marginTop: '4px', color: el.ok ? 'var(--color-success, #15803D)' : 'var(--color-danger, #B91C1C)' }}>
           {el.text}
@@ -188,13 +215,28 @@ export const AssignDriverModal: React.FC<Props> = ({ isOpen, onClose, requiremen
           )}
         </div>
 
-        {search.trim().length >= 2 && (
-          <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        {search.trim().length >= 2 ? (
+          <div style={{ maxHeight: '190px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {results.length === 0 && !searching ? (
               <div style={{ fontSize: '12px', color: 'var(--text-muted)', padding: '8px' }}>No drivers match this search.</div>
             ) : (
               results.map((d) => driverRow(d, true))
             )}
+          </div>
+        ) : (
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+              Active drivers near pickup ({activeNearbyList.length})
+            </div>
+            <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {activeNearbyList.length === 0 ? (
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', padding: '8px' }}>
+                  No active drivers currently online near this pickup. Search above to check all drivers.
+                </div>
+              ) : (
+                activeNearbyList.map((d) => driverRow(d, true))
+              )}
+            </div>
           </div>
         )}
 
@@ -227,6 +269,13 @@ export const AssignDriverModal: React.FC<Props> = ({ isOpen, onClose, requiremen
                 <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
                   {selectedDriver.vehicleType || 'Vehicle'} {selectedDriver.vehicleModel || ''} · {selectedDriver.vehiclePlate || selectedDriver.registrationNumber || '—'}
                 </div>
+                {selectedDriver.phone && (
+                  <div style={{ fontSize: '11px', marginTop: '2px' }}>
+                    <a href={`tel:${selectedDriver.phone}`} style={{ color: 'var(--brand-blue-500, #5728B2)', fontWeight: 600, textDecoration: 'none' }}>
+                      {selectedDriver.phone}
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
             <div style={{ display: 'flex', gap: '12px', marginTop: '10px', fontSize: '11px', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>

@@ -107,6 +107,7 @@ export const DriverDetailDrawer: React.FC<Props> = ({ isOpen, onClose, driver, l
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <Row label="Phone" value={driver.phone ? <a href={`tel:${driver.phone}`} style={{ color: 'var(--brand-blue-500, #5728B2)', textDecoration: 'none' }}>{driver.phone}</a> : '—'} />
             <Row label="Distance to pickup" value={formatDistanceKm(driver.distanceToPickupKm)} />
             <Row label="ETA" value={formatEtaSeconds(driver.etaSeconds)} />
             <Row label="Availability" value={driver.availabilityStatus?.replace(/_/g, ' ')} />

@@ -643,6 +643,12 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
+    this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_CREATED', {
+      requirementId: requirement.id,
+      status: requirement.status,
+      dispatchPolicy,
+    });
+
     return this.mapToDto({
       ...requirement,
       pricingSnapshot: pricingSnapshotData,
@@ -1420,6 +1426,11 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
       await this.scheduler.cancel(`schedule-notify:${id}`);
       await this.scheduler.cancel(`schedule-dispatch:${id}`);
     }
+
+    this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_CANCELLED', {
+      requirementId: id,
+      status: RequirementStatus.CANCELLED,
+    });
 
     return this.mapToDto(updated);
   }

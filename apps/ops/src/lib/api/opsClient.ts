@@ -1084,7 +1084,7 @@ export const opsApi = {
     }),
 
   getManualDispatchRequirements: (params: {
-    queue?: 'NEEDS_MANUAL' | 'ALL_ACTIVE' | 'OFFERS_PENDING' | 'COMPLETED';
+    queue?: 'NEEDS_MANUAL' | 'ALL_ACTIVE' | 'OFFERS_PENDING' | 'IN_PROGRESS' | 'COMPLETED';
     search?: string;
     vehicleType?: string;
     batchId?: string;
