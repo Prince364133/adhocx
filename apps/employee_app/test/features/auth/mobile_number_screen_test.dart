@@ -146,10 +146,21 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.widgetWithText(ElevatedButton, 'Sign in'), findsOneWidget);
-      expect(find.text('Phone number'), findsOneWidget);
-      expect(find.text('One-time password'), findsOneWidget);
+      expect(find.text('Mobile number'), findsOneWidget);
+      expect(find.text('Enter OTP'), findsOneWidget);
+      expect(
+        find.text(
+          'Use your registered mobile number and the 6-digit OTP sent to your phone.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('employee-phone-prefix-divider')),
+        findsOneWidget,
+      );
       expect(find.text('Password'), findsNothing);
       expect(find.text('Forgot password?'), findsNothing);
+      expect(find.text('One-time password'), findsNothing);
       expect(find.textContaining('email and password'), findsNothing);
       expect(phoneField(), findsOneWidget);
       expect(otpField(), findsOneWidget);
@@ -162,8 +173,7 @@ void main() {
       await requestOtp(tester);
 
       expect(repository.sentTo, ['+919876543210']);
-      expect(find.text('Enter the 6-digit code sent to +91 9876543210.'),
-          findsOneWidget);
+      expect(find.text('Resend OTP'), findsOneWidget);
     });
 
     testWidgets('does not request OTP for an invalid Indian number',
