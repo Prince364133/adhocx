@@ -12,6 +12,8 @@ import {
   XCircle,
   ZoomIn,
   ZoomOut,
+  Edit3,
+  Upload,
 } from "lucide-react";
 import { DriverDetail, DriverKycDocument } from "../../lib/api/types";
 import { resolveDocumentUrl } from "../../lib/api/client";
@@ -35,8 +37,14 @@ const SUPPORTED_DOCUMENT_SLOTS: DocumentSlotDefinition[] = [
   {
     key: "DRIVING_LICENSE_FRONT",
     documentType: "DRIVING_LICENSE_FRONT",
-    title: "Driving License",
+    title: "Driving License (Front)",
     aliases: ["DRIVING_LICENSE_FRONT", "DRIVING_LICENSE", "DL_FRONT"],
+  },
+  {
+    key: "DRIVING_LICENSE_BACK",
+    documentType: "DRIVING_LICENSE_BACK",
+    title: "Driving License (Back)",
+    aliases: ["DRIVING_LICENSE_BACK", "DL_BACK"],
   },
   {
     key: "RC_BOOK",
@@ -131,11 +139,28 @@ export const DriverComplianceDocumentsDrawer: React.FC<
   DriverComplianceDocumentsDrawerProps
 > = ({ isOpen, onClose, driver, onDocumentUpdated }) => {
   const [selectedSlotKey, setSelectedSlotKey] = useState<string>("");
+  const [slotFilter, setSlotFilter] = useState<"ALL" | "UPLOADED" | "MISSING">(
+    "ALL",
+  );
+  const [uploaderPreferredType, setUploaderPreferredType] = useState<
+    string | null
+  >(null);
   const [zoom, setZoom] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
   const [viewerImageError, setViewerImageError] = useState(false);
 
   const carouselRef = useRef<HTMLDivElement>(null);
+  const uploaderRef = useRef<HTMLDivElement>(null);
+
+  const handleJumpToUploader = (docType: string) => {
+    setUploaderPreferredType(docType);
+    setTimeout(() => {
+      uploaderRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }, 50);
+  };
 
   // Build ordered slots + list of actually uploaded documents for the selected driver
   const { slots, uploadedDocs } = useMemo(() => {
@@ -386,6 +411,38 @@ export const DriverComplianceDocumentsDrawer: React.FC<
       }
     >
       <div className="flex flex-col gap-4">
+        {/* 0. UPLOADED VS NOT UPLOADED FILTER TABS */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { id: "ALL", label: `All (${slots.length})` },
+                { id: "UPLOADED", label: `Uploaded (${uploadedDocs.length})` },
+                {
+                  id: "MISSING",
+                  label: `Not Uploaded (${slots.length - uploadedDocs.length})`,
+                },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSlotFilter(tab.id)}
+                className={`px-2.5 py-1 rounded text-xs font-semibold border transition-colors ${
+                  slotFilter === tab.id
+                    ? "bg-brand-subtle text-brand border-brand"
+                    : "bg-surface text-secondary border-subtle hover:bg-surface-elevated"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-muted">
+            Use Left/Right arrows to navigate uploaded documents
+          </span>
+        </div>
+
         {/* 1. HORIZONTAL DOCUMENT CAROUSEL WITH LEFT / RIGHT ARROWS */}
         <div className="flex items-center gap-2">
           <button
@@ -403,21 +460,33 @@ export const DriverComplianceDocumentsDrawer: React.FC<
             className="flex items-stretch gap-3 overflow-x-auto flex-1 pb-1"
             style={{ scrollSnapType: "x proximity" }}
           >
-            {slots.map((slot) => {
+            {slots
+              .filter((s) => {
+                if (slotFilter === "UPLOADED") return Boolean(s.uploadedDoc);
+                if (slotFilter === "MISSING") return !s.uploadedDoc;
+                return true;
+              })
+              .map((slot) => {
               const isSelected = activeSlot?.key === slot.key;
               const doc = slot.uploadedDoc;
 
               if (!doc) {
-                // Unuploaded document: keep type/name visible, no fake upload date or status
                 return (
-                  <button
+                  <div
                     key={slot.key}
-                    type="button"
                     onClick={() => setSelectedSlotKey(slot.key)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedSlotKey(slot.key);
+                      }
+                    }}
                     className="rounded-lg border text-left flex-shrink-0 flex flex-col justify-between"
                     style={{
-                      width: "210px",
-                      minHeight: "88px",
+                      width: "218px",
+                      minHeight: "96px",
                       padding: "0.75rem 0.85rem",
                       background: isSelected
                         ? "var(--bg-surface)"
@@ -430,18 +499,34 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                       scrollSnapAlign: "start",
                     }}
                   >
-                    <div>
+                    <div className="flex items-center justify-between gap-2">
                       <span
-                        className="text-xs font-bold uppercase text-muted block truncate"
+                        className="text-xs font-bold uppercase text-muted truncate"
                         style={{ letterSpacing: "0.04em" }}
                       >
                         {formatDocumentTypeLabel(slot.documentType)}
                       </span>
-                      <div className="font-semibold text-secondary text-sm mt-1 truncate">
+                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-surface border text-muted flex-shrink-0">
+                        Not Uploaded
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <div className="font-semibold text-secondary text-sm truncate">
                         {slot.title}
                       </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedSlotKey(slot.key);
+                          handleJumpToUploader(slot.documentType);
+                        }}
+                        className="text-xs font-semibold text-brand hover:underline bg-transparent border-0 p-0 cursor-pointer flex-shrink-0"
+                      >
+                        Upload
+                      </button>
                     </div>
-                  </button>
+                  </div>
                 );
               }
 
@@ -452,14 +537,21 @@ export const DriverComplianceDocumentsDrawer: React.FC<
               const uploadDate = doc.uploadedAt || doc.createdAt;
 
               return (
-                <button
+                <div
                   key={slot.key}
-                  type="button"
                   onClick={() => setSelectedSlotKey(slot.key)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedSlotKey(slot.key);
+                    }
+                  }}
                   className="rounded-lg border text-left flex-shrink-0 flex flex-col justify-between"
                   style={{
-                    width: "228px",
-                    minHeight: "88px",
+                    width: "238px",
+                    minHeight: "96px",
                     padding: "0.75rem 0.85rem",
                     background: isSelected
                       ? "var(--bg-brand-subtle, #eff6ff)"
@@ -488,14 +580,38 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                     <div className="font-bold text-primary text-sm truncate">
                       {slot.title}
                     </div>
-                    <div className="text-xs text-muted mt-0.5">
-                      Uploaded:{" "}
-                      {uploadDate
-                        ? new Date(uploadDate).toLocaleDateString("en-IN")
-                        : "On File"}
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <span className="text-xs text-muted truncate">
+                        {uploadDate
+                          ? new Date(uploadDate).toLocaleDateString("en-IN")
+                          : "On File"}
+                      </span>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSlotKey(slot.key);
+                          }}
+                          className="text-xs font-semibold text-brand hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                        >
+                          View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSlotKey(slot.key);
+                            handleJumpToUploader(slot.documentType);
+                          }}
+                          className="text-xs font-semibold text-secondary hover:text-primary hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -588,6 +704,18 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                     </Button>
                   </>
                 )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    handleJumpToUploader(
+                      activeSlot?.documentType || activeUploaded.doc.documentType,
+                    )
+                  }
+                  leftIcon={<Edit3 size={13} />}
+                >
+                  Edit / Replace
+                </Button>
                 <a
                   href={activeUploaded.resolvedUrl}
                   target="_blank"
@@ -633,8 +761,27 @@ export const DriverComplianceDocumentsDrawer: React.FC<
               }}
             >
               {!activeUploaded ? (
-                /* Unuploaded document: keep preview area completely blank without dummy content */
-                <div aria-hidden="true" className="w-full h-full" />
+                <div className="flex flex-col items-center justify-center text-center gap-3 p-6">
+                  <FileText size={32} className="text-muted" />
+                  <div>
+                    <div className="font-bold text-primary text-sm">
+                      {activeSlot?.title || "Document"} Not Uploaded
+                    </div>
+                    <div className="text-xs text-muted mt-1">
+                      This document has not been uploaded by the driver or an admin yet.
+                    </div>
+                  </div>
+                  {activeSlot && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<Upload size={13} />}
+                      onClick={() => handleJumpToUploader(activeSlot.documentType)}
+                    >
+                      Upload {activeSlot.title}
+                    </Button>
+                  )}
+                </div>
               ) : isPdfUrl(activeUploaded.resolvedUrl) ? (
                 <div className="w-full flex flex-col items-center gap-3">
                   <iframe
@@ -709,16 +856,19 @@ export const DriverComplianceDocumentsDrawer: React.FC<
         </div>
 
         {/* 3. ADMIN MANUAL KYC UPLOAD */}
-        <AdminDriverDocumentUploader
-          driverId={driver.id}
-          driverName={driver.fullName}
-          existingDocTypes={(driver.documents || []).map((d) => d.documentType)}
-          onUploaded={async () => {
-            if (onDocumentUpdated) {
-              await onDocumentUpdated();
-            }
-          }}
-        />
+        <div ref={uploaderRef}>
+          <AdminDriverDocumentUploader
+            driverId={driver.id}
+            driverName={driver.fullName}
+            existingDocTypes={(driver.documents || []).map((d) => d.documentType)}
+            preferredType={uploaderPreferredType}
+            onUploaded={async () => {
+              if (onDocumentUpdated) {
+                await onDocumentUpdated();
+              }
+            }}
+          />
+        </div>
       </div>
     </Drawer>
   );

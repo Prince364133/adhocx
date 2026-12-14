@@ -14,6 +14,15 @@ import {
   Search,
   RotateCcw,
   CheckSquare,
+  FileText,
+  Calendar,
+  UserCheck,
+  Users,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  User,
+  Building2,
 } from "lucide-react";
 import {
   adminApi,
@@ -22,6 +31,14 @@ import {
   OVERRIDE_REASON_MIN_LENGTH,
 } from "../../lib/api/client";
 import { DriverRouteTracking } from "../../components/drivers/DriverRouteTracking";
+import {
+  DriverKpiSection,
+  TimeframePreset,
+} from "../../components/drivers/DriverKpiSection";
+import {
+  DriverVehicleDrawer,
+  DriverTrustFeedbackDrawer,
+} from "../../components/drivers/DriverProfileDrawers";
 import {
   DriverListItem,
   DriverDetail,
@@ -34,7 +51,6 @@ import {
   Column,
   StatusBadge,
   Button,
-  KpiStrip,
   FeedbackBanner,
   ConfirmDialog,
   Drawer,
@@ -61,6 +77,56 @@ const formatTime = (iso?: string | null) =>
         minute: "2-digit",
       })
     : "";
+
+const DriverAvatar: React.FC<{
+  photoUrl?: string | null;
+  name?: string | null;
+  phone?: string | null;
+  size?: number;
+}> = ({ photoUrl, name, phone, size = 36 }) => {
+  const [imgError, setImgError] = useState(false);
+  const rawName = (name || "").trim();
+  const isPhoneAsName =
+    !rawName ||
+    rawName === (phone || "").trim() ||
+    /^\+?\d[\d\s-]{6,}$/.test(rawName);
+  const words = rawName.split(/\s+/).filter(Boolean);
+  const initials = isPhoneAsName
+    ? null
+    : words.length >= 2
+      ? `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase()
+      : rawName.slice(0, 2).toUpperCase();
+  const resolved = photoUrl ? resolveDocumentUrl(photoUrl) : "";
+
+  if (resolved && !imgError) {
+    return (
+      <img
+        src={resolved}
+        alt={rawName || "Driver"}
+        onError={() => setImgError(true)}
+        className="rounded-full object-cover flex-shrink-0 border"
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          borderColor: "rgba(var(--brand-primary-rgb), 0.25)",
+        }}
+      />
+    );
+  }
+
+  return (
+    <div
+      className="rounded-full bg-brand-subtle flex items-center justify-center font-bold text-brand flex-shrink-0 text-xs"
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        border: "1px solid rgba(var(--brand-primary-rgb), 0.2)",
+      }}
+    >
+      {initials || <User size={Math.max(14, Math.round(size * 0.42))} />}
+    </div>
+  );
+};
 
 
 
@@ -91,6 +157,51 @@ export default function DriversPage() {
   // Edit Modal State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDocsDrawerOpen, setIsDocsDrawerOpen] = useState(false);
+  const [isVehicleDrawerOpen, setIsVehicleDrawerOpen] = useState(false);
+  const [isTrustDrawerOpen, setIsTrustDrawerOpen] = useState(false);
+  const [timeframePreset, setTimeframePreset] =
+    useState<TimeframePreset>("LIFETIME");
+  const [dateRange, setDateRange] = useState<{
+    startDate?: string;
+    endDate?: string;
+  }>({});
+  const [kpiLoading, setKpiLoading] = useState(false);
+  const [togglingAvailabilityId, setTogglingAvailabilityId] = useState<
+    string | null
+  >(null);
+
+  const handleToggleDriverAvailability = async (drv: DriverListItem) => {
+    const isCurrentlyOnline =
+      drv.availabilityStatus === "AVAILABLE" ||
+      drv.availabilityStatus === "ONLINE" ||
+      drv.availabilityStatus === "BUSY";
+    const nextStatus = isCurrentlyOnline ? "OFFLINE" : "AVAILABLE";
+    setTogglingAvailabilityId(drv.id);
+    try {
+      await adminApi.updateDriverAvailability(drv.id, nextStatus);
+      setDrivers((prev) =>
+        prev.map((d) =>
+          d.id === drv.id ? { ...d, availabilityStatus: nextStatus } : d,
+        ),
+      );
+      if (selectedDriver?.id === drv.id) {
+        setSelectedDriver((prev) =>
+          prev ? { ...prev, availabilityStatus: nextStatus } : prev,
+        );
+      }
+      setAlert({
+        type: "success",
+        message: `${drv.fullName || "Driver"} is now ${nextStatus === "AVAILABLE" ? "ONLINE" : "OFFLINE"}.`,
+      });
+    } catch (err: any) {
+      setAlert({
+        type: "error",
+        message: err?.message || "Failed to update driver availability.",
+      });
+    } finally {
+      setTogglingAvailabilityId(null);
+    }
+  };
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
     name: string;
@@ -251,6 +362,16 @@ export default function DriversPage() {
         setSettlementStatusByDriver(map);
       })
       .catch(() => {});
+
+    // Restore driver detail view if ?driverId= is present in URL
+    if (typeof window !== "undefined") {
+      const driverIdParam = new URLSearchParams(window.location.search).get(
+        "driverId",
+      );
+      if (driverIdParam) {
+        handleOpenDetails({ id: driverIdParam } as DriverListItem);
+      }
+    }
   }, []);
 
   const filteredDrivers = useMemo(() => {
@@ -356,15 +477,21 @@ export default function DriversPage() {
     [driverSummary],
   );
 
-  async function handleOpenDetails(driver: DriverListItem) {
+  async function handleOpenDetails(
+    driver: DriverListItem,
+    rangeOverride?: { startDate?: string; endDate?: string },
+  ) {
+    const activeRange = rangeOverride !== undefined ? rangeOverride : dateRange;
     try {
-      const detail: any = await adminApi.getDriverDetails(driver.id).catch(
-        () =>
-          ({
-            ...driver,
-            documents: [],
-          }) as unknown as DriverDetail,
-      );
+      const detail: any = await adminApi
+        .getDriverDetails(driver.id, activeRange)
+        .catch(
+          () =>
+            ({
+              ...driver,
+              documents: [],
+            }) as unknown as DriverDetail,
+        );
 
       let docs: any[] = [];
       const profilePhoto =
@@ -551,6 +678,11 @@ export default function DriversPage() {
       };
 
       setSelectedDriver(fullDetail);
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.set("driverId", fullDetail.id);
+        window.history.replaceState({}, "", url.toString());
+      }
       setReason("");
       setActionType(null);
       setIsEditModalOpen(false);
@@ -849,50 +981,61 @@ export default function DriversPage() {
       key: "fullName",
       label: "Driver Name & Contact",
       sortable: true,
-      render: (drv) => (
-        <div className="flex items-center gap-3">
-          <div
-            className="rounded-full bg-brand-subtle flex items-center justify-center font-extrabold text-brand flex-shrink-0 text-body"
-            style={{
-              width: "38px",
-              height: "38px",
-              border: "1px solid rgba(var(--brand-primary-rgb), 0.25)",
-            }}
-          >
-            {drv.fullName ? drv.fullName.slice(0, 2).toUpperCase() : "DR"}
-          </div>
-          <div>
-            <div className="font-bold text-primary text-value">
-              {drv.fullName}
+      render: (drv) => {
+        const rawName = (drv.fullName || "").trim();
+        const isPhoneAsName =
+          !rawName ||
+          rawName === (drv.phone || "").trim() ||
+          /^\+?\d[\d\s-]{6,}$/.test(rawName);
+        const displayName = isPhoneAsName ? "Unnamed Driver" : rawName;
+        return (
+          <div className="flex items-center gap-3 min-w-[210px]">
+            <DriverAvatar
+              photoUrl={(drv as any).profilePhotoUrl}
+              name={drv.fullName}
+              phone={drv.phone}
+              size={36}
+            />
+            <div className="min-w-0">
+              <div
+                className={`font-semibold text-sm truncate ${
+                  isPhoneAsName ? "text-secondary italic" : "text-primary"
+                }`}
+              >
+                {displayName}
+              </div>
+              <div className="text-xs text-muted flex flex-col gap-0.5 mt-0.5">
+                <span className="tabular-nums">{drv.phone || "No phone"}</span>
+                {drv.email && (
+                  <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
+                    <Mail size={10} className="flex-shrink-0" />
+                    <span className="truncate">{drv.email}</span>
+                  </span>
+                )}
+              </div>
             </div>
-            <div
-              className="text-sm text-secondary flex flex-col mt-snug"
-              style={{ gap: "0.15rem" }}
-            >
-              <span>{drv.phone}</span>
-              {drv.email ? (
-                <div className="flex items-center text-muted gap-tight text-label">
-                  <Mail size={11} style={{ flexShrink: 0 }} />
-                  <span style={{ wordBreak: "break-all" }}>{drv.email}</span>
-                </div>
-              ) : null}
-            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: "vehiclePlate",
       label: "Vehicle Assigned",
       render: (drv) => (
-        <div>
-          <span
-            className="code-tag font-bold"
-            style={{ letterSpacing: "0.04em" }}
-          >
-            {drv.vehiclePlate || "Not Assigned"}
-          </span>
-          <div className="text-sm text-muted mt-compact">
+        <div className="flex flex-col items-start gap-1">
+          {drv.vehiclePlate ? (
+            <span
+              className="inline-flex items-center px-2 py-0.5 rounded bg-surface-elevated border text-xs font-mono font-bold text-primary"
+              style={{ letterSpacing: "0.03em" }}
+            >
+              {drv.vehiclePlate}
+            </span>
+          ) : (
+            <span className="text-xs font-medium text-muted italic">
+              Not Assigned
+            </span>
+          )}
+          <div className="text-xs text-muted">
             {drv.vehicleModel ? `${drv.vehicleModel} • ` : ""}
             {drv.vehicleType || "Standard"}
           </div>
@@ -903,49 +1046,144 @@ export default function DriversPage() {
       key: "verificationStatus",
       label: "KYC Status & Approval",
       sortable: true,
-      render: (drv) => (
-        <div className="flex flex-col gap-1">
+      render: (drv: any) => (
+        <div className="flex flex-col items-start gap-1.5">
           <StatusBadge status={drv.verificationStatus} size="sm" />
+          {drv.verificationStatus === "UNDER_REVIEW" ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  await handleOpenDetails(drv);
+                  setActionType("VERIFY");
+                }}
+                className="px-2 py-0.5 rounded text-[11px] font-semibold bg-success-subtle text-success border border-success-subtle hover:opacity-90 cursor-pointer"
+              >
+                Approve
+              </button>
+              <button
+                type="button"
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  await handleOpenDetails(drv);
+                  setActionType("REJECT");
+                }}
+                className="px-2 py-0.5 rounded text-[11px] font-semibold bg-danger-subtle text-danger border border-danger-subtle hover:opacity-90 cursor-pointer"
+              >
+                Reject
+              </button>
+            </div>
+          ) : drv.latestApproval?.reviewedByName ? (
+            <span className="text-[11px] text-muted truncate max-w-[160px]">
+              by {drv.latestApproval.reviewedByName}
+            </span>
+          ) : null}
         </div>
       ),
     },
     {
       key: "availabilityStatus",
-      label: "Fleet Availability",
-      render: (drv: any) => (
-        <div className="flex flex-col gap-1">
-          <StatusBadge status={drv.availabilityStatus} size="sm" showPulse />
-          {drv.fleet ? (
-            <span className="text-xs font-semibold text-brand">
-              Fleet: {drv.fleet.name} ({drv.fleet.code})
-            </span>
-          ) : drv.fleetId ? (
-            <span className="text-xs font-semibold text-brand">Fleet Linked</span>
-          ) : (
-            <span className="text-xs text-muted">Independent</span>
-          )}
-        </div>
-      ),
+      label: "Availability",
+      render: (drv: any) => {
+        const isOnlineRow =
+          drv.availabilityStatus === "AVAILABLE" ||
+          drv.availabilityStatus === "ONLINE" ||
+          drv.availabilityStatus === "BUSY";
+        const busy = togglingAvailabilityId === drv.id;
+
+        return (
+          <div className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleToggleDriverAvailability(drv);
+              }}
+              title={
+                isOnlineRow
+                  ? "Click to set driver OFFLINE"
+                  : "Click to set driver ONLINE"
+              }
+              className="inline-flex items-center gap-2 px-2 py-1 rounded-full border bg-surface hover:bg-surface-elevated transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <span
+                className="relative inline-flex items-center rounded-full transition-colors"
+                style={{
+                  width: "28px",
+                  height: "16px",
+                  background: isOnlineRow
+                    ? "var(--color-success)"
+                    : "var(--border)",
+                }}
+              >
+                <span
+                  className="inline-block rounded-full bg-white shadow-xs transition-transform"
+                  style={{
+                    width: "12px",
+                    height: "12px",
+                    transform: isOnlineRow
+                      ? "translateX(14px)"
+                      : "translateX(2px)",
+                  }}
+                />
+              </span>
+              <span
+                className="text-[11px] font-bold"
+                style={{
+                  color: isOnlineRow
+                    ? "var(--color-success)"
+                    : "var(--text-muted)",
+                }}
+              >
+                {busy ? "..." : isOnlineRow ? "ONLINE" : "OFFLINE"}
+              </span>
+            </button>
+            {drv.fleet ? (
+              <span className="text-[11px] font-semibold text-brand">
+                {drv.fleet.name} ({drv.fleet.code})
+              </span>
+            ) : drv.fleetId ? (
+              <span className="text-[11px] font-semibold text-brand">
+                Fleet Linked
+              </span>
+            ) : (
+              <span className="text-[11px] text-muted">Independent</span>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "walletBalance",
       label: "Wallet Balance",
       sortable: true,
+      align: "right",
       render: (drv) => (
-        <span className="font-bold text-primary text-value">
+        <span className="font-bold text-primary text-sm tabular-nums">
           ₹{Number(drv.walletBalance || 0).toLocaleString("en-IN")}
         </span>
       ),
     },
     {
       key: "actions",
-      label: "Delete",
+      label: "Actions",
       align: "right",
       render: (drv) => (
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-1.5">
           <Button
-            variant="danger"
+            variant="outline"
             size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleOpenDetails(drv);
+            }}
+          >
+            View
+          </Button>
+          <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               setDeleteTarget({
@@ -954,12 +1192,12 @@ export default function DriversPage() {
                 phone: drv.phone,
               });
             }}
-            title="Permanently Delete Driver from Database"
-            style={{ padding: "0.375rem 0.6rem" }}
+            title="Permanently Delete Driver"
+            aria-label={`Delete ${drv.fullName}`}
+            className="p-1.5 rounded-md border border-transparent text-muted hover:text-danger hover:bg-danger-subtle hover:border-danger-subtle transition-colors bg-transparent cursor-pointer"
           >
-            <Trash2 size={14} style={{ marginRight: "0.25rem" }} />
-            <span className="text-sm font-semibold">Delete</span>
-          </Button>
+            <Trash2 size={14} />
+          </button>
         </div>
       ),
     },
@@ -1023,6 +1261,15 @@ export default function DriversPage() {
                 setActionType(null);
                 setIsEditModalOpen(false);
                 setIsDocsDrawerOpen(false);
+                setIsVehicleDrawerOpen(false);
+                setIsTrustDrawerOpen(false);
+                setTimeframePreset("LIFETIME");
+                setDateRange({});
+                if (typeof window !== "undefined") {
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete("driverId");
+                  window.history.replaceState({}, "", url.toString());
+                }
               }}
               leftIcon={<ArrowLeft size={15} />}
             >
@@ -1043,6 +1290,14 @@ export default function DriversPage() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDocsDrawerOpen(true)}
+              leftIcon={<FileText size={14} />}
+            >
+              View Documents
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -1259,18 +1514,12 @@ export default function DriversPage() {
         >
           {/* Driver identity */}
           <div className="flex items-center gap-4 flex-wrap">
-            <div
-              className="rounded-full bg-brand-subtle flex items-center justify-center font-bold text-brand flex-shrink-0 text-title-sm"
-              style={{
-                width: "52px",
-                height: "52px",
-                border: "1px solid rgba(var(--brand-primary-rgb), 0.25)",
-              }}
-            >
-              {selectedDriver.fullName
-                ? selectedDriver.fullName.slice(0, 2).toUpperCase()
-                : "DR"}
-            </div>
+            <DriverAvatar
+              photoUrl={(selectedDriver as any).profilePhotoUrl}
+              name={selectedDriver.fullName}
+              phone={selectedDriver.phone}
+              size={52}
+            />
 
             <div>
               <div
@@ -1312,9 +1561,14 @@ export default function DriversPage() {
                   />
                   {isOnline ? "ONLINE" : "OFFLINE"}
                 </span>
+                {(selectedDriver as any).subscriptionStatus && (
+                  <span className="inline-flex items-center rounded-full text-xs font-semibold px-2.5 py-0.5 bg-surface-elevated border text-secondary">
+                    Sub: {String((selectedDriver as any).subscriptionStatus).replace(/_/g, " ")}
+                  </span>
+                )}
               </div>
 
-              {/* Subtitle details: Phone, Email, Vehicle Plate */}
+              {/* Subtitle details: Phone, Email, Clickable Vehicle */}
               <div className="flex items-center flex-wrap gap-4 mt-2 text-md text-secondary">
                 <div className="flex items-center gap-tight">
                   <Phone size={14} color="var(--text-brand)" />
@@ -1324,9 +1578,14 @@ export default function DriversPage() {
                   <Mail size={14} color="var(--text-brand)" />
                   <span>{selectedDriver.email || "No email registered"}</span>
                 </div>
-                <div className="flex items-center gap-tight">
+                <button
+                  type="button"
+                  onClick={() => setIsVehicleDrawerOpen(true)}
+                  className="flex items-center gap-tight hover:underline text-left bg-transparent border-0 p-0 cursor-pointer"
+                  title="View Vehicle & Compliance Details"
+                >
                   <Car size={14} color="var(--brand-orange)" />
-                  <span className="font-semibold">
+                  <span className="font-semibold text-primary">
                     {selectedDriver.vehiclePlate || "No Plate"}{" "}
                     <span className="text-muted">
                       (
@@ -1336,15 +1595,68 @@ export default function DriversPage() {
                       {selectedDriver.vehicleType || "Standard"})
                     </span>
                   </span>
+                </button>
+              </div>
+
+              {/* Registration & Approval Metadata */}
+              <div className="flex items-center flex-wrap gap-4 mt-2 pt-2 border-t text-xs text-muted">
+                <div className="flex items-center gap-1.5">
+                  <Calendar size={12} color="var(--text-brand)" />
+                  <span>
+                    Joined:{" "}
+                    <strong className="text-secondary">
+                      {selectedDriver.joinedAt || selectedDriver.createdAt
+                        ? new Date(
+                            selectedDriver.joinedAt || selectedDriver.createdAt,
+                          ).toLocaleDateString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "—"}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <UserCheck size={12} color="var(--color-success)" />
+                  <span>
+                    Approved By:{" "}
+                    <strong className="text-secondary">
+                      {selectedDriver.latestApproval?.reviewedByName || "—"}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span>
+                    Approval Date:{" "}
+                    <strong className="text-secondary">
+                      {selectedDriver.latestApproval?.reviewedAt
+                        ? new Date(
+                            selectedDriver.latestApproval.reviewedAt,
+                          ).toLocaleString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                    </strong>
+                  </span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Trust Score & Star Rating */}
+          {/* Clickable Trust Score & Star Rating */}
           <div className="flex items-center gap-6 flex-wrap border-l pl-6">
             {/* Trust Score */}
-            <div className="text-left">
+            <button
+              type="button"
+              onClick={() => setIsTrustDrawerOpen(true)}
+              className="text-left bg-transparent border-0 p-1 rounded hover:bg-surface-elevated cursor-pointer transition-colors"
+              title="Click to inspect Trust Score & Offer Acceptance"
+            >
               <div
                 className="text-sm text-muted uppercase font-bold"
                 style={{ letterSpacing: "0.05em" }}
@@ -1372,10 +1684,15 @@ export default function DriversPage() {
               >
                 {(selectedDriver.acceptanceRate ?? 100).toFixed(0)}% acceptance
               </div>
-            </div>
+            </button>
 
             {/* Star Rating */}
-            <div className="text-left">
+            <button
+              type="button"
+              onClick={() => setIsTrustDrawerOpen(true)}
+              className="text-left bg-transparent border-0 p-1 rounded hover:bg-surface-elevated cursor-pointer transition-colors"
+              title="Click to inspect Passenger & Corporate Reviews"
+            >
               <div
                 className="text-sm text-muted uppercase font-bold"
                 style={{ letterSpacing: "0.05em" }}
@@ -1409,12 +1726,43 @@ export default function DriversPage() {
               >
                 {selectedDriver.ratingCount ?? 0} passenger reviews
               </div>
-            </div>
+            </button>
           </div>
         </div>
 
-        {/* SECTION 3: Route & Earnings Tracking */}
-        <DriverRouteTracking driver={selectedDriver} />
+        {/* SECTION 3: Performance Period & Clickable KPIs */}
+        <div className="mt-4 mb-4">
+          <DriverKpiSection
+            driver={selectedDriver}
+            preset={timeframePreset}
+            dateRange={dateRange}
+            loading={kpiLoading}
+            onTimeframeChange={async (nextPreset, nextRange) => {
+              setTimeframePreset(nextPreset);
+              setDateRange(nextRange);
+              setKpiLoading(true);
+              await handleOpenDetails(selectedDriver, nextRange);
+              setKpiLoading(false);
+            }}
+          />
+        </div>
+
+        {/* SECTION 4: Route & Earnings Tracking */}
+        <DriverRouteTracking driver={selectedDriver} dateRange={dateRange} />
+
+        {/* VEHICLE & COMPLIANCE DRAWER */}
+        <DriverVehicleDrawer
+          isOpen={isVehicleDrawerOpen}
+          onClose={() => setIsVehicleDrawerOpen(false)}
+          driver={selectedDriver}
+        />
+
+        {/* TRUST SCORE & REVIEWS DRAWER */}
+        <DriverTrustFeedbackDrawer
+          isOpen={isTrustDrawerOpen}
+          onClose={() => setIsTrustDrawerOpen(false)}
+          driver={selectedDriver}
+        />
 
         {/* COMPLIANCE DOCUMENTS DRAWER */}
         <DriverComplianceDocumentsDrawer
@@ -1607,90 +1955,123 @@ export default function DriversPage() {
       )}
 
       {driverSummary && (
-        <>
-          <KpiStrip
-            columns={3}
-            style={{ marginBottom: "0.75rem" }}
-            items={[
-              {
-                id: "total-drivers",
-                label: "Total Registered Drivers",
-                value: driverSummary.total.toLocaleString("en-IN"),
-                subtext: `+${driverSummary.registeredLast3Days} registered (3d) • ${driverSummary.independentDrivers} Normal / ${driverSummary.fleetDrivers} Fleet`,
-                tone: "primary",
-                active: activeTab === "ALL" && fleetFilter === "ALL" && !onlyPendingWithDocs,
-                onClick: () => {
-                  setOnlyPendingWithDocs(false);
-                  setFleetFilter("ALL");
-                  setActiveTab("ALL");
-                },
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">
+          {[
+            {
+              id: "total-drivers",
+              label: "Total Registered",
+              value: driverSummary.total.toLocaleString("en-IN"),
+              subtext: `+${driverSummary.registeredLast3Days} in 3d • ${driverSummary.independentDrivers} Ind / ${driverSummary.fleetDrivers} Fleet`,
+              icon: <Users size={15} color="var(--text-brand)" />,
+              valueColor: "var(--text-brand)",
+              accentBg: "var(--bg-brand-subtle)",
+              active: activeTab === "ALL" && fleetFilter === "ALL" && !onlyPendingWithDocs,
+              onClick: () => {
+                setOnlyPendingWithDocs(false);
+                setFleetFilter("ALL");
+                setActiveTab("ALL");
               },
-              {
-                id: "verified-drivers",
-                label: "Accepted / Verified",
-                value: driverSummary.verified.toLocaleString("en-IN"),
-                subtext: `Normal: ${driverSummary.independent.verified} • Fleet: ${driverSummary.fleet.verified}`,
-                tone: "success",
-                active: activeTab === "VERIFIED",
-                onClick: () => {
-                  setOnlyPendingWithDocs(false);
-                  setActiveTab("VERIFIED");
-                },
+            },
+            {
+              id: "verified-drivers",
+              label: "Accepted / Verified",
+              value: driverSummary.verified.toLocaleString("en-IN"),
+              subtext: `Ind: ${driverSummary.independent.verified} • Fleet: ${driverSummary.fleet.verified}`,
+              icon: <CheckCircle2 size={15} color="var(--color-success)" />,
+              valueColor: "var(--color-success)",
+              accentBg: "var(--color-success-bg)",
+              active: activeTab === "VERIFIED",
+              onClick: () => {
+                setOnlyPendingWithDocs(false);
+                setActiveTab("VERIFIED");
               },
-              {
-                id: "under-review-drivers",
-                label: "Pending Verification",
-                value: driverSummary.underReview.toLocaleString("en-IN"),
-                subtext: `${driverSummary.submittedLast3Days} KYC reviewed/submitted (3d)`,
-                tone: "warning",
-                active: activeTab === "UNDER_REVIEW",
-                onClick: () => {
-                  setOnlyPendingWithDocs(false);
-                  setActiveTab("UNDER_REVIEW");
-                },
+            },
+            {
+              id: "rejected-suspended-drivers",
+              label: "Rejected & Suspended",
+              value: (driverSummary.rejected + driverSummary.suspended).toLocaleString("en-IN"),
+              subtext: `${driverSummary.rejected} Rejected • ${driverSummary.suspended} Suspended`,
+              icon: <XCircle size={15} color="var(--color-danger)" />,
+              valueColor: "var(--color-danger)",
+              accentBg: "var(--color-danger-bg)",
+              active: activeTab === "REJECTED" || activeTab === "SUSPENDED",
+              onClick: () => {
+                setOnlyPendingWithDocs(false);
+                setActiveTab("REJECTED");
               },
-            ]}
-          />
-
-          <KpiStrip
-            columns={2}
-            style={{ marginBottom: "1rem" }}
-            items={[
-              {
-                id: "rejected-suspended-drivers",
-                label: "Rejected & Suspended",
-                value: (driverSummary.rejected + driverSummary.suspended).toLocaleString("en-IN"),
-                subtext: `${driverSummary.rejected} Rejected • ${driverSummary.suspended} Suspended`,
-                tone: "danger",
-                active: activeTab === "REJECTED" || activeTab === "SUSPENDED",
-                onClick: () => {
-                  setOnlyPendingWithDocs(false);
-                  setActiveTab("REJECTED");
-                },
+            },
+            {
+              id: "under-review-drivers",
+              label: "Pending Verification",
+              value: driverSummary.underReview.toLocaleString("en-IN"),
+              subtext: `${driverSummary.submittedLast3Days} KYC reviewed (3d)`,
+              icon: <Clock size={15} color="var(--color-warning)" />,
+              valueColor: "var(--color-warning)",
+              accentBg: "var(--color-warning-bg)",
+              active: activeTab === "UNDER_REVIEW",
+              onClick: () => {
+                setOnlyPendingWithDocs(false);
+                setActiveTab("UNDER_REVIEW");
               },
-              {
-                id: "normal-driver-role",
-                label: "Normal Drivers (Independent Role)",
-                value: driverSummary.independent.total.toLocaleString("en-IN"),
-                subtext: `Accepted: ${driverSummary.independent.verified} • Review: ${driverSummary.independent.underReview} • Draft: ${driverSummary.independent.pending} • Rejected: ${driverSummary.independent.rejected}`,
-                tone: "neutral",
-                active: fleetFilter === "INDEPENDENT",
-                onClick: () =>
-                  setFleetFilter((prev) => (prev === "INDEPENDENT" ? "ALL" : "INDEPENDENT")),
-              },
-              {
-                id: "fleet-driver-role",
-                label: "Fleet Drivers Role",
-                value: driverSummary.fleet.total.toLocaleString("en-IN"),
-                subtext: `Accepted: ${driverSummary.fleet.verified} • Review: ${driverSummary.fleet.underReview} • Draft: ${driverSummary.fleet.pending} • Rejected: ${driverSummary.fleet.rejected}`,
-                tone: "violet",
-                active: fleetFilter === "FLEET",
-                onClick: () =>
-                  setFleetFilter((prev) => (prev === "FLEET" ? "ALL" : "FLEET")),
-              },
-            ]}
-          />
-        </>
+            },
+            {
+              id: "normal-driver-role",
+              label: "Independent Drivers",
+              value: driverSummary.independent.total.toLocaleString("en-IN"),
+              subtext: `Acc: ${driverSummary.independent.verified} • Rev: ${driverSummary.independent.underReview} • Rej: ${driverSummary.independent.rejected}`,
+              icon: <User size={15} color="var(--text-secondary)" />,
+              valueColor: "var(--text-primary)",
+              accentBg: "var(--bg-surface-elevated)",
+              active: fleetFilter === "INDEPENDENT",
+              onClick: () =>
+                setFleetFilter((prev) => (prev === "INDEPENDENT" ? "ALL" : "INDEPENDENT")),
+            },
+            {
+              id: "fleet-driver-role",
+              label: "Fleet Drivers",
+              value: driverSummary.fleet.total.toLocaleString("en-IN"),
+              subtext: `Acc: ${driverSummary.fleet.verified} • Rev: ${driverSummary.fleet.underReview} • Rej: ${driverSummary.fleet.rejected}`,
+              icon: <Building2 size={15} color="var(--brand-violet-text)" />,
+              valueColor: "var(--brand-violet-text)",
+              accentBg: "var(--bg-brand-subtle)",
+              active: fleetFilter === "FLEET",
+              onClick: () =>
+                setFleetFilter((prev) => (prev === "FLEET" ? "ALL" : "FLEET")),
+            },
+          ].map((card) => (
+            <button
+              key={card.id}
+              type="button"
+              onClick={card.onClick}
+              className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                card.active
+                  ? "bg-brand-subtle border-brand shadow-xs"
+                  : "bg-surface border-subtle hover:bg-surface-elevated"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 w-full">
+                <span className="text-xs font-semibold text-secondary truncate">
+                  {card.label}
+                </span>
+                <span
+                  className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{ background: card.accentBg }}
+                >
+                  {card.icon}
+                </span>
+              </div>
+              <div
+                className="text-2xl font-extrabold leading-tight tracking-tight"
+                style={{ color: card.valueColor }}
+              >
+                {card.value}
+              </div>
+              <div className="text-[11px] text-muted truncate w-full">
+                {card.subtext}
+              </div>
+            </button>
+          ))}
+        </div>
       )}
 
       {/* Unified Compact Filter Row (Doc 2 §1: Status, Car Model, Fleet, Search, Reset) */}

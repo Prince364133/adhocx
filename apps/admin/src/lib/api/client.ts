@@ -542,8 +542,93 @@ export const adminApi = {
     return allItems;
   },
 
-  getDriverDetails: (id: string) =>
-    apiClient<DriverDetail>(`/admin/drivers/${id}`),
+  getDriverDetails: (
+    id: string,
+    params?: { startDate?: string; endDate?: string },
+  ) => {
+    const search = new URLSearchParams();
+    if (params?.startDate) search.set("startDate", params.startDate);
+    if (params?.endDate) search.set("endDate", params.endDate);
+    const qs = search.toString();
+    return apiClient<DriverDetail>(
+      `/admin/drivers/${id}${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  getDriverAnalytics: (
+    id: string,
+    params?: {
+      granularity?: "day" | "month" | "year";
+      startDate?: string;
+      endDate?: string;
+    },
+  ) => {
+    const search = new URLSearchParams();
+    if (params?.granularity) search.set("granularity", params.granularity);
+    if (params?.startDate) search.set("startDate", params.startDate);
+    if (params?.endDate) search.set("endDate", params.endDate);
+    const qs = search.toString();
+    return apiClient<import("./types").DriverAnalyticsResponse>(
+      `/admin/drivers/${id}/analytics${qs ? `?${qs}` : ""}`,
+    );
+  },
+
+  getDriverAvailabilityLogs: (
+    id: string,
+    params?: { startDate?: string; endDate?: string },
+  ) => {
+    const search = new URLSearchParams();
+    if (params?.startDate) search.set("startDate", params.startDate);
+    if (params?.endDate) search.set("endDate", params.endDate);
+    const qs = search.toString();
+    return apiClient<{
+      totalActiveHours: number;
+      dailyAvgActiveHours: number;
+      activeDaysCount: number;
+      logs: import("./types").DriverAvailabilityLogItem[];
+    }>(`/admin/drivers/${id}/availability-logs${qs ? `?${qs}` : ""}`);
+  },
+
+  getDriverUnifiedTrips: (
+    id: string,
+    params?: {
+      startDate?: string;
+      endDate?: string;
+      status?: string;
+      page?: number;
+      limit?: number;
+    },
+  ) => {
+    const search = new URLSearchParams();
+    if (params?.startDate) search.set("startDate", params.startDate);
+    if (params?.endDate) search.set("endDate", params.endDate);
+    if (params?.status) search.set("status", params.status);
+    if (params?.page) search.set("page", String(params.page));
+    if (params?.limit) search.set("limit", String(params.limit));
+    const qs = search.toString();
+    return apiClient<{
+      items: import("./types").DriverUnifiedTripItem[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/admin/drivers/${id}/trips${qs ? `?${qs}` : ""}`);
+  },
+
+  getTripRouteGeometry: (tripId: string) =>
+    apiClient<import("./types").DriverTripRouteGeometry>(
+      `/admin/trips/${tripId}/route-geometry`,
+    ),
+
+  getCorporateRouteDirections: (routeId: string) =>
+    apiClient<{
+      routeId: string;
+      encodedPolyline?: string;
+      decodedPath?: Array<[number, number]>;
+      legs?: any[];
+      distanceMeters?: number;
+      durationSeconds?: number;
+    }>(`/corporate/routes/${routeId}/directions`),
 
   updateDriver: (
     id: string,
@@ -559,6 +644,18 @@ export const adminApi = {
       method: "PATCH",
       body: data,
     }),
+
+  updateDriverAvailability: (
+    id: string,
+    availabilityStatus: "AVAILABLE" | "OFFLINE",
+  ) =>
+    apiClient<{ id: string; availabilityStatus: string }>(
+      `/admin/drivers/${id}/availability`,
+      {
+        method: "PATCH",
+        body: { availabilityStatus },
+      },
+    ),
 
   /**
    * Approves a driver. When the driver has Digio compliance BLOCKERS the API answers 400

@@ -13,6 +13,15 @@ export class DatabaseService extends PrismaClient implements OnModuleInit, OnMod
       const sep = dbUrl.includes('?') ? '&' : '?';
       dbUrl = `${dbUrl}${sep}connection_limit=15`;
     }
+    if (
+      dbUrl &&
+      !dbUrl.includes('sslmode=') &&
+      !dbUrl.includes('localhost') &&
+      !dbUrl.includes('127.0.0.1')
+    ) {
+      const sep = dbUrl.includes('?') ? '&' : '?';
+      dbUrl = `${dbUrl}${sep}sslmode=require`;
+    }
     super({
       datasources: {
         db: {
