@@ -53,9 +53,7 @@ class _SplashScreenState extends State<SplashScreen> {
     _navigated = true;
 
     if (authProvider != null && authProvider.isAuthenticated) {
-      context.go(authProvider.currentUser?.mustChangePassword == true
-          ? AppRoutes.temporaryPasswordSetup
-          : AppRoutes.homeUpcomingPickup);
+      context.go(AppRoutes.homeUpcomingPickup);
     } else {
       context.go(AppRoutes.welcome);
     }

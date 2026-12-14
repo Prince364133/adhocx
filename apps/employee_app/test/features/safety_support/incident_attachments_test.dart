@@ -112,6 +112,13 @@ void main() {
       );
       expect(
         isAllowedTicketAttachment(
+            name: 'd.jpg',
+            mimeType: 'application/octet-stream',
+            sizeBytes: 100),
+        isTrue,
+      );
+      expect(
+        isAllowedTicketAttachment(
             name: 'c.webp',
             mimeType: 'image/webp',
             sizeBytes: kMaxTicketAttachmentBytes),

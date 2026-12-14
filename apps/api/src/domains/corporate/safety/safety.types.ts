@@ -3,6 +3,13 @@ import {
   CorporateTicketPriority,
   CorporateTicketStatus,
 } from '@adhocx/contracts';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 /**
  * SOS incident lifecycle (doc 19 §0 safety/: new -> ack -> investigating -> escalated / resolved -> closed).
@@ -67,16 +74,33 @@ export const TICKET_ALLOWED_TRANSITIONS: Readonly<Record<CorporateTicketStatus, 
 };
 
 /** Body of POST /corporate/support/tickets (for an employee or the corporate tenant). */
-export interface CreateCorporateSupportTicketDto {
+export class CreateCorporateSupportTicketDto {
   /** Optional employee the ticket is raised for; must belong to the caller's tenant. */
+  @IsOptional()
+  @IsString()
   employeeId?: string;
   /** Forced to the caller's tenant by CorporateAccessGuard for corporate roles. */
+  @IsOptional()
+  @IsString()
   tenantId?: string;
-  category: CorporateTicketCategory;
+  @IsEnum(CorporateTicketCategory, { message: 'Choose a valid ticket category.' })
+  category!: CorporateTicketCategory;
+  @IsOptional()
+  @IsEnum(CorporateTicketPriority, { message: 'Choose a valid ticket priority.' })
   priority?: CorporateTicketPriority;
-  subject: string;
-  description: string;
+  @IsString()
+  @IsNotEmpty({ message: 'Ticket title is required.' })
+  @MaxLength(200, { message: 'Ticket title must be 200 characters or fewer.' })
+  subject!: string;
+  @IsString()
+  @IsNotEmpty({ message: 'Description is required.' })
+  @MaxLength(10_000, { message: 'Description must be 10,000 characters or fewer.' })
+  description!: string;
+  @IsOptional()
+  @IsString()
   routeId?: string;
+  @IsOptional()
+  @IsString()
   stopId?: string;
 }
 

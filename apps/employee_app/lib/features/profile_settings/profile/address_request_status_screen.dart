@@ -10,6 +10,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
 import '../../../theme/employee_palette.dart';
+import 'address_request_detail_screen.dart';
 
 class AddressRequestStatusScreen extends StatefulWidget {
   const AddressRequestStatusScreen({super.key});
@@ -66,14 +67,14 @@ class _AddressRequestStatusScreenState
     final p = EmployeePalette.of(context);
     if (_loading) {
       return const EmployeeLoadingScaffold(
-        appBar: EmployeeAppBar(title: 'Address Update'),
+        appBar: EmployeeBrandedAppBar(title: 'Address change requests'),
         skeletonLayout: SkeletonLayout.analytics,
       );
     }
     if (_loadError != null) {
       return Scaffold(
         backgroundColor: p.background,
-        appBar: const EmployeeAppBar(title: 'Address Update'),
+        appBar: const EmployeeBrandedAppBar(title: 'Address change requests'),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
@@ -105,7 +106,7 @@ class _AddressRequestStatusScreenState
 
     return Scaffold(
       backgroundColor: p.background,
-      appBar: const EmployeeAppBar(title: 'Address Update'),
+      appBar: const EmployeeBrandedAppBar(title: 'Address change requests'),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refresh,
@@ -116,7 +117,7 @@ class _AddressRequestStatusScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Registered address',
+                  'Current address',
                   style: AppTypography.h4(
                     color: p.textPrimary,
                     fontWeight: FontWeight.w700,
@@ -124,11 +125,14 @@ class _AddressRequestStatusScreenState
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 FeatureSectionCard(
-                  borderColor: p.accent.withAlpha(80),
+                  borderColor: AppColors.employeeBorder,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.home_rounded, color: p.accent),
+                      const Icon(
+                        Icons.home_rounded,
+                        color: AppColors.employeeHeader,
+                      ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
@@ -150,18 +154,14 @@ class _AddressRequestStatusScreenState
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 EmployeePrimaryButton(
-                  label: 'Request Address Change',
+                  label: 'Request address change',
                   icon: Icons.edit_location_alt_rounded,
-                  onPressed: () async {
-                    final submitted =
-                        await context.push<bool>(AppRoutes.addressUpdateForm);
-                    if (submitted == true) await _refresh();
-                  },
+                  onPressed: () => context.push(AppRoutes.addressUpdateForm),
                 ),
                 if (pending.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xxl),
                   Text(
-                    'Pending Approval',
+                    'Pending request',
                     style: AppTypography.h4(
                       color: p.textPrimary,
                       fontWeight: FontWeight.w700,
@@ -169,33 +169,56 @@ class _AddressRequestStatusScreenState
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   for (final request in pending) ...[
-                    AddressRequestHistoryCard(request: request),
+                    _requestCard(request),
                     const SizedBox(height: AppSpacing.md),
                   ],
                 ],
-                const SizedBox(height: AppSpacing.xxl),
-                Text(
-                  'Address request history',
-                  style: AppTypography.h4(
-                    color: p.textPrimary,
-                    fontWeight: FontWeight.w700,
+                if (requests.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xxl),
+                  Text(
+                    'Request history',
+                    style: AppTypography.h4(
+                      color: p.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                if (requests.isEmpty)
-                  const EmployeeEmptyState(
-                    icon: Icons.location_on_outlined,
-                    title: 'No address requests',
-                    description:
-                        'Your registered address has no submitted change requests.',
-                  )
-                else
-                  for (final request in requests) ...[
-                    AddressRequestHistoryCard(request: request),
+                  const SizedBox(height: AppSpacing.sm),
+                  for (final request in requests.where((request) =>
+                      request['status']?.toString().toUpperCase() !=
+                      'PENDING')) ...[
+                    _requestCard(request),
                     const SizedBox(height: AppSpacing.sm),
                   ],
+                ],
+                if (requests.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: AppSpacing.xxl),
+                    child: EmployeeEmptyState(
+                      icon: Icons.location_on_outlined,
+                      title: 'No address requests',
+                      description:
+                          'Your registered address has no submitted change requests.',
+                    ),
+                  ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _requestCard(Map<String, dynamic> request) {
+    final requestWithAddress = <String, dynamic>{
+      ...request,
+      'registeredAddress': _summary['registeredAddress']?.toString(),
+    };
+    return AddressRequestHistoryCard(
+      request: request,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AddressRequestDetailScreen(
+            request: requestWithAddress,
           ),
         ),
       ),

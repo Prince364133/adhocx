@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'connectivity_service.dart';
+import 'employee_api_config.dart';
 import 'socket_exception_stub.dart'
     if (dart.library.io) 'socket_exception_io.dart';
 
@@ -29,19 +30,7 @@ class EmployeeApiClient {
   })  : baseUrl = baseUrl ?? defaultBaseUrl,
         _httpClient = httpClient ?? http.Client();
 
-  static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
-  static const String _envApiUrl = String.fromEnvironment('API_URL');
-
-  static String get defaultBaseUrl {
-    final configured = _envApiBaseUrl.isNotEmpty ? _envApiBaseUrl : _envApiUrl;
-    return resolveBaseUrl(
-      configuredUrl: configured,
-      isReleaseMode: kReleaseMode,
-      platform: defaultTargetPlatform,
-      isWeb: kIsWeb,
-      webHost: kIsWeb ? Uri.base.host : null,
-    );
-  }
+  static String get defaultBaseUrl => EmployeeApiConfig.defaultBaseUrl;
 
   /// Resolves the API base URL across platforms and build modes.
   ///
@@ -56,33 +45,14 @@ class EmployeeApiClient {
     TargetPlatform? platform,
     bool isWeb = kIsWeb,
     String? webHost,
-  }) {
-    final trimmed = configuredUrl.trim();
-    if (trimmed.isNotEmpty) return trimmed;
-    if (isWeb) {
-      final appHost = (webHost ?? Uri.base.host).trim();
-      if (appHost.isEmpty || appHost == 'localhost' || appHost == '127.0.0.1') {
-        return 'http://localhost:7001/api/v1';
-      }
-      if (appHost == 'adhocx.com' || appHost.endsWith('.adhocx.com')) {
-        return 'https://api.adhocx.com/api/v1';
-      }
-      return Uri(
-        scheme: 'http',
-        host: appHost,
-        port: 7001,
-        path: '/api/v1',
-      ).toString();
-    }
-    if (isReleaseMode) {
-      return 'https://api.adhocx.com/api/v1';
-    }
-    final resolvedPlatform = platform ?? defaultTargetPlatform;
-    if (resolvedPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:7001/api/v1';
-    }
-    return 'http://localhost:7001/api/v1';
-  }
+  }) =>
+      EmployeeApiConfig.resolveBaseUrl(
+        configuredUrl: configuredUrl,
+        isReleaseMode: isReleaseMode,
+        platform: platform,
+        isWeb: isWeb,
+        webHost: webHost,
+      );
 
   // ─── Token Persistence ──────────────────────────────────────────────
 
@@ -171,10 +141,10 @@ class EmployeeApiClient {
     try {
       final uri = Uri.parse('$baseUrl/auth/refresh');
       res = await _sendTracked(() => _httpClient.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'refreshToken': currentRefresh}),
-      ));
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'refreshToken': currentRefresh}),
+          ));
     } catch (e) {
       debugPrint('[EmployeeApiClient] Token refresh request failed: $e');
       return const _RefreshResult(_RefreshStatus.unavailable);

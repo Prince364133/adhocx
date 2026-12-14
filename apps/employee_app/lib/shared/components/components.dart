@@ -18,6 +18,7 @@ export 'buttons/employee_primary_button.dart';
 export 'buttons/employee_secondary_button.dart';
 export 'buttons/employee_danger_button.dart';
 export 'buttons/employee_pill_filter.dart';
+export 'buttons/employee_underline_filter.dart';
 
 // Cards
 export 'cards/employee_hero_trip_card.dart';

@@ -168,7 +168,7 @@ export class TelemetryStreamHub implements OnModuleDestroy {
         const f = fix as unknown as T;
         const key = keyOf(f);
         if (!key) return;
-        if (fixFilter && !fixFilter(fix)) return;
+        if (_fixFilter && !_fixFilter(f)) return;
         const prev = pending.get(key);
         if (prev && tsOf(prev) > tsOf(f)) return;
         pending.set(key, f);

@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
+import { validate } from "class-validator";
 import {
   CorporateTicketCategory,
   CorporateTicketCommentVisibility,
@@ -15,6 +16,7 @@ import {
 } from "@adhocx/contracts";
 import { CorporateSupportTicketService } from "../src/domains/corporate/safety/corporate-support-ticket.service";
 import { CorporateSupportTicketController } from "../src/domains/corporate/safety/corporate-support-ticket.controller";
+import { CreateCorporateSupportTicketDto } from "../src/domains/corporate/safety/safety.types";
 import { ROLES_KEY } from "../src/common/decorators/roles.decorator";
 import { CORPORATE_RESOURCE_KEY } from "../src/common/decorators/corporate-resource.decorator";
 
@@ -130,6 +132,64 @@ describe("CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)", () => 
   });
 
   describe("createTicket", () => {
+    it("validates ticket fields with readable DTO errors", async () => {
+      const dto = Object.assign(new CreateCorporateSupportTicketDto(), {
+        category: "NOT_A_CATEGORY",
+        subject: "x".repeat(201),
+        description: "",
+      });
+
+      const errors = await validate(dto);
+
+      expect(errors.map((error) => error.property)).toEqual(
+        expect.arrayContaining(["category", "subject", "description"]),
+      );
+      expect(errors.find((error) => error.property === "subject")?.constraints)
+        .toHaveProperty("maxLength", "Ticket title must be 200 characters or fewer.");
+    });
+
+    it("validates uploaded image content instead of trusting the browser MIME label", async () => {
+      const previousSecret = process.env.JWT_ACCESS_SECRET;
+      process.env.JWT_ACCESS_SECRET = "test-upload-signing-secret";
+      const saveFile = jest.fn().mockResolvedValue({
+        originalName: "support-image.jpg",
+        mimeType: "image/jpeg",
+        size: 23,
+        url: "https://storage.example/documents/support-image.jpg",
+      });
+      jest.spyOn(service, "findIdempotentTicket").mockResolvedValue(null);
+      jest.spyOn(service, "createForEmployee").mockResolvedValue(mockTicket as any);
+      const controller = new CorporateSupportTicketController(service, {
+        saveFile,
+      } as any);
+
+      try {
+        await controller.createTicket(
+          {
+            tenantId: "tenant-acme",
+            category: CorporateTicketCategory.OTHER,
+            subject: "Image upload issue",
+            description: "A screenshot is attached.",
+          },
+          { user: { id: "admin-1", role: UserRole.ADMIN } },
+          [{
+            originalname: "support-image.jpg",
+            mimetype: "application/octet-stream",
+            size: 23,
+            buffer: Buffer.from("image bytes"),
+          } as Express.Multer.File],
+        );
+
+        expect(saveFile).toHaveBeenCalledWith(
+          expect.objectContaining({ mimetype: "application/octet-stream" }),
+          expect.objectContaining({ allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"] }),
+        );
+      } finally {
+        if (previousSecret === undefined) delete process.env.JWT_ACCESS_SECRET;
+        else process.env.JWT_ACCESS_SECRET = previousSecret;
+      }
+    });
+
     it.each([
       ["short", "Description must be at least 15 characters"],
       ["x".repeat(501), "Description must be 500 characters or fewer"],

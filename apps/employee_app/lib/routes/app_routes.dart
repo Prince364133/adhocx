@@ -136,6 +136,8 @@ class AppRoutes {
   static const String profileDetails = '/profile/details';
   static const String changePassword = '/profile/change-password';
   static const String manageEmergencyContacts = '/profile/manage-contacts';
+  static const String emergencyContactAccess =
+      '/profile/manage-contacts/access';
   static const String emergencyContactForm = '/profile/manage-contacts/form';
   static const String settingsOverview = '/settings';
   static const String settingsLanguage = '/settings/language';
@@ -148,6 +150,8 @@ class AppRoutes {
   static const String noShowReactivationRequests =
       '/no-shows/reactivation-requests';
   static const String addressRequestStatus = '/profile/address-request';
+  static const String addressRequestSuccess =
+      '/profile/address-request/success';
   static const String addressUpdateForm = '/profile/address-update-form';
   static const String manualTripRequest = '/requests/manual-trip';
 
@@ -215,18 +219,6 @@ class AppRoutes {
     final isPublic = _publicPaths.contains(location);
 
     if (auth.isAuthenticated) {
-      if (auth.currentUser?.mustChangePassword == true &&
-          location != temporaryPasswordSetup) {
-        return temporaryPasswordSetup;
-      }
-      if (auth.currentUser?.mustChangePassword != true &&
-          location == temporaryPasswordSetup) {
-        return postAuthHome;
-      }
-      // The OTP screen performs its own navigation to the verification step
-      // once verifyOtp resolves; redirecting here would race that transition
-      // and repeatedly pull the user back through splash-adjacent routes.
-      if (location == otpVerify) return null;
       return isPublic ? postAuthHome : null;
     }
 
@@ -254,38 +246,19 @@ class AppRoutes {
         GoRoute(
             path: mobileNumber,
             builder: (context, state) => const MobileNumberScreen()),
+        GoRoute(path: otpVerify, redirect: (context, state) => mobileNumber),
         GoRoute(
-            path: otpVerify,
-            builder: (context, state) => OtpVerificationScreen(
-                  isPasswordReset: state.extra == true,
-                )),
+            path: forgotPassword, redirect: (context, state) => mobileNumber),
+        GoRoute(path: recoveryOtp, redirect: (context, state) => mobileNumber),
         GoRoute(
-            path: forgotPassword,
-            builder: (context, state) => const ForgotPasswordScreen()),
-        GoRoute(
-            path: recoveryOtp,
-            builder: (context, state) => const RecoveryOtpScreen()),
-        GoRoute(
-            path: resetPassword,
-            builder: (context, state) {
-              final extra = state.extra;
-              if (extra is Map) {
-                final identifier =
-                    (extra['identifier'] ?? extra['phone'])?.toString() ?? '';
-                final otp = extra['otp']?.toString() ?? '';
-                if (identifier.isNotEmpty && otp.length == 6) {
-                  return SetNewPasswordScreen(identifier: identifier, otp: otp);
-                }
-              }
-              return const ForgotPasswordScreen();
-            }),
+            path: resetPassword, redirect: (context, state) => mobileNumber),
         GoRoute(path: companySso, redirect: (context, state) => mobileNumber),
         GoRoute(
             path: employeeVerified,
             builder: (context, state) => const EmployeeVerificationScreen()),
         GoRoute(
             path: temporaryPasswordSetup,
-            builder: (context, state) => const TemporaryPasswordScreen()),
+            redirect: (context, state) => postAuthHome),
         GoRoute(
             path: permissionLocation,
             builder: (context, state) => const LocationPermissionScreen()),
@@ -304,9 +277,7 @@ class AppRoutes {
         GoRoute(
             path: onboardingComplete,
             builder: (context, state) => const OnboardingCompleteScreen()),
-        GoRoute(
-            path: invalidOtp,
-            builder: (context, state) => const InvalidOtpScreen()),
+        GoRoute(path: invalidOtp, redirect: (context, state) => mobileNumber),
         GoRoute(
             path: transportUnavailable,
             builder: (context, state) => const TransportUnavailableScreen()),
@@ -633,18 +604,25 @@ class AppRoutes {
             path: profileDetails,
             builder: (context, state) => const EmployeeDetailsScreen()),
         GoRoute(
-            path: changePassword,
-            builder: (context, state) => const ChangePasswordScreen()),
+            path: changePassword, redirect: (context, state) => postAuthHome),
         GoRoute(
           path: manageEmergencyContacts,
           builder: (context, state) => const ManageEmergencyContactsScreen(),
         ),
         GoRoute(
+          path: emergencyContactAccess,
+          builder: (context, state) => const EmergencyContactAccessScreen(),
+        ),
+        GoRoute(
           path: emergencyContactForm,
           builder: (context, state) => EmergencyContactFormScreen(
-            contact: state.extra is EmployeeEmergencyContact
-                ? state.extra as EmployeeEmergencyContact
-                : null,
+            args: state.extra is EmergencyContactFormArgs
+                ? state.extra as EmergencyContactFormArgs
+                : state.extra is EmployeeEmergencyContact
+                    ? EmergencyContactFormArgs(
+                        contact: state.extra as EmployeeEmergencyContact,
+                      )
+                    : const EmergencyContactFormArgs(),
           ),
         ),
         GoRoute(
@@ -658,6 +636,10 @@ class AppRoutes {
         GoRoute(
           path: addressRequestStatus,
           builder: (context, state) => const AddressRequestStatusScreen(),
+        ),
+        GoRoute(
+          path: addressRequestSuccess,
+          builder: (context, state) => const AddressRequestSuccessScreen(),
         ),
         GoRoute(
           path: addressUpdateForm,
@@ -683,8 +665,7 @@ class AppRoutes {
             path: aboutAdhocx,
             builder: (context, state) => const AboutAdhocxScreen()),
         GoRoute(
-            path: logoutConfirm,
-            builder: (context, state) => const LogoutConfirmScreen()),
+            path: logoutConfirm, redirect: (context, state) => profileOverview),
         GoRoute(
             path: deleteAccount,
             builder: (context, state) => const DeleteAccountScreen()),

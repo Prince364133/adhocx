@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:adhocx_employee/features/auth/login/forgot_password_screen.dart';
-import 'package:adhocx_employee/features/auth/login/set_new_password_screen.dart';
 import 'package:adhocx_employee/features/auth/onboarding/splash_screen.dart';
 import 'package:adhocx_employee/features/auth/onboarding/welcome_screen.dart';
 import 'package:adhocx_employee/features/profile_settings/settings/about_adhocx_screen.dart';
@@ -235,6 +233,17 @@ void main() {
       expect(find.byType(AboutAdhocxScreen), findsOneWidget);
     });
 
+    testWidgets('legacy password-change flag does not block OTP users',
+        (tester) async {
+      final repository = _FakeAuthRepository()
+        ..sessionUser = _employeeUser().copyWith(mustChangePassword: true);
+      final harness = await _pumpRouter(tester, repository: repository);
+      await _settleSplash(tester);
+
+      expect(harness.path, AppRoutes.homeUpcomingPickup);
+      expect(find.textContaining('Password'), findsNothing);
+    });
+
     testWidgets('3. public auth routes stay reachable while signed out',
         (tester) async {
       final harness = await _pumpRouter(
@@ -252,7 +261,11 @@ void main() {
       ]) {
         harness.router.go(route);
         await tester.pumpAndSettle();
-        expect(harness.path, route, reason: '$route should stay public');
+        final expectedPath =
+            route == AppRoutes.otpVerify || route == AppRoutes.invalidOtp
+                ? AppRoutes.mobileNumber
+                : route;
+        expect(harness.path, expectedPath, reason: '$route should stay public');
       }
     });
 
@@ -265,7 +278,7 @@ void main() {
       );
       await harness.authProvider.ensureSessionChecked();
       await tester.pumpAndSettle();
-      expect(harness.path, AppRoutes.otpVerify);
+      expect(harness.path, AppRoutes.mobileNumber);
 
       harness.authProvider.setPhoneNumber('9999999999');
       final result = await harness.authProvider.verifyOtp('123456');
@@ -404,7 +417,6 @@ void main() {
         AppRoutes.notificationsCenter,
         AppRoutes.profileOverview,
         AppRoutes.profileDetails,
-        AppRoutes.changePassword,
         AppRoutes.manageEmergencyContacts,
         AppRoutes.emergencyContactForm,
         AppRoutes.myNoShows,
@@ -422,8 +434,7 @@ void main() {
       }
     });
 
-    testWidgets(
-        '12. resetPassword route accepts both phone and identifier extra payloads',
+    testWidgets('12. legacy password reset links lead to OTP-only sign-in',
         (tester) async {
       final repository = _FakeAuthRepository();
       final harness = await _pumpRouter(tester, repository: repository);
@@ -434,8 +445,9 @@ void main() {
         extra: {'phone': '+919876543210', 'otp': '123456'},
       );
       await tester.pumpAndSettle();
-      expect(find.byType(SetNewPasswordScreen), findsOneWidget);
-      expect(find.byType(ForgotPasswordScreen), findsNothing);
+      expect(harness.path, AppRoutes.mobileNumber);
+      expect(find.widgetWithText(ElevatedButton, 'Sign in'), findsOneWidget);
+      expect(find.text('Password'), findsNothing);
     });
   });
 }

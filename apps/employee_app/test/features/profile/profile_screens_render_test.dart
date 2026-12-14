@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:adhocx_employee/features/profile_settings/profile_settings.dart';
-import 'package:adhocx_employee/features/profile_settings/profile/profile_overview_screen.dart';
 import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
@@ -85,7 +84,6 @@ final _screens = <String, Widget Function()>{
   'Trip history details': () => const TripHistoryDetailsScreen(),
   'Trip analytics': () => const TripSummaryAnalyticsScreen(),
   'Trip feedback': () => const TripFeedbackFormScreen(),
-  'Logout': () => const LogoutConfirmScreen(),
   'Delete account': () => const DeleteAccountScreen(),
 };
 
@@ -217,6 +215,23 @@ void main() {
     expect(find.text('Privacy & Terms'), findsNothing);
     expect(find.text('Employee ID'), findsNothing);
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('Profile opens a sign-out confirmation bottom sheet',
+      (tester) async {
+    await _pump(tester, const ProfileOverviewScreen());
+
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LogoutConfirmSheet), findsOneWidget);
+    expect(find.text('Sign out?'), findsOneWidget);
+    expect(find.text('Stay signed in'), findsOneWidget);
+
+    await tester.tap(find.text('Stay signed in'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LogoutConfirmSheet), findsNothing);
   });
 
   test(

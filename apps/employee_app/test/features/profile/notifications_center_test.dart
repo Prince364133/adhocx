@@ -13,6 +13,96 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('mark all read and clear all call their notification endpoints',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var markAllRequests = 0;
+    var clearAllRequests = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/corporate/me/notifications')) {
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id': 'support-notification-1',
+                'type': 'SYSTEM',
+                'title': 'New support reply',
+                'message': 'Support team replied.',
+                'timestamp': '2026-12-03T08:00:00.000Z',
+                'isRead': false,
+                'metadata': {'category': 'SUPPORT'},
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'PATCH' &&
+          request.url.path.endsWith('/notifications/in-app/read-all')) {
+        markAllRequests++;
+        return http.Response(
+          jsonEncode({
+            'data': {'success': true}
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.method == 'DELETE' &&
+          request.url.path.endsWith('/notifications/in-app')) {
+        clearAllRequests++;
+        return http.Response(
+          jsonEncode({
+            'data': {'success': true, 'deletedCount': 1}
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response(
+        jsonEncode({'data': {}}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final provider = EmployeeDataProvider(
+      repository: HttpEmployeeRiderRepository(
+        client: EmployeeApiClient(httpClient: client),
+      ),
+    );
+    addTearDown(provider.dispose);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<EmployeeDataProvider>.value(
+        value: provider,
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const NotificationsCenterScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(provider.unreadNotificationsCount, 1);
+    expect(find.text('1 notification'), findsOneWidget);
+    await tester.tap(find.text('Mark All Read'));
+    await tester.pumpAndSettle();
+    expect(markAllRequests, 1);
+    expect(provider.unreadNotificationsCount, 0);
+
+    await tester.tap(find.text('Clear All'));
+    await tester.pumpAndSettle();
+    expect(find.text('Clear all notifications?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Clear all'));
+    await tester.pumpAndSettle();
+
+    expect(clearAllRequests, 1);
+    expect(provider.notifications, isEmpty);
+    expect(find.text('No Notifications'), findsOneWidget);
+  });
+
   testWidgets('support metadata notifications appear in the Support filter',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

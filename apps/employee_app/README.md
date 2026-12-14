@@ -11,64 +11,45 @@
 
 Batch 01 delivers the complete user entry, authentication, corporate eligibility verification, permissions, and initial walkthrough flow for enterprise employee commuters across Hyderabad and India.
 
-### Implemented Screen Inventory (15 Screens)
+### Implemented Authentication & Onboarding Screens
 
 | # | Screen Name | Route Path | Description |
 |---|---|---|---|
 | **01** | `SplashScreen` | `/` | Dark navy background (`#010D2D`), AdhocX logo with orange "X", auto-transition after 2.4s |
-| **02** | `WelcomeScreen` | `/welcome` | Modern city & sedan car illustration, "Your Daily Office Commute, Simplified", "Get Started →" CTA |
-| **03** | `LoginOptionsScreen` | `/login-options` | "Continue with Company SSO" and "Login with Mobile Number" cards, skyline silhouette |
-| **04** | `MobileNumberScreen` | `/mobile-number` | `+91` selector, 10-digit number entry, custom in-app numeric dialpad, "Send OTP" CTA |
-| **05** | `OtpVerificationScreen` | `/otp-verify` | 6-box OTP entry, 24-second resend countdown, input validation, "Verify & Continue" CTA |
-| **06** | `CompanySsoScreen` | `/company-sso` | Corporate shield icon, work email entry (`you@company.com`), SSO authentication flow |
-| **07** | `EmployeeVerificationScreen` | `/employee-verified` | Green checkmark badge, Employee ID (`EMP10294`), Organization, and Office card |
-| **08** | `LocationPermissionScreen` | `/permission-location` | Circular location badge, pickup update explanation, "Allow Location" & "Not Now" |
-| **09** | `NotificationPermissionScreen` | `/permission-notification` | Circular bell badge, arrival alert explanation, "Allow Notifications" & "Not Now" |
-| **10** | `OnboardingScheduleScreen` | `/onboarding/schedule` | "1 of 3", calendar with clock badge, "View Your Schedule", next arrow button |
-| **11** | `OnboardingTrackingScreen` | `/onboarding/tracking` | "2 of 3", GPS map route & pin, "Track Your Trip", next arrow button |
-| **12** | `OnboardingSafetyScreen` | `/onboarding/safety` | "3 of 3", orange/amber "SOS" shield badge, "Stay Safe, Always", next arrow button |
-| **13** | `OnboardingCompleteScreen` | `/onboarding/complete` | Celebratory green checkmark, "You're All Set!", "Go to Home" CTA |
-| **14** | `InvalidOtpScreen` | `/error/invalid-otp` | 6 OTP boxes in red error state, "Invalid OTP. Please check and try again.", resend link |
-| **15** | `TransportUnavailableScreen` | `/error/transport-unavailable` | Red cross badge, not eligible notice, "Contact HR" support sheet, "Back to Login" |
+| **02** | `WelcomeScreen` | `/welcome` | Supplied car-and-office photo, "Your office ride, made simple", "Get started" CTA |
+| **03** | `MobileNumberScreen` | `/mobile-number` | One screen for Indian phone entry, six-digit OTP, resend countdown, and sign-in |
+| **04** | `EmployeeVerificationScreen` | `/employee-verified` | Employee ID, organization, and office confirmation |
+| **05** | `LocationPermissionScreen` | `/permission-location` | Location permission explanation and actions |
+| **06** | `NotificationPermissionScreen` | `/permission-notification` | Notification permission explanation and actions |
+| **07** | `OnboardingScheduleScreen` | `/onboarding/schedule` | Schedule walkthrough |
+| **08** | `OnboardingTrackingScreen` | `/onboarding/tracking` | Trip tracking walkthrough |
+| **09** | `OnboardingSafetyScreen` | `/onboarding/safety` | Safety walkthrough |
+| **10** | `OnboardingCompleteScreen` | `/onboarding/complete` | Onboarding completion and home CTA |
+| **11** | `TransportUnavailableScreen` | `/error/transport-unavailable` | Eligibility notice and support options |
 
 ---
 
 ## 2. Supported User Flows
 
 ### Flow A: Mobile OTP Authentication
-1. **Splash** (`/`) → Auto-navigates to **Welcome** (`/welcome`).
-2. **Welcome** → Tap "Get Started →" to navigate to **Login Options** (`/login-options`).
-3. **Login Options** → Tap "Login with Mobile Number" to navigate to **Mobile Number** (`/mobile-number`).
-4. **Mobile Number** → Enter 10-digit phone number → Tap "Send OTP" to navigate to **Verify OTP** (`/otp-verify`).
-5. **Verify OTP** → Enter 6-digit code:
-   - Valid Code `528471` or `123456` → Navigates to **Account Verified** (`/employee-verified`).
-   - Ineligible Code `888888` → Navigates to **Transport Unavailable** (`/error/transport-unavailable`).
-   - Other Code → Triggers **Invalid OTP Error State** (Screen 14).
-6. **Account Verified** → Review corporate details → Tap "Continue" to navigate to **Location Permission** (`/permission-location`).
-7. **Location Permission** → Tap "Allow Location" or "Not Now" → Navigates to **Notification Permission** (`/permission-notification`).
-8. **Notification Permission** → Tap "Allow Notifications" or "Not Now" → Navigates to **Onboarding 1/3** (`/onboarding/schedule`).
-9. **Onboarding Walkthrough** (1/3 Schedule → 2/3 Tracking → 3/3 Safety SOS) → Navigates to **You're All Set!** (`/onboarding/complete`).
-10. **You're All Set!** → Tap "Go to Home" to land on the Employee Home dashboard.
+1. **Splash** (`/`) → A valid session opens the employee app; otherwise opens **Welcome** (`/welcome`).
+2. **Welcome** → Tap **Get started** to open `/mobile-number`.
+3. Enter a registered 10-digit Indian phone number and tap **Send OTP**.
+4. Enter the six-digit SMS code on the same screen. **Resend OTP** is enabled after the 24-second cooldown.
+5. **Sign in** verifies the code and opens the employee app. Invalid or expired codes are shown inline; employees without transport eligibility see `/error/transport-unavailable`.
 
-### Flow B: Corporate Single Sign-On (SSO)
-1. **Login Options** → Tap "Continue with Company SSO" to navigate to **Company SSO** (`/company-sso`).
-2. **Company SSO** → Enter work email (`arjun.sharma@company.com`) → Tap "Continue":
-   - Valid email → Navigates to **Account Verified** (`/employee-verified`).
-   - Email containing `ineligible` → Navigates to **Transport Unavailable** (`/error/transport-unavailable`).
-3. Continues through Permissions and Onboarding sequence to Home.
+Password sign-in, password recovery, temporary-password setup, and change-password screens have been removed from the employee app. Legacy sign-in and password URLs lead back to OTP sign-in. Shared server-side authentication endpoints are unchanged.
 
 ---
 
-## 3. Test Credentials & Edge Cases
+## 3. Authentication Edge Cases
 
-| Test Case | Trigger Input | Expected Screen | Behavior |
-|---|---|---|---|
-| **Valid OTP (Mockup Match)** | Code `528471` | Screen 07 | Verifies `EMP10294` / Estemporaneo Tech Pvt. Ltd. |
-| **Valid OTP (Dev Helper)** | Code `123456` | Screen 07 | Fast development verification |
-| **Invalid OTP Code** | Any code (e.g. `111111`) | Screen 14 | Red input borders + "Invalid OTP. Please check and try again." |
-| **Expired OTP Code** | Code `999999` | Screen 14 | Red input borders + "OTP has expired. Please request a new code." |
-| **Ineligible Transport** | Code `888888` or phone `8888888888` | Screen 15 | "Transport Access Not Available" + Contact HR support modal |
-| **Ineligible SSO Email** | Email with `ineligible@...` | Screen 15 | "Transport Access Not Available" + Contact HR support modal |
+| Case | Expected behavior |
+|---|---|
+| Invalid phone number | OTP request remains unavailable and the phone field shows an inline validation message. |
+| OTP request fails | The API error is shown on the sign-in screen; the user can retry. |
+| Invalid or expired OTP | The error is shown inline and the user can edit the code or resend after cooldown. |
+| Transport-ineligible employee | The app opens the transport-unavailable screen. |
 
 ---
 

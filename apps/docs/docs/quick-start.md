@@ -110,7 +110,7 @@ Use the same URL-safe local password in `POSTGRES_PASSWORD` and `DATABASE_URL`. 
 | `NEXT_PUBLIC_API_URL` | Admin, Ops, Corporate | Overrides the browser API base URL; normally local clients resolve the local API automatically | Optional | `http://localhost:7001/api/v1` |
 | `API_URL` / `API_BASE_URL` | Flutter clients | Compile-time API base URL; launch scripts set a local URL for web and the Android-emulator host for Employee App | Needed when overriding a Flutter target's default | `http://10.0.2.2:7001/api/v1` for Android emulator |
 | `API_URL`, `PUBLIC_API_URL` | Marketing | Optional API base used by the RSS integration | Optional | `http://localhost:7001/api/v1` |
-| `API_DOCS_URL`, `DOCUSAURUS_URL` | Documentation site | Optional Swagger link and docs site origin overrides | Optional | `http://localhost:7001/docs`, `http://localhost:7007` |
+| `API_DOCS_URL`, `DOCUSAURUS_URL` | Documentation site | Optional Swagger link and docs site origin overrides | Optional | `http://localhost:7001/docs`, `http://localhost:7010` |
 
 The standard local setup needs only the repository-root `.env` described above. The API also supports app-local `apps/api/.env.local` and `apps/api/.env` overrides; these are optional, and keeping one consistent local source avoids conflicting connection values. No additional `.env` file is required by Admin, Ops, Corporate, Marketing, or the Flutter apps: Flutter launchers pass compile-time `API_URL` values, and the web clients use their local defaults. Docusaurus URL overrides are read from the process environment when supplied.
 
@@ -152,7 +152,7 @@ The Node.js dependencies are installed once at the workspace root. Flutter apps 
 | Mobile (Driver/Vendor) | `apps/mobile` | `pnpm --filter @adhocx/mobile exec flutter pub get` | `pnpm run dev:mobile` (Flutter web) | `http://localhost:7003` |
 | Employee App | `apps/employee_app` | `pnpm --filter @adhocx/employee-app exec flutter pub get` | `pnpm run dev:employee` (Flutter web) | `http://localhost:7005` |
 | Marketing | `apps/marketing` | Root `pnpm install` | `pnpm run dev:marketing` | `http://localhost:4321` |
-| Documentation | `apps/docs` | Root `pnpm install` | `pnpm run dev:docs` | `http://localhost:7007` |
+| Documentation | `apps/docs` | Root `pnpm install` | `pnpm run dev:docs` | `http://localhost:7010` |
 
 The API and Admin, Ops, and Corporate clients use the local API when running locally. Marketing is a separate Astro application; its API URL is only needed for API-backed RSS content. Docs is a separate Docusaurus application and links to the API's Swagger UI.
 
@@ -258,7 +258,7 @@ pnpm --filter @adhocx/docs typecheck
 pnpm --filter @adhocx/docs check:docs
 ```
 
-Open port `7007`. The docs development command builds and serves the static site so local search works; use `pnpm --filter @adhocx/docs run dev:watch` for hot reload (search indexing is unavailable in that mode). No separate Docs unit-test script is declared; use the listed type, governance, and production-build checks.
+Open port `7010`. The docs development command builds and serves the static site so local search works; use `pnpm --filter @adhocx/docs run dev:watch` for hot reload (search indexing is unavailable in that mode). No separate Docs unit-test script is declared; use the listed type, governance, and production-build checks.
 
 ### Flutter / Android notes
 

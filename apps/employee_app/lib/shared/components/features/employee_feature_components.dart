@@ -316,8 +316,13 @@ class NoShowHistoryCard extends StatelessWidget {
 
 class AddressRequestHistoryCard extends StatelessWidget {
   final Map<String, dynamic> request;
+  final VoidCallback? onTap;
 
-  const AddressRequestHistoryCard({super.key, required this.request});
+  const AddressRequestHistoryCard({
+    super.key,
+    required this.request,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -326,73 +331,81 @@ class AddressRequestHistoryCard extends StatelessWidget {
     final decisionDate = request['decisionDate']?.toString() ?? '';
     final remarks = request['remarks']?.toString() ?? '';
     final isRejected = status.toUpperCase() == 'REJECTED';
-    return FeatureSectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.borderLg,
+        child: FeatureSectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  'Request: ${request['requestDate']?.toString() ?? ''}',
-                  style: AppTypography.bodyMedium(
-                    color: p.textPrimary,
-                    fontWeight: FontWeight.w700,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Request: ${request['requestDate']?.toString() ?? ''}',
+                      style: AppTypography.bodyMedium(
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  RequestStatusBadge(status: status),
+                  if (onTap != null) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: p.textMuted,
+                    ),
+                  ],
+                ],
+              ),
+              if (decisionDate.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Decision: $decisionDate',
+                  style: AppTypography.caption(color: p.textMuted),
+                ),
+              ],
+              if (request['previousAddress']?.toString().isNotEmpty ==
+                  true) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text('Previous address',
+                    style: AppTypography.caption(color: p.textMuted)),
+                Text(
+                  request['previousAddress']?.toString() ?? '',
+                  style: AppTypography.small(color: p.textPrimary),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              Text('Proposed address',
+                  style: AppTypography.caption(color: p.textMuted)),
+              Text(
+                request['proposedAddress']?.toString() ?? '',
+                style: AppTypography.small(color: p.textPrimary),
+              ),
+              if (remarks.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  isRejected
+                      ? 'Rejection reason: $remarks'
+                      : 'Manager notes: $remarks',
+                  style: AppTypography.caption(
+                    color: p.textSecondary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-              RequestStatusBadge(status: status),
+              ] else if (request['remarks']?.toString().isNotEmpty == true) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Manager notes: ${request['remarks']}',
+                  style: AppTypography.caption(color: p.textSecondary),
+                ),
+              ],
             ],
           ),
-          if (decisionDate.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Decision: $decisionDate',
-              style: AppTypography.caption(color: p.textMuted),
-            ),
-          ],
-          if (request['previousAddress']?.toString().isNotEmpty == true) ...[
-            const SizedBox(height: AppSpacing.md),
-            Text('Previous address',
-                style: AppTypography.caption(color: p.textMuted)),
-            Text(
-              request['previousAddress']?.toString() ?? '',
-              style: AppTypography.small(color: p.textPrimary),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          Text('Proposed address',
-              style: AppTypography.caption(color: p.textMuted)),
-          Text(
-            request['proposedAddress']?.toString() ?? '',
-            style: AppTypography.small(color: p.textPrimary),
-          ),
-          if (request['reason']?.toString().isNotEmpty == true) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Reason: ${request['reason']}',
-              style: AppTypography.caption(color: p.textSecondary),
-            ),
-          ],
-          if (remarks.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              isRejected
-                  ? 'Rejection reason: $remarks'
-                  : 'Manager notes: $remarks',
-              style: AppTypography.caption(
-                color: p.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ] else if (request['remarks']?.toString().isNotEmpty == true) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Manager notes: ${request['remarks']}',
-              style: AppTypography.caption(color: p.textSecondary),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

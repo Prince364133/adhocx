@@ -10,8 +10,22 @@ bool _isGranted(PermissionStatus status) =>
 Future<PermissionStatus> _ensureReadPermission() =>
     FlutterContacts.permissions.request(PermissionType.read);
 
-/// Loads contacts that have at least one phone number.
-/// Only name + first phone number are extracted per contact.
+String _phoneLabel(String label, String? customLabel) {
+  if (label == 'custom' && customLabel?.trim().isNotEmpty == true) {
+    return customLabel!.trim();
+  }
+  if (label == 'work' || label == 'workMobile' || label == 'companyMain') {
+    return 'Work';
+  }
+  if (label == 'home' || label == 'mobile' || label == 'iPhone') {
+    return 'Personal';
+  }
+  return label.isEmpty
+      ? 'Phone'
+      : '${label[0].toUpperCase()}${label.substring(1)}';
+}
+
+/// Loads phone numbers for each contact. Only names and phone values are used.
 Future<List<DeviceContactPick>> loadDeviceContacts() async {
   final status = await _ensureReadPermission();
   if (!_isGranted(status)) {
@@ -27,13 +41,27 @@ Future<List<DeviceContactPick>> loadDeviceContacts() async {
   for (final contact in contacts) {
     final rawName = (contact.displayName ?? '').trim();
     final name = rawName.isEmpty ? 'Unknown' : rawName;
+    final phoneOptions = <DeviceContactPhone>[];
     for (final phone in contact.phones) {
       final number = phone.number.trim();
       if (number.isEmpty) continue;
       final key = number.replaceAll(RegExp(r'\D'), '');
       if (key.length < 7 || !seenNumbers.add(key)) continue;
-      picks.add(DeviceContactPick(name: name, phone: number));
-      break; // first usable number per contact is enough
+      phoneOptions.add(
+        DeviceContactPhone(
+          number: number,
+          label: _phoneLabel(phone.label.label.name, phone.label.customLabel),
+        ),
+      );
+    }
+    if (phoneOptions.isNotEmpty) {
+      picks.add(
+        DeviceContactPick(
+          name: name,
+          phone: phoneOptions.first.number,
+          phoneOptions: phoneOptions,
+        ),
+      );
     }
   }
 
@@ -54,9 +82,8 @@ Future<DeviceContactPick?> pickNativeDeviceContact() async {
     );
     if (contact == null) return null;
 
-    final number = contact.phones.isNotEmpty
-        ? contact.phones.first.number.trim()
-        : '';
+    final number =
+        contact.phones.isNotEmpty ? contact.phones.first.number.trim() : '';
     if (number.isEmpty) return null;
 
     final rawName = (contact.displayName ?? '').trim();

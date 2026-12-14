@@ -53,13 +53,14 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -n "$DATABASE_URL" ]; then
-            cd apps/api
-            echo "Executing Prisma database schema sync..."
-            npx --yes prisma@6.4.1 db push --skip-generate --accept-data-loss || echo "⚠️ Warning: Database unreachable at DATABASE_URL from GitHub runner (e.g. AWS RDS in private VPC or docker network). Continuing deployment..."
-          else
-            echo "DATABASE_URL secret not configured yet, skipping database schema sync."
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL is required; refusing to deploy the API without syncing its schema."
+            exit 1
           fi
+
+          cd apps/api
+          echo "Executing Prisma database schema sync..."
+          npx --yes prisma@6.4.1 db push --skip-generate --accept-data-loss
 
       # ------------------------------------------------------------------------
       # ECS Service Update (Zero-Downtime Rolling Deployment)

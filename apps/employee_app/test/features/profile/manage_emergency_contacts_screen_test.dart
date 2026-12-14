@@ -47,6 +47,7 @@ void main() {
             'employeeId': 'emp-1',
             'name': body['name'],
             'phone': body['phone'],
+            'relationship': body['relationship'],
             'createdAt': '2026-11-30T10:00:00.000Z',
             'updatedAt': '2026-11-30T10:00:00.000Z',
           };
@@ -67,6 +68,8 @@ void main() {
             ...stored[index],
             if (body['name'] != null) 'name': body['name'],
             if (body['phone'] != null) 'phone': body['phone'],
+            if (body['relationship'] != null)
+              'relationship': body['relationship'],
           };
           return _ok(stored[index]);
         }
@@ -97,9 +100,9 @@ void main() {
         GoRoute(
           path: '/profile/manage-contacts/form',
           builder: (_, state) => EmergencyContactFormScreen(
-            contact: state.extra is EmployeeEmergencyContact
-                ? state.extra as EmployeeEmergencyContact
-                : null,
+            args: state.extra is EmergencyContactFormArgs
+                ? state.extra as EmergencyContactFormArgs
+                : const EmergencyContactFormArgs(),
           ),
         ),
       ],
@@ -118,32 +121,48 @@ void main() {
     );
   }
 
+  testWidgets('shows the 3D empty-state art and available add actions',
+      (tester) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    expect(
+      find.bySemanticsLabel('Emergency contacts illustration'),
+      findsOneWidget,
+    );
+    expect(find.text('Add manually'), findsOneWidget);
+    expect(
+      find.text('Add from phone contacts'),
+      kDeviceContactsSupported ? findsOneWidget : findsNothing,
+    );
+  });
+
   testWidgets('adds, edits, and deletes an emergency contact via the backend',
       (tester) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('No emergency contacts yet'), findsOneWidget);
+    expect(find.text('Add someone you trust'), findsOneWidget);
 
-    await tester.tap(find.text(
-      kDeviceContactsSupported ? 'Add Manually' : 'Add Contact',
-    ));
+    await tester.tap(find.text('Add manually'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'Casey Example');
     await tester.enterText(
       find.byType(TextFormField).at(1),
-      '+1 555 123 4567',
+      '98765 43210',
     );
+    await tester.tap(find.text('Partner'));
     await tester.tap(find.byType(EmployeePrimaryButton));
     await tester.pumpAndSettle();
 
     expect(find.text('Casey Example'), findsOneWidget);
-    expect(find.text('+1 555 123 4567'), findsOneWidget);
+    expect(find.text('+91 98765 43210'), findsOneWidget);
+    expect(find.text('Partner'), findsOneWidget);
     expect(dataProvider.emergencyContacts, hasLength(1));
 
     await tester.ensureVisible(find.text('Casey Example'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.tap(find.byIcon(Icons.edit_rounded));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'Casey Updated');
     await tester.tap(find.byType(EmployeePrimaryButton));
@@ -154,12 +173,14 @@ void main() {
 
     await tester.ensureVisible(find.text('Casey Updated'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.tap(find.byIcon(Icons.edit_rounded));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.text('Remove contact'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No emergency contacts yet'), findsOneWidget);
+    expect(find.text('Add someone you trust'), findsOneWidget);
     expect(dataProvider.emergencyContacts, isEmpty);
   });
 
@@ -169,9 +190,11 @@ void main() {
 
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add Contact'));
+    await tester.tap(find.text('Add from phone contacts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Select Contacts'), findsOneWidget);
+    expect(find.text('Select contacts'), findsOneWidget);
   });
 }

@@ -761,7 +761,6 @@ export class RequirementsService {
           vehicleModel: o.driver?.vehicleModel || primaryVehicle?.model || 'Commercial Vehicle',
           vehiclePlate: o.driver?.vehiclePlate || primaryVehicle?.registrationNumber || '—',
           offeredRate: hideDriverPayout ? undefined : Number(o.offeredRate),
-          waveNumber: o.waveNumber ?? 1,
           attemptNumber: o.attemptNumber ?? 1,
           status: o.status,
           source: (o.source as OfferSource | undefined) ?? undefined,

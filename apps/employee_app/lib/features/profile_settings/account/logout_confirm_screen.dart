@@ -1,58 +1,154 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:adhocx_employee/routes/app_routes.dart';
-import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/illustrations/profile_illustrations.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
-import 'package:adhocx_employee/state/employee_data_provider.dart';
+import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
-import 'package:adhocx_employee/theme/employee_palette.dart';
+import 'package:adhocx_employee/theme/app_typography.dart';
 
-/// Sign out confirmation.
-class LogoutConfirmScreen extends StatefulWidget {
-  const LogoutConfirmScreen({super.key});
-
-  @override
-  State<LogoutConfirmScreen> createState() => _LogoutConfirmScreenState();
+Future<void> showEmployeeLogoutConfirmation(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const LogoutConfirmSheet(),
+  );
 }
 
-class _LogoutConfirmScreenState extends State<LogoutConfirmScreen> {
-  bool _isSigningOut = false;
+class LogoutConfirmSheet extends StatefulWidget {
+  const LogoutConfirmSheet({super.key});
 
-  Future<void> _handleSignOut() async {
-    setState(() => _isSigningOut = true);
-    await context.read<EmployeeAuthProvider>().signOut();
-    if (!mounted) return;
+  @override
+  State<LogoutConfirmSheet> createState() => _LogoutConfirmSheetState();
+}
+
+class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
+  bool _isSigningOut = false;
+  String? _errorMessage;
+
+  Future<void> _signOut() async {
+    if (_isSigningOut) return;
+    setState(() {
+      _isSigningOut = true;
+      _errorMessage = null;
+    });
+
     try {
-      context.read<EmployeeDataProvider>().clear();
-    } catch (_) {}
-    context.go(AppRoutes.welcome);
+      await context.read<EmployeeAuthProvider>().signOut();
+      if (mounted) Navigator.of(context).maybePop();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSigningOut = false;
+        _errorMessage = error.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = EmployeePalette.of(context);
-
-    return Scaffold(
-      backgroundColor: p.background,
-      appBar: const EmployeeAppBar(),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.pageHorizontal,
-              vertical: AppSpacing.xl,
-            ),
-            child: EmployeeConfirmationSheet(
-              illustration: const Center(child: SignOutConfirmBadge()),
-              title: 'Sign Out?',
-              description:
-                  "You'll be signed out of your AdhocX corporate account on this device.",
-              confirmLabel: 'Sign Out',
-              isLoading: _isSigningOut,
-              onConfirm: _handleSignOut,
-              onCancel: () => Navigator.of(context).maybePop(),
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Container(
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            color: AppColors.surfaceLight,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SignOutConfirmBadge(),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Sign out?',
+                    style: AppTypography.h2(
+                      color: AppColors.textPrimaryLight,
+                      fontSize: 22,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    "You'll need to sign in again to access your trips.",
+                    textAlign: TextAlign.center,
+                    style: AppTypography.body(
+                      color: AppColors.textSecondaryLight,
+                    ),
+                  ),
+                  if (_errorMessage != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.small(color: AppColors.errorText),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: _isSigningOut ? null : _signOut,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.error,
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: AppColors.error.withAlpha(160),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.borderMd,
+                        ),
+                        elevation: 0,
+                      ),
+                      child: _isSigningOut
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            )
+                          : Text(
+                              'Sign out',
+                              style: AppTypography.button(color: Colors.white),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: _isSigningOut
+                          ? null
+                          : () => Navigator.of(context).maybePop(),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.employeeHeader,
+                        side: const BorderSide(
+                          color: AppColors.employeeBorder,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadius.borderMd,
+                        ),
+                      ),
+                      child: Text(
+                        'Stay signed in',
+                        style: AppTypography.button(
+                          color: AppColors.employeeHeader,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
