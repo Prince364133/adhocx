@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:adhocx_employee/features/auth/widgets/employee_auth_layout.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
-import 'package:adhocx_employee/shared/components/buttons/employee_primary_button.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -18,48 +17,97 @@ class WelcomeScreen extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const EmployeeAuthPhotoBackdrop(),
+          const EmployeeAuthPhotoBackdrop(
+            imageHeightFactor: 0.64,
+            imageAlignment: Alignment.topCenter,
+          ),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppSpacing.pageHorizontal,
-                AppSpacing.lg,
-                AppSpacing.pageHorizontal,
-                AppSpacing.xl,
+                24,
+                AppSpacing.xxxl + AppSpacing.md,
+                24,
+                AppSpacing.sm,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const EmployeeBrandLogo(
-                    fontSize: 28,
+                    fontSize: 26,
                     logoTheme: LogoTheme.dark,
+                    subtitle: 'EMPLOYEE',
                   ),
                   const Spacer(),
+                  Row(
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 2,
+                        color: AppColors.brandOrange,
+                      ),
+                      const SizedBox(width: AppSpacing.sm + 2),
+                      Text(
+                        'CORPORATE COMMUTE',
+                        style: AppTypography.caption(
+                          color: const Color(0xFFE7DDF2),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ).copyWith(letterSpacing: 0.35),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                   Text(
                     'Your office ride,\nmade simple.',
                     style: AppTypography.display(
                       color: Colors.white,
-                      fontSize: 34,
+                      fontSize: 38,
                       overflow: null,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Safe, reliable transportation for your workday.',
+                    'Check your pickup time and track your company cab in one place.',
                     style: AppTypography.body(
                       color: Colors.white.withAlpha(225),
                       fontSize: 15,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xxl),
-                  EmployeePrimaryButton(
-                    label: 'Get started',
-                    icon: Icons.arrow_forward_rounded,
+                  const SizedBox(height: AppSpacing.xxxl),
+                  SizedBox(
+                    width: double.infinity,
                     height: 54,
-                    borderRadius: 16,
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.employeeHeader,
-                    onPressed: () => context.go(AppRoutes.mobileNumber),
+                    child: ElevatedButton(
+                      onPressed: () => context.go(AppRoutes.mobileNumber),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: Text(
+                                'Get started',
+                                style: AppTypography.button(
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 20,
+                            color: Colors.white,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),

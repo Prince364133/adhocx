@@ -89,9 +89,6 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   String _otpActionLabel(EmployeeAuthProvider auth) {
     if (_isSendingOtp) return 'Sending OTP...';
     if (!_otpRequested) return 'Send OTP';
-    if (auth.resendCountdown > 0) {
-      return 'Resend OTP in 00:${auth.resendCountdown.toString().padLeft(2, '0')}';
-    }
     return 'Resend OTP';
   }
 
@@ -100,8 +97,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     final auth = context.watch<EmployeeAuthProvider>();
     final canSignIn = _hasValidPhone && _otpRequested && _otp.length == 6;
     final errorMessage = auth.errorMessage;
-    final heroHeight = (MediaQuery.sizeOf(context).height * 0.22)
-        .clamp(128.0, 190.0)
+    final heroHeight = (MediaQuery.sizeOf(context).height * 0.25)
+        .clamp(128.0, 220.0)
         .toDouble();
 
     return Scaffold(
@@ -110,234 +107,266 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const EmployeeAuthPhotoBackdrop(),
+          const EmployeeAuthPhotoBackdrop(
+            imageHeightFactor: 0.4,
+            imageAlignment: Alignment.center,
+          ),
           SafeArea(
             bottom: false,
             child: Column(
               children: [
                 SizedBox(
                   height: heroHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.pageHorizontal,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          onPressed: () => context.go(AppRoutes.welcome),
-                          style: IconButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            backgroundColor: Colors.white.withAlpha(24),
-                          ),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                        const Spacer(),
-                        const Padding(
-                          padding: EdgeInsets.only(top: 10),
-                          child: EmployeeBrandLogo(
-                            fontSize: 24,
-                            logoTheme: LogoTheme.dark,
-                          ),
-                        ),
-                      ],
+                  child: const Align(
+                    alignment: Alignment.topLeft,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: 24,
+                        top: AppSpacing.xxxl,
+                      ),
+                      child: EmployeeBrandLogo(
+                        fontSize: 24,
+                        logoTheme: LogoTheme.dark,
+                        subtitle: 'EMPLOYEE',
+                      ),
                     ),
                   ),
                 ),
                 Expanded(
                   child: EmployeeAuthPanel(
-                    padding: const EdgeInsets.fromLTRB(24, 26, 24, 16),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            keyboardDismissBehavior:
-                                ScrollViewKeyboardDismissBehavior.onDrag,
-                            child: Column(
+                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
+                    child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: IconButton(
+                                  tooltip: 'Back',
+                                  onPressed: () =>
+                                      context.go(AppRoutes.welcome),
+                                  style: IconButton.styleFrom(
+                                    foregroundColor: Colors.white,
+                                    backgroundColor: AppColors.gray700,
+                                    shape: const CircleBorder(),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.arrow_back_rounded,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm + 2),
+                              Text(
+                                'Sign in',
+                                style: AppTypography.h1(
+                                  color: AppColors.employeeHeader,
+                                  fontSize: 26,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          Text(
+                            'Use your registered mobile number and the 6-digit OTP sent to your phone.',
+                            style: AppTypography.body(
+                              color: AppColors.textSecondaryLight,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            'Mobile number',
+                            style: AppTypography.label(
+                              color: AppColors.textPrimaryLight,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          TextField(
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [
+                              AutofillHints.telephoneNumber,
+                            ],
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
+                            ],
+                            onChanged: _onPhoneChanged,
+                            decoration: InputDecoration(
+                              prefixIcon: Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 14,
+                                  right: 10,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '+91',
+                                      style: AppTypography.bodyMedium(
+                                        color: AppColors.textPrimaryLight,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Container(
+                                      key: const ValueKey(
+                                        'employee-phone-prefix-divider',
+                                      ),
+                                      width: 1,
+                                      height: 22,
+                                      color: AppColors.employeeBorder,
+                                    ),
+                                    const SizedBox(width: 12),
+                                  ],
+                                ),
+                              ),
+                              prefixIconConstraints: const BoxConstraints(
+                                minWidth: 0,
+                                minHeight: 0,
+                              ),
+                              hintText: 'Enter mobile number',
+                              hintStyle: AppTypography.body(
+                                color: AppColors.textMutedLight,
+                              ),
+                              filled: true,
+                              fillColor: AppColors.surfaceLight,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 0,
+                                vertical: 13,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: AppRadius.borderLg,
+                                borderSide: const BorderSide(
+                                  color: AppColors.employeeBorder,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: AppRadius.borderLg,
+                                borderSide: const BorderSide(
+                                  color: AppColors.employeeHeader,
+                                  width: 1.5,
+                                ),
+                              ),
+                              errorBorder: OutlineInputBorder(
+                                borderRadius: AppRadius.borderLg,
+                                borderSide: const BorderSide(
+                                  color: AppColors.error,
+                                ),
+                              ),
+                              focusedErrorBorder: OutlineInputBorder(
+                                borderRadius: AppRadius.borderLg,
+                                borderSide: const BorderSide(
+                                  color: AppColors.error,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_phoneError != null) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              _phoneError!,
+                              style: AppTypography.small(
+                                color: AppColors.errorText,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            'Enter OTP',
+                            style: AppTypography.label(
+                              color: AppColors.textPrimaryLight,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          EmployeeOtpInput(
+                            key: ValueKey(
+                              '${_otpRequested}_${_phoneController.text}',
+                            ),
+                            autofocus: false,
+                            boxSize: 50,
+                            boxHeight: 48,
+                            hasError:
+                                auth.state.status == AuthStatus.invalidOtp,
+                            onChanged: (value) => setState(() {
+                              _otp = value;
+                            }),
+                            onCompleted: (value) => setState(() {
+                              _otp = value;
+                            }),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _hasValidPhone &&
+                                      !_isSendingOtp &&
+                                      (!_otpRequested ||
+                                          auth.resendCountdown == 0)
+                                  ? _sendOtp
+                                  : null,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: AppSpacing.xs,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                _otpActionLabel(auth),
+                                style: AppTypography.small(
+                                  color: AppColors.employeeHeader,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (errorMessage != null) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Sign in',
-                                  style: AppTypography.h1(
-                                    color: AppColors.employeeHeader,
-                                    fontSize: 26,
-                                  ),
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  size: 17,
+                                  color: AppColors.errorText,
                                 ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  'Enter your registered phone number to continue.',
-                                  style: AppTypography.body(
-                                    color: AppColors.textSecondaryLight,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.lg),
-                                Text(
-                                  'Phone number',
-                                  style: AppTypography.label(
-                                    color: AppColors.textPrimaryLight,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                TextField(
-                                  controller: _phoneController,
-                                  keyboardType: TextInputType.phone,
-                                  textInputAction: TextInputAction.done,
-                                  autofillHints: const [
-                                    AutofillHints.telephoneNumber,
-                                  ],
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    LengthLimitingTextInputFormatter(10),
-                                  ],
-                                  onChanged: _onPhoneChanged,
-                                  decoration: InputDecoration(
-                                    prefixText: '+91  ',
-                                    prefixStyle: AppTypography.bodyMedium(
-                                      color: AppColors.employeeHeader,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    hintText: 'Enter mobile number',
-                                    hintStyle: AppTypography.body(
-                                      color: AppColors.textMutedLight,
-                                    ),
-                                    filled: true,
-                                    fillColor: AppColors.surfaceLight,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 15,
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: AppRadius.borderMd,
-                                      borderSide: const BorderSide(
-                                        color: AppColors.employeeBorder,
-                                      ),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: AppRadius.borderMd,
-                                      borderSide: const BorderSide(
-                                        color: AppColors.employeeHeader,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    errorBorder: OutlineInputBorder(
-                                      borderRadius: AppRadius.borderMd,
-                                      borderSide: const BorderSide(
-                                        color: AppColors.error,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (_phoneError != null) ...[
-                                  const SizedBox(height: AppSpacing.xs),
-                                  Text(
-                                    _phoneError!,
+                                const SizedBox(width: AppSpacing.xs),
+                                Expanded(
+                                  child: Text(
+                                    errorMessage,
                                     style: AppTypography.small(
                                       color: AppColors.errorText,
                                     ),
                                   ),
-                                ],
-                                const SizedBox(height: AppSpacing.lg),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        'One-time password',
-                                        style: AppTypography.label(
-                                          color: AppColors.textPrimaryLight,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    TextButton(
-                                      onPressed: _hasValidPhone &&
-                                              !_isSendingOtp &&
-                                              (!_otpRequested ||
-                                                  auth.resendCountdown == 0)
-                                          ? _sendOtp
-                                          : null,
-                                      style: TextButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                          vertical: 2,
-                                        ),
-                                        minimumSize: Size.zero,
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      child: Text(
-                                        _otpActionLabel(auth),
-                                        style: AppTypography.small(
-                                          color: AppColors.employeeHeader,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
                                 ),
-                                const SizedBox(height: AppSpacing.sm),
-                                EmployeeOtpInput(
-                                  key: ValueKey(
-                                    '${_otpRequested}_${_phoneController.text}',
-                                  ),
-                                  autofocus: false,
-                                  hasError: auth.state.status ==
-                                      AuthStatus.invalidOtp,
-                                  onChanged: (value) => setState(() {
-                                    _otp = value;
-                                  }),
-                                  onCompleted: (value) => setState(() {
-                                    _otp = value;
-                                  }),
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Text(
-                                  _otpRequested
-                                      ? 'Enter the 6-digit code sent to +91 ${_phoneController.text}.'
-                                      : 'Request a code to verify your phone number.',
-                                  style: AppTypography.small(
-                                    color: AppColors.textSecondaryLight,
-                                  ),
-                                ),
-                                if (errorMessage != null) ...[
-                                  const SizedBox(height: AppSpacing.sm),
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Icon(
-                                        Icons.error_outline_rounded,
-                                        size: 17,
-                                        color: AppColors.errorText,
-                                      ),
-                                      const SizedBox(width: AppSpacing.xs),
-                                      Expanded(
-                                        child: Text(
-                                          errorMessage,
-                                          style: AppTypography.small(
-                                            color: AppColors.errorText,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
                               ],
                             ),
+                          ],
+                          const SizedBox(height: AppSpacing.lg),
+                          EmployeePrimaryButton(
+                            label: 'Sign in',
+                            height: 50,
+                            borderRadius: 12,
+                            backgroundColor: AppColors.employeeHeader,
+                            isLoading: _isVerifyingOtp,
+                            onPressed:
+                                canSignIn && !_isVerifyingOtp ? _signIn : null,
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        EmployeePrimaryButton(
-                          label: 'Sign in',
-                          icon: Icons.arrow_forward_rounded,
-                          height: 52,
-                          borderRadius: 14,
-                          isLoading: _isVerifyingOtp,
-                          onPressed:
-                              canSignIn && !_isVerifyingOtp ? _signIn : null,
-                        ),
-                      ],
+                          const SizedBox(height: AppSpacing.xxl),
+                        ],
+                      ),
                     ),
                   ),
                 ),
