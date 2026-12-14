@@ -50,7 +50,7 @@ export class TripsController {
   }
 
   @Get(':id')
-  @Roles(UserRole.DRIVER, UserRole.VENDOR, UserRole.ADMIN, UserRole.OPS)
+  @Roles(UserRole.DRIVER, UserRole.VENDOR, UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
   @ApiOperation({ summary: 'Get full trip details with driver info, vehicle, and events' })
   @SwaggerResponse({ status: 200, type: TripDetailResponseDto })
   async getTrip(

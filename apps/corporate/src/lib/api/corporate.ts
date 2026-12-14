@@ -818,4 +818,7 @@ export const customBookingsApi = {
 
   retry: (id: string) =>
     apiRequest<any>(`/corporate/custom-bookings/bookings/${encodeURIComponent(id)}/retry`, { method: 'POST' }),
+
+  getVendorId: (tenantId: string) =>
+    apiRequest<{ vendorId: string }>(`/corporate/custom-bookings/vendor-id?tenantId=${encodeURIComponent(tenantId)}`),
 };
