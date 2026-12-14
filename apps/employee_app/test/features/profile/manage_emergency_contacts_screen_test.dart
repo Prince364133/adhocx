@@ -4,6 +4,7 @@ import 'package:adhocx_employee/features/profile_settings/profile/manage_emergen
 import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
 import 'package:adhocx_employee/services/employee_api_client.dart';
 import 'package:adhocx_employee/shared/components/buttons/employee_primary_button.dart';
+import 'package:adhocx_employee/shared/services/device_contact_pick.dart';
 import 'package:adhocx_employee/shared/services/device_contacts.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:flutter/material.dart';
@@ -98,6 +99,10 @@ void main() {
           builder: (_, __) => const ManageEmergencyContactsScreen(),
         ),
         GoRoute(
+          path: '/profile/manage-contacts/access',
+          builder: (_, __) => const EmergencyContactAccessScreen(),
+        ),
+        GoRoute(
           path: '/profile/manage-contacts/form',
           builder: (_, state) => EmergencyContactFormScreen(
             args: state.extra is EmergencyContactFormArgs
@@ -110,6 +115,7 @@ void main() {
   });
 
   tearDown(() {
+    debugLoadDeviceContactsOverride = null;
     router.dispose();
     dataProvider.dispose();
   });
@@ -187,6 +193,9 @@ void main() {
   testWidgets('Add Contact opens the phone contact picker on native apps',
       (tester) async {
     if (!kDeviceContactsSupported) return;
+    debugLoadDeviceContactsOverride = () async => const [
+          DeviceContactPick(name: 'Alex Morgan', phone: '+91 98765 00001'),
+        ];
 
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
@@ -196,5 +205,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Select contacts'), findsOneWidget);
+    expect(find.text('Alex Morgan'), findsOneWidget);
   });
 }

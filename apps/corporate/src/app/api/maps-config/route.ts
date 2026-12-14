@@ -5,14 +5,18 @@ import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
-const workingDirectory = process.cwd();
-const workspaceRoot = [
-  workingDirectory,
-  path.resolve(workingDirectory, 'adhocx'),
-  path.resolve(workingDirectory, '..', '..'),
-].find((candidate) => existsSync(path.join(candidate, 'apps', 'corporate'))) ?? workingDirectory;
+try {
+  const workingDirectory = process.cwd();
+  const workspaceRoot = [
+    workingDirectory,
+    path.resolve(workingDirectory, 'adhocx'),
+    path.resolve(workingDirectory, '..', '..'),
+  ].find((candidate) => existsSync(path.join(candidate, 'apps', 'corporate'))) ?? workingDirectory;
 
-loadEnvConfig(workspaceRoot, process.env.NODE_ENV === 'development', console, true);
+  loadEnvConfig(workspaceRoot, process.env.NODE_ENV === 'development', console, true);
+} catch {
+  // Cloudflare Workers runtime provides env vars directly without local .env files.
+}
 
 export function GET() {
   const apiKey = (

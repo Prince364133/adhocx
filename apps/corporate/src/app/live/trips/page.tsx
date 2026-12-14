@@ -1,33 +1,45 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { ContentLoadingSkeleton, LazyMount, PageLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { Navigation } from 'lucide-react';
+import { Clock, Navigation } from 'lucide-react';
 import { LazyGoogleRouteMap } from '../../../components/maps/LazyGoogleRouteMap';
 import { routesApi } from '../../../lib/api/corporate';
+import { useSession } from '../../../lib/auth/SessionContext';
+import { useCorporateRealtime } from '../../../lib/realtime/CorporateRealtimeContext';
 import type { CorporateRoute, RouteTracking } from '../../../lib/api/types';
 
 function LiveTripDetailsContent() {
   const params = useParams();
   const searchParams = useSearchParams();
+  const session = useSession();
   const routeIdParam = (Array.isArray(params?.id) ? params.id[0] : params?.id) || searchParams.get('id');
 
   const [routes, setRoutes] = useState<CorporateRoute[]>([]);
+  const [scheduledRoutes, setScheduledRoutes] = useState<CorporateRoute[]>([]);
   const [selectedRoute, setSelectedRoute] = useState<CorporateRoute | null>(null);
   const [tracking, setTracking] = useState<RouteTracking | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'info' | 'employees' | 'timeline'>('info');
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [toggleNotice, setToggleNotice] = useState<{ kind: 'success' | 'warning'; message: string } | null>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    routesApi
-      .list({ status: 'IN_TRANSIT' })
-      .then((data) => {
-        setRoutes(data);
-        if (data.length > 0) {
-          const match = routeIdParam ? data.find((r) => r.id === routeIdParam) : null;
-          setSelectedRoute(match || data[0]);
+  const loadTrips = useCallback(() => {
+    const tenantId = session.tenantId;
+    Promise.all([
+      routesApi.list(tenantId || undefined, { status: 'IN_TRANSIT' }),
+      routesApi.list(tenantId || undefined, { limit: 50 }),
+    ])
+      .then(([activeData, allData]) => {
+        const activeList = Array.isArray(activeData) ? activeData : [];
+        const allList = Array.isArray(allData) ? allData : [];
+        setRoutes(activeList);
+        setScheduledRoutes(allList);
+        if (activeList.length > 0) {
+          const match = routeIdParam ? activeList.find((r) => r.id === routeIdParam) : null;
+          setSelectedRoute(match || activeList[0]);
         } else {
           setSelectedRoute(null);
         }
@@ -38,7 +50,59 @@ function LiveTripDetailsContent() {
       .finally(() => {
         setLoading(false);
       });
-  }, [routeIdParam]);
+  }, [routeIdParam, session.tenantId]);
+
+  useEffect(() => {
+    setLoading(true);
+    loadTrips();
+  }, [loadTrips]);
+
+  useCorporateRealtime(
+    [
+      'OFFICE_ARRIVED_100M',
+      'ROUTE_STOP_NO_SHOW',
+      'EMPLOYEE_NO_SHOW',
+      'LOGOUT_AUTO_CANCELLED_ON_NO_SHOW',
+      'ROUTE_TOGGLED',
+      'ROUTE_CANCELLED',
+      'ROUTES_RECREATED',
+      'CORPORATE_ROUTE_ASSIGNED',
+      'ROUTE_COMPLETED',
+    ],
+    () => {
+      loadTrips();
+    },
+  );
+
+  const handleToggleScheduledRoute = async (route: CorporateRoute) => {
+    if (togglingId) return;
+    const nextEnabled = route.isEnabled === false;
+    setTogglingId(route.id);
+    setToggleNotice(null);
+    try {
+      const res = await routesApi.toggle(route.id, { enabled: nextEnabled });
+      setScheduledRoutes((prev) =>
+        prev.map((item) =>
+          item.id === route.id
+            ? { ...item, isEnabled: res.isEnabled, status: res.status, disabledAt: res.disabledAt ?? null }
+            : item,
+        ),
+      );
+      setToggleNotice({
+        kind: 'success',
+        message: res.isEnabled
+          ? `Route #${route.id.slice(0, 8)} enabled for automated dispatch.`
+          : `Route #${route.id.slice(0, 8)} turned OFF. Rides within 6 hours remain active.`,
+      });
+    } catch (err: any) {
+      setToggleNotice({
+        kind: 'warning',
+        message: err?.message || 'Standard 6-hour cutoff rule: Rides within 6 hours continue running as scheduled.',
+      });
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const selectedRouteId = selectedRoute?.id;
   useEffect(() => {
@@ -72,8 +136,97 @@ function LiveTripDetailsContent() {
 
   if (!selectedRoute) {
     return (
-      <div className="surface-card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        No active trips found. When routes are dispatched, their live telemetry and waypoints will appear here.
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div
+          style={{
+            padding: '12px 16px',
+            borderRadius: 10,
+            backgroundColor: 'rgba(87, 40, 178, 0.08)',
+            border: '1px solid rgba(87, 40, 178, 0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            fontSize: 12.5,
+            color: 'var(--text-primary)',
+          }}
+        >
+          <Clock size={16} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
+          <div>
+            <strong>Standard 6-Hour Cutoff Rule:</strong> Scheduled routes default to <strong>ON</strong>. Any toggle OFF or roster update takes effect only for rides 6+ hours ahead (e.g., toggling OFF at 1:00 PM lets a 6:00 PM ride still run).
+          </div>
+        </div>
+        {toggleNotice && (
+          <div
+            style={{
+              padding: '12px 16px',
+              borderRadius: 10,
+              backgroundColor: toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.12)' : 'rgba(22, 163, 74, 0.1)',
+              border: `1px solid ${toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.4)' : 'rgba(22, 163, 74, 0.35)'}`,
+              color: toggleNotice.kind === 'warning' ? '#B45309' : '#15803D',
+              fontSize: 13,
+            }}
+          >
+            {toggleNotice.message}
+          </div>
+        )}
+        <div className="surface-card" style={{ padding: '24px', color: 'var(--text-secondary)' }}>
+          <div style={{ textAlign: 'center', marginBottom: scheduledRoutes.length > 0 ? 20 : 0 }}>
+            No in-transit trips right now. Live telemetry appears once a route starts.
+          </div>
+          {scheduledRoutes.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                Scheduled Routes ({scheduledRoutes.length})
+              </div>
+              {scheduledRoutes.slice(0, 15).map((r) => {
+                const isOn = r.isEnabled !== false && r.status !== 'CANCELLED';
+                return (
+                  <div
+                    key={r.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '10px 14px',
+                      borderRadius: 8,
+                      border: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--bg-surface-muted)',
+                      gap: 12,
+                    }}
+                  >
+                    <div>
+                      <Link href={`/routes/${r.id}`} style={{ fontWeight: 700, color: 'var(--text-primary)', textDecoration: 'none' }}>
+                        Route #{r.id.slice(0, 8)} • {r.direction} • {r.shiftTime} IST
+                      </Link>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                        Status: {r.status} • {r.assignedPassengerCount}/{r.maxCapacity} pax
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isOn}
+                      disabled={togglingId === r.id}
+                      onClick={() => void handleToggleScheduledRoute(r)}
+                      style={{
+                        padding: '5px 12px',
+                        borderRadius: 999,
+                        border: '1px solid var(--border-subtle)',
+                        backgroundColor: isOn ? 'rgba(22, 163, 74, 0.12)' : 'rgba(217, 119, 6, 0.12)',
+                        color: isOn ? '#15803D' : '#B45309',
+                        fontWeight: 700,
+                        fontSize: 12,
+                        cursor: togglingId === r.id ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {togglingId === r.id ? 'Saving…' : isOn ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -105,6 +258,40 @@ function LiveTripDetailsContent() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div
+        style={{
+          padding: '12px 16px',
+          borderRadius: 10,
+          backgroundColor: 'rgba(87, 40, 178, 0.08)',
+          border: '1px solid rgba(87, 40, 178, 0.25)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          fontSize: 12.5,
+          color: 'var(--text-primary)',
+        }}
+      >
+        <Clock size={16} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
+        <div>
+          <strong>Standard 6-Hour Cutoff Rule:</strong> Scheduled routes default to <strong>ON</strong>. Any toggle OFF or roster update takes effect only for rides 6+ hours ahead (e.g., toggling OFF at 1:00 PM lets a 6:00 PM ride still run).
+        </div>
+      </div>
+
+      {toggleNotice && (
+        <div
+          style={{
+            padding: '12px 16px',
+            borderRadius: 10,
+            backgroundColor: toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.12)' : 'rgba(22, 163, 74, 0.1)',
+            border: `1px solid ${toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.4)' : 'rgba(22, 163, 74, 0.35)'}`,
+            color: toggleNotice.kind === 'warning' ? '#B45309' : '#15803D',
+            fontSize: 13,
+          }}
+        >
+          {toggleNotice.message}
+        </div>
+      )}
+
       {/* Title & Action Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
         <div>
@@ -131,34 +318,80 @@ function LiveTripDetailsContent() {
           </p>
         </div>
 
-        {routes.length > 1 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>Select Trip:</span>
-            <select
-              value={selectedRoute.id}
-              onChange={(e) => {
-                const target = routes.find((r) => r.id === e.target.value);
-                if (target) setSelectedRoute(target);
-              }}
-              style={{
-                height: 36,
-                padding: '0 12px',
-                borderRadius: '6px',
-                border: '1px solid var(--border-strong)',
-                backgroundColor: 'var(--bg-surface)',
-                fontSize: '13px',
-                fontWeight: 600,
-                color: 'var(--text-primary)',
-              }}
-            >
-              {routes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.routeCode ?? r.id} - {r.vehicle?.licensePlate || r.vehicle?.registrationNumber || '—'} ({r.status})
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {(() => {
+            const isOn = selectedRoute.isEnabled !== false && selectedRoute.status !== 'CANCELLED';
+            const withinSixHours = selectedRoute.targetPickup1Time
+              ? Date.now() >= new Date(selectedRoute.targetPickup1Time).getTime() - 6 * 3600_000
+              : false;
+            const locked =
+              withinSixHours ||
+              selectedRoute.status === 'IN_TRANSIT' ||
+              selectedRoute.status === 'ASSIGNED' ||
+              selectedRoute.status === 'COMPLETED';
+            return (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isOn}
+                disabled={togglingId === selectedRoute.id || locked}
+                title={
+                  withinSixHours || locked
+                    ? 'Within 6-hour cutoff or already active — ride continues as scheduled'
+                    : isOn
+                      ? 'Turn route OFF'
+                      : 'Turn route ON'
+                }
+                onClick={() => void handleToggleScheduledRoute(selectedRoute)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  border: '1px solid var(--border-subtle)',
+                  backgroundColor: locked
+                    ? 'var(--bg-surface-muted)'
+                    : isOn
+                      ? 'rgba(22, 163, 74, 0.12)'
+                      : 'rgba(217, 119, 6, 0.12)',
+                  color: locked ? 'var(--text-muted)' : isOn ? '#15803D' : '#B45309',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: locked ? 'not-allowed' : 'pointer',
+                  opacity: locked ? 0.72 : 1,
+                }}
+              >
+                {togglingId === selectedRoute.id ? 'Saving…' : isOn ? 'Route ON' : 'Route OFF'}
+              </button>
+            );
+          })()}
+          {routes.length > 1 && (
+            <>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>Select Trip:</span>
+              <select
+                value={selectedRoute.id}
+                onChange={(e) => {
+                  const target = routes.find((r) => r.id === e.target.value);
+                  if (target) setSelectedRoute(target);
+                }}
+                style={{
+                  height: 36,
+                  padding: '0 12px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--border-strong)',
+                  backgroundColor: 'var(--bg-surface)',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {routes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.routeCode ?? r.id} - {r.vehicle?.licensePlate || r.vehicle?.registrationNumber || '—'} ({r.status})
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Main 2-Column Split */}

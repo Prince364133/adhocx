@@ -17,6 +17,7 @@ import { LazyGoogleRouteMap } from '../../components/maps/LazyGoogleRouteMap';
 import { routesApi, analyticsApi } from '../../lib/api/corporate';
 import type { RouteListItem, Dashboard, RouteTracking } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
+import { useCorporateRealtime } from '../../lib/realtime/CorporateRealtimeContext';
 import { todayIst } from '../../lib/format';
 import { useLazySlice } from '../../lib/hooks/useInfiniteScroll';
 
@@ -67,6 +68,23 @@ export default function LiveOperationsMapPage() {
     const timer = setInterval(loadData, 15000);
     return () => clearInterval(timer);
   }, [activeTenantId, loadData]);
+
+  useCorporateRealtime(
+    [
+      'OFFICE_ARRIVED_100M',
+      'ROUTE_STOP_NO_SHOW',
+      'EMPLOYEE_NO_SHOW',
+      'LOGOUT_AUTO_CANCELLED_ON_NO_SHOW',
+      'ROUTE_TOGGLED',
+      'ROUTE_CANCELLED',
+      'ROUTES_RECREATED',
+      'CORPORATE_ROUTE_ASSIGNED',
+      'ROUTE_COMPLETED',
+    ],
+    () => {
+      loadData();
+    },
+  );
 
   const selectedRouteId = selectedRoute?.id;
   useEffect(() => {
@@ -147,6 +165,25 @@ export default function LiveOperationsMapPage() {
           liveStatusText="Live Telemetry"
           onRefresh={loadData}
         />
+      </div>
+
+      <div
+        style={{
+          padding: '10px 14px',
+          borderRadius: 10,
+          backgroundColor: 'rgba(87, 40, 178, 0.08)',
+          border: '1px solid rgba(87, 40, 178, 0.22)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          fontSize: 12.5,
+          color: 'var(--text-primary)',
+        }}
+      >
+        <Clock size={15} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
+        <div>
+          <strong>Standard 6-Hour Cutoff Rule:</strong> Route toggles, cancellations, and employee roster changes apply only to shifts 6+ hours away. Active and near-term rides continue as scheduled.
+        </div>
       </div>
 
       {/* Fleet Stat Strip */}

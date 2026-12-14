@@ -151,6 +151,9 @@ class TripDataBuilder extends StatefulWidget {
 class _TripDataBuilderState extends State<TripDataBuilder> {
   late Future<Map<String, dynamic>?> _future;
   Timer? _refreshTimer;
+  EmployeeDataProvider? _dataProvider;
+  Map<String, dynamic>? _lastNextTrip;
+  Map<String, dynamic>? _lastTracking;
 
   @override
   void initState() {
@@ -162,6 +165,30 @@ class _TripDataBuilderState extends State<TripDataBuilder> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final provider = maybeEmployeeData(context);
+    if (!identical(provider, _dataProvider)) {
+      _dataProvider?.removeListener(_onProviderChanged);
+      _dataProvider = provider;
+      _lastNextTrip = provider?.nextTrip;
+      _lastTracking = provider?.activeTracking;
+      _dataProvider?.addListener(_onProviderChanged);
+    }
+  }
+
+  void _onProviderChanged() {
+    final provider = _dataProvider;
+    if (!mounted || provider == null) return;
+    if (!identical(provider.nextTrip, _lastNextTrip) ||
+        !identical(provider.activeTracking, _lastTracking)) {
+      _lastNextTrip = provider.nextTrip;
+      _lastTracking = provider.activeTracking;
+      _reload();
+    }
+  }
+
   void _reload() {
     if (!mounted) return;
     setState(() => _future = widget.load());
@@ -169,6 +196,7 @@ class _TripDataBuilderState extends State<TripDataBuilder> {
 
   @override
   void dispose() {
+    _dataProvider?.removeListener(_onProviderChanged);
     _refreshTimer?.cancel();
     super.dispose();
   }

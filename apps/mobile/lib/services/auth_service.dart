@@ -12,6 +12,7 @@ import './fcm_service.dart';
 import './global_dispatch_overlay_service.dart';
 import './location_monitor_service.dart';
 import './offer_dedup_store.dart';
+import '../presentation/corporate_ets/logic/corporate_ets_coordinator.dart';
 
 class VerificationRejectedItem {
   final String key;
@@ -1059,6 +1060,9 @@ class AuthService {
     try {
       GlobalDispatchOverlayService.instance.stopRealtimeListener();
       GlobalDispatchOverlayService.instance.clearCachedState();
+    } catch (_) {}
+    try {
+      CorporateEtsCoordinator.instance.stop();
     } catch (_) {}
     try {
       await GlobalDispatchOverlayService.instance.stopAssistiveBubble();

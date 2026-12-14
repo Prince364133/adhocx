@@ -1110,10 +1110,10 @@ class DriverService {
   /// Get the active assigned corporate route with all ordered stops and dwell timers
   Future<dynamic> getCorporateActiveRoute() async {
     await _ensureDriverSession();
-    return await _api.get('/corporate/trips/driver/active-route');
+    return await _api.get('/corporate/trips/driver/active-route', force: true);
   }
 
-  /// Mark driver arrival at a corporate pickup stop (<150m geofence), triggering 5-minute dwell timer
+  /// Mark driver arrival at a corporate pickup stop (<100m geofence), triggering 5-minute dwell timer
   Future<dynamic> arriveCorporateStop(
     String routeId,
     String stopId, {
@@ -1128,6 +1128,7 @@ class DriverService {
         'driverLongitude': lng,
       },
     );
+    _api.invalidateCache(prefix: '/corporate');
     notifyTripChanged(tripId: routeId, status: 'ARRIVED');
     return res;
   }
@@ -1143,6 +1144,7 @@ class DriverService {
       '/corporate/trips/routes/$routeId/stops/$stopId/verify-otp',
       body: {'otpCode': otpCode},
     );
+    _api.invalidateCache(prefix: '/corporate');
     notifyTripChanged(tripId: routeId, status: 'BOARDED');
     return res;
   }
@@ -1164,6 +1166,7 @@ class DriverService {
         if (lat != null && lng != null) 'driverLongitude': lng,
       },
     );
+    _api.invalidateCache(prefix: '/corporate');
     notifyTripChanged(tripId: routeId, status: 'NO_SHOW');
     return res;
   }
@@ -1172,11 +1175,12 @@ class DriverService {
   Future<dynamic> completeCorporateRoute(String routeId) async {
     await _ensureDriverSession();
     final res = await _api.post('/corporate/trips/routes/$routeId/complete');
+    _api.invalidateCache(prefix: '/corporate');
     notifyTripChanged(tripId: routeId, status: 'COMPLETED');
     return res;
   }
 
-  /// Driver records passenger dropped at destination geofence (<150m)
+  /// Driver records passenger dropped at destination geofence (<100m)
   Future<dynamic> dropCorporatePassenger(
     String routeId,
     String stopId, {
@@ -1191,6 +1195,7 @@ class DriverService {
         'driverLongitude': lng,
       },
     );
+    _api.invalidateCache(prefix: '/corporate');
     notifyTripChanged(tripId: routeId, status: 'DROPPED');
     return res;
   }
@@ -1209,6 +1214,7 @@ class DriverService {
         if (notes != null) 'notes': notes,
       },
     );
+    _api.invalidateCache(prefix: '/corporate');
     notifyTripChanged(tripId: routeId, status: 'SAFE_CONFIRMED');
     return res;
   }
@@ -1216,7 +1222,7 @@ class DriverService {
   /// Get ordered waypoints and corridor polyline for navigation
   Future<dynamic> getCorporateRouteWaypoints(String routeId) async {
     await _ensureDriverSession();
-    return await _api.get('/corporate/trips/routes/$routeId/waypoints');
+    return await _api.get('/corporate/trips/routes/$routeId/waypoints', force: true);
   }
 
   /// Trigger emergency SOS distress alert directly to Command Centre.

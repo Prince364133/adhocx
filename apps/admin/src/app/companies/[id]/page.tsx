@@ -16,6 +16,8 @@ import {
   Building2,
   Check,
   FileText,
+  Layers,
+  MapPin,
   Pencil,
   Plus,
   Shield,
@@ -64,7 +66,10 @@ type UserDraft = InviteCorporateCompanyUserInput;
 const sectionItems: { id: Section; label: string; icon: React.ReactNode }[] = [
   { id: "organization", label: "Organization", icon: <Building2 size={17} /> },
   { id: "legal", label: "Legal & tax", icon: <FileText size={17} /> },
-  { id: "users", label: "Manager", icon: <Users size={17} /> },
+  { id: "offices", label: "Offices", icon: <MapPin size={17} /> },
+  { id: "departments", label: "Departments", icon: <Layers size={17} /> },
+  { id: "zones", label: "Transport zones", icon: <Shield size={17} /> },
+  { id: "users", label: "Users & managers", icon: <Users size={17} /> },
   { id: "employees", label: "Employees", icon: <UserCheck size={17} /> },
   { id: "ets_intelligence", label: "ETS & Telemetry", icon: <Activity size={17} /> },
 ];
@@ -377,6 +382,7 @@ export default function CompanyProfilePage() {
     phone: "",
     corporateRole: "READ_ONLY",
     officeIds: [],
+    password: "",
   });
   const [organizationEditing, setOrganizationEditing] = useState(false);
   const [legalEditing, setLegalEditing] = useState(false);
@@ -423,10 +429,7 @@ export default function CompanyProfilePage() {
       setOffices(officeItems);
       setDepartments(departmentItems);
       setZones(zoneItems);
-     //setUsers(userItems);
-     setUsers(
-  userItems.filter((user) => user.corporateRole === "CORP_SUPER_ADMIN"),
-);
+      setUsers(userItems);
       setEmployees(employeeItems);
      
       setOrganizationDraft({
@@ -653,6 +656,7 @@ export default function CompanyProfilePage() {
             phone: "",
             corporateRole: "READ_ONLY",
             officeIds: [],
+            password: "",
           },
     );
     setDrawer("user");
@@ -912,6 +916,7 @@ export default function CompanyProfilePage() {
     event.preventDefault();
     const trimmedEmail = (userDraft.email ?? "").trim();
     const trimmedPhone = (userDraft.phone ?? "").trim();
+    const trimmedPassword = (userDraft.password ?? "").trim();
     const phoneError = validateIndianPhone(trimmedPhone, {
       required: !trimmedEmail,
     });
@@ -919,13 +924,18 @@ export default function CompanyProfilePage() {
       setDrawerError(phoneError);
       return;
     }
+    if (!editingId && trimmedPassword.length > 0 && trimmedPassword.length < 8) {
+      setDrawerError("Initial password must be at least 8 characters.");
+      return;
+    }
     setSaving(true);
     setNotice(null);
     setDrawerError(null);
     try {
       if (editingId) {
+        const { password: _ignoredPassword, ...updatePayload } = userDraft;
         await adminApi.updateCorporateCompanyUser(companyId, editingId, {
-          ...userDraft,
+          ...updatePayload,
           email: trimmedEmail || null,
           phone: trimmedPhone || null,
           officeIds: userDraft.officeIds || [],
@@ -936,6 +946,7 @@ export default function CompanyProfilePage() {
           email: trimmedEmail || undefined,
           phone: trimmedPhone || undefined,
           officeIds: userDraft.officeIds || [],
+          password: trimmedPassword || undefined,
         });
       }
       setDrawer(null);
@@ -945,7 +956,9 @@ export default function CompanyProfilePage() {
         kind: "success",
         text: editingId
           ? "Corporate user profile and access updated."
-          : "Corporate user account created. They can sign in through the existing OTP flow.",
+          : trimmedPassword
+            ? "Corporate user account created with initial password and SMS OTP login access."
+            : "Corporate user account created. They can sign in through the SMS OTP flow.",
       });
     } catch (error) {
       const message =
@@ -2539,6 +2552,18 @@ export default function CompanyProfilePage() {
                   setUserDraft((current) => ({ ...current, phone: value }))
                 }
               />
+              {!editingId && (
+                <Field
+                  label="Initial portal password (optional)"
+                  value={userDraft.password || ""}
+                  type="password"
+                  placeholder="Minimum 8 characters (optional)"
+                  maxLength={128}
+                  onChange={(value) =>
+                    setUserDraft((current) => ({ ...current, password: value }))
+                  }
+                />
+              )}
             </div>
             <label style={labelStyle}>
               Corporate role

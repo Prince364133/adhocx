@@ -35,7 +35,7 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
   /// Display text for the organization safety helpline in messages.
   String get _helplineLabel =>
       (_helplinePhone != null && _helplinePhone!.isNotEmpty)
-          ? '(${_helplinePhone})'
+          ? '($_helplinePhone)'
           : '';
 
   @override

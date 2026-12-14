@@ -419,6 +419,7 @@ export class CorporateDispatchSchedulerService implements OnModuleInit, OnModule
           id: true,
           direction: true,
           status: true,
+          isEnabled: true,
           driverId: true,
           dispatchStatus: true,
           dispatchAttempts: true,
@@ -426,7 +427,7 @@ export class CorporateDispatchSchedulerService implements OnModuleInit, OnModule
           tenant: { select: { name: true } },
         },
       } as any);
-      if (!route || route.status !== 'PLANNED') return false;
+      if (!route || route.status !== 'PLANNED' || route.isEnabled === false) return false;
       const outcome = await this.evaluateAndDispatchRoute(route, nowMs);
       if (outcome.notDueAt !== undefined) {
         const next = Math.min(outcome.notDueAt, nowMs + this.config.reevaluateMs);
@@ -477,6 +478,7 @@ export class CorporateDispatchSchedulerService implements OnModuleInit, OnModule
           id: true,
           direction: true,
           status: true,
+          isEnabled: true,
           driverId: true,
           dispatchStatus: true,
           dispatchAttempts: true,
@@ -509,6 +511,7 @@ export class CorporateDispatchSchedulerService implements OnModuleInit, OnModule
 
     for await (const page of this.pageRoutes({
       status: 'PLANNED',
+      isEnabled: true,
       targetPickup1Time: { gte: windowStart, lte: windowEnd },
     })) {
       totalEvaluated += page.length;
@@ -553,7 +556,7 @@ export class CorporateDispatchSchedulerService implements OnModuleInit, OnModule
       let claimCount = 1;
       if (typeof (this.db as any).corporateRoute?.updateMany === 'function') {
         const claim = await this.db.corporateRoute.updateMany({
-          where: { id: route.id, status: 'PLANNED' },
+          where: { id: route.id, status: 'PLANNED', isEnabled: true },
           data: { status: 'DISPATCHING' },
         });
         claimCount = claim.count;

@@ -68,24 +68,24 @@ describe('Corporate rider API: employee app contract', () => {
       ...over,
     });
 
-    it('anchors the cutoff on the planned pickup (07:00 IST -> 22:00 IST previous day)', async () => {
-      jest.useFakeTimers().setSystemTime(new Date('2026-11-04T21:59:00+05:30'));
+    it('anchors the cutoff on the planned pickup (07:00 IST -> 01:00 IST same day under 6h rule)', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-05T00:59:00+05:30'));
       db.corporateTransportRequest.findMany.mockResolvedValue([request()]);
 
       const res = await service.getRiderSchedule('user-1');
       const item = res.schedule[0];
 
       expect(item.pickupAt).toBe(new Date('2026-11-05T07:00:00+05:30').toISOString());
-      expect(item.cancelCutoffAt).toBe(new Date('2026-11-04T22:00:00+05:30').toISOString());
-      expect(item.cutoffHours).toBe(9);
+      expect(item.cancelCutoffAt).toBe(new Date('2026-11-05T01:00:00+05:30').toISOString());
+      expect(item.cutoffHours).toBe(6);
       expect(item.canModify).toBe(true);
       expect(item.canCancel).toBe(true);
       expect(item.canReschedule).toBe(true);
     });
 
-    it('locks one minute after the cutoff even though the shift (08:00) is still > 9 h away', async () => {
+    it('locks one minute after the cutoff even though the shift (08:00) is still > 6 h away', async () => {
       // Old behaviour compared against the 08:00 shift time and wrongly allowed this.
-      jest.useFakeTimers().setSystemTime(new Date('2026-11-04T22:01:00+05:30'));
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-05T01:01:00+05:30'));
       db.corporateTransportRequest.findMany.mockResolvedValue([request()]);
 
       const item = (await service.getRiderSchedule('user-1')).schedule[0];
@@ -95,14 +95,14 @@ describe('Corporate rider API: employee app contract', () => {
     });
 
     it('applies the tenant policy cutoff hours', async () => {
-      jest.useFakeTimers().setSystemTime(new Date('2026-11-04T23:30:00+05:30'));
-      db.corporateTenantPolicy.findFirst.mockResolvedValue({ cancelCutoffHours: 6 });
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-04T21:59:00+05:30'));
+      db.corporateTenantPolicy.findFirst.mockResolvedValue({ cancelCutoffHours: 9 });
       db.corporateTransportRequest.findMany.mockResolvedValue([request()]);
 
       const item = (await service.getRiderSchedule('user-1')).schedule[0];
 
-      expect(item.cutoffHours).toBe(6);
-      expect(item.cancelCutoffAt).toBe(new Date('2026-11-05T01:00:00+05:30').toISOString());
+      expect(item.cutoffHours).toBe(9);
+      expect(item.cancelCutoffAt).toBe(new Date('2026-11-04T22:00:00+05:30').toISOString());
       expect(item.canModify).toBe(true);
     });
 

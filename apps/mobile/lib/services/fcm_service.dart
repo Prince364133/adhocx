@@ -10,6 +10,7 @@ import 'package:vibration/vibration.dart';
 import './local_notification_service.dart';
 import './global_dispatch_overlay_service.dart';
 import './offer_dedup_store.dart';
+import '../presentation/corporate_ets/logic/corporate_ets_coordinator.dart';
 import '../routes/app_routes.dart';
 import '../utils/dispatch_sound_player.dart';
 
@@ -257,6 +258,14 @@ class FcmService {
               'source': 'FCM',
             });
             return;
+          }
+
+          if (type != null && type.startsWith('CORPORATE_')) {
+            CorporateEtsCoordinator.instance.handlePushData(message.data);
+            GlobalDispatchOverlayService.instance.emitTripRealtimeEvent(type, message.data);
+            if (type == 'CORPORATE_ROUTE_OFFER') {
+              return;
+            }
           }
 
           if (type == 'PICKUP_NEARBY_100M' ||

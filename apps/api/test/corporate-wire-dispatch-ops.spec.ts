@@ -146,6 +146,7 @@ function addRoute(db: FakeDb, pickup: Date, over: Record<string, any> = {}) {
     estDistanceMeters: 18000,
     estDurationSeconds: 3600,
     status: 'PLANNED',
+    isEnabled: true,
     driverId: null,
     vehicleId: null,
     atRisk: false,

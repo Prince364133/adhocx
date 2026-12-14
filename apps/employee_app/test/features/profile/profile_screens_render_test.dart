@@ -252,7 +252,7 @@ void main() {
     await tester.ensureVisible(find.text('Trip History'));
     await tester.tap(find.text('Trip History'));
     await tester.pumpAndSettle();
-    expect(find.text('Trip History'), findsOneWidget);
+    expect(find.text('Trip history'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();

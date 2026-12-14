@@ -355,12 +355,11 @@ void main() {
           return AttachmentPickResult(attachments: [_attachment()]);
         },
       );
-      await tester.tap(find.byTooltip('Add photos'));
+      await tester.tap(find.text('Add attachment'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(calls, 1);
-      expect(find.text('1/5 · JPG, PNG or WEBP · up to 5 MB each'),
-          findsOneWidget);
+      expect(find.text('1/5 added'), findsOneWidget);
     });
 
     testWidgets('picker errors surface without losing the form',
@@ -372,7 +371,7 @@ void main() {
               '1 file was skipped (only JPG, PNG or WEBP images up to 5 MB).',
         ),
       );
-      await tester.tap(find.byTooltip('Add photos'));
+      await tester.tap(find.text('Add attachment'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.textContaining('1 file was skipped'), findsOneWidget);
@@ -386,15 +385,13 @@ void main() {
           attachments: [_attachment(name: 'a.png'), _attachment(name: 'b.png')],
         ),
       );
-      await tester.tap(find.byTooltip('Add photos'));
+      await tester.tap(find.text('Add attachment'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('2/5 · JPG, PNG or WEBP · up to 5 MB each'),
-          findsOneWidget);
+      expect(find.text('2/5 added'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.close_rounded).first);
       await tester.pump();
-      expect(find.text('1/5 · JPG, PNG or WEBP · up to 5 MB each'),
-          findsOneWidget);
+      expect(find.text('1/5 added'), findsOneWidget);
     });
 
     testWidgets('submit with attachments sends multipart ticket creation',
@@ -404,7 +401,7 @@ void main() {
         picker: () async => AttachmentPickResult(attachments: [_attachment()]),
       );
       await enterDescription(tester);
-      await tester.tap(find.byTooltip('Add photos'));
+      await tester.tap(find.text('Add attachment'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.text('Submit Report'));
@@ -436,18 +433,18 @@ void main() {
       expect(find.text('LANDED submitted'), findsOneWidget);
     });
 
-    testWidgets('short descriptions are sent to the backend for validation',
+    testWidgets('short descriptions fail validation before submit without network call',
         (tester) async {
       final captured = await pumpForm(tester);
       await enterDescription(tester, value: 'no comfort');
       await tester.tap(find.text('Submit Report'));
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
 
       expect(
         captured.requests.where((request) => request.method == 'POST'),
-        hasLength(1),
+        isEmpty,
       );
       expect(
         find.textContaining('Description must be at least 15 characters'),

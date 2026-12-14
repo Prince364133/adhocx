@@ -53,10 +53,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Sign in with an employee account to view trip history.'),
+      find.text('Sign in with an employee account to see your rides.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Sign In'));
+    await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Employee sign-in'), findsOneWidget);
   });

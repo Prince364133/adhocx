@@ -239,6 +239,7 @@ export interface InviteCorporateCompanyUserInput {
   phone?: string;
   corporateRole: string;
   officeIds?: string[];
+  password?: string;
 }
 
 export interface VerificationRejectionItem {

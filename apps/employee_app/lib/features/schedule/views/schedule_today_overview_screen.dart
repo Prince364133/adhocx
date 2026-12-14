@@ -80,9 +80,14 @@ class _ScheduleTodayOverviewScreenState
     }
 
     final now = DateTime.now();
-    final todayIso = EmployeeDataProvider.formatIsoDate(now);
+    final today = DateTime(now.year, now.month, now.day);
+    final todayIso = EmployeeDataProvider.formatIsoDate(today);
     final items = dataProvider?.scheduleItems ?? const [];
     final todayItems = items.where((item) => item['date'] == todayIso).toList();
+    final activeTodayCount = todayItems
+        .where((item) =>
+            (item['status'] ?? '').toString().toUpperCase() != 'CANCELLED')
+        .length;
 
     final name = dataProvider?.profile?['fullName']?.toString() ??
         authProvider?.currentUser?.fullName ??
@@ -185,9 +190,9 @@ class _ScheduleTodayOverviewScreenState
                               borderRadius: AppRadius.borderPill,
                             ),
                             child: Text(
-                              todayItems.isEmpty
+                              activeTodayCount == 0
                                   ? 'No Rides'
-                                  : '${todayItems.length} Scheduled',
+                                  : '$activeTodayCount Scheduled',
                               style: AppTypography.micro(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
@@ -292,6 +297,8 @@ class _ScheduleTodayOverviewScreenState
       isDrop: isDrop,
       time: time,
       route: routeText,
+      status: (item['status'] ?? item['stopStatus'])?.toString(),
+      cancellationReason: item['cancellationReason']?.toString(),
       tiled: tiled,
     );
   }

@@ -338,7 +338,7 @@ void main() {
 
         expect(find.textContaining('Priya Menon'), findsOneWidget);
         expect(find.text('Vikram Naik'), findsWidgets);
-        expect(find.text('TS07EX9090'), findsWidgets);
+        expect(find.textContaining('TS07EX9090'), findsWidgets);
         expect(find.textContaining('4829'), findsOneWidget);
         expect(find.textContaining('Ravi Kumar'), findsNothing);
         expect(find.textContaining('Suresh R'), findsNothing);
@@ -944,6 +944,19 @@ void main() {
                 'data': [
                   {'id': 'ticket-chat-1', 'status': 'OPEN'},
                 ],
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (path.endsWith('/corporate/support/tickets/ticket-chat-1')) {
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'id': 'ticket-chat-1',
+                  'status': 'OPEN',
+                  'subject': 'Help',
+                },
               }),
               200,
               headers: {'content-type': 'application/json'},

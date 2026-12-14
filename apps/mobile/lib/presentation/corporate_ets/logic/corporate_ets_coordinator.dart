@@ -114,8 +114,12 @@ class CorporateEtsCoordinator extends ChangeNotifier with WidgetsBindingObserver
       if (driverId == null || token == null) return;
       _realtime ??= CorporateRealtimeClient(
         onEvent: (e) => handleRealtimeEvent(e.event, e.payload),
-        // Reconnect: the stream may have missed an offer; re-sync from the server.
-        onConnected: () => unawaited(restorePendingOffer().then((_) {}, onError: (_) {})),
+        // Reconnect: the stream may have missed an offer or route change; re-sync from the server.
+        onConnected: () {
+          unawaited(restorePendingOffer().then((_) {}, onError: (_) {}));
+          unawaited(refreshDuties().then((_) {}, onError: (_) {}));
+          if (!_events.isClosed) _events.add(const CorporateRealtimeEvent('CORPORATE_SYNC', {}));
+        },
       );
       _realtime!.connect(baseUrl: baseUrl, token: token, channel: 'driver:$driverId');
     } catch (e) {
@@ -260,6 +264,11 @@ class CorporateEtsCoordinator extends ChangeNotifier with WidgetsBindingObserver
         break;
       case 'CORPORATE_ROUTE_CONFIRMED':
       case 'CORPORATE_ROUTE_UNASSIGNED':
+      case 'CORPORATE_ROUTE_STARTED':
+      case 'CORPORATE_ROUTE_COMPLETED':
+      case 'CORPORATE_ROUTE_CANCELLED':
+      case 'CORPORATE_STOP_CANCELLED':
+      case 'PASSENGER_CANCELLED':
         unawaited(refreshDuties().then((_) {}, onError: (_) {}));
         break;
     }

@@ -42,6 +42,7 @@ services:
 
   # ----------------------------------------------------------------------------
   # 3. AdhocX Backend API (NestJS + Prisma)
+  # (All web frontends are hosted exclusively on Cloudflare Workers.)
   # ----------------------------------------------------------------------------
   api:
     image: ghcr.io/prince364133/adhocx-api:latest
@@ -79,55 +80,7 @@ services:
       - adhocx_internal
 
   # ----------------------------------------------------------------------------
-  # 4. AdhocX Admin Control Panel (Next.js Standalone)
-  # ----------------------------------------------------------------------------
-  admin:
-    image: ghcr.io/prince364133/adhocx-admin:latest
-    container_name: adhocx_prod_admin
-    restart: always
-    depends_on:
-      - api
-    env_file:
-      - path: .env.production
-        required: false
-    environment:
-      NODE_ENV: production
-      PORT: 3001
-      HOSTNAME: "0.0.0.0"
-    ports:
-      - "7002:3001"
-    expose:
-      - "3001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/"]
-      interval: 20s
-      timeout: 5s
-      retries: 3
-    networks:
-      - adhocx_internal
-
-  # ----------------------------------------------------------------------------
-  # 5. AdhocX Driver & Vendor Web Client (Flutter Web + Nginx)
-  # (Marketing website is hosted on Cloudflare Workers, not AWS EC2.)
-  # ----------------------------------------------------------------------------
-  mobile:
-    image: ghcr.io/prince364133/adhocx-mobile:latest
-    container_name: adhocx_prod_mobile
-    restart: always
-    ports:
-      - "7003:80"
-    expose:
-      - "80"
-    healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
-      interval: 20s
-      timeout: 3s
-      retries: 3
-    networks:
-      - adhocx_internal
-
-  # ----------------------------------------------------------------------------
-  # 6. Production Gateway Reverse Proxy (Nginx)
+  # 4. Production Gateway Reverse Proxy (Nginx for api.adhocx.com)
   # ----------------------------------------------------------------------------
   gateway:
     image: nginx:alpine
@@ -135,8 +88,6 @@ services:
     restart: always
     depends_on:
       - api
-      - admin
-      - mobile
     ports:
       - "80:80"
       - "443:443"

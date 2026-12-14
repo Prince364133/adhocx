@@ -9,7 +9,12 @@ export default registerAs('app', () => ({
     ? process.env.CORS_ORIGINS.split(',')
     : [
         'https://app.adhocx.com',
+        'https://m.adhocx.com',
         'https://admin.adhocx.com',
+        'https://ops.adhocx.com',
+        'https://dashboard.adhocx.com',
+        'https://corporate.adhocx.com',
+        'https://fleet.adhocx.com',
         'https://adhocx.com',
         'https://www.adhocx.com',
         'https://api.adhocx.com',

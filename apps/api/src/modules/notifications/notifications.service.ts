@@ -3192,6 +3192,23 @@ export class NotificationsService implements OnModuleInit {
         .catch(() => null);
       if (vendor?.id) aliases.push(`vendor:${vendor.id}`);
     }
+    if ((this.db as any)?.corporateEmployee?.findFirst) {
+      const emp = await (this.db as any).corporateEmployee
+        .findFirst({ where: { userId }, select: { id: true } })
+        .catch(() => null);
+      if (emp?.id) aliases.push(`employee:${emp.id}`);
+    }
+    if (this.db?.user?.findUnique) {
+      const u = await this.db.user
+        .findUnique({ where: { id: userId }, select: { role: true, corporateTenantId: true } })
+        .catch(() => null);
+      if (
+        u?.corporateTenantId &&
+        (u.role === 'CORPORATE_ADMIN' || u.role === 'CORPORATE_MANAGER')
+      ) {
+        aliases.push(`corporate:${u.corporateTenantId}`);
+      }
+    }
     return aliases;
   }
 

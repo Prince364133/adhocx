@@ -19,6 +19,12 @@ import {
 } from '../dispatch/corporate-dispatch.service';
 import { CorporateRiderNotifier } from '../execution/corporate-rider-notifier.service';
 import {
+  evaluateCutoff,
+  formatIst,
+  istWallClockToUtc,
+  resolveCancelCutoffHours,
+} from '../replanning/cutoff-policy';
+import {
   AT_RISK_LOOKBACK_MINUTES,
   classifyGpsFreshness,
   escalationLeadMinutes,
@@ -58,6 +64,9 @@ const ROUTE_SUMMARY_SELECT = {
   targetPickup1Time: true,
   targetOfficeArrivalTime: true,
   status: true,
+  isEnabled: true,
+  disabledAt: true,
+  disabledReason: true,
   driverId: true,
   vehicleId: true,
   updatedAt: true,
@@ -1317,6 +1326,235 @@ export class CorporateOperationsService {
       });
     });
     return out;
+  }
+
+  /**
+   * Corporate Portal & Ops ON/OFF route toggle (default ON) enforcing the platform 6-hour rule:
+   * - Turning OFF >= 6h before pickup pauses/cancels the pre-dispatch PLANNED route and notifies riders.
+   * - Turning ON >= 6h before pickup re-enables a corporate-disabled route back to PLANNED.
+   * - Within 6 hours before pickup (or once dispatched/active), toggling is blocked so that ride keeps running.
+   */
+  async toggleRouteEnabled(
+    routeId: string,
+    dto: { enabled: boolean; reason?: string },
+    actor: OpsActor = {},
+    options: { now?: Date } = {},
+  ) {
+    if (typeof dto?.enabled !== 'boolean') {
+      throw new BadRequestException('enabled boolean flag is required');
+    }
+    const now = options.now ?? new Date();
+    const db: any = this.db;
+    const lockKey = `corporate:dispatch:lock:${routeId}`;
+    const lockToken = await this.redis.acquireLockToken(lockKey, 30);
+    if (!lockToken) {
+      throw new ConflictException(`Dispatch is in progress for route ${routeId}; retry in a few seconds`);
+    }
+
+    try {
+      const route: any = await db.corporateRoute.findUnique({
+        where: { id: routeId },
+        include: {
+          stops: {
+            orderBy: { stopSequence: 'asc' },
+            include: {
+              employee: { select: { id: true, managerUserId: true, isActive: true } },
+            },
+          },
+        },
+      });
+      if (!route) throw new NotFoundException(`Corporate route ${routeId} not found`);
+
+      if (actor.role === 'CORPORATE_MANAGER') {
+        const ownsAnyStop = (route.stops ?? []).some((s: any) => s.employee?.managerUserId === actor.id);
+        if (!ownsAnyStop) {
+          throw new ConflictException('You can only toggle routes containing your assigned employees');
+        }
+      }
+
+      const cutoffHours = await resolveCancelCutoffHours(db, route.tenantId, now);
+      const pickupAt = route.targetPickup1Time
+        ? new Date(route.targetPickup1Time)
+        : istWallClockToUtc(route.shiftDate, route.shiftTime);
+      const cutoffEval = evaluateCutoff(pickupAt, 'ROUTE_DEPARTURE', now, undefined, cutoffHours);
+
+      if (Boolean(route.isEnabled) === dto.enabled) {
+        return {
+          routeId,
+          isEnabled: Boolean(route.isEnabled),
+          status: route.status,
+          cutoffHours,
+          cutoffAt: cutoffEval.cutoffAt.toISOString(),
+          targetPickup1Time: pickupAt.toISOString(),
+        };
+      }
+
+      const nonToggleableStatus = dto.enabled
+        ? route.status !== 'CANCELLED' || route.isEnabled !== false
+        : route.status !== 'PLANNED' || route.driverId != null;
+
+      if (!cutoffEval.allowed || nonToggleableStatus) {
+        throw new ConflictException({
+          code: 'CUTOFF_WINDOW_LOCKED',
+          message:
+            `Standard ${cutoffHours}-hour cutoff rule: Changes within ${cutoffHours} hours of pickup (${formatIst(pickupAt)}) do not affect this ride — it will continue running as scheduled. Updates apply to rides ${cutoffHours}+ hours ahead.`,
+          cutoffHours,
+          cutoffAt: cutoffEval.cutoffAt.toISOString(),
+          targetPickup1Time: pickupAt.toISOString(),
+          rideWillStillRun: true,
+        });
+      }
+
+      const reasonText =
+        typeof dto.reason === 'string' && dto.reason.trim().length > 0
+          ? dto.reason.trim().slice(0, 500)
+          : dto.enabled
+            ? 'Re-enabled via Corporate Portal'
+            : 'Disabled via Corporate Portal';
+
+      if (!dto.enabled) {
+        const openStops = (route.stops ?? []).filter((s: any) => OPEN_STOP_STATUSES.includes(s.status));
+        const requestIds = openStops
+          .map((s: any) => s.transportRequestId)
+          .filter((id: any): id is string => typeof id === 'string' && id.length > 0);
+
+        await db.$transaction(async (tx: any) => {
+          const updated = await tx.corporateRoute.updateMany({
+            where: { id: routeId, status: 'PLANNED', isEnabled: true, driverId: null },
+            data: {
+              isEnabled: false,
+              status: 'CANCELLED',
+              disabledAt: now,
+              disabledReason: reasonText,
+              disabledByUserId: actor.id ?? null,
+              atRisk: false,
+            },
+          });
+          if (updated.count !== 1) {
+            throw new ConflictException(`Route ${routeId} changed concurrently; reload and retry`);
+          }
+          if (openStops.length > 0) {
+            await tx.corporateRouteStop.updateMany({
+              where: { routeId, status: { in: [...OPEN_STOP_STATUSES] } },
+              data: { status: 'CANCELLED' },
+            });
+          }
+          if (requestIds.length > 0) {
+            await tx.corporateTransportRequest.updateMany({
+              where: { id: { in: requestIds }, status: { notIn: [...CLOSED_REQUEST_STATUSES] } },
+              data: { status: 'CANCELLED' },
+            });
+          }
+        });
+
+        await this.redis.zrem(CorporateDispatchKeys.DISPATCH_QUEUE_ZSET, routeId).catch(() => undefined);
+        const toggleId = randomUUID();
+        if (this.riderNotifier) {
+          await this.riderNotifier.notifyRouteCancelled(
+            { id: route.id, tenantId: route.tenantId },
+            openStops,
+            toggleId,
+          );
+        }
+        await this.audit.log({
+          action: 'CORPORATE_ROUTE_TOGGLED_OFF',
+          userId: actor.id,
+          actorRole: actor.role ?? 'CORPORATE_ADMIN',
+          entityType: 'CORPORATE_ROUTE',
+          entityId: routeId,
+          metadata: { reason: reasonText, cutoffHours, pickupAt: pickupAt.toISOString() },
+        });
+        this.notifications.emitEvent(`corporate:${route.tenantId}`, 'ROUTE_TOGGLED', {
+          routeId,
+          isEnabled: false,
+          status: 'CANCELLED',
+          disabledAt: now.toISOString(),
+          disabledReason: reasonText,
+        });
+        this.notifications.emitEvent(`corporate:${route.tenantId}`, 'ROUTE_CANCELLED', {
+          routeId,
+          cancellationId: toggleId,
+          status: 'CANCELLED',
+          cancelledAt: now.toISOString(),
+        });
+
+        return {
+          routeId,
+          isEnabled: false,
+          status: 'CANCELLED',
+          disabledAt: now.toISOString(),
+          disabledReason: reasonText,
+          cutoffHours,
+          cutoffAt: cutoffEval.cutoffAt.toISOString(),
+        };
+      }
+
+      const restorableStops = (route.stops ?? []).filter(
+        (s: any) => s.status === 'CANCELLED' && (!s.employeeId || s.employee?.isActive !== false),
+      );
+      const restorableRequestIds = restorableStops
+        .map((s: any) => s.transportRequestId)
+        .filter((id: any): id is string => typeof id === 'string' && id.length > 0);
+      const restoredEmployeeCount = restorableStops.filter((s: any) => Boolean(s.employeeId)).length;
+
+      await db.$transaction(async (tx: any) => {
+        if (restorableStops.length > 0) {
+          await tx.corporateRouteStop.updateMany({
+            where: { id: { in: restorableStops.map((s: any) => s.id) }, status: 'CANCELLED' },
+            data: { status: 'PENDING' },
+          });
+        }
+        if (restorableRequestIds.length > 0) {
+          await tx.corporateTransportRequest.updateMany({
+            where: { id: { in: restorableRequestIds }, status: 'CANCELLED' },
+            data: { status: 'PLANNED' },
+          });
+        }
+        const updated = await tx.corporateRoute.updateMany({
+          where: { id: routeId, status: 'CANCELLED', isEnabled: false },
+          data: {
+            isEnabled: true,
+            status: 'PLANNED',
+            disabledAt: null,
+            disabledReason: null,
+            disabledByUserId: null,
+            dispatchStatus: 'PENDING',
+            dispatchAttempts: 0,
+            dispatchFailureReason: null,
+            ...(restoredEmployeeCount > 0 ? { assignedPassengerCount: restoredEmployeeCount } : {}),
+          },
+        });
+        if (updated.count !== 1) {
+          throw new ConflictException(`Route ${routeId} changed concurrently; reload and retry`);
+        }
+      });
+
+      await this.audit.log({
+        action: 'CORPORATE_ROUTE_TOGGLED_ON',
+        userId: actor.id,
+        actorRole: actor.role ?? 'CORPORATE_ADMIN',
+        entityType: 'CORPORATE_ROUTE',
+        entityId: routeId,
+        metadata: { reason: reasonText, cutoffHours, pickupAt: pickupAt.toISOString() },
+      });
+      this.notifications.emitEvent(`corporate:${route.tenantId}`, 'ROUTE_TOGGLED', {
+        routeId,
+        isEnabled: true,
+        status: 'PLANNED',
+        disabledAt: null,
+      });
+
+      return {
+        routeId,
+        isEnabled: true,
+        status: 'PLANNED',
+        disabledAt: null,
+        cutoffHours,
+        cutoffAt: cutoffEval.cutoffAt.toISOString(),
+      };
+    } finally {
+      await this.redis.releaseLockToken(lockKey, lockToken).catch(() => undefined);
+    }
   }
 }
 

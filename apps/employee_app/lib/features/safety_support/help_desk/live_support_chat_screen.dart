@@ -740,8 +740,8 @@ class _MessageComposer extends StatelessWidget {
               width: 42,
               height: 42,
               margin: const EdgeInsets.only(left: AppSpacing.xs),
-              decoration: const BoxDecoration(
-                color: Color(0xFF9A75C7),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight.withAlpha(200),
                 shape: BoxShape.circle,
               ),
               child: IconButton(

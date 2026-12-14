@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { ContentLoadingSkeleton, PageLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { MetricCard } from '../../components/common/Cards/MetricCard';
 import {
@@ -25,6 +25,7 @@ import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSe
 import { routesApi } from '../../lib/api/corporate';
 import type { RouteListItem } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
+import { useCorporateRealtime } from '../../lib/realtime/CorporateRealtimeContext';
 import { useLazySlice } from '../../lib/hooks/useInfiniteScroll';
 import { Button } from '../../components/common/Buttons/Button';
 import { StatusBadge } from '../../components/common/Badge/StatusBadge';
@@ -68,6 +69,8 @@ function getEffectiveDispatchStatus(route: RouteListItem): string {
 
 export default function CorporateRoutesPage() {
   const router = useRouter();
+  const pathname = usePathname();
+  const detailQuery = pathname?.startsWith('/manager') ? '?from=manager' : '';
   const session = useSession();
 
   const [routes, setRoutes] = useState<RouteListItem[]>([]);
@@ -79,6 +82,8 @@ export default function CorporateRoutesPage() {
   const [direction, setDirection] = useState<'' | 'LOGIN' | 'LOGOUT'>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [dispatchFilter, setDispatchFilter] = useState<string>('ALL');
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [toggleNotice, setToggleNotice] = useState<{ kind: 'success' | 'warning'; message: string } | null>(null);
 
   const loadRoutes = useCallback(async () => {
     if (session.status !== 'ready' || !session.tenantId) {
@@ -113,6 +118,69 @@ export default function CorporateRoutesPage() {
     }, 180);
     return () => clearTimeout(timer);
   }, [session.status, loadRoutes]);
+
+  useCorporateRealtime(
+    [
+      'OFFICE_ARRIVED_100M',
+      'EMPLOYEE_NO_SHOW',
+      'ROUTE_STOP_NO_SHOW',
+      'LOGOUT_AUTO_CANCELLED_ON_NO_SHOW',
+      'ROUTE_TOGGLED',
+      'ROUTE_CANCELLED',
+      'ROUTES_RECREATED',
+      'CORPORATE_ROUTE_ASSIGNED',
+      'CORPORATE_DISPATCH_DRIVERS_NOT_FOUND',
+      'ROUTE_COMPLETED',
+    ],
+    () => {
+      void loadRoutes();
+    },
+  );
+
+  const handleToggleRoute = useCallback(
+    async (e: React.MouseEvent, route: RouteListItem) => {
+      e.stopPropagation();
+      if (togglingId) return;
+      const nextEnabled = route.isEnabled === false;
+      setTogglingId(route.id);
+      setToggleNotice(null);
+      try {
+        const res = await routesApi.toggle(route.id, {
+          enabled: nextEnabled,
+          reason: nextEnabled ? 'Enabled via Corporate Portal' : 'Disabled via Corporate Portal',
+        });
+        setRoutes((prev) =>
+          prev.map((item) =>
+            item.id === route.id
+              ? {
+                  ...item,
+                  isEnabled: res.isEnabled,
+                  status: res.status,
+                  disabledAt: res.disabledAt ?? null,
+                  disabledReason: res.disabledReason ?? null,
+                }
+              : item,
+          ),
+        );
+        setToggleNotice({
+          kind: 'success',
+          message: res.isEnabled
+            ? `Route #${route.id.slice(0, 8)} turned ON and scheduled for automated dispatch.`
+            : `Route #${route.id.slice(0, 8)} turned OFF. Rides within 6 hours remain unaffected.`,
+        });
+      } catch (err: any) {
+        setToggleNotice({
+          kind: 'warning',
+          message:
+            err?.message ||
+            'Standard 6-hour cutoff rule: Changes within 6 hours keep the current ride running as scheduled.',
+        });
+      } finally {
+        setTogglingId(null);
+      }
+    },
+    [togglingId],
+  );
 
   const metrics = useMemo(() => {
     const total = routes.length;
@@ -183,6 +251,52 @@ export default function CorporateRoutesPage() {
           Refresh Routes
         </Button>
       </div>
+
+      {/* Platform 6-Hour Cutoff Rule Banner */}
+      <div
+        style={{
+          padding: '12px 16px',
+          borderRadius: 10,
+          backgroundColor: 'rgba(87, 40, 178, 0.08)',
+          border: '1px solid rgba(87, 40, 178, 0.25)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          fontSize: 12.5,
+          color: 'var(--text-primary)',
+        }}
+      >
+        <Clock size={16} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
+        <div>
+          <strong>Standard 6-Hour Platform Rule:</strong> All routes are <strong>ON</strong> by default. Turning a route OFF or modifying rosters/shifts requires <strong>at least 6 hours notice</strong> before pickup — updates inside 6 hours (for example, toggling at 1:00 PM for a 6:00 PM ride) leave that ride running and apply only to trips 6+ hours ahead.
+        </div>
+      </div>
+
+      {toggleNotice && (
+        <div
+          style={{
+            padding: '12px 16px',
+            borderRadius: 10,
+            backgroundColor: toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.12)' : 'rgba(22, 163, 74, 0.1)',
+            border: `1px solid ${toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.4)' : 'rgba(22, 163, 74, 0.35)'}`,
+            color: toggleNotice.kind === 'warning' ? '#B45309' : '#15803D',
+            fontSize: 13,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <span>{toggleNotice.message}</span>
+          <button
+            type="button"
+            onClick={() => setToggleNotice(null)}
+            style={{ background: 'none', border: 'none', color: 'inherit', fontWeight: 700, cursor: 'pointer' }}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards — clickable filters */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
@@ -273,8 +387,8 @@ export default function CorporateRoutesPage() {
               <strong style={{ fontSize: 13 }}>
                 Drivers not found for {metrics.noDrivers} route{metrics.noDrivers === 1 ? '' : 's'}
               </strong>
-              <div style={{ fontSize: 12, color: 'var(--text-primary)' }}>
-                No nearby driver accepted during the 30-minute dispatch search window (10km radius). Operations dispatchers have been alerted.
+                      <div style={{ fontSize: 12, color: 'var(--text-primary)' }}>
+                No nearby driver accepted during the 10-minute / 10km dispatch search window. Operations dispatchers have been alerted.
               </div>
             </div>
           </div>
@@ -416,7 +530,7 @@ export default function CorporateRoutesPage() {
             <option value="PENDING">PENDING</option>
             <option value="SEARCHING">SEARCHING (run in progress)</option>
             <option value="OFFERED">OFFERED (awaiting driver)</option>
-            <option value="RETRY_SCHEDULED">RETRY_SCHEDULED (next run in 5 min)</option>
+            <option value="RETRY_SCHEDULED">RETRY_SCHEDULED (next run in 2 min)</option>
             <option value="DRIVER_ASSIGNED">DRIVER_ASSIGNED</option>
             <option value="NO_DRIVERS_FOUND">NO_DRIVERS_FOUND</option>
           </select>
@@ -446,6 +560,7 @@ export default function CorporateRoutesPage() {
             <option value="ASSIGNED">ASSIGNED</option>
             <option value="IN_TRANSIT">IN_TRANSIT</option>
             <option value="COMPLETED">COMPLETED</option>
+            <option value="CANCELLED">CANCELLED / OFF</option>
           </select>
         </div>
       </div>
@@ -508,13 +623,13 @@ export default function CorporateRoutesPage() {
             return (
               <div
                 key={route.id}
-                onClick={() => router.push(`/routes/${route.id}`)}
+                onClick={() => router.push(`/routes/${route.id}${detailQuery}`)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    router.push(`/routes/${route.id}`);
+                    router.push(`/routes/${route.id}${detailQuery}`);
                   }
                 }}
                 style={{
@@ -606,15 +721,85 @@ export default function CorporateRoutesPage() {
                     <div>
                       <StatusBadge status={effDispatch} size="sm" />
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
-                        Attempts: {route.dispatchAttempts ?? 0}/6
+                        Attempts: {route.dispatchAttempts ?? 0}/5
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10 }}>
+                  {(() => {
+                    const isOn = route.isEnabled !== false && route.status !== 'CANCELLED';
+                    const withinSixHours = route.targetPickup1Time
+                      ? Date.now() >= new Date(route.targetPickup1Time).getTime() - 6 * 3600_000
+                      : false;
+                    const nonToggleable =
+                      withinSixHours ||
+                      route.status === 'DISPATCHING' ||
+                      route.status === 'ASSIGNED' ||
+                      route.status === 'IN_TRANSIT' ||
+                      route.status === 'COMPLETED' ||
+                      (route.status === 'CANCELLED' && route.isEnabled !== false);
+                    return (
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isOn}
+                        aria-label={`Toggle route ${route.id.slice(0, 8)} ${isOn ? 'off' : 'on'}`}
+                        title={
+                          withinSixHours
+                            ? 'Within 6-hour cutoff window — ride continues as scheduled'
+                            : isOn
+                              ? 'Turn route OFF'
+                              : 'Turn route ON'
+                        }
+                        disabled={togglingId === route.id || nonToggleable}
+                        onClick={(e) => {
+                          if (nonToggleable) return;
+                          void handleToggleRoute(e, route);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          border: `1px solid ${
+                            nonToggleable
+                              ? 'var(--border-subtle)'
+                              : isOn
+                                ? 'rgba(22, 163, 74, 0.45)'
+                                : 'rgba(217, 119, 6, 0.45)'
+                          }`,
+                          backgroundColor: nonToggleable
+                            ? 'var(--bg-surface-muted)'
+                            : isOn
+                              ? 'rgba(22, 163, 74, 0.12)'
+                              : 'rgba(217, 119, 6, 0.12)',
+                          color: nonToggleable
+                            ? 'var(--text-muted)'
+                            : isOn
+                              ? '#15803D'
+                              : '#B45309',
+                          fontSize: 11,
+                          fontWeight: 700,
+                          cursor: togglingId === route.id ? 'wait' : 'pointer',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            backgroundColor: isOn ? '#16A34A' : '#D97706',
+                          }}
+                        />
+                        {togglingId === route.id ? 'Saving…' : isOn ? 'ON' : 'OFF'}
+                      </button>
+                    );
+                  })()}
                   <Link
-                    href={`/routes/${route.id}`}
+                    href={`/routes/${route.id}${detailQuery}`}
                     onClick={(e) => e.stopPropagation()}
                     style={{ textDecoration: 'none' }}
                   >

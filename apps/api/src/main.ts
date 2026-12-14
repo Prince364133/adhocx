@@ -69,8 +69,10 @@ async function bootstrap() {
   // CORS (with origin reflection and 24h preflight caching to prevent browser OPTIONS request flooding)
   const allowedOrigins = [
     'https://app.adhocx.com',
+    'https://m.adhocx.com',
     'https://admin.adhocx.com',
     'https://ops.adhocx.com',
+    'https://dashboard.adhocx.com',
     'https://corporate.adhocx.com',
     'https://fleet.adhocx.com',
     'https://adhocx.com',

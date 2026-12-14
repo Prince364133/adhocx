@@ -141,14 +141,14 @@ export function getApiBaseUrl(): string {
       return `${protocol}//${host}:7001/api/v1`;
     }
 
-    // In production domain behind reverse proxy (admin.adhocx.com), use relative /api/v1
-    if (host.includes("adhocx.com")) {
-      return "/api/v1";
+    // Use explicit environment variable if set (e.g. Cloudflare Workers deployment)
+    if (process.env.NEXT_PUBLIC_API_URL) {
+      return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
     }
 
-    // Use explicit environment variable if set on custom domain
-    if (process.env.NEXT_PUBLIC_API_URL) {
-      return process.env.NEXT_PUBLIC_API_URL;
+    // In production domain on Cloudflare Workers, target the API origin directly
+    if (host.includes("adhocx.com")) {
+      return "https://api.adhocx.com/api/v1";
     }
 
     return `${window.location.origin}/api/v1`;
@@ -156,10 +156,12 @@ export function getApiBaseUrl(): string {
 
   // Use explicit environment variable if set
   if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL;
+    return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
   }
 
-  return "http://localhost:7001/api/v1";
+  return process.env.NODE_ENV === "production"
+    ? "https://api.adhocx.com/api/v1"
+    : "http://localhost:7001/api/v1";
 }
 
 export function getOpsBaseUrl(): string {

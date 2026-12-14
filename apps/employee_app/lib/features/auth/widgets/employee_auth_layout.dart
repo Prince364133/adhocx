@@ -14,18 +14,18 @@ class EmployeeAuthPhotoBackdrop extends StatelessWidget {
           fit: BoxFit.cover,
           alignment: Alignment.center,
         ),
-        const DecoratedBox(
+        DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0x33000000),
-                Color(0x00000000),
-                Color(0xAA1E0758),
-                Color(0xEE1E0758),
+                Colors.black.withAlpha(51),
+                Colors.transparent,
+                AppColors.deepPurple.withAlpha(170),
+                AppColors.deepPurple.withAlpha(238),
               ],
-              stops: [0, 0.34, 0.7, 1],
+              stops: const [0, 0.34, 0.7, 1],
             ),
           ),
         ),

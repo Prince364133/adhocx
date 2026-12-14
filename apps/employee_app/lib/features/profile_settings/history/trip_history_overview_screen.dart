@@ -393,8 +393,8 @@ class _TripHistoryCard extends StatelessWidget {
         : isCancelled
             ? AppColors.errorContainer
             : AppColors.infoContainer;
-    final accent = isDrop ? const Color(0xFF9A4315) : AppColors.employeeHeader;
-    final tint = isDrop ? const Color(0xFFFFF0D7) : AppColors.employeeTint;
+    final accent = isDrop ? AppColors.warningText : AppColors.employeeHeader;
+    final tint = isDrop ? AppColors.warningContainer : AppColors.employeeTint;
     final title = isDrop ? 'Logout' : 'Login';
     final route = '${trip.pickupAddress} → ${trip.destinationAddress}';
 

@@ -1783,7 +1783,12 @@ model CorporateRoute {
   driverEarnings CorporateDriverEarning[]
   sosAlerts      CorporateSosAlert[]
   driverOffers   CorporateDriverOffer[]
-  atRisk         Boolean                  @default(false) @map("at_risk")
+  atRisk                   Boolean                  @default(false) @map("at_risk")
+  isEnabled                Boolean                  @default(true) @map("is_enabled")
+  disabledAt               DateTime?                @map("disabled_at")
+  disabledReason           String?                  @map("disabled_reason") @db.VarChar(500)
+  disabledByUserId         String?                  @map("disabled_by_user_id") @db.Uuid
+  officeArrivalAlertSentAt DateTime?                @map("office_arrival_alert_sent_at")
 
   @@index([tenantId, shiftDate, shiftTime])
   @@index([shiftDate, tenantId, status])
@@ -2544,7 +2549,7 @@ model CorporateTenantPolicy {
   tenantId                     String   @map("tenant_id") @db.Uuid
   version                      Int
   effectiveFrom                DateTime @map("effective_from")
-  cancelCutoffHours            Int      @default(9) @map("cancel_cutoff_hours")
+  cancelCutoffHours            Int      @default(6) @map("cancel_cutoff_hours")
   maxRideMinutes               Int      @default(120) @map("max_ride_minutes")
   defaultVehicleCategory       String   @default("ALL") @map("default_vehicle_category") @db.VarChar(32)
   defaultCapacity              Int      @default(6) @map("default_capacity")
@@ -2555,11 +2560,11 @@ model CorporateTenantPolicy {
   avoidTolls                   Boolean  @default(true) @map("avoid_tolls")
   avoidHighways                Boolean  @default(false) @map("avoid_highways")
   escalationLeadMinutes        Int      @default(30) @map("escalation_lead_minutes")
-  officeArrivalBufferMinutes   Int      @default(10) @map("office_arrival_buffer_minutes")
-  stopDwellMinutes             Int      @default(10) @map("stop_dwell_minutes")
-  approachLeadMinutes          Int      @default(30) @map("approach_lead_minutes")
-  dispatchWindowMinutes        Int      @default(30) @map("dispatch_window_minutes")
-  dispatchRetryIntervalMinutes Int      @default(5) @map("dispatch_retry_interval_minutes")
+  officeArrivalBufferMinutes   Int      @default(0) @map("office_arrival_buffer_minutes")
+  stopDwellMinutes             Int      @default(5) @map("stop_dwell_minutes")
+  approachLeadMinutes          Int      @default(20) @map("approach_lead_minutes")
+  dispatchWindowMinutes        Int      @default(10) @map("dispatch_window_minutes")
+  dispatchRetryIntervalMinutes Int      @default(2) @map("dispatch_retry_interval_minutes")
   searchRadiusKm               Int      @default(10) @map("search_radius_km")
   nightShiftStart              String   @default("20:00") @map("night_shift_start") @db.VarChar(5)
   nightShiftEnd                String   @default("06:00") @map("night_shift_end") @db.VarChar(5)

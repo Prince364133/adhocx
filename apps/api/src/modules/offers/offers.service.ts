@@ -749,7 +749,7 @@ export class OffersService {
           },
         });
       }
-      this.notifications.emitEvent('ops:manual-dispatch', 'MANUAL_OFFER_DECLINED', {
+      this.notifications?.emitEvent?.('ops:manual-dispatch', 'MANUAL_OFFER_DECLINED', {
         offerId,
         requirementId: offer.requirementId,
         driverId: driver.id,
@@ -757,7 +757,7 @@ export class OffersService {
         reason: reason ?? 'DECLINED_BY_DRIVER',
       });
     } else {
-      this.notifications.emitEvent('ops:manual-dispatch', 'OFFER_DECLINED', {
+      this.notifications?.emitEvent?.('ops:manual-dispatch', 'OFFER_DECLINED', {
         offerId,
         requirementId: offer.requirementId,
         driverId: driver.id,

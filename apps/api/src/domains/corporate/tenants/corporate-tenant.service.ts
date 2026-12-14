@@ -36,6 +36,7 @@ import {
 } from '@adhocx/contracts';
 import { CorporateRole, userRoleForCorporateRole } from './corporate-permissions';
 import { GoogleGeocodingAdapter } from '../routing/google-geocoding.adapter';
+import { CorporateDemandReconcilerService } from '../scheduling/corporate-demand-reconciler.service';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -58,6 +59,7 @@ export class CorporateTenantService {
     @Optional() private readonly geocoder?: GoogleGeocodingAdapter,
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly demandReconciler?: CorporateDemandReconcilerService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -960,6 +962,28 @@ export class CorporateTenantService {
       entityType: 'CORPORATE_OFFICE',
       metadata: { tenantId, updates: dto },
     });
+
+    const coordsChanged =
+      coordinates.latitude !== undefined &&
+      coordinates.longitude !== undefined &&
+      (Number(office.latitude) !== coordinates.latitude ||
+        Number(office.longitude) !== coordinates.longitude);
+
+    if (coordsChanged && this.demandReconciler) {
+      await this.demandReconciler
+        .reconcileOfficeCoordinatesChange(tenantId, officeId, {
+          latitude: coordinates.latitude!,
+          longitude: coordinates.longitude!,
+          h3Res8Index: coordinates.h3Res8Index,
+          actorUserId,
+        })
+        .catch((err) =>
+          this.logger.warn(
+            `Failed to rebuild PLANNED routes after office ${officeId} coordinates update: ${err?.message ?? err}`,
+          ),
+        );
+    }
+
     return updated;
   }
 
@@ -1677,6 +1701,10 @@ export class CorporateTenantService {
       });
     }
 
+    const officeChanged = Boolean(dto.officeId && dto.officeId !== existing.officeId);
+    const genderChanged = Boolean(dto.gender && dto.gender !== existing.gender);
+    const activeChanged = dto.isActive !== undefined && dto.isActive !== existing.isActive;
+
     await this.audit.log({
       action: 'CORPORATE_EMPLOYEE_UPDATED',
       userId: actorUserId,
@@ -1684,6 +1712,21 @@ export class CorporateTenantService {
       entityType: 'CORPORATE_EMPLOYEE',
       metadata: { updates: dto },
     });
+
+    if (this.demandReconciler && (addressChanged || officeChanged || genderChanged || activeChanged)) {
+      await this.demandReconciler
+        .reconcileEmployeeChange(tenantId, employeeId, {
+          reason: 'EMPLOYEE_UPDATED',
+          actorUserId,
+          addressChanged,
+          officeChanged,
+          genderChanged,
+          activeChanged,
+        })
+        .catch((err) =>
+          this.logger.warn(`Auto-route reconciliation after employee update failed: ${err?.message ?? err}`),
+        );
+    }
 
     return updated;
   }
@@ -1742,6 +1785,16 @@ export class CorporateTenantService {
         feedbackCount > 0 ||
         rosterEntriesCount > 0)
     ) {
+      const affectedStopsBeforeDeactivate =
+        typeof (this.db as any).corporateRouteStop?.findMany === 'function'
+          ? await this.db.corporateRouteStop.findMany({
+              where: { employeeId, status: { in: ['PENDING', 'ARRIVED'] as any } },
+              select: {
+                route: { select: { id: true, tenantId: true, officeId: true, shiftDate: true, shiftTime: true, direction: true } },
+              },
+            })
+          : [];
+
       await this.db.$transaction(async (tx) => {
         // Re-verify IN_TRANSIT inside transaction to avoid TOCTOU race while boarding
         if (typeof (tx as any).corporateRouteStop?.count === 'function') {
@@ -1821,6 +1874,10 @@ export class CorporateTenantService {
         await this.redis.revokeUserSessions(existing.userId).catch(() => undefined);
       }
 
+      if (this.demandReconciler && affectedStopsBeforeDeactivate.length > 0) {
+        await this.reconcileDeletedEmployeeGroups(affectedStopsBeforeDeactivate);
+      }
+
       await this.audit.log({
         action: 'CORPORATE_EMPLOYEE_DEACTIVATED',
         userId: actorUserId,
@@ -1844,6 +1901,16 @@ export class CorporateTenantService {
         message: 'Employee has historical trip or support records and was deactivated instead of hard-deleted.',
       };
     }
+
+    const hardDeleteRoutes =
+      typeof (this.db as any).corporateRouteStop?.findMany === 'function'
+        ? await this.db.corporateRouteStop.findMany({
+            where: { employeeId, status: { in: ['PENDING', 'ARRIVED'] as any } },
+            select: {
+              route: { select: { id: true, tenantId: true, officeId: true, shiftDate: true, shiftTime: true, direction: true } },
+            },
+          })
+        : [];
 
     await this.db.$transaction(async (tx) => {
       if (typeof (tx as any).corporateRouteStop?.count === 'function') {
@@ -1929,6 +1996,10 @@ export class CorporateTenantService {
           });
         }
       }
+    }
+
+    if (this.demandReconciler && hardDeleteRoutes.length > 0) {
+      await this.reconcileDeletedEmployeeGroups(hardDeleteRoutes);
     }
 
     await this.audit.log({
@@ -2157,6 +2228,31 @@ export class CorporateTenantService {
       if (!/^[+\d\s().-]+$/.test(phone) || digits.length < 7 || digits.length > 15) {
         throw new BadRequestException('Office contact phone number is invalid');
       }
+    }
+  }
+
+  private async reconcileDeletedEmployeeGroups(stops: Array<{ route?: any }>) {
+    if (!this.demandReconciler) return;
+    const seen = new Map<string, any>();
+    for (const s of stops) {
+      const r = s?.route;
+      if (!r?.tenantId || !r?.officeId || !r?.shiftDate || !r?.shiftTime || !r?.direction) continue;
+      const shiftDate = r.shiftDate instanceof Date ? r.shiftDate.toISOString().slice(0, 10) : String(r.shiftDate).slice(0, 10);
+      const key = `${r.officeId}:${shiftDate}:${r.shiftTime}:${r.direction}`;
+      if (!seen.has(key)) {
+        seen.set(key, {
+          tenantId: r.tenantId,
+          officeId: r.officeId,
+          shiftDate,
+          shiftTime: r.shiftTime,
+          direction: r.direction,
+        });
+      }
+    }
+    for (const group of seen.values()) {
+      await this.demandReconciler
+        .rebuildPlannedRoutesForGroup(group)
+        .catch((err) => this.logger.warn(`Failed to rebuild route group after employee delete: ${err?.message ?? err}`));
     }
   }
 }

@@ -345,7 +345,7 @@ export class CorporateRoutePlannerService {
 
     const activeRows = rawRows;
 
-    let policyDwellMinutes = 10;
+    let policyDwellMinutes = 5;
     let policyCapacity: number | undefined;
     let policyBufferMinutes: number | undefined;
     let policyOfficeRadiusKm: number | undefined;
@@ -1047,7 +1047,7 @@ export class CorporateRoutePlannerService {
     }
 
     // Policy: dwell + capacity for the configured category.
-    let defaultDwellSeconds = (dto.stopDwellMinutes ?? 10) * 60;
+    let defaultDwellSeconds = (dto.stopDwellMinutes ?? 5) * 60;
     let policyCapacity: number | undefined;
     if (typeof (this.db as any)?.corporateTenantPolicy?.findFirst === 'function') {
       const policy: any = await this.db.corporateTenantPolicy.findFirst({

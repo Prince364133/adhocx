@@ -16,6 +16,7 @@ import {
 import type { CancellationTableEntry } from "./components/CancellationTable";
 import { ErrorState } from "../../components/common/Status/StateViews";
 import { useSession } from "../../lib/auth/SessionContext";
+import { useCorporateRealtime } from "../../lib/realtime/CorporateRealtimeContext";
 import { routesApi } from "../../lib/api/corporate";
 import { cancellationsApi } from "../../lib/api/cancellations";
 import type { BookingRequestItem, RouteListItem } from "../../lib/api/types";
@@ -128,6 +129,16 @@ export default function CancellationRequestsPage() {
   const [route, setRoute] = useState("");
   const [noShowRoutes, setNoShowRoutes] = useState<RouteListItem[]>([]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const reqParam = new URLSearchParams(window.location.search).get("request");
+    if (reqParam) {
+      setSearch(reqParam);
+      setDatePreset("all");
+      setEmployeeStatus("all");
+    }
+  }, []);
+
   const loadCancellations = useCallback(async () => {
     if (!tenantId) {
       setError(new Error("Your session is not associated with a corporate tenant."));
@@ -169,6 +180,19 @@ export default function CancellationRequestsPage() {
     if (sessionStatus === "loading") return;
     void loadCancellations();
   }, [loadCancellations, sessionStatus]);
+
+  useCorporateRealtime(
+    [
+      "EMPLOYEE_NO_SHOW",
+      "ROUTE_STOP_NO_SHOW",
+      "ATTENDANCE_NO_SHOW",
+      "LOGOUT_AUTO_CANCELLED_ON_NO_SHOW",
+      "ROUTE_CANCELLED",
+    ],
+    () => {
+      void loadCancellations();
+    },
+  );
 
   const today = getIndiaDateKey(new Date());
   const counts = useMemo(() => {

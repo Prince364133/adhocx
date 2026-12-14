@@ -341,7 +341,7 @@ export function GoogleRouteMap({
         marker.addListener('click', () => {
           onSelectStop?.(stop.stopSequence);
           if (infoWindowRef.current) {
-            const dwellMin = Math.round((stop.dwellBufferSeconds ?? 600) / 60);
+            const dwellMin = Math.round((stop.dwellBufferSeconds ?? 300) / 60);
             infoWindowRef.current.setContent(
               `<div style="font-family:system-ui,sans-serif;min-width:190px;padding:4px 2px;color:var(--map-popup-text)">
                 <div style="font-weight:700;font-size:13px;margin-bottom:4px">Stop #${stop.stopSequence}: ${escapeHtml(stop.employeeName || 'Employee')}</div>

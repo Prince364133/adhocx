@@ -123,15 +123,15 @@ class AppPhoneField extends StatelessWidget {
                 width: 1.8,
               ),
             ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
+            errorBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
               borderSide: BorderSide(
                 color: AppColors.error,
                 width: 1.2,
               ),
             ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppRadius.md),
+            focusedErrorBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
               borderSide: BorderSide(
                 color: AppColors.error,
                 width: 1.8,

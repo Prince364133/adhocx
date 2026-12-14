@@ -76,38 +76,51 @@ const SHIFT_DATE = '2026-11-10';
 const DUE_DEFAULT = Date.parse('2026-11-09T14:20:00Z');
 
 describe('WS-F policy-driven cancel cutoff', () => {
-  it('falls back to 9 h without a policy and reads the tenant policy (6 h) when present', async () => {
+  it('falls back to 6 h without a policy and reads tenant policy overrides when present', async () => {
     const db = new FakeDb();
-    expect(await resolveCancelCutoffHours(db as any, TENANT)).toBe(9);
-    expect(await resolveCancelCutoffHours(undefined, TENANT)).toBe(9);
-    policyRow(db, 6);
-    expect(await resolveCancelCutoffHours(db as any, TENANT, new Date('2026-11-09T00:00:00Z'))).toBe(6);
+    expect(await resolveCancelCutoffHours(db as any, TENANT)).toBe(6);
+    expect(await resolveCancelCutoffHours(undefined, TENANT)).toBe(6);
+    policyRow(db, 9);
+    expect(await resolveCancelCutoffHours(db as any, TENANT, new Date('2026-11-09T00:00:00Z'))).toBe(9);
     // A version that only becomes effective later does not apply yet.
     policyRow(db, 12, new Date('2026-12-01T00:00:00Z'), 2);
-    expect(await resolveCancelCutoffHours(db as any, TENANT, new Date('2026-11-09T00:00:00Z'))).toBe(6);
+    expect(await resolveCancelCutoffHours(db as any, TENANT, new Date('2026-11-09T00:00:00Z'))).toBe(9);
     expect(await resolveCancelCutoffHours(db as any, TENANT, new Date('2026-12-02T00:00:00Z'))).toBe(12);
   });
 
-  it('a 6 h tenant may cancel 7 h before pickup; the 9 h default would lock it', () => {
+  it('a 6 h default allows 7 h before pickup and locks inside 5 h; a 9 h override locks at 7 h', () => {
     const pickup = istWallClockToUtc('2026-11-10', '07:00'); // 01:30Z
-    const now = new Date(pickup.getTime() - 7 * 3600_000);
-    expect(evaluateCutoff(pickup, 'SHIFT_TIME', now, null, 6)).toMatchObject({ allowed: true, cutoffHours: 6 });
-    expect(evaluateCutoff(pickup, 'SHIFT_TIME', now).allowed).toBe(false);
-    expect(evaluateCutoff(pickup, 'SHIFT_TIME', now).cutoffHours).toBe(9);
+    const sevenHoursBefore = new Date(pickup.getTime() - 7 * 3600_000);
+    const fiveHoursBefore = new Date(pickup.getTime() - 5 * 3600_000);
+    expect(evaluateCutoff(pickup, 'SHIFT_TIME', sevenHoursBefore).allowed).toBe(true);
+    expect(evaluateCutoff(pickup, 'SHIFT_TIME', sevenHoursBefore).cutoffHours).toBe(6);
+    expect(evaluateCutoff(pickup, 'SHIFT_TIME', fiveHoursBefore).allowed).toBe(false);
+    expect(evaluateCutoff(pickup, 'SHIFT_TIME', sevenHoursBefore, null, 9)).toMatchObject({ allowed: false, cutoffHours: 9 });
   });
 
-  it('trip execution cancel/reschedule applies the tenant cutoff end-to-end (6 h tenant: allowed at 7 h; 9 h tenant: locked)', async () => {
+  it('trip execution cancel/reschedule applies the 6 h default and tenant policy override end-to-end', async () => {
     const db = new FakeDb();
     seedTenant(db);
     seedRequests(db, 1, '2026-11-10', '07:00', 'LOGIN');
     const [reqId] = [...db.corporateTransportRequest.rows.keys()];
     const employeeId = db.corporateTransportRequest.rows.get(reqId)!.employeeId;
     const svc = new CorporateTripExecutionService(db as any, {} as any, {} as any, fakeAudit() as any);
-    const now = new Date(istWallClockToUtc('2026-11-10', '07:00').getTime() - 7 * 3600_000);
+    const fiveHoursBefore = new Date(istWallClockToUtc('2026-11-10', '07:00').getTime() - 5 * 3600_000);
+    const sevenHoursBefore = new Date(istWallClockToUtc('2026-11-10', '07:00').getTime() - 7 * 3600_000);
 
-    await expect(svc.handleRescheduleOrCancel(reqId, { employeeId, action: 'CANCEL' } as any, { now })).rejects.toThrow(/at least 9 hours/);
-    policyRow(db, 6);
-    const res = await svc.handleRescheduleOrCancel(reqId, { employeeId, action: 'CANCEL' } as any, { now });
+    await expect(
+      svc.handleRescheduleOrCancel(reqId, { employeeId, action: 'CANCEL' } as any, { now: fiveHoursBefore }),
+    ).rejects.toThrow(/at least 6 hours/);
+    policyRow(db, 9);
+    await expect(
+      svc.handleRescheduleOrCancel(reqId, { employeeId, action: 'CANCEL' } as any, { now: sevenHoursBefore }),
+    ).rejects.toThrow(/at least 9 hours/);
+    policyRow(db, 6, new Date('2026-11-09T00:00:00Z'), 2);
+    const res = await svc.handleRescheduleOrCancel(
+      reqId,
+      { employeeId, action: 'CANCEL' } as any,
+      { now: sevenHoursBefore },
+    );
     expect(res.status).toBe('CANCELLED');
   });
 

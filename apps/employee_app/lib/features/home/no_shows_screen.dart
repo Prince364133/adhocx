@@ -980,6 +980,12 @@ class _NoShowHistoryCard extends StatelessWidget {
         record['time'] ?? record['plannedAt'] ?? record['actualDepartureTime'];
     final date = EmployeeDataProvider.formatDisplayDate(dateValue?.toString());
     final time = EmployeeDataProvider.formatDisplayTime(timeValue?.toString());
+    final reason = (record['reason'] ??
+            record['noShowReason'] ??
+            record['remarks'] ??
+            '')
+        .toString()
+        .trim();
 
     return Semantics(
       button: true,
@@ -1032,6 +1038,18 @@ class _NoShowHistoryCard extends StatelessWidget {
                         fontSize: 12,
                       ),
                     ),
+                    if (reason.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        reason,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption(
+                          color: AppColors.errorText,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

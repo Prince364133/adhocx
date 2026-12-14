@@ -27,6 +27,9 @@ export interface CompanyOnboardingResult {
   logoUploadFailed: boolean;
   portalAccessCreated: boolean;
   portalLoginPhone?: string;
+  portalLoginEmail?: string;
+  portalPasswordConfigured?: boolean;
+  portalPasswordValue?: string;
   hqOfficeWarning?: string;
 }
 
@@ -239,6 +242,10 @@ export function CompanyOnboardingDrawer({
         portalAccessCreated: company.portalAccess?.created === true,
         portalLoginPhone:
           company.portalAccess?.phone || input.primaryContactPhone,
+        portalLoginEmail:
+          company.primaryContactEmail || input.primaryContactEmail,
+        portalPasswordConfigured: Boolean(input.portalAdminPassword),
+        portalPasswordValue: input.portalAdminPassword || undefined,
         hqOfficeWarning: company.hqOfficeWarning,
       });
     } catch (cause) {
@@ -326,7 +333,9 @@ export function CompanyOnboardingDrawer({
                   style={{ margin: "6px 0 0", fontSize: 13, lineHeight: 1.5 }}
                 >
                   {createdResult.portalAccessCreated
-                    ? "Corporate Super Admin portal access is provisioned and ready for SMS OTP sign-in."
+                    ? createdResult.portalPasswordConfigured
+                      ? "Corporate Super Admin portal access is provisioned and ready for Password or SMS OTP sign-in."
+                      : "Corporate Super Admin portal access is provisioned and ready for SMS OTP sign-in."
                     : "Company record was created, but Corporate Super Admin portal access was not confirmed. Check Users & roles in the company profile."}
                 </p>
               </div>
@@ -339,24 +348,62 @@ export function CompanyOnboardingDrawer({
               style={{ padding: 14, borderRadius: 10 }}
             >
               <div
-                className="flex items-center font-semibold text-primary"
+                className="flex items-center justify-between font-semibold text-primary"
                 style={{ gap: 8, fontSize: 13, marginBottom: 6 }}
               >
-                <Phone size={15} />
-                Corporate Portal Login Readiness
+                <span className="flex items-center" style={{ gap: 8 }}>
+                  <Phone size={15} />
+                  Corporate Portal Credentials &amp; Login Readiness
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const creds = [
+                      `Company: ${createdResult.companyName} (${createdResult.companyCode})`,
+                      createdResult.portalLoginEmail ? `Email: ${createdResult.portalLoginEmail}` : null,
+                      createdResult.portalLoginPhone ? `Phone: ${createdResult.portalLoginPhone}` : null,
+                      createdResult.portalPasswordValue
+                        ? `Password: ${createdResult.portalPasswordValue}`
+                        : "Password: Not configured (use SMS OTP)",
+                    ]
+                      .filter(Boolean)
+                      .join("\n");
+                    void navigator.clipboard?.writeText(creds);
+                  }}
+                >
+                  Copy credentials
+                </Button>
               </div>
               <p
                 className="text-secondary"
-                style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}
+                style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}
               >
+                {createdResult.portalLoginEmail && (
+                  <>
+                    Login email:{" "}
+                    <strong className="text-primary">{createdResult.portalLoginEmail}</strong>
+                    <br />
+                  </>
+                )}
                 Login phone:{" "}
                 <strong className="text-primary">
                   {createdResult.portalLoginPhone || "Primary contact phone"}
                 </strong>
                 <br />
+                Password:{" "}
+                <strong className="text-primary">
+                  {createdResult.portalPasswordConfigured
+                    ? createdResult.portalPasswordValue
+                    : "Not set (SMS OTP only)"}
+                </strong>
+                <br />
                 Login method:{" "}
-                <strong className="text-primary">SMS OTP</strong> (Role:
-                Corporate Super Admin)
+                <strong className="text-primary">
+                  {createdResult.portalPasswordConfigured ? "Password & SMS OTP" : "SMS OTP"}
+                </strong>{" "}
+                (Role: Corporate Super Admin)
               </p>
             </div>
           )}

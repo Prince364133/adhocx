@@ -48,6 +48,14 @@ class TripAssignedScreen extends StatelessWidget {
         final pickupTime = EmployeeDataProvider.formatDisplayTime(
           next['plannedEta']?.toString() ?? next['shiftTime']?.toString(),
         );
+        final stopStatus =
+            (tracking['stopStatus'] ?? next['stopStatus'] ?? '')
+                .toString()
+                .toUpperCase();
+        final otp = (tracking['boardingOtp'] ?? next['boardingOtp'])
+                ?.toString()
+                .trim() ??
+            '';
 
         return TripStageScaffold(
           title: "Today's Pickup",
@@ -80,6 +88,12 @@ class TripAssignedScreen extends StatelessWidget {
                   label: 'Pickup Time',
                   value: pickupTime,
                 ),
+                if (otp.isNotEmpty && stopStatus != 'BOARDED')
+                  TripInfoItem(
+                    icon: Icons.pin_outlined,
+                    label: 'Boarding OTP',
+                    value: otp,
+                  ),
               ],
             ),
           ],

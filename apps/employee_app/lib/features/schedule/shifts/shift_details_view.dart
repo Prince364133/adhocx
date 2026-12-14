@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../routes/app_routes.dart';
+import 'package:adhocx_employee/features/schedule/widgets/schedule_widgets.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
@@ -230,6 +232,33 @@ class _ShiftDetailsViewState extends State<ShiftDetailsView> {
               ),
               const SizedBox(height: AppSpacing.md + 2),
               Center(child: widget.badge),
+              if (ScheduleLegRow.resolveStatusBadge(
+                    (matchedItem?['status'] ?? matchedItem?['stopStatus'])
+                        ?.toString(),
+                    matchedItem?['cancellationReason']?.toString(),
+                  )
+                  case final statusBadge?) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusBadge.background,
+                      borderRadius: AppRadius.borderPill,
+                    ),
+                    child: Text(
+                      statusBadge.label,
+                      style: AppTypography.caption(
+                        color: statusBadge.color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.xxl),
               if (matchedItem == null)
                 AppCard(

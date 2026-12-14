@@ -153,14 +153,14 @@ export class CorporateDispatchService {
     return this.clockStorage.getStore() ?? Date.now();
   }
 
-  // Constants per PRD specification
-  private readonly APPROACH_BUFFER_MINUTES = 30; // 30m driver approach travel time to 10km pickup
-  private readonly DISPATCH_WINDOW_MINUTES = 30; // 30m driver search window before approach cutoff
-  private readonly RETRY_INTERVAL_MINUTES = 5; // 5m wait before restarting 10km search (up to 6 runs)
+  // Constants per PRD specification: start search at T-30m, 10m within 10km, leaving 20m arrival
+  private readonly APPROACH_BUFFER_MINUTES = 20; // 20m driver arrival window to reach pickup 1
+  private readonly DISPATCH_WINDOW_MINUTES = 10; // 10m driver search window [T-30m, T-20m]
+  private readonly RETRY_INTERVAL_MINUTES = 2; // 2m retry cadence within the 10m window (up to 5 runs)
   private readonly LOGOUT_STAGING_LEAD_MINUTES = 15; // Cab at office 15m prior to logout
-  /** Primary search: 5 km, never beyond the configured pickup radius (docs/23). */
+  /** Primary search: 10 km radius around pickup 1 during first 10 minutes. */
   private get PRIMARY_SEARCH_RADIUS_KM(): number {
-    return Math.min(5, PickupRadiusConfig.maxPickupRadiusKm);
+    return Math.min(10, PickupRadiusConfig.maxPickupRadiusKm);
   }
   private readonly OFFER_TTL_SECONDS = 60; // 60 seconds atomic offer countdown
   /** How long an accept waits for the route lock before answering 409 "retry". */
@@ -703,6 +703,7 @@ export class CorporateDispatchService {
         page = await this.db.corporateRoute.findMany({
           where: {
             status: 'DISPATCHING',
+            isEnabled: true,
             driverId: null,
             dispatchStatus: { not: 'NO_DRIVERS_FOUND' },
             targetPickup1Time: { gte: new Date(now - 2 * 60 * 60_000) },
@@ -787,6 +788,16 @@ export class CorporateDispatchService {
 
     if (!route) {
       throw new NotFoundException(`Corporate route ${routeId} not found`);
+    }
+
+    if (route.isEnabled === false) {
+      return {
+        routeId,
+        waveNumber: Number(route.dispatchAttempts) || 0,
+        searchRadiusKm: 0,
+        status: 'ROUTE_DISABLED',
+        candidatesCount: 0,
+      };
     }
 
     if (route.status === 'ASSIGNED' || route.status === 'IN_TRANSIT' || route.status === 'COMPLETED') {
@@ -1777,27 +1788,64 @@ export class CorporateDispatchService {
    * Routes whose pickup passed more than 2 h ago are ignored (same window as the dispatch scan).
    */
   async checkAndEscalateAtRiskRoutes(nowMs: number = Date.now(), limit: number = 500): Promise<string[]> {
-    const leadMs = CORPORATE_ESCALATION_LEAD_MIN * 60_000;
+    const envLeadMin = clampDispatchInt(
+      process.env.CORPORATE_ESCALATION_LEAD_MIN,
+      1,
+      240,
+      CORPORATE_ESCALATION_LEAD_MIN,
+    );
+    const maxLeadMs = Math.max(envLeadMin, 240) * 60_000;
     const atRiskRoutes = await this.db.corporateRoute.findMany({
       where: {
         status: { in: ['PLANNED', 'DISPATCHING'] },
+        isEnabled: true,
         atRisk: false,
-        targetPickup1Time: { gte: new Date(nowMs - 2 * 60 * 60_000), lte: new Date(nowMs + leadMs) },
+        targetPickup1Time: { gte: new Date(nowMs - 2 * 60 * 60_000), lte: new Date(nowMs + maxLeadMs) },
       },
       include: { stops: true },
       orderBy: { targetPickup1Time: 'asc' },
       take: limit,
     });
 
+    const tenantLeadMinutes = new Map<string, number>();
+    const tenantIds = Array.from(
+      new Set((atRiskRoutes ?? []).map((r: any) => r?.tenantId).filter((id: any): id is string => Boolean(id))),
+    );
+    if (
+      tenantIds.length > 0 &&
+      typeof (this.db as any)?.corporateTenantPolicy?.findMany === 'function'
+    ) {
+      try {
+        const policies: any[] = await (this.db as any).corporateTenantPolicy.findMany({
+          where: { tenantId: { in: tenantIds } },
+          orderBy: { version: 'desc' },
+          select: { tenantId: true, escalationLeadMinutes: true },
+        });
+        for (const p of policies ?? []) {
+          if (p?.tenantId && !tenantLeadMinutes.has(p.tenantId) && Number.isFinite(Number(p.escalationLeadMinutes))) {
+            tenantLeadMinutes.set(p.tenantId, Math.max(0, Math.min(240, Math.round(Number(p.escalationLeadMinutes)))));
+          }
+        }
+      } catch {
+        // Fallback to env/constant lead minutes when policy lookup is mocked/unavailable
+      }
+    }
+
     const escalatedRouteIds: string[] = [];
     for (const r of atRiskRoutes ?? []) {
+      const effectiveLeadMin = tenantLeadMinutes.get(r.tenantId) ?? envLeadMin;
+      const pickupMs = new Date(r.targetPickup1Time).getTime();
+      if (!Number.isFinite(pickupMs) || pickupMs > nowMs + effectiveLeadMin * 60_000) {
+        continue;
+      }
+
       const flagged = await this.db.corporateRoute.updateMany({
         where: { id: r.id, atRisk: false, status: { in: ['PLANNED', 'DISPATCHING'] } },
         data: { atRisk: true },
       });
       if (!flagged || flagged.count !== 1) continue; // flagged (or assigned) concurrently: no second alert
       escalatedRouteIds.push(r.id);
-      const minutesToPickup = Math.round((new Date(r.targetPickup1Time).getTime() - nowMs) / 60000);
+      const minutesToPickup = Math.round((pickupMs - nowMs) / 60000);
       this.logger.warn(`[ALLOC-05] Route ${r.id} is unassigned ${minutesToPickup}m before pickup! Flagged atRisk.`);
 
       this.notifications.emitEvent('admin:operations', 'CORPORATE_ROUTE_AT_RISK', {
@@ -1813,7 +1861,7 @@ export class CorporateDispatchService {
         actorRole: 'SYSTEM_AUTONOMOUS_DISPATCH',
         entityId: r.id,
         entityType: 'CORPORATE_ROUTE',
-        metadata: { status: r.status, minutesToPickup, leadMinutes: CORPORATE_ESCALATION_LEAD_MIN },
+        metadata: { status: r.status, minutesToPickup, leadMinutes: effectiveLeadMin },
       });
 
       if (this.tripEvents) {

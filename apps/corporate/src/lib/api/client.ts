@@ -31,11 +31,11 @@ export function getApiBaseUrl(): string {
     }
 
     if (process.env.NEXT_PUBLIC_API_URL) {
-      return process.env.NEXT_PUBLIC_API_URL;
+      return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, '');
     }
 
     if (host.includes('adhocx.com')) {
-      return '/api/v1';
+      return 'https://api.adhocx.com/api/v1';
     }
 
     return `${window.location.origin}/api/v1`;

@@ -60,7 +60,7 @@ const columnWidths = [
   110,
   100,
   150,
-  110,
+  175,
 ];
 
 function formatIndiaDate(date: string): string {
@@ -272,12 +272,34 @@ export function CancellationTable({
                   : entry.route.shiftDate;
                 const pickupTime = isCancellation
                   ? entry.record.shiftTime
-                  : entry.stop.plannedEta ??
-                    entry.stop.plannedTime ??
-                    entry.route.targetPickup1Time;
+                  : formatIndiaTime(
+                      entry.stop.plannedEta ??
+                        entry.stop.plannedTime ??
+                        entry.route.targetPickup1Time,
+                    );
                 const lastUpdated = isCancellation
                   ? entry.record.updatedAt
-                  : null;
+                  : entry.stop.updatedAt ??
+                    entry.stop.actualDepartureTime ??
+                    entry.stop.actualArrivalTime ??
+                    entry.stop.plannedEta ??
+                    null;
+                const isAutoLoginNoShow =
+                  isCancellation &&
+                  (entry.record.status === "AUTO_CANCELLED_LOGIN_NO_SHOW" ||
+                    entry.record.modificationReason === "AUTO_CANCELLED_LOGIN_NO_SHOW" ||
+                    entry.record.cancellationReason === "AUTO_CANCELLED_LOGIN_NO_SHOW");
+                const outcomeLabel = isCancellation
+                  ? isAutoLoginNoShow
+                    ? "Auto-Cancelled (Login No-Show)"
+                    : "Cancelled"
+                  : "No-show";
+                const reasonText = isCancellation
+                  ? entry.record.cancellationReason ||
+                    entry.record.modificationReason ||
+                    entry.record.notes ||
+                    null
+                  : entry.stop.noShowReason || entry.stop.reason || null;
                 const direction = isCancellation
                   ? entry.record.direction
                   : entry.route.direction;
@@ -425,13 +447,13 @@ export function CancellationTable({
                       <span
                         style={{
                           display: "inline-flex",
-                          width: 96,
-                          height: 26,
+                          minWidth: 96,
+                          minHeight: 26,
                           alignItems: "center",
                           justifyContent: "center",
                           gap: 5,
                           boxSizing: "border-box",
-                          padding: "4px 6px",
+                          padding: "4px 10px",
                           border: `1px solid ${
                             isCancellation
                               ? "var(--color-danger-border)"
@@ -446,11 +468,26 @@ export function CancellationTable({
                             : "var(--color-warning)",
                           fontSize: 11,
                           fontWeight: 700,
+                          whiteSpace: "nowrap",
                         }}
                       >
                         {isCancellation && <XCircle size={13} />}
-                        {isCancellation ? "Cancelled" : "No-show"}
+                        {outcomeLabel}
                       </span>
+                      {reasonText && (
+                        <div
+                          title={reasonText}
+                          style={{
+                            marginTop: 4,
+                            fontSize: 11,
+                            color: "var(--text-muted)",
+                            lineHeight: 1.3,
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {reasonText}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );

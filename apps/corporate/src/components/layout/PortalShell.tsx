@@ -30,6 +30,7 @@ import {
   CarFront,
 } from 'lucide-react';
 import { SessionProvider, useSession } from '../../lib/auth/SessionContext';
+import { CorporateRealtimeProvider } from '../../lib/realtime/CorporateRealtimeContext';
 import { CorporatePermission } from '../../lib/auth/permissions';
 import { notificationsApi } from '../../lib/api/corporate';
 import { resolveNotificationDestination } from '../../lib/notificationLinks';
@@ -1266,7 +1267,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionProvider>
-      <PortalShellFrame>{children}</PortalShellFrame>
+      <CorporateRealtimeProvider>
+        <PortalShellFrame>{children}</PortalShellFrame>
+      </CorporateRealtimeProvider>
     </SessionProvider>
   );
 }

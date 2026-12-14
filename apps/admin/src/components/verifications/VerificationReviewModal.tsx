@@ -608,10 +608,35 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
             {/* Top summary & mode bar */}
             <div className="bg-card-elevated rounded-md border px-4 py-3 flex justify-between items-center gap-3 flex-wrap">
               <div className="text-base">
-                <strong className="text-primary">{target.name}</strong>
-                {target.organizationName ? (
-                  <span className="text-secondary"> · {target.organizationName}</span>
-                ) : null}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <strong className="text-primary">{target.name}</strong>
+                  {target.organizationName ? (
+                    <span className="text-secondary"> · {target.organizationName}</span>
+                  ) : null}
+                  {(target.entityType === "DRIVER" || target.entityType === "VENDOR") && (
+                    <span
+                      className="text-xs font-bold px-2 py-0.5 rounded-full"
+                      style={{
+                        background:
+                          target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
+                            ? "rgba(245, 158, 11, 0.16)"
+                            : "rgba(100, 116, 139, 0.12)",
+                        color:
+                          target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
+                            ? "#d97706"
+                            : "var(--text-secondary)",
+                        border:
+                          target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
+                            ? "1px solid rgba(245, 158, 11, 0.35)"
+                            : "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      {target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
+                        ? "Document Update Verification"
+                        : "Onboarding Verification"}
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-muted mt-0.5">
                   {target.entityType} · {target.phone || "No phone"}
                   {target.email ? ` · ${target.email}` : ""}
@@ -654,6 +679,42 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                 </button>
               </div>
             </div>
+
+            {target.verificationType === "DOCUMENT_UPDATE_VERIFICATION" && (
+              <div
+                className="rounded-md px-3.5 py-2.5 text-sm flex flex-col gap-1.5"
+                style={{
+                  background: "rgba(245, 158, 11, 0.1)",
+                  border: "1px solid rgba(245, 158, 11, 0.35)",
+                  color: "#b45309",
+                }}
+              >
+                <div className="font-bold text-xs uppercase">
+                  Document Update Verification — Modified Documents
+                </div>
+                {Array.isArray(target.pendingDocumentChanges?.updatedDocTypes) &&
+                target.pendingDocumentChanges!.updatedDocTypes!.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {target.pendingDocumentChanges!.updatedDocTypes!.map((dt) => (
+                      <span
+                        key={dt}
+                        className="text-xs font-bold px-2 py-0.5 rounded"
+                        style={{
+                          background: "rgba(245, 158, 11, 0.22)",
+                          border: "1px solid rgba(245, 158, 11, 0.45)",
+                        }}
+                      >
+                        {dt.replace(/_/g, " ")}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-xs">
+                    Review the updated document submission before restoring partner access.
+                  </div>
+                )}
+              </div>
+            )}
 
             {mode === "APPROVE" && !allChecked && (
               <div

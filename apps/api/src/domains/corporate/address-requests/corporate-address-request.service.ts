@@ -14,6 +14,7 @@ import { NotificationsService } from '../../../modules/notifications/notificatio
 import { NotificationType } from '@adhocx/contracts';
 import { H3Service } from '../../../modules/locations/h3.service';
 import { GoogleGeocodingAdapter } from '../routing/google-geocoding.adapter';
+import { CorporateDemandReconcilerService } from '../scheduling/corporate-demand-reconciler.service';
 
 export interface SubmitAddressRequestDto {
   addressText: string;
@@ -66,6 +67,7 @@ export class CorporateAddressRequestService {
     private readonly h3Service: H3Service,
     @Optional() private readonly geocoder?: GoogleGeocodingAdapter,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly demandReconciler?: CorporateDemandReconcilerService,
   ) {}
 
   async reverseGeocodeAddress(
@@ -458,6 +460,18 @@ export class CorporateAddressRequestService {
     });
 
     await this.notifyRequestEmployee(employee, true, null);
+
+    if (this.demandReconciler) {
+      await this.demandReconciler
+        .reconcileEmployeeChange(tenantId, employee.id, {
+          reason: 'ADDRESS_APPROVED',
+          actorUserId,
+          addressChanged: true,
+        })
+        .catch((err) =>
+          this.logger.warn(`Auto-route reconciliation after address approval failed: ${err?.message ?? err}`),
+        );
+    }
 
     return this.serialize(updated);
   }

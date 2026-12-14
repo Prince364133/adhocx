@@ -464,13 +464,13 @@ describe('9-hour cutoff (Asia/Kolkata)', () => {
     expect((exec as any).replanning).toBe(replanning);
   });
 
-  it('07:00 IST pickup -> cutoff is 22:00 IST the previous evening, regardless of server TZ', () => {
+  it('07:00 IST pickup -> cutoff is 01:00 IST same day under 6h rule, regardless of server TZ', () => {
     const pickup = istWallClockToUtc(DATE, '07:00');
     expect(pickup.toISOString()).toBe('2026-11-03T01:30:00.000Z');
-    const ev = evaluateCutoff(pickup, 'STOP_PLANNED_ETA', new Date('2026-11-02T16:29:00.000Z'));
-    expect(ev.cutoffAt.toISOString()).toBe('2026-11-02T16:30:00.000Z'); // 22:00 IST
+    const ev = evaluateCutoff(pickup, 'STOP_PLANNED_ETA', new Date('2026-11-02T19:29:00.000Z'));
+    expect(ev.cutoffAt.toISOString()).toBe('2026-11-02T19:30:00.000Z'); // 01:00 IST
     expect(ev.allowed).toBe(true);
-    expect(evaluateCutoff(pickup, 'STOP_PLANNED_ETA', new Date('2026-11-02T16:31:00.000Z')).allowed).toBe(false);
+    expect(evaluateCutoff(pickup, 'STOP_PLANNED_ETA', new Date('2026-11-02T19:31:00.000Z')).allowed).toBe(false);
   });
 
   it('anchors on the planned pickup ETA (not the login time) when the employee is routed', () => {
@@ -482,36 +482,36 @@ describe('9-hour cutoff (Asia/Kolkata)', () => {
     expect(pickupAt.getTime()).toBeLessThan(istWallClockToUtc(DATE, '08:00').getTime());
   });
 
-  it('cancel at 9h01m before pickup is allowed', async () => {
+  it('cancel at 6h01m before pickup is allowed', async () => {
     const r = seedEmployee(...north(10), '08:00');
     seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
-    const now = new Date(pickupOf(r.id).getTime() - minutes(9 * 60 + 1));
+    const now = new Date(pickupOf(r.id).getTime() - minutes(6 * 60 + 1));
     const res = await cancel(r.id, now);
     expect(res.status).toBe('CANCELLED');
     expect(res.replan.cutoff.overridden).toBe(false);
   });
 
-  it('cancel at 8h59m before pickup is rejected and nothing changes', async () => {
+  it('cancel at 5h59m before pickup is rejected and nothing changes', async () => {
     const r = seedEmployee(...north(10), '08:00');
     const rt = seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
     const before = JSON.stringify(stopsOf(rt.id));
-    const now = new Date(pickupOf(r.id).getTime() - minutes(8 * 60 + 59));
-    await expect(cancel(r.id, now)).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 9 hours/);
+    const now = new Date(pickupOf(r.id).getTime() - minutes(5 * 60 + 59));
+    await expect(cancel(r.id, now)).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 6 hours/);
     expect(request(r.id).status).toBe('PLANNED');
     expect(JSON.stringify(stopsOf(rt.id))).toBe(before);
   });
 
-  it('exactly 9h00m before pickup is still allowed (inclusive boundary)', async () => {
+  it('exactly 6h00m before pickup is still allowed (inclusive boundary)', async () => {
     const r = seedEmployee(...north(10), '08:00');
     seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
-    const res = await cancel(r.id, new Date(pickupOf(r.id).getTime() - minutes(9 * 60)));
+    const res = await cancel(r.id, new Date(pickupOf(r.id).getTime() - minutes(6 * 60)));
     expect(res.status).toBe('CANCELLED');
   });
 
   it('admin override bypasses the cutoff, is flagged and audited', async () => {
     const r = seedEmployee(...north(10), '08:00');
     seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
-    const now = new Date(pickupOf(r.id).getTime() - minutes(8 * 60 + 59));
+    const now = new Date(pickupOf(r.id).getTime() - minutes(5 * 60 + 59));
     const res = await cancel(r.id, now, { actorUserId: 'admin-1', reason: 'HR approved medical leave' });
     expect(res.status).toBe('CANCELLED');
     expect(res.replan.cutoff.overridden).toBe(true);
@@ -523,8 +523,8 @@ describe('9-hour cutoff (Asia/Kolkata)', () => {
     seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
     await expect(cancel(r.id, new Date(), { actorUserId: 'admin-1' })).rejects.toThrow(/requires actorUserId and reason/);
 
-    // Employee channel, 8h59m before pickup, smuggling override fields -> still locked.
-    jest.useFakeTimers({ now: pickupOf(r.id).getTime() - minutes(8 * 60 + 59), doNotFake: ['setTimeout', 'setImmediate', 'nextTick'] });
+    // Employee channel, 5h59m before pickup, smuggling override fields -> still locked.
+    jest.useFakeTimers({ now: pickupOf(r.id).getTime() - minutes(5 * 60 + 59), doNotFake: ['setTimeout', 'setImmediate', 'nextTick'] });
     try {
       await expect(
         controller.rescheduleOrCancel(r.id, {
@@ -728,7 +728,7 @@ describe('reschedule -> removal + insertion into the new shift', () => {
     expect(res.replan.insertion.createdNewRoute).toBe(true);
     const created = route(res.replan.insertion.routeId);
     expect(created).toMatchObject({ shiftTime: '09:00', vehicleCategory: 'SEDAN', maxCapacity: 3, assignedPassengerCount: 1, status: 'PLANNED' });
-    expect(new Date(created.targetOfficeArrivalTime).getTime()).toBe(istWallClockToUtc(DATE, '09:00').getTime() - minutes(10));
+    expect(new Date(created.targetOfficeArrivalTime).getTime()).toBe(istWallClockToUtc(DATE, '09:00').getTime());
     expect(stopsOf(created.id).map((s) => [s.stopSequence, s.stopType])).toEqual([[1, 'PICKUP'], [2, 'DROPOFF']]);
     expect(route(full.id).assignedPassengerCount).toBe(4);
     assertPlanValid();
@@ -771,11 +771,11 @@ describe('reschedule -> removal + insertion into the new shift', () => {
     assertPlanValid();
   });
 
-  it('rescheduling to an earlier shift whose pickup is inside the 9h window is rejected atomically', async () => {
+  it('rescheduling to an earlier shift whose pickup is inside the 6h window is rejected atomically', async () => {
     const r = seedEmployee(...north(10), '09:00');
     const rt = seedRoute('09:00', [r, seedEmployee(...north(9), '09:00')]);
-    // Allowed for the 09:00 pickup, but the 07:00 pickup (~06:2x IST) is within 9h.
-    const now = new Date(pickupOf(r.id).getTime() - minutes(9 * 60 + 30));
+    // Allowed for the 09:00 pickup, but the 07:00 pickup (~06:2x IST) is within 6h.
+    const now = new Date(pickupOf(r.id).getTime() - minutes(6 * 60 + 30));
     await expect(reschedule(r.id, '07:00', now)).rejects.toThrow(/new shift 07:00/);
     expect(request(r.id)).toMatchObject({ shiftTime: '09:00', status: 'PLANNED' });
     expect(route(rt.id).assignedPassengerCount).toBe(2);

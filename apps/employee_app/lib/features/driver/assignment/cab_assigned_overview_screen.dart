@@ -54,6 +54,14 @@ class CabAssignedOverviewScreen extends StatelessWidget {
             vehicle?['plateNumber']?.toString() ??
             '';
         final etaMins = tracking['estimatedArrivalMinutes'];
+        final stopStatus =
+            (tracking['stopStatus'] ?? next['stopStatus'] ?? '')
+                .toString()
+                .toUpperCase();
+        final otp = (tracking['boardingOtp'] ?? next['boardingOtp'])
+                ?.toString()
+                .trim() ??
+            '';
 
         return Scaffold(
           backgroundColor: p.background,
@@ -130,6 +138,35 @@ class CabAssignedOverviewScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
+                  if (otp.isNotEmpty && stopStatus != 'BOARDED') ...[
+                    AppCard(
+                      backgroundColor: AppColors.employeeTint,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.pin_outlined,
+                              size: 20, color: AppColors.employeeHeader),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Text(
+                              'Boarding OTP',
+                              style: AppTypography.small(
+                                color: p.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            otp,
+                            style: AppTypography.h4(
+                              color: AppColors.employeeHeader,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
                   InkWell(
                     onTap: () => context.push(AppRoutes.driverDetails),
                     child: TripDriverRow(
@@ -140,6 +177,35 @@ class CabAssignedOverviewScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
+                  if (otp.isNotEmpty && stopStatus != 'BOARDED') ...[
+                    AppCard(
+                      backgroundColor: AppColors.employeeTint,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.pin_outlined,
+                              size: 20, color: AppColors.employeeHeader),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Text(
+                              'Boarding OTP',
+                              style: AppTypography.small(
+                                color: p.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            otp,
+                            style: AppTypography.h4(
+                              color: AppColors.employeeHeader,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                  ],
                   InkWell(
                     onTap: () => context.push(AppRoutes.vehicleDetails),
                     child: TripVehicleCard(

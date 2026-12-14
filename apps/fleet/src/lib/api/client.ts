@@ -56,7 +56,7 @@ export function getFleetApiBaseUrl(): string {
       return `${window.location.protocol}//${host}:7001/api/v1/fleet`;
     }
     if (host.includes('adhocx.com')) {
-      return '/api/v1/fleet';
+      return 'https://api.adhocx.com/api/v1/fleet';
     }
     return `${window.location.origin}/api/v1/fleet`;
   }

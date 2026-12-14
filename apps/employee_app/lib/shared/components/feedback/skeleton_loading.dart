@@ -395,8 +395,8 @@ class _ScheduleSkeleton extends StatelessWidget {
   const _ScheduleSkeleton();
 
   @override
-  Widget build(BuildContext context) => _ScreenPadding(
-        child: const Column(
+  Widget build(BuildContext context) => const _ScreenPadding(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -438,14 +438,14 @@ class _ProfileSkeleton extends StatelessWidget {
           Container(
             width: double.infinity,
             height: 210,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
                 colors: [
                   AppColors.primaryGradientStart,
                   AppColors.primaryGradientEnd,
                 ],
               ),
-              borderRadius: const BorderRadius.vertical(
+              borderRadius: BorderRadius.vertical(
                 bottom: Radius.circular(AppRadius.xxl),
               ),
             ),
@@ -459,11 +459,11 @@ class _ProfileSkeleton extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xxl),
-          Padding(
-            padding: const EdgeInsets.symmetric(
+          const Padding(
+            padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.pageHorizontal,
             ),
-            child: const Column(
+            child: Column(
               children: [
                 SkeletonCard(
                   height: 210,
@@ -518,8 +518,8 @@ class _TripSkeleton extends StatelessWidget {
   const _TripSkeleton();
 
   @override
-  Widget build(BuildContext context) => _ScreenPadding(
-        child: const Column(
+  Widget build(BuildContext context) => const _ScreenPadding(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SkeletonText(width: 180, height: 18),
@@ -570,8 +570,8 @@ class _AnalyticsSkeleton extends StatelessWidget {
   const _AnalyticsSkeleton();
 
   @override
-  Widget build(BuildContext context) => _ScreenPadding(
-        child: const Column(
+  Widget build(BuildContext context) => const _ScreenPadding(
+        child: Column(
           children: [
             SkeletonBone(width: double.infinity, height: 44),
             SizedBox(height: AppSpacing.lg),

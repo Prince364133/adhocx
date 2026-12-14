@@ -382,9 +382,22 @@ export class CorporateRiderNotifier {
         occurredAt: new Date(),
       };
 
-      // 1. Websocket (employee app live screen)
+      // 1. Websocket / SSE (deliver on both employee:<id> and user:<id> channels)
+      let resolvedUserId: string | null = null;
+      let userLookupFailed = false;
+      if (employee) {
+        try {
+          resolvedUserId = await this.resolveUserId(employee);
+        } catch (err: any) {
+          userLookupFailed = true;
+          this.logger.warn(`User lookup failed for employee ${ctx.employeeId}: ${err?.message}`);
+        }
+      }
       try {
         this.notifications.emitEvent(`employee:${ctx.employeeId}`, RIDER_WS_EVENTS[event], wsPayload);
+        if (resolvedUserId) {
+          this.notifications.emitEvent(`user:${resolvedUserId}`, RIDER_WS_EVENTS[event], wsPayload);
+        }
         outcome.websocket = true;
       } catch (err: any) {
         this.logger.warn(`WS emit ${event} → employee ${ctx.employeeId} failed: ${err?.message}`);
@@ -394,7 +407,9 @@ export class CorporateRiderNotifier {
       this.emitDashboardAttendance(event, ctx, employee);
 
       // 3. FCM push (only if a linked user with an active device exists)
-      outcome.push = await this.sendPush(event, ctx, employee, message);
+      outcome.push = userLookupFailed
+        ? 'FAILED'
+        : await this.sendPush(event, ctx, employee, message, resolvedUserId);
       outcome.delivered = true;
     } catch (err: any) {
       this.logger.error(`Rider notification ${event} for employee ${ctx.employeeId} failed: ${err?.message}`);
@@ -441,16 +456,19 @@ export class CorporateRiderNotifier {
     ctx: RiderNotificationContext,
     employee: any,
     message: { title: string; body: string },
+    preResolvedUserId?: string | null,
   ): Promise<RiderNotificationOutcome['push']> {
     try {
       if (!employee) return 'NO_DEVICE';
-      const userId = await this.resolveUserId(employee);
+      const userId = preResolvedUserId !== undefined ? preResolvedUserId : await this.resolveUserId(employee);
       if (!userId) return 'NO_DEVICE';
 
       const result = await this.notifications.sendPushToUser(userId, {
         title: message.title,
         body: message.body,
         type: NotificationType.TRIP_STATUS,
+        saveInApp: true,
+        actionUrl: '/dashboard',
         data: {
           category: 'TRIP',
           event: `CORPORATE_RIDE_${event}`,
@@ -458,6 +476,9 @@ export class CorporateRiderNotifier {
           routeId: ctx.routeId,
           stopId: ctx.stopId ?? '',
           employeeId: ctx.employeeId,
+          ...(ctx.payload?.boardingOtp && (event === 'ASSIGNED' || event === 'ARRIVED')
+            ? { boardingOtp: String(ctx.payload.boardingOtp) }
+            : {}),
         },
         idempotencyKey: this.dedupeKey(event, ctx),
       });

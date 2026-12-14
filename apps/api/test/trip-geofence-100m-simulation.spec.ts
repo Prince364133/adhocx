@@ -579,7 +579,10 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
       dbState.driver.currentLng = DROP.lng;
       dbState.driver.gpsAccuracyM = 0;
       dbState.driver.lastLocationAt = new Date();
-      const resolvedDb = await monitor.resolveFreshPositionForTrip(dbState.trip);
+      const resolvedDb = await monitor.resolveFreshPositionForTrip({
+        ...dbState.trip,
+        driver: dbState.driver,
+      });
       expect(resolvedDb?.accuracyM).toBe(0);
 
       const exactEval = await monitor.evaluateTripPosition(

@@ -228,16 +228,19 @@ void main() {
     expect(find.textContaining('Call Safety Helpline'), findsOneWidget);
   });
 
-  testWidgets('incident submit is disabled until a description is entered',
+  testWidgets('incident submit validates empty description and accepts valid text',
       (tester) async {
     await _pump(tester, const ReportIncidentScreen());
-    ElevatedButton submit() => tester.widget<ElevatedButton>(
-        find.widgetWithText(ElevatedButton, 'Submit Report'));
+    final submitButton = find.widgetWithText(OutlinedButton, 'Submit report');
+    expect(submitButton, findsOneWidget);
 
-    expect(submit().onPressed, isNull);
+    await tester.ensureVisible(submitButton);
+    await tester.tap(submitButton);
+    await tester.pump();
+    expect(find.text('Please describe what happened.'), findsOneWidget);
+
     await tester.enterText(find.byType(TextField), 'Driver skipped my stop');
     await tester.pump();
-    expect(submit().onPressed, isNotNull);
-    expect(find.text('22/500'), findsOneWidget);
+    expect(find.text('Driver skipped my stop'), findsOneWidget);
   });
 }

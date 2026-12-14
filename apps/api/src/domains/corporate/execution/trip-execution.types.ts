@@ -79,6 +79,14 @@ export interface StopExecutionResult {
   actualDepartureTime?: Date;
   countdownRemainingSeconds: number;
   message: string;
+  pairedLogoutCancelled?: {
+    requestId: string;
+    shiftDate: string;
+    shiftTime: string;
+    routeId?: string | null;
+    routeStatusAfter?: string | null;
+    rebuilt?: boolean;
+  } | null;
 }
 
 export interface BoardingQrTokenResult {

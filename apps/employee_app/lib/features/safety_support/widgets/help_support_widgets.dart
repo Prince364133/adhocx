@@ -60,12 +60,12 @@ class HelpSupportStatusChip extends StatelessWidget {
         ? AppColors.employeeTint
         : label == 'In progress'
             ? AppColors.employeePendingBackground
-            : const Color(0xFFF2EDF5);
+            : AppColors.employeeNoShowProgressTrack;
     final foreground = isOpen
         ? AppColors.employeeHeader
         : label == 'In progress'
             ? AppColors.employeePendingText
-            : const Color(0xFF514B55);
+            : AppColors.gray600;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(

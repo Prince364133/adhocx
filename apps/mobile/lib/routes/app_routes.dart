@@ -24,6 +24,8 @@ import '../presentation/driver_score_screen/driver_score_screen.dart';
 import '../presentation/notifications_screen/notifications_feed_screen.dart';
 import '../presentation/opportunities_screen/opportunity_details_screen.dart';
 import '../presentation/opportunities_screen/opportunity_offer_screen.dart';
+import '../presentation/corporate_ets/corporate_active_route_screen.dart';
+import '../presentation/corporate_ets/logic/corporate_ets_coordinator.dart';
 import '../presentation/profile_screen/add_vehicle_screen.dart';
 import '../presentation/profile_screen/edit_personal_info_screen.dart';
 import '../presentation/profile_screen/driver_faq_screen.dart';
@@ -159,7 +161,8 @@ class AppRoutes {
 
   // 4 Earnings & Financial Screens
   static const String corporateEarningsScreen = walletScreen;
-  static const String corporateDutiesScreen = homeScreen;
+  static const String corporateActiveRouteScreen = '/corporate/active-route';
+  static const String corporateDutiesScreen = corporateActiveRouteScreen;
   static const String earningsTransactionsScreen = '/earnings/transactions';
   static const String earningsWithdrawScreen = '/earnings/withdraw';
   static const String earningsWithdrawalDetailsScreen = '/earnings/withdrawal-details';
@@ -345,6 +348,21 @@ class AppRoutes {
           });
           return;
         }
+      }
+
+      // 1b. Corporate ETS Route Offers & Duty Alerts
+      if ((type != null && type.startsWith('CORPORATE_')) ||
+          (rawTargetRoute != null && rawTargetRoute.startsWith('/corporate'))) {
+        if (type == 'CORPORATE_ROUTE_OFFER') {
+          CorporateEtsCoordinator.instance.handlePushData(data);
+          return;
+        }
+        if (isDriver) {
+          context.push(AppRoutes.corporateActiveRouteScreen);
+        } else {
+          context.go(AppRoutes.userHomeScreen);
+        }
+        return;
       }
 
       // 2. Trip Chat Message
@@ -970,6 +988,10 @@ final GoRouter appRouter = GoRouter(
     ),
 
     // ── Trips & Operations Detail Routes ─────────────────────────────────────
+    GoRoute(
+      path: AppRoutes.corporateActiveRouteScreen,
+      builder: (context, state) => const CorporateActiveRouteScreen(),
+    ),
     GoRoute(
       path: AppRoutes.tripDetailsScreen,
       builder: (context, state) => TripDetailsScreen(initialTrip: state.extra),

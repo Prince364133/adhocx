@@ -1,17 +1,18 @@
 /**
- * 9-hour modification cutoff policy for Corporate ETS cancel / reschedule requests.
+ * 6-hour modification cutoff policy for Corporate ETS cancel / reschedule / route-toggle requests.
  *
  * All shift wall-clock times (`HH:mm`) are interpreted in Asia/Kolkata (IST, UTC+05:30, no DST),
  * independent of the server's TZ. `scheduledDate` / `shiftDate` columns are Postgres `DATE`s that
  * Prisma materialises as UTC-midnight `Date`s, so the calendar day is read from the UTC ISO string.
  *
- * Example: 07:00 IST pickup on 2026-11-03 -> cutoff 22:00 IST on 2026-11-02 (16:30Z).
+ * Example: 18:00 IST ride on 2026-11-03 -> cutoff 12:00 IST on 2026-11-03 (06:30Z).
+ * Updates at 13:00 IST are inside the 6-hour window, so the 18:00 IST ride continues running.
  */
 
 export const CORPORATE_TIMEZONE = 'Asia/Kolkata';
 export const IST_OFFSET_MINUTES = 330;
 /** Platform default; a tenant may override it in its CorporateTenantPolicy (cancelCutoffHours). */
-export const RESCHEDULE_CUTOFF_HOURS = 9;
+export const RESCHEDULE_CUTOFF_HOURS = 6;
 
 /** Minimal read surface for the tenant policy (Prisma client or a transaction client). */
 export interface TenantCutoffPolicyReader {
@@ -22,7 +23,7 @@ export interface TenantCutoffPolicyReader {
 
 /**
  * Cancel / reschedule cutoff (hours before pickup) of a tenant at `at`: the cancelCutoffHours of
- * the latest CorporateTenantPolicy version with effectiveFrom <= at, else RESCHEDULE_CUTOFF_HOURS (9).
+ * the latest CorporateTenantPolicy version with effectiveFrom <= at, else RESCHEDULE_CUTOFF_HOURS (6).
  */
 export async function resolveCancelCutoffHours(
   db: TenantCutoffPolicyReader | null | undefined,
@@ -60,7 +61,7 @@ export interface CutoffEvaluation {
   pickupSource: PickupTimeSource;
   minutesUntilCutoff: number;
   hoursUntilPickup: number;
-  /** Cutoff that was applied (tenant policy or the 9 h default). */
+  /** Cutoff that was applied (tenant policy or the 6 h default). */
   cutoffHours: number;
 }
 
@@ -173,7 +174,7 @@ export function resolvePickupTime(request: {
   return { pickupAt: istWallClockToUtc(request.scheduledDate, request.shiftTime), source: 'SHIFT_TIME' };
 }
 
-/** Allowed iff now <= pickupAt - cutoffHours (inclusive, default 9 h), or an explicit admin override is supplied. */
+/** Allowed iff now <= pickupAt - cutoffHours (inclusive, default 6 h), or an explicit admin override is supplied. */
 export function evaluateCutoff(
   pickupAt: Date,
   pickupSource: PickupTimeSource,

@@ -155,12 +155,14 @@ class ScheduleViewScaffold extends StatelessWidget {
 Color scheduleLegColor(bool isDrop) =>
     isDrop ? AppColors.warning : AppColors.success;
 
-/// One pickup / drop leg: tinted icon, leg label + time, route.
+/// One pickup / drop leg: tinted icon, leg label + time, route, optional status.
 class ScheduleLegRow extends StatelessWidget {
   final bool isDrop;
   final String time;
   final String route;
   final String? label;
+  final String? status;
+  final String? cancellationReason;
 
   /// Draw on its own surface tile (e.g. on top of the brand gradient card).
   final bool tiled;
@@ -171,13 +173,53 @@ class ScheduleLegRow extends StatelessWidget {
     required this.time,
     required this.route,
     this.label,
+    this.status,
+    this.cancellationReason,
     this.tiled = false,
   });
+
+  static ({String label, Color color, Color background})? resolveStatusBadge(
+    String? rawStatus,
+    String? cancellationReason,
+  ) {
+    final s = (rawStatus ?? '').trim().toUpperCase();
+    final reason = (cancellationReason ?? '').trim().toUpperCase();
+    if (s == 'NO_SHOW') {
+      return (
+        label: 'No-Show',
+        color: AppColors.warningText,
+        background: AppColors.warningContainer,
+      );
+    }
+    if (s == 'BOARDED') {
+      return (
+        label: 'Boarded',
+        color: AppColors.successText,
+        background: AppColors.successContainer,
+      );
+    }
+    if (s == 'CANCELLED' && reason == 'AUTO_CANCELLED_LOGIN_NO_SHOW') {
+      return (
+        label: 'Return trip cancelled after login no-show',
+        color: AppColors.errorText,
+        background: AppColors.errorContainer,
+      );
+    }
+    if (s == 'CANCELLED') {
+      return (
+        label: 'Cancelled',
+        color: AppColors.errorText,
+        background: AppColors.errorContainer,
+      );
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final color = scheduleLegColor(isDrop);
+    final badge = resolveStatusBadge(status, cancellationReason);
 
     final row = Row(
       children: [
@@ -220,6 +262,26 @@ class ScheduleLegRow extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(route, style: AppTypography.micro(color: p.textSecondary)),
+              if (badge != null) ...[
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badge.background,
+                    borderRadius: AppRadius.borderPill,
+                  ),
+                  child: Text(
+                    badge.label,
+                    style: AppTypography.micro(
+                      color: badge.color,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

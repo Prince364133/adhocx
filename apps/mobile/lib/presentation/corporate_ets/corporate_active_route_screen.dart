@@ -45,7 +45,7 @@ class CorporateActiveRouteScreen extends StatefulWidget {
   State<CorporateActiveRouteScreen> createState() => _CorporateActiveRouteScreenState();
 }
 
-class _CorporateActiveRouteScreenState extends State<CorporateActiveRouteScreen> {
+class _CorporateActiveRouteScreenState extends State<CorporateActiveRouteScreen> with WidgetsBindingObserver {
   late final CorporateEtsCoordinator _coordinator = widget.coordinator ?? CorporateEtsCoordinator.instance;
   late final CorporateDevice _device = widget.device ?? const DefaultCorporateDevice();
 
@@ -61,6 +61,7 @@ class _CorporateActiveRouteScreenState extends State<CorporateActiveRouteScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     _eventsSub = _coordinator.events.listen((e) {
       if (!mounted) return;
@@ -68,8 +69,16 @@ class _CorporateActiveRouteScreenState extends State<CorporateActiveRouteScreen>
         'STOP_WAIT_TIMER_STARTED',
         'PASSENGER_BOARDED',
         'STOP_MARKED_NO_SHOW',
+        'PASSENGER_DROPPED',
+        'SAFE_DROP_CONFIRMED',
         'CORPORATE_ROUTE_CONFIRMED',
         'CORPORATE_ROUTE_UNASSIGNED',
+        'CORPORATE_ROUTE_STARTED',
+        'CORPORATE_ROUTE_COMPLETED',
+        'CORPORATE_ROUTE_CANCELLED',
+        'CORPORATE_STOP_CANCELLED',
+        'PASSENGER_CANCELLED',
+        'CORPORATE_SYNC',
       };
       if (relevant.contains(e.event) && (e.routeId == null || _route == null || e.routeId == _route!.routeId)) {
         _load(silent: true);
@@ -78,7 +87,15 @@ class _CorporateActiveRouteScreenState extends State<CorporateActiveRouteScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _load(silent: true);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _eventsSub?.cancel();
     super.dispose();
   }

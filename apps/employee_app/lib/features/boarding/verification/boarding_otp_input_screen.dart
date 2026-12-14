@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
+import 'package:adhocx_employee/shared/maps/map_env.dart';
+import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
@@ -25,13 +30,36 @@ class BoardingOtpInputScreen extends StatefulWidget {
 
 class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
   String? _boardingOtp;
+  String? _stopStatus;
   int? _dwellRemainingSeconds;
+  Timer? _countdownTimer;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadOtp());
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  void _syncCountdownTimer() {
+    _countdownTimer?.cancel();
+    if (!isFlutterTestEnv &&
+        (_dwellRemainingSeconds ?? 0) > 0 &&
+        _stopStatus != 'BOARDED') {
+      _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || (_dwellRemainingSeconds ?? 0) <= 0) {
+          _countdownTimer?.cancel();
+          return;
+        }
+        setState(() => _dwellRemainingSeconds = _dwellRemainingSeconds! - 1);
+      });
+    }
   }
 
   Future<void> _loadOtp({bool force = false}) async {
@@ -41,14 +69,21 @@ class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
         (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
     final rawOtp = tracking['boardingOtp']?.toString().trim() ??
         next['boardingOtp']?.toString().trim();
+    final rawStatus =
+        (tracking['stopStatus'] ?? next['stopStatus'])?.toString().toUpperCase();
+    final dwell = tracking['dwellRemainingSeconds'] is num
+        ? (tracking['dwellRemainingSeconds'] as num).toInt()
+        : next['dwellRemainingSeconds'] is num
+            ? (next['dwellRemainingSeconds'] as num).toInt()
+            : (rawStatus == 'ARRIVED' ? 300 : null);
     if (mounted) {
       setState(() {
         _boardingOtp = (rawOtp != null && rawOtp.isNotEmpty) ? rawOtp : null;
-        _dwellRemainingSeconds = tracking['dwellRemainingSeconds'] is num
-            ? (tracking['dwellRemainingSeconds'] as num).toInt()
-            : null;
+        _stopStatus = rawStatus;
+        _dwellRemainingSeconds = dwell;
         _loading = false;
       });
+      _syncCountdownTimer();
     }
   }
 
@@ -73,7 +108,24 @@ class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
       );
     }
     final p = EmployeePalette.of(context);
-    final otp = _boardingOtp;
+    EmployeeDataProvider? dataProvider;
+    try {
+      dataProvider = context.watch<EmployeeDataProvider>();
+    } catch (_) {
+      dataProvider = null;
+    }
+    final liveNext = dataProvider?.nextTrip;
+    final liveTracking = dataProvider?.activeTracking;
+    final liveStatus = (liveTracking?['stopStatus'] ??
+            liveNext?['stopStatus'] ??
+            _stopStatus ??
+            '')
+        .toString()
+        .toUpperCase();
+    final isBoarded = liveStatus == 'BOARDED';
+    final otp = _boardingOtp ??
+        liveTracking?['boardingOtp']?.toString().trim() ??
+        liveNext?['boardingOtp']?.toString().trim();
 
     return Scaffold(
       backgroundColor: p.background,
@@ -93,48 +145,54 @@ class _BoardingOtpInputScreenState extends State<BoardingOtpInputScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'Your Boarding OTP',
+                      isBoarded ? 'Boarded Confirmed' : 'Your Boarding OTP',
                       style: AppTypography.h2(color: p.textPrimary),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
-                      'Show this code to your driver. Boarding is confirmed '
-                      'by the driver — you do not need to enter it.',
+                      isBoarded
+                          ? 'Your driver verified your boarding OTP. Have a safe commute.'
+                          : 'Show this code to your driver. Boarding is confirmed '
+                              'by the driver — you do not need to enter it.',
                       textAlign: TextAlign.center,
                       style: AppTypography.body(color: p.textSecondary),
                     ),
-                    const SizedBox(height: AppSpacing.xxxl + 4),
-                    Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.pageHorizontal,
-                          vertical: AppSpacing.md + 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.accentTint,
-                          borderRadius: AppRadius.borderXxl,
-                          border: Border.all(
-                            color: p.accent.withAlpha(77),
+                    if (!isBoarded) ...[
+                      const SizedBox(height: AppSpacing.xxxl + 4),
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.pageHorizontal,
+                            vertical: AppSpacing.md + 2,
                           ),
-                        ),
-                        child: Semantics(
-                          label: otp != null
-                              ? 'Boarding code ${otp.split('').join(' ')}'
-                              : 'Boarding code unavailable',
-                          excludeSemantics: true,
-                          child: Text(
-                            otp ?? '------',
-                            style: AppTypography.display(
-                              color: otp != null ? p.accent : p.textMuted,
-                              fontSize: 32,
-                              fontWeight: FontWeight.w900,
-                              overflow: null,
-                            ).copyWith(letterSpacing: 8),
+                          decoration: BoxDecoration(
+                            color: p.accentTint,
+                            borderRadius: AppRadius.borderXxl,
+                            border: Border.all(
+                              color: p.accent.withAlpha(77),
+                            ),
+                          ),
+                          child: Semantics(
+                            label: otp != null && otp.isNotEmpty
+                                ? 'Boarding code ${otp.split('').join(' ')}'
+                                : 'Boarding code unavailable',
+                            excludeSemantics: true,
+                            child: Text(
+                              otp != null && otp.isNotEmpty ? otp : '------',
+                              style: AppTypography.display(
+                                color: otp != null && otp.isNotEmpty
+                                    ? p.accent
+                                    : p.textMuted,
+                                fontSize: 32,
+                                fontWeight: FontWeight.w900,
+                                overflow: null,
+                              ).copyWith(letterSpacing: 8),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    if (otp == null) ...[
+                    ],
+                    if (!isBoarded && (otp == null || otp.isEmpty)) ...[
                       const SizedBox(height: AppSpacing.md),
                       Text(
                         'No active boarding OTP is available for this trip '

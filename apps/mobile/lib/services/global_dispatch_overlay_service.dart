@@ -20,6 +20,7 @@ import './auth_service.dart';
 import './driver_service.dart';
 import './local_notification_service.dart';
 import './offer_dedup_store.dart';
+import '../presentation/corporate_ets/logic/corporate_ets_coordinator.dart';
 
 /// Global Dispatch Overlay Service for AdhocX Driver App.
 /// Decoupled singleton that manages:
@@ -1095,6 +1096,15 @@ class GlobalDispatchOverlayService {
           body: resumedBody,
           payload: jsonEncode(payload),
         );
+        break;
+      default:
+        if (event.startsWith('CORPORATE_') ||
+            event == 'PASSENGER_DROPPED' ||
+            event == 'SAFE_DROP_CONFIRMED' ||
+            event == 'PASSENGER_CANCELLED') {
+          emitTripRealtimeEvent(event, payload);
+          CorporateEtsCoordinator.instance.handleRealtimeEvent(event, payload);
+        }
         break;
     }
   }

@@ -593,7 +593,7 @@ describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 9h Reschedule', 
       expect(lastData.modificationReason).toBeNull();
     });
 
-    it('should reject reschedule or cancellation when submitted < 9 hours before scheduled shift', async () => {
+    it('should reject reschedule or cancellation when submitted < 6 hours before scheduled shift', async () => {
       // Scheduled only 4 hours from now
       const nearFutureDate = new Date(Date.now() + 4 * 60 * 60 * 1000);
 
@@ -610,7 +610,7 @@ describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 9h Reschedule', 
           employeeId: 'emp-cust-1',
           action: 'CANCEL',
         }),
-      ).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 9 hours/);
+      ).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 6 hours/);
     });
   });
 });

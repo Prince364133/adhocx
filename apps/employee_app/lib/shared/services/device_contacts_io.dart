@@ -1,8 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'device_contact_pick.dart';
 
 /// Native (Android / iOS) device contact access via flutter_contacts.
 const bool kDeviceContactsSupported = true;
+
+@visibleForTesting
+Future<List<DeviceContactPick>> Function()? debugLoadDeviceContactsOverride;
 
 bool _isGranted(PermissionStatus status) =>
     status == PermissionStatus.granted || status == PermissionStatus.limited;
@@ -27,6 +31,9 @@ String _phoneLabel(String label, String? customLabel) {
 
 /// Loads phone numbers for each contact. Only names and phone values are used.
 Future<List<DeviceContactPick>> loadDeviceContacts() async {
+  if (debugLoadDeviceContactsOverride != null) {
+    return debugLoadDeviceContactsOverride!();
+  }
   final status = await _ensureReadPermission();
   if (!_isGranted(status)) {
     throw StateError('contacts_permission_denied');

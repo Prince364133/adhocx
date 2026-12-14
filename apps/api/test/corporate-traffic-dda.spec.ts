@@ -251,7 +251,7 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
     jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
   });
 
-  it('worked example, no traffic: driver at pickup-1 06:10, dispatch 05:10, nothing advanced', async () => {
+  it('worked example, no traffic: driver at pickup-1 06:10, dispatch 05:40 (T-30m), nothing advanced', async () => {
     db.corporateRoute.findUnique.mockResolvedValue(buildLoginRoute());
     estimator.estimateRouteDuration.mockResolvedValue(googleEstimate(0));
 
@@ -259,8 +259,8 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
 
     expect(r.originalPickup1Time).toEqual(at('06:10'));
     expect(r.adjustedPickup1Time).toEqual(at('06:10'));
-    expect(r.standardDispatchTime).toEqual(at('05:10'));
-    expect(r.adjustedDispatchTime).toEqual(at('05:10'));
+    expect(r.standardDispatchTime).toEqual(at('05:40'));
+    expect(r.adjustedDispatchTime).toEqual(at('05:40'));
     expect(r.isAdvanced).toBe(false);
     expect(r.congestionLevel).toBe('NORMAL');
     expect(r.trafficSource).toBe('GOOGLE');
@@ -288,10 +288,10 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
     expect(r.trafficDelayMinutes).toBe(10);
     expect(r.congestionLevel).toBe('MODERATE');
     expect(r.isAdvanced).toBe(false);
-    expect(r.adjustedDispatchTime).toEqual(at('05:10'));
+    expect(r.adjustedDispatchTime).toEqual(at('05:40'));
   });
 
-  it('+30 min traffic (exactly at threshold): pickup-1 05:40, dispatch 04:40', async () => {
+  it('+30 min traffic (exactly at threshold): pickup-1 05:40, dispatch 05:10', async () => {
     db.corporateRoute.findUnique.mockResolvedValue(buildLoginRoute());
     estimator.estimateRouteDuration.mockResolvedValue(googleEstimate(30));
 
@@ -300,10 +300,10 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
     expect(r.isAdvanced).toBe(true);
     expect(r.congestionLevel).toBe('SEVERE');
     expect(r.adjustedPickup1Time).toEqual(at('05:40'));
-    expect(r.adjustedDispatchTime).toEqual(at('04:40'));
+    expect(r.adjustedDispatchTime).toEqual(at('05:10'));
   });
 
-  it('worked example +60 min traffic: pickup-1 05:10, dispatch 04:10, persisted to route and stops', async () => {
+  it('worked example +60 min traffic: pickup-1 05:10, dispatch 04:40, persisted to route and stops', async () => {
     db.corporateRoute.findUnique.mockResolvedValue(buildLoginRoute());
     estimator.estimateRouteDuration.mockResolvedValue(googleEstimate(60));
 
@@ -311,8 +311,8 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
 
     expect(r.trafficDelayMinutes).toBe(60);
     expect(r.adjustedPickup1Time).toEqual(at('05:10'));
-    expect(r.adjustedDispatchTime).toEqual(at('04:10'));
-    expect(r.standardDispatchTime).toEqual(at('05:10'));
+    expect(r.adjustedDispatchTime).toEqual(at('04:40'));
+    expect(r.standardDispatchTime).toEqual(at('05:40'));
     expect(r.persisted).toBe(true);
 
     expect(db.corporateRoute.update).toHaveBeenCalledWith({
@@ -338,7 +338,7 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
     const r = await service.assessDynamicTraffic('route-login-1');
 
     expect(r.adjustedPickup1Time).toEqual(at('05:10'));
-    expect(r.adjustedDispatchTime).toEqual(at('04:10'));
+    expect(r.adjustedDispatchTime).toEqual(at('04:40'));
     expect(r.persisted).toBe(false);
     expect(db.$transaction).not.toHaveBeenCalled();
   });
@@ -351,7 +351,7 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
 
     expect(r.isAdvanced).toBe(false);
     expect(r.adjustedPickup1Time).toEqual(at('05:10'));
-    expect(r.adjustedDispatchTime).toEqual(at('04:10'));
+    expect(r.adjustedDispatchTime).toEqual(at('04:40'));
   });
 
   it('uses the longer Google in-traffic drive when the planner underestimated free-flow time', async () => {
@@ -361,9 +361,9 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
 
     const r = await service.assessDynamicTraffic('route-login-1');
 
-    // 08:00 - 140m drive - 20m dwell = 05:20
+    // 08:00 - 140m drive - 20m dwell = 05:20 (dispatch T-30m = 04:50)
     expect(r.adjustedPickup1Time).toEqual(at('05:20'));
-    expect(r.adjustedDispatchTime).toEqual(at('04:20'));
+    expect(r.adjustedDispatchTime).toEqual(at('04:50'));
   });
 
   it('advance threshold is configurable via CORPORATE_DDA_ADVANCE_THRESHOLD_MINUTES', async () => {
@@ -454,9 +454,9 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
 
     const r = await service.assessDynamicTraffic('route-logout-1');
 
-    // staging 15m + lead 60m => 16:45, then -40m traffic => 16:05
-    expect(r.standardDispatchTime).toEqual(at('16:45'));
-    expect(r.adjustedDispatchTime).toEqual(at('16:05'));
+    // staging 15m + lead 30m => 17:15, then -40m traffic => 16:35
+    expect(r.standardDispatchTime).toEqual(at('17:15'));
+    expect(r.adjustedDispatchTime).toEqual(at('16:35'));
     expect(r.adjustedPickup1Time).toEqual(at('18:00'));
     expect(r.persisted).toBe(false);
     expect(estimator.estimateRouteDuration.mock.calls[0][0][0]).toEqual(OFFICE);
@@ -470,7 +470,7 @@ describe('Corporate DDA: assessDynamicTraffic with traffic estimator port', () =
 
     const r = await service.assessDynamicTraffic('route-login-1');
 
-    expect(r.adjustedDispatchTime).toEqual(at('04:10'));
+    expect(r.adjustedDispatchTime).toEqual(at('04:40'));
     expect(r.persisted).toBe(false);
   });
 });

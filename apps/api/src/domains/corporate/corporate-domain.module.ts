@@ -29,6 +29,7 @@ import { RosterLifecycleService } from './rosters/roster-lifecycle.service';
 import { CorporateShiftTemplateService } from './scheduling/corporate-shift-template.service';
 import { CorporateShiftDemandService } from './scheduling/corporate-shift-demand.service';
 import { CorporateAutoPlannerService } from './scheduling/corporate-auto-planner.service';
+import { CorporateDemandReconcilerService } from './scheduling/corporate-demand-reconciler.service';
 import { CorporateSchedulingController } from './scheduling/corporate-scheduling.controller';
 
 // Routing Sub-Module
@@ -111,7 +112,7 @@ import { CorporateCustomBookingsController } from './bookings/corporate-custom-b
  * Corporate ETS Domain (Bounded Context: Corporate Managed Commute Transportation)
  * Encapsulates Excel roster ingestion, shift templates, capacitated route planning on road travel times (sweep + local search heuristic),
  * H3 autonomous dispatch, 60-second atomic driver offers, 5-minute stop wait buffer timers,
- * 4-digit boarding OTP exchange, 9-hour cancellation cutoff policies, and corporate attendance tracking.
+ * 4-digit boarding OTP exchange, 6-hour cancellation cutoff policies, and corporate attendance tracking.
  */
 @Module({
   imports: [
@@ -173,6 +174,7 @@ import { CorporateCustomBookingsController } from './bookings/corporate-custom-b
     CorporateShiftTemplateService,
     CorporateShiftDemandService,
     CorporateAutoPlannerService,
+    CorporateDemandReconcilerService,
     CorporateAddressRequestService,
     CorporateEmergencyContactService,
     CorporateNoShowService,
@@ -226,6 +228,7 @@ import { CorporateCustomBookingsController } from './bookings/corporate-custom-b
     CorporateTenantPolicyService,
     RosterLifecycleService,
     CorporateAutoPlannerService,
+    CorporateDemandReconcilerService,
   ],
 })
 export class CorporateDomainModule {}

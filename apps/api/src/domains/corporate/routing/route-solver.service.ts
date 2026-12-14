@@ -22,7 +22,7 @@ export class RouteSolverService {
   private readonly logger = new Logger(RouteSolverService.name);
 
   private readonly DEFAULT_STOP_DWELL_MINUTES = 5;
-  private readonly OFFICE_ARRIVAL_BUFFER_MINUTES = 10; // Arrive 10m before shift login
+  private readonly OFFICE_ARRIVAL_BUFFER_MINUTES = 0; // Target exact shift login time unless overridden by policy
   private readonly DEFAULT_MAX_RIDE_MINUTES = 120; // Max in-cab time per employee
   private readonly LOGOUT_REPORTING_BUFFER_MINUTES = 15; // Cab at office 15m before logout
 

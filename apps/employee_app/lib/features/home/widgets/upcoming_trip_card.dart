@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:adhocx_employee/features/schedule/widgets/schedule_widgets.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
@@ -30,6 +31,10 @@ class UpcomingTripCard extends StatelessWidget {
     final start = isDrop ? office : pickup;
     final end = isDrop ? pickup : office;
     final type = isDrop ? 'Logout' : 'Login';
+    final badge = ScheduleLegRow.resolveStatusBadge(
+      (trip['status'] ?? trip['stopStatus'])?.toString(),
+      trip['cancellationReason']?.toString(),
+    );
 
     return AppCard(
       onTap: onTap,
@@ -57,6 +62,24 @@ class UpcomingTripCard extends StatelessWidget {
                   style: AppTypography.body(color: p.textPrimary),
                 ),
               ),
+              if (badge != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badge.background,
+                    borderRadius: AppRadius.borderPill,
+                  ),
+                  child: Text(
+                    badge.label,
+                    style: AppTypography.micro(
+                      color: badge.color,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
             ],
           ),
           if (start.isNotEmpty) ...[

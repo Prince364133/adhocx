@@ -1,12 +1,13 @@
 'use client';
 
 import React, { FormEvent, useEffect, useState } from 'react';
-import { AlertCircle, CalendarDays, Car, CheckCircle2, Map as MapIcon, Users, XCircle } from 'lucide-react';
+import { AlertCircle, CalendarDays, Car, CheckCircle2, Clock, Map as MapIcon, Users, XCircle } from 'lucide-react';
 import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
 import { MetricCard } from '../../components/common/Cards/MetricCard';
 import { analyticsApi, employeeApi, tenantApi } from '../../lib/api/corporate';
 import type { Dashboard } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
+import { useCorporateRealtime } from '../../lib/realtime/CorporateRealtimeContext';
 
 const MAX_RANGE_DAYS = 93;
 
@@ -177,6 +178,23 @@ export default function CompanyOverviewPage() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  useCorporateRealtime(
+    [
+      'OFFICE_ARRIVED_100M',
+      'ROUTE_STOP_NO_SHOW',
+      'EMPLOYEE_NO_SHOW',
+      'LOGOUT_AUTO_CANCELLED_ON_NO_SHOW',
+      'ROUTE_TOGGLED',
+      'ROUTE_CANCELLED',
+      'ROUTES_RECREATED',
+      'CORPORATE_ROUTE_ASSIGNED',
+      'ROUTE_COMPLETED',
+    ],
+    () => {
+      setRefreshKey((key) => key + 1);
+    },
+  );
+
   useEffect(() => {
     if (status === 'loading') return;
     if (!tenantId) {
@@ -323,6 +341,26 @@ export default function CompanyOverviewPage() {
       {validationError && (
         <p role="alert" style={{ margin: 0, color: 'var(--color-danger-text)', fontSize: '13px' }}>{validationError}</p>
       )}
+
+      <div
+        role="note"
+        style={{
+          padding: '10px 14px',
+          borderRadius: 10,
+          backgroundColor: 'rgba(87, 40, 178, 0.08)',
+          border: '1px solid rgba(87, 40, 178, 0.22)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          fontSize: 12.5,
+          color: 'var(--text-primary)',
+        }}
+      >
+        <Clock size={15} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
+        <div>
+          <strong>Standard 6-Hour Cutoff Rule:</strong> Route cancellations and employee/shift updates apply only to rides 6+ hours away. Rides inside the 6-hour window continue running automatically.
+        </div>
+      </div>
 
       {error && (
         <div role="alert" className="surface-card" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '14px 18px', color: 'var(--color-danger-text)', borderColor: '#FECACA' }}>

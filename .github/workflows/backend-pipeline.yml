@@ -1,17 +1,25 @@
-name: "Production CI/CD - Docker GHCR and AWS EC2 Deploy"
+name: "Backend Pipeline (Quality, Tests, Build & Server Deploy)"
 
 on:
   push:
-    branches: [production]
+    branches: [production, main, staging, develop]
+  pull_request:
+    branches: [production, main, staging, develop]
   workflow_dispatch:
+    inputs:
+      deploy_to_server:
+        description: "Deploy backend API to EC2 (only permitted on production branch)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: production-deployment
-  cancel-in-progress: false
+  group: backend-pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/production' }}
 
 env:
   REGISTRY: ghcr.io
@@ -19,28 +27,200 @@ env:
 
 jobs:
   # ============================================================================
-  # 1. Build and Publish Multi-Stage Docker Images to GHCR
+  # 1. Quality Gate: Lint, Typecheck, Build & Docs Governance
   # ============================================================================
-  build-and-push:
-    name: "Build and Push (${{ matrix.service.name }})"
+  quality-and-typecheck:
+    name: "Backend Lint, Typecheck & Build"
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        service:
-          - name: api
-            image_name: adhocx-api
-            dockerfile: apps/api/Dockerfile
-            context: .
-          - name: admin
-            image_name: adhocx-admin
-            dockerfile: apps/admin/Dockerfile
-            context: .
-          - name: mobile
-            image_name: adhocx-mobile
-            dockerfile: apps/mobile/Dockerfile
-            context: .
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Shared Packages
+        run: |
+          pnpm --filter @adhocx/contracts build
+          pnpm --filter @adhocx/domain-core build
+
+      - name: Generate Prisma Client
+        run: cd apps/api && npx prisma generate
+
+      - name: Lint & Typecheck Backend Packages
+        run: |
+          pnpm --filter @adhocx/contracts lint
+          pnpm --filter @adhocx/contracts typecheck
+          pnpm --filter @adhocx/domain-core lint
+          pnpm --filter @adhocx/domain-core typecheck
+          pnpm --filter @adhocx/api lint
+          pnpm --filter @adhocx/api typecheck
+
+      - name: Build Backend API
+        run: pnpm --filter @adhocx/api build
+
+      - name: Documentation Governance, Typecheck & Build
+        run: |
+          pnpm --filter @adhocx/docs check:docs
+          pnpm --filter @adhocx/docs typecheck
+          pnpm --filter @adhocx/docs build
+
+  # ============================================================================
+  # 2. Security & Dependency Vulnerability Audit
+  # ============================================================================
+  security-audit:
+    name: "Security Vulnerability Scan"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run Dependency Audit
+        run: pnpm audit --audit-level=high || true
+
+  # ============================================================================
+  # 3. Unit, Simulation & Live E2E Tests (PostgreSQL + PostGIS + Redis)
+  # ============================================================================
+  e2e-integration-test:
+    name: "Backend Unit, Simulation & E2E Tests"
+    runs-on: ubuntu-latest
+    needs: [quality-and-typecheck]
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: adhocx_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Shared Packages
+        run: |
+          pnpm --filter @adhocx/contracts build
+          pnpm --filter @adhocx/domain-core build
+
+      - name: Run Contracts & Domain Core Unit Tests
+        run: |
+          pnpm --filter @adhocx/contracts test
+          pnpm --filter @adhocx/domain-core test
+
+      - name: Push Database Schema
+        env:
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/adhocx_test?schema=public
+        run: cd apps/api && npx prisma db push
+
+      - name: Run API Unit Test Suite
+        run: cd apps/api && npx jest --ci
+
+      - name: Run 50-Ride Dispatch Simulation (Real Postgres)
+        env:
+          PGPASSWORD: test_password
+          SIMULATION_DATABASE_URL: postgresql://test_user:test_password@localhost:5432/adhocx_sim?schema=public
+        run: |
+          psql -h localhost -U test_user -d adhocx_test -c 'CREATE DATABASE adhocx_sim'
+          cd apps/api
+          DATABASE_URL="$SIMULATION_DATABASE_URL" npx --yes prisma@6.4.1 db push --skip-generate
+          DATABASE_URL="$SIMULATION_DATABASE_URL" npm run test:sim -- --ci
+
+      - name: Build API Backend
+        run: pnpm --filter @adhocx/api build
+
+      - name: Start API Server & Wait for Health
+        env:
+          NODE_ENV: test
+          PORT: 7001
+          ALLOW_TEST_OTP: "true"
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/adhocx_test?schema=public
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: test_jwt_secret_key_32_characters_minimum!
+          JWT_ACCESS_SECRET: test_jwt_secret_key_32_characters_minimum!
+          JWT_REFRESH_SECRET: test_jwt_refresh_secret_key_32_characters!
+        run: |
+          node apps/api/dist/apps/api/src/main.js &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:7001/api/v1/health >/dev/null; then
+              echo "API server healthy."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "API server failed to become healthy within 30s"
+          exit 1
+
+      - name: Run Coupon System Verification Suite
+        env:
+          API_URL: http://localhost:7001/api/v1
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/adhocx_test?schema=public
+        run: node scripts/seed-and-test-coupons.js
+
+      - name: Run Live Dispatch & Fulfillment E2E Test Suite
+        env:
+          API_URL: http://localhost:7001/api/v1
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/adhocx_test?schema=public
+        run: node scripts/test_live_dispatch_e2e.js
+
+  # ============================================================================
+  # 4. Build Backend API Docker Image (Push to GHCR only on production branch)
+  # ============================================================================
+  build-backend-image:
+    name: "Build & Push Backend API Image"
+    needs: [e2e-integration-test, security-audit]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
@@ -48,47 +228,72 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Determine Push Eligibility (production branch only)
+        id: mode
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/production" ] && ( [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.inputs.deploy_to_server }}" = "true" ] ); then
+            echo "should_push=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_push=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Log in to GitHub Container Registry (GHCR)
+        if: steps.mode.outputs.should_push == 'true'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Normalize Repository Owner
+        run: echo "IMAGE_OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+
       - name: Extract Docker Metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.service.image_name }}
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/adhocx-api
           tags: |
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ steps.mode.outputs.should_push == 'true' }}
             type=sha,prefix=sha-,format=short
 
-      - name: Build and Push Container Image
+      - name: Build (and Push on production) Backend Docker Image
         uses: docker/build-push-action@v5
         with:
-          context: ${{ matrix.service.context }}
-          file: ${{ matrix.service.dockerfile }}
-          push: true
+          context: .
+          file: apps/api/Dockerfile
+          push: ${{ steps.mode.outputs.should_push == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.service.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service.name }}
-          build-args: |
-            NEXT_PUBLIC_API_URL=https://api.adhocx.com/api/v1
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Scan Backend Image with Trivy
+        if: steps.mode.outputs.should_push == 'true'
+        uses: aquasecurity/trivy-action@master
+        continue-on-error: true
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/adhocx-api:latest
+          format: "table"
+          exit-code: "0"
+          ignore-unfixed: true
+          severity: "CRITICAL,HIGH"
 
   # ============================================================================
-  # 2. Deploy Container Fleet to AWS EC2 Instance
+  # 5. Deploy Backend Stack to AWS EC2 (production branch ONLY)
   # ============================================================================
-  deploy:
-    name: "Deploy to AWS EC2"
-    needs: build-and-push
+  deploy-backend-ec2:
+    name: "Deploy Backend API to Server (EC2)"
+    needs: [build-backend-image]
+    if: >-
+      github.ref == 'refs/heads/production' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_to_server))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v4
 
-      - name: Validate required production secrets
+      - name: Validate Required Production Secrets
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_KEY: ${{ secrets.EC2_SSH_KEY }}
@@ -146,7 +351,7 @@ jobs:
             exit 1
           fi
 
-      - name: Setup SSH Agent and Deploy to EC2
+      - name: Sync Config & Deploy Backend Stack on EC2
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USERNAME || 'ubuntu' }}
@@ -154,20 +359,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
-          if [ -z "$EC2_HOST" ] || [ -z "$EC2_KEY" ]; then
-            echo "❌ EC2_HOST or EC2_SSH_KEY secret is not configured. Skipping remote deployment."
-            exit 1
-          fi
-
-          echo "Configuring SSH key..."
           mkdir -p ~/.ssh
           echo "$EC2_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
 
-          echo "🚀 Syncing configuration to EC2 ($EC2_HOST)..."
           ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "mkdir -p /home/$EC2_USER/adhocx/infrastructure/nginx/ssl"
-
           scp -i ~/.ssh/id_rsa docker-compose.prod.yml "$EC2_USER@$EC2_HOST:/home/$EC2_USER/adhocx/docker-compose.prod.yml"
           scp -i ~/.ssh/id_rsa infrastructure/nginx/production.conf "$EC2_USER@$EC2_HOST:/home/$EC2_USER/adhocx/infrastructure/nginx/production.conf"
           scp -i ~/.ssh/id_rsa infrastructure/nginx/ssl/* "$EC2_USER@$EC2_HOST:/home/$EC2_USER/adhocx/infrastructure/nginx/ssl/" || true
@@ -181,13 +378,12 @@ jobs:
             fi
           "
 
-          echo "Writing production environment file on EC2..."
           ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "cat << 'ENV_EOF' > /home/$EC2_USER/adhocx/.env.production
           NODE_ENV=production
           PORT=3000
           API_PREFIX=api/v1
           APP_URL=https://api.adhocx.com
-          CORS_ORIGINS=https://app.adhocx.com,https://admin.adhocx.com,https://fleet.adhocx.com,https://adhocx.com,https://www.adhocx.com,https://api.adhocx.com,http://localhost:7002,http://localhost:7003,http://localhost:3000,http://localhost:3001,http://3.110.42.191
+          CORS_ORIGINS=https://app.adhocx.com,https://m.adhocx.com,https://admin.adhocx.com,https://ops.adhocx.com,https://dashboard.adhocx.com,https://corporate.adhocx.com,https://fleet.adhocx.com,https://adhocx.com,https://www.adhocx.com,https://api.adhocx.com,http://localhost:7002,http://localhost:7003,http://localhost:7004,http://localhost:7006,http://localhost:7008
           NEXT_PUBLIC_API_URL=https://api.adhocx.com/api/v1
           NEXT_PUBLIC_WS_URL=wss://api.adhocx.com
           POSTGRES_USER=${{ secrets.POSTGRES_USER }}
@@ -244,29 +440,28 @@ jobs:
           ENV_EOF"
           ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "sed -i 's/\r$//; s/^[[:space:]]*//' /home/$EC2_USER/adhocx/.env.production"
 
-          echo "🚀 Pulling latest container images and launching services..."
           ssh -i ~/.ssh/id_rsa "$EC2_USER@$EC2_HOST" "
             set -e
             cd /home/$EC2_USER/adhocx
             echo '$GITHUB_TOKEN' | docker login ghcr.io -u '$ACTOR' --password-stdin
-            docker compose --env-file .env.production -f docker-compose.prod.yml pull
+            docker compose --env-file .env.production -f docker-compose.prod.yml pull api
 
-            # Schema must be in sync BEFORE new API containers start serving traffic.
-            # A failed push aborts the deploy (old containers keep running).
-            echo 'Starting data services and syncing database schema...'
             docker compose --env-file .env.production -f docker-compose.prod.yml up -d --wait postgres redis
             docker compose --env-file .env.production -f docker-compose.prod.yml run --rm --no-deps -T api npx prisma db push --skip-generate --accept-data-loss
 
             docker compose --env-file .env.production -f docker-compose.prod.yml up -d --remove-orphans
-            docker rm -f adhocx_prod_marketing 2>/dev/null || true
+            docker rm -f adhocx_prod_admin adhocx_prod_mobile adhocx_prod_marketing 2>/dev/null || true
             docker compose --env-file .env.production -f docker-compose.prod.yml restart gateway
 
-            echo 'Pruning dangling images...'
             docker image prune -f
 
-            echo 'Verifying services health...'
-            sleep 5
-            curl -f http://localhost/healthz || exit 1
-            curl -f http://localhost/api/v1/health || true
-            echo '✅ Deployment complete and healthy!'
+            for i in \$(seq 1 15); do
+              if curl -sf http://localhost/healthz >/dev/null && curl -sf http://localhost/api/v1/health >/dev/null; then
+                echo 'Backend deployment complete and healthy.'
+                exit 0
+              fi
+              sleep 2
+            done
+            echo 'Backend health check failed after deployment.'
+            exit 1
           "

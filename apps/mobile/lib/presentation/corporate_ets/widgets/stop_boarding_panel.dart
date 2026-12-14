@@ -54,6 +54,8 @@ class _StopBoardingPanelState extends State<StopBoardingPanel> {
   int _otpFieldGeneration = 0;
   bool _verifying = false;
   bool _markingNoShow = false;
+  bool _autoSheetShownForStop = false;
+  bool _sheetOpen = false;
   CorporateError? _otpError;
   CorporateError? _noShowError;
 
@@ -62,8 +64,11 @@ class _StopBoardingPanelState extends State<StopBoardingPanel> {
     super.initState();
     _clock = _buildClock();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      setState(() {});
+      _maybeAutoOpenNoShowSheet();
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoOpenNoShowSheet());
   }
 
   @override
@@ -72,6 +77,18 @@ class _StopBoardingPanelState extends State<StopBoardingPanel> {
     if (oldWidget.stop.stopId != widget.stop.stopId ||
         oldWidget.stop.actualArrivalTime != widget.stop.actualArrivalTime) {
       _clock = _buildClock();
+      _autoSheetShownForStop = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAutoOpenNoShowSheet());
+    }
+  }
+
+  void _maybeAutoOpenNoShowSheet() {
+    if (!mounted || _autoSheetShownForStop || _sheetOpen || _verifying || _markingNoShow) {
+      return;
+    }
+    if (_clock.noShowUnlocked(widget.coordinator.now())) {
+      _autoSheetShownForStop = true;
+      unawaited(_markNoShow(autoTriggered: true));
     }
   }
 
@@ -114,11 +131,23 @@ class _StopBoardingPanelState extends State<StopBoardingPanel> {
     }
   }
 
-  Future<void> _markNoShow() async {
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (_) => _NoShowReasonDialog(employeeName: widget.stop.employeeName),
-    );
+  Future<void> _markNoShow({bool autoTriggered = false}) async {
+    if (_sheetOpen || !mounted) return;
+    _sheetOpen = true;
+    String? reason;
+    try {
+      reason = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetCtx) => CorporateNoShowBottomSheet(
+          employeeName: widget.stop.employeeName,
+          autoTriggered: autoTriggered,
+        ),
+      );
+    } finally {
+      _sheetOpen = false;
+    }
     if (reason == null || reason.trim().isEmpty || !mounted) return;
     setState(() {
       _markingNoShow = true;
@@ -244,15 +273,23 @@ class _StopBoardingPanelState extends State<StopBoardingPanel> {
   }
 }
 
-class _NoShowReasonDialog extends StatefulWidget {
-  const _NoShowReasonDialog({this.employeeName});
+/// Bottom sheet automatically surfaced when the 5-minute boarding countdown expires
+/// (or opened manually via the Mark no-show button) to record the driver's no-show reason.
+class CorporateNoShowBottomSheet extends StatefulWidget {
+  const CorporateNoShowBottomSheet({
+    super.key,
+    this.employeeName,
+    this.autoTriggered = false,
+  });
+
   final String? employeeName;
+  final bool autoTriggered;
 
   @override
-  State<_NoShowReasonDialog> createState() => _NoShowReasonDialogState();
+  State<CorporateNoShowBottomSheet> createState() => _CorporateNoShowBottomSheetState();
 }
 
-class _NoShowReasonDialogState extends State<_NoShowReasonDialog> {
+class _CorporateNoShowBottomSheetState extends State<CorporateNoShowBottomSheet> {
   String? _selected;
   final TextEditingController _other = TextEditingController();
 
@@ -266,61 +303,133 @@ class _NoShowReasonDialogState extends State<_NoShowReasonDialog> {
     if (_selected == null) return null;
     if (_selected == 'Other') {
       final t = _other.text.trim();
-      return t.isEmpty ? null : t;
+      return t.length >= 3 ? t : null;
     }
     return _selected;
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Confirm no-show'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Confirm that ${widget.employeeName ?? 'the employee'} did not arrive at the pickup point after 5 minutes. '
-              'A reason is required and is shown to the employee and their company.',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            RadioGroup<String>(
-              groupValue: _selected,
-              onChanged: (v) => setState(() => _selected = v),
-              child: Column(
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Material(
+      key: const Key('corporate-noshow-bottom-sheet'),
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
                 children: [
-                  for (final r in kCorporateNoShowReasons)
-                    RadioListTile<String>(
-                      key: Key('corporate-noshow-reason-$r'),
-                      value: r,
-                      title: Text(r),
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.12),
+                      borderRadius: AppRadius.borderMd,
                     ),
+                    child: const Icon(Icons.timer_off_rounded, color: AppColors.error),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.autoTriggered ? '5-Min Waiting Time Over' : 'Confirm No-Show',
+                          style: AppTypography.h4(
+                            color: CorporateSurface.text(context),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${widget.employeeName ?? 'Employee'} did not board within 5 minutes.',
+                          style: AppTypography.small(color: CorporateSurface.muted(context)),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
-            if (_selected == 'Other')
-              TextField(
-                key: const Key('corporate-noshow-other'),
-                controller: _other,
-                maxLength: 200,
-                decoration: const InputDecoration(labelText: 'Describe the reason'),
-                onChanged: (_) => setState(() {}),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                'Select or write a reason to mark No-Show (their return trip will be cancelled automatically and reported to Corporate):',
+                style: AppTypography.small(color: CorporateSurface.muted(context)),
               ),
-          ],
+              const SizedBox(height: AppSpacing.sm),
+              RadioGroup<String>(
+                groupValue: _selected,
+                onChanged: (v) => setState(() => _selected = v),
+                child: Column(
+                  children: [
+                    for (final r in kCorporateNoShowReasons)
+                      RadioListTile<String>(
+                        key: Key('corporate-noshow-reason-$r'),
+                        value: r,
+                        title: Text(r),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                      ),
+                  ],
+                ),
+              ),
+              if (_selected == 'Other') ...[
+                const SizedBox(height: AppSpacing.xs),
+                TextField(
+                  key: const Key('corporate-noshow-other'),
+                  controller: _other,
+                  maxLength: 200,
+                  decoration: const InputDecoration(
+                    labelText: 'Write reason (min 3 characters)',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('corporate-noshow-keep-waiting'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Keep waiting'),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      key: const Key('corporate-noshow-confirm'),
+                      style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+                      onPressed: _reason == null ? null : () => Navigator.of(context).pop(_reason),
+                      child: const Text('Submit No-Show'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        FilledButton(
-          key: const Key('corporate-noshow-confirm'),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-          onPressed: _reason == null ? null : () => Navigator.of(context).pop(_reason),
-          child: const Text('Mark no-show'),
-        ),
-      ],
+      ),
     );
   }
 }

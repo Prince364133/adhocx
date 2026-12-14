@@ -10,6 +10,7 @@ import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSen
 import { MetricCard } from '../../../components/common/Cards/MetricCard';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
+import { useCorporateRealtime } from '../../../lib/realtime/CorporateRealtimeContext';
 
 const weekdays = [
   { day: 1, label: 'Mon' },
@@ -147,6 +148,13 @@ export default function ShiftManagementPage() {
     void loadShifts();
   }, [loadShifts]);
 
+  useCorporateRealtime(
+    ['ROUTES_RECREATED', 'ROUTE_TOGGLED', 'ROUTE_CANCELLED'],
+    () => {
+      void loadShifts(true);
+    },
+  );
+
   const isProgressModalOpen = progressModal !== null;
 
   useEffect(() => {
@@ -220,7 +228,9 @@ export default function ShiftManagementPage() {
         setEditingId(null);
         setBaselineFormKey(null);
         setForm({ name: '', loginTime: '', logoutTime: '', isActive: true, weekdays: [], employeeIds: [] });
-        setToastMessage('Shift updated successfully');
+        setToastMessage(
+          'Shift updated. Routes 6+ hours ahead are automatically recreated; rides within 6 hours continue unchanged.',
+        );
         void loadShifts(true);
       } catch (err) {
         console.error('Failed to update shift template:', err);
@@ -483,6 +493,26 @@ export default function ShiftManagementPage() {
       </div>
 
       {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
+
+      <div
+        role="note"
+        style={{
+          padding: '10px 14px',
+          borderRadius: 10,
+          backgroundColor: 'rgba(87, 40, 178, 0.08)',
+          border: '1px solid rgba(87, 40, 178, 0.22)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          fontSize: 12.5,
+          color: 'var(--text-primary)',
+        }}
+      >
+        <Clock3 size={15} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
+        <div>
+          <strong>Standard 6-Hour Cutoff Rule:</strong> Shift assignments and route regenerations apply automatically to rides 6+ hours ahead. Any scheduled ride within 6 hours continues as planned.
+        </div>
+      </div>
 
       <div className="metric-grid">
         {summaryCards.map((card) => (

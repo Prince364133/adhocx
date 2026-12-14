@@ -30,6 +30,7 @@ import {
 import { CorporateRiderNotifier } from './corporate-rider-notifier.service';
 import { CorporateReplanningService } from '../replanning/corporate-replanning.service';
 import { CorporateSafetyService } from '../safety/corporate-safety.service';
+import { addDays } from '../scheduling/shift-calendar';
 import { runSafeTelemetry } from '../../../common/utils/telemetry-safe.util';
 import { EmergencyBoardingFallbackDto } from '@adhocx/contracts';
 import {
@@ -52,7 +53,7 @@ export class CorporateTripExecutionService {
   private readonly logger = new Logger(CorporateTripExecutionService.name);
 
   // Constants per PRD specification
-  private readonly GEOFENCE_RADIUS_METERS = 150; // 150m arrival boundary
+  private readonly GEOFENCE_RADIUS_METERS = 100; // 100m arrival boundary
   private readonly STOP_WAIT_BUFFER_SECONDS = 300; // 5.0 minutes (300 seconds)
   /** Wrong boarding OTPs allowed per stop before it locks (4 digits = 10,000 combinations). */
   readonly MAX_OTP_ATTEMPTS = 5;
@@ -643,6 +644,19 @@ export class CorporateTripExecutionService {
       routeId,
       stopId,
       stopSequence: stop.stopSequence,
+      employeeId: stop.employeeId,
+      employeeName: stop.employee?.fullName ?? stop.employeeName ?? null,
+      reason: reasonText,
+      status: 'NO_SHOW',
+      occurredAt: departureTime,
+    });
+    this.notifications.emitEvent(`corporate:${stop.route.tenantId}`, 'EMPLOYEE_NO_SHOW', {
+      routeId,
+      stopId,
+      stopSequence: stop.stopSequence,
+      employeeId: stop.employeeId,
+      employeeName: stop.employee?.fullName ?? stop.employeeName ?? null,
+      reason: reasonText,
       status: 'NO_SHOW',
       occurredAt: departureTime,
     });
@@ -697,6 +711,12 @@ export class CorporateTripExecutionService {
       }
     }
 
+    const pairedLogoutCancelled = await this.autoCancelPairedLogoutOnLoginNoShow(
+      stop,
+      departureTime,
+      reasonText,
+    );
+
     return {
       stopId,
       routeId,
@@ -707,6 +727,7 @@ export class CorporateTripExecutionService {
       actualDepartureTime: departureTime,
       countdownRemainingSeconds: 0,
       message: 'Employee marked as No-Show. Driver instructed to depart immediately.',
+      ...(pairedLogoutCancelled !== undefined ? { pairedLogoutCancelled } : {}),
     };
   }
 
@@ -746,6 +767,9 @@ export class CorporateTripExecutionService {
     await this.invalidateRoutePlan(routeId);
 
     const completedAt = new Date();
+    if (route.direction === 'LOGIN' && !route.officeArrivalAlertSentAt) {
+      await this.maybeNotifyOfficeArrival100m(route, 0, completedAt);
+    }
     await runSafeTelemetry(this.logger, `CorporateRoute.completedTelemetry(${routeId})`, async () => {
       const startAnchor: Date =
         (route as any).startedAt ||
@@ -1109,6 +1133,8 @@ export class CorporateTripExecutionService {
     longitude: number;
     nextStopSequence?: number;
     distToNextStopMeters?: number;
+    distToOfficeMeters?: number;
+    officeArrivedAlertSent?: boolean;
     etaMinutes?: number;
     recordedAt: Date;
   }> {
@@ -1178,12 +1204,56 @@ export class CorporateTripExecutionService {
         .catch((err: any) => this.logger.warn(`Safety sentinel evaluation error: ${err.message}`));
     }
 
+    let distToOfficeMeters: number | undefined;
+    let officeArrivedAlertSent = false;
+    if (route.office?.latitude != null && route.office?.longitude != null) {
+      distToOfficeMeters = Math.round(
+        this.haversineDistanceMeters(
+          dto.latitude,
+          dto.longitude,
+          Number(route.office.latitude),
+          Number(route.office.longitude),
+        ),
+      );
+      if (
+        !fix.outOfOrder &&
+        distToOfficeMeters <= this.GEOFENCE_RADIUS_METERS &&
+        !route.officeArrivalAlertSentAt
+      ) {
+        const stopsList: any[] = Array.isArray(route.stops) ? route.stops : [];
+        const hasPendingPickup = stopsList.some(
+          (s) => s.stopType === 'PICKUP' && (s.status === 'PENDING' || s.status === 'ARRIVED'),
+        );
+        const readyForLoginOfficeArrival =
+          route.direction === 'LOGIN' &&
+          (route.status === 'IN_TRANSIT' || route.status === 'ASSIGNED') &&
+          !hasPendingPickup;
+        const hasStartedAnyStop = stopsList.some(
+          (s) => s.status === 'ARRIVED' || s.status === 'BOARDED' || s.status === 'DROPPED' || s.status === 'NO_SHOW',
+        );
+        const readyForLogoutOfficeReporting =
+          route.direction === 'LOGOUT' &&
+          (route.status === 'ASSIGNED' || route.status === 'IN_TRANSIT') &&
+          !hasStartedAnyStop;
+        if (readyForLoginOfficeArrival || readyForLogoutOfficeReporting) {
+          officeArrivedAlertSent = await this.maybeNotifyOfficeArrival100m(
+            route,
+            distToOfficeMeters,
+            recordedAt,
+            readyForLogoutOfficeReporting ? 'LOGOUT_REPORTING' : 'LOGIN_ARRIVAL',
+          );
+        }
+      }
+    }
+
     return {
       routeId,
       latitude: dto.latitude,
       longitude: dto.longitude,
       nextStopSequence: nextStop?.stopSequence,
       distToNextStopMeters,
+      ...(distToOfficeMeters !== undefined ? { distToOfficeMeters } : {}),
+      ...(officeArrivedAlertSent ? { officeArrivedAlertSent: true } : {}),
       etaMinutes,
       recordedAt,
     };
@@ -1556,6 +1626,321 @@ export class CorporateTripExecutionService {
               : null,
         },
       });
+    }
+  }
+
+  private async autoCancelPairedLogoutOnLoginNoShow(
+    stop: any,
+    departureTime: Date,
+    reasonText: string,
+  ): Promise<{
+    requestId: string;
+    shiftDate: string;
+    shiftTime: string;
+    routeId?: string | null;
+    routeStatusAfter?: string | null;
+    rebuilt?: boolean;
+  } | null> {
+    try {
+      if (stop?.route?.direction !== 'LOGIN' || !stop?.employeeId) return null;
+      const reqRepo: any = (this.db as any)?.corporateTransportRequest;
+      if (typeof reqRepo?.findMany !== 'function') return null;
+
+      const loginDay = toDateOnly(stop.route.shiftDate);
+      const nextDay = addDays(loginDay, 1);
+
+      let expectedLogoutDay: string | undefined;
+      let expectedLogoutTime: string | undefined;
+      if (typeof (this.db as any)?.corporateShiftTemplate?.findMany === 'function') {
+        const templates: any[] = await (this.db as any).corporateShiftTemplate.findMany({
+          where: {
+            tenantId: stop.route.tenantId,
+            isActive: true,
+            employeeIds: { has: stop.employeeId },
+          },
+          select: { loginTime: true, logoutTime: true, isOvernight: true },
+        });
+        const matchedTpl =
+          templates.find((t) => t.loginTime === stop.route.shiftTime) ?? templates[0];
+        if (matchedTpl) {
+          expectedLogoutDay = matchedTpl.isOvernight ? nextDay : loginDay;
+          expectedLogoutTime = matchedTpl.logoutTime;
+        }
+      }
+
+      const candidates: any[] = await reqRepo.findMany({
+        where: {
+          tenantId: stop.route.tenantId,
+          employeeId: stop.employeeId,
+          direction: 'LOGOUT',
+          status: { in: ['APPROVED', 'PLANNED', 'ASSIGNED'] as any },
+          scheduledDate: {
+            gte: new Date(`${loginDay}T00:00:00.000Z`),
+            lte: new Date(`${nextDay}T00:00:00.000Z`),
+          },
+        },
+        include: { routeStop: { include: { route: true } } },
+        orderBy: [{ scheduledDate: 'asc' }, { shiftTime: 'asc' }],
+      });
+
+      if (!candidates || candidates.length === 0) return null;
+
+      let paired =
+        expectedLogoutDay && expectedLogoutTime
+          ? candidates.find(
+              (c) =>
+                toDateOnly(c.scheduledDate) === expectedLogoutDay &&
+                c.shiftTime === expectedLogoutTime,
+            )
+          : undefined;
+      if (!paired) {
+        paired =
+          candidates.find((c) => {
+            const cDay = toDateOnly(c.scheduledDate);
+            return cDay === loginDay
+              ? String(c.shiftTime) > String(stop.route.shiftTime)
+              : String(c.shiftTime) <= String(stop.route.shiftTime);
+          }) ?? candidates[0];
+      }
+      if (!paired) return null;
+
+      let routeId: string | null = paired.routeStop?.routeId ?? null;
+      let routeStatusAfter: string | null = null;
+      let rebuilt = false;
+
+      if (this.replanning) {
+        const outcome = await this.replanning.cancelRequest(paired.id, {
+          reason: `AUTO_CANCELLED_LOGIN_NO_SHOW: ${reasonText}`.slice(0, 500),
+          now: departureTime,
+        });
+        routeId = outcome.removal?.routeId ?? routeId;
+        routeStatusAfter = outcome.removal?.routeStatusAfter ?? null;
+        rebuilt = outcome.removal?.mode === 'RESEQUENCED';
+      } else {
+        await reqRepo.update({
+          where: { id: paired.id },
+          data: {
+            status: 'CANCELLED',
+            modificationReason: 'AUTO_CANCELLED_LOGIN_NO_SHOW',
+          },
+        });
+        if (paired.routeStop?.id && typeof (this.db as any)?.corporateRouteStop?.update === 'function') {
+          await (this.db as any).corporateRouteStop.update({
+            where: { id: paired.routeStop.id },
+            data: { status: 'CANCELLED' },
+          });
+          routeId = paired.routeStop.routeId ?? routeId;
+        }
+      }
+
+      const logoutShiftDate = toDateOnly(paired.scheduledDate);
+      this.notifications.emitEvent(`corporate:${stop.route.tenantId}`, 'LOGOUT_AUTO_CANCELLED_ON_NO_SHOW', {
+        loginRouteId: stop.routeId,
+        stopId: stop.id,
+        employeeId: stop.employeeId,
+        employeeName: stop.employee?.fullName ?? stop.employeeName ?? null,
+        noShowReason: reasonText,
+        logoutRequestId: paired.id,
+        logoutShiftDate,
+        logoutShiftTime: paired.shiftTime,
+        logoutRouteId: routeId,
+        logoutRouteStatusAfter: routeStatusAfter,
+        logoutRouteRebuilt: rebuilt,
+        occurredAt: departureTime.toISOString(),
+      });
+
+      this.notifications.emitEvent(`employee:${stop.employeeId}`, 'CORPORATE_ROUTE_CANCELLED', {
+        routeId,
+        requestId: paired.id,
+        direction: 'LOGOUT',
+        shiftDate: logoutShiftDate,
+        shiftTime: paired.shiftTime,
+        reason: 'AUTO_CANCELLED_LOGIN_NO_SHOW',
+        message: `Your return trip at ${paired.shiftTime} was cancelled automatically because you did not board your login cab.`,
+      });
+
+      if (stop.employee?.userId && typeof this.notifications.sendPushToUser === 'function') {
+        await this.notifications
+          .sendPushToUser(stop.employee.userId, {
+            title: 'Return Trip Automatically Cancelled',
+            body: `Your ${paired.shiftTime} return cab was cancelled and the route updated because you missed your login pickup.`,
+            saveInApp: true,
+            actionUrl: '/schedule',
+            data: {
+              action: 'CORPORATE_ROUTE_CANCELLED',
+              reason: 'AUTO_CANCELLED_LOGIN_NO_SHOW',
+              requestId: paired.id,
+              routeId: routeId ?? '',
+              direction: 'LOGOUT',
+            },
+          })
+          .catch(() => undefined);
+      }
+
+      await this.audit
+        .log({
+          action: 'CORPORATE_LOGOUT_AUTO_CANCELLED_ON_LOGIN_NOSHOW',
+          actorRole: 'SYSTEM',
+          entityId: paired.id,
+          entityType: 'CORPORATE_TRANSPORT_REQUEST',
+          metadata: {
+            loginRouteId: stop.routeId,
+            stopId: stop.id,
+            employeeId: stop.employeeId,
+            logoutShiftDate,
+            logoutShiftTime: paired.shiftTime,
+            logoutRouteId: routeId,
+            logoutRouteStatusAfter: routeStatusAfter,
+            rebuilt,
+          },
+        })
+        .catch(() => undefined);
+
+      return {
+        requestId: paired.id,
+        shiftDate: logoutShiftDate,
+        shiftTime: paired.shiftTime,
+        routeId,
+        routeStatusAfter,
+        rebuilt,
+      };
+    } catch (err: any) {
+      this.logger.warn(
+        `Auto-cancelling paired LOGOUT trip after LOGIN no-show for stop ${stop?.id} failed: ${err?.message ?? err}`,
+      );
+      return null;
+    }
+  }
+
+  private async maybeNotifyOfficeArrival100m(
+    route: any,
+    distanceMeters: number,
+    arrivedAt: Date,
+    kind: 'LOGIN_ARRIVAL' | 'LOGOUT_REPORTING' = 'LOGIN_ARRIVAL',
+  ): Promise<boolean> {
+    if (!route?.id || route.officeArrivalAlertSentAt) return false;
+    const dedupeKey = `corporate:office:arrived100m:${route.id}`;
+    try {
+      const client = this.redis?.getClient?.();
+      if (client && typeof client.set === 'function') {
+        const claimed = await client.set(dedupeKey, arrivedAt.toISOString(), 'EX', 86_400, 'NX');
+        if (claimed !== 'OK') return false;
+      }
+
+      if (typeof (this.db as any)?.corporateRoute?.updateMany === 'function') {
+        const claimedRow = await (this.db as any).corporateRoute.updateMany({
+          where: { id: route.id, officeArrivalAlertSentAt: null },
+          data: { officeArrivalAlertSentAt: arrivedAt },
+        });
+        if (claimedRow?.count === 0) return false;
+      }
+      route.officeArrivalAlertSentAt = arrivedAt;
+      await this.invalidateRoutePlan(route.id);
+
+      const fullRoute: any =
+        typeof (this.db as any)?.corporateRoute?.findUnique === 'function'
+          ? await (this.db as any).corporateRoute
+              .findUnique({
+                where: { id: route.id },
+                include: {
+                  driver: { select: { id: true, fullName: true, phone: true } },
+                  vehicle: { select: { id: true, registrationNumber: true, model: true } },
+                  office: { select: { id: true, name: true, addressText: true } },
+                  stops: { select: { status: true } },
+                },
+              })
+              .catch(() => null)
+          : null;
+
+      const info = fullRoute ?? route;
+      const officeName = info?.office?.name ?? 'Corporate Office';
+      const driverName = info?.driver?.fullName ?? 'Assigned driver';
+      const driverPhone = info?.driver?.phone ?? null;
+      const vehicleNumber = info?.vehicle?.registrationNumber ?? 'Cab';
+      const vehicleModel = info?.vehicle?.model ?? null;
+      const stopsList: any[] = Array.isArray(info?.stops) ? info.stops : [];
+      const boardedCount = stopsList.filter((s) => s.status === 'BOARDED').length;
+
+      const payload = {
+        routeId: route.id,
+        tenantId: route.tenantId,
+        officeId: info?.officeId ?? info?.office?.id ?? null,
+        officeName,
+        driverId: route.driverId ?? info?.driver?.id ?? null,
+        driverName,
+        driverPhone,
+        vehicleNumber,
+        vehicleModel,
+        boardedCount,
+        distanceMeters,
+        notificationKind: kind,
+        arrivedAt: arrivedAt.toISOString(),
+      };
+
+      this.notifications.emitEvent(`corporate:${route.tenantId}`, 'OFFICE_ARRIVED_100M', payload);
+      this.notifications.emitEvent('admin:operations', 'OFFICE_ARRIVED_100M', payload);
+
+      if (
+        typeof (this.db as any)?.user?.findMany === 'function' &&
+        typeof this.notifications.sendPushToUser === 'function'
+      ) {
+        const recipients: Array<{ id: string }> = await (this.db as any).user
+          .findMany({
+            where: {
+              corporateTenantId: route.tenantId,
+              status: 'ACTIVE',
+              role: { in: ['CORPORATE_ADMIN', 'CORPORATE_MANAGER'] },
+            },
+            select: { id: true },
+          })
+          .catch(() => []);
+
+        const title =
+          kind === 'LOGOUT_REPORTING'
+            ? `Cab Reporting at ${officeName}`
+            : `Cab Arrived Near ${officeName}`;
+        const body =
+          kind === 'LOGOUT_REPORTING'
+            ? `${driverName} (${vehicleNumber}) for trip #${String(route.id).slice(0, 8)} is within ${distanceMeters}m of ${officeName} for logout boarding.`
+            : `${driverName} (${vehicleNumber}) for trip #${String(route.id).slice(0, 8)} is within ${distanceMeters}m of ${officeName} with ${boardedCount} boarded employee(s).`;
+
+        await Promise.all(
+          recipients.map((u) =>
+            this.notifications
+              .sendPushToUser(u.id, {
+                title,
+                body,
+                saveInApp: true,
+                actionUrl: `/routes/${route.id}`,
+                data: {
+                  action: 'OFFICE_ARRIVED_100M',
+                  notificationKind: kind,
+                  routeId: route.id,
+                  officeName,
+                  driverName,
+                  vehicleNumber,
+                  distanceMeters: String(distanceMeters),
+                },
+              })
+              .catch(() => undefined),
+          ),
+        );
+      }
+
+      await this.audit
+        .log({
+          action: 'CORPORATE_OFFICE_ARRIVAL_100M',
+          actorRole: 'DRIVER',
+          entityId: route.id,
+          entityType: 'CORPORATE_ROUTE',
+          metadata: payload,
+        })
+        .catch(() => undefined);
+
+      return true;
+    } catch (err: any) {
+      this.logger.warn(`Failed to send 100m office arrival alert for route ${route.id}: ${err?.message ?? err}`);
+      return false;
     }
   }
 }

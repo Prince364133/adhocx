@@ -103,28 +103,30 @@ export const VerificationCard: React.FC<CardProps> = ({
           </span>
         </div>
 
-        {/* Applicant Avatar & Name */}
-        <div style={{ marginBottom: "0.55rem" }}>
-          <span
-            className="inline-flex items-center rounded-xs font-bold uppercase"
-            style={{
-              fontSize: "0.62rem",
-              letterSpacing: "0.05em",
-              padding: "0.15rem 0.44rem",
-              background: isDocUpdate
-                ? "rgba(245, 158, 11, 0.16)"
-                : "rgba(100, 116, 139, 0.12)",
-              color: isDocUpdate ? "#d97706" : "var(--text-secondary)",
-              border: isDocUpdate
-                ? "1px solid rgba(245, 158, 11, 0.35)"
-                : "1px solid var(--border-subtle)",
-            }}
-          >
-            {isDocUpdate
-              ? `Document Update Verification${updatedDocTypes.length > 0 ? ` (${updatedDocTypes.length})` : ""}`
-              : "Onboarding Verification"}
-          </span>
-        </div>
+        {/* Verification Type Badge (Drivers & Vendors only) */}
+        {(item.entityType === "DRIVER" || item.entityType === "VENDOR") && (
+          <div style={{ marginBottom: "0.55rem" }}>
+            <span
+              className="inline-flex items-center rounded-xs font-bold uppercase"
+              style={{
+                fontSize: "0.62rem",
+                letterSpacing: "0.05em",
+                padding: "0.15rem 0.44rem",
+                background: isDocUpdate
+                  ? "rgba(245, 158, 11, 0.16)"
+                  : "rgba(100, 116, 139, 0.12)",
+                color: isDocUpdate ? "#d97706" : "var(--text-secondary)",
+                border: isDocUpdate
+                  ? "1px solid rgba(245, 158, 11, 0.35)"
+                  : "1px solid var(--border-subtle)",
+              }}
+            >
+              {isDocUpdate
+                ? `Document Update Verification${updatedDocTypes.length > 0 ? ` (${updatedDocTypes.length})` : ""}`
+                : "Onboarding Verification"}
+            </span>
+          </div>
+        )}
 
         <div
           className="flex items-center"

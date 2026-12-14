@@ -160,7 +160,7 @@ void main() {
       },
     };
     await tester.pump();
-    expect(find.text('Verified via DigiLocker — already uploaded'), findsNWidgets(2));
+    expect(find.text('Document verified — already uploaded'), findsNWidgets(2));
     // Insurance still shows Pending Review (never auto-satisfied)
     expect(find.text('Pending Review'), findsOneWidget);
   });

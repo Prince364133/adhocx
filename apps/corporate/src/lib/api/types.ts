@@ -560,6 +560,10 @@ export interface RouteListItem {
   lastDispatchAttemptAt?: string | null;
   dispatchFailureReason?: string | null;
   atRisk?: boolean;
+  isEnabled?: boolean;
+  disabledAt?: string | null;
+  disabledReason?: string | null;
+  officeArrivalAlertSentAt?: string | null;
   routeCode?: string;
   routeNumber?: string;
   vehiclePlate?: string;
@@ -593,6 +597,10 @@ export interface RouteStop extends StopSummary {
   employeePhone?: string | null;
   dwellBufferSeconds?: number | null;
   plannedTime?: string;
+  noShowReason?: string | null;
+  reason?: string | null;
+  updatedAt?: string | null;
+  actualDepartureTime?: string | null;
   employee?: {
     id: string;
     employeeCode: string;
@@ -600,6 +608,7 @@ export interface RouteStop extends StopSummary {
     gender?: string;
     phoneNumber?: string;
     department?: string | null;
+    managerUserId?: string | null;
   } | null;
   transportRequest?: { id: string; status: string } | null;
 }
@@ -1042,6 +1051,9 @@ export interface BookingRequestItem {
   shiftTime: string;
   direction: Direction;
   status: string;
+  modificationReason?: string | null;
+  cancellationReason?: string | null;
+  notes?: string | null;
   createdAt: string;
   updatedAt: string;
   employee?: {

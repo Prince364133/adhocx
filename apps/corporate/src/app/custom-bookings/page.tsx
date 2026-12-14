@@ -331,13 +331,18 @@ function CustomBookingsInner() {
     };
   }, [session.status, tenantId, loadList, loadSummary]);
 
-  // Deep link: /custom-bookings?booking=<requirementId> opens the list expanded on that booking.
+  // Deep link: /custom-bookings?booking=<requirementId> fetches & renders that booking even if off page 1.
+  const [deepLinkBooking, setDeepLinkBooking] = useState<any>(null);
   const deepLinkHandled = useRef(false);
   useEffect(() => {
-    if (!deepLinkBookingId || deepLinkHandled.current || listLoading) return;
+    if (!deepLinkBookingId || deepLinkHandled.current || !tenantId) return;
     deepLinkHandled.current = true;
     void toggleDetail(deepLinkBookingId);
-  }, [deepLinkBookingId, listLoading, toggleDetail]);
+    void customBookingsApi
+      .get(deepLinkBookingId)
+      .then((res) => setDeepLinkBooking(res))
+      .catch(() => setDeepLinkBooking(null));
+  }, [deepLinkBookingId, tenantId, toggleDetail]);
 
   // ---------- Render ----------
 
@@ -416,6 +421,9 @@ function CustomBookingsInner() {
         retryable={retryable}
         cancelModal={cancelModal}
         setCancelModal={setCancelModal}
+        deepLinkBookingId={deepLinkBookingId}
+        deepLinkBooking={deepLinkBooking}
+        onDismissDeepLink={() => setDeepLinkBooking(null)}
       />
 
       {/* Booking Drawer */}
@@ -1431,6 +1439,7 @@ function BookingsList(props: any) {
     page, setPage, totalPages, expandedId, detail, detailLoading, toggleDetail,
     bookingAction, actionBusy, cancellable, retryable,
     cancelModal, setCancelModal,
+    deepLinkBookingId, deepLinkBooking, onDismissDeepLink,
   } = props;
 
   const items: CustomBookingListItem[] = listData?.items ?? [];
@@ -1463,6 +1472,30 @@ function BookingsList(props: any) {
           ))}
         </div>
       </div>
+
+      {/* Deep-linked booking fallback when outside current page */}
+      {deepLinkBookingId &&
+        deepLinkBooking &&
+        !items.some((b) => b.id === deepLinkBookingId) && (
+          <div
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--brand-primary)',
+              borderRadius: 12,
+              padding: '16px 18px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong style={{ fontSize: 13, color: 'var(--brand-primary)' }}>
+                Focused Booking #{deepLinkBookingId.slice(0, 8)}
+              </strong>
+              <Button variant="secondary" size="sm" onClick={onDismissDeepLink}>
+                Dismiss
+              </Button>
+            </div>
+            <BookingDetail detail={deepLinkBooking} />
+          </div>
+        )}
 
       {/* Rows */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1631,7 +1664,7 @@ function BookingDetail({ detail }: { detail: any }) {
           drivers.map((d: any) => (
             <div key={d.assignmentId || d.driverId} style={{ marginBottom: 6 }}>
               <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{d.driverName} {d.vehiclePlate ? `· ${d.vehiclePlate}` : ''}</div>
-              <div style={{ color: 'var(--text-muted)' }}>{d.tripStatus ?? ''}{d.tripId ? ` · ` : ''}{d.tripId && <Link href={`/live/trips/${d.tripId}`} style={{ color: 'var(--brand-primary)' }}>Track trip →</Link>}</div>
+              <div style={{ color: 'var(--text-muted)' }}>{d.tripStatus ?? ''}{d.tripId ? ` · ` : ''}{d.tripId && <Link href={`/live/custom-booking-trips/${d.tripId}`} style={{ color: 'var(--brand-primary)' }}>Track trip →</Link>}</div>
             </div>
           ))
         )}

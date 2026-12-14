@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,7 @@ import 'package:adhocx_employee/features/driver/profiles/contact_driver_actions.
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
+import 'package:adhocx_employee/shared/maps/map_env.dart';
 import 'package:adhocx_employee/shared/illustrations/trip_illustrations.dart';
 import 'package:adhocx_employee/features/home/widgets/employee_home_header.dart';
 import 'package:adhocx_employee/features/home/widgets/upcoming_trip_card.dart';
@@ -129,9 +132,36 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
 
     final today = DateTime.now();
     final startOfToday = DateTime(today.year, today.month, today.day);
-    final upcomingTrips = (dataProvider?.scheduleItems ??
-            const <Map<String, dynamic>>[])
-        .where((trip) {
+    final scheduleList =
+        dataProvider?.scheduleItems ?? const <Map<String, dynamic>>[];
+    final todayNoShowTrip = scheduleList.cast<Map<String, dynamic>?>().firstWhere(
+      (trip) {
+        if (trip == null) return false;
+        final date = DateTime.tryParse(trip['date']?.toString() ?? '');
+        if (date == null) return false;
+        final isToday = date.year == today.year &&
+            date.month == today.month &&
+            date.day == today.day;
+        final status = (trip['status'] ?? '').toString().toUpperCase();
+        return isToday && status == 'NO_SHOW';
+      },
+      orElse: () => null,
+    );
+    final autoCancelledReturnTrip =
+        scheduleList.cast<Map<String, dynamic>?>().firstWhere(
+      (trip) {
+        if (trip == null) return false;
+        final date = DateTime.tryParse(trip['date']?.toString() ?? '');
+        if (date == null || date.isBefore(startOfToday)) return false;
+        final status = (trip['status'] ?? '').toString().toUpperCase();
+        final reason =
+            (trip['cancellationReason'] ?? '').toString().toUpperCase();
+        return status == 'CANCELLED' &&
+            reason == 'AUTO_CANCELLED_LOGIN_NO_SHOW';
+      },
+      orElse: () => null,
+    );
+    final upcomingTrips = scheduleList.where((trip) {
       final date = DateTime.tryParse(trip['date']?.toString() ?? '');
       final status = (trip['status'] ?? '').toString().toUpperCase();
       return date != null &&
@@ -227,15 +257,27 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
                           ],
                         ),
                       )
-                    else if (hasActiveTrip)
-                      _ActiveTripContent(
-                        trip: nextTrip!,
-                      )
-                    else
-                      _NoActiveTripCard(
-                        message: nextTrip?['message']?.toString() ??
-                            'No active trip right now.',
-                      ),
+                    else ...[
+                      if (todayNoShowTrip != null ||
+                          autoCancelledReturnTrip != null) ...[
+                        _TodayTripAlertCard(
+                          noShowTrip: todayNoShowTrip,
+                          autoCancelledReturnTrip: autoCancelledReturnTrip,
+                          onViewNoShows: () =>
+                              context.push(AppRoutes.myNoShows),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                      if (hasActiveTrip)
+                        _ActiveTripContent(
+                          trip: nextTrip!,
+                        )
+                      else
+                        _NoActiveTripCard(
+                          message: nextTrip?['message']?.toString() ??
+                              'No active trip right now.',
+                        ),
+                    ],
                     const SizedBox(height: AppSpacing.xl),
                     Row(
                       children: [
@@ -379,19 +421,32 @@ class _ActiveTripContent extends StatelessWidget {
       trip['plannedEta']?.toString(),
     );
     final etaMinutes = trip['etaMinutes'] ?? trackingEtaMinutes;
-    final heading = etaMinutes is num
-        ? 'Cab arriving in ${etaMinutes.round()} min'
-        : (trip['stopStatus']?.toString().toUpperCase() == 'APPROACHING'
-            ? 'Cab is approaching'
-            : isDrop
-                ? 'Logout trip'
-                : 'Login trip');
-    final otp = trip['boardingOtp']?.toString() ?? '';
+    final stopStatus = (trip['stopStatus'] ?? tracking?['stopStatus'] ?? '')
+        .toString()
+        .toUpperCase();
+    final isArrived = stopStatus == 'ARRIVED';
+    final isBoarded = stopStatus == 'BOARDED';
+    final rawDwell = tracking?['dwellRemainingSeconds'] ??
+        trip['dwellRemainingSeconds'] ??
+        (isArrived ? 300 : null);
+    final heading = isBoarded
+        ? 'Boarded — En route'
+        : isArrived
+            ? 'Cab arrived at pickup'
+            : etaMinutes is num
+                ? 'Cab arriving in ${etaMinutes.round()} min'
+                : (stopStatus == 'APPROACHING'
+                    ? 'Cab is approaching'
+                    : isDrop
+                        ? 'Logout trip'
+                        : 'Login trip');
+    final otp = (trip['boardingOtp'] ?? tracking?['boardingOtp'])?.toString() ?? '';
     final driverSource = trip['driver'] ?? tracking?['driver'];
     final driver =
         driverSource is Map ? Map<String, dynamic>.from(driverSource) : null;
-    final vehicle = trip['vehicle'] is Map
-        ? Map<String, dynamic>.from(trip['vehicle'] as Map)
+    final vehicleSource = trip['vehicle'] ?? tracking?['vehicle'];
+    final vehicle = vehicleSource is Map
+        ? Map<String, dynamic>.from(vehicleSource)
         : null;
     final driverPhone =
         driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
@@ -464,7 +519,13 @@ class _ActiveTripContent extends StatelessWidget {
                         label: isDrop ? 'Drop' : 'Office',
                         address: officeAddress,
                       ),
-                    if (otp.isNotEmpty) ...[
+                    if (isArrived && rawDwell is num && rawDwell > 0) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      _LiveWaitCountdownBanner(
+                        initialSeconds: rawDwell.toInt(),
+                      ),
+                    ],
+                    if (otp.isNotEmpty && !isBoarded) ...[
                       const SizedBox(height: AppSpacing.md),
                       Container(
                         width: double.infinity,
@@ -523,6 +584,84 @@ class _ActiveTripContent extends StatelessWidget {
               : () => launchDriverMessage(context, driverPhone),
         ),
       ],
+    );
+  }
+}
+
+class _LiveWaitCountdownBanner extends StatefulWidget {
+  final int initialSeconds;
+
+  const _LiveWaitCountdownBanner({required this.initialSeconds});
+
+  @override
+  State<_LiveWaitCountdownBanner> createState() =>
+      _LiveWaitCountdownBannerState();
+}
+
+class _LiveWaitCountdownBannerState extends State<_LiveWaitCountdownBanner> {
+  late int _remainingSeconds;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _remainingSeconds = widget.initialSeconds.clamp(0, 300);
+    if (!isFlutterTestEnv && _remainingSeconds > 0) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || _remainingSeconds <= 0) {
+          _timer?.cancel();
+          return;
+        }
+        setState(() => _remainingSeconds--);
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _LiveWaitCountdownBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialSeconds != widget.initialSeconds) {
+      _remainingSeconds = widget.initialSeconds.clamp(0, 300);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mins = (_remainingSeconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (_remainingSeconds % 60).toString().padLeft(2, '0');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.warningContainer,
+        borderRadius: AppRadius.borderMd,
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.timer_rounded, size: 16, color: AppColors.warningText),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              _remainingSeconds > 0
+                  ? '5-min waiting timer: $mins:$secs remaining'
+                  : '5-min waiting window elapsed',
+              style: AppTypography.caption(
+                color: AppColors.warningText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -890,6 +1029,95 @@ class _NoActiveTripCard extends StatelessWidget {
             icon: Icons.calendar_month_outlined,
             onPressed: () => context.push(AppRoutes.upcomingTrips),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TodayTripAlertCard extends StatelessWidget {
+  final Map<String, dynamic>? noShowTrip;
+  final Map<String, dynamic>? autoCancelledReturnTrip;
+  final VoidCallback onViewNoShows;
+
+  const _TodayTripAlertCard({
+    required this.noShowTrip,
+    required this.autoCancelledReturnTrip,
+    required this.onViewNoShows,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    final isNoShow = noShowTrip != null;
+    final hasAutoCancelledReturn = autoCancelledReturnTrip != null;
+    final reason = noShowTrip?['noShowReason']?.toString() ??
+        noShowTrip?['reason']?.toString() ??
+        noShowTrip?['notes']?.toString() ??
+        '';
+    final returnShiftTime =
+        autoCancelledReturnTrip?['shiftTime']?.toString() ?? '';
+
+    final title = hasAutoCancelledReturn && !isNoShow
+        ? 'Return Trip Automatically Cancelled'
+        : isNoShow && hasAutoCancelledReturn
+            ? 'No-Show Recorded & Return Trip Cancelled'
+            : 'Marked as No-Show Today';
+
+    final details = <String>[
+      if (isNoShow)
+        reason.isNotEmpty
+            ? 'Reason: $reason'
+            : 'Driver waited 5 minutes at your pickup stop before marking No-Show.',
+      if (hasAutoCancelledReturn)
+        returnShiftTime.isNotEmpty
+            ? 'Your paired $returnShiftTime return trip was automatically cancelled.'
+            : 'Your paired return logout trip was automatically cancelled.',
+    ].join('\n');
+
+    return AppCard(
+      padding: AppSpacing.paddingLg,
+      borderColor: AppColors.error.withValues(alpha: 0.45),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.event_busy_rounded,
+                color: AppColors.error,
+                size: 20,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTypography.h4(
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (details.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              details,
+              style: AppTypography.small(color: p.textSecondary),
+            ),
+          ],
+          if (isNoShow) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onViewNoShows,
+                icon: const Icon(Icons.history_rounded, size: 16),
+                label: const Text('View No-Show History'),
+              ),
+            ),
+          ],
         ],
       ),
     );

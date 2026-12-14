@@ -82,8 +82,10 @@ export function useVerificationActions(
           );
         } else if (item.entityType === 'FLEET') {
           await adminApi.updateFleetStatus(item.id, 'ACTIVE', notes || 'Approved via Verification Center');
+        } else if (item.entityType === 'CORPORATE') {
+          await adminApi.updateCorporateTenant(item.id, { status: 'ACTIVE' });
         } else {
-          showToast(`Corporate verification approval for ${item.name} is managed in Corporate Clients.`);
+          showToast(`Unsupported entity type for approval: ${item.entityType}`);
           return false;
         }
 
@@ -128,6 +130,8 @@ export function useVerificationActions(
           await adminApi.rejectDriver(item.id, cleanReason, rejectedItems);
         } else if (item.entityType === 'FLEET') {
           await adminApi.updateFleetStatus(item.id, 'INACTIVE', cleanReason);
+        } else if (item.entityType === 'CORPORATE') {
+          await adminApi.updateCorporateTenant(item.id, { status: 'SUSPENDED' });
         } else {
           await adminApi.rejectVendor(item.id, cleanReason, rejectedItems);
         }

@@ -231,7 +231,7 @@ describe('CorporateRoutePlanner: LOGIN timing', () => {
 
   it('worked example: 8:00 login, 10 min buffer, 90 min drive, 4 x 5 min dwell -> pickup 1 at 06:00', async () => {
     // Line legs: 4.5 -> 3.5 -> 2.5 -> 1.5 -> office(0) = 20 + 20 + 20 + 30 = 90 min
-    const res = await planner.plan(baseInput({ passengers: linePassengers([1.5, 4.5, 2.5, 3.5]) }));
+    const res = await planner.plan(baseInput({ officeBufferMinutes: 10, passengers: linePassengers([1.5, 4.5, 2.5, 3.5]) }));
     expect(res.routes).toHaveLength(1);
     const r = res.routes[0];
     expect(r.passengers.map((p) => p.requestId)).toEqual(['line-1', 'line-3', 'line-2', 'line-0']); // farthest first
@@ -593,10 +593,10 @@ describe('RouteSolverService with an injected travel-time matrix', () => {
     expect(summary.travelTimeSource).toBe('GOOGLE');
     expect(db.corporateTransportRequest.findMany.mock.calls[0][0].where.employee).toEqual({ officeId: 'off' });
     const stops = db.corporateRouteStop.create.mock.calls.map((c: any) => c[0].data);
-    expect(stops.map((s: any) => hhmm(s.plannedEta))).toEqual(['06:00', '06:25', '06:50', '07:15', '07:50']);
+    expect(stops.map((s: any) => hhmm(s.plannedEta))).toEqual(['06:10', '06:35', '07:00', '07:25', '08:00']);
     expect(stops[4].stopType).toBe('DROPOFF');
     const route = db.corporateRoute.create.mock.calls[0][0].data;
-    expect(hhmm(route.targetPickup1Time)).toBe('06:00');
+    expect(hhmm(route.targetPickup1Time)).toBe('06:10');
     expect(route.estDurationSeconds).toBe(110 * 60);
   });
 

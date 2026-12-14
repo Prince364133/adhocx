@@ -925,7 +925,7 @@ describe('Corporate ETS Enterprise 500-Commuter Full-Lifecycle Simulation & Stre
         employeeId: 'emp-id-1',
         action: 'CANCEL',
       }),
-    ).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 9 hours/);
+    ).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 6 hours/);
   });
 
   // =========================================================================

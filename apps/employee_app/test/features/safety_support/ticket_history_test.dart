@@ -146,6 +146,10 @@ void main() {
           builder: (_, __) => const RequestDetailsTrackingScreen(),
         ),
         GoRoute(
+          path: AppRoutes.liveSupportChat,
+          builder: (_, __) => const LiveSupportChatScreen(),
+        ),
+        GoRoute(
           path: AppRoutes.safetyReportIncident,
           builder: (_, __) => const Scaffold(body: Text('Incident form')),
         ),
@@ -163,24 +167,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Raise New Ticket'), findsOneWidget);
-    expect(find.text('Previous Ticket History'), findsOneWidget);
+    expect(find.text('You already have an active ticket.'), findsOneWidget);
+    expect(find.text('View active ticket'), findsOneWidget);
+    expect(find.text('My tickets'), findsOneWidget);
     expect(find.text('Incident: Late Arrival'), findsOneWidget);
-    expect(find.text('IN PROGRESS'), findsOneWidget);
-    final raiseButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'Raise New Ticket'),
-    );
-    expect(raiseButton.onPressed, isNull);
 
     await tester.tap(find.text('Incident: Late Arrival'));
     await tester.pumpAndSettle();
     expect(find.text('The cab arrived 20 minutes late.'), findsOneWidget);
+    expect(find.text('Open conversation'), findsOneWidget);
+
+    await tester.tap(find.text('Open conversation'));
+    await tester.pumpAndSettle();
     expect(find.text('We are checking your report.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'Any update?');
-    await tester.ensureVisible(find.byTooltip('Send reply'));
+    await tester.ensureVisible(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Send reply'));
+    await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
     expect(find.text('Any update?'), findsOneWidget);
     expect(
@@ -224,11 +228,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Report an Incident'), findsOneWidget);
-    expect(find.text('Raise a Complaint'), findsOneWidget);
-    expect(find.text('Lost Property'), findsOneWidget);
+    expect(find.text('Report an incident'), findsOneWidget);
+    expect(find.text('Raise a complaint'), findsOneWidget);
+    expect(find.text('Lost property'), findsOneWidget);
 
-    await tester.tap(find.text('Lost Property'));
+    await tester.tap(find.text('Lost property'));
     await tester.pumpAndSettle();
     expect(find.text('Lost property form'), findsOneWidget);
   });
@@ -330,6 +334,10 @@ void main() {
         GoRoute(
           path: AppRoutes.requestDetailsTracking,
           builder: (_, __) => const RequestDetailsTrackingScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.liveSupportChat,
+          builder: (_, __) => const LiveSupportChatScreen(),
         ),
       ],
     );

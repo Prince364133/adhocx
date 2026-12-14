@@ -31,6 +31,7 @@ import {
   validatePlanRouteConstraints,
 } from './corporate-route-planner.service';
 import { CorporateRouteDirectionsService } from './corporate-route-directions.service';
+import { CorporateOperationsService } from '../operations/corporate-operations.service';
 import {
   generateRosterCsvTemplate,
   generateRosterExcelTemplateBuffer,
@@ -58,6 +59,7 @@ export class CorporateRoutingController {
     private readonly db: DatabaseService,
     @Optional() private readonly routePlannerService?: CorporateRoutePlannerService,
     @Optional() private readonly directionsService?: CorporateRouteDirectionsService,
+    @Optional() private readonly opsService?: CorporateOperationsService,
   ) {}
 
   @Post('plan-from-file')
@@ -727,6 +729,32 @@ export class CorporateRoutingController {
       throw new BadRequestException('Route planner service unavailable');
     }
     return this.routePlannerService.addRouteStop(id, body);
+  }
+
+  @Patch(':id/toggle')
+  @Roles(
+    UserRole.ADMIN,
+    UserRole.OPS,
+    UserRole.CORPORATE_ADMIN,
+    UserRole.CORPORATE_MANAGER,
+  )
+  @CorporateResource('route', 'id')
+  @ApiOperation({
+    summary:
+      'Toggle a scheduled route ON or OFF respecting the platform 6-hour cutoff rule (within 6h rides continue running)',
+  })
+  public async toggleRouteEnabled(
+    @Param('id') id: string,
+    @Body() body: { enabled: boolean; reason?: string },
+    @Req() req?: any,
+  ) {
+    if (!this.opsService) {
+      throw new BadRequestException('Route operations service unavailable');
+    }
+    return this.opsService.toggleRouteEnabled(id, body, {
+      id: req?.user?.id,
+      role: req?.user?.role,
+    });
   }
 
   @Patch(':id/stops/:stopId')

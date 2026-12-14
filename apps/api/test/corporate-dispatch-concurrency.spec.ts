@@ -67,7 +67,9 @@ class FakeRedisClient {
   }
   async del(key: string) {
     await tickYield();
-    return this.kv.delete(key) ? 1 : 0;
+    const deletedKv = this.kv.delete(key);
+    const deletedSet = this.sets.delete(key);
+    return deletedKv || deletedSet ? 1 : 0;
   }
   async expire(key: string, seconds: number) {
     await tickYield();
@@ -125,6 +127,7 @@ class FakeRedisService {
 interface FakeRoute {
   id: string;
   status: string;
+  isEnabled?: boolean;
   direction: 'LOGIN' | 'LOGOUT';
   targetPickup1Time: Date;
   updatedAt: Date;
@@ -274,6 +277,7 @@ function addRoutes(world: World, count: number, opts: { dueInMs?: number; prefix
     world.db.routes.set(id, {
       id,
       status: 'PLANNED',
+      isEnabled: true,
       direction: 'LOGIN',
       targetPickup1Time: pickup,
       updatedAt: new Date(world.clock.now),
@@ -302,7 +306,12 @@ function makeInstance(world: World): Instance {
   const locations = {
     findNearbyDrivers: async (_lat: number, _lng: number, radiusKm: number) => {
       await tickYield();
-      const ids = radiusKm <= 5 ? world.nearby[5] : world.nearby[10];
+      const ids =
+        radiusKm <= 5
+          ? world.nearby[5]
+          : world.nearby[10].length > 0
+            ? world.nearby[10]
+            : world.nearby[5];
       return ids.map((driverId, i) => ({ driverId, distanceKm: i + 0.5 }));
     },
   };
@@ -748,14 +757,14 @@ describe('Corporate dispatch: multi-instance concurrency & scale simulations', (
       expect(unserved[0].payload.routeId).toBe(routeId);
       expect(await world.redisClient.get(CorporateDispatchKeys.unserved(routeId))).toBe('NO_SUPPLY');
 
-      // Supply appears; marker still present -> no retry yet
+      // Supply appears; 2-min retry marker (120s) still present -> no retry yet
       addDrivers(world, ['late1']);
       world.nearby[5] = ['late1'];
-      world.clock.advance(3 * 60_000);
+      world.clock.advance(1 * 60_000);
       expect(await a.scheduler.recoverStuckRoutes(world.clock.now)).toEqual([]);
 
-      // Marker (300s) expires -> recovery re-dispatches
-      world.clock.advance(3 * 60_000);
+      // Marker (120s) expires -> recovery re-dispatches
+      world.clock.advance(2 * 60_000);
       expect(await a.scheduler.recoverStuckRoutes(world.clock.now)).toEqual([routeId]);
       expect(offersFor(world, routeId).map((e) => e.payload.driverId)).toEqual(['late1']);
     });
@@ -766,6 +775,15 @@ describe('Corporate dispatch: multi-instance concurrency & scale simulations', (
       world.nearby[5] = ['d1', 'd2', 'd3'];
       world.nearby[10] = ['d1', 'd2', 'd3'];
       const [routeId] = addRoutes(world, 1);
+      (world.db.routes.get(routeId) as any).tenantId = 't1';
+      (world.db as any).corporateTenantPolicy = {
+        findFirst: async () => ({
+          dispatchRetryIntervalMinutes: 5,
+          dispatchWindowMinutes: 25,
+          approachLeadMinutes: 20,
+          searchRadiusKm: 10,
+        }),
+      };
       const a = makeInstance(world);
 
       await a.scheduler.tick(world.clock.now);

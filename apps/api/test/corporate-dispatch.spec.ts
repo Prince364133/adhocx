@@ -159,9 +159,9 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
       mockDb.corporateRoute.findUnique.mockResolvedValue(mockRoute);
       mockDb.corporateRoute.update.mockResolvedValue({ ...mockRoute, status: 'DISPATCHING' });
 
-      // Return 2 nearby drivers within 5 km
+      // Return 2 nearby drivers within 10 km primary search radius
       mockLocationsService.findNearbyDrivers.mockImplementation((_lat, _lng, radiusKm) => {
-        if (radiusKm <= 5) {
+        if (radiusKm <= 10) {
           return Promise.resolve([
             { driverId: 'driver-1', distanceKm: 2.1 },
             { driverId: 'driver-2', distanceKm: 3.8 },
@@ -185,7 +185,7 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
       const result = await dispatchService.dispatchRoute('route-101');
 
       expect(result.status).toBe('OFFERED');
-      expect(result.searchRadiusKm).toBe(5);
+      expect(result.searchRadiusKm).toBe(10);
       expect(result.offeredToDriverId).toBe('driver-1');
 
       // 60-second atomic offer set in Redis
@@ -248,7 +248,7 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
       expect(result.status).toBe('OFFERED');
       expect(result.searchRadiusKm).toBe(10);
       expect(result.offeredToDriverId).toBe('driver-expanded-1');
-      expect(mockLocationsService.findNearbyDrivers).toHaveBeenCalledTimes(2);
+      expect(mockLocationsService.findNearbyDrivers).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -7,7 +7,7 @@
 export const STOP_DWELL_SECONDS = 300;
 export const AVERAGE_URBAN_SPEED_KMH = 30;
 export const ROAD_TORTUOSITY_FACTOR = 1.25;
-export const OFFICE_ARRIVAL_BUFFER_MINUTES = 10;
+export const OFFICE_ARRIVAL_BUFFER_MINUTES = 0;
 
 export interface LatLng {
   lat: number;

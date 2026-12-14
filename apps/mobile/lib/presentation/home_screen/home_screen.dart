@@ -33,6 +33,8 @@ import '../../services/language_service.dart';
 import '../common/app_update_banner.dart';
 import '../../services/app_update_service.dart';
 import '../../shared/widgets/balance_summary_card.dart';
+import '../corporate_ets/logic/corporate_ets_coordinator.dart';
+import '../corporate_ets/widgets/corporate_offer_sheet.dart';
 import './widgets/driver_trip_logs_section.dart';
 
 enum DriverHomeState { offline, available, offerAttention, assignedTrip, activeTrip, completedTrip }
@@ -546,6 +548,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           authToken: token,
           channel: user != null ? 'user:${user.id}' : null,
         );
+        if (user == null || user.role.toUpperCase() == 'DRIVER') {
+          final coord = CorporateEtsCoordinator.instance;
+          coord.presenter = (offer) async {
+            if (!mounted) return;
+            await CorporateOfferSheet.show(
+              context,
+              offer: offer,
+              coordinator: coord,
+              onViewDuties: () {
+                if (mounted) {
+                  context.push(AppRoutes.corporateActiveRouteScreen);
+                }
+              },
+            );
+          };
+          unawaited(coord.start(
+            tokenProvider: () => ApiClient.instance.getToken(),
+            baseUrl: ApiClient.instance.baseUrl,
+          ));
+        }
       }
     } catch (_) {}
   }
@@ -1038,6 +1060,105 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               ),
                             ),
                           const SizedBox(height: AppSpacing.md),
+                          ListenableBuilder(
+                            listenable: CorporateEtsCoordinator.instance,
+                            builder: (context, _) {
+                              final coord = CorporateEtsCoordinator.instance;
+                              if (!coord.hasCorporateWork) {
+                                return const SizedBox.shrink();
+                              }
+                              final duties = coord.duties;
+                              final activeDuty = duties.where((d) => d.isInTransit).firstOrNull ?? duties.firstOrNull;
+                              final pending = coord.pendingOffer;
+                              final count = duties.length;
+                              final subtitle = pending != null
+                                  ? '${pending.tenantName ?? 'Corporate'} • ${pending.direction ?? 'SHIFT'} ${pending.shiftTime ?? ''} (${pending.stopsCount ?? 0} stops)'
+                                  : activeDuty != null
+                                      ? '${activeDuty.tenantName ?? 'Corporate'} • ${activeDuty.direction ?? 'SHIFT'} ${activeDuty.shiftTime ?? ''} (${activeDuty.stopsCount ?? 0} stops)'
+                                      : '$count scheduled corporate shift ${count == 1 ? 'duty' : 'duties'}';
+                              final title = pending != null
+                                  ? 'Incoming Corporate Route Offer'
+                                  : (activeDuty?.isInTransit ?? false)
+                                      ? 'Corporate ETS Active Route'
+                                      : 'Corporate ETS Duties';
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                                child: InkWell(
+                                  onTap: () {
+                                    if (pending != null) {
+                                      CorporateOfferSheet.show(
+                                        context,
+                                        offer: pending,
+                                        coordinator: coord,
+                                        onViewDuties: () {
+                                          if (mounted) {
+                                            context.push(AppRoutes.corporateActiveRouteScreen);
+                                          }
+                                        },
+                                      );
+                                      return;
+                                    }
+                                    context.push(AppRoutes.corporateActiveRouteScreen);
+                                  },
+                                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(AppSpacing.md),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                                      border: Border.all(
+                                        color: AppColors.primary.withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(AppRadius.md),
+                                          ),
+                                          child: const Icon(
+                                            Icons.business_center_rounded,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.md),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                title,
+                                                style: AppTypography.body(
+                                                  color: isDark
+                                                      ? AppColors.textPrimaryDark
+                                                      : AppColors.textPrimaryLight,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              Text(
+                                                subtitle,
+                                                style: AppTypography.caption(
+                                                  color: isDark
+                                                      ? AppColors.textMutedDark
+                                                      : AppColors.textMutedLight,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: AppColors.primary,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                           switch (_currentState) {
                             DriverHomeState.offline => _buildOfflineState(isDark),
                             DriverHomeState.available => _buildAvailableState(isDark),

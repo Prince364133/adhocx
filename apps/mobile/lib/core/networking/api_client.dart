@@ -71,16 +71,12 @@ class ApiClient {
 
   // Base URL configuration (Strictly prioritize live production domain when running in browser or release)
   String get baseUrl {
-    // 1. If running in a web browser:
+    // 1. If running in a web browser on a primary AdhocX domain or EC2 host:
     if (kIsWeb) {
       final host = Uri.base.host.toLowerCase();
       // On any adhocx domain (app.adhocx.com, m.adhocx.com, etc.) or AWS EC2 IP, ALWAYS use live production API
       if (host.contains('adhocx.com') || host == '3.110.42.191') {
         return 'https://api.adhocx.com/api/v1';
-      }
-      // If deployed on any non-local domain/IP, use current origin's /api/v1
-      if (host.isNotEmpty && host != 'localhost' && host != '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.')) {
-        return '${Uri.base.scheme}://$host/api/v1';
       }
     }
 
@@ -108,8 +104,12 @@ class ApiClient {
       return fromBaseEnv;
     }
 
-    // 3. Local web development fallback
+    // 3. Fallback for other remote web hosts or local web development
     if (kIsWeb) {
+      final host = Uri.base.host.toLowerCase();
+      if (host.isNotEmpty && host != 'localhost' && host != '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.')) {
+        return '${Uri.base.scheme}://$host/api/v1';
+      }
       return 'http://localhost:7001/api/v1';
     }
 

@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { ContentLoadingSkeleton, LazyMount, PageLoadingSkeleton } from '@adhocx/ui/page-loading';
+import { useSession } from '../../lib/auth/SessionContext';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -17,6 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import { routesApi } from '../../lib/api/corporate';
+import { useCorporateRealtime } from '../../lib/realtime/CorporateRealtimeContext';
 import type { RouteDetail, RouteDirectionsResult, RouteStop } from '../../lib/api/types';
 import { Button } from '../common/Buttons/Button';
 import { StatusBadge } from '../common/Badge/StatusBadge';
@@ -73,10 +76,20 @@ function shiftMinutesIso(iso: string | undefined | null, deltaMinutes: number): 
 }
 
 export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
+  const pathname = usePathname();
+  const { user } = useSession();
+  const backHref = useMemo(() => {
+    const fromManagerQuery =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('from') === 'manager';
+    return fromManagerQuery || pathname?.startsWith('/manager') ? '/manager/routes' : '/routes';
+  }, [pathname]);
   const [route, setRoute] = useState<RouteDetail | null>(null);
   const [directions, setDirections] = useState<RouteDirectionsResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshingTraffic, setRefreshingTraffic] = useState(false);
+  const [toggling, setToggling] = useState(false);
+  const [toggleNotice, setToggleNotice] = useState<{ kind: 'success' | 'warning'; message: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [highlightedStop, setHighlightedStop] = useState<number | null>(null);
 
@@ -103,6 +116,26 @@ export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
   useEffect(() => {
     void loadRoute();
   }, [loadRoute]);
+
+  useCorporateRealtime(
+    [
+      'OFFICE_ARRIVED_100M',
+      'EMPLOYEE_NO_SHOW',
+      'ROUTE_STOP_NO_SHOW',
+      'LOGOUT_AUTO_CANCELLED_ON_NO_SHOW',
+      'ROUTE_TOGGLED',
+      'ROUTE_CANCELLED',
+      'CORPORATE_ROUTE_ASSIGNED',
+      'CORPORATE_DISPATCH_DRIVERS_NOT_FOUND',
+      'ROUTE_COMPLETED',
+    ],
+    (evt) => {
+      const evtRouteId = evt.payload?.routeId ?? evt.payload?.logoutRouteId;
+      if (!evtRouteId || evtRouteId === routeId) {
+        void loadRoute();
+      }
+    },
+  );
 
   async function handleRefreshTraffic() {
     if (!routeId) return;
@@ -157,7 +190,7 @@ export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
   if (errorMsg || !route) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <Link href="/routes" style={{ textDecoration: 'none' }}>
+        <Link href={backHref} style={{ textDecoration: 'none' }}>
           <Button variant="secondary" leftIcon={<ArrowLeft size={15} />}>
             Back to Routes
           </Button>
@@ -191,14 +224,66 @@ export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
   const totalDistanceKm =
     directions?.totalDistanceKm ??
     (route.estDistanceMeters ? Number((route.estDistanceMeters / 1000).toFixed(2)) : 0);
-  const totalDwellMin = directions ? Math.round(directions.totalDwellSeconds / 60) : orderedStops.length * 10;
+  const totalDwellMin = directions ? Math.round(directions.totalDwellSeconds / 60) : orderedStops.length * 5;
+
+  const withinSixHours = route.targetPickup1Time
+    ? Date.now() >= new Date(route.targetPickup1Time).getTime() - 6 * 3600_000
+    : false;
+  const isManagerRole = user?.role === 'CORPORATE_MANAGER';
+  const managerOwnsRouteStop =
+    !isManagerRole ||
+    orderedStops.some((stop) => stop.employee?.managerUserId && stop.employee.managerUserId === user?.id);
+  const nonToggleable =
+    withinSixHours ||
+    !managerOwnsRouteStop ||
+    route.status === 'DISPATCHING' ||
+    route.status === 'ASSIGNED' ||
+    route.status === 'IN_TRANSIT' ||
+    route.status === 'COMPLETED' ||
+    (route.status === 'CANCELLED' && route.isEnabled !== false);
+
+  const handleToggleRoute = async () => {
+    if (!route || toggling || nonToggleable) return;
+    const nextEnabled = route.isEnabled === false;
+    setToggling(true);
+    setToggleNotice(null);
+    try {
+      const res = await routesApi.toggle(route.id, { enabled: nextEnabled });
+      setRoute((prev) =>
+        prev
+          ? {
+              ...prev,
+              isEnabled: res.isEnabled,
+              status: res.status,
+              disabledAt: res.disabledAt ?? null,
+              disabledReason: res.disabledReason ?? null,
+            }
+          : prev,
+      );
+      setToggleNotice({
+        kind: 'success',
+        message: res.isEnabled
+          ? 'Route turned ON and queued for automated dispatch.'
+          : 'Route turned OFF. Rides within 6 hours are unaffected.',
+      });
+    } catch (err: any) {
+      setToggleNotice({
+        kind: 'warning',
+        message:
+          err?.message ||
+          'Standard 6-hour cutoff rule: Changes within 6 hours keep the current ride running as scheduled.',
+      });
+    } finally {
+      setToggling(false);
+    }
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 1440, margin: '0 auto' }}>
       {/* Top Action Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <Link href="/routes" style={{ textDecoration: 'none' }}>
+          <Link href={backHref} style={{ textDecoration: 'none' }}>
             <Button variant="secondary" size="sm" leftIcon={<ArrowLeft size={14} />}>
               All Routes & Dispatch
             </Button>
@@ -221,15 +306,95 @@ export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
           </div>
         </div>
 
-        <Button
-          variant="secondary"
-          leftIcon={<RefreshCw size={14} />}
-          onClick={() => void handleRefreshTraffic()}
-          disabled={refreshingTraffic}
-        >
-          {refreshingTraffic ? 'Refreshing Traffic...' : 'Refresh Live Traffic'}
-        </Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={route.isEnabled !== false && route.status !== 'CANCELLED'}
+            disabled={toggling || nonToggleable}
+            title={
+              withinSixHours
+                ? 'Within 6-hour cutoff window — ride continues as scheduled'
+                : !managerOwnsRouteStop
+                  ? 'Only routes containing your direct reportees can be toggled'
+                  : route.isEnabled !== false && route.status !== 'CANCELLED'
+                    ? 'Turn route OFF'
+                    : 'Turn route ON'
+            }
+            onClick={() => void handleToggleRoute()}
+            style={{
+              padding: '7px 14px',
+              borderRadius: 999,
+              border: '1px solid var(--border-subtle)',
+              backgroundColor: nonToggleable
+                ? 'var(--bg-surface-muted)'
+                : route.isEnabled !== false && route.status !== 'CANCELLED'
+                  ? 'rgba(22, 163, 74, 0.12)'
+                  : 'rgba(217, 119, 6, 0.12)',
+              color: nonToggleable
+                ? 'var(--text-muted)'
+                : route.isEnabled !== false && route.status !== 'CANCELLED'
+                  ? '#15803D'
+                  : '#B45309',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: toggling ? 'wait' : nonToggleable ? 'not-allowed' : 'pointer',
+              opacity: nonToggleable ? 0.72 : 1,
+            }}
+          >
+            {toggling
+              ? 'Updating…'
+              : route.isEnabled !== false && route.status !== 'CANCELLED'
+                ? 'Route ON (Click to Turn OFF)'
+                : 'Route OFF (Click to Turn ON)'}
+          </button>
+          <Button
+            variant="secondary"
+            leftIcon={<RefreshCw size={14} />}
+            onClick={() => void handleRefreshTraffic()}
+            disabled={refreshingTraffic}
+          >
+            {refreshingTraffic ? 'Refreshing Traffic...' : 'Refresh Live Traffic'}
+          </Button>
+        </div>
       </div>
+
+      <div
+        style={{
+          padding: '10px 14px',
+          borderRadius: 10,
+          backgroundColor: 'rgba(87, 40, 178, 0.08)',
+          border: '1px solid rgba(87, 40, 178, 0.22)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          fontSize: 12.5,
+          color: 'var(--text-primary)',
+        }}
+      >
+        <Clock size={15} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
+        <div>
+          <strong>Standard 6-Hour Cutoff Rule:</strong>{' '}
+          {withinSixHours
+            ? 'This route is within 6 hours of pickup, so toggling/cancellation is locked and the scheduled ride continues.'
+            : 'Routes default to ON. Turning OFF or modifying stops applies only for rides 6+ hours ahead.'}
+        </div>
+      </div>
+
+      {toggleNotice && (
+        <div
+          style={{
+            padding: '12px 16px',
+            borderRadius: 10,
+            backgroundColor: toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.12)' : 'rgba(22, 163, 74, 0.1)',
+            border: `1px solid ${toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.4)' : 'rgba(22, 163, 74, 0.35)'}`,
+            color: toggleNotice.kind === 'warning' ? '#B45309' : '#15803D',
+            fontSize: 13,
+          }}
+        >
+          {toggleNotice.message}
+        </div>
+      )}
 
       {/* SECTION 1 (Top Summary): Company, Route Timings, Autonomous Dispatch Status & Driver Info */}
       <div
@@ -261,7 +426,7 @@ export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
               <strong style={{ fontSize: 13 }}>Drivers not found for this route</strong>
               <div style={{ fontSize: 12, color: 'var(--text-primary)', marginTop: 2 }}>
                 {route.dispatchFailureReason ||
-                  `AdhocX Ops dispatched across ${route.dispatchAttempts ?? 6} runs within 10km during the 30-minute search window with no driver acceptance. Operations team has been notified for manual allocation.`}
+                  `AdhocX Ops dispatched across ${route.dispatchAttempts ?? 5} runs within 10km during the 10-minute search window (T-30m to T-20m) with no driver acceptance. Operations team has been notified for manual allocation.`}
               </div>
             </div>
           </div>
@@ -333,15 +498,15 @@ export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
               <Radio size={14} /> Automated Dispatch Window
             </div>
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginTop: 6 }}>
-              Search (30m): {shiftMinutesIso(route.targetPickup1Time, -60)} →{' '}
-              {shiftMinutesIso(route.targetPickup1Time, -30)}
+              Search (10m @ 10km): {shiftMinutesIso(route.targetPickup1Time, -30)} →{' '}
+              {shiftMinutesIso(route.targetPickup1Time, -20)}
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-              Driver approach buffer: {shiftMinutesIso(route.targetPickup1Time, -30)} →{' '}
-              {formatIstTime(route.targetPickup1Time)} (10km radius)
+              Driver arrival window (20m): {shiftMinutesIso(route.targetPickup1Time, -20)} →{' '}
+              {formatIstTime(route.targetPickup1Time)}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
-              Retry cadence: Every 5 min (max 6 runs) • Attempts: {route.dispatchAttempts ?? 0}
+              Retry cadence: Every 2 min (max 5 runs) • Attempts: {route.dispatchAttempts ?? 0}
               {route.lastDispatchAttemptAt ? ` • Last: ${formatIstDateTime(route.lastDispatchAttemptAt)}` : ''}
             </div>
           </div>
@@ -394,15 +559,15 @@ export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
                     : dispatchStatus === 'SEARCHING'
                       ? 'Searching Drivers Nearby'
                       : dispatchStatus === 'RETRY_SCHEDULED'
-                        ? 'Retry Scheduled (Every 5m)'
+                        ? 'Retry Scheduled (Every 2m)'
                         : 'Pending Driver Acceptance'}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
                   {driversNotFound
                     ? 'Ops escalation raised automatically.'
                     : dispatchStatus === 'RETRY_SCHEDULED'
-                      ? 'Waiting 5 min before next 10km search run.'
-                      : 'Cron scans within 10km starting T-60m.'}
+                      ? 'Waiting 2 min before next 10km search run (max 5 runs).'
+                      : 'Cron scans within 10km starting T-30m (leaving 20m arrival).'}
                 </div>
               </>
             )}
@@ -513,7 +678,7 @@ export function CorporateRouteDetailView({ routeId }: { routeId: string }) {
               {orderedStops.map((stop, idx) => {
                 const leg = legByFromStopId.get(stop.id) || directions?.legs?.[idx];
                 const isHighlighted = highlightedStop === stop.stopSequence;
-                const dwellMin = Math.round((stop.dwellBufferSeconds ?? leg?.dwellBufferSeconds ?? 600) / 60);
+                const dwellMin = Math.round((stop.dwellBufferSeconds ?? leg?.dwellBufferSeconds ?? 300) / 60);
                 const empName = stop.employeeName || stop.employee?.fullName || `Stop #${stop.stopSequence}`;
                 const empPhone = stop.employeePhone || stop.employee?.phoneNumber;
                 const empCode = stop.employee?.employeeCode;

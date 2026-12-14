@@ -88,17 +88,25 @@ class DriverLocationHeartbeat {
   Timer? _timer;
   StreamSubscription<void>? _movementSub;
   bool _inFlight = false;
+  int _runEpoch = 0;
 
   bool get isRunning => _timer != null;
 
   /// Starts (idempotent) and sends one beat immediately.
   void start() {
     if (_timer != null) return;
-    _timer = Timer.periodic(interval, (_) => beat());
+    _runEpoch++;
+    _timer = Timer.periodic(interval, (_) {
+      if (!isRunning) return;
+      beat();
+    });
     final factory = movementTriggerFactory;
     if (factory != null) {
       try {
-        _movementSub = factory().listen((_) => beat(), onError: (Object e) {
+        _movementSub = factory().listen((_) {
+          if (!isRunning) return;
+          beat();
+        }, onError: (Object e) {
           debugPrint('📍 [Heartbeat] movement stream error: $e');
         });
       } catch (e) {
@@ -109,6 +117,7 @@ class DriverLocationHeartbeat {
   }
 
   void stop() {
+    _runEpoch++;
     _timer?.cancel();
     _timer = null;
     _movementSub?.cancel();
@@ -119,9 +128,10 @@ class DriverLocationHeartbeat {
   Future<bool> beat() async {
     if (_inFlight) return false;
     _inFlight = true;
+    final epoch = _runEpoch;
     try {
       final fix = await getFix();
-      if (fix == null) return false;
+      if (fix == null || epoch != _runEpoch) return false;
       await send(fix);
       return true;
     } catch (e) {

@@ -49,7 +49,7 @@ export interface PlannerInput {
   passengers: PlannerPassenger[];
   /** Dwell at every employee stop. Default 300 s. */
   dwellSeconds?: number;
-  /** LOGIN: arrive this many minutes before login. Default 10. */
+  /** LOGIN: arrive this many minutes before login. Default 0. */
   officeBufferMinutes?: number;
   /** LOGOUT: cab reports at office this many minutes before logout. Default 15. */
   logoutReportingBufferMinutes?: number;
@@ -549,7 +549,7 @@ class PlanRun {
     let officeTime: Date;
 
     if (this.isLogin) {
-      const arrival = this.input.anchorTime.getTime() - (this.input.officeBufferMinutes ?? 10) * 60_000;
+      const arrival = this.input.anchorTime.getTime() - (this.input.officeBufferMinutes ?? 0) * 60_000;
       officeTime = new Date(arrival);
       // Backwards from office arrival: each stop = next stop - leg - dwell
       let t = arrival;

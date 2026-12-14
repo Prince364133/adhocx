@@ -164,6 +164,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
       item.name = editName.trim();
       item.phone = editPhone.trim();
       setIsEditingContact(false);
+      await onRefreshQueue?.();
     } catch (e: any) {
       setContactError(e.message || "Failed to update contact info");
     } finally {
@@ -176,7 +177,10 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
   const isRejected = item.verificationStatus === "REJECTED";
   const isPending = item.verificationStatus === "PENDING";
   const _isUnderReview = item.verificationStatus === "UNDER_REVIEW";
+  const supportsDocWorkflow =
+    item.entityType === "DRIVER" || item.entityType === "VENDOR";
   const isDocumentUpdate =
+    supportsDocWorkflow &&
     item.verificationType === "DOCUMENT_UPDATE_VERIFICATION";
   const updatedDocTypes = Array.isArray(item.pendingDocumentChanges?.updatedDocTypes)
     ? item.pendingDocumentChanges!.updatedDocTypes!
@@ -211,39 +215,51 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
         Close
       </Button>
 
-      <div className="flex flex-wrap" style={{ gap: "0.625rem" }}>
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={() => onDecline(item)}
-          disabled={isProcessing}
-          leftIcon={<XCircle size={15} />}
-        >
-          Decline Application...
-        </Button>
+      {!isVerified ? (
+        <div className="flex flex-wrap" style={{ gap: "0.625rem" }}>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => onDecline(item)}
+            disabled={isProcessing}
+            leftIcon={<XCircle size={15} />}
+          >
+            Decline Application...
+          </Button>
 
-        <Button
-          variant="success"
-          size="sm"
-          onClick={() =>
-            onApprove(
-              item,
-              needsOverride
-                ? overrideReason.trim() || "Approved by admin override"
-                : undefined,
-            )
-          }
-          disabled={approveDisabled}
-          isLoading={isProcessing}
-          leftIcon={<CheckCircle2 size={15} />}
+          <Button
+            variant="success"
+            size="sm"
+            onClick={() =>
+              onApprove(
+                item,
+                needsOverride
+                  ? overrideReason.trim() || "Approved by admin override"
+                  : undefined,
+              )
+            }
+            disabled={approveDisabled}
+            isLoading={isProcessing}
+            leftIcon={<CheckCircle2 size={15} />}
+          >
+            {isProcessing
+              ? "Activating..."
+              : needsOverride
+                ? "Approve with Override"
+                : "Approve & Activate"}
+          </Button>
+        </div>
+      ) : (
+        <span
+          className="text-xs font-bold px-3 py-1 rounded-full"
+          style={{
+            background: "rgba(16, 185, 129, 0.14)",
+            color: "#10b981",
+          }}
         >
-          {isProcessing
-            ? "Activating..."
-            : needsOverride
-              ? "Approve with Override"
-              : "Approve & Activate"}
-        </Button>
-      </div>
+          Verified Account
+        </span>
+      )}
     </div>
   );
 
@@ -254,24 +270,26 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
         onClose={onClose}
         width="min(94vw, 760px)"
         title={`${item.name}${item.organizationName ? ` · ${item.organizationName}` : ""}`}
-        subtitle={`${item.entityType} APPLICATION · ${isDocumentUpdate ? "DOCUMENT UPDATE VERIFICATION" : "ONBOARDING VERIFICATION"}`}
+        subtitle={`${item.entityType} APPLICATION${supportsDocWorkflow ? ` · ${isDocumentUpdate ? "DOCUMENT UPDATE VERIFICATION" : "ONBOARDING VERIFICATION"}` : ""}`}
         badge={
           <div className="flex items-center gap-2 flex-wrap">
-            <span
-              className="text-caption font-bold whitespace-nowrap"
-              style={{
-                color: isDocumentUpdate ? "#d97706" : "var(--text-secondary)",
-                background: isDocumentUpdate
-                  ? "rgba(245, 158, 11, 0.15)"
-                  : "rgba(100, 116, 139, 0.12)",
-                padding: "0.2rem 0.55rem",
-                borderRadius: "999px",
-              }}
-            >
-              {isDocumentUpdate
-                ? "Document Update Verification"
-                : "Onboarding Verification"}
-            </span>
+            {supportsDocWorkflow && (
+              <span
+                className="text-caption font-bold whitespace-nowrap"
+                style={{
+                  color: isDocumentUpdate ? "#d97706" : "var(--text-secondary)",
+                  background: isDocumentUpdate
+                    ? "rgba(245, 158, 11, 0.15)"
+                    : "rgba(100, 116, 139, 0.12)",
+                  padding: "0.2rem 0.55rem",
+                  borderRadius: "999px",
+                }}
+              >
+                {isDocumentUpdate
+                  ? "Document Update Verification"
+                  : "Onboarding Verification"}
+              </span>
+            )}
             <span
               className="text-caption font-bold whitespace-nowrap"
               style={{

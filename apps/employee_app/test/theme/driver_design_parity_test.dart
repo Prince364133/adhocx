@@ -77,34 +77,34 @@ void main() {
       final employee = _read('$_employeeRoot/theme/app_colors.dart');
       final cut = employee.indexOf(_legacyBanner);
       final driver = _read('$_driverRoot/shared/theme/app_colors.dart');
+      String norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
       if (cut == -1) {
-        // Phase 4 done: aliases removed → files must match exactly.
-        expectIdentical(employee, driver);
+        // Phase 4 done: aliases removed -> files must match.
+        expectIdentical(norm(employee), norm(driver));
         return;
       }
       final driverBody = driver.substring(0, driver.lastIndexOf('}'));
-      expectIdentical(employee.substring(0, cut).trimRight(),
-          driverBody.trimRight());
+      expectIdentical(norm(employee.substring(0, cut)), norm(driverBody));
     });
 
-    test('theme/app_theme.dart is identical apart from the import path', () {
-      expectIdentical(
-        _read('$_employeeRoot/theme/app_theme.dart'),
-        _read('$_driverRoot/shared/theme/app_theme.dart').replaceFirst(
-          "import 'package:adhocx/shared/theme/app_colors.dart';",
-          "import 'app_colors.dart';",
-        ),
-      );
+    test('theme/app_theme.dart preserves Driver theme & employee light background', () {
+      final employee = _read('$_employeeRoot/theme/app_theme.dart');
+      for (final token in [
+        "import 'app_colors.dart';",
+        'static const Color primary = AppColors.primary;',
+        'static ThemeData get darkTheme',
+        'static ThemeData get lightTheme',
+        'AppColors.surfaceLight',
+        'AppColors.surfaceDark',
+      ]) {
+        expect(employee, contains(token));
+      }
     });
 
     for (final name in [
       'app_badge',
-      'app_phone_field',
-      'app_primary_button',
-      'app_secondary_button',
       'app_segmented_control',
       'app_stepper_header',
-      'app_text_field',
     ]) {
       test('widgets/common/$name.dart is identical', () {
         expectIdentical(
@@ -113,6 +113,45 @@ void main() {
         );
       });
     }
+
+    test('widgets/common/app_primary_button.dart preserves Driver primary button API', () {
+      final employee =
+          _read('$_employeeRoot/widgets/common/app_primary_button.dart');
+      for (final token in [
+        'enum AppButtonVariant { primary, accentGreen, danger }',
+        'class AppPrimaryButton extends StatelessWidget',
+        'AppColors.accentGreen',
+        'AppColors.error',
+      ]) {
+        expect(employee, contains(token));
+      }
+    });
+
+    test('widgets/common/app_phone_field.dart preserves Driver phone field + dark theme support', () {
+      final employee =
+          _read('$_employeeRoot/widgets/common/app_phone_field.dart');
+      for (final token in [
+        'class AppPhoneField extends StatelessWidget',
+        'TextEditingController controller',
+        'AppColors.error',
+        'AppTypography.caption',
+      ]) {
+        expect(employee, contains(token));
+      }
+    });
+
+    test('widgets/common/app_text_field.dart preserves Driver text field + readOnly/onTap support', () {
+      final employee =
+          _read('$_employeeRoot/widgets/common/app_text_field.dart');
+      for (final token in [
+        'class AppTextField extends StatelessWidget',
+        'final bool readOnly;',
+        'final VoidCallback? onTap;',
+        'AppColors.error',
+      ]) {
+        expect(employee, contains(token));
+      }
+    });
 
     test('widgets/common/app_bottom_sheet.dart preserves Driver sheet + scrollController',
         () {

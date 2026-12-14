@@ -6,6 +6,7 @@ import { AuditService } from '../../../modules/audit/audit.service';
 import { isValidShiftDate, isValidShiftTime } from '../replanning/cutoff-policy';
 import { CorporateAutoPlannerService } from './corporate-auto-planner.service';
 import { CorporateShiftDemandService } from './corporate-shift-demand.service';
+import { CorporateDemandReconcilerService } from './corporate-demand-reconciler.service';
 import { isOvernightShift } from './shift-calendar';
 
 export interface CreateShiftTemplateInput {
@@ -92,6 +93,7 @@ export class CorporateShiftTemplateService {
     private readonly audit: AuditService,
     @Optional() private readonly autoPlanner?: CorporateAutoPlannerService,
     @Optional() demand?: CorporateShiftDemandService,
+    @Optional() private readonly demandReconciler?: CorporateDemandReconcilerService,
   ) {
     this.demand = demand ?? new CorporateShiftDemandService(db);
   }
@@ -337,7 +339,18 @@ export class CorporateShiftTemplateService {
       entityType: 'CORPORATE_SHIFT_TEMPLATE',
       metadata: { tenantId, name, loginTime, logoutTime, weekdays, employeeIds, isOvernight },
     });
-    if (template.isActive && template.employeeIds?.length) {
+    if (this.demandReconciler) {
+      await this.demandReconciler
+        .reconcileShiftTemplateChange(tenantId, template.id, {
+          action: 'UPDATED',
+          previous: current,
+          current: template,
+          actorUserId,
+        })
+        .catch((err) =>
+          this.logger.warn(`Auto-route reconciliation after shift update failed: ${err?.message ?? err}`),
+        );
+    } else if (template.isActive && template.employeeIds?.length) {
       await this.generateDemandAndPlan(template.id);
     }
     if (isManager) {
@@ -359,6 +372,17 @@ export class CorporateShiftTemplateService {
       throw new ForbiddenException('Manager identity is required to delete a shift template');
     }
 
+    const existingBeforeDelete =
+      typeof (this.db as any).corporateShiftTemplate?.findFirst === 'function'
+        ? await this.db.corporateShiftTemplate.findFirst({
+            where: {
+              id: shiftId,
+              tenantId,
+              ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+            },
+          })
+        : null;
+
     const deleted = await this.db.corporateShiftTemplate.deleteMany({
       where: {
         id: shiftId,
@@ -367,6 +391,18 @@ export class CorporateShiftTemplateService {
       },
     });
     if (deleted.count !== 1) throw new NotFoundException('Shift template not found');
+
+    if (this.demandReconciler && existingBeforeDelete) {
+      await this.demandReconciler
+        .reconcileShiftTemplateChange(tenantId, shiftId, {
+          action: 'DELETED',
+          previous: existingBeforeDelete,
+          actorUserId,
+        })
+        .catch((err) =>
+          this.logger.warn(`Auto-route reconciliation after shift delete failed: ${err?.message ?? err}`),
+        );
+    }
 
     await this.audit.log({
       action: 'CORPORATE_SHIFT_TEMPLATE_DELETED',
@@ -574,7 +610,23 @@ export class CorporateShiftTemplateService {
         entityType: 'CORPORATE_SHIFT_TEMPLATE',
         metadata: { tenantId, addedEmployeeIds },
       });
-      if (template.isActive) await this.generateDemandAndPlan(template.id);
+      if (this.demandReconciler && template.isActive) {
+        const refreshed = await this.db.corporateShiftTemplate.findUnique({ where: { id: template.id } });
+        if (refreshed) {
+          await this.demandReconciler
+            .reconcileShiftTemplateChange(tenantId, template.id, {
+              action: 'UPDATED',
+              previous: template,
+              current: refreshed,
+              actorUserId,
+            })
+            .catch((err) =>
+              this.logger.warn(`Auto-route reconciliation after shift import failed: ${err?.message ?? err}`),
+            );
+        }
+      } else if (template.isActive) {
+        await this.generateDemandAndPlan(template.id);
+      }
     }
 
     return {

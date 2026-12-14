@@ -509,12 +509,25 @@ export const routesApi = {
     ),
   tracking: (routeId: string) => apiRequest<RouteTracking>(`/corporate/trips/routes/${routeId}/tracking`),
   timeline: (routeId: string) => apiRequest<RouteTimeline>(`/corporate/trips/routes/${routeId}/timeline`),
+  toggle: (routeId: string, body: { enabled: boolean; reason?: string }) =>
+    apiRequest<{
+      routeId: string;
+      isEnabled: boolean;
+      status: string;
+      disabledAt?: string | null;
+      disabledReason?: string | null;
+      cutoffHours: number;
+      cutoffAt: string;
+    }>(`/corporate/routes/${encodeURIComponent(routeId)}/toggle`, {
+      method: 'PATCH',
+      body,
+    }),
 };
 
 export const tripsApi = {
   /**
    * Cancel / reschedule a transport request on behalf of an employee
-   * (POST /corporate/trips/requests/:id/reschedule; CORPORATE_ADMIN). The API enforces the 9-hour
+   * (POST /corporate/trips/requests/:id/reschedule; CORPORATE_ADMIN). The API enforces the 6-hour
    * cutoff; the admin override endpoint is platform-ADMIN only and is never called from here.
    */
   rescheduleOrCancel: (

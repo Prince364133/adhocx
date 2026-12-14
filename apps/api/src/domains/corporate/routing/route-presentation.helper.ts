@@ -85,11 +85,11 @@ export interface RouteFinancialsDto {
   } | null;
 }
 
-const DEFAULT_APPROACH_LEAD_MINUTES = 30;
-const DEFAULT_DISPATCH_WINDOW_MINUTES = 30;
-const DEFAULT_RETRY_INTERVAL_MINUTES = 5;
-const DEFAULT_STOP_DWELL_MINUTES = 10;
-const DEFAULT_OFFICE_BUFFER_MINUTES = 10;
+const DEFAULT_APPROACH_LEAD_MINUTES = 20;
+const DEFAULT_DISPATCH_WINDOW_MINUTES = 10;
+const DEFAULT_RETRY_INTERVAL_MINUTES = 2;
+const DEFAULT_STOP_DWELL_MINUTES = 5;
+const DEFAULT_OFFICE_BUFFER_MINUTES = 0;
 const LOGOUT_STAGING_LEAD_MINUTES = 15;
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {

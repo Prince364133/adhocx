@@ -121,6 +121,8 @@ Future<
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('no-show count comes from the server and is not seeded from preferences',
       () async {
     SharedPreferences.setMockInitialValues({

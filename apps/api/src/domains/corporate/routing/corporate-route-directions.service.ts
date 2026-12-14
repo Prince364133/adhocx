@@ -146,7 +146,7 @@ export class CorporateRouteDirectionsService {
     for (const leg of cached.legs) {
       const stop = stopById.get(leg.fromStopId);
       if (!stop) continue;
-      const expected = Number(stop.dwellBufferSeconds ?? (stop.stopType === 'PICKUP' ? 600 : 0));
+      const expected = Number(stop.dwellBufferSeconds ?? (stop.stopType === 'PICKUP' ? 300 : 0));
       if (Number(leg.dwellBufferSeconds) !== expected) {
         return false;
       }
@@ -186,7 +186,7 @@ export class CorporateRouteDirectionsService {
         phone: s.employeePhone || emp.phoneNumber || null,
         lat: Number(s.latitude),
         lng: Number(s.longitude),
-        dwellBufferSeconds: Number(s.dwellBufferSeconds ?? (s.stopType === 'PICKUP' ? 600 : 0)),
+        dwellBufferSeconds: Number(s.dwellBufferSeconds ?? (s.stopType === 'PICKUP' ? 300 : 0)),
         plannedEta: s.plannedEta ? new Date(s.plannedEta) : undefined,
       };
     });

@@ -1,0 +1,630 @@
+name: "Frontend & Mobile Pipeline (Cloudflare Workers & GitHub Releases)"
+
+on:
+  push:
+    branches: [production, main, staging, develop]
+    tags: ['v*']
+  pull_request:
+    branches: [production, main, staging, develop]
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: "Cloudflare deploy target (auto = production only on production branch, otherwise preview)"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - production
+          - preview
+      version_tag:
+        description: "Optional Mobile Release Version Tag (e.g. v1.0.60)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  deployments: write
+
+concurrency:
+  group: frontend-pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/production' && !startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  # ============================================================================
+  # 1. Frontend Quality Gate (Lint, Typecheck & Unit Tests)
+  # ============================================================================
+  frontend-quality-gate:
+    name: "Frontend Lint, Typecheck & Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Shared Contracts
+        run: pnpm --filter @adhocx/contracts build
+
+      - name: Lint & Typecheck Web Applications
+        run: |
+          pnpm --filter @adhocx/admin lint
+          pnpm --filter @adhocx/admin typecheck
+          pnpm --filter @adhocx/corporate lint
+          pnpm --filter @adhocx/corporate typecheck
+          pnpm --filter @adhocx/ops lint
+          pnpm --filter @adhocx/ops typecheck
+          pnpm --filter @adhocx/fleet lint
+          pnpm --filter @adhocx/fleet typecheck
+
+      - name: Run Web App Unit Tests
+        run: |
+          pnpm --filter @adhocx/corporate test
+          pnpm --filter @adhocx/fleet test
+
+  # ============================================================================
+  # 2. Deploy All Next.js Dashboards & Panels Exclusively to Cloudflare Workers
+  #    - Admin Dashboard:     admin.adhocx.com     (apps/admin)
+  #    - Corporate Dashboard: dashboard.adhocx.com (apps/corporate)
+  #    - OPS Panel:           ops.adhocx.com       (apps/ops)
+  #    - Fleet Portal:        fleet.adhocx.com     (apps/fleet)
+  # ============================================================================
+  deploy-nextjs-cloudflare:
+    name: "Cloudflare Workers (${{ matrix.app.label }})"
+    needs: [frontend-quality-gate]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - name: admin
+            label: "Admin Dashboard - admin.adhocx.com"
+            dir: apps/admin
+          - name: corporate
+            label: "Corporate Dashboard - dashboard.adhocx.com"
+            dir: apps/corporate
+          - name: ops
+            label: "OPS Panel - ops.adhocx.com"
+            dir: apps/ops
+          - name: fleet
+            label: "Fleet Portal - fleet.adhocx.com"
+            dir: apps/fleet
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Shared Contracts
+        run: pnpm --filter @adhocx/contracts build
+
+      - name: Build Next.js App for Cloudflare Workers (OpenNext)
+        working-directory: ${{ matrix.app.dir }}
+        env:
+          NEXT_PUBLIC_API_URL: https://api.adhocx.com/api/v1
+          NEXT_PUBLIC_FLEET_API_URL: https://api.adhocx.com/api/v1/fleet
+          NEXT_PUBLIC_OPS_URL: https://ops.adhocx.com
+          NEXT_PUBLIC_ADMIN_URL: https://admin.adhocx.com
+          NEXT_PUBLIC_MARKETING_URL: https://adhocx.com
+          NEXT_PUBLIC_GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_API_KEY || secrets.GOOGLE_MAPS_API_KEY || '' }}
+        run: npx --yes @opennextjs/cloudflare@1.14.4 build
+
+      - name: Determine Deployment Mode
+        id: mode
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" = "production" ]; then
+            is_prod=true
+            alias=production
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.deploy_target }}" = "production" ] && [ "${{ github.ref_name }}" = "production" ]; then
+            is_prod=true
+            alias=production
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.deploy_target }}" = "auto" ] && [ "${{ github.ref_name }}" = "production" ]; then
+            is_prod=true
+            alias=production
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            is_prod=false
+            alias="pr-${{ github.event.pull_request.number }}"
+          else
+            is_prod=false
+            alias="${{ github.ref_name }}"
+          fi
+
+          has_cf=false
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            has_cf=true
+          fi
+
+          if [ "$is_prod" = "true" ] && [ "$has_cf" = "false" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required for production deployment."
+            exit 1
+          fi
+
+          echo "is_prod=$is_prod" >> "$GITHUB_OUTPUT"
+          echo "has_cf=$has_cf" >> "$GITHUB_OUTPUT"
+          echo "alias=$alias" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy Production Worker to Cloudflare
+        if: steps.mode.outputs.is_prod == 'true'
+        working-directory: ${{ matrix.app.dir }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: Upload Cloudflare Worker Preview Version
+        if: steps.mode.outputs.is_prod != 'true' && steps.mode.outputs.has_cf == 'true'
+        working-directory: ${{ matrix.app.dir }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 versions upload --preview-alias="${{ steps.mode.outputs.alias }}"
+
+      - name: Validate Cloudflare Packaging (Dry Run)
+        if: steps.mode.outputs.is_prod != 'true' && steps.mode.outputs.has_cf != 'true'
+        working-directory: ${{ matrix.app.dir }}
+        run: npx --yes wrangler@4 deploy --dry-run
+
+  # ============================================================================
+  # 3. Deploy Marketing Website to Cloudflare Workers (adhocx.com, www.adhocx.com)
+  # ============================================================================
+  deploy-marketing-cloudflare:
+    name: "Cloudflare Workers (Marketing - adhocx.com)"
+    needs: [frontend-quality-gate]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Astro Marketing Site
+        env:
+          API_URL: https://api.adhocx.com/api/v1
+          PUBLIC_API_URL: https://api.adhocx.com/api/v1
+        run: pnpm --filter @adhocx/marketing build
+
+      - name: Determine Deployment Mode
+        id: mode
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" = "production" ]; then
+            is_prod=true
+            alias=production
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.deploy_target }}" != "preview" ] && [ "${{ github.ref_name }}" = "production" ]; then
+            is_prod=true
+            alias=production
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            is_prod=false
+            alias="pr-${{ github.event.pull_request.number }}"
+          else
+            is_prod=false
+            alias="${{ github.ref_name }}"
+          fi
+
+          has_cf=false
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            has_cf=true
+          fi
+
+          if [ "$is_prod" = "true" ] && [ "$has_cf" = "false" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required for production deployment."
+            exit 1
+          fi
+
+          echo "is_prod=$is_prod" >> "$GITHUB_OUTPUT"
+          echo "has_cf=$has_cf" >> "$GITHUB_OUTPUT"
+          echo "alias=$alias" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy Production Marketing Site to Cloudflare
+        if: steps.mode.outputs.is_prod == 'true'
+        working-directory: apps/marketing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: Upload Cloudflare Worker Preview Version
+        if: steps.mode.outputs.is_prod != 'true' && steps.mode.outputs.has_cf == 'true'
+        working-directory: apps/marketing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 versions upload --preview-alias="${{ steps.mode.outputs.alias }}"
+
+      - name: Validate Cloudflare Packaging (Dry Run)
+        if: steps.mode.outputs.is_prod != 'true' && steps.mode.outputs.has_cf != 'true'
+        working-directory: apps/marketing
+        run: npx --yes wrangler@4 deploy --dry-run
+
+  # ============================================================================
+  # 4. Deploy Flutter Web App to Cloudflare Workers (app.adhocx.com, m.adhocx.com)
+  # ============================================================================
+  deploy-mobile-web-cloudflare:
+    name: "Cloudflare Workers (Mobile Web - app.adhocx.com)"
+    needs: [frontend-quality-gate]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Install Flutter Dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: Static Analysis Gate
+        working-directory: apps/mobile
+        run: flutter analyze --no-pub --no-fatal-infos
+
+      - name: Configure Google Maps Browser Key
+        working-directory: apps/mobile
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          GOOGLE_MAPS_BROWSER_API_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_API_KEY }}
+        run: |
+          if [ -n "$GOOGLE_MAPS_BROWSER_API_KEY" ] || [ -n "$GOOGLE_MAPS_API_KEY" ]; then
+            node scripts/configure-google-maps.js
+          elif [ "${{ github.ref_name }}" = "production" ]; then
+            echo "::error::GOOGLE_MAPS_BROWSER_API_KEY or GOOGLE_MAPS_API_KEY is required on production."
+            exit 1
+          else
+            echo "/* preview placeholder without maps secret */" > web/maps-config.js
+          fi
+
+      - name: Build Flutter Web Release
+        working-directory: apps/mobile
+        run: |
+          flutter build web --release --no-tree-shake-icons \
+            --dart-define=API_URL=https://api.adhocx.com/api/v1 \
+            --dart-define=API_BASE_URL=https://api.adhocx.com/api/v1 \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --dart-define=GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_BROWSER_API_KEY || secrets.GOOGLE_MAPS_API_KEY }}
+
+      - name: Determine Deployment Mode
+        id: mode
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" = "production" ]; then
+            is_prod=true
+            alias=production
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.deploy_target }}" != "preview" ] && [ "${{ github.ref_name }}" = "production" ]; then
+            is_prod=true
+            alias=production
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            is_prod=false
+            alias="pr-${{ github.event.pull_request.number }}"
+          else
+            is_prod=false
+            alias="${{ github.ref_name }}"
+          fi
+
+          has_cf=false
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            has_cf=true
+          fi
+
+          if [ "$is_prod" = "true" ] && [ "$has_cf" = "false" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required for production deployment."
+            exit 1
+          fi
+
+          echo "is_prod=$is_prod" >> "$GITHUB_OUTPUT"
+          echo "has_cf=$has_cf" >> "$GITHUB_OUTPUT"
+          echo "alias=$alias" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy Production Mobile Web to Cloudflare
+        if: steps.mode.outputs.is_prod == 'true'
+        working-directory: apps/mobile
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy
+
+      - name: Upload Cloudflare Worker Preview Version
+        if: steps.mode.outputs.is_prod != 'true' && steps.mode.outputs.has_cf == 'true'
+        working-directory: apps/mobile
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 versions upload --preview-alias="${{ steps.mode.outputs.alias }}"
+
+      - name: Validate Cloudflare Packaging (Dry Run)
+        if: steps.mode.outputs.is_prod != 'true' && steps.mode.outputs.has_cf != 'true'
+        working-directory: apps/mobile
+        run: npx --yes wrangler@4 deploy --dry-run
+
+  # ============================================================================
+  # 5. Build Android APK & AAB Directly on GitHub CI/CD
+  # ============================================================================
+  build-android:
+    name: "Build Android APK & AAB"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+          cache: "gradle"
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Configure Android Signing Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ] && [ -n "$ANDROID_STORE_PASSWORD" ]; then
+            echo "Configuring release keystore from GitHub Secrets..."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > apps/mobile/android/app/adhocx-release.keystore
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=adhocx-release.keystore\n' \
+              "$ANDROID_STORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" \
+              > apps/mobile/android/key.properties
+          else
+            echo "Release keystore secrets not set; configuring fallback debug keystore..."
+            mkdir -p ~/.android ~/.config/.android
+            if [ ! -f ~/.android/debug.keystore ]; then
+              keytool -genkey -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            fi
+            cp ~/.android/debug.keystore ~/.config/.android/debug.keystore || true
+          fi
+
+      - name: Install Flutter Dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: Static Analysis Gate
+        working-directory: apps/mobile
+        run: flutter analyze --no-pub --no-fatal-infos
+
+      - name: Configure Google Maps API Keys
+        working-directory: apps/mobile
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          GOOGLE_MAPS_BROWSER_API_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_API_KEY }}
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+        run: |
+          if [ -n "$GOOGLE_MAPS_ANDROID_API_KEY" ] || [ -n "$GOOGLE_MAPS_API_KEY" ] || [ -n "$GOOGLE_MAPS_BROWSER_API_KEY" ]; then
+            node scripts/configure-google-maps.js
+          else
+            echo "Google Maps secrets not set on this run; skipping maps-config generation."
+          fi
+
+      - name: Build Android APK (Release)
+        working-directory: apps/mobile
+        run: |
+          flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation \
+            --dart-define=API_URL=https://api.adhocx.com/api/v1 \
+            --dart-define=API_BASE_URL=https://api.adhocx.com/api/v1 \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --dart-define=GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_API_KEY }}
+
+      - name: Build Android App Bundle (AAB)
+        working-directory: apps/mobile
+        run: |
+          flutter build appbundle --release --no-tree-shake-icons --android-skip-build-dependency-validation \
+            --dart-define=API_URL=https://api.adhocx.com/api/v1 \
+            --dart-define=API_BASE_URL=https://api.adhocx.com/api/v1 \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --dart-define=GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_API_KEY }}
+
+      - name: Prepare Android Release Artifacts
+        run: |
+          mkdir -p release-android
+          PUBSPEC_VER=$(grep '^version:' apps/mobile/pubspec.yaml | head -n1 | awk '{print $2}' | cut -d'+' -f1)
+          if [ -n "${{ github.event.inputs.version_tag }}" ]; then
+            TAG="${{ github.event.inputs.version_tag }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "$PUBSPEC_VER" ]; then
+            TAG="v${PUBSPEC_VER}-b${{ github.run_number }}"
+          else
+            TAG="v1.0.${{ github.run_number }}"
+          fi
+          echo "Using release tag: $TAG"
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk "release-android/adhocx-driver-vendor-${TAG}.apk"
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk "release-android/adhocx-app-latest.apk"
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk "release-android/adhocx-driver-vendor.apk"
+          cp apps/mobile/build/app/outputs/bundle/release/app-release.aab "release-android/adhocx-driver-vendor-${TAG}.aab"
+          cp apps/mobile/build/app/outputs/bundle/release/app-release.aab "release-android/adhocx-app-latest.aab"
+          cp apps/mobile/build/app/outputs/bundle/release/app-release.aab "release-android/adhocx-driver-vendor.aab"
+          ls -lh release-android/
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: adhocx-android-apk
+          path: release-android/*.apk
+          retention-days: 30
+
+      - name: Upload Android AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: adhocx-android-aab
+          path: release-android/*.aab
+          retention-days: 30
+
+  # ============================================================================
+  # 6. Build iOS Release Archive (production branch / release tags only)
+  # ============================================================================
+  build-ios:
+    name: "Build iOS Release Archive"
+    if: >-
+      github.ref == 'refs/heads/production' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Install Flutter Dependencies
+        working-directory: apps/mobile
+        run: |
+          flutter precache --ios
+          flutter pub get
+
+      - name: Configure Google Maps API Keys
+        working-directory: apps/mobile
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          GOOGLE_MAPS_IOS_API_KEY: ${{ secrets.GOOGLE_MAPS_IOS_API_KEY }}
+        run: |
+          if [ -n "$GOOGLE_MAPS_IOS_API_KEY" ] || [ -n "$GOOGLE_MAPS_API_KEY" ]; then
+            node scripts/configure-google-maps.js
+          else
+            echo "Google Maps secrets not set; skipping iOS Maps.xcconfig."
+          fi
+
+      - name: Build iOS App (Release Unsigned)
+        working-directory: apps/mobile
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=API_URL=https://api.adhocx.com/api/v1 \
+            --dart-define=API_BASE_URL=https://api.adhocx.com/api/v1 \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
+            --dart-define=GOOGLE_MAPS_API_KEY=${{ secrets.GOOGLE_MAPS_API_KEY }}
+
+      - name: Package iOS Distribution Archive
+        run: |
+          mkdir -p release-ios/Payload
+          PUBSPEC_VER=$(grep '^version:' apps/mobile/pubspec.yaml | head -n1 | awk '{print $2}' | cut -d'+' -f1)
+          if [ -n "${{ github.event.inputs.version_tag }}" ]; then
+            TAG="${{ github.event.inputs.version_tag }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "$PUBSPEC_VER" ]; then
+            TAG="v${PUBSPEC_VER}-b${{ github.run_number }}"
+          else
+            TAG="v1.0.${{ github.run_number }}"
+          fi
+          cp -r apps/mobile/build/ios/iphoneos/Runner.app release-ios/Payload/
+          cd release-ios
+          zip -r "adhocx-driver-vendor-${TAG}-ios.zip" Payload
+          rm -rf Payload
+          ls -lh
+
+      - name: Upload iOS Archive Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: adhocx-ios-release
+          path: release-ios/*.zip
+          retention-days: 30
+
+  # ============================================================================
+  # 7. Publish Unified GitHub Release (APK, AAB, iOS) on production / v* tags
+  # ============================================================================
+  publish-mobile-release:
+    name: "Publish GitHub Mobile Release"
+    needs: [build-android, build-ios]
+    if: >-
+      !cancelled() &&
+      needs.build-android.result == 'success' &&
+      (github.ref == 'refs/heads/production' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Download Built Mobile Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: adhocx-*
+          path: all-releases
+          merge-multiple: true
+
+      - name: Create or Update GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PUBSPEC_VER=$(grep '^version:' apps/mobile/pubspec.yaml | head -n1 | awk '{print $2}' | cut -d'+' -f1)
+          if [ -n "${{ github.event.inputs.version_tag }}" ]; then
+            TAG="${{ github.event.inputs.version_tag }}"
+          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${{ github.ref_name }}"
+          elif [ -n "$PUBSPEC_VER" ]; then
+            TAG="v${PUBSPEC_VER}-b${{ github.run_number }}"
+          else
+            TAG="v1.0.${{ github.run_number }}"
+          fi
+          echo "Publishing GitHub Release for tag: $TAG"
+          ls -lh all-releases/
+
+          gh release create "$TAG" all-releases/* \
+            --title "AdhocX Mobile Release $TAG" \
+            --notes "### AdhocX Driver & Vendor Mobile Release ($TAG)
+
+            Direct binary downloads from GitHub CI/CD:
+            - **Latest Android APK (.apk)**: https://github.com/${{ github.repository }}/releases/latest/download/adhocx-app-latest.apk
+            - **Driver/Vendor APK (.apk)**: https://github.com/${{ github.repository }}/releases/latest/download/adhocx-driver-vendor.apk
+            - **Android App Bundle (.aab)**: https://github.com/${{ github.repository }}/releases/latest/download/adhocx-app-latest.aab" \
+            --repo "${{ github.repository }}" || \
+          gh release upload "$TAG" all-releases/* --clobber --repo "${{ github.repository }}"

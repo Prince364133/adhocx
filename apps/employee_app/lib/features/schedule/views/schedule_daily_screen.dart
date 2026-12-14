@@ -152,6 +152,9 @@ class _ScheduleDailyScreenState extends State<ScheduleDailyScreen> {
                               : 'Trip',
                       time: time,
                       route: route,
+                      status: (item['status'] ?? item['stopStatus'])?.toString(),
+                      cancellationReason:
+                          item['cancellationReason']?.toString(),
                     ),
                     () => context.push(
                       isDrop
