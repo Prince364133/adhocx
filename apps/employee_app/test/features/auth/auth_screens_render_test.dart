@@ -151,7 +151,7 @@ void main() {
         find.widgetWithText(ElevatedButton, 'Get started'));
     expect(
       cta.style?.backgroundColor?.resolve(const {}),
-      AppColors.primary,
+      AppColors.employeeWelcomeCta,
     );
     expect(tester.takeException(), isNull);
   });

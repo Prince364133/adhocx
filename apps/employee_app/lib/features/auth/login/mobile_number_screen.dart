@@ -7,6 +7,7 @@ import 'package:adhocx_employee/models/auth_state.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/buttons/employee_primary_button.dart';
 import 'package:adhocx_employee/shared/components/inputs/employee_otp_input.dart';
+import 'package:adhocx_employee/shared/components/navigation/employee_app_bar.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
@@ -97,8 +98,10 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     final auth = context.watch<EmployeeAuthProvider>();
     final canSignIn = _hasValidPhone && _otpRequested && _otp.length == 6;
     final errorMessage = auth.errorMessage;
-    final heroHeight = (MediaQuery.sizeOf(context).height * 0.25)
-        .clamp(128.0, 220.0)
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final compactLayout = screenHeight <= 700;
+    final heroHeight = (screenHeight * (compactLayout ? 0.26 : 0.27))
+        .clamp(128.0, compactLayout ? 212.0 : 224.0)
         .toDouble();
 
     return Scaffold(
@@ -109,7 +112,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
         children: [
           const EmployeeAuthPhotoBackdrop(
             imageHeightFactor: 0.4,
-            imageAlignment: Alignment.center,
+            imageAlignment: Alignment(0, 0.5),
           ),
           SafeArea(
             bottom: false,
@@ -134,7 +137,12 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                 ),
                 Expanded(
                   child: EmployeeAuthPanel(
-                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      24,
+                      28,
+                      24,
+                      16,
+                    ),
                     child: SingleChildScrollView(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
@@ -143,43 +151,35 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                         children: [
                           Row(
                             children: [
-                              SizedBox(
-                                width: 44,
-                                height: 44,
-                                child: IconButton(
-                                  tooltip: 'Back',
-                                  onPressed: () =>
-                                      context.go(AppRoutes.welcome),
-                                  style: IconButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    backgroundColor: AppColors.gray700,
-                                    shape: const CircleBorder(),
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.arrow_back_rounded,
-                                    size: 20,
-                                  ),
-                                ),
+                              EmployeeBackButton(
+                                color: AppColors.textPrimaryLight,
+                                onPressed: () => context.go(AppRoutes.welcome),
                               ),
                               const SizedBox(width: AppSpacing.sm + 2),
                               Text(
                                 'Sign in',
                                 style: AppTypography.h1(
-                                  color: AppColors.employeeHeader,
-                                  fontSize: 26,
+                                  color: AppColors.textPrimaryLight,
+                                  fontSize: 28,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: AppSpacing.lg),
+                          SizedBox(
+                            height:
+                                compactLayout ? AppSpacing.lg : AppSpacing.xxl,
+                          ),
                           Text(
                             'Use your registered mobile number and the 6-digit OTP sent to your phone.',
                             style: AppTypography.body(
                               color: AppColors.textSecondaryLight,
+                              fontSize: 14,
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.md),
+                          SizedBox(
+                            height:
+                                compactLayout ? AppSpacing.md : AppSpacing.xxl,
+                          ),
                           Text(
                             'Mobile number',
                             style: AppTypography.label(
@@ -187,7 +187,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.xs),
+                          const SizedBox(height: AppSpacing.sm),
                           TextField(
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
@@ -280,32 +280,10 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               ),
                             ),
                           ],
-                          const SizedBox(height: AppSpacing.md),
-                          Text(
-                            'Enter OTP',
-                            style: AppTypography.label(
-                              color: AppColors.textPrimaryLight,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          SizedBox(
+                            height:
+                                compactLayout ? AppSpacing.xs : AppSpacing.sm,
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          EmployeeOtpInput(
-                            key: ValueKey(
-                              '${_otpRequested}_${_phoneController.text}',
-                            ),
-                            autofocus: false,
-                            boxSize: 50,
-                            boxHeight: 48,
-                            hasError:
-                                auth.state.status == AuthStatus.invalidOtp,
-                            onChanged: (value) => setState(() {
-                              _otp = value;
-                            }),
-                            onCompleted: (value) => setState(() {
-                              _otp = value;
-                            }),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(
@@ -332,6 +310,37 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               ),
                             ),
                           ),
+                          SizedBox(
+                            height:
+                                compactLayout ? AppSpacing.md : AppSpacing.xl,
+                          ),
+                          Text(
+                            'Enter OTP',
+                            style: AppTypography.label(
+                              color: AppColors.textPrimaryLight,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(
+                            height:
+                                compactLayout ? AppSpacing.sm : AppSpacing.lg,
+                          ),
+                          EmployeeOtpInput(
+                            key: ValueKey(
+                              '${_otpRequested}_${_phoneController.text}',
+                            ),
+                            autofocus: false,
+                            boxSize: 50,
+                            boxHeight: 48,
+                            hasError:
+                                auth.state.status == AuthStatus.invalidOtp,
+                            onChanged: (value) => setState(() {
+                              _otp = value;
+                            }),
+                            onCompleted: (value) => setState(() {
+                              _otp = value;
+                            }),
+                          ),
                           if (errorMessage != null) ...[
                             const SizedBox(height: AppSpacing.sm),
                             Row(
@@ -354,12 +363,20 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               ],
                             ),
                           ],
-                          const SizedBox(height: AppSpacing.lg),
+                          SizedBox(
+                            height: compactLayout
+                                ? AppSpacing.lg
+                                : AppSpacing.xxl +
+                                    AppSpacing.xl +
+                                    AppSpacing.sm,
+                          ),
                           EmployeePrimaryButton(
                             label: 'Sign in',
-                            height: 50,
+                            height: 48,
                             borderRadius: 12,
                             backgroundColor: AppColors.employeeHeader,
+                            disabledBackgroundColor: AppColors.employeeHeader,
+                            disabledForegroundColor: Colors.white,
                             isLoading: _isVerifyingOtp,
                             onPressed:
                                 canSignIn && !_isVerifyingOtp ? _signIn : null,

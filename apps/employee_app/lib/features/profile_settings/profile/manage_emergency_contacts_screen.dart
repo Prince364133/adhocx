@@ -91,6 +91,21 @@ class _ManageEmergencyContactsScreenState
     }
   }
 
+  Future<EmergencyContactFormResult?> _showContactForm(
+    EmergencyContactFormArgs args,
+  ) {
+    return showModalBottomSheet<EmergencyContactFormResult>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EmergencyContactFormScreen(
+        args: args,
+        asBottomSheet: true,
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -170,10 +185,7 @@ class _ManageEmergencyContactsScreenState
   Future<void> _addContactManually() async {
     final data = _data();
     if (data == null || _mutating) return;
-    final result = await context.push<EmergencyContactFormResult>(
-      AppRoutes.emergencyContactForm,
-      extra: const EmergencyContactFormArgs(),
-    );
+    final result = await _showContactForm(const EmergencyContactFormArgs());
     final contact = result?.contact;
     if (contact == null || !mounted) return;
     setState(() => _mutating = true);
@@ -218,7 +230,6 @@ class _ManageEmergencyContactsScreenState
     }
     if (result.contacts.isEmpty) return;
 
-    final router = GoRouter.of(context);
     setState(() {
       _mutating = true;
       _permissionDenied = false;
@@ -227,9 +238,8 @@ class _ManageEmergencyContactsScreenState
     var failed = 0;
     try {
       for (var index = 0; index < result.contacts.length; index++) {
-        final formResult = await router.push<EmergencyContactFormResult>(
-          AppRoutes.emergencyContactForm,
-          extra: EmergencyContactFormArgs(
+        final formResult = await _showContactForm(
+          EmergencyContactFormArgs(
             importedContacts: result.contacts,
             importedIndex: index,
           ),
@@ -275,10 +285,8 @@ class _ManageEmergencyContactsScreenState
   Future<void> _editContact(EmployeeEmergencyContact existing) async {
     final data = _data();
     if (data == null || _mutating) return;
-    final result = await context.push<EmergencyContactFormResult>(
-      AppRoutes.emergencyContactForm,
-      extra: EmergencyContactFormArgs(contact: existing),
-    );
+    final result =
+        await _showContactForm(EmergencyContactFormArgs(contact: existing));
     if (result == null || !mounted) return;
     setState(() => _mutating = true);
     try {
@@ -703,10 +711,12 @@ class EmergencyContactAccessScreen extends StatelessWidget {
 
 class EmergencyContactFormScreen extends StatefulWidget {
   final EmergencyContactFormArgs args;
+  final bool asBottomSheet;
 
   const EmergencyContactFormScreen({
     super.key,
     this.args = const EmergencyContactFormArgs(),
+    this.asBottomSheet = false,
   });
 
   @override
@@ -797,7 +807,7 @@ class _EmergencyContactFormScreenState
   void _save() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final relationship = _relationship;
-    context.pop(
+    Navigator.of(context).pop(
       EmergencyContactFormResult.saved(
         EmployeeEmergencyContact(
           id: _existingContact?.id ??
@@ -831,7 +841,7 @@ class _EmergencyContactFormScreenState
       ),
     );
     if (confirmed == true && mounted) {
-      context.pop(const EmergencyContactFormResult.remove());
+      Navigator.of(context).pop(const EmergencyContactFormResult.remove());
     }
   }
 
@@ -1051,132 +1061,208 @@ class _EmergencyContactFormScreenState
     );
   }
 
+  Widget _formFields(BuildContext context, {bool shrinkWrap = false}) {
+    final palette = EmployeePalette.of(context);
+    return Form(
+      key: _formKey,
+      child: ListView(
+        shrinkWrap: shrinkWrap,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageHorizontal,
+          AppSpacing.sm,
+          AppSpacing.pageHorizontal,
+          AppSpacing.lg,
+        ),
+        children: [
+          if (_isImported) ...[
+            _importReviewHeader(),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          FeatureSectionCard(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            borderColor: AppColors.employeeBorder,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _nameField(),
+                const SizedBox(height: AppSpacing.md),
+                _phoneField(),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  'Relationship (optional)',
+                  style: AppTypography.caption(
+                    color: AppColors.textPrimaryLight,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final relationship in _relationships)
+                      _relationshipChip(relationship),
+                  ],
+                ),
+                if (_isImported) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Divider(color: palette.border.withAlpha(180), height: 1),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.sms_rounded,
+                        color: AppColors.employeeHeader,
+                        size: 15,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'This person will receive SMS alerts when you activate SOS.',
+                          style: AppTypography.caption(
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _formActions() {
+    final isEditing = _isEditing;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.pageHorizontal,
+          AppSpacing.sm,
+          AppSpacing.pageHorizontal,
+          AppSpacing.md,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            EmployeePrimaryButton(
+              label: isEditing ? 'Save changes' : 'Save contact',
+              onPressed: _save,
+            ),
+            if (isEditing) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: OutlinedButton(
+                  onPressed: _remove,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    side: const BorderSide(color: AppColors.error),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.borderMd,
+                    ),
+                  ),
+                  child: Text(
+                    'Remove contact',
+                    style: AppTypography.button(color: AppColors.error),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomSheet(BuildContext context) {
+    final title = _isEditing
+        ? 'Edit emergency contact'
+        : _isImported
+            ? 'Review emergency contact'
+            : 'Add emergency contact';
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        child: Material(
+          color: Colors.white,
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.borderLight,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.pageHorizontal,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  AppSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: AppTypography.h4(
+                          color: AppColors.textPrimaryLight,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(child: _formFields(context, shrinkWrap: true)),
+              _formActions(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.asBottomSheet) return _buildBottomSheet(context);
+
     final isEditing = _isEditing;
-    final palette = EmployeePalette.of(context);
     return Scaffold(
       backgroundColor: AppColors.employeeBackground,
       appBar: EmployeeBrandedAppBar(
         title: isEditing ? 'Edit emergency contact' : 'Add emergency contact',
       ),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.pageHorizontal,
-              AppSpacing.md,
-              AppSpacing.pageHorizontal,
-              AppSpacing.lg,
-            ),
-            children: [
-              if (_isImported) ...[
-                _importReviewHeader(),
-                const SizedBox(height: AppSpacing.md),
-              ],
-              FeatureSectionCard(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                borderColor: AppColors.employeeBorder,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _nameField(),
-                    const SizedBox(height: AppSpacing.md),
-                    _phoneField(),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      'Relationship (optional)',
-                      style: AppTypography.caption(
-                        color: AppColors.textPrimaryLight,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        for (final relationship in _relationships)
-                          _relationshipChip(relationship),
-                      ],
-                    ),
-                    if (_isImported) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      Divider(color: palette.border.withAlpha(180), height: 1),
-                      const SizedBox(height: AppSpacing.sm),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.sms_rounded,
-                            color: AppColors.employeeHeader,
-                            size: 15,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              'This person will receive SMS alerts when you activate SOS.',
-                              style: AppTypography.caption(
-                                color: palette.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.pageHorizontal,
-            AppSpacing.sm,
-            AppSpacing.pageHorizontal,
-            AppSpacing.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              EmployeePrimaryButton(
-                label: isEditing
-                    ? 'Save changes'
-                    : _isImported
-                        ? 'Save contact'
-                        : 'Save contact',
-                onPressed: _save,
-              ),
-              if (isEditing) ...[
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  width: double.infinity,
-                  height: 46,
-                  child: OutlinedButton(
-                    onPressed: _remove,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      side: const BorderSide(color: AppColors.error),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: AppRadius.borderMd,
-                      ),
-                    ),
-                    child: Text(
-                      'Remove contact',
-                      style: AppTypography.button(color: AppColors.error),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+      body: SafeArea(child: _formFields(context)),
+      bottomNavigationBar: _formActions(),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:adhocx_employee/features/profile_settings/profile_settings.dart';
@@ -6,6 +7,7 @@ import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/services/employee_api_client.dart';
+import 'package:adhocx_employee/shared/illustrations/profile_illustrations.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
 import 'package:adhocx_employee/state/employee_feature_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
@@ -20,6 +22,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuthRepository implements EmployeeAuthRepository {
+  _FakeAuthRepository({this.signOutCompleter});
+
+  final Completer<void>? signOutCompleter;
+
   @override
   Future<void> sendOtp(String mobileNumber) async {}
   @override
@@ -56,7 +62,7 @@ class _FakeAuthRepository implements EmployeeAuthRepository {
   }) async {}
 
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() => signOutCompleter?.future ?? Future<void>.value();
   @override
   Future<void> deleteAccount() async {}
 
@@ -90,7 +96,9 @@ final _screens = <String, Widget Function()>{
 late ThemeProvider _theme;
 
 Future<void> _pump(WidgetTester tester, Widget screen,
-    {bool dark = false, String tripsResponse = '{"data":[]}'}) async {
+    {bool dark = false,
+    String tripsResponse = '{"data":[]}',
+    EmployeeAuthRepository? authRepository}) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -127,7 +135,9 @@ Future<void> _pump(WidgetTester tester, Widget screen,
   await tester.pumpWidget(MultiProvider(
     providers: [
       ChangeNotifierProvider(
-        create: (_) => EmployeeAuthProvider(repository: _FakeAuthRepository()),
+        create: (_) => EmployeeAuthProvider(
+          repository: authRepository ?? _FakeAuthRepository(),
+        ),
       ),
       ChangeNotifierProvider(
         create: (_) => EmployeeFeatureProvider(),
@@ -228,10 +238,66 @@ void main() {
     expect(find.byType(LogoutConfirmSheet), findsOneWidget);
     expect(find.text('Sign out?'), findsOneWidget);
     expect(find.text('Stay signed in'), findsOneWidget);
+    expect(
+        tester.getSize(find.byType(SignOutConfirmBadge)), const Size(56, 56));
+    expect(
+      tester.widget<Text>(find.text('Sign out?')).style?.fontSize,
+      18,
+    );
+    expect(
+      tester
+          .getSize(
+            find.ancestor(
+              of: find.text('Sign out'),
+              matching: find.byType(ElevatedButton),
+            ),
+          )
+          .height,
+      48,
+    );
+    expect(
+      tester.getSize(find.byType(OutlinedButton)).height,
+      48,
+    );
 
     await tester.tap(find.text('Stay signed in'));
     await tester.pumpAndSettle();
     expect(find.byType(LogoutConfirmSheet), findsNothing);
+  });
+
+  testWidgets('sign-out progress matches the confirmation sheet design',
+      (tester) async {
+    final signOutCompleter = Completer<void>();
+    await _pump(
+      tester,
+      const ProfileOverviewScreen(),
+      authRepository: _FakeAuthRepository(signOutCompleter: signOutCompleter),
+    );
+
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign out'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Signing out...'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    final signOutButton = tester.widget<ElevatedButton>(
+      find.ancestor(
+        of: find.text('Signing out...'),
+        matching: find.byType(ElevatedButton),
+      ),
+    );
+    expect(
+      signOutButton.style?.backgroundColor?.resolve(
+        const {WidgetState.disabled},
+      ),
+      const Color(0xFFAF443E),
+    );
+
+    signOutCompleter.complete();
+    await tester.pumpAndSettle();
   });
 
   test(
@@ -252,9 +318,9 @@ void main() {
     await tester.ensureVisible(find.text('Trip History'));
     await tester.tap(find.text('Trip History'));
     await tester.pumpAndSettle();
-    expect(find.text('Trip History'), findsOneWidget);
+    expect(find.text('Trip history'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Profile'), findsWidgets);
     expect(find.text('Edit Profile'), findsNothing);

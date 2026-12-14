@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../../../shared/components/navigation/employee_app_bar.dart';
 import '../../../shared/components/map/employee_map_canvas.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
@@ -73,10 +74,9 @@ class _AddressLocationPickerScreenState
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        tooltip: 'Back',
+                      EmployeeBackButton(
+                        color: palette.textPrimary,
                         onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back_rounded),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(right: AppSpacing.lg),
