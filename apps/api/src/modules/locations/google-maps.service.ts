@@ -639,6 +639,81 @@ export class GoogleMapsService {
   }
 
   /**
+   * Computes the shortest driving route across 2+ ordered or waypoint-optimized coordinates
+   * using Google Routes API v2 (`encodedPolyline` + distance + duration).
+   */
+  async computeOptimizedMultiStopRoute(points: LatLng[]): Promise<RoadRouteResult | null> {
+    if (!Array.isArray(points) || points.length < 2) return null;
+    if (points.length === 2) {
+      return this.computeRoadRoute(points[0], points[1]);
+    }
+    const origin = points[0];
+    const destination = points[points.length - 1];
+    const intermediates = points.slice(1, -1);
+    const cacheKey = `multi:${points.map((p) => `${Number(p.latitude).toFixed(3)},${Number(p.longitude).toFixed(3)}`).join('>')}`;
+    const cached = this.routeCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.result;
+    }
+    if (!this.apiKey) {
+      return this.calculateFallbackRoadRoute(
+        Number(origin.latitude),
+        Number(origin.longitude),
+        Number(destination.latitude),
+        Number(destination.longitude),
+      );
+    }
+    try {
+      const responseData = await this.postJson(
+        'routes.googleapis.com',
+        '/directions/v2:computeRoutes',
+        JSON.stringify({
+          origin: { location: { latLng: { latitude: Number(origin.latitude), longitude: Number(origin.longitude) } } },
+          destination: { location: { latLng: { latitude: Number(destination.latitude), longitude: Number(destination.longitude) } } },
+          intermediates: intermediates.map((p) => ({
+            location: { latLng: { latitude: Number(p.latitude), longitude: Number(p.longitude) } },
+          })),
+          optimizeWaypointOrder: intermediates.length > 1,
+          travelMode: 'DRIVE',
+          routingPreference: 'TRAFFIC_AWARE',
+          computeAlternativeRoutes: false,
+        }),
+        {
+          'X-Goog-Api-Key': this.apiKey,
+          'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration,routes.description,routes.polyline.encodedPolyline',
+        },
+      );
+      const topRoute = this.pickShortestRoute(responseData?.routes);
+      if (topRoute) {
+        const distanceMeters = Number(topRoute.distanceMeters || 0);
+        const distanceKm = Number((distanceMeters / 1000).toFixed(2));
+        const rawDurationSec = topRoute.duration ? parseFloat(topRoute.duration.replace('s', '')) : 0;
+        const durationSeconds = Math.round(rawDurationSec);
+        const durationMinutes = Math.max(1, Math.round(durationSeconds / 60));
+        const result: RoadRouteResult = {
+          distanceKm,
+          distanceMeters,
+          durationMinutes,
+          durationSeconds,
+          routeDescription: topRoute.description,
+          encodedPolyline: topRoute.polyline?.encodedPolyline,
+          isRealRoad: true,
+        };
+        setBounded(this.routeCache, cacheKey, { result, expiresAt: Date.now() + this.CACHE_TTL_MS }, MAPS_CACHE_MAX);
+        return result;
+      }
+    } catch (err: any) {
+      this.logger.warn(`[GoogleMapsService] Multi-stop route failed (${err.message}).`);
+    }
+    return this.calculateFallbackRoadRoute(
+      Number(origin.latitude),
+      Number(origin.longitude),
+      Number(destination.latitude),
+      Number(destination.longitude),
+    );
+  }
+
+  /**
    * Computes driver ETA and road distance to pickup location.
    */
   async computeDriverEta(driverLoc: LatLng, pickupLoc: LatLng): Promise<DriverEtaResult> {

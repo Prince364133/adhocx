@@ -96,10 +96,6 @@ class UserProfileExtendedScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    IconButton(
-                      onPressed: () {},
-                      icon: const Icon(Icons.edit_outlined, color: Colors.white),
-                    ),
                   ],
                 ),
               ),
@@ -107,12 +103,13 @@ class UserProfileExtendedScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg),
 
               // Menu List Items Container
-              Container(
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              Material(
+                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                  side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: List.generate(menuItems.length, (index) {
                     final item = menuItems[index];

@@ -219,7 +219,7 @@ class AppLanguageService {
       'Sync Live Offers': 'Sync Live Offers',
       'Trip Successfully Completed!': 'Trip Successfully Completed!',
       'Earnings credited directly to your AdhocX Driver Wallet.': 'Earnings credited directly to your AdhocX Driver Wallet.',
-      'Rate Passenger ⭐': 'Rate Passenger ⭐',
+      'Rate Passenger': 'Rate Passenger',
       'LOOK FOR NEXT TRIP →': 'LOOK FOR NEXT TRIP →',
 
       // Opportunities Screen
@@ -476,7 +476,7 @@ class AppLanguageService {
       'Sync Live Offers': 'लाइव ऑफ़र सिंक करें',
       'Trip Successfully Completed!': 'यात्रा सफलतापूर्वक पूर्ण हुई!',
       'Earnings credited directly to your AdhocX Driver Wallet.': 'कमाई सीधे आपके AdhocX चालक वॉलेट में जमा कर दी गई है।',
-      'Rate Passenger ⭐': 'यात्री को रेट करें ⭐',
+      'Rate Passenger': 'यात्री को रेट करें',
       'LOOK FOR NEXT TRIP →': 'अगली यात्रा खोजें →',
 
       // Opportunities Screen
@@ -733,7 +733,7 @@ class AppLanguageService {
       'Sync Live Offers': 'లైవ్ ఆఫర్‌లను సింక్ చేయండి',
       'Trip Successfully Completed!': 'ట్రిప్ విజయవంతంగా పూర్తయింది!',
       'Earnings credited directly to your AdhocX Driver Wallet.': 'ఆదాయం నేరుగా మీ AdhocX డ్రైవర్ వాలెట్‌కు జమ చేయబడింది.',
-      'Rate Passenger ⭐': 'ప్రయాణీకుడికి రేటింగ్ ఇవ్వండి ⭐',
+      'Rate Passenger': 'ప్రయాణీకుడికి రేటింగ్ ఇవ్వండి',
       'LOOK FOR NEXT TRIP →': 'తదుపరి ట్రిప్ కోసం చూడండి →',
 
       // Opportunities Screen

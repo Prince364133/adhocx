@@ -1,5 +1,5 @@
 import { IsNotEmpty, IsOptional, IsString, IsBoolean } from 'class-validator';
-import { VerificationStatus } from '../enums';
+import { VerificationStatus, VerificationType } from '../enums';
 
 export class CreateUserProfileDto {
   @IsOptional()
@@ -111,6 +111,8 @@ export class UserProfileDto {
   phone!: string;
   email?: string;
   verificationStatus!: VerificationStatus;
+  verificationType?: VerificationType;
+  pendingDocumentChanges?: Record<string, any>;
   gstNumber?: string;
   address?: string;
   createdAt!: string;

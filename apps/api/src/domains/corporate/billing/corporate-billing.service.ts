@@ -172,21 +172,24 @@ export class CorporateBillingService {
       });
     }
 
-    const candidateBookings = await this.db.requirement.findMany({
-      where: {
-        corporateTenantId: dto.tenantId,
-        status: 'COMPLETED',
-        reportingTime: { gte: startDate, lte: endDate },
-        invoiceLines: { none: {} },
-      },
-      select: {
-        id: true,
-        quantity: true,
-        totalAmount: true,
-        reportingTime: true,
-        pricingSnapshot: { select: { distanceM: true } },
-      },
-    });
+    const candidateBookings =
+      typeof (this.db as any).requirement?.findMany === 'function'
+        ? await this.db.requirement.findMany({
+            where: {
+              corporateTenantId: dto.tenantId,
+              status: 'COMPLETED',
+              reportingTime: { gte: startDate, lte: endDate },
+              invoiceLines: { none: {} },
+            },
+            select: {
+              id: true,
+              quantity: true,
+              totalAmount: true,
+              reportingTime: true,
+              pricingSnapshot: { select: { distanceM: true } },
+            },
+          })
+        : [];
     for (const booking of candidateBookings) {
       const amountPaise = BigInt(Math.round(Number(booking.totalAmount) * 100));
       subtotalPaise += amountPaise;

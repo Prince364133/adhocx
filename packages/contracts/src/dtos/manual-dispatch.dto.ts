@@ -62,8 +62,8 @@ export class UpdateOpsDispatchConfigDto {
 
 export class OpsManualRequirementQueryDto extends PaginationQueryDto {
   @IsOptional()
-  @IsIn(['NEEDS_MANUAL', 'ALL_ACTIVE', 'OFFERS_PENDING', 'COMPLETED'])
-  queue?: 'NEEDS_MANUAL' | 'ALL_ACTIVE' | 'OFFERS_PENDING' | 'COMPLETED';
+  @IsIn(['NEEDS_MANUAL', 'ALL_ACTIVE', 'OFFERS_PENDING', 'IN_PROGRESS', 'COMPLETED'])
+  queue?: 'NEEDS_MANUAL' | 'ALL_ACTIVE' | 'OFFERS_PENDING' | 'IN_PROGRESS' | 'COMPLETED';
 
   @IsOptional()
   @IsString()
@@ -131,6 +131,7 @@ export class OpsManualAssignmentSummaryDto {
   driverPhone?: string;
   vehiclePlate?: string;
   tripId?: string;
+  tripStatus?: string;
   status!: string;
   createdAt!: string;
 }
@@ -171,6 +172,9 @@ export class OpsManualRequirementDetailDto extends OpsManualRequirementListItemD
   offers?: OpsManualOfferSummaryDto[];
   assignments?: OpsManualAssignmentSummaryDto[];
   routePoints?: OpsRoutePointDto[];
+  encodedPolyline?: string;
+  routeDistanceKm?: number;
+  routeDurationMinutes?: number;
   customBookingItinerary?: Record<string, unknown>;
 }
 

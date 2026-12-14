@@ -302,7 +302,7 @@ void main() {
         ];
 
     testWidgets(
-        'deletes individual notification via delete icon and persists synthetic dismissal',
+        'deletes individual notification via swipe-left and persists synthetic dismissal',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -314,10 +314,7 @@ void main() {
       expect(find.text('New Trip Offer Available!'), findsOneWidget);
       expect(find.text('System Announcement'), findsOneWidget);
 
-      final deleteIcons = find.byTooltip('Delete notification');
-      expect(deleteIcons, findsNWidgets(2));
-
-      await tester.tap(deleteIcons.first);
+      await tester.drag(find.text('New Trip Offer Available!'), const Offset(-500, 0));
       await tester.pumpAndSettle();
 
       expect(find.text('New Trip Offer Available!'), findsNothing);

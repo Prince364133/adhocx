@@ -60,7 +60,9 @@ void syncDriverLocationLoops({required bool available, String? activeTripId}) {
     _tripPingerTripId = activeTripId;
     _tripPinger = buildTripLocationPinger(
       activeTripId,
-      getFix: () => PermissionService.instance.getDispatchFix(),
+      getFix: () async =>
+          await PermissionService.instance.getTripActionFix() ??
+          await PermissionService.instance.getDispatchFix(),
       sendPing: (tripId, fix) async {
         final p = fix.position;
         await DriverService.instance.sendLocationPing(
@@ -69,6 +71,7 @@ void syncDriverLocationLoops({required bool available, String? activeTripId}) {
           lng: p.longitude,
           speed: p.speed,
           heading: p.heading,
+          accuracyM: p.accuracy,
         );
       },
       movementTriggerFactory: kIsWeb

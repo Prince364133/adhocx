@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/networking/api_client.dart';
 import '../../core/utils/app_toast.dart';
 import '../../routes/app_routes.dart';
@@ -12,11 +13,42 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/aadhaar_consent_sheet.dart';
+import '../../widgets/common/app_primary_button.dart';
 
 /// Screen 3: KYC & Verification screen — dynamic, live API integrated with in-page document preview and upload.
 class KycVerificationScreen extends StatefulWidget {
   final String? initialFilter;
-  const KycVerificationScreen({super.key, this.initialFilter});
+  final Map<String, dynamic>? initialProfile;
+  const KycVerificationScreen({
+    super.key,
+    this.initialFilter,
+    this.initialProfile,
+  });
+
+  /// Converts relative, base64, localhost, or CDN paths into reachable URLs for this client.
+  static String resolveDocumentUrl(String? rawUrl) {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return '';
+    final trimmed = rawUrl.trim();
+
+    if (trimmed.startsWith('data:image') || trimmed.startsWith('data:application/pdf')) {
+      return trimmed;
+    }
+
+    final serverOrigin = ApiClient.instance.baseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '');
+
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      if (trimmed.contains('localhost') || trimmed.contains('127.0.0.1')) {
+        return trimmed.replaceAll(
+          RegExp(r'http://(localhost|127\.0\.0\.1)(:\d+)?'),
+          serverOrigin,
+        );
+      }
+      return trimmed;
+    }
+
+    final cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+    return '$serverOrigin$cleanPath';
+  }
 
   @override
   State<KycVerificationScreen> createState() => _KycVerificationScreenState();
@@ -26,7 +58,9 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
   final ImagePicker _picker = ImagePicker();
   bool _isLoading = true;
   bool _isUploading = false;
+  bool _isSubmittingUpdate = false;
   Map<String, dynamic> _profile = {};
+  final Set<String> _pendingUpdatedDocTypes = {};
   late String _activeFilter;
 
   @override
@@ -40,15 +74,35 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
     } else {
       _activeFilter = 'all';
     }
-    _fetchProfile();
+    if (widget.initialProfile != null) {
+      _profile = Map<String, dynamic>.from(widget.initialProfile!);
+      _hydrateStagedUpdates(_profile);
+      _isLoading = false;
+    } else {
+      _fetchProfile();
+    }
+  }
+
+  void _hydrateStagedUpdates(Map<String, dynamic> profile) {
+    final pending = profile['pendingDocumentChanges'];
+    if (pending is Map && pending['stagedDocTypes'] is List) {
+      for (final raw in (pending['stagedDocTypes'] as List)) {
+        final norm = raw.toString().trim().toUpperCase();
+        if (norm.isNotEmpty && norm != 'PROFILE_PHOTO') {
+          _pendingUpdatedDocTypes.add(norm);
+        }
+      }
+    }
   }
 
   Future<void> _fetchProfile() async {
     try {
       final res = await DriverService.instance.getProfile(forceRefresh: true);
       if (mounted && res is Map) {
+        final mapped = Map<String, dynamic>.from(res);
         setState(() {
-          _profile = Map<String, dynamic>.from(res);
+          _profile = mapped;
+          _hydrateStagedUpdates(mapped);
           _isLoading = false;
         });
       }
@@ -57,32 +111,9 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
     }
   }
 
-  /// Converts relative, base64, localhost, or CDN image paths into fully-qualified URLs.
-  static String resolveDocumentUrl(String? rawUrl) {
-    if (rawUrl == null || rawUrl.trim().isEmpty) return '';
-    final trimmed = rawUrl.trim();
-
-    // Base64 Data URI
-    if (trimmed.startsWith('data:image')) {
-      return trimmed;
-    }
-
-    // Absolute HTTP(S) URL
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      if (trimmed.contains('localhost') || trimmed.contains('127.0.0.1')) {
-        return trimmed.replaceAll(
-          RegExp(r'http://(localhost|127\.0\.0\.1)(:\d+)?'),
-          'https://api.adhocx.com',
-        );
-      }
-      return trimmed;
-    }
-
-    // Relative path (e.g. /uploads/uuid.jpg, uploads/uuid.jpg)
-    final cleanPath = trimmed.startsWith('/') ? trimmed : '/$trimmed';
-    final apiBase = ApiClient.instance.baseUrl.replaceAll('/api/v1', '');
-    return '$apiBase$cleanPath';
-  }
+  /// Converts relative, base64, localhost, or CDN paths into reachable URLs for this client.
+  static String resolveDocumentUrl(String? rawUrl) =>
+      KycVerificationScreen.resolveDocumentUrl(rawUrl);
 
   Future<void> _showUploadSourcePicker(String docType, String docTitle) async {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -223,57 +254,27 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
           fileName: filename,
           mimeType: mimeType,
         );
-        DigioService.instance
-            .checkUploadedLiveness(fileBytes: bytes, fileName: filename)
-            .catchError((_) => <String, dynamic>{});
       } else {
-        final uploadRes = await DriverService.instance.uploadKycDocument(
+        await DriverService.instance.uploadKycDocument(
           documentType: docType,
           fileBytes: bytes,
           filename: filename,
           mimeType: mimeType,
         );
-        final uploadedUrl = uploadRes is Map ? uploadRes['url']?.toString() : null;
-        if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
-          if (docType == 'AADHAR_FRONT' || docType == 'AADHAR_BACK') {
-            DigioService.instance
-                .analyzeStoredIdCard(
-                  frontDocUrl: uploadedUrl,
-                  expectedIds: const ['AADHAAR'],
-                  saveMaskedToDriver: true,
-                  aadhaarSide: docType == 'AADHAR_BACK' ? 'BACK' : 'FRONT',
-                )
-                .catchError((_) => <String, dynamic>{});
-          } else if (docType == 'PAN_CARD') {
-            DigioService.instance
-                .analyzeStoredIdCard(
-                  frontDocUrl: uploadedUrl,
-                  expectedIds: const ['PAN'],
-                  saveMaskedToDriver: false,
-                )
-                .catchError((_) => <String, dynamic>{});
-          } else if (docType == 'DRIVING_LICENSE') {
-            DigioService.instance
-                .analyzeStoredIdCard(
-                  frontDocUrl: uploadedUrl,
-                  expectedIds: const ['DRIVING_LICENCE'],
-                  saveMaskedToDriver: false,
-                )
-                .catchError((_) => <String, dynamic>{});
-          } else if (docType == 'RC_FRONT') {
-            DigioService.instance
-                .analyzeStoredIdCard(
-                  frontDocUrl: uploadedUrl,
-                  expectedIds: const ['RC'],
-                  saveMaskedToDriver: false,
-                )
-                .catchError((_) => <String, dynamic>{});
-          }
-        }
       }
 
       if (mounted) {
-        AppToast.showSuccess('$docTitle uploaded successfully!', context: context);
+        if (docType != 'PROFILE_PHOTO') {
+          setState(() {
+            _pendingUpdatedDocTypes.add(docType.toUpperCase());
+          });
+          AppToast.showSuccess(
+            '$docTitle uploaded. Tap "Submit for Verification" below to send for review.',
+            context: context,
+          );
+        } else {
+          AppToast.showSuccess('$docTitle uploaded successfully!', context: context);
+        }
         await _fetchProfile();
       }
     } catch (e) {
@@ -283,6 +284,70 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
       }
     } finally {
       if (mounted) setState(() => _isUploading = false);
+    }
+  }
+
+  Future<void> _confirmAndSubmitDocumentUpdate() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 22),
+            SizedBox(width: 8),
+            Expanded(child: Text('Confirm Document Verification')),
+          ],
+        ),
+        content: Text(
+          'Submitting updated documents will place your account under Document Update Verification and pause your active access until an administrator approves the updated documents. Do you want to proceed?',
+          style: AppTypography.body(
+            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Confirm for Verification'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSubmittingUpdate = true);
+    try {
+      await DriverService.instance.submitDocumentUpdate(
+        updatedDocTypes: _pendingUpdatedDocTypes.toList(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _pendingUpdatedDocTypes.clear();
+        _isSubmittingUpdate = false;
+      });
+      AppToast.showSuccess(
+        'Submitted for Document Update Verification. Access will restore after approval.',
+        context: context,
+      );
+      context.go(AppRoutes.waitlistGateScreen);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSubmittingUpdate = false);
+        AppToast.showError(AppToast.cleanErrorMessage(e), context: context);
+      }
     }
   }
 
@@ -494,6 +559,44 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
       }
     }
 
+    final lowerUri = Uri.tryParse(resolvedUrl)?.path.toLowerCase() ?? resolvedUrl.toLowerCase();
+    if (lowerUri.endsWith('.pdf') || resolvedUrl.startsWith('data:application/pdf')) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.picture_as_pdf_rounded, size: 48, color: AppColors.primary),
+            const SizedBox(height: 10),
+            Text(
+              '$title (PDF Document)',
+              textAlign: TextAlign.center,
+              style: AppTypography.body(
+                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+              ),
+              onPressed: () async {
+                final uri = Uri.tryParse(resolvedUrl);
+                if (uri != null) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: const Text('View PDF Document'),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Image.network(
       resolvedUrl,
       fit: BoxFit.contain,
@@ -576,31 +679,45 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
             : 'Vehicle documents required for commercial trips and compliance.')
         : (_activeFilter == 'identity'
             ? (isVerified
-                ? 'Your driving license, Aadhaar, PAN, and selfie are verified.'
+                ? 'Your driving license, Aadhaar, and PAN documents are verified.'
                 : 'Identity documents required for driver profile verification.')
             : (isVerified
                 ? 'Your KYC documents are verified and approved.'
                 : (isUnderReview
-                    ? 'Your documents are being reviewed by the AdhocX team.'
+                    ? ((_profile['verificationType'] ?? '').toString().toUpperCase() ==
+                            'DOCUMENT_UPDATE_VERIFICATION'
+                        ? 'Your updated documents are under Document Update Verification.'
+                        : 'Your documents are being reviewed by the AdhocX team.')
                     : (isRejected
                         ? (_profile['rejectionReason']?.toString() ?? 'Please re-upload your valid documents.')
                         : 'Complete and submit your KYC documents.'))));
 
-    // Check individual document uploads from live profile, session user, or nested kycDocuments
+    // Check individual document uploads from live profile, signed documents list, session user, or kycDocuments
     final driverProf = user?.driverProfile ?? {};
     final kycDocs = (_profile['kycDocuments'] is Map ? _profile['kycDocuments'] as Map : null) ??
                     (driverProf['kycDocuments'] is Map ? driverProf['kycDocuments'] as Map : null) ?? {};
+    final rawDocsList = _profile['documents'] is List ? (_profile['documents'] as List) : const [];
 
-    final dlFront = _profile['dlFrontUrl'] ?? driverProf['dlFrontUrl'] ?? kycDocs['dlFrontUrl'];
-    final dlBack = _profile['dlBackUrl'] ?? driverProf['dlBackUrl'] ?? kycDocs['dlBackUrl'];
-    final rcFront = _profile['rcFrontUrl'] ?? _profile['rcDocUrl'] ?? driverProf['rcFrontUrl'] ?? driverProf['rcDocUrl'] ?? kycDocs['rcFrontUrl'] ?? kycDocs['rcDocUrl'];
-    final rcBack = _profile['rcBackUrl'] ?? driverProf['rcBackUrl'] ?? kycDocs['rcBackUrl'];
-    final insUrl = _profile['insuranceDocUrl'] ?? driverProf['insuranceDocUrl'] ?? kycDocs['insuranceDocUrl'];
-    final vehUrl = _profile['vehiclePhotoUrl'] ?? driverProf['vehiclePhotoUrl'] ?? kycDocs['vehiclePhotoUrl'];
-    final aadharFront = _profile['aadharFrontUrl'] ?? driverProf['aadharFrontUrl'] ?? kycDocs['aadharFrontUrl'];
-    final aadharBack = _profile['aadharBackUrl'] ?? driverProf['aadharBackUrl'] ?? kycDocs['aadharBackUrl'];
-    final panUrl = _profile['panDocUrl'] ?? driverProf['panDocUrl'] ?? kycDocs['panDocUrl'];
-    final photoUrl = _profile['profilePhotoUrl'] ?? driverProf['profilePhotoUrl'] ?? kycDocs['profilePhotoUrl'] ?? user?.effectivePhotoUrl ?? user?.photoUrl;
+    String? findSignedDocUrl(List<String> types) {
+      for (final item in rawDocsList) {
+        if (item is Map) {
+          final dt = (item['documentType'] ?? item['type'] ?? '').toString().toUpperCase();
+          final url = (item['fileUrl'] ?? item['url'] ?? '').toString().trim();
+          if (types.contains(dt) && url.isNotEmpty) return url;
+        }
+      }
+      return null;
+    }
+
+    final dlFront = _profile['dlFrontUrl'] ?? findSignedDocUrl(['DRIVING_LICENSE', 'DL_FRONT']) ?? driverProf['dlFrontUrl'] ?? kycDocs['dlFrontUrl'];
+    final dlBack = _profile['dlBackUrl'] ?? findSignedDocUrl(['DL_BACK', 'DRIVING_LICENSE_BACK']) ?? driverProf['dlBackUrl'] ?? kycDocs['dlBackUrl'];
+    final rcFront = _profile['rcFrontUrl'] ?? _profile['rcDocUrl'] ?? findSignedDocUrl(['RC_FRONT', 'RC_BOOK']) ?? driverProf['rcFrontUrl'] ?? driverProf['rcDocUrl'] ?? kycDocs['rcFrontUrl'] ?? kycDocs['rcDocUrl'];
+    final rcBack = _profile['rcBackUrl'] ?? findSignedDocUrl(['RC_BACK']) ?? driverProf['rcBackUrl'] ?? kycDocs['rcBackUrl'];
+    final insUrl = _profile['insuranceDocUrl'] ?? findSignedDocUrl(['INSURANCE']) ?? driverProf['insuranceDocUrl'] ?? kycDocs['insuranceDocUrl'];
+    final vehUrl = _profile['vehiclePhotoUrl'] ?? findSignedDocUrl(['VEHICLE_PHOTO']) ?? driverProf['vehiclePhotoUrl'] ?? kycDocs['vehiclePhotoUrl'];
+    final aadharFront = _profile['aadharFrontUrl'] ?? findSignedDocUrl(['AADHAR_FRONT']) ?? driverProf['aadharFrontUrl'] ?? kycDocs['aadharFrontUrl'];
+    final aadharBack = _profile['aadharBackUrl'] ?? findSignedDocUrl(['AADHAR_BACK']) ?? driverProf['aadharBackUrl'] ?? kycDocs['aadharBackUrl'];
+    final panUrl = _profile['panDocUrl'] ?? findSignedDocUrl(['PAN_CARD']) ?? driverProf['panDocUrl'] ?? kycDocs['panDocUrl'];
 
     final hasDl = (dlFront != null && dlFront.toString().trim().isNotEmpty) || (dlBack != null && dlBack.toString().trim().isNotEmpty);
     final hasRc = rcFront != null && rcFront.toString().trim().isNotEmpty;
@@ -609,17 +726,8 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
     final hasVeh = vehUrl != null && vehUrl.toString().trim().isNotEmpty;
     final hasAadhar = (aadharFront != null && aadharFront.toString().trim().isNotEmpty) || (aadharBack != null && aadharBack.toString().trim().isNotEmpty);
     final hasPan = panUrl != null && panUrl.toString().trim().isNotEmpty;
-    final hasPhoto = photoUrl != null && photoUrl.toString().trim().isNotEmpty;
 
     final List<_KycDocItem> allItems = [
-      _KycDocItem(
-        icon: Icons.account_circle_outlined,
-        title: 'Profile Photo / Selfie',
-        docType: 'PROFILE_PHOTO',
-        category: 'identity',
-        isUploaded: hasPhoto,
-        frontUrl: photoUrl?.toString(),
-      ),
       _KycDocItem(
         icon: Icons.drive_eta_outlined,
         title: 'Driving License',
@@ -828,197 +936,26 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                               ),
                               const SizedBox(height: AppSpacing.lg),
 
-                              // ── Digio Automated Verification Checks ───────────────
-                              FutureBuilder<Map<String, dynamic>>(
-                                future: DigioService.instance.getMyVerifications(),
-                                builder: (context, _) {
-                                  return ValueListenableBuilder<Map<String, dynamic>>(
-                                    valueListenable: DigioService.instance.latestByTypeNotifier,
-                                    builder: (context, latest, _) {
-                                      final items = <(String, String)>[
-                                        ('DIGILOCKER', 'DigiLocker'),
-                                        ('AADHAAR_MASK', 'Aadhaar Masked'),
-                                        ('PAN', 'PAN'),
-                                        ('DRIVING_LICENSE', 'Driving License'),
-                                        ('VEHICLE_RC', 'Vehicle RC'),
-                                        ('FACE_MATCH', 'Face Match'),
-                                        ('LIVENESS', 'Selfie Liveness'),
-                                        ('BANK_ACCOUNT', 'Bank Account'),
-                                      ];
-                                      return Container(
-                                        padding: const EdgeInsets.all(AppSpacing.md),
-                                        decoration: BoxDecoration(
-                                          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-                                          borderRadius: BorderRadius.circular(AppRadius.lg),
-                                          border: Border.all(
-                                            color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                                          ),
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.verified_user_rounded,
-                                                  size: 18,
-                                                  color: isDark ? AppColors.primaryLight : AppColors.primary,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Expanded(
-                                                  child: Text(
-                                                    'DigiLocker & Govt KYC Checks',
-                                                    style: AppTypography.body(
-                                                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                                      fontWeight: FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 10),
-                                            Wrap(
-                                              spacing: 6,
-                                              runSpacing: 6,
-                                              children: items.map((entry) {
-                                                final rec = latest[entry.$1];
-                                                final ok = rec?['verified'] == true;
-                                                final complianceBad = rec != null && rec['complianceOk'] == false;
-                                                final score = rec?['matchScore'];
-                                                final color = ok
-                                                    ? (complianceBad ? AppColors.warning : AppColors.accentGreenDark)
-                                                    : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight);
-                                                return Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                                  decoration: BoxDecoration(
-                                                    color: color.withValues(alpha: 0.1),
-                                                    borderRadius: BorderRadius.circular(AppRadius.full),
-                                                    border: Border.all(color: color.withValues(alpha: 0.35)),
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      Icon(
-                                                        ok ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                                                        size: 13,
-                                                        color: color,
-                                                      ),
-                                                      const SizedBox(width: 4),
-                                                      Text(
-                                                        entry.$1 == 'FACE_MATCH' && ok && score != null
-                                                            ? '${entry.$2} ($score%)'
-                                                            : entry.$2,
-                                                        style: TextStyle(
-                                                          fontSize: 11,
-                                                          fontWeight: FontWeight.w600,
-                                                          color: color,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                );
-                                              }).toList(),
-                                            ),
-                                            const SizedBox(height: 10),
-                                            ValueListenableBuilder<String?>(
-                                              valueListenable: DigioService.instance.activeDigilockerRequestId,
-                                              builder: (context, activeKid, _) {
-                                                return Wrap(
-                                                  spacing: 8,
-                                                  runSpacing: 6,
-                                                  children: [
-                                                    ActionChip(
-                                                      avatar: const Icon(Icons.account_balance_wallet_outlined, size: 15),
-                                                      label: const Text('Connect DigiLocker', style: TextStyle(fontSize: 11)),
-                                                      onPressed: () async {
-                                                        try {
-                                                          final s = await withAadhaarConsent(
-                                                            context,
-                                                            () => DigioService.instance.createDigilockerSession(
-                                                              customerIdentifier: _profile['phone']?.toString(),
-                                                              customerName: _profile['fullName']?.toString(),
-                                                            ),
-                                                          );
-                                                          if (s == null) return; // consent declined
-                                                          final url = s['gatewayUrl']?.toString();
-                                                          if (url != null && url.isNotEmpty) {
-                                                            await DigioService.instance.launchGatewayUrl(url);
-                                                          }
-                                                          if (context.mounted) {
-                                                            AppToast.showInfo('Complete DigiLocker authorization then tap Sync.', context: context);
-                                                          }
-                                                        } catch (e) {
-                                                          if (context.mounted) AppToast.showError(AppToast.cleanErrorMessage(e), context: context);
-                                                        }
-                                                      },
-                                                    ),
-                                                    if (activeKid != null)
-                                                      ActionChip(
-                                                        avatar: const Icon(Icons.sync_rounded, size: 15),
-                                                        label: const Text('Sync DigiLocker', style: TextStyle(fontSize: 11)),
-                                                        onPressed: () async {
-                                                          try {
-                                                            final r = await DigioService.instance.syncDigilockerStatus(activeKid);
-                                                            if (r['verified'] == true) {
-                                                              await DigioService.instance.syncDigilockerMedia(activeKid).catchError((_) => <String, dynamic>{});
-                                                              await _fetchProfile();
-                                                            }
-                                                            if (context.mounted) {
-                                                              AppToast.showInfo('DigiLocker status: ${r['status']}', context: context);
-                                                            }
-                                                          } catch (e) {
-                                                            if (context.mounted) AppToast.showError(AppToast.cleanErrorMessage(e), context: context);
-                                                          }
-                                                        },
-                                                      ),
-                                                    ActionChip(
-                                                      avatar: const Icon(Icons.face_retouching_natural, size: 15),
-                                                      label: const Text('Run Face Match', style: TextStyle(fontSize: 11)),
-                                                      onPressed: () async {
-                                                        try {
-                                                          final r = await DigioService.instance.faceMatchStored();
-                                                          if (context.mounted) {
-                                                            AppToast.showInfo(
-                                                              r['verified'] == true
-                                                                  ? 'Face Match passed (${r['matchScore']}%)'
-                                                                  : (r['complianceNotes']?.toString() ?? 'Face match failed'),
-                                                              context: context,
-                                                            );
-                                                          }
-                                                        } catch (e) {
-                                                          if (context.mounted) AppToast.showError(AppToast.cleanErrorMessage(e), context: context);
-                                                        }
-                                                      },
-                                                    ),
-                                                  ],
-                                                );
-                                              },
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  );
-                                },
-                              ),
-                              const SizedBox(height: AppSpacing.xl),
-
-                              // ── Submitted Documents Section Header ────────────────
+                              // ── Documents Section Header ────────────────
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    _activeFilter == 'vehicle'
-                                        ? 'Vehicle Documents (${displayedItems.length})'
-                                        : (_activeFilter == 'identity'
-                                            ? 'Identity Documents (${displayedItems.length})'
-                                            : 'Submitted Documents (${displayedItems.length})'),
-                                    style: AppTypography.body(
-                                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                      fontWeight: FontWeight.bold,
+                                  Expanded(
+                                    child: Text(
+                                      _activeFilter == 'vehicle'
+                                          ? 'Vehicle Documents (${displayedItems.length})'
+                                          : (_activeFilter == 'identity'
+                                              ? 'Identity Documents (${displayedItems.length})'
+                                              : 'Submitted Documents (${displayedItems.length})'),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.body(
+                                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
-                                  if (_activeFilter != 'all')
+                                  if (_activeFilter != 'all') ...[
+                                    const SizedBox(width: 8),
                                     GestureDetector(
                                       onTap: () => setState(() => _activeFilter = 'all'),
                                       child: Text(
@@ -1029,19 +966,21 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                                         ),
                                       ),
                                     ),
+                                  ],
                                 ],
                               ),
                               const SizedBox(height: AppSpacing.md),
 
                               // ── Documents Card List ────────────────────────────────
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                              Material(
+                                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                                shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(AppRadius.lg),
-                                  border: Border.all(
+                                  side: BorderSide(
                                     color: isDark ? AppColors.borderDark : AppColors.borderLight,
                                   ),
                                 ),
+                                clipBehavior: Clip.antiAlias,
                                 child: Column(
                                   children: [
                                     for (int i = 0; i < displayedItems.length; i++) ...[
@@ -1063,6 +1002,56 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.lg),
+
+                              if (_pendingUpdatedDocTypes.isNotEmpty) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(AppSpacing.md),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.warning.withValues(alpha: isDark ? 0.14 : 0.08),
+                                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                                    border: Border.all(
+                                      color: AppColors.warning.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.pending_actions_rounded, color: AppColors.warning, size: 20),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              '${_pendingUpdatedDocTypes.length} Document Update(s) Ready',
+                                              style: AppTypography.body(
+                                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Submit your updated documents for Document Update Verification by AdhocX Admin.',
+                                        style: AppTypography.caption(
+                                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                        ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.md),
+                                      AppPrimaryButton(
+                                        text: _isSubmittingUpdate
+                                            ? 'Submitting for Verification...'
+                                            : 'Submit for Verification',
+                                        onPressed: _isSubmittingUpdate
+                                            ? null
+                                            : _confirmAndSubmitDocumentUpdate,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+                              ],
 
                               // ── Info Bottom Footer ─────────────────────────────────
                               Container(

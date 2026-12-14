@@ -31,6 +31,10 @@ export const VerificationCard: React.FC<CardProps> = ({
   const isPending = item.verificationStatus === "PENDING";
   const isVerified = item.verificationStatus === "VERIFIED";
   const isRejected = item.verificationStatus === "REJECTED";
+  const isDocUpdate = item.verificationType === "DOCUMENT_UPDATE_VERIFICATION";
+  const updatedDocTypes = Array.isArray(item.pendingDocumentChanges?.updatedDocTypes)
+    ? item.pendingDocumentChanges!.updatedDocTypes!
+    : [];
 
   const statusColor = isVerified
     ? "var(--color-success)"
@@ -100,6 +104,28 @@ export const VerificationCard: React.FC<CardProps> = ({
         </div>
 
         {/* Applicant Avatar & Name */}
+        <div style={{ marginBottom: "0.55rem" }}>
+          <span
+            className="inline-flex items-center rounded-xs font-bold uppercase"
+            style={{
+              fontSize: "0.62rem",
+              letterSpacing: "0.05em",
+              padding: "0.15rem 0.44rem",
+              background: isDocUpdate
+                ? "rgba(245, 158, 11, 0.16)"
+                : "rgba(100, 116, 139, 0.12)",
+              color: isDocUpdate ? "#d97706" : "var(--text-secondary)",
+              border: isDocUpdate
+                ? "1px solid rgba(245, 158, 11, 0.35)"
+                : "1px solid var(--border-subtle)",
+            }}
+          >
+            {isDocUpdate
+              ? `Document Update Verification${updatedDocTypes.length > 0 ? ` (${updatedDocTypes.length})` : ""}`
+              : "Onboarding Verification"}
+          </span>
+        </div>
+
         <div
           className="flex items-center"
           style={{ gap: "0.62rem", marginBottom: "0.68rem" }}
@@ -172,6 +198,34 @@ export const VerificationCard: React.FC<CardProps> = ({
                     : item.vehicleModel || "Unspecified"}
                 </span>
               </div>
+              {item.submittedAt && (
+                <div className="flex justify-between">
+                  <span className="text-muted">Joined:</span>
+                  <span className="text-secondary">
+                    {new Date(item.submittedAt).toLocaleString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              )}
+              {item.latestApproval && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted">Reviewed By:</span>
+                  <span className="text-primary font-semibold text-right">
+                    {item.latestApproval.reviewedByName} ·{" "}
+                    {new Date(item.latestApproval.reviewedAt).toLocaleString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              )}
             </>
           ) : (
             <>

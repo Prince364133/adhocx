@@ -142,6 +142,9 @@ describe('Fleet Portal 12-Case HTTP Endpoint & Security Matrix (Phases 2-5)', ()
         }),
         update: jest.fn().mockResolvedValue({}),
       },
+      digioVerification: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       driver: {
         findMany: jest.fn().mockResolvedValue([
           {

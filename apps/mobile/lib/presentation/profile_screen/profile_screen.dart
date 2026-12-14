@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/app_logger.dart';
@@ -34,11 +35,109 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   Map<String, dynamic> _driverProfile = {};
+  bool _isUploadingPhoto = false;
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
     super.initState();
     _fetchProfile();
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg, horizontal: AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.tr('Upload Profile Photo'),
+                style: AppTypography.h3(
+                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined, color: AppColors.primary),
+                title: Text(context.tr('Take a Photo')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _captureProfilePhoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined, color: AppColors.primary),
+                title: Text(context.tr('Choose from Gallery')),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _captureProfilePhoto(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _captureProfilePhoto(ImageSource source) async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 85,
+      );
+      if (image == null || !mounted) return;
+      setState(() => _isUploadingPhoto = true);
+
+      final bytes = await image.readAsBytes();
+      final lower = image.name.toLowerCase();
+      final mimeType = (image.mimeType != null && image.mimeType!.contains('/'))
+          ? image.mimeType!
+          : (lower.endsWith('.png')
+              ? 'image/png'
+              : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg'));
+
+      final res = await DriverService.instance.uploadProfilePhoto(
+        fileBytes: bytes,
+        fileName: image.name.isNotEmpty ? image.name : 'profile_photo.jpg',
+        mimeType: mimeType,
+      );
+      final uploadedUrl = (res is Map ? (res['accessUrl'] ?? res['url'] ?? res['data']?['accessUrl'] ?? res['data']?['url']) : null)?.toString();
+      if (uploadedUrl != null && uploadedUrl.isNotEmpty && uploadedUrl != 'null') {
+        AuthService.instance.updateCurrentUserProfilePhoto(uploadedUrl);
+        if (mounted) {
+          setState(() => _driverProfile['profilePhotoUrl'] = uploadedUrl);
+        }
+      }
+      if (mounted) {
+        Fluttertoast.showToast(
+          msg: context.tr('Profile photo updated!'),
+          backgroundColor: AppColors.accentGreenDark,
+        );
+        await _fetchProfile();
+      }
+    } catch (e) {
+      if (mounted) {
+        Fluttertoast.showToast(
+          msg: 'Failed to upload photo: $e',
+          backgroundColor: Colors.redAccent,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingPhoto = false);
+    }
   }
 
   Future<void> _fetchProfile() async {
@@ -309,7 +408,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onboardingProvider.reset();
                       requirementDraftProvider.reset();
                       Fluttertoast.showToast(
-                        msg: 'Account permanently deleted from database',
+                        msg: 'Your account has been disabled',
                         backgroundColor: AppColors.error,
                         textColor: Colors.white,
                       );
@@ -546,6 +645,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 // ── Hero Profile Card ──────────────────────────────────
                 ProfileDriverCardWidget(
                   profile: effectiveProfile,
+                  isUploadingPhoto: _isUploadingPhoto,
+                  onAvatarTap: _pickAndUploadPhoto,
                   onTap: () async {
                     await context.push(AppRoutes.personalInfoScreen);
                     if (mounted) _fetchProfile();

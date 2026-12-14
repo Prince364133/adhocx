@@ -374,6 +374,8 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
   }
 
   Widget _buildHeroReviewCard(bool isDark, bool isBusiness) {
+    final user = AuthService.instance.currentUser;
+    final isDocumentUpdate = user?.isDocumentUpdateVerification == true;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -427,7 +429,9 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'REVIEW IN PROGRESS',
+                      isDocumentUpdate
+                          ? 'DOCUMENT UPDATE VERIFICATION'
+                          : 'REVIEW IN PROGRESS',
                       style: AppTypography.caption(
                         color: AppColors.brandOrange,
                         fontWeight: FontWeight.w800,
@@ -477,7 +481,9 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
 
           // Heading
           Text(
-            isBusiness ? 'Verification Under Review' : 'Review in Progress',
+            isDocumentUpdate
+                ? 'Document Update Verification'
+                : (isBusiness ? 'Verification Under Review' : 'Review in Progress'),
             style: AppTypography.h1(
               color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
             ).copyWith(fontWeight: FontWeight.w800),
@@ -487,9 +493,11 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
 
           // Subtitle
           Text(
-            isBusiness
-                ? 'Your company profile has been submitted. Our compliance team is verifying your registration to activate trip posting.'
-                : 'Your profile and KYC documents are currently under review by the AdhocX Verification Team. No action needed.',
+            isDocumentUpdate
+                ? 'Your updated documents have been submitted for review. Account access will resume as soon as an administrator approves them.'
+                : (isBusiness
+                    ? 'Your company profile has been submitted. Our compliance team is verifying your registration to activate trip posting.'
+                    : 'Your profile and KYC documents are currently under review by the AdhocX Verification Team. No action needed.'),
             style: AppTypography.body(
               color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
             ).copyWith(height: 1.4),

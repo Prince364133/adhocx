@@ -652,7 +652,33 @@ export default function ShiftManagementPage() {
                       <h3 id="assigned-employees-heading">Assigned Employees</h3>
                       <p>Select employees assigned to this shift.</p>
                     </div>
-                    <span className={styles.selectedCount}>{form.employeeIds.length} selected</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={availableEmployees.length > 0 && availableEmployees.every((emp) => form.employeeIds.includes(emp.id) || assignedToOtherShifts.has(emp.id))}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              // Select all available employees (not assigned to other shifts)
+                              const selectableIds = availableEmployees
+                                .filter((emp) => !assignedToOtherShifts.has(emp.id))
+                                .map((emp) => emp.id);
+                              setForm((current) => ({ ...current, employeeIds: [...new Set([...current.employeeIds, ...selectableIds])] }));
+                            } else {
+                              // Deselect all available employees
+                              const availableIds = availableEmployees.map((emp) => emp.id);
+                              setForm((current) => ({ 
+                                ...current, 
+                                employeeIds: current.employeeIds.filter((id) => !availableIds.includes(id)) 
+                              }));
+                            }
+                          }}
+                          style={{ cursor: 'pointer' }}
+                        />
+                        Select All
+                      </label>
+                      <span className={styles.selectedCount}>{form.employeeIds.length} selected</span>
+                    </div>
                   </div>
                   <label className={styles.searchField}>
                     <Search size={16} aria-hidden="true" />

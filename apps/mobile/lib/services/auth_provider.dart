@@ -156,4 +156,26 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<UserModel> reactivateAccount({
+    required String reactivationToken,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final res = await _authService.reactivateAccount(
+        reactivationToken: reactivationToken,
+      );
+      _user = res.user;
+      return res.user;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 }

@@ -29,6 +29,12 @@ class TripRatingBottomSheet extends StatefulWidget {
   static final Set<String> _ratedTripIds = {};
   static bool _isSheetOpen = false;
 
+  @visibleForTesting
+  static void resetTestState() {
+    _isSheetOpen = false;
+    _ratedTripIds.clear();
+  }
+
   /// Check whether this trip has already been rated by the user
   static Future<bool> isTripRated(String tripId) async {
     if (tripId.isEmpty) return false;
@@ -214,15 +220,15 @@ class _TripRatingBottomSheetState extends State<TripRatingBottomSheet> {
   String _getRatingLabel(int stars) {
     switch (stars) {
       case 5:
-        return 'Outstanding Experience! ⭐⭐⭐⭐⭐';
+        return 'Outstanding Experience!';
       case 4:
-        return 'Very Good! ⭐⭐⭐⭐';
+        return 'Very Good!';
       case 3:
-        return 'Average / Satisfactory ⭐⭐⭐';
+        return 'Average / Satisfactory';
       case 2:
-        return 'Needs Improvement ⭐⭐';
+        return 'Needs Improvement';
       case 1:
-        return 'Poor Experience ⭐';
+        return 'Poor Experience';
       default:
         return 'Rate Experience';
     }
@@ -457,7 +463,7 @@ class _TripRatingBottomSheetState extends State<TripRatingBottomSheet> {
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
                     : const Text(
-                        'Submit Feedback ⭐',
+                        'Submit Feedback',
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                       ),
               ),
@@ -478,7 +484,7 @@ class _TripRatingBottomSheetState extends State<TripRatingBottomSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(
-                  '🔒 Mandatory feedback required before booking new rides',
+                  'Mandatory feedback required before booking new rides',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11,

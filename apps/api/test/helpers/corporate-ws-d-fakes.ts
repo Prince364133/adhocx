@@ -57,6 +57,7 @@ const RELATIONS: Record<string, Record<string, RelationSpec>> = {
   corporateInvoiceLine: {
     invoice: { table: 'corporateInvoice', kind: 'one', localKey: 'invoiceId', foreignKey: 'id' },
     route: { table: 'corporateRoute', kind: 'one', localKey: 'routeId', foreignKey: 'id' },
+    requirement: { table: 'requirement', kind: 'one', localKey: 'requirementId', foreignKey: 'id' },
   },
   corporatePayoutBatch: {
     payouts: { table: 'corporatePayout', kind: 'many', localKey: 'id', foreignKey: 'batchId' },
@@ -102,6 +103,7 @@ const TABLES = [
   'auditLog',
   'deviceToken',
   'user',
+  'requirement',
   // wire/billing-payouts
   'corporateRateCard',
   'corporateDriverRateCard',

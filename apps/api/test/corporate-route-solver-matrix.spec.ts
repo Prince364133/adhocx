@@ -738,7 +738,7 @@ describe('RouteSolverService with an injected travel-time matrix', () => {
         direction: 'LOGIN',
         vehicleCategory: 'SUV',
       }),
-    ).rejects.toThrow(/already planned by another optimization run/);
+    ).rejects.toThrow(/assigned by another route-planning operation/);
     const guardedWhere = db.corporateTransportRequest.update.mock.calls[0][0].where;
     expect(guardedWhere.status).toBe('APPROVED');
     expect(reqs.map((r) => r.id)).toContain(guardedWhere.id);

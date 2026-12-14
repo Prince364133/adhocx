@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/language_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -34,15 +36,38 @@ class _EarningsScreenState extends State<EarningsScreen> {
   int _tripsCancelled = 0;
   double _thisWeekEarned = 0.0;
   Map<int, double> _weekdayEarnings = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0};
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
+  StreamSubscription<Map<String, dynamic>>? _notifSub;
 
   @override
   void initState() {
     super.initState();
     _loadWalletData();
+    _tripRealtimeSub =
+        GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
+      if (mounted) {
+        unawaited(_loadWalletData(silent: true));
+      }
+    });
+    _notifSub = GlobalDispatchOverlayService.instance.notificationEventsStream
+        .listen((_) {
+      if (mounted) {
+        unawaited(_loadWalletData(silent: true));
+      }
+    });
   }
 
-  Future<void> _loadWalletData() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _tripRealtimeSub?.cancel();
+    _notifSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadWalletData({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     try {
       await AuthService.instance.ensureAuthenticatedSession(role: 'DRIVER');
 

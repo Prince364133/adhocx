@@ -271,7 +271,7 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
 
   void _handleAutoExpired() {
     Fluttertoast.showToast(
-      msg: '⏱️ Offer expired. Searching for new trips...',
+      msg: 'Offer expired. Searching for new trips...',
       backgroundColor: AppColors.slate700,
     );
     if (widget.overlayPresentation) {
@@ -342,10 +342,33 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
         setState(() => _isSubmitting = false);
         final errStr = e.toString().toLowerCase();
 
-        // Edge Case: Expired or already claimed by another driver
-        if (errStr.contains('expired') || errStr.contains('fulfilled') || errStr.contains('conflict')) {
+        // Edge Case: Active trip / expired / already claimed by another driver
+        if (errStr.contains('already have an active trip')) {
           _showSafeToast(
-            'This trip was already claimed by another driver or expired.',
+            'You already have an active trip. Complete it before accepting another.',
+            backgroundColor: AppColors.warning,
+            toastLength: Toast.LENGTH_LONG,
+          );
+          if (mounted) _startCountdown();
+          return;
+        }
+        if (errStr.contains('expired')) {
+          _showSafeToast(
+            'This trip offer has expired.',
+            backgroundColor: AppColors.warning,
+            toastLength: Toast.LENGTH_LONG,
+          );
+          if (widget.overlayPresentation) {
+            widget.onOverlayExpired?.call();
+          } else {
+            Navigator.of(context).pop(false);
+            widget.onDismissed?.call();
+          }
+          return;
+        }
+        if (errStr.contains('fulfilled') || errStr.contains('no longer available') || errStr.contains('claimed')) {
+          _showSafeToast(
+            'This trip was already claimed by another driver.',
             backgroundColor: AppColors.warning,
             toastLength: Toast.LENGTH_LONG,
           );
@@ -429,11 +452,38 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
     final offer = widget.offerData;
     final req = offer['requirement'] as Map<String, dynamic>?;
 
+    String firstNonEmpty(List<dynamic> candidates, String fallback) {
+      for (final c in candidates) {
+        final s = c?.toString().trim() ?? '';
+        if (s.isNotEmpty && s.toLowerCase() != 'null') return s;
+      }
+      return fallback;
+    }
+
     // Financial & vehicle specs
-    final num rate = DriverService.resolveDriverPayout(offer);
-    final vehicle = (offer['vehicleType'] ?? req?['vehicleType'] ?? 'Vehicle category unavailable').toString();
-    final pickup = (offer['pickupLocation']?['address'] ?? offer['pickup'] ?? offer['pickupAddress'] ?? req?['pickupAddress'] ?? 'Pickup Location').toString();
-    final drop = (offer['dropLocation']?['address'] ?? offer['drop'] ?? offer['dropAddress'] ?? req?['dropLocation']?['address'] ?? req?['dropAddress'] ?? 'Drop Location').toString();
+    final bool isFleetDriver = AuthService.instance.currentUser?.isFleetDriver == true ||
+        offer['isFleetDriver'] == true ||
+        offer['isFleetDriver']?.toString() == 'true';
+    final num rate = isFleetDriver ? 0 : DriverService.resolveDriverPayout(offer);
+    final vehicle = firstNonEmpty([
+      offer['vehicleType'],
+      offer['vehicleCategory'],
+      req?['vehicleType'],
+    ], 'Assigned Cab');
+    final pickup = firstNonEmpty([
+      offer['pickupLocation'] is Map ? offer['pickupLocation']['address'] : null,
+      offer['pickupAddress'],
+      offer['pickup'],
+      req?['pickupLocation'] is Map ? req!['pickupLocation']['address'] : null,
+      req?['pickupAddress'],
+    ], 'Pickup Location');
+    final drop = firstNonEmpty([
+      offer['dropLocation'] is Map ? offer['dropLocation']['address'] : null,
+      offer['dropAddress'],
+      offer['drop'],
+      req?['dropLocation'] is Map ? req!['dropLocation']['address'] : null,
+      req?['dropAddress'],
+    ], 'Drop Location');
 
     final rawDistance = offer['tripDistanceKm'] ?? offer['distanceKm'] ?? req?['tripDistanceKm'] ?? req?['distanceKm'];
     final double? parsedDist = rawDistance != null ? ((rawDistance is num) ? rawDistance.toDouble() : double.tryParse(rawDistance.toString())) : null;
@@ -499,57 +549,66 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 // Circular Countdown Indicator
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          CircularProgressIndicator(
-                            value: progress.clamp(0.0, 1.0),
-                            strokeWidth: 4.5,
-                            backgroundColor: isDark ? AppColors.surfaceElevatedDark : AppColors.borderLight,
-                            valueColor: AlwaysStoppedAnimation<Color>(_getTimerColor()),
-                          ),
-                          Text(
-                            '$_secondsRemaining',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
-                              color: _getTimerColor(),
+                Expanded(
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            CircularProgressIndicator(
+                              value: progress.clamp(0.0, 1.0),
+                              strokeWidth: 4.5,
+                              backgroundColor: isDark ? AppColors.surfaceElevatedDark : AppColors.borderLight,
+                              valueColor: AlwaysStoppedAnimation<Color>(_getTimerColor()),
                             ),
-                          ),
-                        ],
+                            Text(
+                              '$_secondsRemaining',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: _getTimerColor(),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _secondsRemaining <= 0 ? 'OFFER EXPIRED' : 'INCOMING DISPATCH',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.1,
-                            color: _getTimerColor(),
-                          ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _secondsRemaining <= 0 ? 'OFFER EXPIRED' : 'INCOMING DISPATCH',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.0,
+                                color: _getTimerColor(),
+                              ),
+                            ),
+                            Text(
+                              _secondsRemaining <= 0 ? 'This offer has expired' : 'Tap accept before timer ends',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption(
+                                color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          _secondsRemaining <= 0 ? 'This offer has expired' : 'Tap accept before timer ends',
-                          style: AppTypography.caption(
-                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
 
-                // Guaranteed Fare Pill (hidden for fleet drivers)
-                if (AuthService.instance.currentUser?.isFleetDriver != true && offer['isFleetDriver'] != true)
+                // Guaranteed Fare Pill (strictly hidden for fleet drivers — never show ₹0)
+                if (!isFleetDriver)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
@@ -828,12 +887,13 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
               children: [
                 // Decline Button
                 Expanded(
-                  flex: 1,
+                  flex: 2,
                   child: SizedBox(
                     height: 52,
                     child: OutlinedButton(
                       onPressed: _isSubmitting ? null : _handleDecline,
                       style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
                         side: BorderSide(
                           color: isDark ? AppColors.borderDark : AppColors.borderLight,
                         ),
@@ -841,12 +901,17 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
                           borderRadius: BorderRadius.circular(AppRadius.lg),
                         ),
                       ),
-                      child: Text(
-                        'DISMISS',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'DISMISS',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          ),
                         ),
                       ),
                     ),
@@ -856,12 +921,13 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
 
                 // Accept Button
                 Expanded(
-                  flex: 2,
+                  flex: 3,
                   child: SizedBox(
                     height: 52,
                     child: ElevatedButton(
                       onPressed: (_isSubmitting || _secondsRemaining <= 0) ? null : _handleAccept,
                       style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
                         backgroundColor: AppColors.accentGreenDark,
                         foregroundColor: Colors.white,
                         elevation: 4,
@@ -879,20 +945,25 @@ class _IncomingRequirementBottomSheetState extends State<IncomingRequirementBott
                                 valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                               ),
                             )
-                          : const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.check_circle_outline, size: 20),
-                                SizedBox(width: 8),
-                                Text(
-                                  'ACCEPT TRIP',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.5,
+                          : const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.check_circle_outline, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'ACCEPT TRIP',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.5,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                     ),
                   ),

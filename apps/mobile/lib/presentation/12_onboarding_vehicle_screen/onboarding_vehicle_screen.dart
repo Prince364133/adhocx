@@ -1139,9 +1139,9 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                     isDark: isDark,
                                     isUploaded: rcFrontUploaded,
                                     isVerifiedDigitally: rcDigitallyVerified,
-                                    verifiedBadgeLabel: 'DigiLocker',
+                                    verifiedBadgeLabel: 'Verified',
                                     verifiedSubtitle:
-                                        'Verified via DigiLocker — already uploaded',
+                                        'Document verified — already uploaded',
                                     isRejected: rcFrontRejected,
                                     isReuploaded: rcFrontRejected && onboarding.isItemResolved('RC_FRONT'),
                                     isPreserved: isResubmission && !rcFrontRejected && (rcFrontUploaded || rcDigitallyVerified),
@@ -1156,9 +1156,9 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
                                     isDark: isDark,
                                     isUploaded: rcBackUploaded,
                                     isVerifiedDigitally: rcDigitallyVerified,
-                                    verifiedBadgeLabel: 'DigiLocker',
+                                    verifiedBadgeLabel: 'Verified',
                                     verifiedSubtitle:
-                                        'Verified via DigiLocker — already uploaded',
+                                        'Document verified — already uploaded',
                                     isRejected: rcBackRejected,
                                     isReuploaded: rcBackRejected && onboarding.isItemResolved('RC_BACK'),
                                     isPreserved: isResubmission && !rcBackRejected && (rcBackUploaded || rcDigitallyVerified),
@@ -1285,8 +1285,8 @@ class _OnboardingVehicleScreenState extends State<OnboardingVehicleScreen> {
     bool isReuploaded = false,
     bool isPreserved = false,
     String? rejectionNote,
-    String verifiedBadgeLabel = 'DigiLocker',
-    String verifiedSubtitle = 'Verified via DigiLocker — already uploaded',
+    String verifiedBadgeLabel = 'Verified',
+    String verifiedSubtitle = 'Document verified — already uploaded',
   }) {
     final bool effectiveDigitalLock = isVerifiedDigitally && !isRejected;
     final bool isSatisfied = isUploaded || effectiveDigitalLock;

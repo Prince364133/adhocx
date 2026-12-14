@@ -176,6 +176,11 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
   const isRejected = item.verificationStatus === "REJECTED";
   const isPending = item.verificationStatus === "PENDING";
   const _isUnderReview = item.verificationStatus === "UNDER_REVIEW";
+  const isDocumentUpdate =
+    item.verificationType === "DOCUMENT_UPDATE_VERIFICATION";
+  const updatedDocTypes = Array.isArray(item.pendingDocumentChanges?.updatedDocTypes)
+    ? item.pendingDocumentChanges!.updatedDocTypes!
+    : [];
 
   const statusBg = isVerified
     ? "rgba(16, 185, 129, 0.15)"
@@ -249,23 +254,75 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
         onClose={onClose}
         width="min(94vw, 760px)"
         title={`${item.name}${item.organizationName ? ` · ${item.organizationName}` : ""}`}
-        subtitle={`${item.entityType} APPLICATION`}
+        subtitle={`${item.entityType} APPLICATION · ${isDocumentUpdate ? "DOCUMENT UPDATE VERIFICATION" : "ONBOARDING VERIFICATION"}`}
         badge={
-          <span
-            className="text-caption font-bold whitespace-nowrap"
-            style={{
-              color: statusColor,
-              background: statusBg,
-              padding: "0.2rem 0.55rem",
-              borderRadius: "999px",
-            }}
-          >
-            {statusLabel}
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className="text-caption font-bold whitespace-nowrap"
+              style={{
+                color: isDocumentUpdate ? "#d97706" : "var(--text-secondary)",
+                background: isDocumentUpdate
+                  ? "rgba(245, 158, 11, 0.15)"
+                  : "rgba(100, 116, 139, 0.12)",
+                padding: "0.2rem 0.55rem",
+                borderRadius: "999px",
+              }}
+            >
+              {isDocumentUpdate
+                ? "Document Update Verification"
+                : "Onboarding Verification"}
+            </span>
+            <span
+              className="text-caption font-bold whitespace-nowrap"
+              style={{
+                color: statusColor,
+                background: statusBg,
+                padding: "0.2rem 0.55rem",
+                borderRadius: "999px",
+              }}
+            >
+              {statusLabel}
+            </span>
+          </div>
         }
         footer={drawerFooter}
       >
         <div className="flex flex-col" style={{ gap: "1.15rem" }}>
+          {isDocumentUpdate && (
+            <div
+              className="py-3 px-4 flex flex-col gap-1.5 text-sm font-medium"
+              style={{
+                background: "rgba(245, 158, 11, 0.1)",
+                border: "1px solid rgba(245, 158, 11, 0.35)",
+                borderRadius: "10px",
+                color: "#b45309",
+              }}
+            >
+              <div className="font-bold flex items-center gap-2">
+                <FileText size={16} />
+                Document Update Verification Request
+              </div>
+              <div>
+                Previously verified partner re-uploaded documents and awaits your approval to regain full account access.
+              </div>
+              {updatedDocTypes.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-1">
+                  {updatedDocTypes.map((dt) => (
+                    <span
+                      key={dt}
+                      className="text-xs font-bold px-2 py-0.5 rounded"
+                      style={{
+                        background: "rgba(245, 158, 11, 0.2)",
+                        border: "1px solid rgba(245, 158, 11, 0.4)",
+                      }}
+                    >
+                      {dt.replace(/_/g, " ")}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {/* Incomplete draft notice if still pending submission */}
           {isPending && (
             <div
@@ -669,32 +726,46 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                       className="bg-surface-elevated flex items-center justify-center overflow-hidden relative border"
                       style={{ height: "110px", borderRadius: "6px" }}
                     >
-                      <img
-                        src={resolveDocumentUrl(doc.fileUrl)}
-                        alt={doc.title}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          const currentSrc = e.currentTarget.src;
-                          if (
-                            (currentSrc.includes("localhost:") ||
-                              currentSrc.includes(":7002/uploads/")) &&
-                            !e.currentTarget.dataset.retried
-                          ) {
-                            e.currentTarget.dataset.retried = "true";
-                            const filePart = currentSrc.split("/uploads/")[1];
-                            if (filePart) {
-                              e.currentTarget.src = `https://api.adhocx.com/uploads/${filePart}`;
-                              return;
-                            }
-                          }
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                      <FileText
-                        size={28}
-                        color="var(--text-muted)"
-                        style={{ position: "absolute" }}
-                      />
+                      {resolveDocumentUrl(doc.fileUrl)
+                        .toLowerCase()
+                        .split("?")[0]
+                        .endsWith(".pdf") ? (
+                        <div className="flex flex-col items-center justify-center gap-1 text-center px-2">
+                          <FileText size={28} color="var(--text-brand)" />
+                          <span className="text-[11px] font-semibold text-primary">
+                            PDF Document
+                          </span>
+                        </div>
+                      ) : (
+                        <>
+                          <img
+                            src={resolveDocumentUrl(doc.fileUrl)}
+                            alt={doc.title}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              const currentSrc = e.currentTarget.src;
+                              if (
+                                (currentSrc.includes("localhost:") ||
+                                  currentSrc.includes(":7002/uploads/")) &&
+                                !e.currentTarget.dataset.retried
+                              ) {
+                                e.currentTarget.dataset.retried = "true";
+                                const filePart = currentSrc.split("/uploads/")[1];
+                                if (filePart) {
+                                  e.currentTarget.src = `https://api.adhocx.com/uploads/${filePart}`;
+                                  return;
+                                }
+                              }
+                              e.currentTarget.style.display = "none";
+                            }}
+                          />
+                          <FileText
+                            size={28}
+                            color="var(--text-muted)"
+                            style={{ position: "absolute" }}
+                          />
+                        </>
+                      )}
                     </div>
 
                     <div>

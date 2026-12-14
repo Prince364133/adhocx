@@ -8,6 +8,7 @@ import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/language_service.dart';
 import '../../services/onboarding_provider.dart';
+import '../../services/user_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -205,26 +206,45 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               ? 'image/png'
               : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg'));
 
-      final res = await DriverService.instance.uploadProfilePhoto(
-        fileBytes: bytes,
-        fileName: image.name.isNotEmpty ? image.name : 'profile_photo.jpg',
-        mimeType: mimeType,
-      );
+      final role = AuthService.instance.currentUser?.role.toUpperCase() ?? 'DRIVER';
+      final isDriverRole = role == 'DRIVER';
+      final fileName = image.name.isNotEmpty ? image.name : 'profile_photo.jpg';
 
-      final uploadedUrl = _firstNonEmptyPhoto([
-        res is Map ? res['accessUrl'] : null,
-        res is Map ? res['url'] : null,
-        res is Map && res['data'] is Map ? res['data']['accessUrl'] : null,
-        res is Map && res['data'] is Map ? res['data']['url'] : null,
-      ]);
+      String? uploadedUrl;
+      if (isDriverRole) {
+        final res = await DriverService.instance.uploadProfilePhoto(
+          fileBytes: bytes,
+          fileName: fileName,
+          mimeType: mimeType,
+        );
+        uploadedUrl = _firstNonEmptyPhoto([
+          res is Map ? res['accessUrl'] : null,
+          res is Map ? res['url'] : null,
+          res is Map && res['data'] is Map ? res['data']['accessUrl'] : null,
+          res is Map && res['data'] is Map ? res['data']['url'] : null,
+        ]);
+      } else {
+        uploadedUrl = await UserService.instance.uploadProfilePhoto(
+          fileBytes: bytes,
+          fileName: fileName,
+          mimeType: mimeType,
+        );
+      }
 
       if (!mounted) return;
       if (uploadedUrl != null) {
         setState(() {
           if (_profile != null) {
-            _profile!['profilePhotoUrl'] = uploadedUrl;
+            if (isDriverRole) {
+              _profile!['profilePhotoUrl'] = uploadedUrl;
+            } else {
+              _profile!['photoUrl'] = uploadedUrl;
+              _profile!['companyLogoUrl'] = uploadedUrl;
+            }
           } else {
-            _profile = {'profilePhotoUrl': uploadedUrl};
+            _profile = isDriverRole
+                ? {'profilePhotoUrl': uploadedUrl}
+                : {'photoUrl': uploadedUrl};
           }
         });
         AuthService.instance.updateCurrentUserProfilePhoto(uploadedUrl);

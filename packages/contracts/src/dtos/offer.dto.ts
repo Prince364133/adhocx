@@ -11,6 +11,7 @@ export class OfferResponseDto {
   dropLocation!: GeoLocationDto;
   reportingTime!: string;
   offeredRate!: number;
+  isFleetDriver?: boolean;
   status!: OfferStatus;
   source?: OfferSource;
   waveNumber?: number;

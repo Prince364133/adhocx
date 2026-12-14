@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vibration/vibration.dart';
 import '../dispatch_overlay/incoming_requirement_bottom_sheet.dart';
+import '../../services/offer_dedup_store.dart';
 import '../../shared/theme/app_theme.dart';
 
 /// Top-level Entry Point for the Floating Assistive Overlay Window.
@@ -55,6 +56,29 @@ class _OverlayColors {
 class DriverAssistiveBubbleOverlay extends StatefulWidget {
   const DriverAssistiveBubbleOverlay({super.key});
 
+  static const Set<String> _terminalOverlayTypes = {
+    'DISMISS_OFFER',
+    'OFFER_CANCELLED',
+    'OFFER_EXPIRED',
+    'OFFER_TAKEN',
+    'OFFER_ACCEPTED',
+    'OFFER_DECLINED',
+    'OFFER_WITHDRAWN',
+  };
+
+  /// Determines which overlay message handler branch applies without misclassifying
+  /// `DISMISS_OFFER` (which carries `offerId` and no `action`) as an incoming offer.
+  static String classifyOverlayMessageAction(Map<String, dynamic> msg) {
+    final type = msg['type']?.toString().trim().toUpperCase() ?? '';
+    if (_terminalOverlayTypes.contains(type)) return 'DISMISS';
+    if (type == 'OFFER_RECEIVED' ||
+        type == 'TRIP_OFFER' ||
+        (msg.containsKey('offerId') && !msg.containsKey('action'))) {
+      return 'INCOMING_OFFER';
+    }
+    return type;
+  }
+
   @override
   State<DriverAssistiveBubbleOverlay> createState() => _DriverAssistiveBubbleOverlayState();
 }
@@ -84,6 +108,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
   // Dynamic Driver Metadata & Theme (defaults to clean light theme to match app)
   String _driverName = '';
   String _appThemeMode = 'light';
+  bool _isFleetDriver = false;
 
   // State Data
   Map<String, dynamic>? _activeTripData;
@@ -157,6 +182,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
   Future<void> _loadCachedPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
       final storedTheme = prefs.getString('app_theme_mode');
       final isFleet = prefs.getBool('is_fleet_driver') ?? false;
       final storedUser = prefs.getString('auth_user') ?? prefs.getString('user_profile');
@@ -170,6 +196,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
       if (mounted) {
         setState(() {
           _appThemeMode = (storedTheme != null && storedTheme.isNotEmpty) ? storedTheme.toLowerCase() : 'light';
+          _isFleetDriver = isFleet;
           if (parsedName != null && parsedName.isNotEmpty) _driverName = parsedName;
           if (isFleet && _currentOfferData != null) {
             _currentOfferData = {..._currentOfferData!, 'isFleetDriver': true};
@@ -218,23 +245,27 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
           setState(() => _appThemeMode = tMode);
         }
       }
-      if (msg['isFleetDriver'] == true && _currentOfferData != null) {
-        setState(() {
-          _currentOfferData = {..._currentOfferData!, 'isFleetDriver': true};
-        });
+      if (msg['isFleetDriver'] == true || msg['isFleetDriver']?.toString() == 'true') {
+        _isFleetDriver = true;
+        if (_currentOfferData != null) {
+          setState(() {
+            _currentOfferData = {..._currentOfferData!, 'isFleetDriver': true};
+          });
+        }
       }
 
-      if (type == 'OFFER_RECEIVED' ||
-          type == 'TRIP_OFFER' ||
-          (msg.containsKey('offerId') && !msg.containsKey('action'))) {
-        if (msg['isFleetDriver'] == true) {
-          _currentOfferData = {...msg, 'isFleetDriver': true};
-        }
-        _triggerIncomingOffer(msg);
-      } else if (type == 'DISMISS_OFFER' ||
-          type == 'OFFER_CANCELLED' ||
-          type == 'OFFER_EXPIRED') {
+      final classified = DriverAssistiveBubbleOverlay.classifyOverlayMessageAction(msg);
+      if (classified == 'DISMISS') {
         _dismissOfferLocally();
+      } else if (classified == 'INCOMING_OFFER') {
+        final effectiveFleet = _isFleetDriver ||
+            msg['isFleetDriver'] == true ||
+            msg['isFleetDriver']?.toString() == 'true';
+        final enriched = <String, dynamic>{
+          ...msg,
+          if (effectiveFleet) 'isFleetDriver': true,
+        };
+        _triggerIncomingOffer(enriched);
       } else if (type == 'ACTIVE_TRIP_UPDATE') {
         _handleActiveTripUpdate(msg['trip']);
       } else if (type == 'TRIP_COMPLETED' || type == 'TRIP_CANCELLED') {
@@ -273,13 +304,27 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
   /// Auto-opens the Bottom Sheet into the 30-Second Countdown Dispatch Offer View
   Future<void> _triggerIncomingOffer(Map<String, dynamic> offerData) async {
     final incomingOfferId = (offerData['id'] ?? offerData['offerId'])?.toString();
+    if (incomingOfferId != null &&
+        incomingOfferId.isNotEmpty &&
+        await OfferDedupStore.isClosed(incomingOfferId)) {
+      return;
+    }
     if (_isOfferActive && incomingOfferId != null &&
         incomingOfferId == (_currentOfferData?['id'] ?? _currentOfferData?['offerId'])?.toString()) {
       return;
     }
+    final isFleet = _isFleetDriver ||
+        await OfferDedupStore.isFleetDriverCached() ||
+        offerData['isFleetDriver'] == true ||
+        offerData['isFleetDriver']?.toString() == 'true';
+    final effectiveOfferData = <String, dynamic>{
+      ...offerData,
+      if (isFleet) 'isFleetDriver': true,
+    };
 
     setState(() {
-      _currentOfferData = offerData;
+      _isFleetDriver = isFleet;
+      _currentOfferData = effectiveOfferData;
       _isOfferActive = true;
       _isBallVisible = false;
       _dragOffsetY = 0.0;
@@ -389,6 +434,9 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
 
     try {
       final offerId = (_currentOfferData?['id'] ?? _currentOfferData?['offerId'])?.toString();
+      if (offerId != null && offerId.isNotEmpty) {
+        await OfferDedupStore.markClosed(offerId);
+      }
 
       // 1. Instantly close and collapse the bottom sheet FIRST so the screen is never blocked
       await _dismissOfferLocally(

@@ -2,6 +2,7 @@ import 'dart:async';
 import '../core/networking/api_client.dart';
 import 'auth_service.dart';
 import 'dispatch_location.dart';
+import 'live_location_hub.dart';
 import 'permission_service.dart';
 export 'digio_service.dart';
 
@@ -21,11 +22,13 @@ Map<String, dynamic> tripLocationPingBody({
   required double lng,
   double? speed,
   double? heading,
+  double? accuracyM,
 }) =>
     {
       'location': {'latitude': lat, 'longitude': lng},
       if (speed != null && speed >= 0) 'speed': speed,
       if (heading != null && heading >= 0) 'heading': heading,
+      if (accuracyM != null && accuracyM.isFinite && accuracyM >= 0) 'accuracyM': accuracyM,
     };
 
 class DriverService {
@@ -41,10 +44,11 @@ class DriverService {
   /// Stream of real-time and client-side trip lifecycle updates (STARTED, ARRIVED, COMPLETED, CANCELLED, ASSIGNED).
   Stream<Map<String, dynamic>> get tripEventsStream => _tripEventsController.stream;
 
-  /// Globally broadcasts a trip state transition and invalidates trips & wallet caches across the app
+  /// Globally broadcasts a trip state transition and invalidates trips, requirements & wallet caches across the app
   void notifyTripChanged({String? tripId, String? status}) {
     invalidateCache(trips: true);
     _api.invalidateCache(prefix: '/trips');
+    _api.invalidateCache(prefix: '/requirements');
     _api.invalidateCache(prefix: '/settlements');
     _api.invalidateCache(prefix: '/wallet');
     if (!_tripEventsController.isClosed) {
@@ -414,6 +418,27 @@ class DriverService {
     return res;
   }
 
+  /// Submits re-uploaded KYC/vehicle documents for Document Update Verification.
+  /// Pauses active driver access (UNDER_REVIEW + DOCUMENT_UPDATE_VERIFICATION) until Admin approves.
+  Future<dynamic> submitDocumentUpdate({
+    required List<String> updatedDocTypes,
+    String? reason,
+  }) async {
+    await _ensureDriverSession();
+    final res = await _api.post(
+      '/drivers/documents/submit-update',
+      body: {
+        'updatedDocTypes': updatedDocTypes,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+    invalidateCache(profile: true);
+    try {
+      await AuthService.instance.fetchCurrentUser(forceRefresh: true);
+    } catch (_) {}
+    return res;
+  }
+
   // Offers (Direct Dispatch Mode with 8s cache TTL)
   Future<List<dynamic>> getOffers({bool forceRefresh = false}) async {
     final now = DateTime.now();
@@ -503,7 +528,7 @@ class DriverService {
           'latitude': loc.$1,
           'longitude': loc.$2,
         },
-        'accuracyM': loc.$3,
+        if (loc.$3 != null) 'accuracyM': loc.$3,
       },
     );
     notifyTripChanged(tripId: tripId, status: 'ARRIVED');
@@ -536,20 +561,32 @@ class DriverService {
           'latitude': loc.$1,
           'longitude': loc.$2,
         },
-        'accuracyM': loc.$3,
+        if (loc.$3 != null) 'accuracyM': loc.$3,
       },
     );
     notifyTripChanged(tripId: tripId, status: 'IN_PROGRESS');
     return res;
   }
 
-  /// Resolves the location a trip start/complete must carry: the caller's coordinates, else a
-  /// dispatch-quality fix. Never a hardcoded city (that put drivers tens of km from where they are).
+  /// Resolves a fresh, accuracy-tagged GPS fix for trip geofence actions (`markArrived`,
+  /// `startTrip`, `completeTrip`). Never drops `accuracyM` to `null` from stale cached coordinates.
   Future<(double, double, double?)> _requireTripLocationFix(double? lat, double? lng) async {
-    if (lat != null && lng != null) return (lat, lng, null);
-    final fix = await PermissionService.instance.getDispatchPosition();
-    if (fix == null) throw const LocationUnavailableException();
-    return (fix.latitude, fix.longitude, fix.accuracy);
+    final fix = await PermissionService.instance.getTripActionFix();
+    if (fix != null) {
+      return (fix.position.latitude, fix.position.longitude, fix.position.accuracy);
+    }
+    final live = LiveLocationHub.instance.latest;
+    if (live != null &&
+        live.latitude.isFinite &&
+        live.longitude.isFinite &&
+        !(live.latitude == 0 && live.longitude == 0) &&
+        live.accuracy.isFinite &&
+        live.accuracy >= 0 &&
+        live.accuracy <= DispatchLocationPolicy.maxTripActionAccuracyM &&
+        DateTime.now().difference(live.timestamp).inSeconds <= 90) {
+      return (live.latitude, live.longitude, live.accuracy);
+    }
+    throw const LocationUnavailableException();
   }
 
   /// Body for `POST /drivers/location`.
@@ -580,11 +617,18 @@ class DriverService {
     required double lng,
     double? speed,
     double? heading,
+    double? accuracyM,
   }) async {
     await _ensureDriverSession();
     return await _api.patch(
       '/trips/$tripId/location',
-      body: tripLocationPingBody(lat: lat, lng: lng, speed: speed, heading: heading),
+      body: tripLocationPingBody(
+        lat: lat,
+        lng: lng,
+        speed: speed,
+        heading: heading,
+        accuracyM: accuracyM,
+      ),
     );
   }
 
@@ -606,7 +650,7 @@ class DriverService {
           'latitude': loc.$1,
           'longitude': loc.$2,
         },
-        'accuracyM': loc.$3,
+        if (loc.$3 != null) 'accuracyM': loc.$3,
       },
     );
     notifyTripChanged(tripId: tripId, status: 'COMPLETED');

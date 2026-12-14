@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../routes/app_routes.dart';
 import '../../services/user_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_radius.dart';
 import '../../shared/theme/app_spacing.dart';
@@ -14,6 +15,7 @@ import '../../shared/widgets/trip_address_editor_sheet.dart';
 import '../../shared/widgets/trip_rating_bottom_sheet.dart';
 import '../../core/utils/app_toast.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
+import '../widgets/live_approached_drivers_list.dart';
 
 class UserRequirementDetailsScreen extends StatefulWidget {
   final String? requirementId;
@@ -31,9 +33,53 @@ class UserRequirementDetailsScreen extends StatefulWidget {
 
 class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScreen> {
   bool _isLoading = true;
+  bool _retrySearchingOverride = false;
+  DateTime? _retryInitiatedAt;
+  int? _retryBaselineAttempt;
   Map<String, dynamic>? _requirement;
   String? _errorMessage;
   Timer? _refreshTimer;
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
+  bool _shownManualQueuePopup = false;
+
+  bool _isManualAssignmentActive(Map<String, dynamic>? req) {
+    if (req == null) return false;
+    final status = req['status']?.toString() ?? '';
+    if (status == 'FULFILLED' || status == 'COMPLETED' || status == 'CANCELLED' || status == 'EXPIRED') {
+      return false;
+    }
+    return req['manualQueueAt'] != null || req['dispatchPolicy'] == 'MANUAL';
+  }
+
+  void _maybeShowManualAssignmentPopup(Map<String, dynamic>? req) {
+    if (_shownManualQueuePopup || !mounted || !_isManualAssignmentActive(req)) return;
+    _shownManualQueuePopup = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.support_agent_rounded, color: AppColors.primary),
+              SizedBox(width: 8),
+              Expanded(child: Text('Manual Assignment in Progress')),
+            ],
+          ),
+          content: const Text(
+            'Operations team is manually assigning a driver to this requirement. Please do not cancel while we connect a driver for your trip.',
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+              child: const Text('Got it', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      );
+    });
+  }
 
   @override
   void initState() {
@@ -44,10 +90,20 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     }
     _loadRequirement();
     _startAutoRefresh();
+    _tripRealtimeSub =
+        GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
+      if (!mounted) return;
+      final myId = widget.requirementId ?? _requirement?['id']?.toString();
+      final evtReqId = evt['requirementId']?.toString();
+      if (evtReqId == null || evtReqId.isEmpty || evtReqId == myId) {
+        unawaited(_loadRequirement(silent: true));
+      }
+    });
   }
 
   @override
   void dispose() {
+    _tripRealtimeSub?.cancel();
     _refreshTimer?.cancel();
     super.dispose();
   }
@@ -57,8 +113,13 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
   void _startAutoRefresh() {
     _refreshTimer?.cancel();
     _refreshTimer = Timer.periodic(const Duration(seconds: 12), (_) {
-      final status = _requirement?['status'] as String?;
-      if (status == 'POSTED' || status == 'DISPATCHING' || status == 'PARTIALLY_FULFILLED' || status == 'OPEN') {
+      final status = _requirement?['status']?.toString().toUpperCase();
+      if (status == 'POSTED' ||
+          status == 'DISPATCHING' ||
+          status == 'PARTIALLY_FULFILLED' ||
+          status == 'OPEN' ||
+          status == 'NO_DRIVER_AVAILABLE' ||
+          status == 'SCHEDULED') {
         _loadRequirement(silent: true);
       }
     });
@@ -83,7 +144,9 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
       if (isUuid) {
         final data = await UserService.instance.getRequirement(effectiveId);
         if (mounted && data is Map) {
-          setState(() => _requirement = Map<String, dynamic>.from(data));
+          final mapped = Map<String, dynamic>.from(data);
+          setState(() => _requirement = mapped);
+          _maybeShowManualAssignmentPopup(mapped);
         }
       } else {
         // Fallback: fetch most recent requirements for current vendor
@@ -99,10 +162,28 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                 .hasMatch(targetId)) {
               final full = await UserService.instance.getRequirement(targetId);
               if (mounted && full is Map) {
-                setState(() => _requirement = Map<String, dynamic>.from(full));
+                final fullMap = Map<String, dynamic>.from(full);
+                setState(() {
+                  _requirement = fullMap;
+                  if (_shouldClearRetrySearchingOverride(fullMap)) {
+                    _retrySearchingOverride = false;
+                    _retryInitiatedAt = null;
+                    _retryBaselineAttempt = null;
+                  }
+                });
+                _maybeShowManualAssignmentPopup(fullMap);
               }
             } else if (mounted) {
-              setState(() => _requirement = Map<String, dynamic>.from(match));
+              final matchMap = Map<String, dynamic>.from(match);
+              setState(() {
+                _requirement = matchMap;
+                if (_shouldClearRetrySearchingOverride(matchMap)) {
+                  _retrySearchingOverride = false;
+                  _retryInitiatedAt = null;
+                  _retryBaselineAttempt = null;
+                }
+              });
+              _maybeShowManualAssignmentPopup(matchMap);
             }
           }
 
@@ -171,6 +252,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
   Future<void> _confirmCancelRequirement(BuildContext context, String rawId) async {
     final messenger = ScaffoldMessenger.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final manualActive = _isManualAssignmentActive(_requirement);
 
     final confirm = await showModalBottomSheet<bool>(
       context: context,
@@ -216,7 +298,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Cancel Searching?',
+                          manualActive ? 'Ops Team Assigning Driver' : 'Cancel Searching?',
                           style: AppTypography.h3(
                             color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
                             fontWeight: FontWeight.bold,
@@ -224,7 +306,9 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Stop dispatch broadcast and reclaim funds',
+                          manualActive
+                              ? 'Manual driver assignment is currently in progress'
+                              : 'Stop dispatch broadcast and reclaim funds',
                           style: AppTypography.caption(
                             color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                           ),
@@ -236,7 +320,9 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'Are you sure you want to stop searching for drivers? This will immediately cancel dispatch waves and return any escrow funds to your wallet.',
+                manualActive
+                    ? 'Operations team is manually assigning a driver to this requirement. Please do not cancel unless you no longer need this trip.'
+                    : 'Are you sure you want to stop searching for drivers? This will immediately cancel dispatch waves and return any escrow funds to your wallet.',
                 style: AppTypography.body(
                   color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                 ),
@@ -254,14 +340,14 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                     ),
                     elevation: 0,
                   ),
-                  child: const Text('Stop & Cancel', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(manualActive ? 'Cancel Anyway' : 'Stop & Cancel', style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
               TextButton(
                 onPressed: () => Navigator.pop(sheetCtx, false),
                 child: Text(
-                  'Keep Searching',
+                  manualActive ? 'Keep Waiting (Recommended)' : 'Keep Searching',
                   style: AppTypography.body(
                     color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                     fontWeight: FontWeight.w600,
@@ -297,24 +383,61 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     }
   }
 
+  bool _shouldClearRetrySearchingOverride(Map<String, dynamic> req) {
+    if (!_retrySearchingOverride) return false;
+    final st = req['status']?.toString().toUpperCase() ?? '';
+    if (st != 'NO_DRIVER_AVAILABLE') return false;
+    final offers = req['offers'] is List ? (req['offers'] as List) : const [];
+    final hasLiveSent = offers.any((o) => o is Map && o['status']?.toString().toUpperCase() == 'SENT');
+    if (hasLiveSent) return false;
+    final waves = _parseNum(req['dispatchWaves'], 0).toInt();
+    final maxWaves = _parseNum(req['maxWaves'], 3).toInt();
+    final attempt = _parseNum(req['dispatchAttempt'], 0).toInt();
+    final attemptProgressed = _retryBaselineAttempt != null && attempt > _retryBaselineAttempt!;
+    final timedOut = _retryInitiatedAt != null &&
+        DateTime.now().difference(_retryInitiatedAt!) > const Duration(seconds: 12);
+    return (attemptProgressed && waves >= maxWaves) || timedOut;
+  }
+
   Future<void> _handleRetryDispatch(BuildContext context, String rawId) async {
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _isLoading = true);
+    setState(() {
+      _retrySearchingOverride = true;
+      _retryInitiatedAt = DateTime.now();
+      _retryBaselineAttempt = _parseNum(_requirement?['dispatchAttempt'], 0).toInt();
+      if (_requirement != null) {
+        _requirement = {..._requirement!, 'status': 'DISPATCHING'};
+      }
+    });
     try {
-      await UserService.instance.retryRequirement(rawId);
+      final retried = await UserService.instance.retryRequirement(rawId);
       if (mounted) {
+        if (retried is Map) {
+          final retriedMap = Map<String, dynamic>.from(retried);
+          setState(() {
+            _requirement = retriedMap;
+            if (_shouldClearRetrySearchingOverride(retriedMap)) {
+              _retrySearchingOverride = false;
+              _retryInitiatedAt = null;
+              _retryBaselineAttempt = null;
+            }
+          });
+        }
         messenger.showSnackBar(
           const SnackBar(
             content: Text('Re-dispatch waves initiated. Searching for nearby verified drivers...'),
             backgroundColor: AppColors.success,
           ),
         );
-        await _loadRequirement(silent: false);
         _startAutoRefresh();
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _retrySearchingOverride = false;
+          _retryInitiatedAt = null;
+          _retryBaselineAttempt = null;
+        });
         AppToast.showError(e);
       }
     }
@@ -560,6 +683,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     final reportingTime = reportingTimeStr != null ? DateTime.tryParse(reportingTimeStr)?.toLocal() : null;
     final isScheduled = (req?['isScheduled'] == true || (req?['isScheduled'] != false && status == 'SCHEDULED') || (req?['isScheduled'] != false && reportingTime != null && reportingTime.isAfter(DateTime.now().add(const Duration(minutes: 5))))) && !isFulfilled && !isCancelled && !isExpired;
     final isSearching = !isScheduled && !isFulfilled && !isCancelled && !isExpired && !isNoDriver && (status == 'POSTED' || status == 'DISPATCHING' || status == 'OPEN');
+    final isManualAssignment = _isManualAssignmentActive(req);
 
     final offers = req?['offers'] is List ? (req!['offers'] as List) : [];
     final waveLogs = req?['waveLogs'] is List
@@ -819,7 +943,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                     ],
                                   ),
                                 ),
-                              ] else if (isSearching) ...[
+                              ] else if (isSearching || _retrySearchingOverride) ...[
                                 Row(
                                   children: [
                                     const SizedBox(
@@ -840,7 +964,11 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                     ),
                                   ],
                                 ),
-                              ] else if (isNoDriver) ...[
+                                LiveApproachedDriversList(
+                                  offers: req['offers'] is List ? (req['offers'] as List) : const [],
+                                  isDark: isDark,
+                                ),
+                              ] else if (isNoDriver && !_retrySearchingOverride) ...[
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                   decoration: BoxDecoration(
@@ -890,16 +1018,63 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                   ],
                                 ),
                               ] else if (isCancelled) ...[
-                                Row(
-                                  children: [
-                                    const Icon(Icons.cancel_outlined, size: 16, color: AppColors.error),
-                                    const SizedBox(width: 6),
-                                    const Text(
-                                      'Requirement search was cancelled.',
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.error),
+                                Builder(builder: (context) {
+                                  final cancelRole = (req['cancelledByRole'] ?? '').toString().trim().toUpperCase();
+                                  final canceller = cancelRole == 'DRIVER'
+                                      ? 'Driver'
+                                      : cancelRole == 'VENDOR'
+                                          ? 'Vendor'
+                                          : cancelRole == 'ADMIN'
+                                              ? 'Admin'
+                                              : 'System';
+                                  final reason = (req['cancellationReason'] ?? '').toString().trim();
+                                  return Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.error.withValues(alpha: isDark ? 0.16 : 0.08),
+                                      borderRadius: BorderRadius.circular(AppRadius.md),
+                                      border: Border.all(color: AppColors.error.withValues(alpha: 0.55)),
                                     ),
-                                  ],
-                                ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.error_rounded, size: 18, color: AppColors.error),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                'Ride Cancelled by $canceller',
+                                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.error),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (reason.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Reason: $reason',
+                                            style: TextStyle(fontSize: 12, color: isDark ? AppColors.textPrimaryDark : AppColors.slate700),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 8),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: ElevatedButton.icon(
+                                            onPressed: () => context.push(AppRoutes.userCreateRequirementScreen),
+                                            icon: const Icon(Icons.replay_rounded, size: 16, color: Colors.white),
+                                            label: const Text('Rebook Trip', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: AppColors.primary,
+                                              padding: const EdgeInsets.symmetric(vertical: 8),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
                               ] else if (isExpired) ...[
                                 Row(
                                   children: [
@@ -928,6 +1103,49 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                         ),
 
                         const SizedBox(height: AppSpacing.md),
+
+                        if (isManualAssignment) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(Icons.support_agent_rounded, color: AppColors.primary, size: 22),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Operations Team Is Assigning a Driver',
+                                        style: AppTypography.h4(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'Our operations team is manually assigning a verified driver to this requirement. Please do not cancel.',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                        ],
 
                         // Search & Dispatch Telemetry Card
                         Container(
@@ -1444,7 +1662,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                                         Icon(Icons.star_rounded, size: 16, color: AppColors.starAmber),
                                                         SizedBox(width: 4),
                                                         Text(
-                                                          'Rated ⭐',
+                                                          'Rated',
                                                           style: TextStyle(color: AppColors.success, fontSize: 12, fontWeight: FontWeight.bold),
                                                         ),
                                                       ],
@@ -1466,7 +1684,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                                     },
                                                     icon: const Icon(Icons.star_rounded, size: 16, color: Colors.white),
                                                     label: const Text(
-                                                      'Rate Driver ⭐',
+                                                      'Rate Driver',
                                                       style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                                                     ),
                                                     style: ElevatedButton.styleFrom(
@@ -1537,7 +1755,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                               ),
                             ],
                           ),
-                        ] else if (isNoDriver) ...[
+                        ] else if (isNoDriver && !_retrySearchingOverride) ...[
                           Column(
                             children: [
                               Row(

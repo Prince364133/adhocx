@@ -548,6 +548,28 @@ class UserService {
     return res is List ? res : [];
   }
 
+  Future<Map<String, dynamic>?> getSupportTicketDetails(String ticketId) async {
+    await _ensureSession();
+    final res = await _api.get('/disputes/support-query/$ticketId');
+    if (res is Map) return Map<String, dynamic>.from(res);
+    return null;
+  }
+
+  Future<dynamic> submitSupportTicketFeedback(
+    String ticketId, {
+    int? rating,
+    bool closeTicket = false,
+  }) async {
+    await _ensureSession();
+    return _api.post(
+      '/disputes/support-query/$ticketId/feedback',
+      body: {
+        if (rating != null) 'rating': rating,
+        'closeTicket': closeTicket,
+      },
+    );
+  }
+
   // Dispute / Support Tickets
   Future<List<dynamic>> getMyDisputes() async {
     await _ensureSession();
@@ -807,6 +829,58 @@ class UserService {
       return uploadedUrl;
     }
     return null;
+  }
+
+  /// Upload a vendor KYC / identity document via base64 JSON to `/vendors/documents/upload`.
+  Future<Map<String, dynamic>> uploadVendorDocument({
+    required String documentType,
+    required List<int> fileBytes,
+    String fileName = 'vendor_document.jpg',
+    String mimeType = 'image/jpeg',
+  }) async {
+    await _ensureSession();
+    final encoded = base64Encode(fileBytes);
+    final res = await _api.post(
+      '/vendors/documents/upload',
+      body: {
+        'documentType': documentType,
+        'contentBase64': encoded,
+        'filename': fileName,
+        'mimeType': mimeType,
+      },
+    );
+    if (res is Map<String, dynamic>) {
+      return res;
+    }
+    if (res is Map) {
+      return Map<String, dynamic>.from(res);
+    }
+    return <String, dynamic>{};
+  }
+
+  /// Submit updated vendor documents for admin Document Update Verification.
+  Future<Map<String, dynamic>> submitVendorDocumentUpdate({
+    required List<String> updatedDocumentTypes,
+    String? notes,
+  }) async {
+    await _ensureSession();
+    final res = await _api.post(
+      '/vendors/documents/submit-update',
+      body: {
+        'updatedDocumentTypes': updatedDocumentTypes,
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      },
+    );
+    try {
+      await AuthService.instance.fetchCurrentUser(forceRefresh: true);
+    } catch (_) {}
+    if (res is Map<String, dynamic>) {
+      return res;
+    }
+    if (res is Map) {
+      return Map<String, dynamic>.from(res);
+    }
+    return <String, dynamic>{};
   }
 
   /// Trigger emergency SOS distress alert from employee mobile app

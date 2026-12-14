@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:adhocx/shared/widgets/trip_rating_bottom_sheet.dart';
 
 Widget _host({required bool mandatory}) {
@@ -23,6 +24,15 @@ Widget _host({required bool mandatory}) {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    TripRatingBottomSheet.resetTestState();
+  });
+
+  tearDown(() {
+    TripRatingBottomSheet.resetTestState();
+  });
+
   testWidgets('mandatory sheet cannot be dismissed by tapping outside or system back', (tester) async {
     await tester.pumpWidget(_host(mandatory: true));
     await tester.tap(find.text('open'));

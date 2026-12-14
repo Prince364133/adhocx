@@ -46,6 +46,10 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
   void initState() {
     super.initState();
     _activeOffer = widget.offer != null ? Map<String, dynamic>.from(widget.offer!) : null;
+    final initialId = _extractOfferId(_activeOffer);
+    if (initialId != null) {
+      GlobalDispatchOverlayService.instance.registerOfferScreenOpen(initialId);
+    }
     _applyOfferState(_activeOffer);
     _loadOfferDetails();
     // Auto-close the moment the dispatch service dismisses this offer
@@ -563,7 +567,10 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
                               'Drop address';
                           final distanceText = _formatDistance(req);
                           final durationText = _formatDuration(req);
-                          final earnings = _formatEarnings();
+                          final isFleetDriver = AuthService.instance.currentUser?.isFleetDriver == true ||
+                              _activeOffer?['isFleetDriver'] == true ||
+                              _activeOffer?['isFleetDriver']?.toString() == 'true';
+                          final earnings = isFleetDriver ? '' : _formatEarnings();
 
                           return Container(
                             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -713,16 +720,18 @@ class _OpportunityOfferScreenState extends State<OpportunityOfferScreen> {
                                         isDark: isDark,
                                       ),
                                     ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Expanded(
-                                      child: _buildMetricTile(
-                                        icon: Icons.account_balance_wallet_outlined,
-                                        label: 'Earnings',
-                                        value: earnings,
-                                        valueColor: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
-                                        isDark: isDark,
+                                    if (!isFleetDriver) ...[
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Expanded(
+                                        child: _buildMetricTile(
+                                          icon: Icons.account_balance_wallet_outlined,
+                                          label: 'Earnings',
+                                          value: earnings,
+                                          valueColor: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
+                                          isDark: isDark,
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ],
                                 ),
                                 const SizedBox(height: AppSpacing.md),

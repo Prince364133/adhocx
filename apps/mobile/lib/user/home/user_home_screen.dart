@@ -40,6 +40,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
     'completedCount': 0,
   };
   List<dynamic> _recentRequirements = [];
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
+  StreamSubscription<Map<String, dynamic>>? _notifSub;
 
   @override
   void initState() {
@@ -53,10 +55,18 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
       }
     });
     unawaited(_ensureVendorRealtimeConnected());
+    _tripRealtimeSub = GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((_) {
+      if (mounted) unawaited(_loadDashboardData(checkReviews: false, silent: true));
+    });
+    _notifSub = GlobalDispatchOverlayService.instance.notificationEventsStream.listen((_) {
+      if (mounted) {
+        NotificationService.instance.refreshUnreadCount();
+        unawaited(_refreshWalletBalance());
+      }
+    });
   }
 
   Future<void> _ensureVendorRealtimeConnected() async {
-    if (GlobalDispatchOverlayService.instance.isListening) return;
     try {
       final token = await ApiClient.instance.getToken();
       final user = AuthService.instance.currentUser;
@@ -72,6 +82,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
 
   @override
   void dispose() {
+    _tripRealtimeSub?.cancel();
+    _notifSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -80,8 +92,10 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Trip may have completed while the app was backgrounded (or on another device)
     if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_ensureVendorRealtimeConnected());
       _checkPendingReview();
       unawaited(_refreshWalletBalance());
+      unawaited(_loadDashboardData(checkReviews: false, silent: true));
       unawaited(AppUpdateService.instance.checkForUpdateAndPrompt(context));
     }
   }
@@ -115,8 +129,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
     });
   }
 
-  Future<void> _loadDashboardData({bool checkReviews = true}) async {
-    setState(() => _isLoading = true);
+  Future<void> _loadDashboardData({bool checkReviews = true, bool silent = false}) async {
+    if (!silent) setState(() => _isLoading = true);
     try {
       await AuthService.instance.ensureAuthenticatedSession(role: 'VENDOR');
       final results = await Future.wait([

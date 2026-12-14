@@ -7,6 +7,7 @@ import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/global_dispatch_overlay_service.dart';
+import '../../services/offer_dedup_store.dart';
 import '../../core/utils/name_utils.dart';
 import '../../core/utils/app_toast.dart';
 import '../../core/networking/api_client.dart';
@@ -32,6 +33,7 @@ import '../../services/language_service.dart';
 import '../common/app_update_banner.dart';
 import '../../services/app_update_service.dart';
 import '../../shared/widgets/balance_summary_card.dart';
+import './widgets/driver_trip_logs_section.dart';
 
 enum DriverHomeState { offline, available, offerAttention, assignedTrip, activeTrip, completedTrip }
 
@@ -51,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _isLoading = true;
   bool _isWalletLoading = true;
   bool _isTogglingOnline = false;
+  bool _isAcceptingOffer = false;
   String? _togglingOnlineStep;
   String _driverName = 'Driver';
   double _availablePayoutBalance = 0.0;
@@ -61,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String _trustTier = 'Platinum';
   Map<String, dynamic>? _liveOffer;
   Map<String, dynamic>? _liveTrip;
+  List<Map<String, dynamic>> _allTrips = [];
   Timer? _autoRefreshTimer;
   StreamSubscription<Map<String, dynamic>>? _tripEventsSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
@@ -74,10 +78,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadLiveDriverData();
+    unawaited(_ensureRealtimeConnected());
     _startAutoRefresh();
     _listenToTripLifecycleEvents();
+    final initialFix = latestTripLocationFix;
+    if (initialFix != null &&
+        initialFix.position.accuracy.isFinite &&
+        initialFix.position.accuracy <= 100) {
+      _liveDriverLat = initialFix.position.latitude;
+      _liveDriverLng = initialFix.position.longitude;
+    }
     _liveLocSub = tripLocationFixes.listen((fix) {
       if (!mounted) return;
+      if (!fix.position.accuracy.isFinite || fix.position.accuracy > 100) return;
       setState(() {
         _liveDriverLat = fix.position.latitude;
         _liveDriverLng = fix.position.longitude;
@@ -85,21 +98,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
     _tripRealtimeSub = GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
       if (!mounted) return;
+      final eventName = evt['event']?.toString() ?? '';
       final tripId = _liveTrip?['id']?.toString();
-      if (tripId != null && evt['tripId']?.toString() == tripId) {
-        if (evt['event'] == 'TRIP_GEOFENCE_UPDATE' && _liveTrip != null) {
-          setState(() {
-            _liveTrip = {
-              ..._liveTrip!,
-              if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
-              if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
-              if (evt['canMarkArrived'] != null) 'canMarkArrived': evt['canMarkArrived'],
-              if (evt['canCompleteTrip'] != null) 'canCompleteTrip': evt['canCompleteTrip'],
-            };
-          });
-        } else {
-          _loadLiveDriverData(silent: true, force: true);
-        }
+      if (tripId != null && evt['tripId']?.toString() == tripId && eventName == 'TRIP_GEOFENCE_UPDATE' && _liveTrip != null) {
+        setState(() {
+          _liveTrip = {
+            ..._liveTrip!,
+            if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
+            if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
+            if (evt['canMarkArrived'] != null) 'canMarkArrived': evt['canMarkArrived'],
+            if (evt['canCompleteTrip'] != null) 'canCompleteTrip': evt['canCompleteTrip'],
+          };
+        });
+        return;
+      }
+      const autoRefreshEvents = {
+        'OFFER_RECEIVED',
+        'OFFER_EXPIRED',
+        'OFFER_CANCELLED',
+        'OFFER_ACCEPTED',
+        'OFFER_DECLINED',
+        'OFFER_WITHDRAWN',
+        'ASSIGNMENT_CONFIRMED',
+        'TRIP_ASSIGNED',
+        'TRIP_STARTED',
+        'TRIP_ARRIVED',
+        'TRIP_DRIVER_ARRIVED',
+        'TRIP_COMPLETED',
+        'TRIP_CANCELLED',
+        'TRIP_ROUTE_UPDATED',
+        'TRIP_STATUS',
+        'WALLET_UPDATE',
+        'WITHDRAWAL_REQUESTED',
+        'SETTLEMENT_SETTLED',
+        'SETTLEMENT_FAILED',
+        'SETTLEMENT_CANCELLED',
+        'SUBSCRIPTION_RENEWED',
+        'SUBSCRIPTION_ACTIVATED',
+        'DRIVER_COOLDOWN',
+        'DRIVER_COOLDOWN_CLEARED',
+        'EMERGENCY_SOS_ACTIVE',
+      };
+      if (autoRefreshEvents.contains(eventName) || (tripId != null && evt['tripId']?.toString() == tripId)) {
+        _loadLiveDriverData(silent: true, force: true);
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -142,7 +183,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _tripRealtimeSub?.cancel();
     _liveLocSub?.cancel();
     _otpController.dispose();
-    GlobalDispatchOverlayService.instance.stopRealtimeListener();
     LocationMonitorService.instance.stopMonitoring();
     stopDriverLocationLoops();
     super.dispose();
@@ -151,6 +191,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_ensureRealtimeConnected());
+      unawaited(GlobalDispatchOverlayService.instance.promotePendingOverlayOfferToForegroundIfAny());
       // Immediately refresh live trips/offers (e.g. after accepting a trip from the floating overlay)
       unawaited(_loadLiveDriverData(silent: true, force: true));
       unawaited(AppUpdateService.instance.checkForUpdateAndPrompt(context));
@@ -220,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             : Future.value(null),
         DriverService.instance.getOffers(forceRefresh: forceFetch).catchError((_) => []),
         Future.value([]),
-        DriverService.instance.getTrips(forceRefresh: forceFetch).catchError((_) => []),
+        DriverService.instance.getTrips(limit: 50, forceRefresh: forceFetch).catchError((_) => []),
       ]);
 
       final pRaw = results[0];
@@ -230,7 +272,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final wallet = wRaw is Map<String, dynamic> ? (wRaw['data'] is Map<String, dynamic> ? wRaw['data'] as Map<String, dynamic> : wRaw) : null;
 
       final oRaw = results[2];
-      final offers = oRaw is List ? oRaw : (oRaw is Map && oRaw['data'] is List ? oRaw['data'] as List<dynamic> : []);
+      final rawOffers = oRaw is List ? oRaw : (oRaw is Map && oRaw['data'] is List ? oRaw['data'] as List<dynamic> : []);
+      final offers = <dynamic>[];
+      for (final o in rawOffers) {
+        if (o is Map) {
+          final oid = (o['id'] ?? o['offerId'])?.toString() ?? '';
+          if (oid.isNotEmpty &&
+              (GlobalDispatchOverlayService.instance.isOfferClosedSync(oid) ||
+                  await OfferDedupStore.isClosed(oid))) {
+            continue;
+          }
+        }
+        offers.add(o);
+      }
 
       final tRaw = results[4];
       final trips = tRaw is List ? tRaw : (tRaw is Map && tRaw['data'] is List ? tRaw['data'] as List<dynamic> : []);
@@ -253,11 +307,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         : 'Bronze';
 
             final avail = profile['availabilityStatus'] as String? ?? 'OFFLINE';
+            unawaited(OfferDedupStore.setDriverOnlineCached(avail == 'AVAILABLE'));
+            unawaited(_ensureRealtimeConnected());
             if (avail == 'AVAILABLE') {
               if (_currentState == DriverHomeState.offline) {
                 _currentState = DriverHomeState.available;
               }
-              _ensureRealtimeConnected();
               GlobalDispatchOverlayService.instance.startAssistiveBubble();
               if (!LocationMonitorService.instance.isMonitoring) {
                 LocationMonitorService.instance.startMonitoring(
@@ -266,6 +321,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       setState(() {
                         _currentState = DriverHomeState.offline;
                       });
+                      unawaited(OfferDedupStore.setDriverOnlineCached(false));
                       GlobalDispatchOverlayService.instance.stopAssistiveBubble();
                       Fluttertoast.showToast(
                         msg: 'GPS was turned off. You have been automatically set to OFFLINE.',
@@ -278,10 +334,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               }
             } else if (avail == 'OFFLINE') {
               GlobalDispatchOverlayService.instance.stopAssistiveBubble();
-              GlobalDispatchOverlayService.instance.stopRealtimeListener();
               LocationMonitorService.instance.stopMonitoring();
             }
           }
+
+          // Persist all trip logs (all statuses) sorted newest first for Home trip logs section
+          final parsedAllTrips = trips
+              .whereType<Map>()
+              .map((t) => Map<String, dynamic>.from(t))
+              .toList()
+            ..sort((a, b) {
+              final aTs = DateTime.tryParse((a['updatedAt'] ?? a['createdAt'] ?? '').toString()) ?? DateTime(1970);
+              final bTs = DateTime.tryParse((b['updatedAt'] ?? b['createdAt'] ?? '').toString()) ?? DateTime(1970);
+              return bTs.compareTo(aTs);
+            });
+          _allTrips = parsedAllTrips;
 
           // Compute today's completed trips directly from live trips list (works immediately even offline/cached)
           final nowLocal = DateTime.now();
@@ -425,10 +492,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           GlobalDispatchOverlayService.instance.syncOffersToBubble(sentOffers);
 
           if (sentOffers.isNotEmpty) {
-            final activeOffer = sentOffers.first as Map<String, dynamic>;
-            _liveOffer = activeOffer;
-            if (_currentState == DriverHomeState.available) {
-              GlobalDispatchOverlayService.instance.showIncomingOffer(activeOffer);
+            final activeOffer = Map<String, dynamic>.from(sentOffers.first as Map);
+            final activeOfferId = (activeOffer['id'] ?? activeOffer['offerId'])?.toString() ?? '';
+            if (activeOfferId.isEmpty ||
+                !GlobalDispatchOverlayService.instance.isOfferClosedSync(activeOfferId)) {
+              _liveOffer = activeOffer;
+              if (_currentState == DriverHomeState.available &&
+                  !GlobalDispatchOverlayService.instance.isShowingOffer) {
+                GlobalDispatchOverlayService.instance.showIncomingOffer(activeOffer);
+              }
+            } else {
+              _liveOffer = null;
             }
           } else {
             _liveOffer = null;
@@ -463,7 +537,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _ensureRealtimeConnected() async {
-    if (GlobalDispatchOverlayService.instance.isListening) return;
     try {
       final token = await ApiClient.instance.getToken();
       final user = AuthService.instance.currentUser;
@@ -1137,6 +1210,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           earnings: '₹ ${_todayEarnings.toStringAsFixed(0)}',
           isDark: isDark,
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildHomeTripLogsSection(),
       ],
     );
   }
@@ -1358,6 +1433,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           earnings: '₹ ${_todayEarnings.toStringAsFixed(0)}',
           isDark: isDark,
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildHomeTripLogsSection(),
       ],
     );
   }
@@ -1595,17 +1672,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Expanded(
                       flex: 2,
                       child: ElevatedButton(
-                        onPressed: () async {
-                          try {
-                            if (offerId != null) {
-                              await DriverService.instance.acceptOffer(offerId);
-                            }
-                            Fluttertoast.showToast(msg: 'Trip Accepted successfully!', backgroundColor: AppColors.accentGreenDark);
-                            _loadLiveDriverData(silent: false);
-                          } catch (e) {
-                            Fluttertoast.showToast(msg: 'Accept failed: $e', backgroundColor: AppColors.error);
-                          }
-                        },
+                        onPressed: _isAcceptingOffer
+                            ? null
+                            : () async {
+                                setState(() => _isAcceptingOffer = true);
+                                try {
+                                  if (offerId != null) {
+                                    await DriverService.instance.acceptOffer(offerId);
+                                  }
+                                  Fluttertoast.showToast(msg: 'Trip Accepted successfully!', backgroundColor: AppColors.accentGreenDark);
+                                  _loadLiveDriverData(silent: false);
+                                } catch (e) {
+                                  Fluttertoast.showToast(msg: 'Accept failed: $e', backgroundColor: AppColors.error);
+                                } finally {
+                                  if (mounted) setState(() => _isAcceptingOffer = false);
+                                }
+                              },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.accentGreenDark,
                           foregroundColor: Colors.white,
@@ -1628,6 +1710,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           earnings: '₹ ${_todayEarnings.toStringAsFixed(0)}',
           isDark: isDark,
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildHomeTripLogsSection(),
       ],
     );
   }
@@ -1839,6 +1923,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildHomeTripLogsSection(),
       ],
     );
   }
@@ -2129,6 +2215,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildHomeTripLogsSection(),
       ],
     );
   }
@@ -2290,7 +2378,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 4),
               Text(
-                'Earnings credited directly to your AdhocX Driver Wallet.',
+                _isFleetDriver
+                    ? 'Fleet trip completed and dispatch log updated.'
+                    : 'Earnings credited directly to your AdhocX Driver Wallet.',
                 style: TextStyle(
                   fontSize: 12,
                   color: isDark ? AppColors.textSecondaryDark : AppColors.slate600,
@@ -2308,7 +2398,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     );
                   },
                   icon: const Icon(Icons.star_rounded, color: AppColors.starAmber),
-                  label: const Text('Rate Passenger ⭐', style: TextStyle(fontWeight: FontWeight.bold)),
+                  label: const Text('Rate Passenger', style: TextStyle(fontWeight: FontWeight.bold)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.starAmber,
                     side: const BorderSide(color: AppColors.starAmber),
@@ -2333,7 +2423,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildHomeTripLogsSection(),
       ],
+    );
+  }
+
+  Widget _buildHomeTripLogsSection() {
+    return DriverTripLogsSection(
+      trips: _allTrips,
+      isFleetDriver: _isFleetDriver,
+      onViewAllTap: () => context.push(AppRoutes.tripsScreen),
+      onTripTap: (trip) {
+        final tripId = (trip['id'] ?? trip['tripId'])?.toString();
+        if (tripId != null && tripId.isNotEmpty) {
+          context.push('/trips/$tripId', extra: trip);
+        } else {
+          context.push(AppRoutes.tripDetailsScreen, extra: trip);
+        }
+      },
     );
   }
 

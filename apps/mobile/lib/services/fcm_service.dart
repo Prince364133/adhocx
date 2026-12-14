@@ -9,6 +9,7 @@ import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 import 'package:vibration/vibration.dart';
 import './local_notification_service.dart';
 import './global_dispatch_overlay_service.dart';
+import './offer_dedup_store.dart';
 import '../routes/app_routes.dart';
 import '../utils/dispatch_sound_player.dart';
 
@@ -43,6 +44,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
           _terminalOfferTypes.contains(type)) &&
       offerId != null &&
       offerId.isNotEmpty) {
+    await OfferDedupStore.markClosed(offerId);
     try {
       await Vibration.cancel();
     } catch (error) {
@@ -80,6 +82,24 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       return;
     }
 
+    if (await OfferDedupStore.isClosed(offerId)) {
+      debugPrint('🚫 [FCM BACKGROUND MESSAGE] Dropping offer $offerId: already handled');
+      return;
+    }
+
+    if (!(await OfferDedupStore.isDriverOnlineCached())) {
+      debugPrint('🚫 [FCM BACKGROUND MESSAGE] Suppressing background overlay for $offerId: driver is offline');
+      return;
+    }
+
+    final isFleet = await OfferDedupStore.isFleetDriverCached() ||
+        message.data['isFleetDriver'] == true ||
+        message.data['isFleetDriver']?.toString() == 'true';
+    final enrichedOfferData = <String, dynamic>{
+      ...message.data,
+      if (isFleet) 'isFleetDriver': true,
+    };
+
     var offerDeliveredToOverlay = false;
     try {
       var isActive = await FlutterOverlayWindow.isActive();
@@ -90,7 +110,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       if (isActive) {
         await FlutterOverlayWindow.shareData(jsonEncode({
           'type': 'OFFER_RECEIVED',
-          ...message.data,
+          ...enrichedOfferData,
         }));
         offerDeliveredToOverlay = true;
       }
@@ -108,7 +128,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       await LocalNotificationService.instance.showIncomingRideNotification(
         title: title,
         body: body,
-        payload: jsonEncode(message.data),
+        payload: jsonEncode(enrichedOfferData),
         offerId: offerId,
       );
     }

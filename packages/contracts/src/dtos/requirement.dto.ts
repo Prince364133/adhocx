@@ -111,6 +111,10 @@ export class RequirementResponseDto {
   vendorId!: string;
   fulfillmentMode!: FulfillmentMode;
   vehicleType!: string;
+  categoryLabel?: string;
+  passengers?: number;
+  selectedRouteDistanceMeters?: number;
+  selectedRouteSummary?: string;
   quantity!: number;
   assignedQuantity!: number;
   pickupLocation!: GeoLocationDto;
@@ -176,6 +180,7 @@ export class RequirementDetailResponseDto extends RequirementResponseDto {
   remainingQuantity!: number;
   offersCount!: number;
   dispatchAttempt?: number;
+  maxWaves?: number;
   offers?: Array<{
     id: string;
     requirementId: string;
@@ -189,6 +194,7 @@ export class RequirementDetailResponseDto extends RequirementResponseDto {
     vehiclePlate?: string;
     /** Omitted for vendors on corporate zonal trips (driver payout is internal). */
     offeredRate?: number;
+    distanceKm?: number;
     /** Dispatch wave this offer belonged to (1-based). */
     waveNumber?: number;
     /** Manual dispatch retry number this offer belonged to (1-based). */

@@ -180,6 +180,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     final menuItems = [
       {'icon': Icons.receipt_long_outlined, 'title': 'Corporate Rate Card & Tariffs', 'action': 'rate_card'},
       {'icon': Icons.corporate_fare_outlined, 'title': 'Organization Information', 'route': AppRoutes.userOrganizationInformationScreen},
+      {'icon': Icons.badge_outlined, 'title': 'Identity & Business Documents', 'route': AppRoutes.userIdentityDocumentsScreen},
       {'icon': Icons.notifications_none_outlined, 'title': 'Notification Settings', 'route': AppRoutes.userNotificationSettingsScreen},
       {'icon': Icons.help_outline, 'title': 'Support Center', 'route': AppRoutes.userSupportCenterScreen},
       {'icon': Icons.gavel_rounded, 'title': 'Terms & Conditions', 'action': 'terms'},
@@ -348,19 +349,6 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                                 'Verified Partner',
                                 style: TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold),
                               ),
-                              const SizedBox(width: 10),
-                              GestureDetector(
-                                onTap: _showPhotoSourceSheet,
-                                child: const Text(
-                                  'Change Photo',
-                                  style: TextStyle(
-                                    color: AppColors.primary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                         ],
@@ -373,12 +361,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
               const SizedBox(height: AppSpacing.md),
 
               // Appearance / Theme Mode Toggle (Moved here from Home header)
-              Container(
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              Material(
+                color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                  side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: SwitchListTile(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
                   secondary: Icon(
@@ -688,7 +677,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       onboardingProvider.reset();
                       requirementDraftProvider.reset();
                       Fluttertoast.showToast(
-                        msg: 'Account permanently deleted from database',
+                        msg: 'Your account has been disabled',
                         backgroundColor: AppColors.error,
                         textColor: Colors.white,
                       );

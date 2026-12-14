@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import '../../routes/app_routes.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/user_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_radius.dart';
@@ -46,28 +48,62 @@ class RequirementGroupItem {
 }
 
 class UserRequirementsListScreen extends StatefulWidget {
-  const UserRequirementsListScreen({super.key});
+  final List<dynamic>? initialRawRequirements;
+  const UserRequirementsListScreen({super.key, this.initialRawRequirements});
 
   @override
   State<UserRequirementsListScreen> createState() => _UserRequirementsListScreenState();
 }
 
-class _UserRequirementsListScreenState extends State<UserRequirementsListScreen> {
+class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
+    with WidgetsBindingObserver {
   String _selectedTab = 'All';
   bool _isLoading = true;
   List<RequirementGroupItem> _allGroups = [];
   List<RequirementGroupItem> _filteredGroups = [];
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
 
   final List<String> _filterTabs = ['All', 'Active', 'Completed', 'Cancelled'];
 
   @override
   void initState() {
     super.initState();
-    _fetchRequirements();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.initialRawRequirements != null) {
+      _allGroups = _groupRequirements(widget.initialRawRequirements!);
+      _filteredGroups = _allGroups;
+      _isLoading = false;
+    } else {
+      _fetchRequirements();
+      _tripRealtimeSub =
+          GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((_) {
+        if (mounted) {
+          unawaited(_fetchRequirements(silent: true));
+        }
+      });
+    }
   }
 
-  Future<void> _fetchRequirements() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _tripRealtimeSub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        widget.initialRawRequirements == null) {
+      unawaited(_fetchRequirements(silent: true));
+    }
+  }
+
+  Future<void> _fetchRequirements({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
     try {
       final res = await UserService.instance.getRequirements();
       if (mounted) {
@@ -76,7 +112,7 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
       }
     } catch (e) {
       debugPrint('Error fetching requirements: $e');
-      if (mounted) {
+      if (mounted && !silent) {
         setState(() => _isLoading = false);
       }
     }
@@ -119,12 +155,16 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
       final Map<String, int> vehicleCounts = {};
 
       for (final it in items) {
-        final q = (it['quantity'] as num?)?.toInt() ?? 1;
+        final rawQ = (it['quantity'] as num?)?.toInt() ?? 1;
+        final statusStr = it['status']?.toString().toUpperCase() ?? '';
+        final q = (rawQ <= 0 && statusStr == 'CANCELLED') ? 1 : (rawQ <= 0 ? 1 : rawQ);
         final a = (it['assignedQuantity'] as num?)?.toInt() ?? 0;
         final fare = (it['ratePerVehicle'] as num?)?.toDouble() ??
             (it['totalAmount'] as num?)?.toDouble() ??
             0.0;
-        final v = it['vehicleType']?.toString() ?? 'Vehicle category unavailable';
+        final v = it['categoryLabel']?.toString().trim().isNotEmpty == true
+            ? it['categoryLabel'].toString().trim()
+            : (it['vehicleType']?.toString() ?? 'Vehicle category unavailable');
 
         totalQty += q;
         assignedQty += a;
@@ -176,12 +216,15 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
     // 2. Individual (Non-Batch) Requirements
     for (final it in nonBatchItems) {
       final String id = it['id']?.toString() ?? '';
-      final String vehicle = it['vehicleType']?.toString() ?? 'Vehicle category unavailable';
-      final int qty = (it['quantity'] as num?)?.toInt() ?? 1;
+      final String vehicle = it['categoryLabel']?.toString().trim().isNotEmpty == true
+          ? it['categoryLabel'].toString().trim()
+          : (it['vehicleType']?.toString() ?? 'Vehicle category unavailable');
+      final int rawQty = (it['quantity'] as num?)?.toInt() ?? 1;
+      final String status = it['status']?.toString() ?? 'POSTED';
+      final int qty = (rawQty <= 0 && status.toUpperCase() == 'CANCELLED') ? 1 : (rawQty <= 0 ? 1 : rawQty);
       final int assigned = (it['assignedQuantity'] as num?)?.toInt() ?? 0;
       final String pickup = it['pickupAddress']?.toString() ?? 'Pickup location';
       final String drop = it['dropAddress']?.toString() ?? 'Drop location';
-      final String status = it['status']?.toString() ?? 'POSTED';
       final double fare = (it['ratePerVehicle'] as num?)?.toDouble() ??
           (it['totalAmount'] as num?)?.toDouble() ??
           0.0;
@@ -241,6 +284,7 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
       for (int i = 0; i < group.items.length; i++) {
         final it = group.items[i];
         final vehicleType = it['vehicleType']?.toString() ?? '';
+        if (vehicleType.isEmpty) continue;
         final pickupAddress = it['pickupAddress']?.toString() ?? 'Office Hub';
         final dropAddress = it['dropAddress']?.toString() ?? 'Destination';
         final reportingTimeStr = it['reportingTime']?.toString();
@@ -248,6 +292,8 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
         if (reportingTimeStr != null) {
           reporting = (DateTime.tryParse(reportingTimeStr) ?? reporting).toLocal();
         }
+        final isScheduled = it['isScheduled'] == true ||
+            reporting.isAfter(DateTime.now().add(const Duration(minutes: 5)));
 
         // Last booked price, shown until the cab is re-priced by the server before booking.
         final fare = (it['ratePerVehicle'] as num?)?.toDouble() ?? (it['totalAmount'] as num?)?.toDouble() ?? 0.0;
@@ -261,31 +307,44 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
         final dLat = (it['dropLocation']?['latitude'] as num?)?.toDouble() ?? 0.0;
         final dLng = (it['dropLocation']?['longitude'] as num?)?.toDouble() ?? 0.0;
 
-        templateCabs.add(
-          CabCartItem(
-            id: 'tmpl_cab_${DateTime.now().millisecondsSinceEpoch}_$i',
-            vehicleType: vehicleType,
-            vehicleLabel: it['categoryLabel']?.toString() ?? vehicleType,
-            passengers: (it['passengers'] as num?)?.toInt() ?? 1,
-            pickupAddress: pickupAddress,
-            pickupLat: pLat,
-            pickupLng: pLng,
-            pickupIsOffice: CabCartItem.parsePickupIsOffice(notes),
-            pickupInstructions: pickupInstructions,
-            dropAddress: dropAddress,
-            dropLat: dLat,
-            dropLng: dLng,
-            dropIsOffice: CabCartItem.parseDropIsOffice(notes),
-            dropInstructions: dropInstructions,
-            tripType: 'One Way',
-            hasEscort: it['hasEscort'] == true || CabCartItem.parseHasEscort(notes),
-            escortFee: (it['escortFareRupees'] as num?)?.toDouble() ?? 0.0,
-            pickupDate: '${reporting.year}-${reporting.month.toString().padLeft(2, '0')}-${reporting.day.toString().padLeft(2, '0')}',
-            pickupTime: '${reporting.hour > 12 ? reporting.hour - 12 : (reporting.hour == 0 ? 12 : reporting.hour)}:${reporting.minute.toString().padLeft(2, '0')} ${reporting.hour >= 12 ? 'PM' : 'AM'}',
-            reportingDateTime: reporting,
-            estimatedFare: fare,
-          ),
-        );
+        final rawQty = (it['quantity'] as num?)?.toInt() ?? 1;
+        final expandCount = rawQty > 0 ? rawQty : 1;
+
+        for (int copy = 0; copy < expandCount; copy++) {
+          templateCabs.add(
+            CabCartItem(
+              id: 'tmpl_cab_${DateTime.now().millisecondsSinceEpoch}_${i}_$copy',
+              vehicleType: vehicleType,
+              vehicleLabel: it['categoryLabel']?.toString() ?? vehicleType,
+              passengers: (it['passengers'] as num?)?.toInt() ?? 1,
+              pickupAddress: pickupAddress,
+              pickupLat: pLat,
+              pickupLng: pLng,
+              pickupIsOffice: CabCartItem.parsePickupIsOffice(notes),
+              pickupInstructions: pickupInstructions,
+              dropAddress: dropAddress,
+              dropLat: dLat,
+              dropLng: dLng,
+              dropIsOffice: CabCartItem.parseDropIsOffice(notes),
+              dropInstructions: dropInstructions,
+              tripType: 'One Way',
+              hasEscort: it['hasEscort'] == true || CabCartItem.parseHasEscort(notes),
+              escortFee: (it['escortFareRupees'] as num?)?.toDouble() ?? 0.0,
+              isScheduled: isScheduled,
+              pickupDate: '${reporting.year}-${reporting.month.toString().padLeft(2, '0')}-${reporting.day.toString().padLeft(2, '0')}',
+              pickupTime: '${reporting.hour > 12 ? reporting.hour - 12 : (reporting.hour == 0 ? 12 : reporting.hour)}:${reporting.minute.toString().padLeft(2, '0')} ${reporting.hour >= 12 ? 'PM' : 'AM'}',
+              reportingDateTime: reporting,
+              selectedRouteDistanceMeters: (it['selectedRouteDistanceMeters'] as num?)?.toInt(),
+              selectedRouteSummary: it['selectedRouteSummary']?.toString(),
+              estimatedFare: fare,
+            ),
+          );
+        }
+      }
+
+      if (templateCabs.isEmpty) {
+        AppToast.showWarning('No valid cab routes found to save as a template.', context: context);
+        return;
       }
 
       final template = FleetTemplate(
@@ -361,14 +420,47 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
         ),
         actions: [
           IconButton(
-            onPressed: () {
-              showModalBottomSheet(
+            onPressed: () async {
+              final result = await showModalBottomSheet<bool>(
                 context: context,
                 useRootNavigator: true,
                 isScrollControlled: true,
                 backgroundColor: Colors.transparent,
-                builder: (_) => const SavedTemplatesModal(),
+                builder: (_) => SavedTemplatesModal(
+                  onNavigateToDetails: (ctx, extra) {
+                    final batchItemsRaw = extra['batchItems'];
+                    final isMultiCab = extra['isBatch'] == true &&
+                        batchItemsRaw is List &&
+                        batchItemsRaw.length > 1;
+                    if (isMultiCab) {
+                      final batchItems = batchItemsRaw
+                          .whereType<Map>()
+                          .map((m) => Map<String, dynamic>.from(m))
+                          .toList();
+                      showModalBottomSheet(
+                        context: ctx,
+                        useRootNavigator: true,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => BatchRequirementDetailsModal(
+                          groupName: extra['groupName']?.toString() ?? 'Fleet Batch',
+                          batchId: extra['batchId']?.toString() ?? '',
+                          items: batchItems,
+                          onRefreshNeeded: _fetchRequirements,
+                        ),
+                      );
+                    } else {
+                      GoRouter.of(ctx).push(
+                        AppRoutes.userRequirementDetailsScreen,
+                        extra: extra,
+                      );
+                    }
+                  },
+                ),
               );
+              if (result == true && mounted) {
+                await _fetchRequirements();
+              }
             },
             icon: const Icon(Icons.bookmark_rounded, color: AppColors.primary),
             tooltip: 'Saved Templates',

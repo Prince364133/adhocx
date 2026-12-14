@@ -20,7 +20,6 @@ class UserCancelAssignmentScreen extends StatefulWidget {
 
 class _UserCancelAssignmentScreenState extends State<UserCancelAssignmentScreen> {
   String _selectedReason = 'Driver not responding';
-  String _preOtpAction = 'CANCEL_AND_REFUND';
   final TextEditingController _otherReasonController = TextEditingController();
   bool _isSubmitting = false;
 
@@ -54,7 +53,7 @@ class _UserCancelAssignmentScreenState extends State<UserCancelAssignmentScreen>
 
     setState(() => _isSubmitting = true);
     try {
-      final effectiveAction = isPostOtp ? 'CANCEL_AND_REFUND' : _preOtpAction;
+      const effectiveAction = 'CANCEL_AND_REFUND';
       if (tripId != null && tripId.isNotEmpty) {
         await UserService.instance.cancelTrip(
           tripId,
@@ -65,9 +64,7 @@ class _UserCancelAssignmentScreenState extends State<UserCancelAssignmentScreen>
       Fluttertoast.showToast(
         msg: isPostOtp
             ? 'Ride cancelled. ₹100 fine deducted and balance refunded to your wallet.'
-            : (effectiveAction == 'REASSIGN_DRIVER'
-                ? 'Searching for another cab for your booking...'
-                : 'Ride cancelled and full fare refunded to your wallet.'),
+            : 'Ride cancelled and full fare refunded to your wallet.',
       );
       if (mounted) context.pop(true);
     } catch (e) {
@@ -197,36 +194,28 @@ class _UserCancelAssignmentScreenState extends State<UserCancelAssignmentScreen>
               const SizedBox(height: AppSpacing.md),
 
               if (status.toUpperCase() != 'IN_PROGRESS' && status.toUpperCase() != 'STARTED') ...[
-                Text(
-                  'What would you like to do?',
-                  style: AppTypography.h4(
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                    fontWeight: FontWeight.bold,
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentGreen.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: AppColors.accentGreen.withValues(alpha: 0.35)),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ChoiceChip(
-                        label: const Text('Cancel & Refund (₹0 fine)'),
-                        selected: _preOtpAction == 'CANCEL_AND_REFUND',
-                        onSelected: (selected) {
-                          if (selected) setState(() => _preOtpAction = 'CANCEL_AND_REFUND');
-                        },
+                  child: Row(
+                    children: [
+                      const Icon(Icons.account_balance_wallet_outlined, color: AppColors.accentGreenDark, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Pre-OTP cancellation stops the booking immediately with ₹0 fine and refunds the full held fare to your wallet.',
+                          style: AppTypography.caption(
+                            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ChoiceChip(
-                        label: const Text('Find Another Cab'),
-                        selected: _preOtpAction == 'REASSIGN_DRIVER',
-                        onSelected: (selected) {
-                          if (selected) setState(() => _preOtpAction = 'REASSIGN_DRIVER');
-                        },
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
               ] else ...[
@@ -307,11 +296,9 @@ class _UserCancelAssignmentScreenState extends State<UserCancelAssignmentScreen>
                 ),
                 child: _isSubmitting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : Text(
-                        (status.toUpperCase() != 'IN_PROGRESS' && status.toUpperCase() != 'STARTED' && _preOtpAction == 'REASSIGN_DRIVER')
-                            ? 'Confirm Reassign Another Cab'
-                            : 'Confirm Cancel Assignment',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                    : const Text(
+                        'Confirm Cancel Assignment',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
               ),
 

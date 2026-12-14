@@ -471,4 +471,124 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
     expect(dbState.requirement.totalAmount).toBe(2400);
     expect(dbState.requirement.ratePerVehicle).toBe(1000);
   });
+
+  describe('100m arrival edge cases (1-2m proximity, null accuracyM, coarse accuracy, stale GPS)', () => {
+    it('allows markArrived at 2m from pickup when accuracyM is null/omitted and driver telemetry is fresh', async () => {
+      dbState.driver.currentLat = offsetNorthMeters(PICKUP.lat, 2);
+      dbState.driver.currentLng = PICKUP.lng;
+      dbState.driver.lastLocationAt = new Date();
+
+      const res = await tripsService.markArrived('trip-sim-1', 'usr-drv-sim-1', {
+        currentLocation: { latitude: offsetNorthMeters(PICKUP.lat, 2), longitude: PICKUP.lng },
+        accuracyM: null as any,
+      });
+
+      expect(res.status).toBe(TripStatus.ARRIVED);
+    });
+
+    it('allows markArrived at 1.5m from pickup with valid accuracyM <= 100m', async () => {
+      const res = await tripsService.markArrived('trip-sim-1', 'usr-drv-sim-1', {
+        currentLocation: { latitude: offsetNorthMeters(PICKUP.lat, 1.5), longitude: PICKUP.lng },
+        accuracyM: 12,
+      });
+
+      expect(res.status).toBe(TripStatus.ARRIVED);
+    });
+
+    it('rejects markArrived when explicit accuracyM > 100m and no accurate Redis fix exists', async () => {
+      await expect(
+        tripsService.markArrived('trip-sim-1', 'usr-drv-sim-1', {
+          currentLocation: { latitude: offsetNorthMeters(PICKUP.lat, 2), longitude: PICKUP.lng },
+          accuracyM: 250,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects markArrived at 105m from pickup even with high accuracy', async () => {
+      await expect(
+        tripsService.markArrived('trip-sim-1', 'usr-drv-sim-1', {
+          currentLocation: { latitude: offsetNorthMeters(PICKUP.lat, 105), longitude: PICKUP.lng },
+          accuracyM: 8,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rejects markArrived when no explicit location is passed and DB lastLocationAt is > 90s stale', async () => {
+      dbState.driver.currentLat = offsetNorthMeters(PICKUP.lat, 5);
+      dbState.driver.currentLng = PICKUP.lng;
+      dbState.driver.lastLocationAt = new Date(Date.now() - 120_000);
+
+      await expect(tripsService.markArrived('trip-sim-1', 'usr-drv-sim-1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('rejects startTrip when driver left >100m pickup radius before OTP verification or accuracy > 100m', async () => {
+      dbState.trip.status = TripStatus.ARRIVED;
+      dbState.trip.otp = '4455';
+
+      await expect(
+        tripsService.startTrip('trip-sim-1', 'usr-drv-sim-1', {
+          otp: '4455',
+          currentLocation: { latitude: offsetNorthMeters(PICKUP.lat, 180), longitude: PICKUP.lng },
+          accuracyM: 8,
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        tripsService.startTrip('trip-sim-1', 'usr-drv-sim-1', {
+          otp: '4455',
+          currentLocation: { latitude: offsetNorthMeters(PICKUP.lat, 10), longitude: PICKUP.lng },
+          accuracyM: 250,
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+
+      const started = await tripsService.startTrip('trip-sim-1', 'usr-drv-sim-1', {
+        otp: '4455',
+        currentLocation: { latitude: offsetNorthMeters(PICKUP.lat, 25), longitude: PICKUP.lng },
+        accuracyM: 6,
+      } as any);
+      expect(started.status).toBe(TripStatus.IN_PROGRESS);
+    });
+
+    it('gates TRIP_GEOFENCE_UPDATE and postOtpLeftPickupRadiusAt on acceptable accuracy (including 0m exact)', async () => {
+      dbState.trip.status = TripStatus.IN_PROGRESS;
+      dbState.trip.postOtpLeftPickupRadiusAt = null;
+      notifications.emitEvent.mockClear();
+
+      // Coarse >100m ping outside pickup must NOT lock vendor cancellation or enable UI actions
+      const coarseOut = await monitor.evaluateTripPosition(
+        dbState.trip,
+        offsetNorthMeters(PICKUP.lat, 300),
+        PICKUP.lng,
+        240,
+      );
+      expect(coarseOut.postOtpCancelLockedTriggered).toBe(false);
+      expect(coarseOut.canCompleteTrip).toBe(false);
+      expect(notifications.emitEvent).toHaveBeenCalledWith(
+        `driver:${dbState.trip.driverId}`,
+        'TRIP_GEOFENCE_UPDATE',
+        expect.objectContaining({
+          accuracyAcceptable: false,
+          canCompleteTrip: false,
+        }),
+      );
+
+      // Exact 0m accuracy (simulated high-precision GPS) IS acceptable
+      dbState.driver.currentLat = offsetNorthMeters(DROP.lat, 30);
+      dbState.driver.currentLng = DROP.lng;
+      dbState.driver.gpsAccuracyM = 0;
+      dbState.driver.lastLocationAt = new Date();
+      const resolvedDb = await monitor.resolveFreshPositionForTrip(dbState.trip);
+      expect(resolvedDb?.accuracyM).toBe(0);
+
+      const exactEval = await monitor.evaluateTripPosition(
+        dbState.trip,
+        dbState.driver.currentLat,
+        DROP.lng,
+        0,
+      );
+      expect(exactEval.canCompleteTrip).toBe(true);
+    });
+  });
 });

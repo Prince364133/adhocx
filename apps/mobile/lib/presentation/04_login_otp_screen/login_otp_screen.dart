@@ -11,6 +11,7 @@ import '../../services/onboarding_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../../widgets/common/account_reactivation_dialog.dart';
 import '../../widgets/common/app_otp_field.dart';
 
 /// Screen 4: Enter OTP (Login OTP Verification) for Phone or Email.
@@ -89,46 +90,65 @@ class _LoginOtpScreenState extends State<LoginOtpScreen> {
       );
 
       if (mounted) {
-        AppToast.showSuccess(
-          'OTP verified successfully!',
-          context: context,
-        );
-
-        final user = res.user;
-        context.read<AuthProvider>().setUser(user);
-        onboarding.setRole(user.role);
-
-        // 1. Mandatory Password Setup: If user hasn't set a password, navigate to setPasswordScreen
-        if (!user.hasPassword) {
-          context.go(AppRoutes.setPasswordScreen);
-        }
-        // 2. Mandatory Onboarding: Only if user has never completed onboarding/profile setup
-        else if (!user.isOnboarded &&
-            !user.isUnderReview &&
-            !user.isVerified &&
-            !user.isRejected) {
-          context.go(AppRoutes.onboardingPersonalScreen);
-        }
-        // 3. Verification Gate: Unverified users (Drivers and Vendors) go to waitlist
-        else if (!user.isVerified) {
-          context.go(AppRoutes.waitlistGateScreen);
-        }
-        // 4. Verified Users & Drivers: Respective home screen
-        else {
-          context.go(
-              user.isDriver ? AppRoutes.homeScreen : AppRoutes.userHomeScreen);
-        }
+        _completeOtpLogin(res.user);
       }
     } catch (e) {
       if (mounted) {
-        setState(() {
-          _otp = '';
-          _otpInputKey++;
-        });
-        AppToast.showError(e, context: context);
+        final authProvider = context.read<AuthProvider>();
+        final reactivated = await showAccountReactivationDialog(
+          context: context,
+          error: e,
+          onReactivate: (tok) =>
+              authProvider.reactivateAccount(reactivationToken: tok),
+        );
+        if (reactivated != null && mounted) {
+          _completeOtpLogin(reactivated, isReactivated: true);
+          return;
+        }
+        if (mounted) {
+          setState(() {
+            _otp = '';
+            _otpInputKey++;
+          });
+          AppToast.showError(e, context: context);
+        }
       }
     } finally {
       if (mounted) setState(() => _isVerifying = false);
+    }
+  }
+
+  void _completeOtpLogin(UserModel user, {bool isReactivated = false}) {
+    final onboarding = context.read<OnboardingProvider>();
+    AppToast.showSuccess(
+      isReactivated
+          ? 'Your account has been reactivated!'
+          : 'OTP verified successfully!',
+      context: context,
+    );
+
+    context.read<AuthProvider>().setUser(user);
+    onboarding.setRole(user.role);
+
+    // 1. Mandatory Password Setup: If user hasn't set a password, navigate to setPasswordScreen
+    if (!user.hasPassword) {
+      context.go(AppRoutes.setPasswordScreen);
+    }
+    // 2. Mandatory Onboarding: Only if user has never completed onboarding/profile setup
+    else if (!user.isOnboarded &&
+        !user.isUnderReview &&
+        !user.isVerified &&
+        !user.isRejected) {
+      context.go(AppRoutes.onboardingPersonalScreen);
+    }
+    // 3. Verification Gate: Unverified users (Drivers and Vendors) go to waitlist
+    else if (!user.isVerified) {
+      context.go(AppRoutes.waitlistGateScreen);
+    }
+    // 4. Verified Users & Drivers: Respective home screen
+    else {
+      context.go(
+          user.isDriver ? AppRoutes.homeScreen : AppRoutes.userHomeScreen);
     }
   }
 

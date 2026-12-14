@@ -199,36 +199,6 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
             ? const Center(child: CircularProgressIndicator())
             : Column(
                 children: [
-                  // State Switcher Carousel
-                  Container(
-                    height: 42,
-                    margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: TripStatusState.values.map((status) {
-                        final isSelected = _currentStatus == status;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6.0),
-                          child: ChoiceChip(
-                            label: Text(_getStatusLabel(status)),
-                            selected: isSelected,
-                            onSelected: (selected) {
-                              if (selected) setState(() => _currentStatus = status);
-                            },
-                            selectedColor: _getStatusColor(status),
-                            backgroundColor: isDark ? AppColors.surfaceDark : AppColors.slate200,
-                            labelStyle: TextStyle(
-                              color: isSelected ? Colors.white : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
-                              fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                            ),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.full)),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-
                   // Main Body Content
                   Expanded(
                     child: SingleChildScrollView(
@@ -236,6 +206,61 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (_currentStatus == TripStatusState.cancelled) ...[
+                            Builder(
+                              builder: (context) {
+                                final rawRole = (trip['cancelledByRole'] ?? '').toString().trim().toUpperCase();
+                                final byLabel = rawRole == 'DRIVER'
+                                    ? 'Driver'
+                                    : rawRole == 'VENDOR'
+                                        ? 'Vendor'
+                                        : rawRole == 'ADMIN'
+                                            ? 'Admin'
+                                            : 'System';
+                                final reasonText = (trip['cancellationReason'] ?? '').toString().trim();
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                                  padding: const EdgeInsets.all(AppSpacing.md),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.error.withValues(alpha: isDark ? 0.18 : 0.1),
+                                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                                    border: Border.all(color: AppColors.error.withValues(alpha: 0.6), width: 1.5),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.error_rounded, color: AppColors.error, size: 24),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              'Ride Cancelled by $byLabel',
+                                              style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 14),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (reasonText.isNotEmpty) ...[
+                                        const SizedBox(height: 6),
+                                        Text('Reason: $reasonText', style: AppTypography.caption(color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
+                                      ],
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton.icon(
+                                          onPressed: () => context.push(AppRoutes.userCreateRequirementScreen),
+                                          icon: const Icon(Icons.replay_rounded, size: 18, color: Colors.white),
+                                          label: const Text('Rebook Trip', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                           // Header Title & Status Badge
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -87,14 +87,13 @@ void main() {
     );
   });
 
-  testWidgets('OnboardingDocumentsScreen shows only Verify with DigiLocker, ignores manual ID records, and separates Pending Review vs DigiLocker',
+  testWidgets('OnboardingDocumentsScreen removes DigiLocker box and marks manual uploads as Pending Review',
       (WidgetTester tester) async {
     final onboarding = OnboardingProvider()..setRole('DRIVER');
     await tester.pumpWidget(_wrapScreen(const OnboardingDocumentsScreen(), provider: onboarding));
-    expect(find.text('DigiLocker Verification'), findsOneWidget);
+    expect(find.text('DigiLocker Verification'), findsNothing);
+    expect(find.text('Verify with DigiLocker'), findsNothing);
     expect(find.textContaining('Digio'), findsNothing);
-    expect(find.textContaining('Connect DigiLocker or verify Govt IDs'), findsNothing);
-    expect(find.text('Verify with DigiLocker'), findsOneWidget);
     expect(find.text('Verify PAN'), findsNothing);
     expect(find.text('Verify DL'), findsNothing);
     expect(find.text('Driver Profile Photo *'), findsNothing);
@@ -105,19 +104,7 @@ void main() {
     await tester.pump();
     expect(find.text('Pending Review'), findsOneWidget);
 
-    // Typed-number PAN/DL records must NOT satisfy or green-mark onboarding uploads
-    DigioService.instance.latestByTypeNotifier.value = {
-      'PAN': {'verified': true, 'verificationType': 'PAN'},
-      'DRIVING_LICENSE': {'verified': true, 'verificationType': 'DRIVING_LICENSE'},
-    };
-    await tester.pump();
-    expect(find.text('PAN Verified'), findsNothing);
-    expect(find.text('DL Verified'), findsNothing);
-    expect(find.text('Verified via Govt DL check — no upload needed'), findsNothing);
-    expect(find.text('Verified via PAN check — no upload needed'), findsNothing);
-
-    // DigiLocker verification auto-marks ONLY documents shared via DigiLocker;
-    // unshared docs (e.g. DL not in DigiLocker) remain Pending Review / Upload
+    // Background/legacy Digio records must NOT auto-mark manual identity uploads verified
     DigioService.instance.latestByTypeNotifier.value = {
       'DIGILOCKER': {
         'verified': true,
@@ -127,8 +114,7 @@ void main() {
       },
     };
     await tester.pump();
-    expect(find.text('DigiLocker Verified'), findsOneWidget);
-    expect(find.text('Verified via DigiLocker — already uploaded'), findsNWidgets(3));
+    expect(find.text('DigiLocker Verified'), findsNothing);
     expect(find.text('Pending Review'), findsOneWidget);
   });
 

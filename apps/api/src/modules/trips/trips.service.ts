@@ -403,12 +403,27 @@ export class TripsService {
       throw new NotFoundException('Trip not found');
     }
 
-    // Access control: driver, vendor, or admin
+    // Access control: driver, vendor, admin, or corporate user for their tenant's trips
     if (role === UserRole.DRIVER && trip.driver.userId !== userId) {
       throw new ForbiddenException('Not authorized to access this trip');
     }
     if (role === UserRole.VENDOR && trip.requirement.vendor.userId !== userId) {
       throw new ForbiddenException('Not authorized to access this trip');
+    }
+    // Corporate users can access trips only for their own tenant's requirements
+    if (role === UserRole.CORPORATE_ADMIN || role === UserRole.CORPORATE_MANAGER) {
+      const requirement = trip.requirement;
+      const caller = await this.db.user.findUnique({
+        where: { id: userId },
+        select: { corporateTenantId: true },
+      });
+      if (
+        !requirement?.corporateTenantId ||
+        !caller?.corporateTenantId ||
+        caller.corporateTenantId !== requirement.corporateTenantId
+      ) {
+        throw new ForbiddenException('Not authorized to access this trip');
+      }
     }
 
     const freshPos = await this.resolveTripPosition(trip);
@@ -658,7 +673,7 @@ export class TripsService {
         },
         actionUrl: `/trips/${tripId}/chat`,
         saveInApp: true,
-      }).catch(() => {});
+      }).catch((err) => this.logger.warn(`Chat push to ${recipientUserId} failed: ${err?.message ?? err}`));
     }
 
     return messagePayload;
@@ -713,13 +728,13 @@ export class TripsService {
     }
 
     const now = new Date();
-    if (dto?.currentLocation) {
+    if (livePos) {
       try {
         await this.db.driver.update({
           where: { id: trip.driverId },
           data: {
-            currentLat: dto.currentLocation.latitude,
-            currentLng: dto.currentLocation.longitude,
+            currentLat: livePos.latitude,
+            currentLng: livePos.longitude,
             lastLocationAt: now,
           },
         });
@@ -785,11 +800,17 @@ export class TripsService {
     // Notify driver in real-time
     this.notifications.emitEvent(`driver:${updated?.driverId ?? trip.driverId}`, 'TRIP_ARRIVED', { tripId: id });
     this.notifications.emitEvent(`user:${driverUserId}`, 'TRIP_ARRIVED', { tripId: id });
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_DRIVER_ARRIVED', {
+      tripId: id,
+      requirementId: updated?.requirementId ?? trip.requirementId,
+      driverId: trip.driverId,
+      status: TripStatus.ARRIVED,
+    });
 
     // FCM Push to Vendor: Driver Arrived with OTP
     if (updated?.requirement?.vendor?.userId) {
       this.notifications.sendPushToUser(updated.requirement.vendor.userId, {
-        title: '📍 Driver Has Arrived!',
+        title: 'Driver Has Arrived',
         body: `Driver ${updated?.driver?.fullName ?? trip.driver?.fullName ?? 'Driver'} has arrived at pickup. Verification OTP is ${updated?.otp ?? trip.otp}.`,
         type: NotificationType.TRIP_STATUS,
         data: { tripId: id, otp: updated?.otp ?? trip.otp, route: `/trips/${id}` },
@@ -830,16 +851,54 @@ export class TripsService {
       throw new BadRequestException('Invalid OTP. Trip start requires valid OTP from the vendor.');
     }
 
+    const effectiveCoords = resolveEffectiveTripCoordinates(trip);
+    const livePos = await this.resolveTripPosition(
+      trip,
+      dto?.currentLocation,
+      (dto as any)?.accuracyM,
+    );
+    const radiusM = TripGeofenceConfig.radiusMeters;
+
+    if (effectiveCoords.pickupLat !== null && effectiveCoords.pickupLng !== null) {
+      if (!livePos) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'LOCATION_REQUIRED',
+          message: `Cannot start trip: live GPS location within ${radiusM}m of pickup is required.`,
+        });
+      }
+      const distMeters = haversineMeters(
+        livePos.latitude,
+        livePos.longitude,
+        effectiveCoords.pickupLat,
+        effectiveCoords.pickupLng,
+      );
+      if (!Number.isFinite(distMeters) || distMeters > radiusM) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'OUTSIDE_100M_GEOFENCE',
+          distanceMeters: Number.isFinite(distMeters) ? distMeters : null,
+          maxRadiusMeters: radiusM,
+          message: `Trip start blocked: you are ${Number.isFinite(distMeters) ? Math.round(distMeters) : 'an unknown distance'}m away from pickup (must be within ${radiusM}m).`,
+        });
+      }
+    }
+
     const now = new Date();
+    const persistedLat = livePos?.latitude ?? dto.currentLocation.latitude;
+    const persistedLng = livePos?.longitude ?? dto.currentLocation.longitude;
 
     // Update driver coordinates
     await this.db.driver.update({
       where: { id: trip.driverId },
       data: {
-        currentLat: dto.currentLocation.latitude,
-        currentLng: dto.currentLocation.longitude,
+        currentLat: persistedLat,
+        currentLng: persistedLng,
         lastLocationAt: now,
-      },
+        ...(typeof (dto as any)?.accuracyM === 'number' && Number.isFinite((dto as any).accuracyM)
+          ? { gpsAccuracyM: (dto as any).accuracyM }
+          : {}),
+      } as any,
     });
 
     // Record start event
@@ -847,8 +906,8 @@ export class TripsService {
       data: {
         tripId: id,
         eventType: 'TRIP_STARTED',
-        latitude: dto.currentLocation.latitude,
-        longitude: dto.currentLocation.longitude,
+        latitude: persistedLat,
+        longitude: persistedLng,
       },
     });
 
@@ -879,6 +938,12 @@ export class TripsService {
     });
     this.notifications.emitEvent(`driver:${trip.driverId}`, 'TRIP_STARTED', { tripId: id });
     this.notifications.emitEvent(`user:${driverUserId}`, 'TRIP_STARTED', { tripId: id });
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_STARTED', {
+      tripId: id,
+      requirementId: updated.requirementId,
+      driverId: trip.driverId,
+      status: TripStatus.IN_PROGRESS,
+    });
 
     // FCM Push to Vendor: Trip Started
     const vendorRecord = await this.db.vendor.findUnique({
@@ -887,7 +952,7 @@ export class TripsService {
     });
     if (vendorRecord?.userId) {
       this.notifications.sendPushToUser(vendorRecord.userId, {
-        title: '🚀 Trip in Progress',
+        title: 'Trip in Progress',
         body: `Trip #${id.substring(0, 8)} with ${trip.driver.fullName} is now in progress.`,
         type: NotificationType.TRIP_STATUS,
         data: { tripId: id, route: `/trips/${id}` },
@@ -972,6 +1037,12 @@ export class TripsService {
       receivedAt: now.getTime(),
       gpsState: 'LIVE',
       status: trip.status,
+      ...(dto.accuracyM !== undefined &&
+      dto.accuracyM !== null &&
+      Number.isFinite(Number(dto.accuracyM)) &&
+      Number(dto.accuracyM) >= 0
+        ? { accuracyM: Number(dto.accuracyM) }
+        : {}),
     };
     const raw = JSON.stringify(telemetryPayload);
     const client: any = this.redis?.getClient() ?? null;
@@ -1014,12 +1085,19 @@ export class TripsService {
     // 4. Postgres, throttled per trip.
     if (!(await this.shouldPersistLocation(id))) return;
 
+    const speedKphVal = hasSpeed ? Math.round(Number(dto.speed) * 3.6 * 10) / 10 : undefined;
+    const headingVal = hasHeading ? Number(dto.heading) : undefined;
+    const accuracyVal = typeof dto.accuracyM === 'number' ? dto.accuracyM : undefined;
+
     await this.db.driver.update({
       where: { id: trip.driverId },
       data: {
         currentLat: latitude,
         currentLng: longitude,
         lastLocationAt: now,
+        ...(speedKphVal !== undefined ? { speedKph: speedKphVal } : {}),
+        ...(headingVal !== undefined ? { heading: headingVal } : {}),
+        ...(accuracyVal !== undefined ? { gpsAccuracyM: accuracyVal } : {}),
       },
     });
 
@@ -1037,10 +1115,6 @@ export class TripsService {
       },
     });
 
-    const speedKphVal = hasSpeed ? Math.round(Number(dto.speed) * 3.6 * 10) / 10 : undefined;
-    const headingVal = hasHeading ? Number(dto.heading) : undefined;
-    const accuracyVal = typeof dto.accuracyM === 'number' ? dto.accuracyM : undefined;
-
     await runSafeTelemetry(this.logger, `TripPosition(${id})`, async () => {
       const client = this.db as any;
       if (client.tripPosition) {
@@ -1054,16 +1128,6 @@ export class TripsService {
             ...(headingVal !== undefined ? { heading: headingVal } : {}),
             ...(accuracyVal !== undefined ? { accuracyM: accuracyVal } : {}),
             recordedAt: now,
-          },
-        });
-      }
-      if (speedKphVal !== undefined || headingVal !== undefined || accuracyVal !== undefined) {
-        await client.driver.update({
-          where: { id: trip.driverId },
-          data: {
-            ...(speedKphVal !== undefined ? { speedKph: speedKphVal } : {}),
-            ...(headingVal !== undefined ? { heading: headingVal } : {}),
-            ...(accuracyVal !== undefined ? { gpsAccuracyM: accuracyVal } : {}),
           },
         });
       }
@@ -1372,10 +1436,16 @@ export class TripsService {
       tripId: id,
       ...(isFleetDriver ? {} : { totalEarnings: totalDriverEarnings }),
     });
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_COMPLETED', {
+      tripId: id,
+      requirementId: updated.requirementId,
+      driverId: updated.driverId,
+      status: TripStatus.COMPLETED,
+    });
 
     // FCM Push to Driver: hide earnings for fleet-associated drivers
     this.notifications.sendPushToUser(driverUserId, {
-      title: '🎉 Trip Completed!',
+      title: 'Trip Completed',
       body: isFleetDriver
         ? 'Trip completed successfully!'
         : `Trip finished! ₹${totalDriverEarnings} has been credited to your wallet.`,
@@ -1410,7 +1480,7 @@ export class TripsService {
         ...(zonalQuote ? {} : { totalEarnings: totalDriverEarnings }),
       });
       this.notifications.sendPushToUser(vendorUser.userId, {
-        title: '✅ Trip Delivered!',
+        title: 'Trip Delivered',
         body: `Trip #${id.substring(0, 8)} completed successfully. You can now submit your driver rating.`,
         type: NotificationType.TRIP_STATUS,
         data: { tripId: id, route: `/trips/${id}` },
@@ -1434,7 +1504,7 @@ export class TripsService {
         this.referralsService.checkAndCreditRefereeWelcomeBonus(trip.driverId).then((credited) => {
           if (credited) {
             this.notifications.sendPushToUser(driverUserId, {
-              title: '🎁 Welcome Fuel Bonus Credited!',
+              title: 'Welcome Fuel Bonus Credited',
               body: 'Congratulations! You completed 10 rides. ₹250 Welcome Fuel Bonus has been added to your withdrawal wallet!',
               type: NotificationType.WALLET_UPDATE,
               data: { route: '/wallet' },
@@ -1450,7 +1520,7 @@ export class TripsService {
         this.referralsService.onRefereeCompletedMilestone(trip.driverId).then((result) => {
           if (result?.unlocked && result?.referrerUserId) {
             this.notifications.sendPushToUser(result.referrerUserId, {
-              title: '🎉 ₹500 Referral Reward Unlocked!',
+              title: '₹500 Referral Reward Unlocked',
               body: `Fantastic! Your referred driver partner ${result.refereeName} has completed 100 rides. ₹500 is now unlocked and ready to claim to your withdrawal wallet!`,
               type: NotificationType.WALLET_UPDATE,
               data: { route: '/profile/referral' },
@@ -1515,13 +1585,13 @@ export class TripsService {
     const now = new Date();
     const wasPreStart = trip.status === TripStatus.ASSIGNED || trip.status === TripStatus.ARRIVED;
     const isPostOtp = trip.status === TripStatus.IN_PROGRESS;
-    const isVendorOrAdmin = role === UserRole.VENDOR || role === UserRole.ADMIN;
-    const vendorAction = dto?.action ?? (wasPreStart ? 'REDISPATCH_DRIVER' : 'CANCEL_AND_REFUND');
+    const vendorAction = dto?.action ?? 'CANCEL_AND_REFUND';
     const isCorporatePostpaid = Boolean(trip.requirement?.corporateTenantId);
-    const shouldRefundVendor =
-      !isCorporatePostpaid && (isPostOtp || (isVendorOrAdmin && vendorAction === 'CANCEL_AND_REFUND'));
+    // Neither driver nor vendor cancellations auto-redispatch to another driver;
+    // only an explicit Admin override with REDISPATCH_DRIVER may re-queue pre-OTP.
     const shouldRedispatch =
-      wasPreStart && (isCorporatePostpaid || !shouldRefundVendor);
+      wasPreStart && role === UserRole.ADMIN && dto?.action === 'REDISPATCH_DRIVER';
+    const shouldRefundVendor = !isCorporatePostpaid && !shouldRedispatch;
 
     const radiusM = TripGeofenceConfig.radiusMeters;
     const effectiveCoords = resolveEffectiveTripCoordinates(trip);
@@ -1654,6 +1724,19 @@ export class TripsService {
               : `Full pre-OTP cancellation refund for trip ${trip.id.slice(-6)} (₹${refundInr})`,
           },
         });
+        if ((tx as any).refund?.create) {
+          await (tx as any).refund.create({
+            data: {
+              requirementId: trip.requirementId,
+              vendorId: trip.vendorId,
+              amount: refundInr,
+              reason: dto?.reason || `Trip ${id.slice(-6)} cancellation refund`,
+              status: 'PROCESSED',
+              processedById: userId,
+              processedAt: now,
+            },
+          });
+        }
       }
 
       // Cancellation fine ledger entry: the fine was retained from the prepaid hold at booking,
@@ -1708,15 +1791,15 @@ export class TripsService {
             },
           });
         }
-      } else if (shouldRefundVendor) {
-        // Reduce active slot/requirement state cleanly without re-dispatching
+      } else if (shouldRefundVendor || !shouldRedispatch) {
+        // Cancel the underlying booking slot cleanly without auto-redispatching and
+        // preserve original requested `quantity` so list/summary cards never render `0 Cabs`.
         await tx.requirement.updateMany({
           where: { id: trip.requirementId, assignedQuantity: { gt: 0 } },
           data: { assignedQuantity: { decrement: 1 } },
         });
         const reqAfter = await tx.requirement.findUnique({ where: { id: trip.requirementId } });
         if (reqAfter && reqAfter.status !== RequirementStatus.CANCELLED) {
-          const remainingQty = Math.max(0, reqAfter.quantity - 1);
           const remainingActive = await tx.trip.count({
             where: {
               requirementId: trip.requirementId,
@@ -1726,10 +1809,9 @@ export class TripsService {
           await tx.requirement.update({
             where: { id: trip.requirementId },
             data: {
-              quantity: remainingQty,
-              ...(remainingQty <= 0 && remainingActive === 0
+              ...(remainingActive === 0
                 ? { status: RequirementStatus.CANCELLED }
-                : remainingActive > 0 && reqAfter.assignedQuantity >= remainingQty
+                : reqAfter.assignedQuantity >= reqAfter.quantity
                   ? { status: RequirementStatus.FULFILLED }
                   : {}),
             },
@@ -1769,19 +1851,6 @@ export class TripsService {
           cancellationReason: dto?.reason || vendorAction || role,
         },
       });
-      if (refundInr > 0 && client.refund) {
-        await client.refund.create({
-          data: {
-            requirementId: trip.requirementId,
-            vendorId: trip.vendorId,
-            amount: refundInr,
-            reason: dto?.reason || `Trip ${id.slice(-6)} cancellation refund`,
-            status: 'PROCESSED',
-            processedById: userId,
-            processedAt: now,
-          },
-        });
-      }
     });
     await recordDriverAvailabilityChange(this.db, this.logger, {
       driverId: trip.driverId,
@@ -1799,10 +1868,13 @@ export class TripsService {
     }
 
     // Notifications (SSE + Push)
+    const cancellerLabel =
+      role === UserRole.DRIVER ? 'Driver' : role === UserRole.VENDOR ? 'Vendor' : 'Admin';
     const cancelEventPayload = {
       tripId: id,
       requirementId: updated.requirementId,
       reason: dto.reason,
+      cancellationReason: dto.reason,
       cancelledByRole: role,
       fineAmountInr: fineInr,
       refundAmountInr: refundInr,
@@ -1811,16 +1883,22 @@ export class TripsService {
     this.notifications.emitEvent(`vendor:${updated.vendorId}`, 'TRIP_CANCELLED', cancelEventPayload);
     if (trip.requirement?.vendor?.userId) {
       this.notifications.emitEvent(`user:${trip.requirement.vendor.userId}`, 'TRIP_CANCELLED', cancelEventPayload);
-      this.notifications
-        .sendPushToUser(trip.requirement.vendor.userId, {
-          title: 'Trip Cancelled',
-          body: isPostOtp && fineInr > 0
+      const vendorCancelTitle =
+        role === UserRole.DRIVER ? 'Ride Cancelled by Driver' : 'Trip Cancelled';
+      const vendorCancelBody =
+        role === UserRole.DRIVER
+          ? `Driver cancelled ride #${id.slice(-6)} (${dto.reason}).${refundInr > 0 ? ` ₹${refundInr} refunded to your wallet.` : ''}`
+          : isPostOtp && fineInr > 0
             ? `Trip cancelled after OTP within pickup radius. Fine ₹${fineInr} applied; ₹${refundInr} refunded to your wallet.`
             : refundInr > 0
               ? `Trip cancelled. ₹${refundInr} refunded to your wallet.`
-              : `Trip cancelled. Reason: ${dto.reason}`,
+              : `Trip cancelled. Reason: ${dto.reason}`;
+      this.notifications
+        .sendPushToUser(trip.requirement.vendor.userId, {
+          title: vendorCancelTitle,
+          body: vendorCancelBody,
           type: NotificationType.TRIP_STATUS,
-          data: { type: 'TRIP_CANCELLED', tripId: id, route: `/trips/${id}` },
+          data: { type: 'TRIP_CANCELLED', tripId: id, cancelledByRole: role, route: `/trips/${id}` },
           actionUrl: `/trips/${id}`,
           saveInApp: true,
         })
@@ -1828,16 +1906,30 @@ export class TripsService {
     }
 
     this.notifications.emitEvent(`driver:${updated.driverId}`, 'TRIP_CANCELLED', cancelEventPayload);
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_CANCELLED', {
+      tripId: id,
+      requirementId: updated.requirementId,
+      driverId: updated.driverId,
+      driverName: trip.driver?.fullName,
+      cancelledByRole: role,
+      status: TripStatus.CANCELLED,
+    });
     if (trip.driver?.userId) {
       this.notifications.emitEvent(`user:${trip.driver.userId}`, 'TRIP_CANCELLED', cancelEventPayload);
+      const driverCancelTitle =
+        role === UserRole.DRIVER ? 'Ride Cancelled' : `Ride Cancelled by ${cancellerLabel}`;
+      const driverCancelBody =
+        role === UserRole.DRIVER
+          ? `You cancelled ride #${id.slice(-6)} (${dto.reason}).`
+          : driverCompInr > 0
+            ? `Ride #${id.slice(-6)} cancelled after OTP at pickup. ₹${driverCompInr} arrival compensation credited.`
+            : `Ride #${id.slice(-6)} has been cancelled by ${cancellerLabel.toLowerCase()} (${dto.reason}).`;
       this.notifications
         .sendPushToUser(trip.driver.userId, {
-          title: 'Ride Cancelled by Vendor',
-          body: driverCompInr > 0
-            ? `Ride #${id.slice(-6)} cancelled after OTP at pickup. ₹${driverCompInr} arrival compensation credited.`
-            : `Ride #${id.slice(-6)} has been cancelled (${dto.reason}).`,
+          title: driverCancelTitle,
+          body: driverCancelBody,
           type: NotificationType.TRIP_STATUS,
-          data: { type: 'TRIP_CANCELLED', tripId: id, route: `/trips/${id}` },
+          data: { type: 'TRIP_CANCELLED', tripId: id, cancelledByRole: role, route: `/trips/${id}` },
           actionUrl: `/trips/${id}`,
           saveInApp: true,
         })
@@ -2291,6 +2383,12 @@ export class TripsService {
       tripId: id,
       requirementId: updated.requirementId,
     });
+    this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_NO_SHOW', {
+      tripId: id,
+      requirementId: updated.requirementId,
+      driverId: trip.driverId,
+      status: TripStatus.NO_SHOW,
+    });
 
     await this.audit.log({
       userId: driverUserId,
@@ -2437,33 +2535,91 @@ export class TripsService {
   private async resolveTripPosition(
     trip: any,
     explicitPos?: { latitude?: number; longitude?: number },
-    explicitAccuracyM?: number,
+    explicitAccuracyM?: number | null,
   ): Promise<{ latitude: number; longitude: number } | null> {
     const exLat = explicitPos?.latitude;
     const exLng = explicitPos?.longitude;
-    if (exLat !== undefined || exLng !== undefined) {
-      if (
-        exLat === undefined ||
-        exLng === undefined ||
-        !isValidLatLng(Number(exLat), Number(exLng)) ||
-        explicitAccuracyM === undefined ||
-        !Number.isFinite(explicitAccuracyM) ||
-        explicitAccuracyM < 0 ||
-        explicitAccuracyM > TripGeofenceConfig.maxLocationAccuracyM
-      ) {
+    const hasExplicitCoords =
+      exLat !== undefined &&
+      exLng !== undefined &&
+      isValidLatLng(Number(exLat), Number(exLng)) &&
+      !(Number(exLat) === 0 && Number(exLng) === 0);
+
+    const hasExplicitAccuracy =
+      explicitAccuracyM !== undefined &&
+      explicitAccuracyM !== null &&
+      Number.isFinite(Number(explicitAccuracyM));
+    const parsedAccuracy = hasExplicitAccuracy ? Number(explicitAccuracyM) : undefined;
+
+    if (hasExplicitCoords) {
+      if (parsedAccuracy !== undefined) {
+        if (parsedAccuracy >= 0 && parsedAccuracy <= TripGeofenceConfig.maxLocationAccuracyM) {
+          return { latitude: Number(exLat), longitude: Number(exLng) };
+        }
+        // Coarse explicit accuracy (>100m) or negative -> try fresh telemetry fallback before failing
+        if (this.geofenceMonitor) {
+          const fresh = await this.geofenceMonitor.resolveFreshPositionForTrip(trip);
+          if (
+            fresh &&
+            (fresh.accuracyM === undefined || fresh.accuracyM <= TripGeofenceConfig.maxLocationAccuracyM)
+          ) {
+            return { latitude: fresh.latitude, longitude: fresh.longitude };
+          }
+        }
         return null;
       }
-      return { latitude: Number(exLat), longitude: Number(exLng) };
+
+      // Explicit coords arrived without accuracyM (null/omitted): verify via fresh Redis/DB telemetry if available
+      if (this.geofenceMonitor) {
+        const fresh = await this.geofenceMonitor.resolveFreshPositionForTrip(trip);
+        if (fresh) {
+          if (fresh.accuracyM === undefined || fresh.accuracyM <= TripGeofenceConfig.maxLocationAccuracyM) {
+            return { latitude: Number(exLat), longitude: Number(exLng) };
+          }
+          return null;
+        }
+      }
+      if (trip?.driver?.lastLocationAt) {
+        const ageMs = Date.now() - new Date(trip.driver.lastLocationAt).getTime();
+        const dbAccuracy =
+          trip?.driver?.gpsAccuracyM !== undefined && trip?.driver?.gpsAccuracyM !== null
+            ? Number(trip.driver.gpsAccuracyM)
+            : undefined;
+        if (
+          ageMs <= TripGeofenceConfig.maxLocationAgeSec * 1000 &&
+          (dbAccuracy === undefined ||
+            !Number.isFinite(dbAccuracy) ||
+            (dbAccuracy >= 0 && dbAccuracy <= TripGeofenceConfig.maxLocationAccuracyM))
+        ) {
+          return { latitude: Number(exLat), longitude: Number(exLng) };
+        }
+      } else {
+        const dbAccuracy =
+          trip?.driver?.gpsAccuracyM !== undefined && trip?.driver?.gpsAccuracyM !== null
+            ? Number(trip.driver.gpsAccuracyM)
+            : undefined;
+        if (
+          dbAccuracy === undefined ||
+          !Number.isFinite(dbAccuracy) ||
+          (dbAccuracy >= 0 && dbAccuracy <= TripGeofenceConfig.maxLocationAccuracyM)
+        ) {
+          return { latitude: Number(exLat), longitude: Number(exLng) };
+        }
+      }
     }
-    if (
-      this.geofenceMonitor
-    ) {
+
+    if (this.geofenceMonitor) {
       const fresh = await this.geofenceMonitor.resolveFreshPositionForTrip(trip);
-      if (fresh) return { latitude: fresh.latitude, longitude: fresh.longitude };
+      if (
+        fresh &&
+        (fresh.accuracyM === undefined || fresh.accuracyM <= TripGeofenceConfig.maxLocationAccuracyM)
+      ) {
+        return { latitude: fresh.latitude, longitude: fresh.longitude };
+      }
     }
     const dbLat = trip?.driver?.currentLat !== undefined && trip?.driver?.currentLat !== null ? Number(trip.driver.currentLat) : NaN;
     const dbLng = trip?.driver?.currentLng !== undefined && trip?.driver?.currentLng !== null ? Number(trip.driver.currentLng) : NaN;
-    if (!isValidLatLng(dbLat, dbLng)) return null;
+    if (!isValidLatLng(dbLat, dbLng) || (dbLat === 0 && dbLng === 0)) return null;
     if (trip?.driver?.lastLocationAt) {
       const ageMs = Date.now() - new Date(trip.driver.lastLocationAt).getTime();
       if (ageMs > TripGeofenceConfig.maxLocationAgeSec * 1000) return null;
@@ -2492,10 +2648,18 @@ export class TripsService {
     const finalCustomStop = customRouteStops[customRouteStops.length - 1];
 
     const coords = resolveEffectiveTripCoordinates(t);
+    const driverLocAgeMs = t.driver?.lastLocationAt
+      ? Date.now() - new Date(t.driver.lastLocationAt).getTime()
+      : 0;
+    const driverLocFresh =
+      !t.driver?.lastLocationAt ||
+      (driverLocAgeMs >= 0 && driverLocAgeMs <= TripGeofenceConfig.maxLocationAgeSec * 1000);
     const driverPos =
       overrideDriverPos !== undefined
         ? overrideDriverPos
-        : (t.driver?.currentLat != null && t.driver?.currentLng != null &&
+        : (driverLocFresh &&
+              t.driver?.currentLat != null &&
+              t.driver?.currentLng != null &&
               isValidLatLng(Number(t.driver.currentLat), Number(t.driver.currentLng))
             ? { latitude: Number(t.driver.currentLat), longitude: Number(t.driver.currentLng) }
             : null);
@@ -2562,6 +2726,7 @@ export class TripsService {
           ? (t.cancellationRefundAmount ? Number(t.cancellationRefundAmount) : undefined)
           : undefined,
       cancelledByRole: t.cancelledByRole || undefined,
+      cancellationReason: t.cancellationReason || undefined,
       createdAt: (t.createdAt ?? t.updatedAt ?? new Date()).toISOString(),
       updatedAt: (t.updatedAt ?? t.createdAt ?? new Date()).toISOString(),
       vendorName: vendorFullName,

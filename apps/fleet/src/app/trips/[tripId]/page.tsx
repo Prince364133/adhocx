@@ -9,7 +9,6 @@ import {
   Building2,
   Car,
   Clock,
-  ExternalLink,
   IndianRupee,
   MapPin,
   ShieldCheck,
@@ -18,6 +17,7 @@ import {
 import { fleetApi } from '../../../lib/api/client';
 import { TablePageSkeleton } from '../../../components/common/Skeletons';
 import { EmptyState, ErrorState, StatusBadge } from '../../../components/common/StatePrimitives';
+import { TripRouteMap } from '../../../components/common/TripRouteMap';
 
 function formatINR(value: number): string {
   return `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -55,29 +55,6 @@ function FleetTripDetailInner() {
   if (error) return <ErrorState message={error} onRetry={loadTrip} />;
   if (!detail) return <EmptyState title="Trip Not Found" description="This trip does not belong to your fleet." />;
 
-  // Project stops with coordinates onto SVG viewport
-  const geoPoints = (detail.route.stops || [])
-    .filter((s) => s.latitude != null && s.longitude != null)
-    .map((s) => ({ ...s, lat: s.latitude!, lng: s.longitude! }));
-
-  const minLat = geoPoints.length ? Math.min(...geoPoints.map((p) => p.lat)) : 0;
-  const maxLat = geoPoints.length ? Math.max(...geoPoints.map((p) => p.lat)) : 1;
-  const minLng = geoPoints.length ? Math.min(...geoPoints.map((p) => p.lng)) : 0;
-  const maxLng = geoPoints.length ? Math.max(...geoPoints.map((p) => p.lng)) : 1;
-  const latSpan = Math.max(0.005, maxLat - minLat);
-  const lngSpan = Math.max(0.005, maxLng - minLng);
-
-  const projected = geoPoints.map((p) => ({
-    ...p,
-    x: 55 + ((p.lng - minLng) / lngSpan) * 450,
-    y: 190 - ((p.lat - minLat) / latSpan) * 145,
-  }));
-
-  const googleMapsUrl =
-    detail.route.pickupLat != null && detail.route.dropLat != null
-      ? `https://www.google.com/maps/dir/?api=1&origin=${detail.route.pickupLat},${detail.route.pickupLng}&destination=${detail.route.dropLat},${detail.route.dropLng}`
-      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(detail.route.pickupAddress)}`;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
       {/* Header */}
@@ -108,16 +85,6 @@ function FleetTripDetailInner() {
           </div>
         </div>
 
-        <a
-          href={googleMapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="fleet-btn fleet-btn-sm fleet-btn-secondary"
-          style={{ textDecoration: 'none' }}
-        >
-          <span>Open in Google Maps</span>
-          <ExternalLink size={13} />
-        </a>
       </div>
 
       {/* Route Map & Financial Breakdown */}
@@ -134,43 +101,22 @@ function FleetTripDetailInner() {
             </div>
           </div>
 
-          <svg viewBox="0 0 560 225" style={{ width: '100%', height: '225px', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }} role="img" aria-label="Trip route map">
-            {[45, 90, 135, 180].map((y) => (
-              <line key={y} x1="0" y1={y} x2="560" y2={y} stroke="currentColor" strokeOpacity={0.07} />
-            ))}
-            {projected.length >= 2 ? (
-              <>
-                <polyline
-                  fill="none"
-                  stroke="#3b82f6"
-                  strokeWidth="3"
-                  strokeDasharray="6 4"
-                  points={projected.map((p) => `${p.x},${p.y}`).join(' ')}
-                />
-                {projected.map((p, i) => {
-                  const isFirst = i === 0;
-                  const isLast = i === projected.length - 1;
-                  return (
-                    <g key={p.sequence}>
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r={isFirst || isLast ? 8 : 6}
-                        fill={isFirst ? '#10b981' : isLast ? '#ef4444' : '#3b82f6'}
-                      />
-                      <text x={p.x} y={p.y - 12} textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor">
-                        {isFirst ? 'PICKUP' : isLast ? 'DROP' : `Stop ${p.sequence}`}
-                      </text>
-                    </g>
-                  );
-                })}
-              </>
-            ) : (
-              <text x="280" y="115" textAnchor="middle" fontSize="12" fill="currentColor" opacity={0.5}>
-                GPS coordinates unavailable for this trip
-              </text>
-            )}
-          </svg>
+          <TripRouteMap
+            pickup={{
+              address: detail.route.pickupAddress,
+              lat: detail.route.pickupLat,
+              lng: detail.route.pickupLng,
+            }}
+            drop={{
+              address: detail.route.dropAddress,
+              lat: detail.route.dropLat,
+              lng: detail.route.dropLng,
+            }}
+            stops={detail.route.stops || []}
+            distanceKm={detail.route.distanceKm}
+            durationMinutes={detail.route.durationMinutes}
+            height={300}
+          />
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.8rem' }}>
             <div><strong>Pickup:</strong> {detail.route.pickupAddress}</div>

@@ -520,10 +520,13 @@ class _UserSupportCenterScreenState extends State<UserSupportCenterScreen> with 
                   ),
                   TextButton(
                     onPressed: () {
+                      final norm = status.toUpperCase();
                       context.push(
-                        status == 'RESOLVED'
+                        (norm == 'RESOLVED' || norm == 'CLOSED')
                             ? AppRoutes.userTicketDetailsResolvedScreen
-                            : (status == 'UNDER_REVIEW' ? AppRoutes.userTicketDetailsInProgressScreen : AppRoutes.userTicketDetailsOpenScreen),
+                            : ((norm == 'UNDER_REVIEW' || norm == 'IN_PROGRESS')
+                                ? AppRoutes.userTicketDetailsInProgressScreen
+                                : AppRoutes.userTicketDetailsOpenScreen),
                         extra: ticket,
                       );
                     },

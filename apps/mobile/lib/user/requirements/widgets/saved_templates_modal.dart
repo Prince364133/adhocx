@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../../core/utils/app_toast.dart';
+import '../../../routes/app_routes.dart';
+import '../../../services/user_service.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/app_radius.dart';
 import '../../../shared/theme/app_spacing.dart';
@@ -8,9 +12,21 @@ import '../../../shared/theme/app_typography.dart';
 import '../models/fleet_template_model.dart';
 import '../requirement_draft_provider.dart';
 import '../services/fleet_template_service.dart';
+import 'batch_requirement_details_modal.dart';
 
 class SavedTemplatesModal extends StatefulWidget {
-  const SavedTemplatesModal({super.key});
+  final List<FleetTemplate>? initialTemplates;
+  final Future<List<Map<String, dynamic>>> Function(FleetTemplate template)?
+      onDeployTemplate;
+  final void Function(BuildContext ctx, Map<String, dynamic> extra)?
+      onNavigateToDetails;
+
+  const SavedTemplatesModal({
+    super.key,
+    this.initialTemplates,
+    this.onDeployTemplate,
+    this.onNavigateToDetails,
+  });
 
   @override
   State<SavedTemplatesModal> createState() => _SavedTemplatesModalState();
@@ -18,12 +34,18 @@ class SavedTemplatesModal extends StatefulWidget {
 
 class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
   bool _isLoading = true;
+  String? _runningTemplateId;
   List<FleetTemplate> _templates = [];
 
   @override
   void initState() {
     super.initState();
-    _loadTemplates();
+    if (widget.initialTemplates != null) {
+      _templates = List<FleetTemplate>.from(widget.initialTemplates!);
+      _isLoading = false;
+    } else {
+      _loadTemplates();
+    }
   }
 
   Future<void> _loadTemplates() async {
@@ -283,18 +305,155 @@ class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
     }
   }
 
-  void _runTemplateToday(FleetTemplate template) async {
-    final draft = context.read<RequirementDraftProvider>();
-    draft.loadCartFromTemplate(template, adjustToToday: true);
-    await FleetTemplateService.instance.recordTemplateRun(template.id);
+  Future<void> _runTemplateToday(FleetTemplate template) async {
+    if (_runningTemplateId != null) return;
+    if (template.cabs.isEmpty) {
+      AppToast.showWarning('Template has no cabs configured.', context: context);
+      return;
+    }
 
-    if (mounted) {
-      Navigator.pop(context, true);
+    setState(() => _runningTemplateId = template.id);
+
+    try {
+      final draft = context.read<RequirementDraftProvider?>();
+      draft?.loadCartFromTemplate(template, adjustToToday: true);
+      if (widget.initialTemplates == null) {
+        await FleetTemplateService.instance.recordTemplateRun(template.id);
+      }
+
+      final batchId =
+          'BATCH_${DateTime.now().millisecondsSinceEpoch}_${template.cabs.length}';
+      final now = DateTime.now();
+
+      List<Map<String, dynamic>> createdRequirements;
+      if (widget.onDeployTemplate != null) {
+        createdRequirements = await widget.onDeployTemplate!(template);
+      } else {
+        final results = await Future.wait(
+          template.cabs.asMap().entries.map((entry) async {
+            final idx = entry.key;
+            final cab = entry.value;
+            String? freshQuoteId = cab.quoteId;
+            double? quotedFare = cab.estimatedFare > 0 ? cab.estimatedFare : null;
+
+            if (cab.pickupLat != 0 && cab.dropLat != 0) {
+              try {
+                final quote = await UserService.instance.createDistanceTripQuote(
+                  pickupLat: cab.pickupLat,
+                  pickupLng: cab.pickupLng,
+                  pickupAddress: cab.pickupAddress,
+                  dropLat: cab.dropLat,
+                  dropLng: cab.dropLng,
+                  dropAddress: cab.dropAddress,
+                  vehicleCategory: cab.vehicleType,
+                  pickupTime: now,
+                  pickupIsOffice: cab.pickupIsOffice,
+                  dropIsOffice: cab.dropIsOffice,
+                  hasEscort: cab.hasEscort,
+                );
+                freshQuoteId = quote['quoteId']?.toString() ?? freshQuoteId;
+                quotedFare =
+                    (quote['totalAmount'] as num?)?.toDouble() ?? quotedFare;
+              } catch (_) {}
+            }
+
+            final res = await UserService.instance.createRequirement(
+              vehicleType: cab.vehicleType,
+              quantity: 1,
+              fulfillmentMode: 'DIRECT_DISPATCH',
+              pickupAddress: cab.pickupAddress,
+              pickupLat: cab.pickupLat,
+              pickupLng: cab.pickupLng,
+              dropAddress: cab.dropAddress,
+              dropLat: cab.dropLat,
+              dropLng: cab.dropLng,
+              reportingTime: now,
+              isScheduled: false,
+              hasEscort: cab.hasEscort,
+              ratePerVehicle: quotedFare,
+              notes: cab.buildFormattedNotes(
+                batchId: batchId,
+                groupName: template.name,
+                cabIndex: idx + 1,
+                totalCabs: template.cabs.length,
+              ),
+              quoteId: freshQuoteId,
+              selectedRouteDistanceMeters: cab.selectedRouteDistanceMeters,
+              selectedRouteSummary: cab.selectedRouteSummary,
+            );
+            return res is Map
+                ? Map<String, dynamic>.from(res)
+                : <String, dynamic>{};
+          }),
+        );
+        createdRequirements = results
+            .where((m) => (m['id'] ?? m['requirementId']) != null)
+            .toList();
+      }
+
+      if (createdRequirements.isEmpty) {
+        if (mounted) {
+          setState(() => _runningTemplateId = null);
+          AppToast.showError(
+            'Unable to dispatch template right now. Please try again.',
+            context: context,
+          );
+        }
+        return;
+      }
+
+      draft?.clearCart();
+
+      final firstReq = createdRequirements.first;
+      final reqId = (firstReq['id'] ?? firstReq['requirementId'])?.toString();
+      final navExtra = <String, dynamic>{
+        ...firstReq,
+        if (reqId != null) 'requirementId': reqId,
+        'isBatch': template.cabs.length > 1,
+        'batchId': batchId,
+        'groupName': template.name,
+        'totalCabs': createdRequirements.length,
+        'batchItems': createdRequirements,
+      };
+
+      if (!mounted) return;
+      final navFn = widget.onNavigateToDetails;
+      final router = navFn == null ? GoRouter.maybeOf(context) : null;
+      final navigator = Navigator.of(context);
+      final parentCtx = navigator.context;
+      navigator.pop(true);
+
       Fluttertoast.showToast(
-        msg: 'Loaded "${template.name}" for today! (${template.totalCabsCount} Cabs)',
+        msg: 'Running "${template.name}" now! Searching for nearby drivers...',
         backgroundColor: AppColors.success,
         textColor: Colors.white,
       );
+
+      if (navFn != null) {
+        if (parentCtx.mounted) {
+          navFn(parentCtx, navExtra);
+        }
+      } else if (createdRequirements.length > 1 && parentCtx.mounted) {
+        showModalBottomSheet(
+          context: parentCtx,
+          useRootNavigator: true,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => BatchRequirementDetailsModal(
+            groupName: template.name,
+            batchId: batchId,
+            items: createdRequirements,
+            onRefreshNeeded: () {},
+          ),
+        );
+      } else {
+        router?.push(AppRoutes.userRequirementDetailsScreen, extra: navExtra);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _runningTemplateId = null);
+        AppToast.showError(e, context: context);
+      }
     }
   }
 
@@ -563,9 +722,25 @@ class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () => _runTemplateToday(template),
-              icon: const Icon(Icons.play_arrow_rounded, size: 18),
-              label: const Text('Run Today (1-Click Schedule)', style: TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: _runningTemplateId != null
+                  ? null
+                  : () => _runTemplateToday(template),
+              icon: _runningTemplateId == template.id
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.play_arrow_rounded, size: 18),
+              label: Text(
+                _runningTemplateId == template.id
+                    ? 'Deploying & Searching...'
+                    : 'Run Today (1-Click Schedule)',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,

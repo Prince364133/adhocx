@@ -33,8 +33,12 @@ class BatchRequirementDetailsModal extends StatefulWidget {
 class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsModal> {
   bool _isSavingTemplate = false;
 
-  int get totalVehicles =>
-      widget.items.fold(0, (sum, it) => sum + ((it['quantity'] as num?)?.toInt() ?? 1));
+  int get totalVehicles => widget.items.fold(0, (sum, it) {
+        final rawQ = (it['quantity'] as num?)?.toInt() ?? 1;
+        final statusStr = it['status']?.toString().toUpperCase() ?? '';
+        final q = (rawQ <= 0 && statusStr == 'CANCELLED') ? 1 : (rawQ <= 0 ? 1 : rawQ);
+        return sum + q;
+      });
 
   int get fulfilledVehicles =>
       widget.items.fold(0, (sum, it) => sum + ((it['assignedQuantity'] as num?)?.toInt() ?? 0));
@@ -83,6 +87,7 @@ class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsMo
       for (int i = 0; i < widget.items.length; i++) {
         final it = widget.items[i];
         final vehicleType = it['vehicleType']?.toString() ?? '';
+        if (vehicleType.isEmpty) continue;
         final pickupAddress = it['pickupAddress']?.toString() ?? 'Office Hub';
         final dropAddress = it['dropAddress']?.toString() ?? 'Destination';
         final reportingTimeStr = it['reportingTime']?.toString();
@@ -90,6 +95,8 @@ class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsMo
         if (reportingTimeStr != null) {
           reporting = (DateTime.tryParse(reportingTimeStr) ?? reporting).toLocal();
         }
+        final isScheduled = it['isScheduled'] == true ||
+            reporting.isAfter(DateTime.now().add(const Duration(minutes: 5)));
 
         // Last booked price, shown until the cab is re-priced by the server before booking.
         final fare = (it['ratePerVehicle'] as num?)?.toDouble() ?? (it['totalAmount'] as num?)?.toDouble() ?? 0.0;
@@ -103,31 +110,46 @@ class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsMo
         final dLat = (it['dropLocation']?['latitude'] as num?)?.toDouble() ?? 0.0;
         final dLng = (it['dropLocation']?['longitude'] as num?)?.toDouble() ?? 0.0;
 
-        templateCabs.add(
-          CabCartItem(
-            id: 'tmpl_cab_${DateTime.now().millisecondsSinceEpoch}_$i',
-            vehicleType: vehicleType,
-            vehicleLabel: it['categoryLabel']?.toString() ?? vehicleType,
-            passengers: (it['passengers'] as num?)?.toInt() ?? 1,
-            pickupAddress: pickupAddress,
-            pickupLat: pLat,
-            pickupLng: pLng,
-            pickupIsOffice: CabCartItem.parsePickupIsOffice(notes),
-            pickupInstructions: pickupInstructions,
-            dropAddress: dropAddress,
-            dropLat: dLat,
-            dropLng: dLng,
-            dropIsOffice: CabCartItem.parseDropIsOffice(notes),
-            dropInstructions: dropInstructions,
-            tripType: 'One Way',
-            hasEscort: it['hasEscort'] == true || CabCartItem.parseHasEscort(notes),
-            escortFee: (it['escortFareRupees'] as num?)?.toDouble() ?? 0.0,
-            pickupDate: '${reporting.year}-${reporting.month.toString().padLeft(2, '0')}-${reporting.day.toString().padLeft(2, '0')}',
-            pickupTime: '${reporting.hour > 12 ? reporting.hour - 12 : (reporting.hour == 0 ? 12 : reporting.hour)}:${reporting.minute.toString().padLeft(2, '0')} ${reporting.hour >= 12 ? 'PM' : 'AM'}',
-            reportingDateTime: reporting,
-            estimatedFare: fare,
-          ),
-        );
+        final rawQty = (it['quantity'] as num?)?.toInt() ?? 1;
+        final expandCount = rawQty > 0 ? rawQty : 1;
+
+        for (int copy = 0; copy < expandCount; copy++) {
+          templateCabs.add(
+            CabCartItem(
+              id: 'tmpl_cab_${DateTime.now().millisecondsSinceEpoch}_${i}_$copy',
+              vehicleType: vehicleType,
+              vehicleLabel: it['categoryLabel']?.toString() ?? vehicleType,
+              passengers: (it['passengers'] as num?)?.toInt() ?? 1,
+              pickupAddress: pickupAddress,
+              pickupLat: pLat,
+              pickupLng: pLng,
+              pickupIsOffice: CabCartItem.parsePickupIsOffice(notes),
+              pickupInstructions: pickupInstructions,
+              dropAddress: dropAddress,
+              dropLat: dLat,
+              dropLng: dLng,
+              dropIsOffice: CabCartItem.parseDropIsOffice(notes),
+              dropInstructions: dropInstructions,
+              tripType: 'One Way',
+              hasEscort: it['hasEscort'] == true || CabCartItem.parseHasEscort(notes),
+              escortFee: (it['escortFareRupees'] as num?)?.toDouble() ?? 0.0,
+              isScheduled: isScheduled,
+              pickupDate: '${reporting.year}-${reporting.month.toString().padLeft(2, '0')}-${reporting.day.toString().padLeft(2, '0')}',
+              pickupTime: '${reporting.hour > 12 ? reporting.hour - 12 : (reporting.hour == 0 ? 12 : reporting.hour)}:${reporting.minute.toString().padLeft(2, '0')} ${reporting.hour >= 12 ? 'PM' : 'AM'}',
+              reportingDateTime: reporting,
+              selectedRouteDistanceMeters: (it['selectedRouteDistanceMeters'] as num?)?.toInt(),
+              selectedRouteSummary: it['selectedRouteSummary']?.toString(),
+              estimatedFare: fare,
+            ),
+          );
+        }
+      }
+
+      if (templateCabs.isEmpty) {
+        if (mounted) {
+          AppToast.showWarning('No valid cab routes found to save as a template.', context: context);
+        }
+        return;
       }
 
       final template = FleetTemplate(

@@ -261,10 +261,70 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
 
       {/* Document Viewport */}
       <div
-        className="w-full bg-base border flex items-center justify-center overflow-auto p-6"
+        className="w-full bg-base border flex items-center justify-center overflow-auto p-6 relative"
         style={{ maxWidth: "960px", maxHeight: "75vh", borderRadius: "12px" }}
         onClick={(e) => e.stopPropagation()}
       >
+        {totalDocs > 1 && onNavigate && (
+          <button
+            type="button"
+            onClick={() => hasPrev && onNavigate(resolvedIndex - 1)}
+            disabled={!hasPrev}
+            aria-label="Previous document"
+            title="Previous Document (Left Arrow)"
+            style={{
+              position: "absolute",
+              left: "14px",
+              top: "50%",
+              transform: "translateY(-50%)",
+              zIndex: 10,
+              width: "44px",
+              height: "44px",
+              borderRadius: "9999px",
+              background: "rgba(15, 23, 42, 0.85)",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: hasPrev ? "pointer" : "not-allowed",
+              opacity: hasPrev ? 1 : 0.3,
+              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.45)",
+            }}
+          >
+            <ChevronLeft size={24} />
+          </button>
+        )}
+        {totalDocs > 1 && onNavigate && (
+          <button
+            type="button"
+            onClick={() => hasNext && onNavigate(resolvedIndex + 1)}
+            disabled={!hasNext}
+            aria-label="Next document"
+            title="Next Document (Right Arrow)"
+            style={{
+              position: "absolute",
+              right: "14px",
+              top: "50%",
+              transform: "translateY(-50%)",
+              zIndex: 10,
+              width: "44px",
+              height: "44px",
+              borderRadius: "9999px",
+              background: "rgba(15, 23, 42, 0.85)",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
+              color: "#ffffff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: hasNext ? "pointer" : "not-allowed",
+              opacity: hasNext ? 1 : 0.3,
+              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.45)",
+            }}
+          >
+            <ChevronRight size={24} />
+          </button>
+        )}
         <div
           className="flex flex-col items-center"
           style={{
@@ -282,26 +342,35 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
             if (isPdf) {
               return (
                 <div
-                  className="bg-surface-elevated flex flex-col items-center justify-center gap-4"
+                  className="bg-surface-elevated flex flex-col items-center justify-center gap-3 overflow-hidden"
                   style={{
-                    width: "600px",
-                    height: "400px",
+                    width: "680px",
+                    height: "520px",
+                    maxWidth: "90vw",
+                    maxHeight: "75vh",
                     borderRadius: "8px",
                   }}
                 >
-                  <FileText size={48} color="var(--text-brand)" />
-                  <span className="text-primary font-semibold">
-                    PDF Document: {activeDoc.title || activeDoc.documentType}
-                  </span>
-                  <a
-                    href={resolvedUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="py-2 px-4 bg-brand font-semibold text-md flex items-center gap-tight"
-                    style={{ borderRadius: "6px", color: "#fff" }}
-                  >
-                    <ExternalLink size={14} /> Open in New Tab
-                  </a>
+                  <iframe
+                    src={resolvedUrl}
+                    title={activeDoc.title || activeDoc.documentType}
+                    className="w-full flex-1 border-0 bg-white"
+                  />
+                  <div className="flex items-center justify-between w-full px-4 py-2 border-t">
+                    <span className="text-primary font-semibold text-sm flex items-center gap-2">
+                      <FileText size={16} color="var(--text-brand)" />
+                      {activeDoc.title || activeDoc.documentType}
+                    </span>
+                    <a
+                      href={resolvedUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="py-1.5 px-3 bg-brand font-semibold text-xs flex items-center gap-tight"
+                      style={{ borderRadius: "6px", color: "#fff" }}
+                    >
+                      <ExternalLink size={13} /> Open in New Tab
+                    </a>
+                  </div>
                 </div>
               );
             }

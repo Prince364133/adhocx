@@ -358,7 +358,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         expiresAt: { lte: now },
         ...(specificRequirementId ? { requirementId: specificRequirementId } : {}),
       },
-      include: { requirement: true },
+      include: { requirement: true, driver: { select: { userId: true, fullName: true } } },
       take: 500,
     });
 
@@ -394,8 +394,22 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         requirementId: offer.requirementId,
         reason: 'Offer timed out',
       });
+      if ((offer as any).driver?.userId) {
+        this.notifications.emitEvent(`user:${(offer as any).driver.userId}`, 'OFFER_EXPIRED', {
+          offerId: offer.id,
+          requirementId: offer.requirementId,
+          reason: 'Offer timed out',
+        });
+      }
       if (offer.source === OfferSource.OPS_MANUAL) {
         this.notifications.emitEvent('ops:manual-dispatch', 'MANUAL_OFFER_EXPIRED', {
+          offerId: offer.id,
+          requirementId: offer.requirementId,
+          driverId: offer.driverId,
+          driverName: (offer as any).driver?.fullName || 'Driver',
+        });
+      } else {
+        this.notifications.emitEvent('ops:manual-dispatch', 'OFFER_EXPIRED', {
           offerId: offer.id,
           requirementId: offer.requirementId,
           driverId: offer.driverId,
@@ -840,7 +854,6 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
     const offerTtlMs = DispatchConfig.offerTtlMs;
     const expiresInSeconds = Math.round(offerTtlMs / 1000);
-    const expiresAt = new Date(Date.now() + offerTtlMs);
     const dropLat = Number(requirement.dropLat || 0);
     const dropLng = Number(requirement.dropLng || 0);
 
@@ -891,6 +904,9 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       (typeof requirement.notes === 'string' && requirement.notes.includes('Security Escort: Required')),
     );
 
+    // Start offer TTL after routing completes so Google Maps latency doesn't consume the driver's countdown.
+    const expiresAt = new Date(Date.now() + offerTtlMs);
+
     const createdOffers = await Promise.all(
       selectedCandidates.map(async (candidate) => {
         const driverId = candidate.driverId;
@@ -915,7 +931,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           : await this.db.driver.findUnique({ where: { id: driverId }, select: { fleetId: true, userId: true } });
         const isFleetCandidate = isFleetDriverRecord(driverRecord);
 
-        this.notifications.emitEvent(`driver:${driverId}`, 'OFFER_RECEIVED', {
+        const offerEventPayload = {
           type: 'TRIP_OFFER',
           offerId: offer.id,
           id: offer.id,
@@ -960,11 +976,16 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           expiresInSeconds,
           pickupEtaMinutes: candidate.hasLocation ? candidate.etaMinutes : undefined,
           pickupDistanceKm: candidate.roadDistanceKm ?? undefined,
-        });
+        };
+        this.notifications.emitEvent(`driver:${driverId}`, 'OFFER_RECEIVED', offerEventPayload);
+        const offerTargetUserId = candidate.driver?.userId || driverRecord?.userId;
+        if (offerTargetUserId && offerTargetUserId !== driverId) {
+          this.notifications.emitEvent(`user:${offerTargetUserId}`, 'OFFER_RECEIVED', offerEventPayload);
+        }
 
         const targetUserId = candidate.driver?.userId || driverRecord?.userId || driverId;
         await this.notifications.sendPushToUser(targetUserId, {
-          title: '🚖 New Trip Offer Available!',
+          title: 'New Trip Offer Available',
           body: isFleetCandidate
             ? `New fleet dispatch for ${requirement.vehicleType} pickup at ${sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location')} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`
             : `Guaranteed net payout of ₹${driverOfferedRate.toFixed(2)} for ${requirement.vehicleType} pickup at ${sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location')} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`,
@@ -979,6 +1000,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
             attemptNumber,
             waveNumber,
             vehicleType: String(requirement.vehicleType),
+            isFleetDriver: String(isFleetCandidate),
             ...(isFleetCandidate ? {} : { rate: String(driverOfferedRate) }),
             h3Cell: h3PickupCell,
             pickupAddress: sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location'),
@@ -1013,6 +1035,12 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     await this.scheduler?.schedule(`wave:${requirementId}:${waveNumber}`, expiresAt.getTime() + WAVE_FIRE_GRACE_MS);
 
     this.notifications.emitEvent(`vendor:${requirement.vendorId}`, 'REQUIREMENT_DISPATCHING', {
+      requirementId,
+      status: updatedStatus,
+      offersDispatched: createdOffers.length,
+      wave: waveNumber,
+    });
+    this.notifications.emitEvent('ops:manual-dispatch', 'REQUIREMENT_DISPATCHING', {
       requirementId,
       status: updatedStatus,
       offersDispatched: createdOffers.length,
@@ -1105,6 +1133,9 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       dispatchPolicy?: string | null;
       manualQueueAt?: Date | string | null;
       manualQueueReason?: string | null;
+      dispatchAttempt?: number | null;
+      createdAt?: Date | string | null;
+      corporateTenantId?: string | null;
     },
     remaining: number,
     reason: 'no_supply' | 'wave_limit',
@@ -1114,6 +1145,68 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       reason === 'wave_limit'
         ? 'No driver accepted after several dispatch rounds. Tap retry to search again.'
         : 'No eligible drivers currently available in the area.';
+
+    // Stop conditions: 3 attempts OR 3 minutes (corporate custom bookings only)
+    const maxAttempts = 3;
+    const maxSearchDurationMs = 3 * 60 * 1000; // 3 minutes
+    const currentAttempt = Math.max(1, Math.floor(Number(requirement.dispatchAttempt) || 1));
+    const searchStartTime = requirement.createdAt ? new Date(requirement.createdAt).getTime() : Date.now();
+    const elapsedMs = Date.now() - searchStartTime;
+    const isCorporateCustomBooking = Boolean(requirement.corporateTenantId);
+
+    const shouldContinueSearch =
+      isCorporateCustomBooking &&
+      currentAttempt < maxAttempts &&
+      elapsedMs < maxSearchDurationMs &&
+      requirement.assignedQuantity === 0;
+
+    if (shouldContinueSearch) {
+      // Schedule next retry attempt
+      this.logger.log(`Requirement ${requirement.id} searching for drivers (attempt ${currentAttempt}/${maxAttempts}, ${Math.round(elapsedMs / 1000)}s elapsed)...`);
+
+      // Increment attempt count and reset waves for next attempt
+      await this.db.requirement.update({
+        where: { id: requirement.id },
+        data: {
+          dispatchAttempt: { increment: 1 },
+          dispatchWaves: 0,
+          status: RequirementStatus.DISPATCHING,
+        },
+      });
+
+      // Emit event to notify frontend of continued search
+      this.notifications.emitEvent(`vendor:${requirement.vendorId}`, 'REQUIREMENT_SEARCHING', {
+        requirementId: requirement.id,
+        attempt: currentAttempt + 1,
+        maxAttempts,
+        elapsedSeconds: Math.round(elapsedMs / 1000),
+        remainingSeconds: Math.round((maxSearchDurationMs - elapsedMs) / 1000),
+        message: `Searching for drivers... (attempt ${currentAttempt + 1}/${maxAttempts}, ${Math.round(elapsedMs / 1000)}s elapsed)`,
+      });
+
+      // Schedule next dispatch attempt after a delay
+      const retryDelayMs = 10000; // 10 seconds between searches
+      if (this.scheduler) {
+        const jobMember = `redispatch:${requirement.id}`;
+        await this.scheduler.schedule(jobMember, Date.now() + retryDelayMs);
+        this.logger.log(`Scheduled next search for requirement ${requirement.id} in ${retryDelayMs}ms`);
+      } else if (process.env.NODE_ENV !== 'test') {
+        // Fallback to unref'd setTimeout outside tests if scheduler is unavailable
+        const timer = setTimeout(() => {
+          this.dispatchRequirement(requirement.id, false).catch((err) => {
+            this.logger.error(`Auto-retry dispatch failed for requirement ${requirement.id}: ${err.message}`);
+          });
+        }, retryDelayMs);
+        timer.unref?.();
+      }
+
+      return {
+        requirementId: requirement.id,
+        offersCreated: 0,
+        status: RequirementStatus.DISPATCHING,
+        driverIds: [],
+      };
+    }
 
     const config = await this.opsConfig();
     const policy = requirement.dispatchPolicy as RequirementDispatchPolicy | undefined;
@@ -1170,6 +1263,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         requirementId: requirement.id,
         reason,
         message,
+        searchDurationMinutes: Math.round(elapsedMs / 60000),
       });
       return {
         requirementId: requirement.id,

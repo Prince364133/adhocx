@@ -106,6 +106,8 @@ export function useVerificationCenter(initialContext?: string | null) {
           phone: d.phone || d.user?.phone || '',
           email: d.email || d.user?.email || '',
           verificationStatus: d.verificationStatus || 'PENDING',
+          verificationType: d.verificationType || 'ONBOARDING_VERIFICATION',
+          pendingDocumentChanges: d.pendingDocumentChanges || null,
           rejectionReason: d.rejectionReason,
           rejectedItems: Array.isArray(d.rejectedItems) ? d.rejectedItems : undefined,
           vehiclePlate: d.vehiclePlate || d.rcNumber || kycDocsObj?.rcNumber || '',
@@ -132,6 +134,7 @@ export function useVerificationCenter(initialContext?: string | null) {
           documents: docs,
           submittedAt: d.createdAt || new Date().toISOString(),
           updatedAt: d.updatedAt,
+          latestApproval: d.latestApproval || null,
         };
       });
 
@@ -161,6 +164,8 @@ export function useVerificationCenter(initialContext?: string | null) {
           phone: v.phone || v.user?.phone || '',
           email: v.email || v.user?.email || '',
           verificationStatus: v.verificationStatus || 'PENDING',
+          verificationType: v.verificationType || 'ONBOARDING_VERIFICATION',
+          pendingDocumentChanges: v.pendingDocumentChanges || null,
           rejectionReason: v.rejectionReason,
           rejectedItems: Array.isArray(v.rejectedItems) ? v.rejectedItems : undefined,
           gstNumber: v.gstNumber || '',

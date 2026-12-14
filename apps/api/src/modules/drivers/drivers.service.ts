@@ -18,13 +18,16 @@ import {
   validateAvailabilityTransition,
   DriverLocationPingDto,
   ValidateFleetCodeDto,
+  VerificationType,
+  SubmitDocumentUpdateDto,
 } from '@adhocx/contracts';
 import { DatabaseService } from '../../database/database.service';
 import { StorageService } from '../../common/storage/storage.service';
-import { assertPhoneAvailable, assertVehiclePlateAvailable, getPhoneVariants, sanitizeRealName } from '../../common';
+import { assertPhoneAvailable, assertVehiclePlateAvailable, getPhoneVariants, isPlaceholderName, sanitizeRealName } from '../../common';
 import { AuditService } from '../audit/audit.service';
 import { LocationsService } from '../locations/locations.service';
 import { ReferralsService } from './referrals/referrals.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { recordDriverAvailabilityChange, runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
 
 @Injectable()
@@ -38,7 +41,17 @@ export class DriversService {
     @Optional() private readonly locations?: LocationsService,
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly referrals?: ReferralsService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
+
+  private async signDocumentUrl(raw?: string | null): Promise<string | undefined> {
+    if (!raw || !String(raw).trim()) return undefined;
+    const trimmed = String(raw).trim();
+    if (typeof this.storage?.getDocumentAccessUrl === 'function') {
+      return (await this.storage.getDocumentAccessUrl(trimmed)) || trimmed;
+    }
+    return trimmed;
+  }
 
   private async resolveValidFleetByCode(rawCode: string) {
     const normalizedCode = rawCode.trim().toUpperCase();
@@ -392,21 +405,42 @@ export class DriversService {
       const rcBackUrl = kyc.rcBackUrl || undefined;
 
       // Identity documents (Aadhaar, PAN, licence, RC...) are returned as short-lived signed links.
-      const docsList = [
-        ...(driver.dlFrontUrl ? [{ id: 'doc_dl', documentType: 'DRIVING_LICENSE', title: 'Driving License', fileUrl: await this.storage.getDocumentAccessUrl(driver.dlFrontUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
-        ...(rcFrontUrl ? [{ id: 'doc_rc_front', documentType: 'RC_FRONT', title: 'Vehicle RC (Front)', fileUrl: await this.storage.getDocumentAccessUrl(rcFrontUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : (driver.rcDocUrl ? [{ id: 'doc_rc', documentType: 'RC_BOOK', title: 'Vehicle RC Book', fileUrl: await this.storage.getDocumentAccessUrl(driver.rcDocUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : [])),
-        ...(rcBackUrl ? [{ id: 'doc_rc_back', documentType: 'RC_BACK', title: 'Vehicle RC (Back)', fileUrl: await this.storage.getDocumentAccessUrl(rcBackUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
-        ...(driver.insuranceDocUrl ? [{ id: 'doc_ins', documentType: 'INSURANCE', title: 'Vehicle Insurance', fileUrl: await this.storage.getDocumentAccessUrl(driver.insuranceDocUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
-        ...(driver.vehiclePhotoUrl ? [{ id: 'doc_veh', documentType: 'VEHICLE_PHOTO', title: 'Vehicle Photo', fileUrl: await this.storage.getDocumentAccessUrl(driver.vehiclePhotoUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
-        ...(driver.aadharFrontUrl ? [{ id: 'doc_adh_f', documentType: 'AADHAR_FRONT', title: 'Aadhar Card (Front)', fileUrl: await this.storage.getDocumentAccessUrl(driver.aadharFrontUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
-        ...(driver.aadharBackUrl ? [{ id: 'doc_adh_b', documentType: 'AADHAR_BACK', title: 'Aadhar Card (Back)', fileUrl: await this.storage.getDocumentAccessUrl(driver.aadharBackUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
-        ...(driver.panDocUrl ? [{ id: 'doc_pan', documentType: 'PAN_CARD', title: 'PAN Card', fileUrl: await this.storage.getDocumentAccessUrl(driver.panDocUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
-        ...(kyc.profilePhotoUrl ? [{ id: 'doc_profile', documentType: 'PROFILE_PHOTO', title: 'Profile Photo', fileUrl: await this.storage.getDocumentAccessUrl(kyc.profilePhotoUrl), verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
-      ];
+      const [
+        signedDlFrontUrl,
+        signedDlBackUrl,
+        signedRcDocUrl,
+        signedRcFrontUrl,
+        signedRcBackUrl,
+        signedInsuranceDocUrl,
+        signedVehiclePhotoUrl,
+        signedAadharFrontUrl,
+        signedAadharBackUrl,
+        signedPanDocUrl,
+        signedProfilePhotoUrl,
+      ] = await Promise.all([
+        this.signDocumentUrl(driver.dlFrontUrl),
+        this.signDocumentUrl(driver.dlBackUrl),
+        this.signDocumentUrl(driver.rcDocUrl || rcFrontUrl),
+        this.signDocumentUrl(rcFrontUrl),
+        this.signDocumentUrl(rcBackUrl),
+        this.signDocumentUrl(driver.insuranceDocUrl),
+        this.signDocumentUrl(driver.vehiclePhotoUrl),
+        this.signDocumentUrl(driver.aadharFrontUrl),
+        this.signDocumentUrl(driver.aadharBackUrl),
+        this.signDocumentUrl(driver.panDocUrl),
+        this.signDocumentUrl(kyc.profilePhotoUrl),
+      ]);
 
-      const signedProfilePhotoUrl = kyc.profilePhotoUrl
-        ? (await this.storage.getDocumentAccessUrl?.(kyc.profilePhotoUrl)) || kyc.profilePhotoUrl
-        : undefined;
+      const docsList = [
+        ...(signedDlFrontUrl ? [{ id: 'doc_dl', documentType: 'DRIVING_LICENSE', title: 'Driving License', fileUrl: signedDlFrontUrl, verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
+        ...(signedRcFrontUrl ? [{ id: 'doc_rc_front', documentType: 'RC_FRONT', title: 'Vehicle RC (Front)', fileUrl: signedRcFrontUrl, verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
+        ...(signedRcBackUrl ? [{ id: 'doc_rc_back', documentType: 'RC_BACK', title: 'Vehicle RC (Back)', fileUrl: signedRcBackUrl, verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
+        ...(signedInsuranceDocUrl ? [{ id: 'doc_ins', documentType: 'INSURANCE', title: 'Vehicle Insurance', fileUrl: signedInsuranceDocUrl, verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
+        ...(signedVehiclePhotoUrl ? [{ id: 'doc_veh', documentType: 'VEHICLE_PHOTO', title: 'Vehicle Photo', fileUrl: signedVehiclePhotoUrl, verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
+        ...(signedAadharFrontUrl ? [{ id: 'doc_adh_f', documentType: 'AADHAR_FRONT', title: 'Aadhar Card (Front)', fileUrl: signedAadharFrontUrl, verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
+        ...(signedAadharBackUrl ? [{ id: 'doc_adh_b', documentType: 'AADHAR_BACK', title: 'Aadhar Card (Back)', fileUrl: signedAadharBackUrl, verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
+        ...(signedPanDocUrl ? [{ id: 'doc_pan', documentType: 'PAN_CARD', title: 'PAN Card', fileUrl: signedPanDocUrl, verified: driver.verificationStatus === 'VERIFIED', uploadedAt: driver.createdAt.toISOString() }] : []),
+      ];
 
       const driverId = 'DRV' + (driver.id.replace(/-/g, '').substring(0, 6).toUpperCase());
 
@@ -419,6 +453,8 @@ export class DriversService {
         email: driver.user?.email || undefined,
         referralCode: driver.referralCode || undefined,
         verificationStatus: driver.verificationStatus as VerificationStatus,
+        verificationType: ((driver as any).verificationType || VerificationType.ONBOARDING_VERIFICATION) as VerificationType,
+        pendingDocumentChanges: (driver as any).pendingDocumentChanges || undefined,
         availabilityStatus: driver.availabilityStatus as DriverAvailability,
         vehicleType: driver.vehicleType || undefined,
         vehicleModel: driver.vehicleModel || undefined,
@@ -458,21 +494,21 @@ export class DriversService {
           latitude: Number(driver.currentLat),
           longitude: Number(driver.currentLng),
         } : undefined,
-        dlFrontUrl: driver.dlFrontUrl || undefined,
-        dlBackUrl: driver.dlBackUrl || undefined,
+        dlFrontUrl: signedDlFrontUrl,
+        dlBackUrl: signedDlBackUrl,
         dlNumber: kyc.dlNumber || undefined,
         panNumber: kyc.panNumber || undefined,
         rcNumber: kyc.rcNumber || driver.vehiclePlate || undefined,
         modelYear: kyc.modelYear || undefined,
         vehicleColor: kyc.vehicleColor || undefined,
-        rcDocUrl: driver.rcDocUrl || rcFrontUrl,
-        rcFrontUrl,
-        rcBackUrl,
-        insuranceDocUrl: driver.insuranceDocUrl || undefined,
-        vehiclePhotoUrl: driver.vehiclePhotoUrl || undefined,
-        aadharFrontUrl: driver.aadharFrontUrl || undefined,
-        aadharBackUrl: driver.aadharBackUrl || undefined,
-        panDocUrl: driver.panDocUrl || undefined,
+        rcDocUrl: signedRcDocUrl,
+        rcFrontUrl: signedRcFrontUrl,
+        rcBackUrl: signedRcBackUrl,
+        insuranceDocUrl: signedInsuranceDocUrl,
+        vehiclePhotoUrl: signedVehiclePhotoUrl,
+        aadharFrontUrl: signedAadharFrontUrl,
+        aadharBackUrl: signedAadharBackUrl,
+        panDocUrl: signedPanDocUrl,
         profilePhotoUrl: signedProfilePhotoUrl,
         dateOfBirth: kyc.dateOfBirth || undefined,
         gender: kyc.gender || undefined,
@@ -551,14 +587,58 @@ export class DriversService {
       });
     }
 
+    const existingKyc = (driver.kycDocuments as Record<string, any>) || {};
+    const existingName =
+      sanitizeRealName(driver.fullName) || sanitizeRealName(driver.user?.fullName);
+    if (
+      cleanName &&
+      existingName &&
+      !isPlaceholderName(existingName) &&
+      cleanName.toLowerCase() !== existingName.toLowerCase()
+    ) {
+      throw new BadRequestException(
+        'Full name is locked and cannot be modified once set.',
+      );
+    }
+
+    const existingDob = existingKyc.dateOfBirth?.toString().trim();
+    if (
+      dto.dateOfBirth !== undefined &&
+      existingDob &&
+      dto.dateOfBirth.trim() &&
+      dto.dateOfBirth.trim() !== existingDob
+    ) {
+      throw new BadRequestException(
+        'Date of birth is locked and cannot be modified once set.',
+      );
+    }
+
+    const existingGender = existingKyc.gender?.toString().trim();
+    if (
+      dto.gender !== undefined &&
+      existingGender &&
+      dto.gender.trim() &&
+      dto.gender.trim().toLowerCase() !== existingGender.toLowerCase()
+    ) {
+      throw new BadRequestException(
+        'Gender is locked and cannot be modified once set.',
+      );
+    }
+
     if (cleanPhone) {
       const userPhoneVariants = getPhoneVariants(driver.user?.phone);
       const driverPhoneVariants = getPhoneVariants(driver.phone);
       const isOwnedPhone =
         userPhoneVariants.includes(cleanPhone) ||
         driverPhoneVariants.includes(cleanPhone);
+      const hasExistingPhone = Boolean(driver.user?.phone || driver.phone);
 
       if (!isOwnedPhone) {
+        if (hasExistingPhone || driver.verificationStatus !== VerificationStatus.PENDING) {
+          throw new BadRequestException(
+            'Phone number can only be updated after OTP verification.',
+          );
+        }
         await assertPhoneAvailable(this.db, cleanPhone, {
           excludeUserId: userId,
           excludeDriverId: driver.id,
@@ -574,17 +654,22 @@ export class DriversService {
     }
 
     if (cleanName || dto.email || cleanPhone) {
-      if (dto.email && dto.email.toLowerCase() !== driver.user?.email?.toLowerCase()) {
+      if (dto.email && dto.email.trim().toLowerCase() !== driver.user?.email?.toLowerCase()) {
+        if (driver.user?.email || driver.verificationStatus !== VerificationStatus.PENDING) {
+          throw new BadRequestException(
+            'Email address can only be updated after OTP verification.',
+          );
+        }
         const existing = await this.db.user.findUnique({
-          where: { email: dto.email.toLowerCase() },
+          where: { email: dto.email.trim().toLowerCase() },
         });
         if (existing && existing.id !== userId) {
           throw new ConflictException('This email address is already in use by another account');
         }
       }
 
-      const emailToUpdate = dto.email && dto.email.toLowerCase() !== driver.user?.email?.toLowerCase()
-        ? dto.email.toLowerCase()
+      const emailToUpdate = dto.email && dto.email.trim().toLowerCase() !== driver.user?.email?.toLowerCase()
+        ? dto.email.trim().toLowerCase()
         : undefined;
 
       const phoneToUpdate = cleanPhone && cleanPhone !== driver.user?.phone
@@ -594,7 +679,9 @@ export class DriversService {
       await this.db.user.update({
         where: { id: userId },
         data: {
-          ...(cleanName ? { fullName: cleanName } : {}),
+          ...(cleanName && (!existingName || isPlaceholderName(existingName))
+            ? { fullName: cleanName }
+            : {}),
           ...(emailToUpdate ? { email: emailToUpdate } : {}),
           ...(phoneToUpdate ? { phone: phoneToUpdate } : {}),
         },
@@ -1540,6 +1627,30 @@ export class DriversService {
 
         updateData.kycDocuments = updatedKyc;
 
+        if (
+          docType !== 'PROFILE_PHOTO' &&
+          docType !== 'SELFIE' &&
+          !docType.includes('PROFILE') &&
+          driver.verificationStatus !== VerificationStatus.PENDING
+        ) {
+          const prevPending =
+            (driver as any).pendingDocumentChanges &&
+            typeof (driver as any).pendingDocumentChanges === 'object'
+              ? { ...((driver as any).pendingDocumentChanges as Record<string, any>) }
+              : {};
+          const existingStaged = Array.isArray(prevPending.stagedDocTypes)
+            ? (prevPending.stagedDocTypes as string[])
+            : [];
+          if (!existingStaged.includes(docType)) {
+            existingStaged.push(docType);
+          }
+          updateData.pendingDocumentChanges = {
+            ...prevPending,
+            stagedDocTypes: existingStaged,
+            lastUploadedAt: new Date().toISOString(),
+          };
+        }
+
         if (this.db?.driver?.update) {
           await this.db.driver.update({
             where: { id: driver.id },
@@ -1564,6 +1675,127 @@ export class DriversService {
       checksum: stored.checksum,
       documentType: dto?.documentType,
     };
+  }
+
+  /**
+   * Transitions a driver account into DOCUMENT_UPDATE_VERIFICATION (UNDER_REVIEW)
+   * after re-uploading one or more reviewable identity/vehicle documents.
+   * Driver is taken OFFLINE until an Admin approves the updated documents.
+   */
+  async submitDocumentUpdate(
+    userId: string,
+    dto: SubmitDocumentUpdateDto,
+  ): Promise<DriverProfileDto> {
+    const driver = await this.db.driver.findUnique({ where: { userId } });
+    if (!driver) {
+      throw new NotFoundException('Driver profile not found');
+    }
+
+    const existingPending =
+      (driver as any).pendingDocumentChanges &&
+      typeof (driver as any).pendingDocumentChanges === 'object'
+        ? ((driver as any).pendingDocumentChanges as Record<string, any>)
+        : {};
+
+    const rawTypes = [
+      ...(Array.isArray(dto?.updatedDocTypes) ? dto.updatedDocTypes : []),
+      ...(Array.isArray(existingPending.stagedDocTypes)
+        ? existingPending.stagedDocTypes
+        : []),
+    ]
+      .map((t) => String(t).trim().toUpperCase())
+      .filter((t) => t.length > 0 && t !== 'PROFILE_PHOTO');
+
+    const updatedDocTypes = Array.from(new Set(rawTypes));
+    if (updatedDocTypes.length === 0) {
+      throw new BadRequestException(
+        'Please upload at least one updated document before submitting for verification.',
+      );
+    }
+
+    const previousStatus = driver.verificationStatus as VerificationStatus;
+    const prevAvailability = driver.availabilityStatus as DriverAvailability;
+
+    await this.db.driver.update({
+      where: { id: driver.id },
+      data: {
+        verificationStatus: VerificationStatus.UNDER_REVIEW,
+        verificationType: VerificationType.DOCUMENT_UPDATE_VERIFICATION as any,
+        availabilityStatus: DriverAvailability.OFFLINE,
+        rejectionReason: null,
+        pendingDocumentChanges: {
+          updatedDocTypes,
+          reason: dto?.reason?.trim() || 'Driver submitted updated documents for review',
+          submittedAt: new Date().toISOString(),
+        },
+      } as any,
+    });
+
+    if (prevAvailability !== DriverAvailability.OFFLINE) {
+      await recordDriverAvailabilityChange(this.db, this.logger, {
+        driverId: driver.id,
+        previousStatus: prevAvailability,
+        newStatus: DriverAvailability.OFFLINE,
+        source: 'DOCUMENT_UPDATE_VERIFICATION',
+      });
+    }
+
+    if (this.locations?.removeDriverFromAvailable) {
+      await this.locations.removeDriverFromAvailable(driver.id).catch(() => undefined);
+    } else if (typeof (this.redis as any)?.del === 'function') {
+      await (this.redis as any).del(`driver:location:${driver.id}`).catch(() => undefined);
+    }
+
+    if ((this.db as any).offer?.updateMany) {
+      const openOffers = await (this.db as any).offer
+        .findMany({
+          where: { driverId: driver.id, status: OfferStatus.SENT },
+          select: { id: true, requirementId: true },
+        })
+        .catch(() => []);
+      if (openOffers.length > 0) {
+        await (this.db as any).offer
+          .updateMany({
+            where: { driverId: driver.id, status: OfferStatus.SENT },
+            data: { status: OfferStatus.EXPIRED },
+          })
+          .catch(() => undefined);
+        for (const o of openOffers) {
+          this.notifications?.emitEvent(`driver:${driver.id}`, 'OFFER_EXPIRED', {
+            offerId: o.id,
+            requirementId: o.requirementId,
+            reason: 'Driver submitted document update for verification',
+          });
+          this.notifications?.emitEvent(`user:${userId}`, 'OFFER_EXPIRED', {
+            offerId: o.id,
+            requirementId: o.requirementId,
+            reason: 'Driver submitted document update for verification',
+          });
+        }
+      }
+    }
+
+    await this.audit.log({
+      userId,
+      action: 'DRIVER_DOCUMENT_UPDATE_SUBMITTED',
+      entityType: 'DRIVER',
+      entityId: driver.id,
+      metadata: {
+        previousStatus,
+        verificationType: VerificationType.DOCUMENT_UPDATE_VERIFICATION,
+        updatedDocTypes,
+      },
+    });
+
+    this.notifications?.emitEvent('admin:verifications', 'DOCUMENT_UPDATE_SUBMITTED', {
+      entityType: 'DRIVER',
+      entityId: driver.id,
+      userId,
+      verificationType: VerificationType.DOCUMENT_UPDATE_VERIFICATION,
+      updatedDocTypes,
+    });
+
+    return this.getProfile(userId);
   }
 
   async getTrustScoreBreakdown(userId: string): Promise<DriverTrustScoreBreakdownDto> {
@@ -1667,7 +1899,7 @@ export class DriversService {
     if (ratingCount > 0 && avgRating > 0) {
       ratingScore = Number(Math.min(25.0, Math.max(0.0, (avgRating / 5.0) * 25)).toFixed(1));
       ratingPercentage = Math.round((avgRating / 5.0) * 100);
-      ratingTitle = `Customer Rating (${avgRating.toFixed(2)} ★)`;
+      ratingTitle = `Customer Rating (${avgRating.toFixed(2)}/5)`;
       ratingDescription = `Direct feedback from ${ratingCount} verified passenger review${ratingCount === 1 ? '' : 's'}`;
       ratingStatus = avgRating >= 4.7 ? 'EXCELLENT' : avgRating >= 4.0 ? 'GOOD' : 'FAIR';
     }

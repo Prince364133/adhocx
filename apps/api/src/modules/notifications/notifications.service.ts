@@ -944,7 +944,7 @@ export class NotificationsService implements OnModuleInit {
           notification: {
             title,
             body,
-            icon: 'adhocx_notification_mark',
+            icon: 'ic_stat_adhocx',
             color: '#5728b2',
             sound: isUrgentDispatch ? 'dispatch_alert' : 'default',
             channelId: isUrgentDispatch ? 'adhocx_trip_dispatch_urgent' : 'adhocx_operational_alerts',
@@ -1284,7 +1284,11 @@ export class NotificationsService implements OnModuleInit {
           if (type === NotificationType.MARKETING_PROMO && !promoAllowed) {
             allowPush = false;
           }
-          if (type === NotificationType.TRIP_STATUS && !pref.tripAlerts) {
+          if (
+            type === NotificationType.TRIP_STATUS &&
+            data?.type !== 'TRIP_CHAT_MESSAGE' &&
+            !pref.tripAlerts
+          ) {
             allowPush = false;
           }
           // Support ticket updates honour the employee's per-category toggle:
@@ -2922,18 +2926,18 @@ export class NotificationsService implements OnModuleInit {
 
     if (email) {
       if (status === 'VERIFIED') {
-        await this.sendEmail(email, '🎉 AdhocX Verification Approved!', kycApprovedEmailTemplate(name));
+        await this.sendEmail(email, 'AdhocX Verification Approved', kycApprovedEmailTemplate(name));
       } else {
         await this.sendEmail(
           email,
-          '⚠️ AdhocX Verification Update — Action Required',
+          'AdhocX Verification Update — Action Required',
           kycDeclinedEmailTemplate(name, reason || 'Documents unclear or incomplete'),
         );
       }
     }
 
     if (userId) {
-      const title = status === 'VERIFIED' ? '🎉 Verification Approved!' : '⚠️ Verification Update';
+      const title = status === 'VERIFIED' ? 'Verification Approved' : 'Verification Update';
       const body =
         status === 'VERIFIED'
           ? `Congratulations ${name}! Your documents have been verified. You can now accept trips.`
@@ -2968,14 +2972,14 @@ export class NotificationsService implements OnModuleInit {
     const name = fullName || (role === 'DRIVER' ? 'Driver' : 'User');
 
     if (email) {
-      this.sendEmail(email, '🌟 Welcome to AdhocX!', welcomeEmailTemplate(name, role)).catch((err) => {
+      this.sendEmail(email, 'Welcome to AdhocX', welcomeEmailTemplate(name, role)).catch((err) => {
         this.logger.warn(`Welcome email dispatch notice: ${err.message}`);
       });
     }
 
     if (userId) {
       await this.sendPushToUser(userId, {
-        title: '🌟 Welcome to AdhocX!',
+        title: 'Welcome to AdhocX',
         body: `Welcome ${name}! Your account as ${role} is ready. Complete your profile to get started.`,
         type: NotificationType.SYSTEM,
         actionUrl: '/verifications',
@@ -3153,6 +3157,9 @@ export class NotificationsService implements OnModuleInit {
       case 'admin':
         return isAdminOps ? requested : deny();
 
+      case 'ops':
+        return isAdminOps ? requested : deny();
+
       case 'broadcast':
         return requested === 'broadcast:all' && isAdminOps ? requested : deny();
 
@@ -3162,16 +3169,75 @@ export class NotificationsService implements OnModuleInit {
   }
 
   /**
-   * Returns an Observable that emits only the events matching the given channel.
+   * Resolves alias SSE channels owned by the authenticated user so a single
+   * `user:<id>` stream seamlessly receives driver/vendor-targeted backend events.
    */
-  getEventStream(channel: string): Observable<{ data: RealtimeEvent }> {
+  async resolveAliasChannels(
+    userId: string,
+    primaryChannel: string,
+  ): Promise<string[]> {
+    if (primaryChannel !== `user:${userId}`) {
+      return [];
+    }
+    const aliases: string[] = [];
+    if (this.db?.driver?.findUnique) {
+      const driver = await this.db.driver
+        .findUnique({ where: { userId }, select: { id: true } })
+        .catch(() => null);
+      if (driver?.id) aliases.push(`driver:${driver.id}`);
+    }
+    if (this.db?.vendor?.findUnique) {
+      const vendor = await this.db.vendor
+        .findUnique({ where: { userId }, select: { id: true } })
+        .catch(() => null);
+      if (vendor?.id) aliases.push(`vendor:${vendor.id}`);
+    }
+    return aliases;
+  }
+
+  /**
+   * Returns an Observable that emits events matching the primary channel,
+   * any authorized alias channels (e.g. `driver:<id>` / `vendor:<id>` for
+   * `user:<id>`), or `broadcast:all`, with short-window deduplication when an
+   * emitter publishes to both channels.
+   * Sets NestJS MessageEvent `type` so standard SSE EventSource / client parsers
+   * receive the exact `event:` line alongside the JSON `data:` payload.
+   */
+  getEventStream(
+    channel: string,
+    extraChannels: string[] = [],
+  ): Observable<{ type?: string; data: RealtimeEvent }> {
+    const allowed = new Set<string>([channel, 'broadcast:all', ...extraChannels]);
+    const recentFingerprints = new Map<string, number>();
+
     const events$ = this.eventBus.asObservable().pipe(
-      filter((evt) => evt.channel === channel || evt.channel === 'broadcast:all'),
-      map((evt) => ({ data: evt })),
+      filter((evt) => {
+        if (!allowed.has(evt.channel)) return false;
+        const p = evt.payload ?? {};
+        const entityId = String(
+          p.offerId ?? p.tripId ?? p.settlementId ?? p.requirementId ?? p.ticketId ?? p.id ?? '',
+        );
+        if (!entityId) return true;
+        const fingerprint = `${evt.event}:${entityId}`;
+        const now = Date.now();
+        const prev = recentFingerprints.get(fingerprint);
+        if (prev !== undefined && now - prev < 500) {
+          return false;
+        }
+        recentFingerprints.set(fingerprint, now);
+        if (recentFingerprints.size > 200) {
+          for (const [k, ts] of recentFingerprints) {
+            if (now - ts > 2000) recentFingerprints.delete(k);
+          }
+        }
+        return true;
+      }),
+      map((evt) => ({ type: evt.event, data: evt })),
     );
 
     const heartbeat$ = interval(15000).pipe(
       map(() => ({
+        type: 'heartbeat',
         data: {
           channel,
           event: 'heartbeat',

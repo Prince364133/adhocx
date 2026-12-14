@@ -126,11 +126,13 @@ export class OffersService {
       }
 
       // Category codes are compared directly; the database catalogue defines the available types.
+      // OPS_MANUAL offers are exempt because ops already audited any vehicle-mismatch override.
       if (driver.vehicleType) {
         const normalizeCategory = (value: unknown) =>
           String(value ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
         const dNorm = normalizeCategory(driver.vehicleType);
         offers = offers.filter((o) => {
+          if (o.source === OfferSource.OPS_MANUAL) return true;
           const reqType = normalizeCategory(o.requirement?.vehicleType || o.vehicleType);
           if (!reqType) return true;
           return dNorm === reqType;
@@ -150,7 +152,7 @@ export class OffersService {
     const maps = this.googleMapsService ?? GoogleMapsService.sharedInstance();
     const formatted = await Promise.all(offers.map((o) => this.formatOfferResponse(o, now, maps)));
     return isFleetDriverRecord(driver)
-      ? formatted.map((item) => redactPricingFieldsForFleetDriver(item as any))
+      ? formatted.map((item) => ({ ...redactPricingFieldsForFleetDriver(item as any), isFleetDriver: true }))
       : formatted;
     } catch (_) {
       return [];
@@ -187,7 +189,9 @@ export class OffersService {
 
     const maps = this.googleMapsService ?? GoogleMapsService.sharedInstance();
     const formatted = await this.formatOfferResponse(offer, Date.now(), maps);
-    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(formatted as any) : formatted;
+    return isFleetDriverRecord(driver)
+      ? { ...redactPricingFieldsForFleetDriver(formatted as any), isFleetDriver: true }
+      : formatted;
   }
 
   private async formatOfferResponse(
@@ -283,12 +287,42 @@ export class OffersService {
       throw new ForbiddenException('Not authorized to accept this offer');
     }
 
+    // Idempotent accept: if this same driver already accepted this offer (e.g. double-tap or
+    // overlay + main-app race), return the accepted offer instead of throwing a false conflict.
+    if (offer.status === OfferStatus.ACCEPTED) {
+      const dtoOut = {
+        id: offer.id,
+        requirementId: offer.requirementId,
+        driverId: offer.driverId,
+        vehicleType: offer.vehicleType,
+        pickupLocation: {
+          latitude: Number(offer.requirement.pickupLat),
+          longitude: Number(offer.requirement.pickupLng),
+          address: sanitizeStopAddress(offer.requirement.pickupAddress, 'Pickup Location'),
+        },
+        dropLocation: {
+          latitude: Number(offer.requirement.dropLat),
+          longitude: Number(offer.requirement.dropLng),
+          address: sanitizeStopAddress(offer.requirement.dropAddress, 'Drop Location'),
+        },
+        reportingTime: offer.requirement.reportingTime.toISOString(),
+        offeredRate: Number(offer.offeredRate),
+        status: OfferStatus.ACCEPTED,
+        source: (offer.source as OfferSource | undefined) ?? OfferSource.AUTOMATIC,
+        waveNumber: offer.waveNumber,
+        expiresAt: offer.expiresAt.toISOString(),
+        createdAt: offer.createdAt.toISOString(),
+      };
+      return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(dtoOut as any) : dtoOut;
+    }
+
     // Validate state transition: only SENT -> ACCEPTED is legal
     validateOfferTransition(offer.status as OfferStatus, OfferStatus.ACCEPTED);
 
-    // Validate expiry (the reaper owns the SENT -> EXPIRED transition and its accounting)
+    // Validate expiry with a 2s network-transit grace (reaper owns SENT -> EXPIRED)
     const now = new Date();
-    if (now > offer.expiresAt) {
+    const acceptGraceMs = 2000;
+    if (now.getTime() > offer.expiresAt.getTime() + acceptGraceMs) {
       throw new ConflictException('This offer has expired');
     }
 
@@ -296,7 +330,7 @@ export class OffersService {
     const txResult = await this.db.$transaction(async (tx) => {
       // Claim the offer first: loses cleanly to a concurrent expiry/decline/cancel
       const claimed = await tx.offer.updateMany({
-        where: { id: offerId, status: OfferStatus.SENT, expiresAt: { gt: new Date() } },
+        where: { id: offerId, status: OfferStatus.SENT, expiresAt: { gt: new Date(Date.now() - acceptGraceMs) } },
         data: { status: OfferStatus.ACCEPTED, respondedAt: new Date() },
       });
       if (claimed.count === 0) {
@@ -484,7 +518,7 @@ export class OffersService {
           status: OfferStatus.SENT,
           id: { not: offerId },
         },
-        select: { id: true, driverId: true },
+        select: { id: true, driverId: true, driver: { select: { userId: true } } },
       })) || [];
 
       if (otherPendingOffers.length > 0) {
@@ -498,11 +532,15 @@ export class OffersService {
         });
 
         for (const po of otherPendingOffers) {
-          this.notifications.emitEvent(`driver:${po.driverId}`, 'OFFER_EXPIRED', {
+          const expiredPayload = {
             offerId: po.id,
             requirementId: txResult.requirement.id,
             reason: 'Requirement fully fulfilled by other drivers',
-          });
+          };
+          this.notifications.emitEvent(`driver:${po.driverId}`, 'OFFER_EXPIRED', expiredPayload);
+          if ((po as any).driver?.userId) {
+            this.notifications.emitEvent(`user:${(po as any).driver.userId}`, 'OFFER_EXPIRED', expiredPayload);
+          }
         }
       }
     }
@@ -518,18 +556,22 @@ export class OffersService {
       tripId: txResult.trip.id,
     });
 
-    this.notifications.emitEvent(`driver:${driver.id}`, 'ASSIGNMENT_CONFIRMED', {
+    const assignmentPayload = {
       assignmentId: txResult.assignment.id,
       tripId: txResult.trip.id,
       pickupAddress: sanitizeStopAddress(txResult.requirement.pickupAddress, 'Pickup Location'),
       dropAddress: sanitizeStopAddress(txResult.requirement.dropAddress, 'Drop Location'),
       reportingTime: txResult.requirement.reportingTime.toISOString(),
       startOtp: txResult.trip.otp,
-    });
+    };
+    this.notifications.emitEvent(`driver:${driver.id}`, 'ASSIGNMENT_CONFIRMED', assignmentPayload);
+    if (driverUserId && driverUserId !== driver.id) {
+      this.notifications.emitEvent(`user:${driverUserId}`, 'ASSIGNMENT_CONFIRMED', assignmentPayload);
+    }
 
     // FCM Push to Driver: Assignment Confirmed
     this.notifications.sendPushToUser(driverUserId, {
-      title: '✅ Ride Assignment Confirmed!',
+      title: 'Ride Assignment Confirmed',
       body: `Task confirmed for pickup at ${sanitizeStopAddress(txResult.requirement.pickupAddress, 'Pickup Location')}. Tap to view route and start trip.`,
       type: NotificationType.TRIP_ASSIGNED,
       data: {
@@ -549,7 +591,7 @@ export class OffersService {
     }).then((vendorRecord) => {
       if (vendorRecord?.userId) {
         this.notifications.sendPushToUser(vendorRecord.userId, {
-          title: '🚗 Driver Assigned!',
+          title: 'Driver Assigned',
           body: `${driver.fullName} has accepted and is assigned to requirement #${txResult.requirement.id.substring(0, 8)}.`,
           type: NotificationType.TRIP_ASSIGNED,
           data: {
@@ -581,8 +623,18 @@ export class OffersService {
         offerId,
         requirementId: txResult.requirement.id,
         driverId: driver.id,
+        driverName: driver.fullName,
         tripId: txResult.trip.id,
         assignmentId: txResult.assignment.id,
+        status: txResult.newStatus,
+      });
+    } else {
+      this.notifications.emitEvent('ops:manual-dispatch', 'OFFER_ACCEPTED', {
+        offerId,
+        requirementId: txResult.requirement.id,
+        driverId: driver.id,
+        driverName: driver.fullName,
+        tripId: txResult.trip.id,
         status: txResult.newStatus,
       });
     }
@@ -614,7 +666,9 @@ export class OffersService {
       expiresAt: txResult.updatedOffer.expiresAt.toISOString(),
       createdAt: txResult.updatedOffer.createdAt.toISOString(),
     };
-    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(dtoOut as any) : dtoOut;
+    return isFleetDriverRecord(driver)
+      ? { ...redactPricingFieldsForFleetDriver(dtoOut as any), isFleetDriver: true }
+      : dtoOut;
   }
 
   /**
@@ -661,15 +715,18 @@ export class OffersService {
     }
     const updated = { ...offer, status: OfferStatus.DECLINED };
 
-    // Behavioural feedback uses the dispatch-time distance stored on the offer, not live GPS
-    await this.behavior?.recordOutcome({
-      offerId,
-      driverId: driver.id,
-      outcome: 'DECLINED',
-      distanceKm: offer.distanceKm,
-      seenAt: offer.seenAt ?? new Date(),
-      requirement: offer.requirement,
-    });
+    // Behavioural feedback uses the dispatch-time distance stored on the offer, not live GPS.
+    // OPS_MANUAL offers bypass auto-cooldown penalties so ops can immediately reassign if needed.
+    if ((offer.source ?? OfferSource.AUTOMATIC) !== OfferSource.OPS_MANUAL) {
+      await this.behavior?.recordOutcome({
+        offerId,
+        driverId: driver.id,
+        outcome: 'DECLINED',
+        distanceKm: offer.distanceKm,
+        seenAt: offer.seenAt ?? new Date(),
+        requirement: offer.requirement,
+      });
+    }
 
     await this.audit.log({
       userId: driverUserId,
@@ -696,9 +753,17 @@ export class OffersService {
         offerId,
         requirementId: offer.requirementId,
         driverId: driver.id,
+        driverName: driver.fullName,
         reason: reason ?? 'DECLINED_BY_DRIVER',
       });
     } else {
+      this.notifications.emitEvent('ops:manual-dispatch', 'OFFER_DECLINED', {
+        offerId,
+        requirementId: offer.requirementId,
+        driverId: driver.id,
+        driverName: driver.fullName,
+        reason: reason ?? 'DECLINED_BY_DRIVER',
+      });
       // Replace the declined offer (dispatch keeps live offers within budget; wave timers untouched)
       this.dispatchService.dispatchRequirement(offer.requirementId).catch((err) => {
         this.logger.warn(`Redispatch after decline failed for requirement ${offer.requirementId}: ${err.message}`);
@@ -728,7 +793,9 @@ export class OffersService {
       expiresAt: updated.expiresAt.toISOString(),
       createdAt: updated.createdAt.toISOString(),
     };
-    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(declinedOut as any) : declinedOut;
+    return isFleetDriverRecord(driver)
+      ? { ...redactPricingFieldsForFleetDriver(declinedOut as any), isFleetDriver: true }
+      : declinedOut;
   }
 }
 

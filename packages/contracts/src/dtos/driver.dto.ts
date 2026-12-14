@@ -1,6 +1,6 @@
-import { IsDateString, IsEnum, IsIn, IsLatitude, IsLongitude, IsNumber, IsOptional, IsString, Max, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsDateString, IsEnum, IsIn, IsLatitude, IsLongitude, IsNumber, IsOptional, IsString, Max, Min, ValidateNested } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { DriverAvailability, VerificationStatus } from '../enums';
+import { DriverAvailability, VerificationStatus, VerificationType } from '../enums';
 import { GeoLocationDto } from './common.dto';
 import { VerificationRejectionItemDto } from './admin.dto';
 
@@ -239,6 +239,8 @@ export class DriverProfileDto {
   phone!: string;
   referralCode?: string;
   verificationStatus!: VerificationStatus;
+  verificationType?: VerificationType;
+  pendingDocumentChanges?: Record<string, any>;
   availabilityStatus!: DriverAvailability;
   vehicleType?: string;
   vehicleModel?: string;
@@ -596,6 +598,17 @@ export class ClaimReferralResponseDto {
   newWalletBalance!: number;
   claimedReferralIds!: string[];
   message!: string;
+}
+
+export class SubmitDocumentUpdateDto {
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  updatedDocTypes?: string[];
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
 
 

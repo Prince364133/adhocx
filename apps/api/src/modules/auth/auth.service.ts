@@ -32,9 +32,13 @@ import {
   UserMeResponseDto,
   UpdateUserDto,
   UserRole,
+  UserStatus,
   DriverAvailability,
   OfferStatus,
   TripStatus,
+  VerificationType,
+  RequestProfileContactOtpDto,
+  VerifyProfileContactOtpDto,
 } from "@adhocx/contracts";
 import { DatabaseService } from "../../database/database.service";
 import { RedisService } from "../../redis/redis.service";
@@ -61,6 +65,7 @@ const CORE_USER_SELECT = {
   fullName: true,
   role: true,
   status: true,
+  disabledAt: true,
   passwordHash: true,
   mustChangePassword: true,
   corporateTenantId: true,
@@ -79,6 +84,8 @@ const CORE_USER_WITH_PROFILES_SELECT = {
       fullName: true,
       phone: true,
       verificationStatus: true,
+      verificationType: true,
+      pendingDocumentChanges: true,
       rejectionReason: true,
       availabilityStatus: true,
       vehicleType: true,
@@ -724,6 +731,16 @@ export class AuthService implements OnModuleInit {
           where: { email: { equals: rawEmail, mode: "insensitive" } },
         });
         if (existingUser) {
+          if (existingUser.status === "DISABLED") {
+            throw new ConflictException({
+              statusCode: HttpStatus.CONFLICT,
+              code: "ACCOUNT_DISABLED",
+              error: "ACCOUNT_DISABLED",
+              details: { code: "ACCOUNT_DISABLED" },
+              message:
+                "Your account already exists and is currently disabled. Please sign in to reactivate your account.",
+            });
+          }
           throw new ConflictException(
             `An account with this email address is already registered. Please sign in instead.`,
           );
@@ -1153,6 +1170,16 @@ export class AuthService implements OnModuleInit {
       if (user) {
         // Enforce 1-Account 1-Role policy: cannot register existing account
         if (dto.isRegister) {
+          if (user.status === "DISABLED") {
+            throw new ConflictException({
+              statusCode: HttpStatus.CONFLICT,
+              code: "ACCOUNT_DISABLED",
+              error: "ACCOUNT_DISABLED",
+              details: { code: "ACCOUNT_DISABLED" },
+              message:
+                "Your account already exists and is currently disabled. Please sign in instead to reactivate it.",
+            });
+          }
           throw new ConflictException(
             `An account with this ${user.email === rawEmail ? "email address" : "mobile number"} is already registered as a ${user.role}. Under AdhocX's 1-account-1-role policy, an email or mobile number can only have a single role. Please sign in instead.`,
           );
@@ -1557,10 +1584,57 @@ export class AuthService implements OnModuleInit {
     return this.generateAuthResponse(user);
   }
 
+  private getReactivationSecret(): string {
+    const accessSecret =
+      this.configService.get<string>("auth.jwtAccessSecret") ||
+      this.configService.get<string>("auth.jwtSecret") ||
+      resolveJwtSecret("access");
+    return `${accessSecret}:reactivate`;
+  }
+
   private async verifyAccountActiveAndClearStaleRevocation(
     user: any,
+    options?: { allowReactivationChallenge?: boolean },
   ): Promise<void> {
     if (!user?.id) return;
+    if (
+      user.status === "DISABLED" ||
+      user.status === UserStatus.DISABLED
+    ) {
+      if (options?.allowReactivationChallenge === false) {
+        throw new ForbiddenException(
+          "Your account is disabled. Please sign in to reactivate your account.",
+        );
+      }
+      const reactivationToken = await this.jwtService.signAsync(
+        {
+          id: user.id,
+          sub: user.id,
+          purpose: "ACCOUNT_REACTIVATION",
+          jti: crypto.randomUUID(),
+        },
+        {
+          secret: this.getReactivationSecret(),
+          expiresIn: "10m",
+        },
+      );
+      throw new ForbiddenException({
+        statusCode: HttpStatus.FORBIDDEN,
+        code: "ACCOUNT_DISABLED",
+        error: "ACCOUNT_DISABLED",
+        reactivationEligible: true,
+        reactivationToken,
+        disabledAt: user.disabledAt ?? null,
+        details: {
+          code: "ACCOUNT_DISABLED",
+          reactivationEligible: true,
+          reactivationToken,
+          disabledAt: user.disabledAt ?? null,
+        },
+        message:
+          "Your account already exists and is currently disabled. Tap Reactivate to restore access.",
+      });
+    }
     const isInactive =
       user.status === "SUSPENDED" ||
       user.status === "DEACTIVATED" ||
@@ -2049,6 +2123,11 @@ export class AuthService implements OnModuleInit {
               address: user.vendor.address,
               gstNumber: user.vendor.gstNumber,
               verificationStatus: user.vendor.verificationStatus,
+              verificationType:
+                (user.vendor as any).verificationType ||
+                "ONBOARDING_VERIFICATION",
+              pendingDocumentChanges:
+                (user.vendor as any).pendingDocumentChanges || undefined,
               rejectionReason:
                 (user.vendor as any).rejectionReason || undefined,
               createdAt: user.vendor.createdAt,
@@ -2060,6 +2139,11 @@ export class AuthService implements OnModuleInit {
               fullName: user.driver.fullName,
               phone: user.driver.phone || user.phone || undefined,
               verificationStatus: user.driver.verificationStatus,
+              verificationType:
+                (user.driver as any).verificationType ||
+                "ONBOARDING_VERIFICATION",
+              pendingDocumentChanges:
+                (user.driver as any).pendingDocumentChanges || undefined,
               availabilityStatus: user.driver.availabilityStatus,
               vehicleType: user.driver.vehicleType || undefined,
               ...(driverFleetId
@@ -2172,7 +2256,7 @@ export class AuthService implements OnModuleInit {
 
   async deleteAccount(userId: string, accessToken?: string): Promise<void> {
     this.logger.warn(
-      `Permanent account deletion requested for user ID: ${userId}`,
+      `Account soft-deletion (DISABLED) requested for user ID: ${userId}`,
     );
 
     const user = await this.db.user.findUnique({
@@ -2205,60 +2289,130 @@ export class AuthService implements OnModuleInit {
       await this.redis.del(`auth:user:${userId}`);
     } catch (_) {}
 
-    // 3. Atomically purge all user data from PostgreSQL
-    await this.db.$transaction(async (tx) => {
-      // If user is a driver, purge driver-specific child records
-      if (user.driver) {
-        const driverId = user.driver.id;
-        await tx.settlement.deleteMany({ where: { driverId } });
-        await tx.trip.deleteMany({ where: { driverId } });
-        await tx.assignment.deleteMany({ where: { driverId } });
-        await tx.offer.deleteMany({ where: { driverId } });
-        await tx.vehicle.deleteMany({ where: { driverId } });
-        await tx.driver.delete({ where: { id: driverId } });
-      }
+    // 3. Soft delete: mark account as DISABLED and preserve all database records for reactivation
+    const now = new Date();
+    const runSoftDelete = async (tx: any) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          status: UserStatus.DISABLED as any,
+          disabledAt: now,
+        },
+      });
 
-      // If user is a vendor, purge vendor-specific records
-      if (user.vendor) {
-        const vendorId = user.vendor.id;
-        await tx.trip.deleteMany({ where: { vendorId } });
-        await tx.payment.deleteMany({ where: { vendorId } });
-        await tx.requirement.deleteMany({ where: { vendorId } });
-        await tx.vendor.delete({ where: { id: vendorId } });
-      }
-
-      // If user is a corporate employee, deactivate their CorporateEmployee record so OTP login won't re-provision them
-      if (
-        user.role === UserRole.EMPLOYEE &&
-        typeof (tx as any).corporateEmployee?.updateMany === "function"
-      ) {
-        await tx.corporateEmployee.updateMany({
-          where: { userId },
-          data: { isActive: false, userId: null },
+      if (user.driver && typeof tx.driver?.update === "function") {
+        await tx.driver.update({
+          where: { id: user.driver.id },
+          data: { availabilityStatus: DriverAvailability.OFFLINE as any },
         });
       }
 
-      // Clean up user-direct child records
-      await tx.deviceToken.deleteMany({ where: { userId } });
-      await tx.notification.deleteMany({ where: { userId } });
-      await tx.notificationPreference.deleteMany({ where: { userId } });
-      await tx.couponRedemption.deleteMany({ where: { userId } });
-      await tx.review.deleteMany({
-        where: {
-          OR: [{ reviewerId: userId }, { revieweeId: userId }],
-        },
-      });
-      await tx.dispute.deleteMany({ where: { reporterId: userId } });
-      await tx.dispute.deleteMany({ where: { accusedId: userId } });
-      await tx.auditLog.deleteMany({ where: { actorId: userId } });
+      if (typeof tx.auditLog?.create === "function") {
+        await tx.auditLog
+          .create({
+            data: {
+              actorId: userId,
+              actorRole: String(user.role || "USER"),
+              action: "USER_ACCOUNT_DISABLED",
+              entityName: "USER",
+              entityId: userId,
+              payload: {
+                previousStatus: user.status,
+                newStatus: UserStatus.DISABLED,
+                disabledAt: now.toISOString(),
+              },
+            },
+          })
+          .catch(() => undefined);
+      }
+    };
 
-      // Permanently remove user record
-      await tx.user.delete({ where: { id: userId } });
-    });
+    if (typeof (this.db as any).$transaction === "function") {
+      await this.db.$transaction(runSoftDelete);
+    } else {
+      await runSoftDelete(this.db);
+    }
 
     this.logger.log(
-      `User ${userId} (${user.phone}) and all associated records permanently erased from database.`,
+      `User ${userId} (${user.phone ?? user.email ?? "unknown"}) marked DISABLED (soft deleted). Records retained for reactivation.`,
     );
+  }
+
+  async reactivateAccount(reactivationToken: string): Promise<AuthResponseDto> {
+    const token = reactivationToken?.trim();
+    if (!token) {
+      throw new BadRequestException("Reactivation token is required");
+    }
+
+    let payload: any;
+    try {
+      payload = await this.jwtService.verifyAsync(token, {
+        secret: this.getReactivationSecret(),
+      });
+    } catch {
+      throw new UnauthorizedException(
+        "Reactivation session expired. Please sign in again to reactivate your account.",
+      );
+    }
+
+    if (payload?.purpose !== "ACCOUNT_REACTIVATION") {
+      throw new UnauthorizedException("Invalid reactivation token");
+    }
+
+    const userId = payload.sub || payload.id;
+    const existingUser = await this.db.user.findUnique({
+      where: { id: userId },
+      select: CORE_USER_WITH_PROFILES_SELECT,
+    });
+
+    if (!existingUser) {
+      throw new NotFoundException("User account not found");
+    }
+
+    const existingStatus = String(existingUser.status || "").toUpperCase();
+    const isBlockedByAdmin =
+      existingStatus === "SUSPENDED" ||
+      existingStatus === "DEACTIVATED" ||
+      existingStatus === "BANNED" ||
+      existingUser.driver?.verificationStatus === "SUSPENDED" ||
+      existingUser.vendor?.verificationStatus === "SUSPENDED";
+    if (isBlockedByAdmin) {
+      throw new ForbiddenException(
+        "Your account has been suspended or deactivated by an administrator. Please contact AdhocX support.",
+      );
+    }
+
+    const reactivatedUser = await this.db.user.update({
+      where: { id: userId },
+      data: {
+        status: UserStatus.ACTIVE as any,
+        disabledAt: null,
+      },
+      include: { vendor: true, driver: true },
+    });
+
+    if (typeof this.redis?.unrevokeUser === "function") {
+      await this.redis.unrevokeUser(userId).catch(() => undefined);
+    }
+
+    await runSafeTelemetry(this.logger, `AuditLog.reactivateAccount(${userId})`, () =>
+      (this.db as any).auditLog?.create?.({
+        data: {
+          actorId: userId,
+          actorRole: String(reactivatedUser.role || "USER"),
+          action: "USER_ACCOUNT_REACTIVATED",
+          entityName: "USER",
+          entityId: userId,
+          payload: {
+            previousStatus: existingUser.status,
+            newStatus: UserStatus.ACTIVE,
+          },
+        },
+      }),
+    );
+
+    this.logger.log(`User ${userId} account reactivated from DISABLED -> ACTIVE`);
+    return this.generateAuthResponse(reactivatedUser);
   }
 
   async refreshToken(refreshToken: string): Promise<AuthResponseDto> {
@@ -2305,7 +2459,9 @@ export class AuthService implements OnModuleInit {
     if (!user) {
       throw new UnauthorizedException("User account no longer exists.");
     }
-    await this.verifyAccountActiveAndClearStaleRevocation(user);
+    await this.verifyAccountActiveAndClearStaleRevocation(user, {
+      allowReactivationChallenge: false,
+    });
 
     // Corporate claims and role are re-derived from the database on every refresh so a
     // tenant re-assignment / employee unlink takes effect without re-login.
@@ -2412,6 +2568,11 @@ export class AuthService implements OnModuleInit {
               address: user.vendor.address,
               gstNumber: user.vendor.gstNumber,
               verificationStatus: user.vendor.verificationStatus,
+              verificationType:
+                (user.vendor as any).verificationType ||
+                VerificationType.ONBOARDING_VERIFICATION,
+              pendingDocumentChanges:
+                (user.vendor as any).pendingDocumentChanges || undefined,
               rejectionReason:
                 (user.vendor as any).rejectionReason || undefined,
               createdAt: user.vendor.createdAt,
@@ -2423,6 +2584,11 @@ export class AuthService implements OnModuleInit {
               fullName: user.driver.fullName,
               phone: user.driver.phone || user.phone || undefined,
               verificationStatus: user.driver.verificationStatus,
+              verificationType:
+                (user.driver as any).verificationType ||
+                VerificationType.ONBOARDING_VERIFICATION,
+              pendingDocumentChanges:
+                (user.driver as any).pendingDocumentChanges || undefined,
               availabilityStatus: user.driver.availabilityStatus,
               vehicleType: user.driver.vehicleType || undefined,
               ...(driverFleetId
@@ -2466,8 +2632,8 @@ export class AuthService implements OnModuleInit {
       (user.vendor?.kycDocuments as any)?.logoUrl,
     );
     const effectivePhoto = signedDriverPhoto || signedVendorLogo || undefined;
-    const effectiveDlFront =
-      user.driver?.dlFrontUrl || driverKyc.dlFrontUrl || undefined;
+    const rawDlFront = user.driver?.dlFrontUrl || driverKyc.dlFrontUrl || undefined;
+    const effectiveDlFront = (await this.resolveDocumentAccessUrl(rawDlFront)) || rawDlFront;
 
     // Backfill user.phone if driver or vendor has a verified phone
     if (!user.phone && effectivePhone) {
@@ -2538,6 +2704,11 @@ export class AuthService implements OnModuleInit {
             address: user.vendor.address || undefined,
             gstNumber: user.vendor.gstNumber || undefined,
             verificationStatus: user.vendor.verificationStatus,
+            verificationType:
+              (user.vendor as any).verificationType ||
+              "ONBOARDING_VERIFICATION",
+            pendingDocumentChanges:
+              (user.vendor as any).pendingDocumentChanges || undefined,
             rejectionReason: (user.vendor as any).rejectionReason || undefined,
             rejectedItems:
               user.vendor.verificationStatus === 'REJECTED' &&
@@ -2553,6 +2724,11 @@ export class AuthService implements OnModuleInit {
             fullName: user.driver.fullName,
             phone: user.driver.phone || effectivePhone,
             verificationStatus: user.driver.verificationStatus,
+            verificationType:
+              (user.driver as any).verificationType ||
+              "ONBOARDING_VERIFICATION",
+            pendingDocumentChanges:
+              (user.driver as any).pendingDocumentChanges || undefined,
             availabilityStatus: user.driver.availabilityStatus,
             vehicleType: user.driver.vehicleType || undefined,
             ...((user.driver as any).fleetId
@@ -2603,6 +2779,21 @@ export class AuthService implements OnModuleInit {
       throw new NotFoundException("User profile not found");
     }
 
+    const existingRealName =
+      sanitizeRealName(user.fullName) ||
+      sanitizeRealName(user.driver?.fullName) ||
+      sanitizeRealName(user.vendor?.fullName);
+    if (
+      cleanName &&
+      existingRealName &&
+      !isPlaceholderName(existingRealName) &&
+      cleanName.toLowerCase() !== existingRealName.toLowerCase()
+    ) {
+      throw new BadRequestException(
+        "Full name is locked and cannot be modified once set.",
+      );
+    }
+
     if (cleanPhone) {
       const userPhoneVariants = getPhoneVariants(user.phone);
       const driverPhoneVariants = getPhoneVariants(user.driver?.phone);
@@ -2613,61 +2804,330 @@ export class AuthService implements OnModuleInit {
         vendorPhoneVariants.includes(cleanPhone);
 
       if (!isOwnedPhone) {
-        await assertPhoneAvailable(this.db, cleanPhone, {
-          excludeUserId: userId,
-          excludeDriverId: user.driver?.id,
-          excludeVendorId: user.vendor?.id,
-        });
+        throw new BadRequestException(
+          "Phone number can only be updated after OTP verification.",
+        );
       }
     }
 
     if (cleanEmail && cleanEmail !== user.email?.toLowerCase()) {
-      const existing = await this.db.user.findUnique({
-        where: { email: cleanEmail },
-      });
-      if (existing && existing.id !== userId) {
-        throw new ConflictException(
-          "This email is already in use by another account",
-        );
-      }
+      throw new BadRequestException(
+        "Email address can only be updated after OTP verification.",
+      );
     }
 
     await this.db.user.update({
       where: { id: userId },
       data: {
-        ...(cleanName ? { fullName: cleanName } : {}),
-        ...(cleanPhone ? { phone: cleanPhone } : {}),
-        ...(cleanEmail ? { email: cleanEmail } : {}),
+        ...(cleanName && (!existingRealName || isPlaceholderName(existingRealName))
+          ? { fullName: cleanName }
+          : {}),
       },
     });
 
-    if (user.driver) {
+    if (user.driver && cleanName && (!existingRealName || isPlaceholderName(existingRealName))) {
       try {
         await this.db.driver.update({
           where: { id: user.driver.id },
-          data: {
-            ...(cleanName ? { fullName: cleanName } : {}),
-            ...(cleanPhone ? { phone: cleanPhone } : {}),
-          },
+          data: { fullName: cleanName },
         });
       } catch (_) {}
     }
 
-    if (user.vendor) {
+    if (user.vendor && cleanName && (!existingRealName || isPlaceholderName(existingRealName))) {
       try {
         await this.db.vendor.update({
           where: { id: user.vendor.id },
-          data: {
-            ...(cleanName ? { fullName: cleanName } : {}),
-            ...(cleanPhone ? { phone: cleanPhone } : {}),
-          },
+          data: { fullName: cleanName },
         });
       } catch (_) {}
     }
 
     this.logger.log(
-      `👤 Profile updated for user ${userId}: name="${cleanName}", email="${cleanEmail}", phone="${cleanPhone}"`,
+      `👤 Profile updated for user ${userId}: name="${cleanName || existingRealName || ""}"`,
     );
+    return this.getCurrentUser(userId);
+  }
+
+  private normalizeProfileContactTarget(
+    channel: "EMAIL" | "PHONE",
+    rawValue: string,
+  ): { normalizedChannel: "EMAIL" | "PHONE"; target: string } {
+    const normalizedChannel = String(channel || "")
+      .trim()
+      .toUpperCase() as "EMAIL" | "PHONE";
+    if (normalizedChannel !== "EMAIL" && normalizedChannel !== "PHONE") {
+      throw new BadRequestException("Channel must be EMAIL or PHONE");
+    }
+
+    const trimmed = String(rawValue || "").trim();
+    if (!trimmed) {
+      throw new BadRequestException(
+        normalizedChannel === "EMAIL"
+          ? "Email address is required"
+          : "Phone number is required",
+      );
+    }
+
+    if (normalizedChannel === "EMAIL") {
+      const email = trimmed.toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new BadRequestException("Please enter a valid email address");
+      }
+      return { normalizedChannel, target: email };
+    }
+
+    const digits = trimmed.replace(/\D/g, "");
+    const local10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    if (!/^[6-9]\d{9}$/.test(local10)) {
+      throw new BadRequestException(
+        "Please enter a valid 10-digit Indian mobile number",
+      );
+    }
+    return { normalizedChannel, target: `+91${local10}` };
+  }
+
+  async requestProfileContactOtp(
+    userId: string,
+    dto: RequestProfileContactOtpDto,
+  ): Promise<{
+    success: boolean;
+    channel: "EMAIL" | "PHONE";
+    target: string;
+    expiresAt: string;
+    message: string;
+  }> {
+    const user = await this.db.user.findUnique({
+      where: { id: userId },
+      include: { driver: true, vendor: true },
+    });
+    if (!user) {
+      throw new NotFoundException("User account not found");
+    }
+
+    const { normalizedChannel, target } = this.normalizeProfileContactTarget(
+      dto.channel,
+      dto.value,
+    );
+
+    await this.enforceAttemptLimit(
+      `profile_otp_req:${userId}:${normalizedChannel}`,
+      5,
+      10 * 60,
+      "Too many verification OTP requests. Please try again in a few minutes.",
+    );
+
+    if (normalizedChannel === "EMAIL") {
+      if (user.email && user.email.toLowerCase() === target) {
+        throw new BadRequestException(
+          "New email address must be different from your current email address",
+        );
+      }
+      const existing = await this.db.user.findFirst({
+        where: {
+          email: { equals: target, mode: "insensitive" },
+          id: { not: userId },
+        },
+      });
+      if (existing) {
+        throw new ConflictException(
+          "This email address is already registered to another account",
+        );
+      }
+    } else {
+      const ownedVariants = [
+        ...getPhoneVariants(user.phone),
+        ...getPhoneVariants(user.driver?.phone),
+        ...getPhoneVariants(user.vendor?.phone),
+      ];
+      if (ownedVariants.includes(target)) {
+        throw new BadRequestException(
+          "New mobile number must be different from your current mobile number",
+        );
+      }
+      await assertPhoneAvailable(this.db, target, {
+        excludeUserId: userId,
+        excludeDriverId: user.driver?.id,
+        excludeVendorId: user.vendor?.id,
+      });
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const ttlSeconds = 300;
+    const redisKey = `profile_otp:${userId}:${normalizedChannel}:${target}`;
+
+    await this.redis.set(redisKey, otp, ttlSeconds);
+    await this.redis
+      .del(`ratelimit:profile_otp_verify:${userId}:${normalizedChannel}`)
+      .catch(() => undefined);
+
+    if (normalizedChannel === "EMAIL") {
+      await this.notifications.sendOtp({
+        email: target,
+        channel: "EMAIL",
+        otp,
+        fullName: user.fullName || user.driver?.fullName || user.vendor?.fullName || undefined,
+      });
+    } else {
+      await this.notifications.sendOtp({
+        phone: target,
+        channel: "SMS",
+        otp,
+        fullName: user.fullName || user.driver?.fullName || user.vendor?.fullName || undefined,
+      });
+    }
+
+    return {
+      success: true,
+      channel: normalizedChannel,
+      target,
+      expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
+      message:
+        normalizedChannel === "EMAIL"
+          ? `Verification OTP sent via email to ${target}`
+          : `Verification OTP sent via SMS to ${target}`,
+    };
+  }
+
+  async verifyProfileContactOtp(
+    userId: string,
+    dto: VerifyProfileContactOtpDto,
+  ): Promise<UserMeResponseDto> {
+    const user = await this.db.user.findUnique({
+      where: { id: userId },
+      include: { driver: true, vendor: true },
+    });
+    if (!user) {
+      throw new NotFoundException("User account not found");
+    }
+
+    const { normalizedChannel, target } = this.normalizeProfileContactTarget(
+      dto.channel,
+      dto.value,
+    );
+    const otpInput = String(dto.otp || "").trim();
+    if (!/^\d{6}$/.test(otpInput)) {
+      throw new BadRequestException("Please enter a valid 6-digit OTP");
+    }
+
+    const attemptKey = `profile_otp_verify:${userId}:${normalizedChannel}`;
+    const redisKey = `profile_otp:${userId}:${normalizedChannel}:${target}`;
+
+    await this.enforceAttemptLimit(
+      attemptKey,
+      5,
+      10 * 60,
+      "Too many incorrect OTP attempts. Please request a new OTP.",
+      async () => {
+        await this.redis.del(redisKey).catch(() => undefined);
+      },
+    );
+
+    const cachedOtp = await this.redis.get(redisKey);
+    if (!cachedOtp || !this.otpEquals(cachedOtp, otpInput)) {
+      throw new UnauthorizedException("Invalid or expired verification OTP");
+    }
+
+    if (normalizedChannel === "EMAIL") {
+      const existing = await this.db.user.findFirst({
+        where: {
+          email: { equals: target, mode: "insensitive" },
+          id: { not: userId },
+        },
+      });
+      if (existing) {
+        throw new ConflictException(
+          "This email address is already registered to another account",
+        );
+      }
+
+      const runEmailUpdate = async (tx: any) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { email: target },
+        });
+        if (user.vendor && typeof tx.vendor?.findUnique === "function") {
+          const v = await tx.vendor.findUnique({
+            where: { id: user.vendor.id },
+            select: { kycDocuments: true },
+          });
+          if (v && v.kycDocuments && typeof v.kycDocuments === "object") {
+            const kyc = { ...(v.kycDocuments as Record<string, any>) };
+            if (kyc.companyDetails && typeof kyc.companyDetails === "object") {
+              kyc.companyDetails = {
+                ...kyc.companyDetails,
+                email: target,
+              };
+            }
+            await tx.vendor.update({
+              where: { id: user.vendor.id },
+              data: { kycDocuments: kyc },
+            });
+          }
+        }
+      };
+
+      if (typeof (this.db as any).$transaction === "function") {
+        await this.db.$transaction(runEmailUpdate);
+      } else {
+        await runEmailUpdate(this.db);
+      }
+    } else {
+      await assertPhoneAvailable(this.db, target, {
+        excludeUserId: userId,
+        excludeDriverId: user.driver?.id,
+        excludeVendorId: user.vendor?.id,
+      });
+
+      const runPhoneUpdate = async (tx: any) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { phone: target },
+        });
+        if (user.driver && typeof tx.driver?.update === "function") {
+          await tx.driver.update({
+            where: { id: user.driver.id },
+            data: { phone: target },
+          });
+        }
+        if (user.vendor && typeof tx.vendor?.update === "function") {
+          await tx.vendor.update({
+            where: { id: user.vendor.id },
+            data: { phone: target },
+          });
+        }
+      };
+
+      if (typeof (this.db as any).$transaction === "function") {
+        await this.db.$transaction(runPhoneUpdate);
+      } else {
+        await runPhoneUpdate(this.db);
+      }
+    }
+
+    await this.redis.del(redisKey).catch(() => undefined);
+    await this.redis.del(`ratelimit:${attemptKey}`).catch(() => undefined);
+    await this.redis.del(`auth:user:${userId}`).catch(() => undefined);
+
+    await runSafeTelemetry(
+      this.logger,
+      `AuditLog.profileContactUpdated(${userId})`,
+      () =>
+        (this.db as any).auditLog?.create?.({
+          data: {
+            actorId: userId,
+            actorRole: String(user.role || "USER"),
+            action:
+              normalizedChannel === "EMAIL"
+                ? "PROFILE_EMAIL_VERIFIED_AND_UPDATED"
+                : "PROFILE_PHONE_VERIFIED_AND_UPDATED",
+            entityName: "USER",
+            entityId: userId,
+            payload: { channel: normalizedChannel, target },
+          },
+        }),
+    );
+
     return this.getCurrentUser(userId);
   }
 

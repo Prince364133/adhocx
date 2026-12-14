@@ -39,6 +39,7 @@ export enum UserStatus {
   ACTIVE = 'ACTIVE',
   SUSPENDED = 'SUSPENDED',
   DEACTIVATED = 'DEACTIVATED',
+  DISABLED = 'DISABLED',
 }
 
 export enum VerificationStatus {
@@ -47,6 +48,11 @@ export enum VerificationStatus {
   VERIFIED = 'VERIFIED',
   REJECTED = 'REJECTED',
   SUSPENDED = 'SUSPENDED',
+}
+
+export enum VerificationType {
+  ONBOARDING_VERIFICATION = 'ONBOARDING_VERIFICATION',
+  DOCUMENT_UPDATE_VERIFICATION = 'DOCUMENT_UPDATE_VERIFICATION',
 }
 
 export enum DriverAvailability {
@@ -67,6 +73,7 @@ export enum DisputeStatus {
   UNDER_REVIEW = 'UNDER_REVIEW',
   RESOLVED = 'RESOLVED',
   REJECTED = 'REJECTED',
+  CLOSED = 'CLOSED',
 }
 
 export enum RequirementStatus {

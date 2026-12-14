@@ -1091,7 +1091,7 @@ export class CorporateDispatchService {
         this.notifications.emitEvent(`driver:${selectedDriver.id}`, 'CORPORATE_ROUTE_OFFER', driverVisibleOffer);
         if (selectedDriver.userId) {
           await this.notifications.sendPushToUser(selectedDriver.userId, {
-            title: '🚖 New Corporate Route Assigned!',
+            title: 'New Corporate Route Assigned',
             body: isFleetDriver
               ? `Corporate Commute (${route.direction}): ${route.assignedPassengerCount} passengers. Tap to accept within 60s!`
               : `Corporate Commute (${route.direction}): ${route.assignedPassengerCount} passengers, ₹${(farePaise / 100).toFixed(0)} payout. Tap to accept within 60s!`,

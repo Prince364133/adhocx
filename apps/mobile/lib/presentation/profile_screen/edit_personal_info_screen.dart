@@ -14,13 +14,15 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../widgets/common/app_primary_button.dart';
+import '../../widgets/common/contact_otp_verification_dialog.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
 import '../../core/networking/api_client.dart';
 import '../../core/utils/app_toast.dart';
 
 /// Screen 1: Edit Personal Information matching exact design guidelines and connected to live backend.
 class EditPersonalInfoScreen extends StatefulWidget {
-  const EditPersonalInfoScreen({super.key});
+  final Map<String, dynamic>? initialProfile;
+  const EditPersonalInfoScreen({super.key, this.initialProfile});
 
   @override
   State<EditPersonalInfoScreen> createState() => _EditPersonalInfoScreenState();
@@ -40,6 +42,9 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
   bool _isLoadingInitial = true;
   bool _isSaving = false;
   bool _isUploadingPhoto = false;
+  bool _isNameLocked = false;
+  bool _isDobLocked = false;
+  bool _isGenderLocked = false;
   final ImagePicker _picker = ImagePicker();
 
   static const _months = [
@@ -120,7 +125,66 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
       _gender = initialGender;
     }
 
-    _loadExistingProfile();
+    _isNameLocked = initialName.trim().isNotEmpty;
+    _isDobLocked = initialDob.trim().isNotEmpty;
+    final hasExplicitGender =
+        (user?.driverProfile?['gender']?.toString().trim().isNotEmpty == true) ||
+        vendorGender.trim().isNotEmpty;
+    _isGenderLocked = hasExplicitGender;
+
+    if (widget.initialProfile != null) {
+      _applyProfileMap(widget.initialProfile!);
+      _isLoadingInitial = false;
+    } else {
+      _loadExistingProfile();
+    }
+  }
+
+  void _applyProfileMap(Map<String, dynamic> p) {
+    final onboarding = Provider.of<OnboardingProvider>(context, listen: false);
+    final user = AuthService.instance.currentUser;
+    String clean10(dynamic v) {
+      final s = (v ?? '').toString().replaceAll(RegExp(r'\D'), '');
+      return s.length > 10 ? s.substring(s.length - 10) : s;
+    }
+
+    final serverPhone = p['phone']?.toString().trim();
+    if (serverPhone != null && serverPhone.isNotEmpty && serverPhone != '—') {
+      _phone = clean10(serverPhone);
+    } else if (_phone == null || _phone!.isEmpty || _phone == '—') {
+      final fallback = onboarding.phone.isNotEmpty
+          ? onboarding.phone
+          : (user?.phone?.isNotEmpty == true ? user!.phone : null);
+      _phone = fallback != null ? clean10(fallback) : null;
+    }
+    if (_phone != null && _phone != '—') {
+      _phoneController.text = _phone!;
+    }
+
+    if (p['fullName'] != null && !_isFakeName(p['fullName'].toString())) {
+      _nameController.text = p['fullName'].toString().trim();
+      _isNameLocked = true;
+    }
+    if (p['email'] != null && !_isFakeEmail(p['email'].toString())) {
+      _emailController.text = p['email'].toString().trim();
+    }
+    if (p['dateOfBirth'] != null && p['dateOfBirth'].toString().trim().isNotEmpty) {
+      _dobController.text = p['dateOfBirth'].toString().trim();
+      _isDobLocked = true;
+    }
+    if (p['gender'] != null && ['Male', 'Female', 'Other'].contains(p['gender'])) {
+      _gender = p['gender'].toString();
+      _isGenderLocked = true;
+    }
+    if (p['address'] != null && p['address'].toString().trim().isNotEmpty) {
+      _addressController.text = p['address'].toString().trim();
+    }
+    if (p['emergencyContactName'] != null && p['emergencyContactName'].toString().trim().isNotEmpty) {
+      _emergencyNameController.text = p['emergencyContactName'].toString().trim();
+    }
+    if (p['emergencyContactPhone'] != null && p['emergencyContactPhone'].toString().trim().isNotEmpty) {
+      _emergencyPhoneController.text = clean10(p['emergencyContactPhone']);
+    }
   }
 
   Future<void> _loadExistingProfile() async {
@@ -144,48 +208,8 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
 
       if (profile != null && mounted) {
         final p = Map<String, dynamic>.from(profile is Map ? profile : {});
-        final onboarding = Provider.of<OnboardingProvider>(context, listen: false);
-
         setState(() {
-          String clean10(dynamic v) {
-            final s = (v ?? '').toString().replaceAll(RegExp(r'\D'), '');
-            return s.length > 10 ? s.substring(s.length - 10) : s;
-          }
-
-          final serverPhone = p['phone']?.toString().trim();
-          if (serverPhone != null && serverPhone.isNotEmpty && serverPhone != '—') {
-            _phone = clean10(serverPhone);
-          } else if (_phone == null || _phone!.isEmpty || _phone == '—') {
-            final fallback = onboarding.phone.isNotEmpty
-                ? onboarding.phone
-                : (user?.phone?.isNotEmpty == true ? user!.phone : null);
-            _phone = fallback != null ? clean10(fallback) : null;
-          }
-          if (_phone != null && _phone != '—') {
-            _phoneController.text = _phone!;
-          }
-
-          if (_nameController.text.trim().isEmpty && p['fullName'] != null && !_isFakeName(p['fullName'].toString())) {
-            _nameController.text = p['fullName'].toString().trim();
-          }
-          if (_emailController.text.trim().isEmpty && p['email'] != null && !_isFakeEmail(p['email'].toString())) {
-            _emailController.text = p['email'].toString().trim();
-          }
-          if (p['dateOfBirth'] != null && p['dateOfBirth'].toString().trim().isNotEmpty) {
-            _dobController.text = p['dateOfBirth'].toString().trim();
-          }
-          if (p['gender'] != null && ['Male', 'Female', 'Other'].contains(p['gender'])) {
-            _gender = p['gender'].toString();
-          }
-          if (p['address'] != null && p['address'].toString().trim().isNotEmpty) {
-            _addressController.text = p['address'].toString().trim();
-          }
-          if (p['emergencyContactName'] != null && p['emergencyContactName'].toString().trim().isNotEmpty) {
-            _emergencyNameController.text = p['emergencyContactName'].toString().trim();
-          }
-          if (p['emergencyContactPhone'] != null && p['emergencyContactPhone'].toString().trim().isNotEmpty) {
-            _emergencyPhoneController.text = clean10(p['emergencyContactPhone']);
-          }
+          _applyProfileMap(p);
           _isLoadingInitial = false;
         });
       } else {
@@ -358,9 +382,42 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
     }
   }
 
+  Future<void> _openOtpContactUpdate(String channel) async {
+    final isEmail = channel == 'EMAIL';
+    final currentVal = isEmail ? _emailController.text.trim() : (_phone ?? '');
+    final updatedUser = await showContactOtpVerificationDialog(
+      context: context,
+      channel: channel,
+      currentValue: currentVal,
+    );
+    if (updatedUser != null && mounted) {
+      setState(() {
+        if (isEmail && updatedUser.email != null) {
+          _emailController.text = updatedUser.email!;
+        } else if (!isEmail && updatedUser.phone != null) {
+          final digits = updatedUser.phone!.replaceAll(RegExp(r'\D'), '');
+          final clean = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+          _phone = clean;
+          _phoneController.text = clean;
+        }
+      });
+      final onboarding = Provider.of<OnboardingProvider>(context, listen: false);
+      onboarding.updatePersonalInfo(
+        email: updatedUser.email,
+        phone: updatedUser.phone,
+      );
+      AppToast.showSuccess(
+        isEmail
+            ? 'Email verified and updated!'
+            : 'Mobile number verified and updated!',
+        context: context,
+      );
+    }
+  }
+
   Future<void> _handleSave() async {
     final name = _nameController.text.trim();
-    if (name.isEmpty) {
+    if (!_isNameLocked && name.isEmpty) {
       Fluttertoast.showToast(
         msg: 'Please enter your full name',
         backgroundColor: Colors.orange,
@@ -374,46 +431,18 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
       String? formatPhone(String raw) {
         final d = raw.replaceAll(RegExp(r'\D'), '');
         if (d.isEmpty) return null;
-        return '+91$d';
+        return d.length > 10 ? '+91${d.substring(d.length - 10)}' : '+91$d';
       }
-
-      final rawEnteredPhone = _phoneController.text.trim();
-      final effectiveEnteredPhone = rawEnteredPhone.isNotEmpty
-          ? formatPhone(rawEnteredPhone)
-          : (_phone != null && _phone != '—' ? formatPhone(_phone!) : null);
-
-      final enteredEmail = _emailController.text.trim().isNotEmpty
-          ? _emailController.text.trim()
-          : null;
 
       final rawEmergencyPhone = _emergencyPhoneController.text.trim();
       final effectiveEmergencyPhone = formatPhone(rawEmergencyPhone) ?? '';
 
-      // 1. Immediately update local AuthService session so UI updates synchronously
-      AuthService.instance.updateCurrentUser(
-        fullName: name,
-        phone: effectiveEnteredPhone,
-        email: enteredEmail,
-      );
-
-      // 2. Authoritatively persist core User table record via PATCH /auth/profile
-      try {
-        await AuthService.instance.updateUserProfile(
-          fullName: name,
-          phone: effectiveEnteredPhone,
-          email: enteredEmail,
-        );
-      } catch (authErr) {
-        debugPrint('Auth profile sync warning: $authErr');
-      }
-
-      // 3. Update driver or vendor specific record
-      final payload = {
-        'fullName': name,
-        if (enteredEmail != null) 'email': enteredEmail,
-        if (effectiveEnteredPhone != null && effectiveEnteredPhone.isNotEmpty) 'phone': effectiveEnteredPhone,
-        'dateOfBirth': _dobController.text.trim(),
-        'gender': _gender,
+      // Update allowed fields only; locked identity fields and OTP-verified email/phone are not sent directly.
+      final payload = <String, dynamic>{
+        if (!_isNameLocked && name.isNotEmpty) 'fullName': name,
+        if (!_isDobLocked && _dobController.text.trim().isNotEmpty)
+          'dateOfBirth': _dobController.text.trim(),
+        if (!_isGenderLocked) 'gender': _gender,
         'address': _addressController.text.trim(),
         'emergencyContactName': _emergencyNameController.text.trim(),
         'emergencyContactPhone': effectiveEmergencyPhone,
@@ -431,13 +460,9 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
       if (mounted) {
         final onboarding = Provider.of<OnboardingProvider>(context, listen: false);
         onboarding.updatePersonalInfo(
-          fullName: name,
-          email: _emailController.text.trim(),
-          phone: effectiveEnteredPhone,
           address: _addressController.text.trim(),
           emergencyContactName: _emergencyNameController.text.trim(),
           emergencyContactPhone: _emergencyPhoneController.text.trim(),
-          gender: _gender,
         );
 
         await AuthService.instance.fetchCurrentUser(forceRefresh: true);
@@ -607,15 +632,6 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            Center(
-                              child: Text(
-                                'Tap photo to change from gallery or camera',
-                                style: AppTypography.caption(
-                                  color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                ),
-                              ),
-                            ),
                             const SizedBox(height: AppSpacing.xl),
 
                             _buildTextField(
@@ -623,90 +639,59 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
                               controller: _nameController,
                               icon: Icons.person_outline,
                               isDark: isDark,
+                              enabled: !_isNameLocked,
+                              trailing: _isNameLocked
+                                  ? Icon(
+                                      Icons.lock_outline,
+                                      size: 16,
+                                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                    )
+                                  : null,
                               hint: 'Enter your full legal name',
                             ),
                             const SizedBox(height: AppSpacing.lg),
 
-                            _buildTextField(
+                            _buildOtpProtectedContactField(
                               label: 'Email Address',
-                              controller: _emailController,
+                              value: _emailController.text.trim(),
+                              emptyText: 'No email linked yet',
                               icon: Icons.email_outlined,
-                              keyboardType: TextInputType.emailAddress,
                               isDark: isDark,
-                              hint: 'Enter your active email address',
+                              onUpdateTap: () => _openOtpContactUpdate('EMAIL'),
                             ),
                             const SizedBox(height: AppSpacing.lg),
 
-                            // Phone Number (Verified or Editable if missing)
-                            if (effectivePhone.isNotEmpty && effectivePhone != '—')
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Phone Number (Verified)',
-                                    style: AppTypography.caption(
-                                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Container(
-                                    padding: const EdgeInsets.all(AppSpacing.md),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? AppColors.surfaceElevatedDark : AppColors.bgLight,
-                                      borderRadius: BorderRadius.circular(AppRadius.md),
-                                      border: Border.all(
-                                        color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.phone_outlined,
-                                          size: 20,
-                                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            effectivePhone,
-                                            style: AppTypography.body(
-                                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                            ),
-                                          ),
-                                        ),
-                                        Icon(
-                                          Icons.lock_outline,
-                                          size: 16,
-                                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              _buildTextField(
-                                label: 'Phone Number',
-                                controller: _phoneController,
-                                icon: Icons.phone_outlined,
-                                keyboardType: TextInputType.phone,
-                                isDark: isDark,
-                                hint: 'Enter your 10-digit mobile number',
-                              ),
+                            _buildOtpProtectedContactField(
+                              label: 'Phone Number (OTP Verified)',
+                              value: (effectivePhone.isNotEmpty && effectivePhone != '—')
+                                  ? effectivePhone
+                                  : _phoneController.text.trim(),
+                              emptyText: 'No mobile number linked yet',
+                              icon: Icons.phone_outlined,
+                              isDark: isDark,
+                              onUpdateTap: () => _openOtpContactUpdate('PHONE'),
+                            ),
                             const SizedBox(height: AppSpacing.lg),
 
                             Row(
                               children: [
                                 Expanded(
                                   child: GestureDetector(
-                                    onTap: _selectDateOfBirth,
+                                    onTap: _isDobLocked ? null : _selectDateOfBirth,
                                     child: AbsorbPointer(
                                       child: _buildTextField(
                                         label: 'Date of Birth',
                                         controller: _dobController,
                                         icon: Icons.calendar_today_outlined,
                                         isDark: isDark,
+                                        enabled: !_isDobLocked,
+                                        trailing: _isDobLocked
+                                            ? Icon(
+                                                Icons.lock_outline,
+                                                size: 16,
+                                                color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                              )
+                                            : null,
                                         hint: 'DD MMM YYYY',
                                       ),
                                     ),
@@ -728,33 +713,56 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 12),
                                         decoration: BoxDecoration(
-                                          color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                                          color: _isGenderLocked
+                                              ? (isDark ? AppColors.surfaceElevatedDark : AppColors.bgLight)
+                                              : (isDark ? AppColors.surfaceDark : AppColors.surfaceLight),
                                           borderRadius: BorderRadius.circular(AppRadius.md),
                                           border: Border.all(
                                             color: isDark ? AppColors.borderDark : AppColors.borderLight,
                                           ),
                                         ),
-                                        child: DropdownButtonHideUnderline(
-                                          child: DropdownButton<String>(
-                                            dropdownColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-                                            value: _gender,
-                                            isExpanded: true,
-                                            items: ['Male', 'Female', 'Other']
-                                                .map((g) => DropdownMenuItem(
-                                                      value: g,
+                                        child: _isGenderLocked
+                                            ? Padding(
+                                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                                child: Row(
+                                                  children: [
+                                                    Expanded(
                                                       child: Text(
-                                                        g,
-                                                        style: TextStyle(
-                                                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                                        _gender,
+                                                        style: AppTypography.body(
+                                                          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
                                                         ),
                                                       ),
-                                                    ))
-                                                .toList(),
-                                            onChanged: (val) {
-                                              if (val != null) setState(() => _gender = val);
-                                            },
-                                          ),
-                                        ),
+                                                    ),
+                                                    Icon(
+                                                      Icons.lock_outline,
+                                                      size: 16,
+                                                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                                    ),
+                                                  ],
+                                                ),
+                                              )
+                                            : DropdownButtonHideUnderline(
+                                                child: DropdownButton<String>(
+                                                  dropdownColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                                                  value: _gender,
+                                                  isExpanded: true,
+                                                  items: ['Male', 'Female', 'Other']
+                                                      .map((g) => DropdownMenuItem(
+                                                            value: g,
+                                                            child: Text(
+                                                              g,
+                                                              style: TextStyle(
+                                                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                                              ),
+                                                            ),
+                                                          ))
+                                                      .toList(),
+                                                  onChanged: (val) {
+                                                    if (val != null) setState(() => _gender = val);
+                                                  },
+                                                ),
+                                              ),
                                       ),
                                     ],
                                   ),
@@ -816,11 +824,78 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
     );
   }
 
+  Widget _buildOtpProtectedContactField({
+    required String label,
+    required String value,
+    required String emptyText,
+    required IconData icon,
+    required bool isDark,
+    required VoidCallback onUpdateTap,
+  }) {
+    final display = value.isNotEmpty ? value : emptyText;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTypography.caption(
+            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.surfaceElevatedDark : AppColors.bgLight,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  display,
+                  style: AppTypography.body(
+                    color: value.isNotEmpty
+                        ? (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)
+                        : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: onUpdateTap,
+                icon: const Icon(Icons.verified_user_outlined, size: 15),
+                label: Text(value.isNotEmpty ? 'Update' : 'Add & Verify'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildTextField({
     required String label,
     required TextEditingController controller,
     required IconData icon,
     required bool isDark,
+    bool enabled = true,
+    Widget? trailing,
     String? hint,
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
@@ -878,6 +953,7 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
         const SizedBox(height: 6),
         TextField(
           controller: controller,
+          enabled: enabled,
           keyboardType: keyboardType,
           maxLines: maxLines,
           inputFormatters: isPhone
@@ -887,18 +963,29 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
                 ]
               : null,
           style: AppTypography.body(
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color: enabled
+                ? (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)
+                : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
           ),
           decoration: InputDecoration(
             prefixIcon: prefixWidget,
+            suffixIcon: trailing,
             hintText: isPhone ? (hint ?? '98765 43210') : hint,
             hintStyle: AppTypography.body(
               color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
             ),
             filled: true,
-            fillColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+            fillColor: enabled
+                ? (isDark ? AppColors.surfaceDark : AppColors.surfaceLight)
+                : (isDark ? AppColors.surfaceElevatedDark : AppColors.bgLight),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              ),
+            ),
+            disabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
               borderSide: BorderSide(
                 color: isDark ? AppColors.borderDark : AppColors.borderLight,

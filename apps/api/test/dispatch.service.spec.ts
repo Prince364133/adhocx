@@ -325,4 +325,53 @@ describe('DispatchService Unit Tests', () => {
       expect.objectContaining({ hasEscort: true, escortRequired: true }),
     );
   });
+
+  it('sends isFleetDriver="true" and omits rate in FCM data for fleet-attached drivers while forwarding user channel SSE', async () => {
+    const now = new Date();
+    db.requirement.findUnique.mockResolvedValue({
+      id: 'req-fleet-offer',
+      vendorId: 'vnd-1',
+      vehicleType: 'SEDAN',
+      quantity: 1,
+      assignedQuantity: 0,
+      pickupLat: 28.6139,
+      pickupLng: 77.209,
+      pickupAddress: 'Mythripuram Hub',
+      dropLat: 28.5355,
+      dropLng: 77.391,
+      dropAddress: 'Hitech City',
+      reportingTime: now,
+      ratePerVehicle: 1800,
+      pricingSnapshot: { vendorPricePaise: 180000, driverPayoutPaise: 120000, grossSpreadPaise: 30000, hasEscort: false, escortFarePaise: 0 },
+      status: RequirementStatus.POSTED,
+      offers: [],
+      vendor: { userId: 'usr-vnd-1' },
+    });
+    locationsService.findNearbyDriversByH3.mockResolvedValue([{ driverId: 'drv-fleet-1', distanceKm: 1.2 }]);
+    db.driver.findMany.mockResolvedValue([
+      {
+        id: 'drv-fleet-1',
+        userId: 'usr-fleet-1',
+        fleetId: 'flt-1',
+        ...nearby(),
+        verificationStatus: VerificationStatus.VERIFIED,
+        availabilityStatus: DriverAvailability.AVAILABLE,
+        user: { status: UserStatus.ACTIVE },
+        trips: [],
+      },
+    ]);
+
+    const result = await service.dispatchRequirement('req-fleet-offer');
+    expect(result.offersCreated).toBe(1);
+    expect(notifications.emitEvent).toHaveBeenCalledWith(
+      'user:usr-fleet-1',
+      'OFFER_RECEIVED',
+      expect.objectContaining({ isFleetDriver: true, vehicleType: 'SEDAN', pickupAddress: 'Mythripuram Hub' }),
+    );
+    const pushCall = notifications.sendPushToUser.mock.calls.find((c: any[]) => c[0] === 'usr-fleet-1');
+    expect(pushCall).toBeDefined();
+    expect(pushCall[1].data.isFleetDriver).toBe('true');
+    expect(pushCall[1].data.rate).toBeUndefined();
+    expect(pushCall[1].data.vehicleType).toBe('SEDAN');
+  });
 });

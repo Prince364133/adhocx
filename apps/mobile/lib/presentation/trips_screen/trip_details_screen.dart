@@ -39,6 +39,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   bool _isActionInProgress = false;
   StreamSubscription<DispatchFix>? _driverLocationSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripRealtimeSubscription;
+  StreamSubscription<Map<String, dynamic>>? _driverTripEventsSubscription;
   Timer? _driverLocationExpiryTimer;
   double? _driverLat;
   double? _driverLng;
@@ -68,6 +69,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
         } else {
           _fetchTripDetails();
         }
+      }
+    });
+    _driverTripEventsSubscription = DriverService.instance.tripEventsStream.listen((evt) {
+      if (!mounted) return;
+      final currentId = (_trip is Map ? _trip['id'] : null)?.toString();
+      if (currentId == null || evt['tripId'] == null || evt['tripId']?.toString() == currentId) {
+        _fetchTripDetails();
       }
     });
     _fetchTripDetails();
@@ -391,12 +399,15 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
   Future<void> _handleCompleteTrip(String tripId, String payout) async {
     setState(() => _isActionInProgress = true);
+    final isFleet = AuthService.instance.currentUser?.isFleetDriver == true ||
+        _trip?['isFleetDriver'] == true ||
+        _trip?['driverType']?.toString().toUpperCase() == 'FLEET';
     try {
       await DriverService.instance.completeTrip(tripId);
       DriverService.instance.notifyTripChanged(tripId: tripId, status: 'COMPLETED');
       if (mounted) {
         Fluttertoast.showToast(
-          msg: 'Trip completed! $payout credited to your wallet.',
+          msg: isFleet ? 'Trip completed successfully!' : 'Trip completed! $payout credited to your wallet.',
           backgroundColor: AppColors.accentGreenDark,
         );
         if (context.canPop()) {
@@ -417,6 +428,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
   @override
   void dispose() {
     _tripRealtimeSubscription?.cancel();
+    _driverTripEventsSubscription?.cancel();
     _driverLocationSubscription?.cancel();
     _driverLocationExpiryTimer?.cancel();
     _expandedMapSetState = null;
@@ -435,6 +447,21 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     final isArrived = status == 'ARRIVED';
     final isInProgress = status == 'IN_PROGRESS' || status == 'STARTED';
     final isCompleted = status == 'COMPLETED';
+    final isCancelled = status == 'CANCELLED';
+    final isNoShow = status == 'NO_SHOW';
+    final isFleetDriver = AuthService.instance.currentUser?.isFleetDriver == true ||
+        trip['isFleetDriver'] == true ||
+        trip['driverType']?.toString().toUpperCase() == 'FLEET';
+    final cancelledByRole = (trip['cancelledByRole'] ?? '').toString().trim().toUpperCase();
+    final cancellationReason = (trip['cancellationReason'] ?? '').toString().trim();
+    final cancelledAtStr = (trip['cancelledAt'] ?? '').toString().trim();
+    final String cancellerLabel = cancelledByRole == 'DRIVER'
+        ? 'Driver'
+        : cancelledByRole == 'VENDOR'
+            ? 'Vendor'
+            : cancelledByRole == 'ADMIN'
+                ? 'Admin'
+                : 'System';
     final customRouteStops = (trip['customRouteStops'] as List?)
             ?.whereType<Map>()
             .map((stop) => Map<String, dynamic>.from(stop))
@@ -610,9 +637,13 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                           padding: const EdgeInsets.all(AppSpacing.lg),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: isCompleted
-                                  ? [AppColors.accentGreenDark, AppColors.accentGreenDark.withValues(alpha: 0.85)]
-                                  : (isArrived ? [AppColors.accentPurple, isDark ? AppColors.primaryLight : AppColors.primary] : [AppColors.primary, AppColors.primaryHover]),
+                              colors: isCancelled
+                                  ? [AppColors.error, const Color(0xFFB91C1C)]
+                                  : isNoShow
+                                      ? [AppColors.warning, const Color(0xFFD97706)]
+                                      : isCompleted
+                                          ? [AppColors.accentGreenDark, AppColors.accentGreenDark.withValues(alpha: 0.85)]
+                                          : (isArrived ? [AppColors.accentPurple, isDark ? AppColors.primaryLight : AppColors.primary] : [AppColors.primary, AppColors.primaryHover]),
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -625,15 +656,19 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    isCompleted
-                                        ? context.tr('TRIP COMPLETED')
-                                        : (isArrived ? context.tr('ARRIVED AT PICKUP') : (isAssigned ? context.tr('DRIVER ASSIGNED') : context.tr('TRIP IN PROGRESS'))),
+                                    isCancelled
+                                        ? context.tr('TRIP CANCELLED')
+                                        : isNoShow
+                                            ? context.tr('NO SHOW RECORDED')
+                                            : isCompleted
+                                                ? context.tr('TRIP COMPLETED')
+                                                : (isArrived ? context.tr('ARRIVED AT PICKUP') : (isAssigned ? context.tr('DRIVER ASSIGNED') : context.tr('TRIP IN PROGRESS'))),
                                     style: AppTypography.caption(
                                       color: Colors.white.withValues(alpha: 0.9),
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  if (startOtp != null)
+                                  if (startOtp != null && !isCancelled && !isNoShow)
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                       decoration: BoxDecoration(
@@ -682,6 +717,57 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.lg),
+
+                        if (isCancelled) ...[
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: isDark ? 0.18 : 0.08),
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              border: Border.all(color: AppColors.error.withValues(alpha: 0.55), width: 1.5),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(Icons.error_rounded, color: AppColors.error, size: 24),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Ride Cancelled by $cancellerLabel',
+                                        style: AppTypography.body(
+                                          color: AppColors.error,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      if (cancellationReason.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Reason: $cancellationReason',
+                                          style: AppTypography.caption(
+                                            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                          ),
+                                        ),
+                                      ],
+                                      if (cancelledAtStr.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Cancelled at: ${DateTime.tryParse(cancelledAtStr)?.toLocal().toString().substring(0, 16) ?? cancelledAtStr}',
+                                          style: AppTypography.caption(
+                                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                        ],
 
                         // ── Route Details Card ─────────────────────────────────
                         Container(
@@ -1180,7 +1266,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '${context.tr('Trip Settled & Payout Complete')} ($payout)',
+                                  isFleetDriver
+                                      ? context.tr('Fleet Trip Completed & Settled')
+                                      : '${context.tr('Trip Settled & Payout Complete')} ($payout)',
                                   style: AppTypography.body(
                                     color: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
                                     fontWeight: FontWeight.bold,

@@ -11,6 +11,7 @@ import './driver_service.dart';
 import './fcm_service.dart';
 import './global_dispatch_overlay_service.dart';
 import './location_monitor_service.dart';
+import './offer_dedup_store.dart';
 
 class VerificationRejectedItem {
   final String key;
@@ -276,6 +277,23 @@ class UserModel {
       (isOnboarded && !isVerified && !isRejected && verificationStatus != 'PENDING');
   bool get isPending => verificationStatus == 'PENDING' || isUnderReview;
 
+  String get verificationType {
+    if (isDriver && driverProfile != null) {
+      return (driverProfile!['verificationType'] ?? 'ONBOARDING_VERIFICATION')
+          .toString()
+          .toUpperCase();
+    }
+    if (vendorProfile != null) {
+      return (vendorProfile!['verificationType'] ?? 'ONBOARDING_VERIFICATION')
+          .toString()
+          .toUpperCase();
+    }
+    return 'ONBOARDING_VERIFICATION';
+  }
+
+  bool get isDocumentUpdateVerification =>
+      verificationType == 'DOCUMENT_UPDATE_VERIFICATION';
+
   String? get rejectionReason {
     if (isDriver && driverProfile != null) {
       return driverProfile!['rejectionReason']?.toString();
@@ -395,6 +413,7 @@ class AuthService {
         if (epoch != _sessionEpoch) return _currentUser;
         _currentUser = UserModel.fromJson(decoded);
         authStateListenable.value = _currentUser;
+        await prefs.setBool('is_fleet_driver', _currentUser!.isFleetDriver);
         return _currentUser;
       }
     } catch (e) {
@@ -491,6 +510,49 @@ class AuthService {
     }
 
     updateCurrentUser(fullName: fullName, phone: phone, email: email);
+    return _currentUser!;
+  }
+
+  /// Request an authenticated OTP (via SMTP for EMAIL or SMS for PHONE) before updating contact info.
+  Future<void> requestProfileContactOtp({
+    required String channel,
+    required String value,
+  }) async {
+    await _api.post(
+      '/auth/profile/otp/request',
+      body: {
+        'channel': channel.toUpperCase(),
+        'value': value.trim(),
+      },
+    );
+  }
+
+  /// Verify OTP and atomically update account email or phone across all backend records.
+  Future<UserModel> verifyProfileContactOtp({
+    required String channel,
+    required String value,
+    required String otp,
+  }) async {
+    final response = await _api.post(
+      '/auth/profile/otp/verify',
+      body: {
+        'channel': channel.toUpperCase(),
+        'value': value.trim(),
+        'otp': otp.trim(),
+      },
+    );
+
+    if (response is Map<String, dynamic>) {
+      final data = response['data'] is Map<String, dynamic>
+          ? response['data'] as Map<String, dynamic>
+          : response;
+      final updated = UserModel.fromJson(data);
+      setCurrentUser(updated);
+      return updated;
+    }
+
+    final refreshed = await fetchCurrentUser(forceRefresh: true);
+    if (refreshed != null) return refreshed;
     return _currentUser!;
   }
 
@@ -1069,6 +1131,7 @@ class AuthService {
 
     await _api.clearToken();
     await _persistCurrentUser(null);
+    await OfferDedupStore.setDriverOnlineCached(false);
     _lastUserFetchTime = null;
     _lastLoginTime = null;
     _inFlightUserFetch = null;
@@ -1108,10 +1171,40 @@ class AuthService {
 
     await _api.clearToken();
     await _persistCurrentUser(null);
+    await OfferDedupStore.setDriverOnlineCached(false);
     _lastUserFetchTime = null;
     _lastLoginTime = null;
     _inFlightUserFetch = null;
     AppLogger.info('All local credentials and state cleared after account deletion', tag: 'AUTH');
+  }
+
+  /// Reactivate a previously disabled (soft-deleted) account with challenge token
+  Future<AuthResult> reactivateAccount({
+    required String reactivationToken,
+  }) async {
+    final response = await _api.post(
+      '/auth/reactivate',
+      body: {'reactivationToken': reactivationToken},
+    );
+
+    final token = await _saveTokens(response);
+    UserModel? user;
+    try {
+      user = await fetchCurrentUser(forceRefresh: true);
+    } catch (_) {}
+
+    if (user == null && response is Map) {
+      final payload =
+          response['data'] is Map ? response['data'] as Map : response;
+      if (payload['user'] is Map<String, dynamic>) {
+        user = UserModel.fromJson(payload['user'] as Map<String, dynamic>);
+        setCurrentUser(user);
+      }
+    }
+
+    final effectiveUser =
+        user ?? _currentUser ?? UserModel(id: 'usr_auth', role: 'DRIVER');
+    return AuthResult(user: effectiveUser, accessToken: token);
   }
 
   Future<String?> _saveTokens(dynamic response) async {

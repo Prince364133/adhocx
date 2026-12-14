@@ -28,6 +28,8 @@ export class SseChannelGuard implements CanActivate {
       channel,
     );
     request.sseChannel = authorized;
+    request.sseExtraChannels =
+      await this.notificationsService.resolveAliasChannels(user.id, authorized);
     return true;
   }
 }

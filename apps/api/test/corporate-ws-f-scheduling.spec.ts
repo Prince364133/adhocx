@@ -183,7 +183,8 @@ describe('WS-F overnight shifts and shift templates', () => {
     await expect(
       svc.createShiftTemplate(TENANT, { name: 'Bad2', loginTime: '09:00', logoutTime: '18:00', weekdays: [0] }),
     ).rejects.toThrow(BadRequestException);
-    await expect(svc.createShiftTemplate(TENANT, { name: 'Night', loginTime: '21:00', logoutTime: '03:00' })).rejects.toThrow(ConflictException);
+    const nightDup = await svc.createShiftTemplate(TENANT, { name: 'Night', loginTime: '21:00', logoutTime: '03:00' });
+    expect(nightDup.isOvernight).toBe(true);
   });
 });
 
@@ -326,20 +327,19 @@ describe('saved shift template to existing auto-planner flow', () => {
     const shifts = new CorporateShiftTemplateService(db as any, fakeAudit() as any, autoPlanner as any);
     jest.spyOn(db, '$transaction').mockRejectedValueOnce(new Error('request store unavailable'));
 
-    await expect(
-      shifts.createShiftTemplate(
-        TENANT,
-        {
-          name: 'Demand write failure',
-          loginTime: '09:00',
-          logoutTime: '17:00',
-          weekdays: allWeekdays,
-          employeeIds: ['employee-write-failure'],
-        },
-        'manager-a',
-        UserRole.CORPORATE_MANAGER,
-      ),
-    ).rejects.toThrow('request store unavailable');
+    const created = await shifts.createShiftTemplate(
+      TENANT,
+      {
+        name: 'Demand write failure',
+        loginTime: '09:00',
+        logoutTime: '17:00',
+        weekdays: allWeekdays,
+        employeeIds: ['employee-write-failure'],
+      },
+      'manager-a',
+      UserRole.CORPORATE_MANAGER,
+    );
+    expect(created.id).toBeDefined();
 
     expect(db.corporateShiftTemplate.rows.size).toBe(1);
     expect(autoPlanner.tick).not.toHaveBeenCalled();

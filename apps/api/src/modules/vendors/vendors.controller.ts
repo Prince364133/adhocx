@@ -2,7 +2,7 @@
 import { Controller, Get, Post, Patch, Body, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { CreateVendorProfileDto, AuthUserDto, UserRole } from '@adhocx/contracts';
+import { CreateVendorProfileDto, SubmitDocumentUpdateDto, AuthUserDto, UserRole } from '@adhocx/contracts';
 import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from '../../common';
 import { VendorsService } from './vendors.service';
 
@@ -50,6 +50,35 @@ export class VendorsController {
     @UploadedFile() file?: { buffer: Buffer; originalname: string; mimetype: string; size: number },
   ) {
     return this.vendorsService.uploadProfilePhoto(user.id, dto, file);
+  }
+
+  @Post('documents/upload')
+  @Roles(UserRole.VENDOR, UserRole.ADMIN, UserRole.DRIVER)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 10 * 1024 * 1024, // 10MB
+        files: 1,
+      },
+    }),
+  )
+  @ApiOperation({ summary: 'Upload vendor identity or business KYC document (multipart or base64 JSON)' })
+  async uploadDocument(
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: { documentType?: string; contentBase64?: string; filename?: string; mimeType?: string },
+    @UploadedFile() file?: { buffer: Buffer; originalname: string; mimetype: string; size: number },
+  ) {
+    return this.vendorsService.uploadDocument(user.id, dto, file);
+  }
+
+  @Post('documents/submit-update')
+  @Roles(UserRole.VENDOR, UserRole.ADMIN, UserRole.DRIVER)
+  @ApiOperation({ summary: 'Submit updated vendor documents for Document Update Verification' })
+  async submitDocumentUpdate(
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: SubmitDocumentUpdateDto,
+  ) {
+    return this.vendorsService.submitDocumentUpdate(user.id, dto);
   }
 
   @Get('profile')

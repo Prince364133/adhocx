@@ -315,7 +315,7 @@ describe('ADMIN route cancel', () => {
     expect(Reflect.getMetadata('path', CorporateRouteCancellationController)).toBe('corporate/trips');
     const handler = CorporateRouteCancellationController.prototype.cancel;
     expect(Reflect.getMetadata('path', handler)).toBe('routes/:id/cancel');
-    expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual([UserRole.ADMIN]);
+    expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual([UserRole.ADMIN, UserRole.OPS]);
   });
 
   it('the controller passes the authenticated admin as the audit actor', async () => {

@@ -773,7 +773,17 @@ describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
       findFirst: jest.fn(async () => null),
     },
 
+    corporateShiftTemplate: {
+      findMany: jest.fn(async () => []),
+      update: jest.fn(async () => ({})),
+    },
+
     corporateSupportTicket: {
+      findFirst: jest.fn(async ({ where, orderBy, include }: any = {}) => {
+        let rows = Array.from(store.supportTickets.values()).filter((t) => matchWhere(t, where));
+        rows = applyOrderBy(rows, orderBy);
+        return rows[0] ? hydrateTicket(rows[0], include) : null;
+      }),
       findUnique: jest.fn(async ({ where, include }: any) => {
         for (const t of store.supportTickets.values()) {
           if (where.id && t.id === where.id) return hydrateTicket(t, include);
@@ -1113,8 +1123,8 @@ describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
     expect(tenantPolicies[0]).toMatchObject({
       tenantId: onboarded.id,
       version: 1,
-      defaultVehicleCategory: 'SEDAN',
-      defaultCapacity: 4,
+      defaultVehicleCategory: 'ALL',
+      defaultCapacity: 6,
     });
 
     // Verify HQ CorporateOffice created and geocoded

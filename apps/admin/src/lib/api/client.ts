@@ -1049,6 +1049,17 @@ export const adminApi = {
       method: "DELETE",
     }),
 
+  bulkDeleteDrivers: (driverIds: string[]) =>
+    apiClient<{
+      success: boolean;
+      deletedCount: number;
+      deletedIds: string[];
+      failed: Array<{ id: string; reason: string }>;
+    }>("/admin/drivers/bulk-delete", {
+      method: "POST",
+      body: JSON.stringify({ driverIds }),
+    }),
+
   // Requirements & Dispatch
   getRequirements: (status?: string) => {
     const query = status && status !== "ALL" ? `?status=${status}` : "";

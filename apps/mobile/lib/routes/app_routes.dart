@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -45,6 +46,7 @@ import '../presentation/fleet_incentives_screen/fleet_incentives_screen.dart';
 import '../presentation/location_picker/universal_location_picker_screen.dart';
 import '../core/config/feature_flags.dart';
 import '../services/auth_service.dart';
+import '../services/global_dispatch_overlay_service.dart';
 import '../widgets/app_scaffold.dart';
 import '../user/widgets/user_app_scaffold.dart';
 import '../user/home/user_home_screen.dart';
@@ -78,6 +80,7 @@ import '../user/payments/user_payment_status_screen.dart';
 import '../user/profile/user_profile_screen.dart';
 import '../user/profile/user_profile_extended_screen.dart';
 import '../user/profile/user_organization_information_screen.dart';
+import '../user/profile/user_identity_documents_screen.dart';
 import '../user/profile/user_company_information_screen.dart';
 import '../user/profile/user_contact_information_screen.dart';
 import '../user/profile/user_notification_settings_screen.dart';
@@ -225,6 +228,7 @@ class AppRoutes {
   static const String userProfileScreen = '/user/profile';
   static const String userProfileExtendedScreen = '/user/profile/extended';
   static const String userOrganizationInformationScreen = '/user/profile/organization-info';
+  static const String userIdentityDocumentsScreen = '/user/documents';
   static const String userCompanyInformationScreen = '/user/profile/company-info';
   static const String userContactInformationScreen = '/user/profile/contact-info';
   static const String userAccountStatusScreen = '/user/profile/account-status';
@@ -345,7 +349,11 @@ class AppRoutes {
 
       // 2. Trip Chat Message
       if (type == 'TRIP_CHAT_MESSAGE' || (rawTargetRoute != null && rawTargetRoute.contains('/chat'))) {
-        final chatTripId = tripId ?? (rawTargetRoute != null ? rawTargetRoute.split('/')[2] : null);
+        final routeSegments = rawTargetRoute?.split('/') ?? const <String>[];
+        final routeTripId = routeSegments.length >= 3 && routeSegments[2] != 'chat'
+            ? routeSegments[2]
+            : null;
+        final chatTripId = tripId ?? routeTripId;
         final Map<String, dynamic> chatExtra = Map<String, dynamic>.from(data);
         if (chatTripId != null) {
           chatExtra['tripId'] = chatTripId;
@@ -371,8 +379,7 @@ class AppRoutes {
           offerExtra['offerId'] = resolvedOfferId;
         }
         if (isDriver) {
-          final routeUrl = (resolvedOfferId != null && resolvedOfferId.isNotEmpty) ? '/offers/$resolvedOfferId' : AppRoutes.opportunityOfferScreen;
-          context.push(routeUrl, extra: offerExtra);
+          unawaited(GlobalDispatchOverlayService.instance.showIncomingOffer(offerExtra));
         } else {
           context.push(AppRoutes.userHomeScreen);
         }
@@ -485,13 +492,35 @@ class AppRoutes {
         return;
       }
 
-      // 10. Help & Support (/support, /help)
+      // 10. Help & Support (/support, /help, /support/tickets/:id)
+      final ticketMatch = rawTargetRoute != null
+          ? RegExp(r'^/support/tickets/([^/?#]+)$').firstMatch(rawTargetRoute)
+          : null;
+      if (ticketMatch != null) {
+        final ticketId = ticketMatch.group(1)!;
+        context.push('/support/tickets/$ticketId', extra: {
+          ...data,
+          'id': ticketId,
+          'ticketId': ticketId,
+        });
+        return;
+      }
       if (rawTargetRoute == '/support' ||
           rawTargetRoute == '/help' ||
           rawTargetRoute == AppRoutes.helpSupportScreen ||
           rawTargetRoute == AppRoutes.userSupportCenterScreen ||
           type == 'SUPPORT_TICKET' ||
+          type == 'TICKET_STATUS_UPDATED' ||
           type == 'DISPUTE_UPDATE') {
+        final ticketId = (data['ticketId'] ?? data['disputeId'])?.toString() ?? '';
+        if (ticketId.isNotEmpty) {
+          context.push('/support/tickets/$ticketId', extra: {
+            ...data,
+            'id': ticketId,
+            'ticketId': ticketId,
+          });
+          return;
+        }
         context.push(isDriver ? AppRoutes.helpSupportScreen : AppRoutes.userSupportCenterScreen);
         return;
       }
@@ -1357,6 +1386,16 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const UserOrganizationInformationScreen(),
     ),
     GoRoute(
+      path: AppRoutes.userIdentityDocumentsScreen,
+      builder: (context, state) => UserIdentityDocumentsScreen(
+        initialProfile: state.extra is Map<String, dynamic>
+            ? state.extra as Map<String, dynamic>
+            : state.extra is Map
+                ? Map<String, dynamic>.from(state.extra as Map)
+                : null,
+      ),
+    ),
+    GoRoute(
       path: AppRoutes.userCompanyInformationScreen,
       builder: (context, state) => const UserOrganizationInformationScreen(),
     ),
@@ -1383,6 +1422,22 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.userRaiseIssueScreen,
       builder: (context, state) => const UserRaiseIssueScreen(),
+    ),
+    GoRoute(
+      path: '/support/tickets/:ticketId',
+      builder: (context, state) {
+        final ticketId = state.pathParameters['ticketId'] ?? '';
+        final rawExtra = state.extra;
+        final map = rawExtra is Map<String, dynamic>
+            ? <String, dynamic>{'id': ticketId, 'ticketId': ticketId, ...rawExtra}
+            : rawExtra is Map
+                ? <String, dynamic>{'id': ticketId, 'ticketId': ticketId, ...Map<String, dynamic>.from(rawExtra)}
+                : <String, dynamic>{'id': ticketId, 'ticketId': ticketId};
+        return UserTicketDetailsScreen(
+          initialState: TicketStatusState.open,
+          ticketData: map,
+        );
+      },
     ),
     GoRoute(
       path: AppRoutes.userTicketDetailsOpenScreen,

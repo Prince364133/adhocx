@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../services/driver_service.dart';
 import '../../../services/auth_service.dart';
 import '../../../core/utils/app_toast.dart';
+import '../../../widgets/common/contact_otp_verification_dialog.dart';
 
 class EditProfileModal extends StatefulWidget {
   final Map<String, dynamic> profile;
@@ -134,33 +135,21 @@ class _EditProfileModalState extends State<EditProfileModal> {
     setState(() => _isSaving = true);
 
     try {
-      String formatPhone(String raw) {
-        final digits = raw.replaceAll(RegExp(r'\D'), '');
-        if (digits.isEmpty) return '';
-        final last10 = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
-        return '+91$last10';
+      final rawInitialName =
+          widget.profile['full_name'] as String? ?? widget.profile['name'] as String? ?? '';
+      final isNameLocked = rawInitialName.trim().isNotEmpty;
+      final newName = _nameCtrl.text.trim();
+
+      if (!isNameLocked && newName.isNotEmpty) {
+        AuthService.instance.updateCurrentUser(fullName: newName);
+        try {
+          await AuthService.instance.updateUserProfile(fullName: newName);
+        } catch (_) {}
       }
 
-      final newName = _nameCtrl.text.trim();
-      final newPhone = formatPhone(_phoneCtrl.text.trim());
-
-      // Immediately sync local session
-      AuthService.instance.updateCurrentUser(
-        fullName: newName,
-        phone: newPhone.isNotEmpty ? newPhone : null,
-      );
-
-      try {
-        await AuthService.instance.updateUserProfile(
-          fullName: newName,
-          phone: newPhone.isNotEmpty ? newPhone : null,
-        );
-      } catch (_) {}
-
-      // 1. Authoritative Backend Update
+      // 1. Authoritative Backend Update (never modify locked name or unverified phone directly)
       await DriverService.instance.updateProfile({
-        'fullName': newName,
-        'phone': newPhone,
+        if (!isNameLocked && newName.isNotEmpty) 'fullName': newName,
         'vehicleType': _vehicleType,
         'vehiclePlate': _vehicleNumCtrl.text.trim(),
         'rcNumber': _rcCtrl.text.trim(),
@@ -260,15 +249,36 @@ class _EditProfileModalState extends State<EditProfileModal> {
                         _field(
                           'Full Legal Name',
                           _nameCtrl,
-                          Icons.person_outline_rounded,
+                          Icons.lock_outline_rounded,
                           isDark: isDark,
+                          enabled: _nameCtrl.text.trim().isEmpty,
                         ),
-                        _field(
-                          'Phone Number',
-                          _phoneCtrl,
-                          Icons.phone_outlined,
-                          isDark: isDark,
-                          keyboardType: TextInputType.phone,
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: InkWell(
+                            onTap: () async {
+                              final updated = await showContactOtpVerificationDialog(
+                                context: context,
+                                channel: 'PHONE',
+                                currentValue: _phoneCtrl.text.trim(),
+                              );
+                              if (updated?.phone != null && mounted) {
+                                final d = updated!.phone!.replaceAll(RegExp(r'\D'), '');
+                                setState(() {
+                                  _phoneCtrl.text = d.length > 10 ? d.substring(d.length - 10) : d;
+                                });
+                              }
+                            },
+                            child: AbsorbPointer(
+                              child: _field(
+                                'Phone Number (Tap to Update via OTP)',
+                                _phoneCtrl,
+                                Icons.phone_outlined,
+                                isDark: isDark,
+                                keyboardType: TextInputType.phone,
+                              ),
+                            ),
+                          ),
                         ),
                         _field(
                           'Driver License Number',
@@ -467,6 +477,7 @@ class _EditProfileModalState extends State<EditProfileModal> {
     TextEditingController ctrl,
     IconData icon, {
     required bool isDark,
+    bool enabled = true,
     TextInputType? keyboardType,
     TextCapitalization caps = TextCapitalization.none,
   }) {
@@ -486,6 +497,7 @@ class _EditProfileModalState extends State<EditProfileModal> {
         const SizedBox(height: 5),
         TextFormField(
           controller: ctrl,
+          enabled: enabled,
           keyboardType: keyboardType,
           textCapitalization: caps,
           inputFormatters: isPhone

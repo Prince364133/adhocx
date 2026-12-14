@@ -299,7 +299,7 @@ class _SubscriptionPaywallModalState extends State<SubscriptionPaywallModal> {
                         borderRadius: BorderRadius.circular(AppRadius.full),
                       ),
                       child: const Text(
-                        '⭐ ADHOCX PRO DRIVER MEMBERSHIP',
+                        'ADHOCX PRO DRIVER MEMBERSHIP',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 11,

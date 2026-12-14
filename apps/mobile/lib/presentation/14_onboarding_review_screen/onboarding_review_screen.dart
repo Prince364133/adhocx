@@ -822,7 +822,6 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                           ('DRIVING_LICENSE', 'DL', vDocs['dl'] == true),
                           ('VEHICLE_RC', 'Vehicle RC', vDocs['rc'] == true),
                           ('FACE_MATCH', 'Face Match', latest['FACE_MATCH']?['verified'] == true),
-                          ('DIGILOCKER', 'DigiLocker', vDocs['digilocker'] == true),
                         ];
 
                         return Column(

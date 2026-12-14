@@ -107,8 +107,8 @@ describe('Corporate Ops driver dashboard API', () => {
     expect(roleFor('detail')).toEqual([UserRole.ADMIN, UserRole.OPS]);
     expect(roleFor('suspend')).toEqual([UserRole.ADMIN, UserRole.OPS]);
     expect(roleFor('reactivate')).toEqual([UserRole.ADMIN, UserRole.OPS]);
-    expect(roleFor('deactivateAccount')).toEqual([UserRole.OPS]);
-    expect(roleFor('activateAccount')).toEqual([UserRole.OPS]);
+    expect(roleFor('deactivateAccount')).toEqual([UserRole.OPS, UserRole.ADMIN]);
+    expect(roleFor('activateAccount')).toEqual([UserRole.OPS, UserRole.ADMIN]);
     expect((CorporateOpsDriversController.prototype as any).delete).toBeUndefined();
   });
 

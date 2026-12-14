@@ -34,6 +34,25 @@ export class DisputesController {
     return this.disputesService.getMySupportQueries(user.id);
   }
 
+  @Get('support-query/:id')
+  @ApiOperation({ summary: 'Get a single support ticket submitted by current user' })
+  async getSupportQueryById(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserDto,
+  ) {
+    return this.disputesService.getSupportQueryById(id, user.id);
+  }
+
+  @Post('support-query/:id/feedback')
+  @ApiOperation({ summary: 'Submit feedback rating or close a resolved support ticket' })
+  async submitSupportQueryFeedback(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserDto,
+    @Body() body: { rating?: number; closeTicket?: boolean },
+  ) {
+    return this.disputesService.submitSupportQueryFeedback(id, user.id, body);
+  }
+
   @Post()
   @ApiOperation({ summary: 'File a dispute ticket for a trip' })
   @SwaggerResponse({ status: 201, type: DisputeResponseDto })

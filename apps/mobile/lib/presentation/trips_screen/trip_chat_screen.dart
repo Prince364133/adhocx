@@ -83,10 +83,15 @@ class _TripChatScreenState extends State<TripChatScreen> {
   void _initParams() {
     final user = AuthService.instance.currentUser;
     _myUserId = user?.id ?? '';
-    _isDriver = user?.role.toUpperCase() != 'VENDOR';
+    final String? roleUpper = user?.role.toUpperCase();
+    _isDriver = roleUpper == 'DRIVER';
 
     if (widget.params is Map) {
       final p = widget.params as Map<String, dynamic>;
+      if (roleUpper == null) {
+        final otherRole = p['otherPartyRole']?.toString().toUpperCase() ?? '';
+        _isDriver = otherRole != 'DRIVER';
+      }
       _tripId = p['tripId']?.toString() ?? p['id']?.toString() ?? '';
       _otherPartyName = p['otherPartyName']?.toString() ??
           p['vendorName']?.toString() ??

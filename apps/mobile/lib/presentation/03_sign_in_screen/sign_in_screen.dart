@@ -12,6 +12,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
+import '../../widgets/common/account_reactivation_dialog.dart';
 import '../../widgets/common/app_primary_button.dart';
 import '../../widgets/common/app_text_field.dart';
 
@@ -117,7 +118,6 @@ class _SignInScreenState extends State<SignInScreen> {
     });
 
     try {
-      final onboarding = context.read<OnboardingProvider>();
       final authService = context.read<AuthService>();
 
       final result = await authService.loginWithPassword(
@@ -127,39 +127,59 @@ class _SignInScreenState extends State<SignInScreen> {
 
       final user = result.user;
       if (mounted) {
-        context.read<AuthProvider>().setUser(user);
-        onboarding.setRole(user.role);
-        if (user.fullName != null && !isPlaceholderName(user.fullName)) {
-          onboarding.setPersonalDetails(
-            fullName: user.fullName!,
-            phone: user.phone,
-            email: user.email,
-          );
-        }
-
-        AppToast.showSuccess(
-          'Welcome back, ${user.fullName ?? (user.isDriver ? "Driver" : "User")}!',
-          context: context,
-        );
-
-        if (!user.hasPassword) {
-          context.go(AppRoutes.setPasswordScreen);
-        } else if (!user.isOnboarded && !user.isUnderReview && !user.isVerified && !user.isRejected) {
-          context.go(AppRoutes.onboardingPersonalScreen);
-        } else if (!user.isVerified) {
-          context.go(AppRoutes.waitlistGateScreen);
-        } else {
-          context.go(user.isDriver ? AppRoutes.homeScreen : AppRoutes.userHomeScreen);
-        }
+        _completeSignIn(user);
       }
     } catch (e) {
       if (mounted) {
-        final msg = AppToast.cleanErrorMessage(e);
-        setState(() => _inlineErrorMessage = msg);
-        AppToast.showError(msg, context: context);
+        final authProvider = context.read<AuthProvider>();
+        final reactivated = await showAccountReactivationDialog(
+          context: context,
+          error: e,
+          onReactivate: (tok) =>
+              authProvider.reactivateAccount(reactivationToken: tok),
+        );
+        if (reactivated != null && mounted) {
+          _completeSignIn(reactivated, isReactivated: true);
+          return;
+        }
+        if (mounted) {
+          final msg = AppToast.cleanErrorMessage(e);
+          setState(() => _inlineErrorMessage = msg);
+          AppToast.showError(msg, context: context);
+        }
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _completeSignIn(UserModel user, {bool isReactivated = false}) {
+    final onboarding = context.read<OnboardingProvider>();
+    context.read<AuthProvider>().setUser(user);
+    onboarding.setRole(user.role);
+    if (user.fullName != null && !isPlaceholderName(user.fullName)) {
+      onboarding.setPersonalDetails(
+        fullName: user.fullName!,
+        phone: user.phone,
+        email: user.email,
+      );
+    }
+
+    AppToast.showSuccess(
+      isReactivated
+          ? 'Welcome back! Your account has been reactivated.'
+          : 'Welcome back, ${user.fullName ?? (user.isDriver ? "Driver" : "User")}!',
+      context: context,
+    );
+
+    if (!user.hasPassword) {
+      context.go(AppRoutes.setPasswordScreen);
+    } else if (!user.isOnboarded && !user.isUnderReview && !user.isVerified && !user.isRejected) {
+      context.go(AppRoutes.onboardingPersonalScreen);
+    } else if (!user.isVerified) {
+      context.go(AppRoutes.waitlistGateScreen);
+    } else {
+      context.go(user.isDriver ? AppRoutes.homeScreen : AppRoutes.userHomeScreen);
     }
   }
 

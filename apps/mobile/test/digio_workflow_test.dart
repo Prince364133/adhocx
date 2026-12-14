@@ -59,16 +59,16 @@ void main() {
     expect(find.text('Verify GSTIN'), findsNothing);
   });
 
-  testWidgets('OnboardingDocumentsScreen updates DigiLocker badges and Sync visibility dynamically',
+  testWidgets('OnboardingDocumentsScreen keeps DigiLocker UI and Digio badges hidden even when legacy signals arrive',
       (WidgetTester tester) async {
     final onboarding = OnboardingProvider()..setRole('DRIVER');
     await tester.pumpWidget(_wrapWithProviders(const OnboardingDocumentsScreen(), onboarding));
 
+    expect(find.text('Verify with DigiLocker'), findsNothing);
     expect(find.text('Sync DigiLocker'), findsNothing);
     expect(find.text('Verify PAN'), findsNothing);
     expect(find.text('Verify DL'), findsNothing);
     DigioService.instance.activeDigilockerRequestId.value = 'KID_FLUTTER_1';
-    // Non-DigiLocker PAN/DL records must NOT auto-mark documents green
     DigioService.instance.latestByTypeNotifier.value = {
       'LIVENESS': {'verified': true},
       'ID_OCR': {'verified': true},
@@ -77,10 +77,10 @@ void main() {
     };
     await tester.pump();
 
-    expect(find.text('Sync DigiLocker'), findsOneWidget);
+    expect(find.text('Sync DigiLocker'), findsNothing);
     expect(find.text('PAN Verified'), findsNothing);
     expect(find.text('DL Verified'), findsNothing);
-    expect(find.textContaining('Selfie Liveness Verified'), findsOneWidget);
+    expect(find.textContaining('Selfie Liveness Verified'), findsNothing);
   });
 
   testWidgets('OnboardingVehicleScreen & OnboardingReviewScreen only surface DigiLocker-verified readiness pills',

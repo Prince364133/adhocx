@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshCw, Users } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Users, X } from 'lucide-react';
 import type {
   OpsDispatchConfigDto,
   OpsDriverTelemetryFixDto,
@@ -27,6 +27,14 @@ const POLL_MS = 12000;
 export default function ManualDispatchPage() {
   const toast = useToast();
   const [config, setConfig] = useState<OpsDispatchConfigDto | null>(null);
+  const [configLoading, setConfigLoading] = useState(true);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [rejectionAlert, setRejectionAlert] = useState<{
+    driverName: string;
+    requirementId: string;
+    reason?: string;
+    kind: 'DECLINED' | 'EXPIRED';
+  } | null>(null);
   const [metrics, setMetrics] = useState<(OpsManualDispatchMetricsDto & { streams?: { channels: number; sinks: number; streamsByUser: number } }) | null>(null);
   const [queue, setQueue] = useState<RequirementQueue>('NEEDS_MANUAL');
   const [search, setSearch] = useState('');
@@ -60,10 +68,17 @@ export default function ManualDispatchPage() {
   }, [search]);
 
   const loadConfig = useCallback(async () => {
+    setConfigLoading(true);
     try {
-      setConfig(await opsApi.getManualDispatchConfig());
+      const next = await opsApi.getManualDispatchConfig();
+      setConfig(next);
+      setConfigError(null);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to load dispatch config', 'Config error');
+      const msg = err?.message || 'Failed to load dispatch config';
+      setConfigError(msg);
+      toast.error(msg, 'Config error');
+    } finally {
+      setConfigLoading(false);
     }
   }, [toast]);
 
@@ -102,6 +117,8 @@ export default function ManualDispatchPage() {
     try {
       const res = await opsApi.getManualDispatchOnlineDrivers({
         nearRequirementId: requirementId ?? undefined,
+        verificationStatus: 'VERIFIED',
+        availabilityStatus: 'AVAILABLE',
         limit: 500,
       });
       setDrivers(res.items ?? []);
@@ -226,9 +243,11 @@ export default function ManualDispatchPage() {
 
   const refreshAllRef = useRef(refreshAll);
   refreshAllRef.current = refreshAll;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
 
   // Ops dispatch events: refresh the queue/detail promptly on manual-offer lifecycle events
-  // instead of waiting for the next poll.
+  // and surface immediate rejection/expiry/acceptance popups to the operator.
   useEffect(() => {
     let es: EventSource | null = null;
     let closed = false;
@@ -241,7 +260,44 @@ export default function ManualDispatchPage() {
       refreshTimer = setTimeout(() => {
         refreshTimer = null;
         refreshAllRef.current();
-      }, 800);
+      }, 250);
+    };
+
+    const handleLifecycleEvent = (evt: { event?: string; payload?: Record<string, any> }) => {
+      const event = evt?.event;
+      const payload = evt?.payload ?? {};
+      const driverName = String(payload.driverName || 'Driver');
+      if (event === 'MANUAL_OFFER_DECLINED') {
+        const reason = payload.reason ? String(payload.reason) : undefined;
+        setRejectionAlert({
+          driverName,
+          requirementId: String(payload.requirementId || ''),
+          reason,
+          kind: 'DECLINED',
+        });
+        toastRef.current.error(
+          `${driverName} rejected the manual trip offer${reason ? ` (${reason})` : ''}. Please assign another driver.`,
+          'Driver rejected ride',
+        );
+      } else if (event === 'MANUAL_OFFER_EXPIRED') {
+        setRejectionAlert({
+          driverName,
+          requirementId: String(payload.requirementId || ''),
+          kind: 'EXPIRED',
+        });
+        toastRef.current.warning(
+          `Manual offer to ${driverName} expired without response. Please assign another driver.`,
+          'Manual offer expired',
+        );
+      } else if (event === 'MANUAL_OFFER_ACCEPTED') {
+        setRejectionAlert((prev) => (prev?.requirementId === payload.requirementId ? null : prev));
+        toastRef.current.success(`${driverName} accepted the trip assignment.`, 'Trip assigned');
+      } else if (event === 'REQUIREMENT_NEEDS_MANUAL') {
+        toastRef.current.info(
+          `A requirement entered the manual dispatch queue (${String(payload.manualQueueReason || 'MANUAL').replace(/_/g, ' ')}).`,
+          'Manual dispatch needed',
+        );
+      }
     };
 
     const schedule = () => {
@@ -262,7 +318,10 @@ export default function ManualDispatchPage() {
         es.onmessage = (ev) => {
           try {
             const evt = JSON.parse(ev.data);
-            if (evt?.event && evt.event !== 'heartbeat') scheduleRefresh();
+            if (evt?.event && evt.event !== 'heartbeat') {
+              handleLifecycleEvent(evt);
+              scheduleRefresh();
+            }
           } catch {
             // ignore malformed frames
           }
@@ -315,7 +374,7 @@ export default function ManualDispatchPage() {
     [selectedRequirementId],
   );
 
-  const openAssign = useCallback((driver: OpsOnlineDriverDto) => {
+  const openAssign = useCallback((driver: OpsOnlineDriverDto | null) => {
     setAssignDriver(driver);
     setAssignOpen(true);
   }, []);
@@ -344,8 +403,71 @@ export default function ManualDispatchPage() {
       </div>
 
       <div style={{ padding: '0 18px 12px' }}>
-        <DispatchModeControls config={config} onUpdated={setConfig} />
+        <DispatchModeControls
+          config={config}
+          loading={configLoading}
+          error={configError}
+          onRetry={loadConfig}
+          onUpdated={(next) => {
+            setConfig(next);
+            setConfigError(null);
+          }}
+        />
       </div>
+
+      {rejectionAlert && (
+        <div style={{ padding: '0 18px 10px' }}>
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              padding: '10px 14px',
+              borderRadius: '10px',
+              border: '1px solid var(--color-danger-border, #FCA5A5)',
+              backgroundColor: 'var(--color-danger-bg, #FEE2E2)',
+              color: 'var(--color-danger, #B91C1C)',
+              fontSize: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <AlertTriangle size={16} />
+              <span>
+                <strong>{rejectionAlert.driverName}</strong>{' '}
+                {rejectionAlert.kind === 'DECLINED'
+                  ? `rejected the ride offer${rejectionAlert.reason ? ` (${rejectionAlert.reason})` : ''}.`
+                  : 'did not respond before the manual offer expired.'}{' '}
+                Select or search another driver to re-assign.
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {rejectionAlert.requirementId && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSelectedRequirementId(rejectionAlert.requirementId);
+                    openAssign(null);
+                    setRejectionAlert(null);
+                  }}
+                >
+                  Assign another driver
+                </Button>
+              )}
+              <button
+                type="button"
+                aria-label="Dismiss alert"
+                onClick={() => setRejectionAlert(null)}
+                style={{ border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', display: 'inline-flex', padding: '4px' }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {metrics && (
         <div
@@ -412,10 +534,15 @@ export default function ManualDispatchPage() {
           <div style={{ flex: 1, minHeight: 0 }}>
             <OpsDispatchMap
               routePoints={routePoints}
+              encodedPolyline={requirementDetail?.encodedPolyline ?? null}
+              requirements={requirements}
+              selectedRequirementId={selectedRequirementId}
+              onSelectRequirement={selectRequirement}
               drivers={drivers}
               selectedDriverId={selectedDriver?.driverId ?? null}
               onSelectDriver={selectDriver}
               onAssignDriver={openAssign}
+              onOpenDrivers={() => setDriverListOpen(true)}
               height="100%"
             />
           </div>
@@ -429,7 +556,13 @@ export default function ManualDispatchPage() {
               padding: '12px',
             }}
           >
-            <RequirementDetailPanel requirement={requirementDetail} loading={detailLoading} onChanged={refreshAll} />
+            <RequirementDetailPanel
+              requirement={requirementDetail}
+              loading={detailLoading}
+              manualEnabled={manualEnabled}
+              onAssign={() => openAssign(null)}
+              onChanged={refreshAll}
+            />
           </div>
         </div>
       </div>
@@ -462,6 +595,7 @@ export default function ManualDispatchPage() {
         onClose={() => setAssignOpen(false)}
         requirement={requirementDetail}
         driver={assignDriver}
+        nearbyDrivers={drivers}
         config={config}
         onCreated={refreshAll}
       />
