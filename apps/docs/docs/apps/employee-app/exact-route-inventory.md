@@ -39,6 +39,7 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `homeUpcomingPickup` | `/home/upcoming-pickup` | Application feature screen or navigation state |
 | `homeUpcomingDrop` | `/home/upcoming-drop` | Application feature screen or navigation state |
 | `homeNoTrips` | `/home/no-trips` | Trip lifecycle or trip history |
+| `upcomingTrips` | `/home/upcoming-trips` | Upcoming scheduled employee trips list |
 | `tripPlanning` | `/trips/planning` | Trip lifecycle or trip history |
 | `tripAssigned` | `/trips/assigned` | Trip lifecycle or trip history |
 | `tripApproaching` | `/trips/approaching` | Trip lifecycle or trip history |
@@ -111,6 +112,8 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `safetyLostProperty` | `/safety/lost-property` | Safety, incident or SOS workflow |
 | `safetyMyRequests` | `/safety/my-requests` | Safety, incident or SOS workflow |
 | `safetyRaiseSupportTicket` | `/safety/raise-ticket` | Safety, incident or SOS workflow |
+| `safetyTicketSubmitted` | `/safety/ticket-submitted` | Safety, incident or support ticket submission confirmation |
+| `ticketSubmitted` | `/safety/ticket-submitted` | Alias for `safetyTicketSubmitted` |
 | `safetyRequestDetails` | `/safety/request-details` | Safety, incident or SOS workflow |
 | `safetyRequestResolved` | `/safety/request-resolved` | Safety, incident or SOS workflow |
 | `safetyEmergencyContacts` | `/safety/emergency-contacts` | Safety, incident or SOS workflow |
@@ -121,10 +124,12 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `historyAnalytics` | `/history/analytics` | Trip lifecycle or trip history |
 | `historyFeedback` | `/history/feedback` | Trip lifecycle or trip history |
 | `notificationsCenter` | `/notifications` | Profile, settings or notification management |
+| `profileOverview` | `/profile` | Profile overview and account navigation |
 | `profileDetails` | `/profile/details` | Profile, settings or notification management |
 | `profileEdit` | `/profile/edit` | Profile, settings or notification management |
 | `changePassword` | `/profile/change-password` | Authenticated password update flow |
 | `manageEmergencyContacts` | `/profile/manage-contacts` | Profile, settings or notification management |
+| `emergencyContactAccess` | `/profile/manage-contacts/access` | Emergency contact access permission and onboarding prompt |
 | `emergencyContactForm` | `/profile/manage-contacts/form` | Profile, settings or notification management |
 | `settingsOverview` | `/settings` | Profile, settings or notification management |
 | `settingsLanguage` | `/settings/language` | Profile, settings or notification management |
@@ -134,7 +139,9 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `logoutConfirm` | `/logout-confirm` | Application feature screen or navigation state |
 | `deleteAccount` | `/delete-account` | Application feature screen or navigation state |
 | `myNoShows` | `/no-shows` | Monthly / threshold no-show history and reactivation request |
+| `noShowReactivationRequests` | `/no-shows/reactivation-requests` | No-show reactivation request submission and history |
 | `addressRequestStatus` | `/profile/address-request` | Address change request status timeline |
+| `addressRequestSuccess` | `/profile/address-request/success` | Address change request submission confirmation |
 | `addressUpdateForm` | `/profile/address-update-form` | Address change request submission form |
 | `manualTripRequest` | `/requests/manual-trip` | Manual trip request submission and history |
 | `postAuthHome` | `/home/upcoming-pickup` | Canonical post-login home landing route constant (`homeUpcomingPickup`) |

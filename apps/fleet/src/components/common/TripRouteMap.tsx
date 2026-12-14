@@ -28,8 +28,6 @@ interface LatLngPoint {
   lng: number;
 }
 
-const DEFAULT_CENTER = { lat: 17.385, lng: 78.4867 };
-
 function isValidCoord(lat: unknown, lng: unknown): lat is number {
   const la = Number(lat);
   const ln = Number(lng);

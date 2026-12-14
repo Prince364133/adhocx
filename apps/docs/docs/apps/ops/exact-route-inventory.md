@@ -28,6 +28,7 @@ provides the detailed functional, frontend, API, backend and data trace.
 | `/live/trips` | Redirect to `/live`; no separate trip-list implementation | `apps/ops/src/app/live/trips/page.tsx` |
 | `/live/trips/:id` | Redirect to `/live`; use `/routes/:id` for route details | `apps/ops/src/app/live/trips/[id]/page.tsx` |
 | `/login` | Ops authentication page outside the shell | `apps/ops/src/app/login/page.tsx` |
+| `/manual-dispatch` | Ops manual dispatch queue, driver map, and offer management | `apps/ops/src/app/manual-dispatch/page.tsx` |
 | `/map` | Last-known fleet snapshot and live position stream | `apps/ops/src/app/map/page.tsx` |
 | `/planner` | Roster planning/review/commit and direct manual-route creation | `apps/ops/src/app/planner/page.tsx` |
 | `/routes` | Tenant-scoped route list, dispatch retry and eligible route actions | `apps/ops/src/app/routes/page.tsx` |

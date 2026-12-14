@@ -57,7 +57,7 @@ describe('Fleet Driver Analytics, Trip Detail & Excel Export', () => {
     expect(src).toContain('downloadDriverExcel');
   });
 
-  it('renders Trip Detail SVG route map, financial attribution, and client/driver details', () => {
+  it('renders Trip Detail route map, financial attribution, and client/driver details', () => {
     const src = fs.readFileSync(
       path.resolve(__dirname, '../app/trips/[tripId]/page.tsx'),
       'utf8',
@@ -67,6 +67,6 @@ describe('Fleet Driver Analytics, Trip Detail & Excel Export', () => {
     expect(src).toContain('Net Fleet Earnings');
     expect(src).toContain('Client / Customer Details');
     expect(src).toContain('Assigned Driver & Vehicle');
-    expect(src).toContain('Open in Google Maps');
+    expect(src).toContain('TripRouteMap');
   });
 });

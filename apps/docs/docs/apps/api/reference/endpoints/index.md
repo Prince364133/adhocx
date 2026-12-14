@@ -49,6 +49,7 @@ Use the [endpoint index](../exact-controller-endpoints.md) to compare method and
 - [HealthController](./health-controller.md) — 3 method decorators; source `apps/api/src/modules/health/health.controller.ts`.
 - [LeadsController](./leads-controller.md) — 3 method decorators; source `apps/api/src/modules/leads/leads.controller.ts`.
 - [LedgerController](./ledger-controller.md) — 2 method decorators; source `apps/api/src/modules/ledger/ledger.controller.ts`.
+- [ManualDispatchController](./manual-dispatch-controller.md) — 12 route handlers (`GET`, `PATCH`, `POST`, `Sse`); source `apps/api/src/modules/manual-dispatch/manual-dispatch.controller.ts`.
 - [NotificationsController](./notifications-controller.md) — 17 method decorators; source `apps/api/src/modules/notifications/notifications.controller.ts`.
 - [OffersController](./offers-controller.md) — 5 method decorators; source `apps/api/src/modules/offers/offers.controller.ts`.
 - [PaymentsController](./payments-controller.md) — 12 method decorators; source `apps/api/src/modules/payments/payments.controller.ts`.

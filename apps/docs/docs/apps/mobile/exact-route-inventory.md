@@ -51,6 +51,7 @@ workflows are described in the linked references below.
 | `addVehicleScreen` | `/profile/vehicle/add` | `AddVehicleScreen` | `apps/mobile/lib/presentation/profile_screen/add_vehicle_screen.dart` | Profile, settings or notification management |
 | `kycVerificationScreen` | `/profile/kyc` | `KycVerificationScreen` | `apps/mobile/lib/presentation/profile_screen/kyc_verification_screen.dart` | Profile, settings or notification management |
 | `driverScoreScreen` | `/driver/score` | `DriverScoreScreen` | `apps/mobile/lib/presentation/driver_score_screen/driver_score_screen.dart` | Application feature screen or navigation state |
+| `corporateActiveRouteScreen` | `/corporate/active-route` | `CorporateActiveRouteScreen` | `apps/mobile/lib/presentation/corporate_ets/corporate_active_route_screen.dart` | Corporate ETS driver active route execution |
 | `documentDetailsScreen` | `/profile/documents/details` | Redirect -> `/profile/kyc` | See route builder in `apps/mobile/lib/routes/app_routes.dart` | Profile, settings or notification management |
 | `accountStatusScreen` | `/profile/account-status` | Redirect -> `/profile/personal-info` | See route builder in `apps/mobile/lib/routes/app_routes.dart` | Profile, settings or notification management |
 | `helpSupportScreen` | `/profile/support` | `HelpSupportScreen` | `apps/mobile/lib/presentation/profile_screen/help_support_screen.dart` | Help, FAQ or support workflow |
@@ -125,6 +126,7 @@ workflows are described in the linked references below.
 | `userTicketDetailsInProgressScreen` | `/user/support/ticket-inprogress` | `UserTicketDetailsScreen` | `apps/mobile/lib/user/support/user_ticket_details_screen.dart` | Help, FAQ or support workflow |
 | `userTicketDetailsResolvedScreen` | `/user/support/ticket-resolved` | `UserTicketDetailsScreen` | `apps/mobile/lib/user/support/user_ticket_details_screen.dart` | Help, FAQ or support workflow |
 | `userAppSettingsScreen` | `/user/profile/settings` | `UserAppSettingsScreen` | `apps/mobile/lib/user/profile/user_app_settings_screen.dart` | Profile, settings or notification management |
+| `userIdentityDocumentsScreen` | `/user/documents` | `UserIdentityDocumentsScreen` | `apps/mobile/lib/user/profile/user_identity_documents_screen.dart` | Vendor identity and KYC documents |
 
 ## Named constant aliases
 

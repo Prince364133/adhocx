@@ -39,6 +39,7 @@ signatures are in the [frontend API reference](./api-reference.md).
 | `/live/employees` | **Blocked by live layout.** Source employee list associated with in-transit route/tracking context. | `employeeApi`, `routesApi`, tracking helpers | `apps/corporate/src/app/live/employees/page.tsx` |
 | `/live/exceptions` | **Blocked by live layout.** Source exception list/search and map/list presentation. | `analyticsApi.exceptions` | `apps/corporate/src/app/live/exceptions/page.tsx` |
 | `/live` | **Blocked by live layout.** Source live route overview with periodic tracking refresh. | `routesApi`, `analyticsApi`, tracking helpers | `apps/corporate/src/app/live/page.tsx` |
+| `/live/custom-booking-trips/:tripId` | **Blocked by live layout.** Custom booking trip tracking map, driver details, and live status. | `apiRequest`, Google Maps | `apps/corporate/src/app/live/custom-booking-trips/[tripId]/page.tsx` |
 | `/live/trips/:id` | **Blocked by live layout.** Re-exports live trip board and selected-route implementation. | Route list and tracking helpers | `apps/corporate/src/app/live/trips/[id]/page.tsx` |
 | `/live/trips` | **Blocked by live layout.** Source in-transit trip board, map, and tracking. | `routesApi`, tracking helpers | `apps/corporate/src/app/live/trips/page.tsx` |
 | `/location-search` | Interactive Google Maps location search and pin-drag selector storing selection into `sessionStorage`. | Google Maps JS Geocoder (`NEXT_PUBLIC_GOOGLE_MAPS_KEY`) | `apps/corporate/src/app/location-search/page.tsx` |

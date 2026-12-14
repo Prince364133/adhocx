@@ -84,6 +84,7 @@ their declared values.
 | `AuditLog` | Administrative and domain audit |
 | `FeatureFlag` | Runtime feature state |
 | `SystemPolicyConfig` | Global policy configuration |
+| `OpsDispatchConfig` | Ops manual/automated dispatch configuration and manual offer TTL |
 | `SyncJobLog` | Background sync execution and retry recovery log |
 | `LoginAttempt` | Authentication attempt and failure-reason audit log |
 | `AppVersionConfig` | Managed mobile release version, minimum supported build, and force-update config |
