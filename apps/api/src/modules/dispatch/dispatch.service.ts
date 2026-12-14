@@ -1135,6 +1135,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       manualQueueReason?: string | null;
       dispatchAttempt?: number | null;
       createdAt?: Date | string | null;
+      corporateTenantId?: string | null;
     },
     remaining: number,
     reason: 'no_supply' | 'wave_limit',
@@ -1145,19 +1146,24 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         ? 'No driver accepted after several dispatch rounds. Tap retry to search again.'
         : 'No eligible drivers currently available in the area.';
 
-    // Stop conditions: 3 attempts OR 3 minutes (whichever comes first)
+    // Stop conditions: 3 attempts OR 3 minutes (corporate custom bookings only)
     const maxAttempts = 3;
     const maxSearchDurationMs = 3 * 60 * 1000; // 3 minutes
     const currentAttempt = Math.max(1, Math.floor(Number(requirement.dispatchAttempt) || 1));
     const searchStartTime = requirement.createdAt ? new Date(requirement.createdAt).getTime() : Date.now();
     const elapsedMs = Date.now() - searchStartTime;
-    
-    const shouldContinueSearch = (currentAttempt < maxAttempts && elapsedMs < maxSearchDurationMs) && requirement.assignedQuantity === 0;
-    
+    const isCorporateCustomBooking = Boolean(requirement.corporateTenantId);
+
+    const shouldContinueSearch =
+      isCorporateCustomBooking &&
+      currentAttempt < maxAttempts &&
+      elapsedMs < maxSearchDurationMs &&
+      requirement.assignedQuantity === 0;
+
     if (shouldContinueSearch) {
       // Schedule next retry attempt
       this.logger.log(`Requirement ${requirement.id} searching for drivers (attempt ${currentAttempt}/${maxAttempts}, ${Math.round(elapsedMs / 1000)}s elapsed)...`);
-      
+
       // Increment attempt count and reset waves for next attempt
       await this.db.requirement.update({
         where: { id: requirement.id },
@@ -1167,7 +1173,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           status: RequirementStatus.DISPATCHING,
         },
       });
-      
+
       // Emit event to notify frontend of continued search
       this.notifications.emitEvent(`vendor:${requirement.vendorId}`, 'REQUIREMENT_SEARCHING', {
         requirementId: requirement.id,
@@ -1177,22 +1183,23 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         remainingSeconds: Math.round((maxSearchDurationMs - elapsedMs) / 1000),
         message: `Searching for drivers... (attempt ${currentAttempt + 1}/${maxAttempts}, ${Math.round(elapsedMs / 1000)}s elapsed)`,
       });
-      
+
       // Schedule next dispatch attempt after a delay
       const retryDelayMs = 10000; // 10 seconds between searches
       if (this.scheduler) {
         const jobMember = `redispatch:${requirement.id}`;
         await this.scheduler.schedule(jobMember, Date.now() + retryDelayMs);
         this.logger.log(`Scheduled next search for requirement ${requirement.id} in ${retryDelayMs}ms`);
-      } else {
-        // Fallback to setTimeout if scheduler not available
-        setTimeout(() => {
+      } else if (process.env.NODE_ENV !== 'test') {
+        // Fallback to unref'd setTimeout outside tests if scheduler is unavailable
+        const timer = setTimeout(() => {
           this.dispatchRequirement(requirement.id, false).catch((err) => {
             this.logger.error(`Auto-retry dispatch failed for requirement ${requirement.id}: ${err.message}`);
           });
         }, retryDelayMs);
+        timer.unref?.();
       }
-      
+
       return {
         requirementId: requirement.id,
         offersCreated: 0,

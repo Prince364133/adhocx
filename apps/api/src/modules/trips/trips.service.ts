@@ -410,13 +410,19 @@ export class TripsService {
     if (role === UserRole.VENDOR && trip.requirement.vendor.userId !== userId) {
       throw new ForbiddenException('Not authorized to access this trip');
     }
-    // Corporate users can access trips for their tenant's custom bookings
+    // Corporate users can access trips only for their own tenant's requirements
     if (role === UserRole.CORPORATE_ADMIN || role === UserRole.CORPORATE_MANAGER) {
-      // Check if this trip belongs to a corporate tenant's requirement
       const requirement = trip.requirement;
-      if (requirement?.corporateTenantId) {
-        // Corporate users can access trips for their own tenant
-        // The tenant check is handled by the corporate access guard
+      const caller = await this.db.user.findUnique({
+        where: { id: userId },
+        select: { corporateTenantId: true },
+      });
+      if (
+        !requirement?.corporateTenantId ||
+        !caller?.corporateTenantId ||
+        caller.corporateTenantId !== requirement.corporateTenantId
+      ) {
+        throw new ForbiddenException('Not authorized to access this trip');
       }
     }
 

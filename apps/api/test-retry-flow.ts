@@ -2,7 +2,10 @@ import { PrismaClient } from '@prisma/client';
 import * as jwt from 'jsonwebtoken';
 
 const prisma = new PrismaClient();
-const JWT_SECRET = '743e797761e596e86c36430b92a410064e88ae5b6918a1bf5ce781ecf4aee98a';
+const JWT_SECRET = process.env.JWT_SECRET || '';
+if (!JWT_SECRET) {
+  throw new Error('Set JWT_SECRET env var before running test-retry-flow.ts');
+}
 const API_BASE = 'http://localhost:7001/api/v1';
 
 async function main() {
