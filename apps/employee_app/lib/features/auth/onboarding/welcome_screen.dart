@@ -22,12 +22,13 @@ class WelcomeScreen extends StatelessWidget {
             imageAlignment: Alignment.topCenter,
           ),
           SafeArea(
+            bottom: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 24,
                 AppSpacing.xxxl + AppSpacing.md,
                 24,
-                AppSpacing.sm,
+                AppSpacing.xxxl + AppSpacing.sm,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,11 +62,11 @@ class WelcomeScreen extends StatelessWidget {
                     'Your office ride,\nmade simple.',
                     style: AppTypography.display(
                       color: Colors.white,
-                      fontSize: 38,
+                      fontSize: 40,
                       overflow: null,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: AppSpacing.xxl),
                   Text(
                     'Check your pickup time and track your company cab in one place.',
                     style: AppTypography.body(
@@ -73,14 +74,14 @@ class WelcomeScreen extends StatelessWidget {
                       fontSize: 15,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xxxl),
+                  const SizedBox(height: AppSpacing.huge + AppSpacing.xl),
                   SizedBox(
                     width: double.infinity,
                     height: 54,
                     child: ElevatedButton(
                       onPressed: () => context.go(AppRoutes.mobileNumber),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: AppColors.employeeWelcomeCta,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(

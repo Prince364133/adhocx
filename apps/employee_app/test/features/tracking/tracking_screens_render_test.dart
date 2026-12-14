@@ -1,5 +1,6 @@
 import 'package:adhocx_employee/features/tracking/tracking.dart';
 import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
+import 'package:adhocx_employee/shared/components/navigation/employee_app_bar.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_theme.dart';
 import 'package:flutter/material.dart';
@@ -63,7 +64,50 @@ void main() {
       tester.getSize(find.byType(EmployeeMapCanvas)),
       const Size(360, 640),
     );
+    expect(find.text('Live Tracking'), findsNothing);
+    expect(find.text('Tracking live location'), findsNothing);
+    expect(find.textContaining('GPS status:'), findsNothing);
+    expect(find.byIcon(Icons.layers_rounded), findsNothing);
+    expect(
+      tester.widget<EmployeeBackButton>(find.byType(EmployeeBackButton)).color,
+      Colors.black,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('full live map back arrow returns to the previous screen',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const TripLiveMapFullScreen(),
+                  ),
+                ),
+                child: const Text('Open live map'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open live map'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Open live map'), findsOneWidget);
   });
 
   Future<String?> trackerLabel(WidgetTester tester) async {

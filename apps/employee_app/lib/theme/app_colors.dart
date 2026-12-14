@@ -112,10 +112,11 @@ class AppColors {
   // ═══════════════════════════════════════════════════════════════════════════
   // Official AdhocX Employee feature colours.
   // ═══════════════════════════════════════════════════════════════════════════
-  static const Color deepPurple = Color(0xFF1E0758);
+  static const Color deepPurple = Color(0xFF221531);
   static const Color brightPurple = Color(0xFF722ED1);
   static const Color softLavender = Color(0xFFF7F4FB);
   static const Color lightLavender = Color(0xFFE5DCF4);
+  static const Color employeeWelcomeCta = Color(0xFF4E24A2);
 
   // Employee home/profile reference colours.
   static const Color employeeHeader = Color(0xFF34006E);

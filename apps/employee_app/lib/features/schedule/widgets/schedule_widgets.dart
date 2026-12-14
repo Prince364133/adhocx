@@ -26,6 +26,12 @@ String formatScheduleDayLabel(DateTime date) {
   return '$wd, $day $mon ${date.year}';
 }
 
+String formatScheduleDayCompactLabel(DateTime date) {
+  final weekday = _weekdays[date.weekday - 1];
+  final month = _monthsShort[date.month - 1];
+  return '$weekday, $month ${date.day}';
+}
+
 String formatScheduleWeekRange(DateTime start, DateTime end) {
   final sDay = start.day.toString().padLeft(2, '0');
   final eDay = end.day.toString().padLeft(2, '0');

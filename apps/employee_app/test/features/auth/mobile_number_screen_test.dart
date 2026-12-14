@@ -3,6 +3,7 @@ import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
+import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -146,6 +147,21 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.widgetWithText(ElevatedButton, 'Sign in'), findsOneWidget);
+      final signInButton = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'Sign in'),
+      );
+      expect(
+        signInButton.style?.backgroundColor?.resolve(
+          const {WidgetState.disabled},
+        ),
+        AppColors.employeeHeader,
+      );
+      expect(
+        signInButton.style?.foregroundColor?.resolve(
+          const {WidgetState.disabled},
+        ),
+        Colors.white,
+      );
       expect(find.text('Mobile number'), findsOneWidget);
       expect(find.text('Enter OTP'), findsOneWidget);
       expect(
@@ -164,6 +180,12 @@ void main() {
       expect(find.textContaining('email and password'), findsNothing);
       expect(phoneField(), findsOneWidget);
       expect(otpField(), findsOneWidget);
+      final phoneRect = tester.getRect(phoneField());
+      final sendOtpRect = tester.getRect(find.text('Send OTP'));
+      final otpLabelRect = tester.getRect(find.text('Enter OTP'));
+      expect(sendOtpRect.top, greaterThanOrEqualTo(phoneRect.bottom));
+      expect(sendOtpRect.bottom, lessThan(otpLabelRect.top));
+      expect(phoneRect.right - sendOtpRect.right, inInclusiveRange(0, 8));
     });
 
     testWidgets('requests an OTP for the entered Indian number',
