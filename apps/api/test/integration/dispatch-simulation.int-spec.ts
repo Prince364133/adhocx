@@ -653,8 +653,8 @@ describeSim('Dispatch simulation: 50 rides on real Postgres', () => {
     await requirements.cancelRequirement(lostReq, vendors[lostVendor].userId, { reason: 'took another cab' } as any);
   });
 
-  it('Rides 36-40: driver cancellation, cancel-vs-accept race, and the wave cap', async () => {
-    // Ride 36: driver cancels after assignment -> -5 trust, replacement wave excludes them
+  it('Rides 36-40: driver cancellation, admin redispatch, cancel-vs-accept race, and the wave cap', async () => {
+    // Ride 36: driver cancels after assignment -> -5 trust, vendor refunded, no auto-redispatch
     const r36 = await book(1, 'SEDAN');
     const [o36] = await liveOffers(r36);
     await accept(o36.id, o36.driverId);
@@ -665,11 +665,27 @@ describeSim('Dispatch simulation: 50 rides on real Postgres', () => {
     const after36 = await prisma.driver.findUniqueOrThrow({ where: { id: o36.driverId } });
     expect(after36.trustScore).toBeCloseTo(Math.max(0, before36.trustScore - 5), 5);
     expect(after36.availabilityStatus).toBe(DriverAvailability.AVAILABLE);
-    const repl = await liveOffers(r36);
+    expect(await liveOffers(r36)).toHaveLength(0);
+    const r36After = await prisma.requirement.findUniqueOrThrow({ where: { id: r36 } });
+    expect(r36After.status).toBe(RequirementStatus.CANCELLED);
+
+    // Admin REDISPATCH_DRIVER override triggers replacement wave excluding the cancelled driver
+    const r36b = await book(1, 'SEDAN');
+    const [o36b] = await liveOffers(r36b);
+    await accept(o36b.id, o36b.driverId);
+    const t36bOrig = await tripFor(r36b, o36b.driverId);
+    await trips.cancelTrip(
+      t36bOrig.id,
+      randomUUID(),
+      UserRole.ADMIN,
+      { reason: 'admin redispatch', action: 'REDISPATCH_DRIVER' } as any,
+    );
+    await new Promise((r) => setTimeout(r, 300));
+    const repl = await liveOffers(r36b);
     expect(repl.length).toBeGreaterThan(0);
-    expect(repl.map((o) => o.driverId)).not.toContain(o36.driverId);
+    expect(repl.map((o) => o.driverId)).not.toContain(o36b.driverId);
     await accept(repl[0].id, repl[0].driverId);
-    const t36b = await tripFor(r36, repl[0].driverId);
+    const t36b = await tripFor(r36b, repl[0].driverId);
     await completeTrip(t36b.id);
     await review(1, t36b.id, 5);
 
