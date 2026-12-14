@@ -171,47 +171,6 @@ jobs:
           echo "has_cf=$has_cf" >> "$GITHUB_OUTPUT"
           echo "alias=$alias" >> "$GITHUB_OUTPUT"
 
-      - name: Clean Legacy Conflicting DNS Records for Custom Domains
-        if: steps.mode.outputs.is_prod == 'true'
-        working-directory: ${{ matrix.app.dir }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
-        run: |
-          node -e '
-          const fs = require("fs");
-          (async () => {
-            const cfg = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
-            const hosts = (cfg.routes || []).filter(r => r.custom_domain && r.pattern).map(r => r.pattern);
-            if (!hosts.length) return;
-            const token = process.env.CLOUDFLARE_API_TOKEN;
-            const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-            const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
-            const cf = async (path, init = {}) => {
-              const res = await fetch("https://api.cloudflare.com/client/v4" + path, { ...init, headers });
-              return { status: res.status, data: await res.json() };
-            };
-            const wd = await cf(`/accounts/${accountId}/workers/domains`);
-            const attached = new Set((wd.data.result || []).filter(d => d.service === cfg.name).map(d => d.hostname));
-            const zones = await cf("/zones?name=adhocx.com");
-            const zoneId = zones.data.result?.[0]?.id;
-            if (!zoneId) { console.log("Zone adhocx.com not accessible via token; skipping DNS cleanup."); return; }
-            for (const host of hosts) {
-              if (attached.has(host)) continue;
-              const recs = await cf(`/zones/${zoneId}/dns_records?name=${encodeURIComponent(host)}`);
-              for (const rec of (recs.data.result || [])) {
-                if (["A", "AAAA", "CNAME"].includes(rec.type)) {
-                  console.log(`Removing legacy ${rec.type} DNS record (${rec.id}) for ${host} -> ${rec.content}`);
-                  const del = await cf(`/zones/${zoneId}/dns_records/${rec.id}`, { method: "DELETE" });
-                  if (!del.data.success) {
-                    console.warn(`Failed to delete DNS record ${rec.id} for ${host} (HTTP ${del.status}):`, JSON.stringify(del.data.errors));
-                  }
-                }
-              }
-            }
-          })().catch(err => { console.warn("DNS cleanup notice:", err.message); });
-          '
-
       - name: Deploy Production Worker to Cloudflare
         if: steps.mode.outputs.is_prod == 'true'
         working-directory: ${{ matrix.app.dir }}
@@ -402,47 +361,6 @@ jobs:
           echo "is_prod=$is_prod" >> "$GITHUB_OUTPUT"
           echo "has_cf=$has_cf" >> "$GITHUB_OUTPUT"
           echo "alias=$alias" >> "$GITHUB_OUTPUT"
-
-      - name: Clean Legacy Conflicting DNS Records for Custom Domains
-        if: steps.mode.outputs.is_prod == 'true'
-        working-directory: apps/mobile
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || secrets.R2_ACCOUNT_ID }}
-        run: |
-          node -e '
-          const fs = require("fs");
-          (async () => {
-            const cfg = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
-            const hosts = (cfg.routes || []).filter(r => r.custom_domain && r.pattern).map(r => r.pattern);
-            if (!hosts.length) return;
-            const token = process.env.CLOUDFLARE_API_TOKEN;
-            const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-            const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
-            const cf = async (path, init = {}) => {
-              const res = await fetch("https://api.cloudflare.com/client/v4" + path, { ...init, headers });
-              return { status: res.status, data: await res.json() };
-            };
-            const wd = await cf(`/accounts/${accountId}/workers/domains`);
-            const attached = new Set((wd.data.result || []).filter(d => d.service === cfg.name).map(d => d.hostname));
-            const zones = await cf("/zones?name=adhocx.com");
-            const zoneId = zones.data.result?.[0]?.id;
-            if (!zoneId) { console.log("Zone adhocx.com not accessible via token; skipping DNS cleanup."); return; }
-            for (const host of hosts) {
-              if (attached.has(host)) continue;
-              const recs = await cf(`/zones/${zoneId}/dns_records?name=${encodeURIComponent(host)}`);
-              for (const rec of (recs.data.result || [])) {
-                if (["A", "AAAA", "CNAME"].includes(rec.type)) {
-                  console.log(`Removing legacy ${rec.type} DNS record (${rec.id}) for ${host} -> ${rec.content}`);
-                  const del = await cf(`/zones/${zoneId}/dns_records/${rec.id}`, { method: "DELETE" });
-                  if (!del.data.success) {
-                    console.warn(`Failed to delete DNS record ${rec.id} for ${host} (HTTP ${del.status}):`, JSON.stringify(del.data.errors));
-                  }
-                }
-              }
-            }
-          })().catch(err => { console.warn("DNS cleanup notice:", err.message); });
-          '
 
       - name: Deploy Production Mobile Web to Cloudflare
         if: steps.mode.outputs.is_prod == 'true'
