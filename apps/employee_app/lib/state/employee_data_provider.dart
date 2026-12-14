@@ -298,7 +298,9 @@ class EmployeeDataProvider extends ChangeNotifier {
   }
 
   Future<void> markAllNotificationsRead() async {
-    var hasUnread = false;
+    if (!_notifications.any(isNotificationUnread)) return;
+
+    await _repository.markAllNotificationsRead();
     for (final n in _notifications) {
       final id = n['id']?.toString();
       if (isNotificationUnread(n)) {
@@ -307,18 +309,19 @@ class EmployeeDataProvider extends ChangeNotifier {
         }
         n['isRead'] = true;
         n['read'] = true;
-        hasUnread = true;
       }
     }
-    if (!hasUnread) return;
     _unreadCount = 0;
     _notify();
-    try {
-      await _repository.markAllNotificationsRead();
-    } catch (e) {
-      debugPrint(
-          '[EmployeeDataProvider] markAllNotificationsRead() failed: $e');
-    }
+  }
+
+  Future<void> clearAllNotifications() async {
+    await _repository.clearAllNotifications();
+    _notifications = const [];
+    _readNotificationIds.clear();
+    _unreadCount = 0;
+    _fetchedAt.remove('notifications');
+    _notify();
   }
 
   Future<void> markNotificationRead(String id) async {
@@ -950,10 +953,12 @@ class EmployeeDataProvider extends ChangeNotifier {
   Future<Map<String, dynamic>> createEmergencyContact({
     required String name,
     required String phone,
+    String? relationship,
   }) async {
     final created = await _repository.createEmergencyContact(
       name: name,
       phone: phone,
+      relationship: relationship,
     );
     _fetchedAt.remove('emergencyContacts');
     await loadEmergencyContacts(force: true);
@@ -964,11 +969,13 @@ class EmployeeDataProvider extends ChangeNotifier {
     String contactId, {
     String? name,
     String? phone,
+    String? relationship,
   }) async {
     final updated = await _repository.updateEmergencyContact(
       contactId,
       name: name,
       phone: phone,
+      relationship: relationship,
     );
     _fetchedAt.remove('emergencyContacts');
     await loadEmergencyContacts(force: true);

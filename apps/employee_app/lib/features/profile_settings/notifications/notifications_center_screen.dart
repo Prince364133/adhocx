@@ -24,6 +24,8 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
   static const _filters = ['All', 'Trips', 'Updates', 'Support'];
   int _selectedFilter = 0;
   bool _initialized = false;
+  bool _markingAllRead = false;
+  bool _clearingAll = false;
   Timer? _refreshTimer;
 
   @override
@@ -33,7 +35,7 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
       _load(force: true);
       _refreshTimer = Timer.periodic(
         const Duration(seconds: 15),
-        (_) => _load(force: true, markRead: false),
+        (_) => _load(force: true),
       );
     });
   }
@@ -44,7 +46,7 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
     super.dispose();
   }
 
-  Future<void> _load({bool force = false, bool markRead = true}) async {
+  Future<void> _load({bool force = false}) async {
     EmployeeDataProvider? data;
     try {
       data = context.read<EmployeeDataProvider>();
@@ -53,9 +55,66 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
     }
     if (data != null) {
       await data.loadNotifications(force: force);
-      if (markRead) data.markAllNotificationsRead();
     }
     if (mounted) setState(() => _initialized = true);
+  }
+
+  Future<void> _markAllRead(EmployeeDataProvider? data) async {
+    if (data == null || _markingAllRead || data.unreadNotificationsCount == 0) {
+      return;
+    }
+    setState(() => _markingAllRead = true);
+    try {
+      await data.markAllNotificationsRead();
+      _showActionMessage('All notifications marked as read.');
+    } catch (_) {
+      _showActionMessage('Could not mark notifications as read. Please retry.');
+    } finally {
+      if (mounted) setState(() => _markingAllRead = false);
+    }
+  }
+
+  Future<void> _clearAll(EmployeeDataProvider? data) async {
+    if (data == null || _clearingAll || data.notifications.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear all notifications?'),
+        content: const Text(
+          'This will permanently remove your notification history.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Clear all'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _clearingAll = true);
+    try {
+      await data.clearAllNotifications();
+      _showActionMessage('Notifications cleared.');
+    } catch (_) {
+      _showActionMessage('Could not clear notifications. Please retry.');
+    } finally {
+      if (mounted) setState(() => _clearingAll = false);
+    }
+  }
+
+  void _showActionMessage(String message) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   bool _matches(Map<String, dynamic> n) {
@@ -129,6 +188,12 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
     final items = (data?.notifications ?? const <Map<String, dynamic>>[])
         .where(_matches)
         .toList();
+    final notificationCount = data?.notifications.length ?? 0;
+    final canMarkAllRead = (data?.unreadNotificationsCount ?? 0) > 0 &&
+        !_markingAllRead &&
+        !_clearingAll;
+    final canClearAll =
+        notificationCount > 0 && !_markingAllRead && !_clearingAll;
 
     return Scaffold(
       backgroundColor: p.background,
@@ -145,11 +210,40 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            EmployeePillFilter(
+            EmployeeUnderlineFilter(
               options: _filters,
               selectedIndex: _selectedFilter,
               onSelected: (i) => setState(() => _selectedFilter = i),
-              selectedColor: AppColors.employeeHeader,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.pageHorizontal,
+                vertical: AppSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '$notificationCount ${notificationCount == 1 ? 'notification' : 'notifications'}',
+                      style: AppTypography.small(color: p.textSecondary),
+                    ),
+                  ),
+                  _NotificationAction(
+                    icon: Icons.done_all_rounded,
+                    label: 'Mark All Read',
+                    onTap: canMarkAllRead ? () => _markAllRead(data) : null,
+                    busy: _markingAllRead,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _NotificationAction(
+                    icon: Icons.delete_sweep_outlined,
+                    label: 'Clear All',
+                    color: AppColors.error,
+                    onTap: canClearAll ? () => _clearAll(data) : null,
+                    busy: _clearingAll,
+                  ),
+                ],
+              ),
             ),
             Expanded(
               child: RefreshIndicator(
@@ -256,6 +350,69 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NotificationAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Color? color;
+  final bool busy;
+
+  const _NotificationAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color,
+    this.busy = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    final actionColor =
+        onTap == null ? p.textMuted : color ?? AppColors.employeeHeader;
+
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy)
+                SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: actionColor,
+                  ),
+                )
+              else
+                Icon(icon, size: 15, color: actionColor),
+              const SizedBox(width: 3),
+              Text(
+                label,
+                style: AppTypography.caption(
+                  color: actionColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

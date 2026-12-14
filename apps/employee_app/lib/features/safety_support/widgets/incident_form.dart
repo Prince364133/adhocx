@@ -110,6 +110,20 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
   Future<void> _submit() async {
     final desc = _description.text.trim();
     if (_submitting) return;
+    if (desc.isEmpty) {
+      setState(() => _submitError = 'Please describe what happened.');
+      return;
+    }
+    if (desc.length < 15) {
+      setState(
+          () => _submitError = 'Description must be at least 15 characters.');
+      return;
+    }
+    if (desc.length > 500) {
+      setState(
+          () => _submitError = 'Description must be 500 characters or fewer.');
+      return;
+    }
 
     setState(() {
       _submitting = true;
@@ -187,12 +201,16 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
                     TextField(
                       controller: _description,
                       maxLines: 4,
+                      maxLength: 500,
                       textCapitalization: TextCapitalization.sentences,
                       style: AppTypography.small(color: p.textPrimary),
                       cursorColor: AppColors.employeeHeader,
                       decoration: InputDecoration(
                         hintText: widget.descriptionHint,
                         hintStyle: AppTypography.small(color: p.textMuted),
+                        helperText: 'Enter 15 to 500 characters.',
+                        helperStyle:
+                            AppTypography.caption(color: p.textSecondary),
                         filled: true,
                         fillColor: p.surface,
                         contentPadding: const EdgeInsets.all(AppSpacing.md),

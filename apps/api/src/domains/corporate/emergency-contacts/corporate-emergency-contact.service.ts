@@ -9,6 +9,7 @@ import { AuditService } from '../../../modules/audit/audit.service';
 export interface EmployeeEmergencyContactDto {
   name?: string;
   phone?: string;
+  relationship?: string | null;
 }
 
 export interface SafetyContactDto {
@@ -21,6 +22,12 @@ export interface SafetyContactDto {
 
 const MAX_NAME_LENGTH = 128;
 const MAX_PHONE_LENGTH = 32;
+const EMERGENCY_CONTACT_RELATIONSHIPS = new Set([
+  'Parent',
+  'Partner',
+  'Friend',
+  'Other',
+]);
 const SAFETY_CONTACT_CATEGORIES = new Set([
   'COMPANY',
   'SECURITY',
@@ -56,6 +63,20 @@ const cleanName = (value: unknown, required: boolean): string | null => {
     throw new BadRequestException(`name must be at most ${MAX_NAME_LENGTH} characters`);
   }
   return trimmed;
+};
+
+const cleanRelationship = (value: unknown): string | null => {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string') {
+    throw new BadRequestException('relationship must be text');
+  }
+  const relationship = value.trim();
+  if (!EMERGENCY_CONTACT_RELATIONSHIPS.has(relationship)) {
+    throw new BadRequestException(
+      'relationship must be Parent, Partner, Friend, or Other',
+    );
+  }
+  return relationship;
 };
 
 /**
@@ -97,6 +118,7 @@ export class CorporateEmergencyContactService {
       id: contact.id,
       name: contact.name,
       phone: contact.phone,
+      relationship: contact.relationship ?? null,
       createdAt: contact.createdAt,
       updatedAt: contact.updatedAt,
     };
@@ -139,6 +161,7 @@ export class CorporateEmergencyContactService {
         employeeId: emp.id,
         name: name!,
         phone,
+        relationship: cleanRelationship(dto?.relationship),
       },
     });
 
@@ -169,6 +192,9 @@ export class CorporateEmergencyContactService {
       const phone = cleanPhone(dto.phone);
       if (!phone) throw new BadRequestException('phone cannot be empty');
       data.phone = phone;
+    }
+    if (dto?.relationship !== undefined) {
+      data.relationship = cleanRelationship(dto.relationship);
     }
     if (Object.keys(data).length === 0) {
       throw new BadRequestException('No updatable fields provided');

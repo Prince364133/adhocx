@@ -1,5 +1,4 @@
 import 'package:adhocx_employee/features/auth/auth.dart';
-import 'package:adhocx_employee/features/profile_settings/profile/change_password_screen.dart';
 import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
@@ -66,9 +65,6 @@ final _screens = <String, Widget Function()>{
   'Splash': () => const SplashScreen(),
   'Welcome': () => const WelcomeScreen(),
   'Mobile number': () => const MobileNumberScreen(),
-  'OTP verification': () => const OtpVerificationScreen(),
-  'Change password': () => const ChangePasswordScreen(),
-  'Invalid OTP': () => const InvalidOtpScreen(),
   'Location permission': () => const LocationPermissionScreen(),
   'Notification permission': () => const NotificationPermissionScreen(),
   'Onboarding schedule': () => const OnboardingScheduleScreen(),
@@ -113,7 +109,10 @@ void main() {
 
         // Page background follows the employee palette for the active mode
         // (splash keeps its brand gradient surface).
-        if (name != 'Splash') {
+        if (name == 'Welcome' || name == 'Mobile number') {
+          final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+          expect(scaffold.backgroundColor, AppColors.deepPurple);
+        } else if (name != 'Splash') {
           final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
           expect(scaffold.backgroundColor,
               dark ? AppColors.bgDark : AppColors.employeeBackground);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'employee_api_config.dart';
 
 /// Live reachability probe used to distinguish "interface up" from "actually
 /// online". Returns true when any HTTP response is received from the API
@@ -64,8 +65,7 @@ class ConnectivityService extends ChangeNotifier {
   bool get isChecking => _isChecking;
 
   void _start() {
-    final stream =
-        _connectivityStream ?? Connectivity().onConnectivityChanged;
+    final stream = _connectivityStream ?? Connectivity().onConnectivityChanged;
     _subscription = stream.listen(
       _onConnectivityChanged,
       onError: (Object e) {
@@ -188,7 +188,13 @@ class ConnectivityService extends ChangeNotifier {
   static Future<bool> defaultReachabilityProbe() async {
     try {
       final res = await http
-          .get(Uri.parse('https://api.adhocx.com/api/v1/health/live'))
+          .get(
+            Uri.parse(
+              EmployeeApiConfig.healthUrlForBaseUrl(
+                EmployeeApiConfig.defaultBaseUrl,
+              ),
+            ),
+          )
           .timeout(const Duration(seconds: 2));
       return res.statusCode > 0;
     } catch (_) {

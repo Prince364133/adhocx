@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { StorageService } from '../src/common/storage/storage.service';
@@ -98,13 +99,19 @@ describe('StorageService', () => {
     process.env.R2_ACCESS_KEY_ID = 'test-access-key';
     process.env.R2_SECRET_ACCESS_KEY = 'test-secret-key';
     process.env.R2_ENDPOINT = 'https://account.r2.cloudflarestorage.com';
+    const loggerSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
     try {
       const r2Service = new StorageService();
+      const uploadError = Object.assign(new Error('R2 unavailable'), {
+        name: 'AccessDenied',
+        Code: 'AccessDenied',
+        $metadata: { httpStatusCode: 403, requestId: 'request-123' },
+      });
       const send = jest
         .fn()
         .mockResolvedValueOnce({})
-        .mockRejectedValueOnce(new Error('R2 unavailable'));
+        .mockRejectedValueOnce(uploadError);
       Reflect.set(r2Service, 's3Client', { send });
 
       const file = {
@@ -122,7 +129,11 @@ describe('StorageService', () => {
         r2Service.saveFile(file),
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(send).toHaveBeenCalledTimes(2);
+      expect(loggerSpy).toHaveBeenCalledWith(expect.stringContaining('"category":"permission_denied"'));
+      expect(loggerSpy).toHaveBeenCalledWith(expect.stringContaining('"requestId":"request-123"'));
+      expect(loggerSpy).not.toHaveBeenCalledWith(expect.stringContaining('R2 unavailable'));
     } finally {
+      loggerSpy.mockRestore();
       for (const key of envKeys) {
         const previousValue = previousEnv[key];
         if (previousValue === undefined) {

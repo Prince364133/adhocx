@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../routes/app_routes.dart';
+import '../account/logout_confirm_screen.dart';
 import '../../../shared/components/navigation/employee_bottom_nav_bar.dart';
 import '../../../state/employee_auth_provider.dart';
 import '../../../state/employee_data_provider.dart';
@@ -176,7 +177,8 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen> {
                     const SizedBox(height: AppSpacing.xl),
                     Center(
                       child: TextButton(
-                        onPressed: () => context.push(AppRoutes.logoutConfirm),
+                        onPressed: () =>
+                            showEmployeeLogoutConfirmation(context),
                         child: Text(
                           'Sign out',
                           style: AppTypography.bodyMedium(

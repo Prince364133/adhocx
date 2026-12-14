@@ -3,7 +3,7 @@ import type { Config } from '@docusaurus/types';
 const config: Config = {
   title: 'AdhocX Documentation',
   tagline: 'Product, engineering, and API documentation',
-  url: process.env.DOCUSAURUS_URL || 'http://localhost:7007',
+  url: process.env.DOCUSAURUS_URL || 'http://localhost:7010',
   baseUrl: '/',
   onBrokenLinks: 'throw',
   markdown: {

@@ -18,6 +18,7 @@ describe('CorporateEmergencyContactService (Task 3 emergency contacts)', () => {
     employeeId: 'emp-1',
     name: 'Casey Example',
     phone: '+1 555 123 4567',
+    relationship: 'Friend',
     createdAt: new Date('2026-11-30T10:00:00Z'),
     updatedAt: new Date('2026-11-30T10:00:00Z'),
   };
@@ -87,12 +88,14 @@ describe('CorporateEmergencyContactService (Task 3 emergency contacts)', () => {
       const result = await service.createContact('user-emp-1', {
         name: '  Casey Example  ',
         phone: '+91 98765 43210',
+        relationship: 'Partner',
       });
 
       const createData = db.corporateEmployeeEmergencyContact.create.mock.calls[0][0].data;
       expect(createData.employeeId).toBe('emp-1');
       expect(createData.tenantId).toBe('tenant-1');
       expect(createData.name).toBe('Casey Example');
+      expect(createData.relationship).toBe('Partner');
       expect(result.id).toBe('contact-new');
       expect(audit.log).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'CORPORATE_EMERGENCY_CONTACT_CREATED' }),
@@ -103,6 +106,18 @@ describe('CorporateEmergencyContactService (Task 3 emergency contacts)', () => {
       db.corporateEmployee.findFirst.mockResolvedValue(employee);
       await expect(
         service.createContact('user-emp-1', { name: 'X', phone: '12' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(db.corporateEmployeeEmergencyContact.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects unsupported relationship values', async () => {
+      db.corporateEmployee.findFirst.mockResolvedValue(employee);
+      await expect(
+        service.createContact('user-emp-1', {
+          name: 'Casey Example',
+          phone: '+91 98765 43210',
+          relationship: 'Colleague',
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(db.corporateEmployeeEmergencyContact.create).not.toHaveBeenCalled();
     });
@@ -134,15 +149,21 @@ describe('CorporateEmergencyContactService (Task 3 emergency contacts)', () => {
       db.corporateEmployeeEmergencyContact.update.mockResolvedValue({
         ...contact,
         name: 'Casey Updated',
+        relationship: 'Partner',
       });
 
       const result = await service.updateContact('user-emp-1', 'contact-1', {
         name: 'Casey Updated',
+        relationship: 'Partner',
       });
 
       expect(result.name).toBe('Casey Updated');
+      expect(result.relationship).toBe('Partner');
       expect(db.corporateEmployeeEmergencyContact.update).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'contact-1' }, data: { name: 'Casey Updated' } }),
+        expect.objectContaining({
+          where: { id: 'contact-1' },
+          data: { name: 'Casey Updated', relationship: 'Partner' },
+        }),
       );
     });
 

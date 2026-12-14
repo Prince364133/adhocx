@@ -71,11 +71,11 @@ bool isAllowedTicketAttachment({
   required int sizeBytes,
 }) {
   if (sizeBytes <= 0 || sizeBytes > kMaxTicketAttachmentBytes) return false;
-  final mime = (mimeType != null && mimeType.isNotEmpty
-          ? mimeType
-          : _mimeFromName(name)) ??
-      '';
-  return kAllowedTicketAttachmentTypes.contains(mime);
+  final reportedMime = mimeType?.toLowerCase() ?? '';
+  final extensionMime = _mimeFromName(name);
+  return kAllowedTicketAttachmentTypes.contains(reportedMime) ||
+      (extensionMime != null &&
+          kAllowedTicketAttachmentTypes.contains(extensionMime));
 }
 
 /// Picks images via the platform image picker and validates them against the
@@ -95,10 +95,11 @@ Future<AttachmentPickResult> pickTicketImages({
   var rejected = 0;
   for (final xfile in picked) {
     final name = xfile.name.isNotEmpty ? xfile.name : 'photo.jpg';
-    final mime = (xfile.mimeType?.isNotEmpty == true
-            ? xfile.mimeType!
-            : _mimeFromName(name)) ??
-        '';
+    final reportedMime = xfile.mimeType?.toLowerCase() ?? '';
+    final extensionMime = _mimeFromName(name);
+    final mime = kAllowedTicketAttachmentTypes.contains(reportedMime)
+        ? reportedMime
+        : extensionMime ?? reportedMime;
     final bytes = await xfile.readAsBytes();
     if (!isAllowedTicketAttachment(
       name: name,

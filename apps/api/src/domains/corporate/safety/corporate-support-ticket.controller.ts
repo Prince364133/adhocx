@@ -83,9 +83,6 @@ export class CorporateSupportTicketController {
     const stored: TicketAttachmentInput[] = [];
     try {
       for (const file of files) {
-        if (!IMAGE_TYPES.includes(file.mimetype)) {
-          throw new BadRequestException('Only JPG, JPEG, PNG and WEBP images are allowed');
-        }
         if (file.size > MAX_FILE_SIZE) {
           throw new BadRequestException('Each image must be 5 MB or smaller');
         }

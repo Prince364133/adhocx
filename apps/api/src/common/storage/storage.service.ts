@@ -221,10 +221,50 @@ export class StorageService {
           sanitizationApplied: sanitized.sanitizationApplied,
         };
       } catch (r2Error: unknown) {
-        const msg = r2Error instanceof Error ? r2Error.message : String(r2Error);
-        this.logger.error(`Cloudflare R2 upload failed: ${msg}`);
+        const errorDetails = typeof r2Error === 'object' && r2Error !== null
+          ? r2Error as {
+              name?: unknown;
+              Code?: unknown;
+              code?: unknown;
+              $metadata?: unknown;
+            }
+          : {};
+        const metadata = typeof errorDetails.$metadata === 'object' && errorDetails.$metadata !== null
+          ? errorDetails.$metadata as {
+              httpStatusCode?: unknown;
+              requestId?: unknown;
+              extendedRequestId?: unknown;
+            }
+          : {};
+        const statusCode = typeof metadata.httpStatusCode === 'number'
+          ? metadata.httpStatusCode
+          : undefined;
+        const errorCode = typeof errorDetails.Code === 'string'
+          ? errorDetails.Code
+          : typeof errorDetails.code === 'string'
+            ? errorDetails.code
+            : typeof errorDetails.name === 'string'
+              ? errorDetails.name
+              : 'unknown';
+        const category = statusCode === 403
+          ? 'permission_denied'
+          : statusCode === 404
+            ? 'bucket_or_object_not_found'
+            : statusCode !== undefined
+              ? `http_${statusCode}`
+              : /timeout|network|socket/i.test(errorCode)
+                ? 'network_or_timeout'
+                : 'unknown';
+        this.logger.error(`Cloudflare R2 upload failed: ${JSON.stringify({
+          category,
+          statusCode,
+          errorCode,
+          requestId: typeof metadata.requestId === 'string' ? metadata.requestId : undefined,
+          extendedRequestId: typeof metadata.extendedRequestId === 'string' ? metadata.extendedRequestId : undefined,
+          bucket: this.bucketName,
+        })}`);
         throw new ServiceUnavailableException(
-          'Cloudflare R2 upload failed. Please try again.',
+          'Image upload is temporarily unavailable. Your ticket was not submitted; please try again later.',
         );
       }
     }

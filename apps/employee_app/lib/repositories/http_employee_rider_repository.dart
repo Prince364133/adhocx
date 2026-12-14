@@ -168,10 +168,15 @@ class HttpEmployeeRiderRepository {
   Future<Map<String, dynamic>> createEmergencyContact({
     required String name,
     required String phone,
+    String? relationship,
   }) async {
     final res = await _client.post(
       '/corporate/me/emergency-contacts',
-      body: {'name': name.trim(), 'phone': phone.trim()},
+      body: {
+        'name': name.trim(),
+        'phone': phone.trim(),
+        if (relationship != null) 'relationship': relationship,
+      },
     );
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
@@ -181,10 +186,12 @@ class HttpEmployeeRiderRepository {
     String contactId, {
     String? name,
     String? phone,
+    String? relationship,
   }) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name.trim();
     if (phone != null) body['phone'] = phone.trim();
+    if (relationship != null) body['relationship'] = relationship;
     final res = await _client.patch(
       '/corporate/me/emergency-contacts/$contactId',
       body: body,
@@ -394,6 +401,15 @@ class HttpEmployeeRiderRepository {
   /// Marks all in-app notifications as read on the backend in a single request
   Future<void> markAllNotificationsRead() async {
     await _client.markAllNotificationsRead();
+  }
+
+  /// Deletes all in-app notifications for the current user.
+  Future<void> clearAllNotifications() async {
+    final response = await _client.delete('/notifications/in-app');
+    final data = response['data'] ?? response;
+    if (data is Map && data['success'] == false) {
+      throw StateError('Could not clear notifications.');
+    }
   }
 
   /// Fetches the current user's notification preferences from the backend

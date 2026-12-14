@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../repositories/http_employee_rider_repository.dart';
+import '../../../routes/app_routes.dart';
 import '../../../shared/components/components.dart';
 import '../../../shared/components/map/employee_map_canvas.dart';
 import '../../../state/employee_feature_provider.dart';
@@ -36,7 +38,16 @@ class _AddressUpdateRequestScreenState
   late final TextEditingController _state;
   late final TextEditingController _pin;
   late final TextEditingController _details;
-  late final TextEditingController _reason;
+  late final TextEditingController _locationSearch;
+  String _selectedReason = 'Moved to a new residence';
+
+  static const _reasonOptions = [
+    'Moved to a new residence',
+    'Temporary relocation',
+    'Correction to registered address',
+    'Other',
+  ];
+
   Map<String, dynamic> _summary = const {};
   Object? _loadError;
   bool _loadingSummary = true;
@@ -64,7 +75,7 @@ class _AddressUpdateRequestScreenState
     _state = TextEditingController();
     _pin = TextEditingController();
     _details = TextEditingController();
-    _reason = TextEditingController();
+    _locationSearch = TextEditingController();
   }
 
   bool _initialized = false;
@@ -89,7 +100,7 @@ class _AddressUpdateRequestScreenState
     _state.dispose();
     _pin.dispose();
     _details.dispose();
-    _reason.dispose();
+    _locationSearch.dispose();
     _addressLookupTimer?.cancel();
     super.dispose();
   }
@@ -102,7 +113,6 @@ class _AddressUpdateRequestScreenState
         city: _city.text.trim(),
         state: _state.text.trim(),
         pinCode: _pin.text.trim(),
-        additionalDetails: _details.text.trim(),
       );
 
   Future<void> _refreshSummary() async {
@@ -284,6 +294,16 @@ class _AddressUpdateRequestScreenState
         _controllerFor(entry.key).text = value;
         _autofilledFields.add(entry.key);
       }
+      final locationLabel = [
+        address['locality']?.toString(),
+        address['city']?.toString(),
+        address['state']?.toString(),
+      ]
+          .whereType<String>()
+          .map((part) => part.trim())
+          .where((part) => part.isNotEmpty)
+          .join(', ');
+      if (locationLabel.isNotEmpty) _locationSearch.text = locationLabel;
     } catch (error) {
       if (mounted && requestId == _geocodeRequestId) {
         setState(() => _mapError = 'Could not find address details: $error');
@@ -372,6 +392,16 @@ class _AddressUpdateRequestScreenState
     }
   }
 
+  Future<void> _searchLocation() async {
+    final query = _locationSearch.text.trim();
+    if (query.length < 3) {
+      setState(
+          () => _mapError = 'Enter a location with at least 3 characters.');
+      return;
+    }
+    await _geocodeEnteredAddress(query, ++_geocodeRequestId);
+  }
+
   TextEditingController _controllerFor(String field) {
     switch (field) {
       case 'house':
@@ -404,9 +434,12 @@ class _AddressUpdateRequestScreenState
         _requesting ||
         _mapMoving ||
         _geocodingAddress ||
-        !_formKey.currentState!.validate()) {
+        !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
+    final details = _details.text.trim();
+    final reason =
+        details.isEmpty ? _selectedReason : '$_selectedReason: $details';
     setState(() {
       _requesting = true;
       _submitting = true;
@@ -414,11 +447,11 @@ class _AddressUpdateRequestScreenState
     try {
       await context.read<HttpEmployeeRiderRepository>().requestAddressChange(
             requestedAddress: _proposedAddress.fullAddress,
-            reason: _reason.text.trim(),
+            reason: reason,
           );
       await _refreshSummary();
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      context.go(AppRoutes.addressRequestSuccess);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -441,22 +474,144 @@ class _AddressUpdateRequestScreenState
     bool required = false,
     TextInputType? keyboardType,
     String? field,
+    String? hintText,
   }) =>
-      TextFormField(
-        controller: controller,
-        keyboardType: keyboardType,
-        onChanged:
-            field == null ? null : (_) => _markFieldManuallyEdited(field),
-        validator: required
-            ? (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return '$label is required';
-                }
-                return null;
-              }
-            : null,
-        decoration: InputDecoration(labelText: label),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _fieldLabel(label, required: required),
+          const SizedBox(height: AppSpacing.xs),
+          TextFormField(
+            controller: controller,
+            keyboardType: keyboardType,
+            onChanged:
+                field == null ? null : (_) => _markFieldManuallyEdited(field),
+            validator: required
+                ? (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return '$label is required';
+                    }
+                    return null;
+                  }
+                : null,
+            decoration: _inputDecoration(hintText: hintText),
+          ),
+        ],
       );
+
+  Widget _fieldLabel(String label, {bool required = false}) => RichText(
+        text: TextSpan(
+          style: AppTypography.caption(
+            color: AppColors.textPrimaryLight,
+            fontWeight: FontWeight.w600,
+          ),
+          children: [
+            TextSpan(text: label),
+            if (required)
+              const TextSpan(
+                text: ' *',
+                style: TextStyle(color: AppColors.error),
+              ),
+          ],
+        ),
+      );
+
+  InputDecoration _inputDecoration({String? hintText}) => InputDecoration(
+        hintText: hintText,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 2,
+        ),
+        counterText: '',
+        enabledBorder: OutlineInputBorder(
+          borderRadius: AppRadius.borderMd,
+          borderSide: const BorderSide(color: AppColors.employeeBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: AppRadius.borderMd,
+          borderSide: const BorderSide(
+            color: AppColors.employeeHeader,
+            width: 1.5,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: AppRadius.borderMd,
+          borderSide: const BorderSide(color: AppColors.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: AppRadius.borderMd,
+          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+        ),
+      );
+
+  Widget _sectionTitle(IconData icon, String title) => Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.employeeHeader),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            title,
+            style: AppTypography.bodyMedium(
+              color: AppColors.textPrimaryLight,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      );
+
+  Widget _reasonOption(String reason) {
+    final selected = _selectedReason == reason;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: AppRadius.borderMd,
+          onTap: () => setState(() => _selectedReason = reason),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.employeeTint : Colors.white,
+              borderRadius: AppRadius.borderMd,
+              border: Border.all(
+                color: selected
+                    ? AppColors.employeeHeader
+                    : AppColors.employeeBorder,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 20,
+                  color: selected
+                      ? AppColors.employeeHeader
+                      : AppColors.textSecondaryLight,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    reason,
+                    style: AppTypography.small(
+                      color: AppColors.textPrimaryLight,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -470,48 +625,38 @@ class _AddressUpdateRequestScreenState
     final registeredAddress = _summary['registeredAddress']?.toString().trim();
 
     return Scaffold(
-      backgroundColor: p.background,
-      appBar: const EmployeeAppBar(title: 'Request Address Change'),
+      backgroundColor: AppColors.employeeBackground,
+      appBar: const EmployeeBrandedAppBar(title: 'Address change request'),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Registered address',
-                  style: AppTypography.h4(
-                    color: p.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
                 FeatureSectionCard(
-                  borderColor: p.accent.withAlpha(80),
-                  child: Row(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  borderColor: AppColors.employeeBorder,
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.home_rounded, color: p.accent),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Text(
-                          registeredAddress?.isNotEmpty == true
-                              ? registeredAddress!
-                              : _loadingSummary
-                                  ? 'Loading registered address...'
-                                  : 'No registered address is on file.',
-                          style: AppTypography.small(
-                            color: p.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      _sectionTitle(Icons.home_rounded, 'Current address'),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        registeredAddress?.isNotEmpty == true
+                            ? registeredAddress!
+                            : _loadingSummary
+                                ? 'Loading registered address...'
+                                : 'No registered address is on file.',
+                        style: AppTypography.small(
+                          color: p.textPrimary,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xxl),
+                const SizedBox(height: AppSpacing.md),
                 if (_loadError != null) ...[
                   Text(
                     'Could not load request status: $_loadError',
@@ -519,25 +664,24 @@ class _AddressUpdateRequestScreenState
                   ),
                   const SizedBox(height: AppSpacing.md),
                 ],
-                Text(
-                  'Proposed address',
-                  style: AppTypography.h4(
-                    color: p.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
                 FeatureSectionCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  borderColor: AppColors.employeeBorder,
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      _sectionTitle(
+                        Icons.location_on_outlined,
+                        'New address details',
+                      ),
+                      const SizedBox(height: AppSpacing.md),
                       Row(
                         children: [
                           Expanded(
                             child: Text(
                               'Choose your location',
-                              style: AppTypography.small(
-                                color: p.textPrimary,
-                                fontWeight: FontWeight.w700,
+                              style: AppTypography.caption(
+                                color: p.textSecondary,
                               ),
                             ),
                           ),
@@ -553,23 +697,51 @@ class _AddressUpdateRequestScreenState
                                   )
                                 : const Icon(Icons.my_location_rounded),
                             label: Text(
-                              _locating ? 'Locating…' : 'Use current location',
+                              _locating ? 'Locating…' : 'Use my location',
+                              style: AppTypography.caption(
+                                color: AppColors.employeeHeader,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: AppSpacing.xs),
+                      TextField(
+                        controller: _locationSearch,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => _searchLocation(),
+                        decoration: _inputDecoration(
+                          hintText: 'Search for a street, area, or city',
+                        ).copyWith(
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            color: AppColors.employeeHeader,
+                          ),
+                          suffixIcon: IconButton(
+                            tooltip: 'Search location',
+                            onPressed:
+                                _geocodingAddress ? null : _searchLocation,
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
                       ClipRRect(
-                        borderRadius: AppRadius.borderLg,
+                        borderRadius: AppRadius.borderMd,
                         child: SizedBox(
-                          height: 220,
+                          height: 184,
                           child: Stack(
                             children: [
                               Positioned.fill(
                                 child: EmployeeMapCanvas(
-                                  height: 220,
+                                  height: 184,
                                   markers: const [],
                                   initialPosition: _mapCenter,
                                   fixedCenterPointer: true,
+                                  etaLabel: _selectedPoint == null
+                                      ? null
+                                      : 'Selected location',
                                   onMapCreated: (controller) =>
                                       _mapController = controller,
                                   onCameraMoveStarted: _onMapMoveStarted,
@@ -599,7 +771,7 @@ class _AddressUpdateRequestScreenState
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        'Move the map beneath the fixed centre pin to choose a location.',
+                        'Move the map beneath the pin to select your new location.',
                         style: AppTypography.caption(color: p.textSecondary),
                       ),
                       if (_mapError != null) ...[
@@ -619,18 +791,34 @@ class _AddressUpdateRequestScreenState
                       const SizedBox(height: AppSpacing.lg),
                       _field(
                         _house,
-                        'House / Flat Number',
+                        'Flat / house / building details',
                         required: true,
+                        hintText: 'e.g. Flat 202, Green Apartments',
                         field: 'house',
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      _field(_building, 'Building / Street Name',
-                          required: true, field: 'building'),
+                      _field(
+                        _building,
+                        'Street or road',
+                        required: true,
+                        hintText: 'Street or road name',
+                        field: 'building',
+                      ),
                       const SizedBox(height: AppSpacing.md),
-                      _field(_locality, 'Area / Locality',
-                          required: true, field: 'locality'),
+                      _field(
+                        _locality,
+                        'Area or locality',
+                        required: true,
+                        hintText: 'Area or locality',
+                        field: 'locality',
+                      ),
                       const SizedBox(height: AppSpacing.md),
-                      _field(_landmark, 'Landmark', field: 'landmark'),
+                      _field(
+                        _landmark,
+                        'Landmark',
+                        hintText: 'Nearby landmark (optional)',
+                        field: 'landmark',
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       Row(
                         children: [
@@ -639,6 +827,7 @@ class _AddressUpdateRequestScreenState
                               _city,
                               'City',
                               required: true,
+                              hintText: 'City',
                               field: 'city',
                             ),
                           ),
@@ -648,6 +837,7 @@ class _AddressUpdateRequestScreenState
                               _state,
                               'State',
                               required: true,
+                              hintText: 'State',
                               field: 'state',
                             ),
                           ),
@@ -658,6 +848,9 @@ class _AddressUpdateRequestScreenState
                         controller: _pin,
                         keyboardType: TextInputType.number,
                         maxLength: 6,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
                         onChanged: (_) => _markFieldManuallyEdited('pin'),
                         validator: (value) {
                           final pin = value?.trim() ?? '';
@@ -667,41 +860,51 @@ class _AddressUpdateRequestScreenState
                           }
                           return null;
                         },
-                        decoration:
-                            const InputDecoration(labelText: 'PIN Code'),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      TextFormField(
-                        controller: _details,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Additional Address Details',
-                        ),
+                        decoration: _inputDecoration(hintText: '6-digit PIN'),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                TextFormField(
-                  controller: _reason,
-                  minLines: 3,
-                  maxLines: 5,
-                  maxLength: 100,
-                  maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                  validator: (value) {
-                    if (value == null || value.trim().length < 10) {
-                      return 'Please explain the address change';
-                    }
-                    if (value.trim().length > 100) {
-                      return 'Use 100 characters or fewer';
-                    }
-                    return null;
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Reason for Address Change',
+                FeatureSectionCard(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  borderColor: AppColors.employeeBorder,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _sectionTitle(Icons.edit_note_rounded, 'Reason'),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Select why you are changing your address.',
+                        style: AppTypography.caption(color: p.textSecondary),
+                      ),
+                      for (final reason in _reasonOptions)
+                        _reasonOption(reason),
+                      const SizedBox(height: AppSpacing.md),
+                      _fieldLabel('Additional details', required: false),
+                      const SizedBox(height: AppSpacing.xs),
+                      TextFormField(
+                        controller: _details,
+                        minLines: 2,
+                        maxLines: 4,
+                        maxLength: 100 - _selectedReason.length - 2,
+                        maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                        validator: (value) {
+                          final maxDetailsLength =
+                              100 - _selectedReason.length - 2;
+                          if ((value?.trim().length ?? 0) > maxDetailsLength) {
+                            return 'Use $maxDetailsLength characters or fewer.';
+                          }
+                          return null;
+                        },
+                        decoration: _inputDecoration(
+                          hintText: 'Add any helpful context (optional)',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.md),
                 if (hasPending)
                   Container(
                     width: double.infinity,
@@ -722,8 +925,7 @@ class _AddressUpdateRequestScreenState
                 EmployeePrimaryButton(
                   label: (_submitting || _requesting)
                       ? 'Submitting…'
-                      : 'Submit Request',
-                  icon: Icons.send_rounded,
+                      : 'Submit address request',
                   onPressed: hasPending ||
                           _loadingSummary ||
                           _requesting ||
@@ -734,9 +936,10 @@ class _AddressUpdateRequestScreenState
                       : _submit,
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                EmployeeSecondaryButton(
-                  label: 'Cancel',
-                  onPressed: () => Navigator.of(context).maybePop(),
+                Text(
+                  'Your current address will remain active until your request is approved.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.caption(color: p.textSecondary),
                 ),
                 const SizedBox(height: AppSpacing.xxl),
               ],
