@@ -5,46 +5,16 @@ import 'package:adhocx_employee/theme/app_colors.dart';
 
 /// Empty-state illustration shown when the employee has no upcoming trips.
 class EmptyScheduleIllustration extends StatelessWidget {
-  const EmptyScheduleIllustration({
-    super.key,
-    this.width = 240,
-    this.height = 220,
-  });
-
-  final double width;
-  final double height;
+  const EmptyScheduleIllustration({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'assets/images/empty_schedule_3d_clipboard.png',
-      width: width,
-      height: height,
+      'assets/images/empty_schedule_illustration.png',
+      width: 300,
+      height: 200,
       fit: BoxFit.contain,
-      semanticLabel: '3D clipboard with a checked schedule',
-    );
-  }
-}
-
-/// 3D calendar illustration used when the employee has no trips scheduled today.
-class NoTripsTodayIllustration extends StatelessWidget {
-  const NoTripsTodayIllustration({
-    super.key,
-    this.width = 180,
-    this.height = 170,
-  });
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/images/no_trips_today_3d.png',
-      width: width,
-      height: height,
-      fit: BoxFit.contain,
-      semanticLabel: '3D calendar and coffee illustration',
+      semanticLabel: 'Calendar and commuter illustration',
     );
   }
 }

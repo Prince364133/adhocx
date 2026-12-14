@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/illustrations/trip_illustrations.dart';
-import 'package:adhocx_employee/features/schedule/widgets/schedule_widgets.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/state/employee_feature_provider.dart';
@@ -83,16 +82,12 @@ class _HomeNoUpcomingTripScreenState extends State<HomeNoUpcomingTripScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xxl),
                     const Spacer(),
-                    const NoTripsTodayIllustration(width: 180, height: 170),
+                    const EmptyScheduleIllustration(),
                     const SizedBox(height: AppSpacing.xxl + 4),
                     Text(
-                      'No trips scheduled today',
+                      'No Upcoming Trips',
                       textAlign: TextAlign.center,
-                      style: AppTypography.h4(
-                        color: p.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: AppTypography.h2(color: p.textPrimary),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Padding(
@@ -100,13 +95,9 @@ class _HomeNoUpcomingTripScreenState extends State<HomeNoUpcomingTripScreen> {
                         horizontal: AppSpacing.pageHorizontal,
                       ),
                       child: Text(
-                        'You have no company-assigned pickups or drops for '
-                        '${formatScheduleDayCompactLabel(DateTime.now())}.',
+                        "You don't have any scheduled transport for today.",
                         textAlign: TextAlign.center,
-                        style: AppTypography.body(
-                          color: p.textSecondary,
-                          fontSize: 14,
-                        ),
+                        style: AppTypography.body(color: p.textSecondary),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxl + 4),

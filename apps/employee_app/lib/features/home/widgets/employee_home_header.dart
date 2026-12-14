@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:adhocx_employee/shared/components/navigation/employee_app_bar.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -10,7 +9,7 @@ class EmployeeHomeHeader extends StatelessWidget {
   final String greeting;
   final int unreadCount;
   final int noShowCount;
-  final VoidCallback? onBack;
+  final int? noShowLimit;
   final VoidCallback? onNoShows;
   final VoidCallback? onNotifications;
   final VoidCallback? onSos;
@@ -22,7 +21,7 @@ class EmployeeHomeHeader extends StatelessWidget {
     this.greeting = 'Good morning,',
     this.unreadCount = 0,
     this.noShowCount = 0,
-    this.onBack,
+    this.noShowLimit,
     required this.onNoShows,
     required this.onNotifications,
     required this.onSos,
@@ -41,13 +40,6 @@ class EmployeeHomeHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (onBack != null) ...[
-            EmployeeBackButton(
-              color: Colors.white,
-              onPressed: onBack!,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,7 +73,9 @@ class EmployeeHomeHeader extends StatelessWidget {
               background: AppColors.warningContainer,
               foreground: AppColors.warningText,
               icon: Icons.warning_rounded,
-              label: noShowCount > 0 ? '$noShowCount' : null,
+              label: noShowLimit == null
+                  ? '$noShowCount'
+                  : '$noShowCount/$noShowLimit',
               onTap: onNoShows!,
             ),
             const SizedBox(width: AppSpacing.xs),

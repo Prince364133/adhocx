@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:adhocx_employee/features/home/home.dart';
-import 'package:adhocx_employee/features/home/widgets/employee_home_header.dart';
 import 'package:adhocx_employee/features/home/widgets/upcoming_trip_card.dart';
 import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
@@ -8,7 +7,6 @@ import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/services/employee_api_client.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
-import 'package:adhocx_employee/shared/illustrations/trip_illustrations.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/state/employee_feature_provider.dart';
@@ -83,10 +81,7 @@ final _screens = <String, Widget Function()>{
   'Upcoming trips': () => const UpcomingTripsScreen(),
 };
 
-EmployeeDataProvider _seededDataProvider({
-  bool hasActiveTrip = true,
-  List<Map<String, dynamic>> scheduledTrips = const [],
-}) {
+EmployeeDataProvider _seededDataProvider() {
   SharedPreferences.setMockInitialValues({});
   final mockHttp = MockClient((req) async {
     final path = req.url.path;
@@ -109,7 +104,7 @@ EmployeeDataProvider _seededDataProvider({
       return http.Response(
         jsonEncode({
           'data': {
-            'hasActiveTrip': hasActiveTrip,
+            'hasActiveTrip': true,
             'stopId': 'stop-1',
             'routeId': 'route-1',
             'routeNumber': 'RT-101',
@@ -142,7 +137,7 @@ EmployeeDataProvider _seededDataProvider({
     if (path.endsWith('/corporate/me/schedule')) {
       return http.Response(
         jsonEncode({
-          'data': {'schedule': scheduledTrips},
+          'data': {'schedule': []},
         }),
         200,
         headers: {'content-type': 'application/json'},
@@ -188,34 +183,6 @@ Widget _app(
       ),
     );
 
-void _expectClipboardIllustration(WidgetTester tester) {
-  final image = tester.widget<Image>(
-    find.descendant(
-      of: find.byType(EmptyScheduleIllustration),
-      matching: find.byType(Image),
-    ),
-  );
-  expect(image.image, isA<AssetImage>());
-  expect(
-    (image.image as AssetImage).assetName,
-    'assets/images/empty_schedule_3d_clipboard.png',
-  );
-}
-
-void _expectNoTripsTodayIllustration(WidgetTester tester) {
-  final image = tester.widget<Image>(
-    find.descendant(
-      of: find.byType(NoTripsTodayIllustration),
-      matching: find.byType(Image),
-    ),
-  );
-  expect(image.image, isA<AssetImage>());
-  expect(
-    (image.image as AssetImage).assetName,
-    'assets/images/no_trips_today_3d.png',
-  );
-}
-
 void main() {
   for (final dark in [false, true]) {
     final mode = dark ? 'dark' : 'light';
@@ -235,16 +202,13 @@ void main() {
           scaffold.backgroundColor,
           dark ? AppColors.bgDark : AppColors.employeeBackground,
         );
-        // The schedule list is intentionally outside the home/profile tabs.
+        // Exactly one SOS shortcut and one bottom navigation bar.
         expect(
           find.byType(EmployeeSosButton).evaluate().isNotEmpty ||
               find.text('SOS').evaluate().isNotEmpty,
-          name != 'Upcoming trips',
+          isTrue,
         );
-        expect(
-          find.byType(EmployeeBottomNavBar),
-          name == 'Upcoming trips' ? findsNothing : findsOneWidget,
-        );
+        expect(find.byType(EmployeeBottomNavBar), findsOneWidget);
       });
     });
   }
@@ -261,7 +225,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    for (final label in ['Login', 'TS09UB7845']) {
+    for (final label in [
+      'Login',
+      'Message',
+      'TS09UB7845',
+    ]) {
       final text =
           label == 'TS09UB7845' ? find.textContaining(label) : find.text(label);
       expect(text, findsOneWidget);
@@ -271,13 +239,6 @@ void main() {
         reason: '$label should remain readable on a narrow phone',
       );
     }
-    expect(find.text('Message'), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Image && widget.semanticLabel == 'Call driver',
-      ),
-      findsOneWidget,
-    );
     expect(find.byTooltip('More trip actions'), findsNothing);
   });
 
@@ -328,125 +289,8 @@ void main() {
     await tester.tap(find.text('View all'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Upcoming trips'), findsNothing);
-    expect(find.text('No upcoming trips'), findsOneWidget);
-    expect(find.byType(EmptyScheduleIllustration), findsOneWidget);
-    final illustration = tester.widget<EmptyScheduleIllustration>(
-      find.byType(EmptyScheduleIllustration),
-    );
-    expect(illustration.width, 44);
-    expect(illustration.height, 44);
-    _expectClipboardIllustration(tester);
-    expect(find.byType(EmployeeBottomNavBar), findsNothing);
-    expect(find.byType(EmployeeBackButton), findsNothing);
-    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.pumpAndSettle();
-    expect(find.text('Login'), findsOneWidget);
-  });
-
-  testWidgets('no-show badge shows only positive counts', (tester) async {
-    Future<void> pumpHeader(int count) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: Scaffold(
-            body: EmployeeHomeHeader(
-              title: 'Home',
-              noShowCount: count,
-              onNoShows: () {},
-              onNotifications: null,
-              onSos: null,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    await pumpHeader(0);
-    expect(find.byIcon(Icons.warning_rounded), findsOneWidget);
-    expect(find.text('0'), findsNothing);
-
-    await pumpHeader(2);
-    expect(find.text('2'), findsOneWidget);
-    expect(find.textContaining('/'), findsNothing);
-  });
-
-  testWidgets('driver contact card uses the supplied call icon only',
-      (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      _app(
-        const HomeUpcomingPickupScreen(),
-        dataProvider: _seededDataProvider(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Message'), findsNothing);
-    expect(find.text('Call'), findsNothing);
-    final callImage = find.byWidgetPredicate(
-      (widget) => widget is Image && widget.semanticLabel == 'Call driver',
-    );
-    expect(callImage, findsOneWidget);
-    expect(
-      (tester.widget<Image>(callImage).image as AssetImage).assetName,
-      'assets/images/driver_call_icon.png',
-    );
-    expect(tester.getSize(callImage), const Size(40, 40));
-  });
-
-  testWidgets('home shows the 3D empty state when no trips are scheduled today',
-      (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    final tomorrow = DateTime.now().add(const Duration(days: 1));
-    final tomorrowDate =
-        DateTime(tomorrow.year, tomorrow.month, tomorrow.day).toIso8601String();
-
-    await tester.pumpWidget(
-      _app(
-        const HomeUpcomingPickupScreen(),
-        dataProvider: _seededDataProvider(
-          hasActiveTrip: false,
-          scheduledTrips: [
-            {
-              'date': tomorrowDate,
-              'status': 'SCHEDULED',
-              'pickupTime': '07:00',
-              'direction': 'LOGIN',
-              'pickupAddress': 'Indiranagar Metro Gate B',
-              'officeAddress': 'AdhocX Tech Park, Tower A',
-            },
-          ],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('No trips scheduled today'), findsOneWidget);
-    expect(
-      find.textContaining(
-        'You have no company-assigned pickups or drops for ',
-      ),
-      findsOneWidget,
-    );
-    expect(find.byType(NoTripsTodayIllustration), findsOneWidget);
-    final illustration = tester.widget<NoTripsTodayIllustration>(
-      find.byType(NoTripsTodayIllustration),
-    );
-    expect(illustration.width, 180);
-    expect(illustration.height, 170);
-    _expectNoTripsTodayIllustration(tester);
     expect(find.text('Upcoming trips'), findsOneWidget);
-    expect(find.byType(UpcomingTripCard), findsOneWidget);
+    expect(find.text('No upcoming trips'), findsOneWidget);
   });
 
   testWidgets('live trip banner returns to the home screen', (tester) async {
@@ -488,13 +332,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-
-    expect(find.byIcon(Icons.warning_rounded), findsNothing);
-    expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
-    expect(find.text('SOS'), findsNothing);
-    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-    expect(find.text('Upcoming trips'), findsNothing);
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(find.textContaining('Live trip:'));
     await tester.pumpAndSettle();
 
     expect(find.text('Login'), findsOneWidget);

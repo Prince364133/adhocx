@@ -18,8 +18,6 @@ class EmployeePrimaryButton extends StatelessWidget {
   final IconData? icon;
   final Color? backgroundColor;
   final Color? foregroundColor;
-  final Color? disabledBackgroundColor;
-  final Color? disabledForegroundColor;
   final double borderRadius;
 
   const EmployeePrimaryButton({
@@ -32,8 +30,6 @@ class EmployeePrimaryButton extends StatelessWidget {
     this.icon,
     this.backgroundColor,
     this.foregroundColor,
-    this.disabledBackgroundColor,
-    this.disabledForegroundColor,
     this.borderRadius = AppRadius.md,
   });
 
@@ -79,10 +75,8 @@ class EmployeePrimaryButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: bgColor,
           foregroundColor: textColor,
-          disabledBackgroundColor:
-              disabledBackgroundColor ?? bgColor.withAlpha(110),
-          disabledForegroundColor:
-              disabledForegroundColor ?? textColor.withAlpha(150),
+          disabledBackgroundColor: bgColor.withAlpha(110),
+          disabledForegroundColor: textColor.withAlpha(150),
           elevation: 0,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,

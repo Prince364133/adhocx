@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:adhocx_employee/shared/components/navigation/employee_app_bar.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
@@ -24,15 +23,17 @@ class AppStepperHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            if (onBack != null) ...[
-              EmployeeBackButton(
-                onPressed: onBack!,
-                color: isDark
-                    ? AppColors.textPrimaryDark
-                    : AppColors.textPrimaryLight,
+            if (onBack != null)
+              IconButton(
+                onPressed: onBack,
+                icon: Icon(
+                  Icons.arrow_back,
+                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
               ),
-              const SizedBox(width: AppSpacing.md),
-            ],
+            if (onBack != null) const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Row(
                 children: List.generate(totalSteps, (index) {
@@ -50,20 +51,12 @@ class AppStepperHeader extends StatelessWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: isActive || isCompleted
-                                ? (isDark
-                                    ? AppColors.primaryLight
-                                    : AppColors.primary)
-                                : (isDark
-                                    ? AppColors.surfaceElevatedDark
-                                    : AppColors.surfaceElevatedLight),
+                                ? (isDark ? AppColors.primaryLight : AppColors.primary)
+                                : (isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceElevatedLight),
                             border: Border.all(
                               color: isActive || isCompleted
-                                  ? (isDark
-                                      ? AppColors.primaryLight
-                                      : AppColors.primary)
-                                  : (isDark
-                                      ? AppColors.borderDark
-                                      : AppColors.borderLight),
+                                  ? (isDark ? AppColors.primaryLight : AppColors.primary)
+                                  : (isDark ? AppColors.borderDark : AppColors.borderLight),
                               width: 1.5,
                             ),
                           ),
@@ -78,9 +71,7 @@ class AppStepperHeader extends StatelessWidget {
                                   style: TextStyle(
                                     color: isActive
                                         ? Colors.white
-                                        : (isDark
-                                            ? AppColors.textSecondaryDark
-                                            : AppColors.textSecondaryLight),
+                                        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -91,12 +82,8 @@ class AppStepperHeader extends StatelessWidget {
                             child: Container(
                               height: 3,
                               color: isCompleted
-                                  ? (isDark
-                                      ? AppColors.primaryLight
-                                      : AppColors.primary)
-                                  : (isDark
-                                      ? AppColors.borderDark
-                                      : AppColors.borderLight),
+                                  ? (isDark ? AppColors.primaryLight : AppColors.primary)
+                                  : (isDark ? AppColors.borderDark : AppColors.borderLight),
                             ),
                           ),
                       ],

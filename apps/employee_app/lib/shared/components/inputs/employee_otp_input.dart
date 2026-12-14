@@ -21,7 +21,6 @@ class EmployeeOtpInput extends StatefulWidget {
   final bool hasError;
   final String? initialValue;
   final double boxSize;
-  final double? boxHeight;
 
   /// Requests focus when the screen appears.
   final bool autofocus;
@@ -34,7 +33,6 @@ class EmployeeOtpInput extends StatefulWidget {
     this.hasError = false,
     this.initialValue,
     this.boxSize = 48,
-    this.boxHeight,
     this.autofocus = true,
   });
 
@@ -154,7 +152,7 @@ class _EmployeeOtpInputState extends State<EmployeeOtpInput> {
         final fitted =
             (available - _cellGap * (widget.length - 1)) / widget.length;
         final boxWidth = fitted < widget.boxSize ? fitted : widget.boxSize;
-        final boxHeight = widget.boxHeight ?? boxWidth + 8;
+        final boxHeight = boxWidth + 8;
 
         final row = Row(
           mainAxisAlignment: MainAxisAlignment.center,

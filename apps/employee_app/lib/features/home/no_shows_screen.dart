@@ -28,8 +28,8 @@ PreferredSizeWidget _noShowAppBar(BuildContext context, String title) {
     centerTitle: false,
     backgroundColor:
         p.isDark ? AppColors.bgDark : AppColors.employeeNoShowBackground,
-    leading: EmployeeBackButton(
-      color: p.accent,
+    leading: IconButton(
+      tooltip: 'Back',
       onPressed: () {
         if (context.canPop()) {
           context.pop();
@@ -37,6 +37,14 @@ PreferredSizeWidget _noShowAppBar(BuildContext context, String title) {
           Navigator.of(context).maybePop();
         }
       },
+      style: IconButton.styleFrom(
+        backgroundColor: p.accentTint,
+        foregroundColor: p.accent,
+        fixedSize: const Size(44, 44),
+        padding: EdgeInsets.zero,
+        shape: const CircleBorder(),
+      ),
+      icon: const Icon(Icons.arrow_back_rounded),
     ),
   );
 }

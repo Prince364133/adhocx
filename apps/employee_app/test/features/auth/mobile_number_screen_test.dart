@@ -3,7 +3,6 @@ import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
-import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -147,45 +146,13 @@ void main() {
       await pumpScreen(tester);
 
       expect(find.widgetWithText(ElevatedButton, 'Sign in'), findsOneWidget);
-      final signInButton = tester.widget<ElevatedButton>(
-        find.widgetWithText(ElevatedButton, 'Sign in'),
-      );
-      expect(
-        signInButton.style?.backgroundColor?.resolve(
-          const {WidgetState.disabled},
-        ),
-        AppColors.employeeHeader,
-      );
-      expect(
-        signInButton.style?.foregroundColor?.resolve(
-          const {WidgetState.disabled},
-        ),
-        Colors.white,
-      );
-      expect(find.text('Mobile number'), findsOneWidget);
-      expect(find.text('Enter OTP'), findsOneWidget);
-      expect(
-        find.text(
-          'Use your registered mobile number and the 6-digit OTP sent to your phone.',
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('employee-phone-prefix-divider')),
-        findsOneWidget,
-      );
+      expect(find.text('Phone number'), findsOneWidget);
+      expect(find.text('One-time password'), findsOneWidget);
       expect(find.text('Password'), findsNothing);
       expect(find.text('Forgot password?'), findsNothing);
-      expect(find.text('One-time password'), findsNothing);
       expect(find.textContaining('email and password'), findsNothing);
       expect(phoneField(), findsOneWidget);
       expect(otpField(), findsOneWidget);
-      final phoneRect = tester.getRect(phoneField());
-      final sendOtpRect = tester.getRect(find.text('Send OTP'));
-      final otpLabelRect = tester.getRect(find.text('Enter OTP'));
-      expect(sendOtpRect.top, greaterThanOrEqualTo(phoneRect.bottom));
-      expect(sendOtpRect.bottom, lessThan(otpLabelRect.top));
-      expect(phoneRect.right - sendOtpRect.right, inInclusiveRange(0, 8));
     });
 
     testWidgets('requests an OTP for the entered Indian number',
@@ -195,7 +162,8 @@ void main() {
       await requestOtp(tester);
 
       expect(repository.sentTo, ['+919876543210']);
-      expect(find.text('Resend OTP'), findsOneWidget);
+      expect(find.text('Enter the 6-digit code sent to +91 9876543210.'),
+          findsOneWidget);
     });
 
     testWidgets('does not request OTP for an invalid Indian number',

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:adhocx_employee/features/home/widgets/employee_home_header.dart';
 import 'package:adhocx_employee/features/home/widgets/upcoming_trip_card.dart';
 import 'package:adhocx_employee/features/schedule/widgets/schedule_widgets.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
-import 'package:adhocx_employee/shared/illustrations/trip_illustrations.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
+import 'package:adhocx_employee/state/employee_feature_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -61,8 +62,12 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     EmployeeDataProvider? data;
+    EmployeeFeatureProvider? features;
     try {
       data = context.watch<EmployeeDataProvider>();
+    } catch (_) {}
+    try {
+      features = context.watch<EmployeeFeatureProvider>();
     } catch (_) {}
 
     final today = DateTime.now();
@@ -96,6 +101,16 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            EmployeeHomeHeader(
+              title: 'Upcoming trips',
+              unreadCount: data?.unreadNotificationsCount ?? 0,
+              noShowCount: features?.noShowCount ?? 0,
+              noShowLimit: features?.noShowLimit,
+              onNoShows: () => context.push(AppRoutes.myNoShows),
+              onNotifications: () =>
+                  context.push(AppRoutes.notificationsCenter),
+              onSos: () => context.push(AppRoutes.safetySos),
+            ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () => _loadTrips(force: true),
@@ -127,24 +142,20 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
                       )
                     else if (tripsByDay.isEmpty)
                       AppCard(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                          vertical: AppSpacing.md,
-                        ),
+                        padding: AppSpacing.paddingXl,
                         child: Column(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const EmptyScheduleIllustration(
-                              width: 44,
-                              height: 44,
+                            Icon(
+                              Icons.event_available_rounded,
+                              size: 36,
+                              color: p.accent,
                             ),
-                            const SizedBox(height: AppSpacing.sm),
+                            const SizedBox(height: AppSpacing.md),
                             Text(
                               'No upcoming trips',
                               style: AppTypography.h4(
                                 color: p.textPrimary,
                                 fontWeight: FontWeight.w700,
-                                fontSize: 14,
                               ),
                             ),
                             const SizedBox(height: AppSpacing.xs),
@@ -153,7 +164,6 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
                               textAlign: TextAlign.center,
                               style: AppTypography.caption(
                                 color: p.textSecondary,
-                                fontSize: 11,
                               ),
                             ),
                           ],
@@ -206,6 +216,7 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: const EmployeeBottomNavBar(currentIndex: 0),
     );
   }
 }
@@ -236,30 +247,20 @@ class _LiveTripBanner extends StatelessWidget {
       borderColor: p.accentTint,
       child: Row(
         children: [
-          SizedBox(
-            width: 24,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Icon(
-                Icons.arrow_back_rounded,
-                color: p.accent,
-                size: 18,
-              ),
-            ),
-          ),
+          Icon(Icons.directions_car_filled_rounded, color: p.accent, size: 18),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               'Live trip: $title${time.isNotEmpty ? ' at $time' : ''}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
               style: AppTypography.caption(
                 color: p.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          const SizedBox(width: 24),
+          Icon(Icons.arrow_upward_rounded, color: p.accent, size: 18),
         ],
       ),
     );

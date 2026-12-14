@@ -275,7 +275,7 @@ class _EmployeeIdentityCard extends StatelessWidget {
                       borderRadius: AppRadius.borderPill,
                     ),
                     child: Text(
-                      'Emp ID: $employeeId',
+                      employeeId,
                       style: AppTypography.micro(
                         color: AppColors.employeeHeader,
                         fontWeight: FontWeight.w600,

@@ -178,13 +178,6 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
           b['pickupTime']?.toString() ?? b['shiftTime']?.toString() ?? '',
         );
       });
-    final hasTripsToday = upcomingTrips.any((trip) {
-      final date = DateTime.tryParse(trip['date']?.toString() ?? '');
-      return date != null &&
-          date.year == today.year &&
-          date.month == today.month &&
-          date.day == today.day;
-    });
 
     return Scaffold(
       backgroundColor:
@@ -200,6 +193,7 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
                 greeting: widget.greeting,
                 unreadCount: unreadCount,
                 noShowCount: features?.noShowCount ?? 0,
+                noShowLimit: features?.noShowLimit,
                 onNoShows: () => context.push(AppRoutes.myNoShows),
                 onNotifications: () =>
                     context.push(AppRoutes.notificationsCenter),
@@ -278,8 +272,6 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
                         _ActiveTripContent(
                           trip: nextTrip!,
                         )
-                      else if (!hasTripsToday)
-                        _NoTripsTodayCard(date: startOfToday)
                       else
                         _NoActiveTripCard(
                           message: nextTrip?['message']?.toString() ??
@@ -577,6 +569,7 @@ class _ActiveTripContent extends StatelessWidget {
           name: driver?['name']?.toString() ??
               driver?['fullName']?.toString() ??
               'Driver not assigned',
+          rating: driver?['rating'],
           vehicleModel: vehicle?['model']?.toString() ??
               vehicle?['vehicleType']?.toString() ??
               '',
@@ -586,6 +579,9 @@ class _ActiveTripContent extends StatelessWidget {
           onCall: driver == null
               ? null
               : () => launchDriverCall(context, driverPhone),
+          onMessage: driver == null
+              ? null
+              : () => launchDriverMessage(context, driverPhone),
         ),
       ],
     );
@@ -815,15 +811,19 @@ class _MapLabel extends StatelessWidget {
 
 class _DriverContactCard extends StatelessWidget {
   final String name;
+  final Object? rating;
   final String vehicleModel;
   final String vehicleNumber;
   final VoidCallback? onCall;
+  final VoidCallback? onMessage;
 
   const _DriverContactCard({
     required this.name,
+    required this.rating,
     required this.vehicleModel,
     required this.vehicleNumber,
     required this.onCall,
+    required this.onMessage,
   });
 
   @override
@@ -832,64 +832,133 @@ class _DriverContactCard extends StatelessWidget {
     return AppCard(
       borderColor: AppColors.employeeBorder,
       borderRadius: AppRadius.borderXxl,
-      child: Row(
+      child: Column(
         children: [
-          const CircleAvatar(
-            radius: 24,
-            backgroundColor: AppColors.employeeTint,
-            child: Icon(
-              Icons.person_rounded,
-              color: AppColors.employeeHeader,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyMedium(
-                    color: p.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 24,
+                backgroundColor: AppColors.employeeTint,
+                child: Icon(
+                  Icons.person_rounded,
+                  color: AppColors.employeeHeader,
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    [vehicleModel, vehicleNumber]
-                        .where((value) => value.isNotEmpty)
-                        .join(' · '),
-                    style: AppTypography.caption(color: p.textSecondary),
-                  ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.bodyMedium(
+                              color: p.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (rating is num) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          const Icon(Icons.star_rounded,
+                              size: 16, color: AppColors.starAmber),
+                          Text(
+                            (rating as num).toStringAsFixed(1),
+                            style: AppTypography.caption(color: p.textPrimary),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        [vehicleModel, vehicleNumber]
+                            .where((value) => value.isNotEmpty)
+                            .join(' · '),
+                        style: AppTypography.caption(color: p.textSecondary),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          if (onCall != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            IconButton(
-              tooltip: 'Call driver',
-              onPressed: onCall,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(
-                width: 48,
-                height: 48,
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: _DriverActionButton(
+                  label: 'Call',
+                  icon: Icons.call_rounded,
+                  filled: true,
+                  onPressed: onCall,
+                ),
               ),
-              icon: Image.asset(
-                'assets/images/driver_call_icon.png',
-                width: 40,
-                height: 40,
-                semanticLabel: 'Call driver',
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _DriverActionButton(
+                  label: 'Message',
+                  icon: Icons.chat_rounded,
+                  onPressed: onMessage,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _DriverActionButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool filled;
+  final VoidCallback? onPressed;
+
+  const _DriverActionButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.filled = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: AppRadius.borderMd,
+      side: const BorderSide(color: AppColors.employeeHeader),
+    );
+    return SizedBox(
+      height: 42,
+      child: filled
+          ? ElevatedButton.icon(
+              onPressed: onPressed,
+              icon: Icon(icon, size: 16),
+              label: Text(label),
+              style: ElevatedButton.styleFrom(
+                foregroundColor: Colors.white,
+                backgroundColor: AppColors.employeeHeader,
+                elevation: 0,
+                shape: shape,
+              ),
+            )
+          : OutlinedButton.icon(
+              onPressed: onPressed,
+              icon: Icon(icon, size: 16),
+              label: Text(label),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.employeeHeader,
+                side: const BorderSide(color: AppColors.employeeHeader),
+                shape: shape,
+              ),
+            ),
     );
   }
 }
@@ -929,48 +998,6 @@ class _RoutePointRow extends StatelessWidget {
   }
 }
 
-class _NoTripsTodayCard extends StatelessWidget {
-  const _NoTripsTodayCard({required this.date});
-
-  final DateTime date;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = EmployeePalette.of(context);
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(20, 64, 20, 20),
-      borderColor: AppColors.employeeBorder,
-      borderRadius: BorderRadius.circular(20),
-      backgroundColor: p.surface,
-      child: Column(
-        children: [
-          const NoTripsTodayIllustration(width: 180, height: 170),
-          const SizedBox(height: AppSpacing.huge + AppSpacing.sm),
-          Text(
-            'No trips scheduled today',
-            textAlign: TextAlign.center,
-            style: AppTypography.h4(
-              color: p.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'You have no company-assigned pickups or drops for '
-            '${formatScheduleDayCompactLabel(date)}.',
-            textAlign: TextAlign.center,
-            style: AppTypography.body(
-              color: p.textSecondary,
-              fontSize: 14,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _NoActiveTripCard extends StatelessWidget {
   final String message;
 
@@ -983,7 +1010,7 @@ class _NoActiveTripCard extends StatelessWidget {
       padding: AppSpacing.paddingXl,
       child: Column(
         children: [
-          const NoTripsTodayIllustration(),
+          const EmptyScheduleIllustration(),
           const SizedBox(height: AppSpacing.xl),
           Text(
             'No Upcoming Trips',

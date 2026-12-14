@@ -147,11 +147,21 @@ class _TripHistoryOverviewScreenState extends State<TripHistoryOverviewScreen> {
         backgroundColor: AppColors.employeeHeader,
         foregroundColor: Colors.white,
         iconColor: Colors.white,
-        leading: EmployeeBackButton(
-          color: Colors.white,
-          onPressed: () => context.canPop()
-              ? context.pop()
-              : context.go(AppRoutes.profileOverview),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.lg),
+          child: Center(
+            child: Material(
+              color: Colors.white.withValues(alpha: 0.12),
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                onPressed: () => context.canPop()
+                    ? context.pop()
+                    : context.go(AppRoutes.profileOverview),
+              ),
+            ),
+          ),
         ),
       );
 

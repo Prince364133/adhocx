@@ -62,17 +62,17 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(26, 24, 26, 24),
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SignOutConfirmBadge(),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
                     'Sign out?',
                     style: AppTypography.h2(
                       color: AppColors.textPrimaryLight,
-                      fontSize: 18,
+                      fontSize: 22,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -81,7 +81,6 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                     textAlign: TextAlign.center,
                     style: AppTypography.body(
                       color: AppColors.textSecondaryLight,
-                      fontSize: 14,
                     ),
                   ),
                   if (_errorMessage != null) ...[
@@ -95,40 +94,27 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                   const SizedBox(height: AppSpacing.xl),
                   SizedBox(
                     width: double.infinity,
-                    height: 48,
+                    height: 52,
                     child: ElevatedButton(
                       onPressed: _isSigningOut ? null : _signOut,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.error,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: const Color(0xFFAF443E),
+                        disabledBackgroundColor: AppColors.error.withAlpha(160),
                         shape: RoundedRectangleBorder(
                           borderRadius: AppRadius.borderMd,
                         ),
                         elevation: 0,
                       ),
                       child: _isSigningOut
-                          ? Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Text(
-                                  'Signing out...',
-                                  style: AppTypography.button(
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
                             )
                           : Text(
                               'Sign out',
@@ -145,7 +131,6 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                           ? null
                           : () => Navigator.of(context).maybePop(),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF3EBF6),
                         foregroundColor: AppColors.employeeHeader,
                         side: const BorderSide(
                           color: AppColors.employeeBorder,

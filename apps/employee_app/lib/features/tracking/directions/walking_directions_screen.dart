@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
-import 'package:adhocx_employee/shared/components/navigation/employee_app_bar.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
@@ -51,8 +50,9 @@ class WalkingDirectionsScreen extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      EmployeeBackButton(
-                        color: Colors.white,
+                      MapOverlayButton(
+                        icon: Icons.arrow_back,
+                        tooltip: 'Back',
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
                       const SizedBox(width: AppSpacing.md),

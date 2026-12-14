@@ -26,14 +26,6 @@ http.Response _ok(Object data, [int status = 200]) => http.Response(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Finder contactFormSaveButton() => find.descendant(
-        of: find.byType(EmergencyContactFormScreen),
-        matching: find.byType(EmployeePrimaryButton),
-      );
-
-  double compactSheetHeightLimit(WidgetTester tester) =>
-      tester.view.physicalSize.height / tester.view.devicePixelRatio * 0.8;
-
   late GoRouter router;
   late EmployeeDataProvider dataProvider;
 
@@ -118,10 +110,6 @@ void main() {
                 : const EmergencyContactFormArgs(),
           ),
         ),
-        GoRoute(
-          path: '/profile/manage-contacts/access',
-          builder: (_, __) => const EmergencyContactAccessScreen(),
-        ),
       ],
     );
   });
@@ -164,19 +152,13 @@ void main() {
 
     await tester.tap(find.text('Add manually'));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
-    expect(find.text('Add emergency contact'), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(BottomSheet)).height,
-      lessThan(compactSheetHeightLimit(tester)),
-    );
     await tester.enterText(find.byType(TextFormField).at(0), 'Casey Example');
     await tester.enterText(
       find.byType(TextFormField).at(1),
       '98765 43210',
     );
     await tester.tap(find.text('Partner'));
-    await tester.tap(contactFormSaveButton());
+    await tester.tap(find.byType(EmployeePrimaryButton));
     await tester.pumpAndSettle();
 
     expect(find.text('Casey Example'), findsOneWidget);
@@ -188,14 +170,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.edit_rounded));
     await tester.pumpAndSettle();
-    expect(find.byType(BottomSheet), findsOneWidget);
-    expect(find.text('Edit emergency contact'), findsOneWidget);
-    expect(
-      tester.getSize(find.byType(BottomSheet)).height,
-      lessThan(compactSheetHeightLimit(tester)),
-    );
     await tester.enterText(find.byType(TextFormField).at(0), 'Casey Updated');
-    await tester.tap(contactFormSaveButton());
+    await tester.tap(find.byType(EmployeePrimaryButton));
     await tester.pumpAndSettle();
 
     expect(find.text('Casey Updated'), findsOneWidget);
@@ -226,8 +202,7 @@ void main() {
     await tester.tap(find.text('Add from phone contacts'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     expect(find.text('Select contacts'), findsOneWidget);
     expect(find.text('Alex Morgan'), findsOneWidget);
