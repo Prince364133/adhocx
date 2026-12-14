@@ -67,15 +67,15 @@ class SignOutConfirmBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 84,
-      height: 84,
+      width: 56,
+      height: 56,
       decoration: BoxDecoration(
         color: AppColors.errorContainer,
         shape: BoxShape.circle,
         border: Border.all(color: AppColors.errorContainer, width: 2),
       ),
       child: const Center(
-        child: Icon(Icons.logout_rounded, size: 44, color: AppColors.error),
+        child: Icon(Icons.logout_rounded, size: 22, color: AppColors.error),
       ),
     );
   }
@@ -96,10 +96,9 @@ class DeleteAccountDangerBadge extends StatelessWidget {
         border: Border.all(color: AppColors.errorContainer, width: 2),
       ),
       child: const Center(
-        child: Icon(Icons.delete_forever_rounded, size: 44, color: AppColors.error),
+        child: Icon(Icons.delete_forever_rounded,
+            size: 44, color: AppColors.error),
       ),
     );
   }
 }
-
-

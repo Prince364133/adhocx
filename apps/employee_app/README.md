@@ -16,7 +16,7 @@ Batch 01 delivers the complete user entry, authentication, corporate eligibility
 | # | Screen Name | Route Path | Description |
 |---|---|---|---|
 | **01** | `SplashScreen` | `/` | Dark navy background (`#010D2D`), AdhocX logo with orange "X", auto-transition after 2.4s |
-| **02** | `WelcomeScreen` | `/welcome` | Supplied car-and-office photo, "Your office ride, made simple", "Get started" CTA |
+| **02** | `WelcomeScreen` | `/welcome` | Employee-branded welcome screen with the supplied car photo, "CORPORATE COMMUTE" label, "Your office ride, made simple" heading, and "Get started" CTA |
 | **03** | `MobileNumberScreen` | `/mobile-number` | One screen for Indian phone entry, six-digit OTP, resend countdown, and sign-in |
 | **04** | `EmployeeVerificationScreen` | `/employee-verified` | Employee ID, organization, and office confirmation |
 | **05** | `LocationPermissionScreen` | `/permission-location` | Location permission explanation and actions |

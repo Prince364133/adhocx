@@ -2,17 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 
 class EmployeeAuthPhotoBackdrop extends StatelessWidget {
-  const EmployeeAuthPhotoBackdrop({super.key});
+  const EmployeeAuthPhotoBackdrop({
+    super.key,
+    required this.imageHeightFactor,
+    this.imageAlignment = Alignment.topCenter,
+  });
+
+  final double imageHeightFactor;
+  final Alignment imageAlignment;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          'assets/images/employee_auth_car.jpeg',
-          fit: BoxFit.cover,
-          alignment: Alignment.center,
+        const ColoredBox(color: AppColors.deepPurple),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: MediaQuery.sizeOf(context).height * imageHeightFactor,
+          child: Image.asset(
+            'assets/images/employee_auth_car.jpeg',
+            fit: BoxFit.cover,
+            alignment: imageAlignment,
+          ),
         ),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -20,12 +34,12 @@ class EmployeeAuthPhotoBackdrop extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withAlpha(51),
-                Colors.transparent,
-                AppColors.deepPurple.withAlpha(170),
-                AppColors.deepPurple.withAlpha(238),
+                Color(0x33000000),
+                Color(0x00000000),
+                Color(0x991E0758),
+                AppColors.deepPurple,
               ],
-              stops: const [0, 0.34, 0.7, 1],
+              stops: const [0, 0.38, 0.68, 1],
             ),
           ),
         ),
@@ -50,7 +64,7 @@ class EmployeeAuthPanel extends StatelessWidget {
       width: double.infinity,
       decoration: const BoxDecoration(
         color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Align(
         alignment: Alignment.topCenter,
