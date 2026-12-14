@@ -127,7 +127,7 @@ function buildDay() {
   }
 
   // ---- SOS around the IST midnights ----
-  const sos = (id: string, routeId: string, at: string) => db.insert('corporateSosAlert', { id, routeId, createdAt: new Date(at), status: 'RESOLVED' });
+  const sos = (id: string, routeId: string, at: string) => db.insert('corporateSosAlert', { id, tenantId: 'tA', routeId, createdAt: new Date(at), status: 'RESOLVED' });
   sos('sos-1', loginRoutes.o1[0], '2026-11-02T18:29:59.999Z');
   sos('sos-2', loginRoutes.o1[1], '2026-11-02T18:30:00.000Z');
   sos('sos-3', loginRoutes.o2[0], '2026-11-03T18:29:59.999Z');
@@ -144,7 +144,7 @@ function buildDay() {
   db.insert('corporateRoute', { id: 'rt-b', tenantId: 'tB', officeId: 'oB', shiftDate: D3, shiftTime: '09:00', direction: 'LOGIN', maxCapacity: 4, assignedPassengerCount: 1, status: 'COMPLETED' });
   db.insert('corporateRouteStop', { id: 'st-b', routeId: 'rt-b', employeeId: 'emp-b', status: 'BOARDED', plannedEta: ist(8), actualArrivalTime: ist(8, 30) });
   db.insert('corporateTransportRequest', { id: 'req-b', tenantId: 'tB', employeeId: 'emp-b', scheduledDate: D3, shiftTime: '09:00', direction: 'LOGIN', status: 'COMPLETED' });
-  db.insert('corporateSosAlert', { id: 'sos-b', routeId: 'rt-b', createdAt: ist(10), status: 'ACTIVE' });
+  db.insert('corporateSosAlert', { id: 'sos-b', tenantId: 'tB', routeId: 'rt-b', createdAt: ist(10), status: 'ACTIVE' });
 
   return { db, assignedLogout };
 }

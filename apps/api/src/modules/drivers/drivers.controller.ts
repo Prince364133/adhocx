@@ -21,6 +21,7 @@ import {
   UserRole,
   DriverLocationPingDto,
   ValidateFleetCodeDto,
+  SubmitDocumentUpdateDto,
 } from '@adhocx/contracts';
 import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from '../../common';
 import { DriversService } from './drivers.service';
@@ -131,5 +132,18 @@ export class DriversController {
     @UploadedFile() file?: { buffer: Buffer; originalname: string; mimetype: string; size: number },
   ) {
     return this.driversService.uploadDocument(user.id, dto, file);
+  }
+
+  @Post('documents/submit-update')
+  @Roles(UserRole.DRIVER, UserRole.ADMIN, UserRole.VENDOR)
+  @ApiOperation({
+    summary:
+      'Submit re-uploaded documents for Document Update Verification (sets driver OFFLINE until approved)',
+  })
+  async submitDocumentUpdate(
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: SubmitDocumentUpdateDto,
+  ) {
+    return this.driversService.submitDocumentUpdate(user.id, dto);
   }
 }

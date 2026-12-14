@@ -9,6 +9,7 @@ import '../../shared/theme/app_radius.dart';
 import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_typography.dart';
 import '../../shared/widgets/app_primary_button.dart';
+import '../../widgets/common/contact_otp_verification_dialog.dart';
 import '../../core/utils/app_toast.dart';
 import '../../core/utils/name_utils.dart';
 
@@ -26,6 +27,7 @@ class _UserOrganizationInformationScreenState
     extends State<UserOrganizationInformationScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _isFullNameLocked = false;
 
   final _formKey = GlobalKey<FormState>();
 
@@ -114,6 +116,7 @@ class _UserOrganizationInformationScreenState
           // Contact Details
           final rawContactName = (merged['fullName'] ?? user?.fullName ?? '').toString();
           _fullNameController.text = !isPlaceholderName(rawContactName) ? rawContactName : '';
+          _isFullNameLocked = _fullNameController.text.trim().isNotEmpty;
           _phoneController.text =
               clean10(merged['phone'] ?? user?.phone ?? '');
           _emailController.text =
@@ -177,18 +180,13 @@ class _UserOrganizationInformationScreenState
       }
 
       final fullName = _fullNameController.text.trim();
-      final phone = formatPhone(_phoneController.text.trim());
-      final email = _emailController.text.trim();
       final altPhone = formatPhone(_altPhoneController.text.trim());
       final emergencyPhone = formatPhone(_emergencyPhoneController.text.trim());
       final orgName = _orgNameController.text.trim();
       final location = _locationController.text.trim();
 
       final payload = {
-        'fullName': fullName,
-        'phone': phone,
-        'email': email,
-        'billingEmail': email,
+        if (!_isFullNameLocked && fullName.isNotEmpty) 'fullName': fullName,
         'alternatePhone': altPhone,
         'emergencyContactPhone': emergencyPhone,
         'organizationName': orgName,
@@ -200,18 +198,12 @@ class _UserOrganizationInformationScreenState
 
       await UserService.instance.updateVendorProfile(payload);
 
-      // Keep Auth session updated
-      AuthService.instance.updateCurrentUser(
-        fullName: fullName.isNotEmpty ? fullName : null,
-        phone: phone.isNotEmpty ? phone : null,
-        email: email.isNotEmpty ? email : null,
-      );
-      try {
-        await AuthService.instance.updateUserProfile(
-          fullName: fullName.isNotEmpty ? fullName : null,
-          phone: phone.isNotEmpty ? phone : null,
-        );
-      } catch (_) {}
+      if (!_isFullNameLocked && fullName.isNotEmpty) {
+        AuthService.instance.updateCurrentUser(fullName: fullName);
+        try {
+          await AuthService.instance.updateUserProfile(fullName: fullName);
+        } catch (_) {}
+      }
 
       if (mounted) {
         Fluttertoast.showToast(
@@ -229,6 +221,89 @@ class _UserOrganizationInformationScreenState
     }
   }
 
+  Future<void> _openOtpContactUpdate(String channel) async {
+    final isEmail = channel == 'EMAIL';
+    final currentVal =
+        isEmail ? _emailController.text.trim() : _phoneController.text.trim();
+    final updated = await showContactOtpVerificationDialog(
+      context: context,
+      channel: channel,
+      currentValue: currentVal,
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        if (isEmail && updated.email != null) {
+          _emailController.text = updated.email!;
+        } else if (!isEmail && updated.phone != null) {
+          final digits = updated.phone!.replaceAll(RegExp(r'\D'), '');
+          _phoneController.text =
+              digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+        }
+      });
+      AppToast.showSuccess(
+        isEmail
+            ? 'Email verified and updated!'
+            : 'Mobile number verified and updated!',
+        context: context,
+      );
+    }
+  }
+
+  Widget _buildOtpContactTile({
+    required String label,
+    required String value,
+    required IconData icon,
+    required VoidCallback onTapUpdate,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTypography.caption(
+            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.bgDark : AppColors.bgLight,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(
+              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: isDark ? AppColors.primaryLight : AppColors.primary, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  value.isNotEmpty ? value : 'Not set',
+                  style: AppTypography.body(
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: onTapUpdate,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: Text(value.isNotEmpty ? 'Update via OTP' : 'Verify & Add'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,
@@ -236,6 +311,7 @@ class _UserOrganizationInformationScreenState
     required IconData prefixIcon,
     TextInputType keyboardType = TextInputType.text,
     bool isRequired = false,
+    bool enabled = true,
     String? Function(String?)? validator,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -254,6 +330,7 @@ class _UserOrganizationInformationScreenState
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
+          enabled: enabled,
           keyboardType: keyboardType,
           inputFormatters: isPhone
               ? [
@@ -589,15 +666,16 @@ class _UserOrganizationInformationScreenState
                         ),
                         child: Column(
                           children: [
-                            // Full Name
+                            // Full Name (locked once set)
                             _buildTextField(
                               controller: _fullNameController,
-                              label: 'Full Name *',
+                              label: _isFullNameLocked ? 'Full Name (Locked)' : 'Full Name *',
                               hintText: 'Enter your name as the app user',
-                              prefixIcon: Icons.person_outline,
-                              isRequired: true,
+                              prefixIcon: _isFullNameLocked ? Icons.lock_outline : Icons.person_outline,
+                              enabled: !_isFullNameLocked,
+                              isRequired: !_isFullNameLocked,
                               validator: (val) {
-                                if (val == null || val.trim().length < 2) {
+                                if (!_isFullNameLocked && (val == null || val.trim().length < 2)) {
                                   return 'Please enter your full name';
                                 }
                                 return null;
@@ -605,42 +683,23 @@ class _UserOrganizationInformationScreenState
                             ),
                             const SizedBox(height: AppSpacing.md),
 
-                            // Official Mobile Number
-                            _buildTextField(
-                              controller: _phoneController,
-                              label: 'Official Mobile Number *',
-                              hintText: '98765 43210',
-                              prefixIcon: Icons.phone_outlined,
-                              keyboardType: TextInputType.phone,
-                              isRequired: true,
-                              validator: (val) {
-                                final p = val?.trim() ?? '';
-                                final d = p.replaceAll(RegExp(r'\D'), '');
-                                if (d.length != 10) {
-                                  return 'Enter a valid 10-digit mobile number';
-                                }
-                                return null;
-                              },
+                            // Official Mobile Number (OTP protected)
+                            _buildOtpContactTile(
+                              label: 'Official Mobile Number (OTP Verified)',
+                              value: _phoneController.text.trim().isNotEmpty
+                                  ? '+91 ${_phoneController.text.trim()}'
+                                  : '',
+                              icon: Icons.phone_outlined,
+                              onTapUpdate: () => _openOtpContactUpdate('PHONE'),
                             ),
                             const SizedBox(height: AppSpacing.md),
 
-                            // Official Email Address
-                            _buildTextField(
-                              controller: _emailController,
-                              label: 'Official Email Address *',
-                              hintText: 'e.g. yourname@company.com',
-                              prefixIcon: Icons.email_outlined,
-                              keyboardType: TextInputType.emailAddress,
-                              isRequired: true,
-                              validator: (val) {
-                                final e = val?.trim().toLowerCase() ?? '';
-                                if (e.isEmpty ||
-                                    !e.contains('@') ||
-                                    !e.contains('.')) {
-                                  return 'Enter a valid official email address';
-                                }
-                                return null;
-                              },
+                            // Official Email Address (OTP protected)
+                            _buildOtpContactTile(
+                              label: 'Official Email Address (OTP Verified)',
+                              value: _emailController.text.trim(),
+                              icon: Icons.email_outlined,
+                              onTapUpdate: () => _openOtpContactUpdate('EMAIL'),
                             ),
                             const SizedBox(height: AppSpacing.md),
 

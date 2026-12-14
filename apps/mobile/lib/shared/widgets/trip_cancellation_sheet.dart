@@ -31,7 +31,6 @@ class TripCancellationSheet extends StatefulWidget {
 
 class _TripCancellationSheetState extends State<TripCancellationSheet> {
   String _selectedReason = 'Driver taking too long to arrive';
-  String _preOtpAction = 'CANCEL_AND_REFUND';
   final TextEditingController _otherController = TextEditingController();
   bool _isSubmitting = false;
 
@@ -61,7 +60,7 @@ class _TripCancellationSheetState extends State<TripCancellationSheet> {
 
     final status = (widget.trip['status'] ?? '').toString().toUpperCase();
     final isPostOtp = status == 'IN_PROGRESS' || status == 'STARTED';
-    final action = isPostOtp ? 'CANCEL_AND_REFUND' : _preOtpAction;
+    const action = 'CANCEL_AND_REFUND';
 
     setState(() => _isSubmitting = true);
     try {
@@ -71,9 +70,7 @@ class _TripCancellationSheetState extends State<TripCancellationSheet> {
         Fluttertoast.showToast(
           msg: isPostOtp
               ? 'Trip cancelled. ₹100 fine deducted and balance refunded to your wallet.'
-              : (_preOtpAction == 'REDISPATCH_DRIVER'
-                  ? 'Driver unassigned. Searching for a replacement driver.'
-                  : 'Trip cancelled and full fare refunded to your wallet.'),
+              : 'Trip cancelled and full fare refunded to your wallet.',
           backgroundColor: AppColors.primary,
         );
         Navigator.of(context).pop(true);
@@ -259,43 +256,28 @@ class _TripCancellationSheetState extends State<TripCancellationSheet> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Text('Choose Action',
-                        style: AppTypography.caption(
-                            color: isDark
-                                ? AppColors.textMutedDark
-                                : AppColors.textMutedLight,
-                            fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ChoiceChip(
-                            label: const Text('Cancel & Refund',
-                                style: TextStyle(fontSize: 12)),
-                            selected: _preOtpAction == 'CANCEL_AND_REFUND',
-                            onSelected: (v) {
-                              if (v) {
-                                setState(
-                                    () => _preOtpAction = 'CANCEL_AND_REFUND');
-                              }
-                            },
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentGreen.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                            color: AppColors.accentGreen.withValues(alpha: 0.3)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.account_balance_wallet_outlined,
+                              size: 16, color: AppColors.accentGreenDark),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Pre-OTP cancellation ends this booking immediately and refunds the full held fare to your wallet.',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w500),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ChoiceChip(
-                            label: const Text('Find Another Cab',
-                                style: TextStyle(fontSize: 12)),
-                            selected: _preOtpAction == 'REDISPATCH_DRIVER',
-                            onSelected: (v) {
-                              if (v) {
-                                setState(
-                                    () => _preOtpAction = 'REDISPATCH_DRIVER');
-                              }
-                            },
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.md),

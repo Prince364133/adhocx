@@ -344,6 +344,7 @@ describe('Corporate Autonomous Dispatch & Dynamic Traffic Advancer (DDA)', () =>
       expect(mockDb.corporateDriverEarning.create).toHaveBeenCalledWith({
         data: {
           driverId,
+          fleetId: null,
           routeId,
           routeFarePaise: BigInt(80000),
           approachBonusPaise: BigInt(0),

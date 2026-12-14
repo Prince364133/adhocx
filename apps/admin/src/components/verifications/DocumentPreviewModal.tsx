@@ -342,26 +342,35 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
             if (isPdf) {
               return (
                 <div
-                  className="bg-surface-elevated flex flex-col items-center justify-center gap-4"
+                  className="bg-surface-elevated flex flex-col items-center justify-center gap-3 overflow-hidden"
                   style={{
-                    width: "600px",
-                    height: "400px",
+                    width: "680px",
+                    height: "520px",
+                    maxWidth: "90vw",
+                    maxHeight: "75vh",
                     borderRadius: "8px",
                   }}
                 >
-                  <FileText size={48} color="var(--text-brand)" />
-                  <span className="text-primary font-semibold">
-                    PDF Document: {activeDoc.title || activeDoc.documentType}
-                  </span>
-                  <a
-                    href={resolvedUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="py-2 px-4 bg-brand font-semibold text-md flex items-center gap-tight"
-                    style={{ borderRadius: "6px", color: "#fff" }}
-                  >
-                    <ExternalLink size={14} /> Open in New Tab
-                  </a>
+                  <iframe
+                    src={resolvedUrl}
+                    title={activeDoc.title || activeDoc.documentType}
+                    className="w-full flex-1 border-0 bg-white"
+                  />
+                  <div className="flex items-center justify-between w-full px-4 py-2 border-t">
+                    <span className="text-primary font-semibold text-sm flex items-center gap-2">
+                      <FileText size={16} color="var(--text-brand)" />
+                      {activeDoc.title || activeDoc.documentType}
+                    </span>
+                    <a
+                      href={resolvedUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="py-1.5 px-3 bg-brand font-semibold text-xs flex items-center gap-tight"
+                      style={{ borderRadius: "6px", color: "#fff" }}
+                    >
+                      <ExternalLink size={13} /> Open in New Tab
+                    </a>
+                  </div>
                 </div>
               );
             }

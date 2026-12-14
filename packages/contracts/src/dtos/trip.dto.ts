@@ -67,7 +67,7 @@ export class CancelTripDto {
   @IsString()
   reason!: string;
 
-  /** Pre-OTP vendor choice: refund full prepaid fare to wallet or cancel driver & redispatch another cab. */
+  /** Cancellation action. Driver/Vendor cancellations always cancel and refund (`CANCEL_AND_REFUND`); `REDISPATCH_DRIVER` is restricted to explicit Admin overrides. */
   @IsOptional()
   @IsIn(['CANCEL_AND_REFUND', 'REDISPATCH_DRIVER'])
   action?: 'CANCEL_AND_REFUND' | 'REDISPATCH_DRIVER';
@@ -173,6 +173,7 @@ export class TripResponseDto {
   cancellationFineAmount?: number;
   cancellationRefundAmount?: number;
   cancelledByRole?: UserRole | string;
+  cancellationReason?: string;
   createdAt!: string;
   updatedAt!: string;
 }

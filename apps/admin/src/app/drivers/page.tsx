@@ -1407,6 +1407,11 @@ export default function DriversPage() {
                   Fleet: {(selectedDriver as any).fleet.name} ({(selectedDriver as any).fleet.code})
                 </span>
               )}
+              {(selectedDriver as any).accountStatus === "DISABLED" && (
+                <span className="ml-2 px-2 py-0.5 rounded text-xs font-bold uppercase bg-red-500/15 text-red-400 border border-red-500/30">
+                  Account Disabled
+                </span>
+              )}
             </div>
           </div>
 

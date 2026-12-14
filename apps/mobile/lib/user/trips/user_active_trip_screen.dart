@@ -17,6 +17,7 @@ import '../../shared/widgets/trip_rating_bottom_sheet.dart';
 import '../../shared/widgets/trip_address_editor_sheet.dart';
 import '../../shared/widgets/trip_cancellation_sheet.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
+import '../widgets/live_approached_drivers_list.dart';
 import '../../core/utils/app_toast.dart';
 import '../../utils/geofence_utils.dart';
 import '../../utils/vehicle_utils.dart';
@@ -50,6 +51,9 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
   int _selectedVehicleIndex = 0;
 
   bool _isLoading = true;
+  bool _retrySearchingOverride = false;
+  DateTime? _retryInitiatedAt;
+  int? _retryBaselineAttempt;
   String? _errorMessage;
   late AnimationController _pulseController;
   Timer? _refreshTimer;
@@ -92,7 +96,12 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
     _tripRealtimeSub = GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
       if (!mounted) return;
       final activeId = (_trip?['id'] ?? _seedTripId)?.toString();
-      if (activeId != null && evt['tripId']?.toString() == activeId) {
+      final activeReqId = (_requirement?['id'] ?? _trip?['requirementId'] ?? _seedRequirementId)?.toString();
+      final evtTripId = evt['tripId']?.toString();
+      final evtReqId = evt['requirementId']?.toString();
+      final matchesTrip = activeId != null && activeId.isNotEmpty && evtTripId == activeId;
+      final matchesReq = activeReqId != null && activeReqId.isNotEmpty && evtReqId == activeReqId;
+      if (matchesTrip || matchesReq) {
         if (evt['event'] == 'TRIP_GEOFENCE_UPDATE' && _trip != null) {
           setState(() {
             _trip = {
@@ -134,6 +143,7 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_ensureVendorRealtimeConnected());
       _loadData(silent: true);
     }
   }
@@ -339,6 +349,11 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
           if (freshReq != null) {
             _requirement = freshReq;
             _errorMessage = null;
+            if (_shouldClearRetrySearchingOverride(freshReq)) {
+              _retrySearchingOverride = false;
+              _retryInitiatedAt = null;
+              _retryBaselineAttempt = null;
+            }
           }
           // Network-offline fallback only if live load returned nothing at all
           if (_trip == null && _requirement == null) {
@@ -350,6 +365,7 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
           }
           _isLoading = false;
         });
+        _startPeriodicRefresh();
         if (tripLoaded) {
           _checkTripCompletionPrompt();
         }
@@ -738,24 +754,61 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
     }
   }
 
+  bool _shouldClearRetrySearchingOverride(Map<String, dynamic> req) {
+    if (!_retrySearchingOverride) return false;
+    final st = req['status']?.toString().toUpperCase() ?? '';
+    if (st != 'NO_DRIVER_AVAILABLE') return false;
+    final offers = req['offers'] is List ? (req['offers'] as List) : const [];
+    final hasLiveSent = offers.any((o) => o is Map && o['status']?.toString().toUpperCase() == 'SENT');
+    if (hasLiveSent) return false;
+    final waves = _parseNum(req['dispatchWaves'], 0).toInt();
+    final maxWaves = _parseNum(req['maxWaves'], 3).toInt();
+    final attempt = _parseNum(req['dispatchAttempt'], 0).toInt();
+    final attemptProgressed = _retryBaselineAttempt != null && attempt > _retryBaselineAttempt!;
+    final timedOut = _retryInitiatedAt != null &&
+        DateTime.now().difference(_retryInitiatedAt!) > const Duration(seconds: 12);
+    return (attemptProgressed && waves >= maxWaves) || timedOut;
+  }
+
   Future<void> _handleRetryDispatch(BuildContext context, String reqId) async {
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _isLoading = true);
+    setState(() {
+      _retrySearchingOverride = true;
+      _retryInitiatedAt = DateTime.now();
+      _retryBaselineAttempt = _parseNum(_requirement?['dispatchAttempt'], 0).toInt();
+      if (_requirement != null) {
+        _requirement = {..._requirement!, 'status': 'DISPATCHING'};
+      }
+    });
     try {
-      await UserService.instance.retryRequirement(reqId);
+      final retried = await UserService.instance.retryRequirement(reqId);
       if (mounted) {
+        if (retried is Map) {
+          final retriedMap = Map<String, dynamic>.from(retried);
+          setState(() {
+            _requirement = retriedMap;
+            if (_shouldClearRetrySearchingOverride(retriedMap)) {
+              _retrySearchingOverride = false;
+              _retryInitiatedAt = null;
+              _retryBaselineAttempt = null;
+            }
+          });
+        }
         messenger.showSnackBar(
           const SnackBar(
             content: Text('Re-dispatch waves initiated. Searching for nearby verified drivers...'),
             backgroundColor: AppColors.success,
           ),
         );
-        await _loadData(silent: false);
         _startPeriodicRefresh();
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _retrySearchingOverride = false;
+          _retryInitiatedAt = null;
+          _retryBaselineAttempt = null;
+        });
         AppToast.showError(e);
       }
     }
@@ -1168,12 +1221,13 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
 
     final bool isCancelled = status == 'CANCELLED';
     final bool isExpired = status == 'EXPIRED';
-    final bool isNoDriver = status == 'NO_DRIVER_AVAILABLE';
+    final bool isNoDriver = status == 'NO_DRIVER_AVAILABLE' && !_retrySearchingOverride;
     final bool isSearching = !hasAssignedDriver &&
         !isCancelled &&
         !isExpired &&
         !isNoDriver &&
-        (status == 'POSTED' ||
+        (_retrySearchingOverride ||
+            status == 'POSTED' ||
             status == 'DISPATCHING' ||
             status == 'OPEN' ||
             status == 'PENDING');
@@ -1553,7 +1607,7 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                                                   borderRadius: BorderRadius.circular(AppRadius.xs),
                                                 ),
                                                 child: Text(
-                                                  'Wave $wave of 5',
+                                                  'Wave $wave of ${_parseNum(req['maxWaves'], 3).toInt()}',
                                                   style: const TextStyle(
                                                     fontSize: 10,
                                                     fontWeight: FontWeight.bold,
@@ -1659,6 +1713,11 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                                   ],
                                 ),
                                 const SizedBox(height: 12),
+                                LiveApproachedDriversList(
+                                  offers: req['offers'] is List ? (req['offers'] as List) : const [],
+                                  isDark: isDark,
+                                ),
+                                const SizedBox(height: 12),
                                 SizedBox(
                                   width: double.infinity,
                                   child: OutlinedButton.icon(
@@ -1678,63 +1737,213 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                           const SizedBox(height: AppSpacing.md),
                         ],
 
-                        // ── Cancelled Summary Card ──────────────────────────────
-                        if (isCancelled) ...[
-                          Container(
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            decoration: BoxDecoration(
-                              color: AppColors.error.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(AppRadius.lg),
-                              border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                        // ── Multi-Cab Batch Overview Banner (from Run Today) ─────
+                        if (widget.initialData?['isBatch'] == true &&
+                            widget.initialData?['batchItems'] is List &&
+                            (widget.initialData!['batchItems'] as List).length > 1) ...[
+                          Builder(
+                            builder: (context) {
+                              final batchItems = (widget.initialData!['batchItems'] as List)
+                                  .whereType<Map>()
+                                  .map((m) => Map<String, dynamic>.from(m))
+                                  .toList();
+                              final groupName =
+                                  widget.initialData?['groupName']?.toString() ?? 'Fleet Batch';
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                                  border: Border.all(
+                                    color: AppColors.primary.withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.cancel_outlined, color: AppColors.error, size: 28),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          const Text(
-                                            'Booking Cancelled',
-                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.error),
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.layers_rounded,
+                                            size: 18, color: AppColors.primary),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            '$groupName · ${batchItems.length} Cabs Dispatched',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 13,
+                                              color: AppColors.primary,
+                                            ),
                                           ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            'This requirement was cancelled before any driver was assigned. No driver was dispatched.',
-                                            style: TextStyle(fontSize: 11, color: isDark ? AppColors.textSecondaryDark : AppColors.slate700),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: batchItems.asMap().entries.map((entry) {
+                                        final idx = entry.key;
+                                        final item = entry.value;
+                                        final id = (item['id'] ?? item['requirementId'])?.toString();
+                                        final isSelected = id != null && id == rawReqId;
+                                        final vehType =
+                                            (item['vehicleType'] ?? 'CAB').toString().toUpperCase();
+                                        return InkWell(
+                                          onTap: (id == null || isSelected)
+                                              ? null
+                                              : () {
+                                                  context.pushReplacement(
+                                                    AppRoutes.userRequirementDetailsScreen,
+                                                    extra: {
+                                                      ...item,
+                                                      'requirementId': id,
+                                                      'isBatch': true,
+                                                      'batchId': widget.initialData?['batchId'],
+                                                      'groupName': groupName,
+                                                      'totalCabs': batchItems.length,
+                                                      'batchItems': batchItems,
+                                                    },
+                                                  );
+                                                },
+                                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: isSelected
+                                                  ? AppColors.primary
+                                                  : (isDark
+                                                      ? AppColors.surfaceDark
+                                                      : AppColors.surfaceLight),
+                                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                                              border: Border.all(
+                                                color: isSelected
+                                                    ? AppColors.primary
+                                                    : AppColors.borderLight,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              'Cab #${idx + 1} · $vehType',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: isSelected
+                                                    ? Colors.white
+                                                    : (isDark
+                                                        ? AppColors.textPrimaryDark
+                                                        : AppColors.textPrimaryLight),
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+
+                        // ── Cancelled Red Alert Summary Card ────────────────────
+                        if (isCancelled) ...[
+                          Builder(
+                            builder: (context) {
+                              final rawRole = (_trip?['cancelledByRole'] ?? req['cancelledByRole'] ?? '').toString().trim().toUpperCase();
+                              final cancellerLabel = rawRole == 'DRIVER'
+                                  ? 'Driver'
+                                  : rawRole == 'VENDOR'
+                                      ? 'You (Vendor)'
+                                      : rawRole == 'ADMIN'
+                                          ? 'Admin'
+                                          : 'System';
+                              final reasonText = (_trip?['cancellationReason'] ?? req['cancellationReason'] ?? '').toString().trim();
+                              final refundNum = _parseNum(_trip?['cancellationRefundAmount'], 0);
+                              final fineNum = _parseNum(_trip?['cancellationFineAmount'], 0);
+                              final refundLabel = refundNum > 0
+                                  ? '₹${refundNum.toStringAsFixed(0)} refunded to your wallet${fineNum > 0 ? ' (₹${fineNum.toStringAsFixed(0)} fine deducted)' : ''}.'
+                                  : 'Escrow hold released / refunded to your wallet ($rateStr).';
+
+                              return Container(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                decoration: BoxDecoration(
+                                  color: AppColors.error.withValues(alpha: isDark ? 0.18 : 0.1),
+                                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                                  border: Border.all(color: AppColors.error.withValues(alpha: 0.6), width: 1.5),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.error_rounded, color: AppColors.error, size: 28),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Ride Cancelled by $cancellerLabel',
+                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.error),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                reasonText.isNotEmpty
+                                                    ? 'Reason: $reasonText'
+                                                    : 'This ride has been cancelled and will not be dispatched further.',
+                                                style: TextStyle(fontSize: 12, color: isDark ? AppColors.textPrimaryDark : AppColors.slate700),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: isDark ? AppColors.surfaceDark : Colors.white,
+                                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                                        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.account_balance_wallet_outlined, size: 16, color: AppColors.success),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              refundLabel,
+                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.success),
+                                            ),
                                           ),
                                         ],
                                       ),
                                     ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? AppColors.surfaceDark : Colors.white,
-                                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                                    border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(Icons.account_balance_wallet_outlined, size: 16, color: AppColors.success),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          'Full escrow refund ($rateStr) was credited back to your wallet.',
-                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.success),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton.icon(
+                                        onPressed: () => context.push(AppRoutes.userCreateRequirementScreen),
+                                        icon: const Icon(Icons.replay_rounded, size: 18, color: Colors.white),
+                                        label: const Text(
+                                          'Rebook Trip',
+                                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.primary,
+                                          padding: const EdgeInsets.symmetric(vertical: 12),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                           const SizedBox(height: AppSpacing.md),
                         ],
@@ -1795,13 +2004,13 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            (_parseNum(req['dispatchWaves'], 0) >= 5) ? 'No Drivers Accepted' : 'No Driver Available Nearby',
+                                            (_parseNum(req['dispatchWaves'], 0) >= _parseNum(req['maxWaves'], 3).toInt()) ? 'No Drivers Accepted' : 'No Driver Available Nearby',
                                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.warning),
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            (_parseNum(req['dispatchWaves'], 0) >= 5)
-                                              ? 'All 5 dispatch waves completed without driver acceptance. You can retry dispatch or cancel for escrow refund.'
+                                            (_parseNum(req['dispatchWaves'], 0) >= _parseNum(req['maxWaves'], 3).toInt())
+                                              ? 'All ${_parseNum(req['maxWaves'], 3).toInt()} dispatch waves completed without driver acceptance. You can retry dispatch or cancel for escrow refund.'
                                               : 'No verified drivers with matching vehicle currently found nearby. Tap retry to search again or cancel for refund.',
                                             style: TextStyle(fontSize: 11, color: isDark ? AppColors.textSecondaryDark : AppColors.slate700),
                                           ),

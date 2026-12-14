@@ -15,7 +15,9 @@ import '../../core/networking/api_client.dart';
 import '../../core/utils/app_toast.dart';
 import '../../shared/widgets/pending_review_gate.dart';
 import 'models/cab_cart_item.dart';
+import 'models/fleet_template_model.dart';
 import 'requirement_draft_provider.dart';
+import 'services/fleet_template_service.dart';
 import 'widgets/add_cab_modal_bottom_sheet.dart';
 import 'widgets/saved_templates_modal.dart';
 
@@ -76,6 +78,32 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
       final draft = context.read<RequirementDraftProvider>();
       _cartNameController.text = draft.cartName;
       setState(() {});
+    }
+  }
+
+  Future<void> _saveDraftAsTemplate(RequirementDraftProvider draft) async {
+    if (draft.cabs.isEmpty) {
+      AppToast.showWarning('Add at least one cab to save as a template.', context: context);
+      return;
+    }
+    final name = _cartNameController.text.trim().isNotEmpty
+        ? _cartNameController.text.trim()
+        : (draft.cartName.trim().isNotEmpty ? draft.cartName.trim() : 'Corporate Fleet Manifest');
+    draft.setCartName(name);
+    final template = FleetTemplate(
+      id: 'tmpl_${DateTime.now().millisecondsSinceEpoch}',
+      name: name,
+      cabs: List<CabCartItem>.from(draft.cabs),
+      createdAt: DateTime.now(),
+      notes: 'Saved from Fleet Manifest builder',
+    );
+    await FleetTemplateService.instance.saveTemplate(template);
+    if (mounted) {
+      Fluttertoast.showToast(
+        msg: 'Saved "$name" as reusable template!',
+        backgroundColor: AppColors.success,
+        textColor: Colors.white,
+      );
     }
   }
 
@@ -897,7 +925,48 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
+
+                        // Manifest / Template Name + Save as Template
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(
+                              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _cartNameController,
+                                  onChanged: (v) => draft.setCartName(v),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Manifest / Template Name',
+                                    hintText: 'e.g. Morning Tech Park Shift',
+                                    isDense: true,
+                                    border: InputBorder.none,
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                onPressed: () => _saveDraftAsTemplate(draft),
+                                icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+                                label: const Text('Save Template', style: TextStyle(fontSize: 11)),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.primary,
+                                  side: const BorderSide(color: AppColors.primary),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 10),
 
                         // List of Cabs
                         ...draft.cabs.asMap().entries.map((entry) {

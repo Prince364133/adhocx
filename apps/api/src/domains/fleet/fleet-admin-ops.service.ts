@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AdminFleetPayoutQueryDto,
@@ -30,6 +31,7 @@ import { FleetFinanceService } from './portal/earnings-payouts/fleet-finance.ser
 import { FleetNotificationsService } from './portal/notifications/fleet-notifications.service';
 import { FleetSupportService } from './portal/support/fleet-support.service';
 import { getFleetIntelligence } from '../../modules/admin/ecosystem-intelligence.helper';
+import { NotificationsService } from '../../modules/notifications/notifications.service';
 
 const VALID_PAYOUT_TRANSITIONS: Record<FleetPayoutStatus, FleetPayoutStatus[]> = {
   [FleetPayoutStatus.REQUESTED]: [
@@ -58,6 +60,7 @@ export class FleetAdminOperationsService {
     private readonly fleetNotifications: FleetNotificationsService,
     private readonly fleetSupport: FleetSupportService,
     private readonly fleetFinance: FleetFinanceService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   private async ensureFleetExists(fleetId: string) {
@@ -1108,6 +1111,56 @@ export class FleetAdminOperationsService {
         actionUrl: `/support?ticketId=${existing.id}`,
       })
       .catch(() => null);
+
+    if (this.notifications) {
+      const fleetCreator = existing.createdById
+        ? await this.db.fleetAdminUser
+            ?.findUnique({
+              where: { id: existing.createdById },
+              select: { email: true, phone: true },
+            })
+            .catch(() => null)
+        : null;
+      const linkedUser =
+        fleetCreator && (fleetCreator.email || fleetCreator.phone)
+          ? await this.db.user
+              ?.findFirst({
+                where: {
+                  OR: [
+                    ...(fleetCreator.email ? [{ email: fleetCreator.email }] : []),
+                    ...(fleetCreator.phone ? [{ phone: fleetCreator.phone }] : []),
+                  ],
+                },
+                select: { id: true },
+              })
+              .catch(() => null)
+          : null;
+      if (linkedUser?.id) {
+        this.notifications.emitEvent(`user:${linkedUser.id}`, 'TICKET_STATUS_UPDATED', {
+          ticketId: existing.id,
+          status: dto.status,
+          resolutionText: note ?? '',
+        });
+        await this.notifications
+          .sendPushToUser(linkedUser.id, {
+            title: `Ticket ${existing.ticketNumber} ${dto.status}`,
+            body: note
+              ? `Status changed to ${dto.status}: ${note}`
+              : `Your support ticket status is now ${dto.status}.`,
+            type: 'SUPPORT' as any,
+            data: {
+              type: 'TICKET_STATUS_UPDATED',
+              ticketId: existing.id,
+              status: dto.status,
+              resolutionText: note ?? '',
+              route: `/support/tickets/${existing.id}`,
+            },
+            actionUrl: `/support/tickets/${existing.id}`,
+            saveInApp: true,
+          })
+          .catch(() => null);
+      }
+    }
 
     return this.getSupportTicketDetail(existing.id);
   }

@@ -114,7 +114,11 @@ class _AuthPhoneStepWidgetState extends State<AuthPhoneStepWidget> {
     });
 
     try {
-      await AuthService.instance.requestOtp(phone: formattedPhone);
+      await AuthService.instance.requestOtp(
+        phone: formattedPhone,
+        role: _role,
+        isRegister: _isRegister,
+      );
 
       if (!mounted) return;
       setState(() => _isLoading = false);

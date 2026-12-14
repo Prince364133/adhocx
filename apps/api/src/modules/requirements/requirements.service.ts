@@ -8,6 +8,8 @@ import {
   ConflictException,
   Logger,
   Optional,
+  OnModuleInit,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import {
   CreateRequirementDto,
@@ -19,12 +21,14 @@ import {
   UpdateTripAddressesDto,
   TripAddressUpdateQuoteDto,
   RequirementStatus,
+  TripStatus,
   AssignmentStatus,
   VerificationStatus,
   OfferStatus,
   OfferSource,
   FulfillmentMode,
   PaymentStatus,
+  NotificationType,
   UserRole,
   RequirementDispatchPolicy,
   ManualQueueReason,
@@ -32,6 +36,7 @@ import {
 } from '@adhocx/contracts';
 import { DatabaseService } from '../../database/database.service';
 import { DispatchService } from '../dispatch/dispatch.service';
+import { DispatchConfig } from '../dispatch/dispatch.config';
 import { DispatchSchedulerService } from '../dispatch/dispatch-scheduler.service';
 import { OpsDispatchConfigService } from '../dispatch/ops-dispatch-config.service';
 import { DistancePricingService } from '../pricing/distance-pricing.service';
@@ -44,8 +49,10 @@ import type { CorporateBookingItinerary } from '../../domains/corporate/bookings
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
-export class RequirementsService {
+export class RequirementsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RequirementsService.name);
+  private noDriverSweepInterval?: NodeJS.Timeout;
+  private noDriverSweepRunning = false;
 
   constructor(
     private readonly db: DatabaseService,
@@ -56,6 +63,207 @@ export class RequirementsService {
     @Optional() private readonly scheduler?: DispatchSchedulerService,
     @Optional() private readonly opsDispatchConfig?: OpsDispatchConfigService,
   ) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    this.noDriverSweepInterval = setInterval(() => {
+      this.autoCancelExpiredNoDriverRequirements().catch((err) =>
+        this.logger.warn(`30-min NO_DRIVER_AVAILABLE auto-cancel sweep notice: ${err?.message ?? err}`),
+      );
+    }, 60_000);
+    this.noDriverSweepInterval.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.noDriverSweepInterval) {
+      clearInterval(this.noDriverSweepInterval);
+      this.noDriverSweepInterval = undefined;
+    }
+  }
+
+  /**
+   * Automatically cancels requirements that remained in NO_DRIVER_AVAILABLE
+   * (never accepted by any driver) for 30 minutes from initial booking creation
+   * and refunds the full held escrow amount back to the vendor's wallet.
+   * Accepted/assigned trips are never touched.
+   */
+  async autoCancelExpiredNoDriverRequirements(
+    now: Date = new Date(),
+  ): Promise<{ cancelledIds: string[]; totalRefundedInr: number }> {
+    if (this.noDriverSweepRunning) return { cancelledIds: [], totalRefundedInr: 0 };
+    this.noDriverSweepRunning = true;
+    const cancelledIds: string[] = [];
+    let totalRefundedInr = 0;
+
+    try {
+      const cutoff = new Date(now.getTime() - 30 * 60 * 1000);
+      const stale = await this.db.requirement.findMany({
+        where: {
+          status: RequirementStatus.NO_DRIVER_AVAILABLE,
+          assignedQuantity: 0,
+          createdAt: { lte: cutoff },
+          trips: {
+            none: {
+              status: {
+                in: [
+                  TripStatus.ASSIGNED,
+                  TripStatus.ARRIVED,
+                  TripStatus.IN_PROGRESS,
+                  TripStatus.COMPLETED,
+                ],
+              },
+            },
+          },
+        },
+        include: {
+          vendor: { include: { user: true } },
+        },
+        take: 100,
+      });
+
+      for (const req of stale) {
+        const result = await this.db.$transaction(async (tx) => {
+          const claimed = await tx.requirement.updateMany({
+            where: {
+              id: req.id,
+              status: RequirementStatus.NO_DRIVER_AVAILABLE,
+              assignedQuantity: 0,
+            },
+            data: { status: RequirementStatus.CANCELLED },
+          });
+          if (claimed.count !== 1) return { claimed: false, refundAmount: 0 };
+
+          let refundAmount = 0;
+          if (!req.corporateTenantId) {
+            const total = Number(req.totalAmount ?? 0);
+            const perVeh = Number(req.ratePerVehicle ?? 0);
+            refundAmount =
+              total > 0
+                ? Math.round(total)
+                : perVeh > 0
+                  ? Math.round(req.quantity * perVeh)
+                  : 0;
+          }
+
+          if (refundAmount > 0 && req.vendorId) {
+            const alreadyRefunded = tx.ledgerEntry?.findFirst
+              ? await tx.ledgerEntry.findFirst({
+                  where: {
+                    referenceType: 'NO_DRIVER_30M_AUTO_REFUND',
+                    referenceId: req.id,
+                  },
+                  select: { id: true },
+                })
+              : null;
+
+            if (!alreadyRefunded) {
+              const updatedVendor = await tx.vendor.update({
+                where: { id: req.vendorId },
+                data: { escrowBalance: { increment: refundAmount } },
+              });
+              await tx.ledgerEntry.create({
+                data: {
+                  accountType: 'VENDOR',
+                  accountId: req.vendorId,
+                  entryType: 'CREDIT',
+                  amount: refundAmount,
+                  balanceAfter: updatedVendor.escrowBalance,
+                  referenceType: 'NO_DRIVER_30M_AUTO_REFUND',
+                  referenceId: req.id,
+                  description: `Auto-refund after 30 mins (no driver found) for booking ${req.id.slice(-6)}`,
+                },
+              });
+              if ((tx as any).refund?.create) {
+                await (tx as any).refund
+                  .create({
+                    data: {
+                      requirementId: req.id,
+                      vendorId: req.vendorId,
+                      amount: refundAmount,
+                      reason: 'NO_DRIVER_FOUND_AUTO_CANCEL_30M',
+                      status: 'PROCESSED',
+                      processedAt: now,
+                    },
+                  })
+                  .catch(() => undefined);
+              }
+            } else {
+              refundAmount = 0;
+            }
+          }
+
+          return { claimed: true, refundAmount };
+        });
+
+        if (!result.claimed) continue;
+        cancelledIds.push(req.id);
+        totalRefundedInr += result.refundAmount;
+
+        await this.db.offer
+          .updateMany({
+            where: { requirementId: req.id, status: OfferStatus.SENT },
+            data: { status: OfferStatus.CANCELLED, respondedAt: now },
+          })
+          .catch(() => undefined);
+
+        this.notifications.emitEvent(`vendor:${req.vendorId}`, 'REQUIREMENT_AUTO_CANCELLED', {
+          requirementId: req.id,
+          status: RequirementStatus.CANCELLED,
+          refundAmount: result.refundAmount,
+          reason: 'NO_DRIVER_FOUND_AUTO_CANCEL_30M',
+        });
+        if (result.refundAmount > 0) {
+          this.notifications.emitEvent(`vendor:${req.vendorId}`, 'WALLET_REFUNDED', {
+            requirementId: req.id,
+            refundAmount: result.refundAmount,
+          });
+        }
+        const vendorUserId = req.vendor?.userId;
+        if (vendorUserId) {
+          this.notifications.emitEvent(`user:${vendorUserId}`, 'REQUIREMENT_AUTO_CANCELLED', {
+            requirementId: req.id,
+            status: RequirementStatus.CANCELLED,
+            refundAmount: result.refundAmount,
+          });
+          this.notifications
+            .sendPushToUser(vendorUserId, {
+              title: 'Booking Auto-Cancelled & Refunded',
+              body:
+                result.refundAmount > 0
+                  ? `No driver accepted booking #${req.id.slice(-6)} within 30 minutes. ₹${result.refundAmount} has been refunded to your wallet.`
+                  : `No driver accepted booking #${req.id.slice(-6)} within 30 minutes. The booking has been automatically cancelled.`,
+              type: NotificationType.WALLET_UPDATE,
+              data: {
+                type: 'REQUIREMENT_AUTO_CANCELLED',
+                requirementId: req.id,
+                refundAmount: String(result.refundAmount),
+                route: `/requirements/${req.id}`,
+              },
+              actionUrl: `/requirements/${req.id}`,
+              saveInApp: true,
+            })
+            .catch(() => undefined);
+        }
+
+        await this.audit
+          .log({
+            userId: vendorUserId ?? req.vendorId,
+            action: 'REQUIREMENT_AUTO_CANCELLED_NO_DRIVER_30M',
+            entityType: 'REQUIREMENT',
+            entityId: req.id,
+            metadata: {
+              refundAmount: result.refundAmount,
+              createdAt: req.createdAt?.toISOString?.() ?? String(req.createdAt),
+            },
+          })
+          .catch(() => undefined);
+      }
+
+      return { cancelledIds, totalRefundedInr };
+    } finally {
+      this.noDriverSweepRunning = false;
+    }
+  }
 
   /**
    * Create and post a new vehicle requirement.
@@ -726,6 +934,7 @@ export class RequirementsService {
       remainingQuantity: requirement.quantity - requirement.assignedQuantity,
       offersCount: requirement.offers.length,
       dispatchAttempt: requirement.dispatchAttempt ?? 1,
+      maxWaves: DispatchConfig.maxWaves,
       driversApproachedCount: requirement.offers.length,
       waveLogs: (requirement.dispatchWaveLogs ?? []).map((w: any) => ({
         attemptNumber: w.attemptNumber ?? 1,
@@ -761,6 +970,7 @@ export class RequirementsService {
           vehicleModel: o.driver?.vehicleModel || primaryVehicle?.model || 'Commercial Vehicle',
           vehiclePlate: o.driver?.vehiclePlate || primaryVehicle?.registrationNumber || '—',
           offeredRate: hideDriverPayout ? undefined : Number(o.offeredRate),
+          distanceKm: o.distanceKm != null ? Number(o.distanceKm) : undefined,
           waveNumber: o.waveNumber ?? 1,
           attemptNumber: o.attemptNumber ?? 1,
           status: o.status,
@@ -1224,11 +1434,17 @@ export class RequirementsService {
     const escortFarePaise = Number(snap?.escortFarePaise ?? r.zonalQuote?.escortFarePaise ?? 0);
     const reportingTimeMs = new Date(r.reportingTime).getTime();
     const isScheduled = r.status === RequirementStatus.POSTED && (reportingTimeMs - Date.now() > 5 * 60 * 1000);
+    const notesStr = typeof r.notes === 'string' ? r.notes : '';
+    const paxMatch = /Passengers?:\s*(\d+)/i.exec(notesStr);
+    const parsedPassengers = paxMatch ? Number(paxMatch[1]) : undefined;
+    const distanceM = Number(snap?.distanceM ?? r.zonalQuote?.distanceM ?? 0) || undefined;
     return {
       id: r.id,
       vendorId: r.vendorId,
       fulfillmentMode: r.fulfillmentMode as FulfillmentMode,
       vehicleType: r.vehicleType,
+      ...(parsedPassengers ? { passengers: parsedPassengers } : {}),
+      ...(distanceM ? { selectedRouteDistanceMeters: distanceM } : {}),
       quantity: r.quantity,
       assignedQuantity: r.assignedQuantity,
       pickupLocation: {

@@ -22,14 +22,23 @@ class DispatchLocationPolicy {
   /// A last-known fix older than this is not the driver's current position.
   static const Duration maxLastKnownAge = Duration(minutes: 2);
 
-  /// Worse than this (metres) is a network/cell guess, not a GPS fix.
+  /// Worse than this (metres) is a network/cell guess, not a GPS fix for dispatch availability.
   static const double maxAccuracyM = 500;
+
+  /// Stricter accuracy ceiling (metres) matching the API's 100m trip geofence check
+  /// for arrival/start/complete actions.
+  static const double maxTripActionAccuracyM = 100;
 
   /// Picks the fix to report, or null when there is none worth reporting.
   ///
   /// Never invents a position: no IP geolocation, no default city. A null result means
   /// "don't send a location" so the server keeps the driver out of dispatch until a real fix arrives.
-  static DispatchFix? select({Position? fresh, Position? lastKnown, DateTime? now}) {
+  static DispatchFix? select({
+    Position? fresh,
+    Position? lastKnown,
+    DateTime? now,
+    double maxAccuracyM = maxAccuracyM,
+  }) {
     if (fresh != null && _plausible(fresh) && fresh.accuracy <= maxAccuracyM) {
       return DispatchFix(fresh, DispatchFixSource.gps);
     }

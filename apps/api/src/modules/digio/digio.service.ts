@@ -2922,6 +2922,9 @@ export class DigioService {
               if (!driverPatch.aadharBackUrl) driverPatch.aadharBackUrl = saved.url;
             } else {
               if (!driverPatch.aadharFrontUrl) driverPatch.aadharFrontUrl = saved.url;
+              if (!item.docType.includes('BACK') && !driverPatch.aadharBackUrl) {
+                driverPatch.aadharBackUrl = saved.url;
+              }
             }
             mediaVerifiedDocs.aadhaar = true;
           } else if (item.docType.includes('DRIVING') && !driverPatch.dlFrontUrl) {
@@ -2934,6 +2937,9 @@ export class DigioService {
             driverPatch.rcDocUrl = saved.url;
             kycPatch.rcDocUrl = saved.url;
             kycPatch.rcFrontUrl = saved.url;
+            if (!item.docType.includes('FRONT') && !kycPatch.rcBackUrl) {
+              kycPatch.rcBackUrl = saved.url;
+            }
             mediaVerifiedDocs.rc = true;
           }
         }

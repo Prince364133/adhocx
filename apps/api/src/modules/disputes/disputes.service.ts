@@ -191,7 +191,11 @@ export class DisputesService {
       throw new NotFoundException('Dispute ticket not found');
     }
 
-    if (dispute.status === DisputeStatus.RESOLVED || dispute.status === DisputeStatus.REJECTED) {
+    if (
+      dispute.status === DisputeStatus.RESOLVED ||
+      dispute.status === DisputeStatus.REJECTED ||
+      dispute.status === DisputeStatus.CLOSED
+    ) {
       throw new BadRequestException(`Dispute is already closed with status ${dispute.status}`);
     }
 
@@ -204,13 +208,39 @@ export class DisputesService {
       include: { reporter: true, accused: true },
     });
 
-    // Notify both participants
+    // Notify both participants (SSE + in-app + FCM push)
     for (const userId of [dispute.reporterId, dispute.accusedId]) {
       this.notifications.emitEvent(`user:${userId}`, 'DISPUTE_RESOLVED', {
         disputeId,
+        ticketId: disputeId,
         status: dto.status,
         resolutionText: dto.resolutionText,
       });
+      this.notifications.emitEvent(`user:${userId}`, 'TICKET_STATUS_UPDATED', {
+        ticketId: disputeId,
+        status: dto.status,
+        resolutionText: dto.resolutionText,
+      });
+      if (userId) {
+        this.notifications
+          .sendPushToUser(userId, {
+            title: 'Support Ticket Update',
+            body: dto.resolutionText?.trim()
+              ? `Ticket #${disputeId.substring(0, 8).toUpperCase()} updated (${dto.status}): ${dto.resolutionText.trim()}`
+              : `Your support ticket #${disputeId.substring(0, 8).toUpperCase()} status is now ${dto.status}.`,
+            type: 'SUPPORT' as any,
+            data: {
+              type: 'TICKET_STATUS_UPDATED',
+              ticketId: disputeId,
+              status: dto.status,
+              resolutionText: dto.resolutionText ?? '',
+              route: `/support/tickets/${disputeId}`,
+            },
+            actionUrl: `/support/tickets/${disputeId}`,
+            saveInApp: userId === dispute.reporterId,
+          })
+          .catch(() => undefined);
+      }
     }
 
     await this.audit.log({
@@ -394,8 +424,40 @@ export class DisputesService {
       });
     }
 
+    const allIds = [...disputes.map((d) => d.id), ...leadTickets.map((t) => t.id)];
+    const auditLogs =
+      allIds.length > 0 && (this.db as any).auditLog?.findMany
+        ? await (this.db as any).auditLog
+            .findMany({
+              where: { entityId: { in: allIds } },
+              orderBy: { createdAt: 'asc' },
+            })
+            .catch(() => [])
+        : [];
+    const logsByTicket = new Map<string, Array<{ time: string; text: string }>>();
+    for (const log of auditLogs as any[]) {
+      const eid = String(log.entityId ?? '');
+      if (!eid) continue;
+      const meta = (log.metadata && typeof log.metadata === 'object' ? log.metadata : {}) as Record<string, any>;
+      let text = String(log.action || 'UPDATED').replace(/_/g, ' ');
+      if (log.action === 'SUPPORT_TICKET_FILED' || log.action === 'DISPUTE_FILED') {
+        text = 'Ticket logged and queued for support review.';
+      } else if (log.action === 'ADMIN_SUPPORT_ASSIGNED') {
+        text = `Assigned to ${meta.assigneeName || 'Support Operations'}.`;
+      } else if (log.action === 'SUPPORT_TICKET_RESOLVED' || log.action === 'DISPUTE_RESOLVED') {
+        text = meta.notes || meta.resolutionText
+          ? String(meta.notes || meta.resolutionText)
+          : `Ticket status updated to ${meta.status || 'RESOLVED'}.`;
+      } else if (log.action === 'SUPPORT_TICKET_FEEDBACK') {
+        text = meta.closeTicket ? 'Ticket closed by requester.' : 'Customer feedback submitted.';
+      }
+      const list = logsByTicket.get(eid) ?? [];
+      list.push({ time: new Date(log.createdAt).toISOString(), text });
+      logsByTicket.set(eid, list);
+    }
+
     const items = [
-      ...disputes.map((d) => {
+      ...disputes.map((d: any) => {
         let cat = 'Trip Issue';
         let subj = d.reason;
         if (d.reason.startsWith('[') && d.reason.includes(']')) {
@@ -411,10 +473,13 @@ export class DisputesService {
           tripId: d.tripId,
           status: (d.status === 'OPEN' ? 'PENDING' : d.status) as string,
           resolutionText: d.resolutionText || undefined,
+          rating: typeof d.rating === 'number' ? d.rating : undefined,
+          updates: logsByTicket.get(d.id) || undefined,
           createdAt: d.createdAt.toISOString(),
+          updatedAt: (d.updatedAt ?? d.createdAt).toISOString(),
         };
       }),
-      ...leadTickets.map((t) => {
+      ...leadTickets.map((t: any) => {
         const raw = t.notes || '';
         let subj = t.fleetRequirements || 'General Inquiry';
         let desc = raw;
@@ -437,13 +502,71 @@ export class DisputesService {
           description: desc,
           status: (t.status === 'NEW' ? 'PENDING' : t.status) as string,
           resolutionText: operatorNotes,
+          rating: typeof t.rating === 'number' ? t.rating : undefined,
+          updates: logsByTicket.get(t.id) || undefined,
           createdAt: t.createdAt.toISOString(),
+          updatedAt: (t.updatedAt ?? t.createdAt).toISOString(),
         };
       }),
     ];
 
     items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return items;
+  }
+
+  async getSupportQueryById(id: string, userId: string) {
+    const items = await this.getMySupportQueries(userId);
+    const match = items.find((t) => t.id === id);
+    if (!match) {
+      throw new NotFoundException('Support ticket not found');
+    }
+    return match;
+  }
+
+  async submitSupportQueryFeedback(
+    id: string,
+    userId: string,
+    body: { rating?: number; closeTicket?: boolean },
+  ) {
+    const ticket = await this.getSupportQueryById(id, userId);
+    const validRating =
+      typeof body?.rating === 'number' && Number.isFinite(body.rating)
+        ? Math.min(5, Math.max(1, Math.round(body.rating)))
+        : undefined;
+    const dispute = await this.db.dispute.findUnique({ where: { id } }).catch(() => null);
+    if (dispute && dispute.reporterId === userId) {
+      await this.db.dispute.update({
+        where: { id },
+        data: {
+          ...(body.closeTicket ? { status: DisputeStatus.CLOSED as any } : {}),
+          ...(validRating !== undefined ? { rating: validRating } as any : {}),
+        },
+      });
+    } else {
+      const lead = await this.db.leadCapture.findUnique({ where: { id } }).catch(() => null);
+      if (lead) {
+        await this.db.leadCapture.update({
+          where: { id },
+          data: {
+            ...(body.closeTicket ? { status: 'CLOSED' } : {}),
+            ...(validRating !== undefined ? { rating: validRating } as any : {}),
+          },
+        });
+      }
+    }
+    await this.audit.log({
+      userId,
+      action: 'SUPPORT_TICKET_FEEDBACK',
+      entityType: 'SUPPORT_TICKET',
+      entityId: id,
+      metadata: { rating: validRating ?? body.rating, closeTicket: Boolean(body.closeTicket) },
+    });
+    return {
+      success: true,
+      id: ticket.id,
+      rating: validRating ?? (ticket as any).rating,
+      status: body.closeTicket ? 'CLOSED' : ticket.status,
+    };
   }
 
   private mapToDto(d: any): DisputeResponseDto {

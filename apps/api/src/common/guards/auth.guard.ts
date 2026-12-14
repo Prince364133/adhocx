@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 
 import { Optional } from '@nestjs/common';
+import { DatabaseService } from '../../database/database.service';
 import { RedisService } from '../../redis/redis.service';
 import { resolveJwtSecret } from '../../config/auth.config';
 import { StreamTicketService } from '../../redis/stream-ticket.service';
@@ -44,6 +45,7 @@ export class JwtAuthGuard implements CanActivate {
     private configService: ConfigService,
     @Optional() private redisService?: RedisService,
     @Optional() private streamTickets?: StreamTicketService,
+    @Optional() private db?: DatabaseService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -83,6 +85,18 @@ export class JwtAuthGuard implements CanActivate {
           if (minIat != null && Number(payload.iat) < minIat) {
             throw new UnauthorizedException('Session expired after password update. Please sign in again.');
           }
+        }
+      } else if (userId && this.db?.user?.findUnique) {
+        const userRow = await this.db.user
+          .findUnique({ where: { id: userId }, select: { status: true } })
+          .catch(() => null);
+        if (
+          userRow &&
+          (userRow.status === 'DISABLED' ||
+            userRow.status === 'SUSPENDED' ||
+            userRow.status === 'DEACTIVATED')
+        ) {
+          throw new UnauthorizedException('User account is disabled or suspended');
         }
       }
 

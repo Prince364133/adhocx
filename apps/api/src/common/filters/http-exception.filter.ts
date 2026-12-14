@@ -31,7 +31,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
       } else if (typeof res === 'object' && res !== null) {
         const resObj = res as Record<string, unknown>;
         message = (resObj.message as string) || exception.message;
-        code = (resObj.error as string) || HttpStatus[status] || 'HTTP_ERROR';
+        code =
+          (resObj.code as string) ||
+          (resObj.error as string) ||
+          HttpStatus[status] ||
+          'HTTP_ERROR';
         details = resObj.details || (Array.isArray(resObj.message) ? resObj.message : undefined);
       }
     } else if (exception instanceof Error) {

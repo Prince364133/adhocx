@@ -49,8 +49,8 @@ export class NotificationsController {
   streamEvents(
     @CurrentUser() user: AuthUserDto,
     @Query("channel") channel?: string,
-    @Req() request?: { sseChannel?: string },
-  ): Observable<{ data: RealtimeEvent }> {
+    @Req() request?: { sseChannel?: string; sseExtraChannels?: string[] },
+  ): Observable<{ type?: string; data: RealtimeEvent }> {
     // SseChannelGuard has already authorized the requested channel against
     // the caller's identity; fall back to the personal user channel and also
     // enforce corporate manager isolation if invoked directly.
@@ -61,7 +61,12 @@ export class NotificationsController {
         "Managers may only subscribe to their own notification channel.",
       );
     }
-    return this.notificationsService.getEventStream(targetChannel);
+    return request?.sseExtraChannels?.length
+      ? this.notificationsService.getEventStream(
+          targetChannel,
+          request.sseExtraChannels,
+        )
+      : this.notificationsService.getEventStream(targetChannel);
   }
 
   // ─── Device Token Registration ─────────────────────────────────────────────

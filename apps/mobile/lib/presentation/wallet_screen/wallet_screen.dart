@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import '../../services/driver_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/language_service.dart';
 import '../../shared/theme/app_colors.dart';
 
@@ -32,11 +34,28 @@ class _WalletScreenState extends State<WalletScreen> {
   };
 
   List<Map<String, dynamic>> _withdrawalHistory = [];
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
+  StreamSubscription<Map<String, dynamic>>? _notifSub;
 
   @override
   void initState() {
     super.initState();
     _fetchWalletData();
+    _tripRealtimeSub =
+        GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((_) {
+      if (mounted) unawaited(_fetchWalletData());
+    });
+    _notifSub = GlobalDispatchOverlayService.instance.notificationEventsStream
+        .listen((_) {
+      if (mounted) unawaited(_fetchWalletData());
+    });
+  }
+
+  @override
+  void dispose() {
+    _tripRealtimeSub?.cancel();
+    _notifSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _fetchWalletData() async {

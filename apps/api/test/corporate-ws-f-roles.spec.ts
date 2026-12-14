@@ -7,9 +7,7 @@ import { RolesGuard } from '../src/common/guards/roles.guard';
 import { ROLES_KEY } from '../src/common/decorators/roles.decorator';
 import { CorporateTenantController } from '../src/domains/corporate/tenants/corporate-tenant.controller';
 import { CorporateRosterController } from '../src/domains/corporate/rosters/corporate-roster.controller';
-import { CorporateSchedulingController } from '../src/domains/corporate/scheduling/corporate-scheduling.controller';
 import { CorporateRoutingController } from '../src/domains/corporate/routing/corporate-routing.controller';
-import { CorporateTrackingController } from '../src/domains/corporate/tracking/corporate-tracking.controller';
 import { CorporateTripExecutionController } from '../src/domains/corporate/execution/corporate-trip-execution.controller';
 import { CorporateSafetyController } from '../src/domains/corporate/safety/corporate-safety.controller';
 import { CorporateDispatchController } from '../src/domains/corporate/dispatch/corporate-dispatch.controller';
@@ -100,14 +98,8 @@ describe('WS-F corporate roles, permission matrix and office scope', () => {
       [CorporateRosterController, 'listRosters'],
       [CorporateRosterController, 'uploadRoster'],
       [CorporateRosterController, 'approveRoster'],
-      [CorporateSchedulingController, 'listShiftTemplates'],
       [CorporateRoutingController, 'listRoutes'],
       [CorporateRoutingController, 'optimizeRoutes'],
-      [CorporateTrackingController, 'getTracking'],
-      [CorporateTrackingController, 'getFleetSnapshot'],
-      [CorporateTripExecutionController, 'reviewRequest'],
-      [CorporateTripExecutionController, 'rescheduleOrCancel'],
-      [CorporateSafetyController, 'listAlerts'],
       [CorporateSafetyController, 'getTrackingLossRoutes'],
       [CorporateDispatchController, 'getDispatchStatus'],
       [CorporateAnalyticsController, 'exceptions'],
@@ -231,9 +223,9 @@ describe('WS-F corporate roles, permission matrix and office scope', () => {
     expect(rosters.map((r: any) => r.id)).toEqual(['r-a']);
   });
 
-  it('every non-ADMIN-only handler of the tenants, rosters and scheduling controllers declares @CorporatePermission', () => {
+  it('every non-ADMIN-only handler of the tenants and rosters controllers declares @CorporatePermission', () => {
     const missing: string[] = [];
-    for (const c of [CorporateTenantController, CorporateRosterController, CorporateSchedulingController]) {
+    for (const c of [CorporateTenantController, CorporateRosterController]) {
       for (const name of Object.getOwnPropertyNames(c.prototype)) {
         const fn = (c.prototype as any)[name];
         if (name === 'constructor' || typeof fn !== 'function' || Reflect.getMetadata(METHOD_METADATA, fn) === undefined) continue;

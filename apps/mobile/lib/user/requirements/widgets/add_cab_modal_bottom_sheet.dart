@@ -863,7 +863,7 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
                                 if (_formattedDistance.isNotEmpty) ...[
                                   const SizedBox(height: 8),
                                   Text(
-                                    '🛣️ $_formattedDistance • ⏱️ $_formattedEta',
+                                    '$_formattedDistance • $_formattedEta',
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,

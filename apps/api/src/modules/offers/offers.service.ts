@@ -150,7 +150,7 @@ export class OffersService {
     const maps = this.googleMapsService ?? GoogleMapsService.sharedInstance();
     const formatted = await Promise.all(offers.map((o) => this.formatOfferResponse(o, now, maps)));
     return isFleetDriverRecord(driver)
-      ? formatted.map((item) => redactPricingFieldsForFleetDriver(item as any))
+      ? formatted.map((item) => ({ ...redactPricingFieldsForFleetDriver(item as any), isFleetDriver: true }))
       : formatted;
     } catch (_) {
       return [];
@@ -187,7 +187,9 @@ export class OffersService {
 
     const maps = this.googleMapsService ?? GoogleMapsService.sharedInstance();
     const formatted = await this.formatOfferResponse(offer, Date.now(), maps);
-    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(formatted as any) : formatted;
+    return isFleetDriverRecord(driver)
+      ? { ...redactPricingFieldsForFleetDriver(formatted as any), isFleetDriver: true }
+      : formatted;
   }
 
   private async formatOfferResponse(
@@ -484,7 +486,7 @@ export class OffersService {
           status: OfferStatus.SENT,
           id: { not: offerId },
         },
-        select: { id: true, driverId: true },
+        select: { id: true, driverId: true, driver: { select: { userId: true } } },
       })) || [];
 
       if (otherPendingOffers.length > 0) {
@@ -498,11 +500,15 @@ export class OffersService {
         });
 
         for (const po of otherPendingOffers) {
-          this.notifications.emitEvent(`driver:${po.driverId}`, 'OFFER_EXPIRED', {
+          const expiredPayload = {
             offerId: po.id,
             requirementId: txResult.requirement.id,
             reason: 'Requirement fully fulfilled by other drivers',
-          });
+          };
+          this.notifications.emitEvent(`driver:${po.driverId}`, 'OFFER_EXPIRED', expiredPayload);
+          if ((po as any).driver?.userId) {
+            this.notifications.emitEvent(`user:${(po as any).driver.userId}`, 'OFFER_EXPIRED', expiredPayload);
+          }
         }
       }
     }
@@ -518,18 +524,22 @@ export class OffersService {
       tripId: txResult.trip.id,
     });
 
-    this.notifications.emitEvent(`driver:${driver.id}`, 'ASSIGNMENT_CONFIRMED', {
+    const assignmentPayload = {
       assignmentId: txResult.assignment.id,
       tripId: txResult.trip.id,
       pickupAddress: sanitizeStopAddress(txResult.requirement.pickupAddress, 'Pickup Location'),
       dropAddress: sanitizeStopAddress(txResult.requirement.dropAddress, 'Drop Location'),
       reportingTime: txResult.requirement.reportingTime.toISOString(),
       startOtp: txResult.trip.otp,
-    });
+    };
+    this.notifications.emitEvent(`driver:${driver.id}`, 'ASSIGNMENT_CONFIRMED', assignmentPayload);
+    if (driverUserId && driverUserId !== driver.id) {
+      this.notifications.emitEvent(`user:${driverUserId}`, 'ASSIGNMENT_CONFIRMED', assignmentPayload);
+    }
 
     // FCM Push to Driver: Assignment Confirmed
     this.notifications.sendPushToUser(driverUserId, {
-      title: '✅ Ride Assignment Confirmed!',
+      title: 'Ride Assignment Confirmed',
       body: `Task confirmed for pickup at ${sanitizeStopAddress(txResult.requirement.pickupAddress, 'Pickup Location')}. Tap to view route and start trip.`,
       type: NotificationType.TRIP_ASSIGNED,
       data: {
@@ -549,7 +559,7 @@ export class OffersService {
     }).then((vendorRecord) => {
       if (vendorRecord?.userId) {
         this.notifications.sendPushToUser(vendorRecord.userId, {
-          title: '🚗 Driver Assigned!',
+          title: 'Driver Assigned',
           body: `${driver.fullName} has accepted and is assigned to requirement #${txResult.requirement.id.substring(0, 8)}.`,
           type: NotificationType.TRIP_ASSIGNED,
           data: {
@@ -614,7 +624,9 @@ export class OffersService {
       expiresAt: txResult.updatedOffer.expiresAt.toISOString(),
       createdAt: txResult.updatedOffer.createdAt.toISOString(),
     };
-    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(dtoOut as any) : dtoOut;
+    return isFleetDriverRecord(driver)
+      ? { ...redactPricingFieldsForFleetDriver(dtoOut as any), isFleetDriver: true }
+      : dtoOut;
   }
 
   /**
@@ -728,7 +740,9 @@ export class OffersService {
       expiresAt: updated.expiresAt.toISOString(),
       createdAt: updated.createdAt.toISOString(),
     };
-    return isFleetDriverRecord(driver) ? redactPricingFieldsForFleetDriver(declinedOut as any) : declinedOut;
+    return isFleetDriverRecord(driver)
+      ? { ...redactPricingFieldsForFleetDriver(declinedOut as any), isFleetDriver: true }
+      : declinedOut;
   }
 }
 

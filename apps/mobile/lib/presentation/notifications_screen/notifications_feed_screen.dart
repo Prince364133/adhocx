@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import '../../core/config/feature_flags.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/in_app_message_service.dart';
 import '../../theme/app_colors.dart';
@@ -63,6 +65,60 @@ class NotificationsFeedScreen extends StatefulWidget {
     this.initialNotifications,
   });
 
+  /// Strips emoji glyphs from notification text so historical or server-sent
+  /// notifications always render with clean professional typography & icons.
+  static String stripEmojis(String text) {
+    final cleaned = text
+        .replaceAll(
+          RegExp(
+            r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}]',
+            unicode: true,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'\s{2,}'), ' ')
+        .trim();
+    return cleaned;
+  }
+
+  static ({IconData icon, Color color}) resolveCategoryStyle({
+    required String type,
+    String? dataType,
+    String? title,
+  }) {
+    final dt = (dataType ?? '').toUpperCase();
+    final t = type.toUpperCase();
+    final ttl = (title ?? '').toUpperCase();
+    if (dt == 'TRIP_CHAT_MESSAGE' || dt == 'CHAT_MESSAGE' || t.contains('CHAT')) {
+      return (icon: Icons.chat_bubble_outline_rounded, color: AppColors.primary);
+    }
+    if (dt.contains('CANCEL') || ttl.contains('CANCEL')) {
+      return (icon: Icons.cancel_outlined, color: AppColors.error);
+    }
+    if (t.contains('OFFER') || dt.contains('OFFER')) {
+      return (icon: Icons.local_taxi_rounded, color: AppColors.warning);
+    }
+    if (t.contains('SUPPORT') || t.contains('TICKET') || dt.contains('TICKET') || dt.contains('DISPUTE')) {
+      return (icon: Icons.support_agent_rounded, color: AppColors.accentPurple);
+    }
+    if (t.contains('REQUIREMENT')) {
+      return (icon: Icons.assignment_outlined, color: AppColors.accentBlue);
+    }
+    if (t.contains('TRIP')) {
+      return (icon: Icons.route_rounded, color: AppColors.primary);
+    }
+    if (t.contains('PAY') || t.contains('WALLET') || t.contains('REFUND')) {
+      return (icon: Icons.account_balance_wallet_outlined, color: AppColors.accentGreenDark);
+    }
+    if (t.contains('KYC') || t.contains('VERIF')) {
+      return (icon: Icons.verified_user_outlined, color: AppColors.primary);
+    }
+    if (t.contains('BROADCAST') || t.contains('SYSTEM')) {
+      return (icon: Icons.campaign_outlined, color: AppColors.primary);
+    }
+    return (icon: Icons.notifications_none_rounded, color: AppColors.primary);
+  }
+
   @override
   State<NotificationsFeedScreen> createState() => _NotificationsFeedScreenState();
 }
@@ -72,6 +128,7 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
 
   bool _isLoading = true;
   List<NotificationItem> _notifications = [];
+  StreamSubscription<Map<String, dynamic>>? _notifSub;
 
   @override
   void initState() {
@@ -81,7 +138,16 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
       _isLoading = false;
     } else {
       _loadLiveNotifications();
+      _notifSub = GlobalDispatchOverlayService.instance.notificationEventsStream.listen((_) {
+        if (mounted) _loadLiveNotifications(silent: true);
+      });
     }
+  }
+
+  @override
+  void dispose() {
+    _notifSub?.cancel();
+    super.dispose();
   }
 
   bool _isSyntheticId(String id) {
@@ -111,8 +177,10 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
     } catch (_) {}
   }
 
-  Future<void> _loadLiveNotifications() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadLiveNotifications({bool silent = false}) async {
+    if (!silent && _notifications.isEmpty) {
+      setState(() => _isLoading = true);
+    }
     final items = <NotificationItem>[];
     final dismissedSyntheticIds = await _loadDismissedSyntheticIds();
 
@@ -134,38 +202,34 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
         }
 
         final type = n.type?.toUpperCase() ?? '';
-        if (type.contains('OFFER')) {
-          icon = Icons.local_offer_rounded;
-          color = AppColors.warning;
+        final dataType = data['type']?.toString().toUpperCase();
+        final style = NotificationsFeedScreen.resolveCategoryStyle(type: type, dataType: dataType, title: n.title);
+        icon = style.icon;
+        color = style.color;
+
+        if (dataType == 'TRIP_CHAT_MESSAGE' || dataType == 'CHAT_MESSAGE') {
+          if (routeTarget.isEmpty && data['tripId'] != null) {
+            routeTarget = '/trips/${data['tripId']}/chat';
+          }
+        } else if (type.contains('OFFER')) {
           if (routeTarget.isEmpty && data['offerId'] != null) {
             routeTarget = '/offers/${data['offerId']}';
           }
         } else if (type.contains('REQUIREMENT')) {
-          icon = Icons.assignment_outlined;
-          color = AppColors.accentBlue;
           if (routeTarget.isEmpty && data['requirementId'] != null) {
             routeTarget = '/requirements/${data['requirementId']}';
           }
         } else if (type.contains('TRIP')) {
-          icon = Icons.directions_car_rounded;
-          color = AppColors.primary;
           if (routeTarget.isEmpty && data['tripId'] != null) {
             routeTarget = '/trips/${data['tripId']}';
           }
         } else if (type.contains('PAY') || type.contains('WALLET')) {
-          icon = Icons.account_balance_wallet_rounded;
-          color = AppColors.accentGreenDark;
           final isDriver = AuthService.instance.currentUser?.isDriver ?? true;
           if (routeTarget.isEmpty && (isDriver || FeatureFlags.isVendorWalletEnabled)) {
             routeTarget = '/wallet';
           }
         } else if (type.contains('KYC') || type.contains('VERIF')) {
-          icon = Icons.verified_user_rounded;
-          color = AppColors.primary;
           if (routeTarget.isEmpty) routeTarget = '/verifications';
-        } else if (type.contains('BROADCAST') || type.contains('SYSTEM')) {
-          icon = Icons.campaign_rounded;
-          color = AppColors.primary;
         }
 
         final now = DateTime.now();
@@ -185,8 +249,8 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
 
         items.add(NotificationItem(
           id: n.id,
-          title: n.title,
-          body: n.body,
+          title: NotificationsFeedScreen.stripEmojis(n.title),
+          body: NotificationsFeedScreen.stripEmojis(n.body),
           timestamp: timeAgo,
           icon: icon,
           color: color,
@@ -200,7 +264,7 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
       // 2. Fetch driver offers if any
       final isFleetDriver = AuthService.instance.currentUser?.isFleetDriver == true;
       try {
-        final offers = await DriverService.instance.getOffers();
+        final offers = await DriverService.instance.getOffers(forceRefresh: true);
         for (final o in offers) {
           final offer = o as Map<String, dynamic>;
           final syntheticId = 'offer_${offer['id']}';
@@ -215,55 +279,12 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
                 ? 'Fleet Dispatch pickup at $pickup. Tap to view and accept.'
                 : 'Direct Dispatch pickup at $pickup. Tap to view and accept.',
             timestamp: 'Just now',
-            icon: Icons.local_offer_rounded,
+            icon: Icons.local_taxi_rounded,
             color: AppColors.warning,
             routeTarget: AppRoutes.opportunityOfferScreen,
             extra: offer,
             isUnread: true,
           ));
-        }
-      } catch (_) {}
-
-      // 3. Fetch driver trips if any
-      try {
-        final trips = await DriverService.instance.getTrips();
-        for (final t in trips) {
-          final trip = t as Map<String, dynamic>;
-          final code = trip['tripCode'] ?? trip['id'] ?? 'TRP';
-          final status = trip['status'] ?? 'ASSIGNED';
-
-          if (status == 'ACCEPTED' || status == 'ASSIGNED') {
-            final tripNotifId = 'trip_$code';
-            if (!dismissedSyntheticIds.contains(tripNotifId)) {
-              items.add(NotificationItem(
-                id: tripNotifId,
-                title: 'Trip Confirmed ($code)',
-                body: 'Your trip assignment is confirmed. Proceed to the pickup location.',
-                timestamp: 'Live',
-                icon: Icons.check_circle_outline,
-                color: AppColors.accentGreenDark,
-                routeTarget: AppRoutes.tripDetailsScreen,
-                extra: trip,
-                isUnread: true,
-              ));
-            }
-            final completeNotifId = 'complete_$code';
-            if (!dismissedSyntheticIds.contains(completeNotifId) && !isFleetDriver) {
-              final num earnVal = DriverService.resolveDriverPayout(trip);
-              final earnings = earnVal > 0 ? earnVal.toStringAsFixed(0) : (trip['driverEarnings'] ?? trip['fare'] ?? '--').toString();
-              items.add(NotificationItem(
-                id: completeNotifId,
-                title: 'Trip Completed — ₹$earnings Credited',
-                body: 'Trip $code completed. Earnings have been deposited to your shared wallet.',
-                timestamp: 'Today',
-                icon: Icons.account_balance_wallet_rounded,
-                color: AppColors.accentGreenDark,
-                routeTarget: AppRoutes.userPaymentsScreen,
-                extra: trip,
-                isUnread: false,
-              ));
-            }
-          }
         }
       } catch (_) {}
 
@@ -527,7 +548,7 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
                       runSpacing: 4,
                       children: [
                         Text(
-                          '${_notifications.length} ${_notifications.length == 1 ? 'notification' : 'notifications'}',
+                          '${_notifications.length} ${_notifications.length == 1 ? 'notification' : 'notifications'} • Swipe left to remove',
                           style: AppTypography.caption(
                             color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
                           ),
@@ -633,20 +654,42 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
                                         borderRadius: BorderRadius.circular(AppRadius.lg),
                                         border: Border.all(
                                           color: item.isUnread
-                                              ? (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.3)
+                                              ? (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.35)
                                               : (isDark ? AppColors.borderDark : AppColors.borderLight),
                                         ),
                                       ),
                                       child: Row(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Container(
-                                            padding: const EdgeInsets.all(10),
-                                            decoration: BoxDecoration(
-                                              color: item.color.withValues(alpha: isDark ? 0.2 : 0.12),
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: Icon(item.icon, color: item.color, size: 20),
+                                          Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.all(10),
+                                                decoration: BoxDecoration(
+                                                  color: item.color.withValues(alpha: isDark ? 0.2 : 0.12),
+                                                  borderRadius: BorderRadius.circular(AppRadius.md),
+                                                ),
+                                                child: Icon(item.icon, color: item.color, size: 20),
+                                              ),
+                                              if (item.isUnread)
+                                                Positioned(
+                                                  top: -2,
+                                                  right: -2,
+                                                  child: Container(
+                                                    width: 9,
+                                                    height: 9,
+                                                    decoration: BoxDecoration(
+                                                      color: AppColors.primary,
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(
+                                                        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                                                        width: 1.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
                                           ),
                                           const SizedBox(width: 12),
                                           Expanded(
@@ -658,14 +701,14 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
                                                   children: [
                                                     Expanded(
                                                       child: Text(
-                                                        item.title,
+                                                        NotificationsFeedScreen.stripEmojis(item.title),
                                                         style: AppTypography.body(
                                                           color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                                          fontWeight: FontWeight.bold,
+                                                          fontWeight: item.isUnread ? FontWeight.bold : FontWeight.w600,
                                                         ),
                                                       ),
                                                     ),
-                                                    const SizedBox(width: 6),
+                                                    const SizedBox(width: 8),
                                                     Text(
                                                       item.timestamp,
                                                       style: AppTypography.caption(
@@ -673,26 +716,11 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
                                                         fontSize: 10,
                                                       ),
                                                     ),
-                                                    const SizedBox(width: 4),
-                                                    IconButton(
-                                                      tooltip: 'Delete notification',
-                                                      padding: EdgeInsets.zero,
-                                                      constraints: const BoxConstraints(
-                                                        minWidth: 28,
-                                                        minHeight: 28,
-                                                      ),
-                                                      iconSize: 18,
-                                                      onPressed: () => _deleteNotification(item),
-                                                      icon: Icon(
-                                                        Icons.delete_outline_rounded,
-                                                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                                      ),
-                                                    ),
                                                   ],
                                                 ),
                                                 const SizedBox(height: 4),
                                                 Text(
-                                                  item.body,
+                                                  NotificationsFeedScreen.stripEmojis(item.body),
                                                   style: AppTypography.caption(
                                                     color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                                                   ),

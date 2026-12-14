@@ -10,11 +10,15 @@ import '../../../core/utils/name_utils.dart';
 class ProfileDriverCardWidget extends StatelessWidget {
   final Map<String, dynamic> profile;
   final VoidCallback onTap;
+  final VoidCallback? onAvatarTap;
+  final bool isUploadingPhoto;
 
   const ProfileDriverCardWidget({
     super.key,
     required this.profile,
     required this.onTap,
+    this.onAvatarTap,
+    this.isUploadingPhoto = false,
   });
 
   @override
@@ -70,15 +74,55 @@ class ProfileDriverCardWidget extends StatelessWidget {
                 // ── Top Header Row ───────────────────────────────────────────
                 Row(
                   children: [
-                    // Avatar with online status
-                    AppProfileAvatar(
-                      radius: 30,
-                      imageUrl: profile['profilePhotoUrl']?.toString() ?? profile['photoUrl']?.toString(),
-                      name: name,
-                      isDark: isDark,
-                      showOnlineBadge: true,
-                      isOnline: true,
-                      onlineBadgeRadius: 8,
+                    // Avatar with direct upload camera badge + online status
+                    GestureDetector(
+                      onTap: isUploadingPhoto ? null : onAvatarTap,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          isUploadingPhoto
+                              ? CircleAvatar(
+                                  radius: 30,
+                                  backgroundColor: AppColors.primary.withValues(alpha: 0.16),
+                                  child: const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(strokeWidth: 2.2),
+                                  ),
+                                )
+                              : AppProfileAvatar(
+                                  radius: 30,
+                                  imageUrl: profile['profilePhotoUrl']?.toString() ??
+                                      profile['photoUrl']?.toString(),
+                                  name: name,
+                                  isDark: isDark,
+                                  showOnlineBadge: onAvatarTap == null,
+                                  isOnline: true,
+                                  onlineBadgeRadius: 8,
+                                ),
+                          if (onAvatarTap != null)
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppColors.primaryLight : AppColors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.camera_alt_rounded,
+                                  size: 12,
+                                  color: isDark ? AppColors.bgDark : Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: AppSpacing.md),
 

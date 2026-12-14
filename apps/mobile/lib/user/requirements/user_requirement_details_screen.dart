@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../routes/app_routes.dart';
 import '../../services/user_service.dart';
+import '../../services/global_dispatch_overlay_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_radius.dart';
 import '../../shared/theme/app_spacing.dart';
@@ -14,6 +15,7 @@ import '../../shared/widgets/trip_address_editor_sheet.dart';
 import '../../shared/widgets/trip_rating_bottom_sheet.dart';
 import '../../core/utils/app_toast.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
+import '../widgets/live_approached_drivers_list.dart';
 
 class UserRequirementDetailsScreen extends StatefulWidget {
   final String? requirementId;
@@ -31,9 +33,13 @@ class UserRequirementDetailsScreen extends StatefulWidget {
 
 class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScreen> {
   bool _isLoading = true;
+  bool _retrySearchingOverride = false;
+  DateTime? _retryInitiatedAt;
+  int? _retryBaselineAttempt;
   Map<String, dynamic>? _requirement;
   String? _errorMessage;
   Timer? _refreshTimer;
+  StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
 
   @override
   void initState() {
@@ -44,10 +50,20 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     }
     _loadRequirement();
     _startAutoRefresh();
+    _tripRealtimeSub =
+        GlobalDispatchOverlayService.instance.tripRealtimeStream.listen((evt) {
+      if (!mounted) return;
+      final myId = widget.requirementId ?? _requirement?['id']?.toString();
+      final evtReqId = evt['requirementId']?.toString();
+      if (evtReqId == null || evtReqId.isEmpty || evtReqId == myId) {
+        unawaited(_loadRequirement(silent: true));
+      }
+    });
   }
 
   @override
   void dispose() {
+    _tripRealtimeSub?.cancel();
     _refreshTimer?.cancel();
     super.dispose();
   }
@@ -57,8 +73,13 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
   void _startAutoRefresh() {
     _refreshTimer?.cancel();
     _refreshTimer = Timer.periodic(const Duration(seconds: 12), (_) {
-      final status = _requirement?['status'] as String?;
-      if (status == 'POSTED' || status == 'DISPATCHING' || status == 'PARTIALLY_FULFILLED' || status == 'OPEN') {
+      final status = _requirement?['status']?.toString().toUpperCase();
+      if (status == 'POSTED' ||
+          status == 'DISPATCHING' ||
+          status == 'PARTIALLY_FULFILLED' ||
+          status == 'OPEN' ||
+          status == 'NO_DRIVER_AVAILABLE' ||
+          status == 'SCHEDULED') {
         _loadRequirement(silent: true);
       }
     });
@@ -99,10 +120,26 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                 .hasMatch(targetId)) {
               final full = await UserService.instance.getRequirement(targetId);
               if (mounted && full is Map) {
-                setState(() => _requirement = Map<String, dynamic>.from(full));
+                final fullMap = Map<String, dynamic>.from(full);
+                setState(() {
+                  _requirement = fullMap;
+                  if (_shouldClearRetrySearchingOverride(fullMap)) {
+                    _retrySearchingOverride = false;
+                    _retryInitiatedAt = null;
+                    _retryBaselineAttempt = null;
+                  }
+                });
               }
             } else if (mounted) {
-              setState(() => _requirement = Map<String, dynamic>.from(match));
+              final matchMap = Map<String, dynamic>.from(match);
+              setState(() {
+                _requirement = matchMap;
+                if (_shouldClearRetrySearchingOverride(matchMap)) {
+                  _retrySearchingOverride = false;
+                  _retryInitiatedAt = null;
+                  _retryBaselineAttempt = null;
+                }
+              });
             }
           }
 
@@ -297,24 +334,61 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     }
   }
 
+  bool _shouldClearRetrySearchingOverride(Map<String, dynamic> req) {
+    if (!_retrySearchingOverride) return false;
+    final st = req['status']?.toString().toUpperCase() ?? '';
+    if (st != 'NO_DRIVER_AVAILABLE') return false;
+    final offers = req['offers'] is List ? (req['offers'] as List) : const [];
+    final hasLiveSent = offers.any((o) => o is Map && o['status']?.toString().toUpperCase() == 'SENT');
+    if (hasLiveSent) return false;
+    final waves = _parseNum(req['dispatchWaves'], 0).toInt();
+    final maxWaves = _parseNum(req['maxWaves'], 3).toInt();
+    final attempt = _parseNum(req['dispatchAttempt'], 0).toInt();
+    final attemptProgressed = _retryBaselineAttempt != null && attempt > _retryBaselineAttempt!;
+    final timedOut = _retryInitiatedAt != null &&
+        DateTime.now().difference(_retryInitiatedAt!) > const Duration(seconds: 12);
+    return (attemptProgressed && waves >= maxWaves) || timedOut;
+  }
+
   Future<void> _handleRetryDispatch(BuildContext context, String rawId) async {
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _isLoading = true);
+    setState(() {
+      _retrySearchingOverride = true;
+      _retryInitiatedAt = DateTime.now();
+      _retryBaselineAttempt = _parseNum(_requirement?['dispatchAttempt'], 0).toInt();
+      if (_requirement != null) {
+        _requirement = {..._requirement!, 'status': 'DISPATCHING'};
+      }
+    });
     try {
-      await UserService.instance.retryRequirement(rawId);
+      final retried = await UserService.instance.retryRequirement(rawId);
       if (mounted) {
+        if (retried is Map) {
+          final retriedMap = Map<String, dynamic>.from(retried);
+          setState(() {
+            _requirement = retriedMap;
+            if (_shouldClearRetrySearchingOverride(retriedMap)) {
+              _retrySearchingOverride = false;
+              _retryInitiatedAt = null;
+              _retryBaselineAttempt = null;
+            }
+          });
+        }
         messenger.showSnackBar(
           const SnackBar(
             content: Text('Re-dispatch waves initiated. Searching for nearby verified drivers...'),
             backgroundColor: AppColors.success,
           ),
         );
-        await _loadRequirement(silent: false);
         _startAutoRefresh();
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _retrySearchingOverride = false;
+          _retryInitiatedAt = null;
+          _retryBaselineAttempt = null;
+        });
         AppToast.showError(e);
       }
     }
@@ -819,7 +893,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                     ],
                                   ),
                                 ),
-                              ] else if (isSearching) ...[
+                              ] else if (isSearching || _retrySearchingOverride) ...[
                                 Row(
                                   children: [
                                     const SizedBox(
@@ -840,7 +914,11 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                     ),
                                   ],
                                 ),
-                              ] else if (isNoDriver) ...[
+                                LiveApproachedDriversList(
+                                  offers: req['offers'] is List ? (req['offers'] as List) : const [],
+                                  isDark: isDark,
+                                ),
+                              ] else if (isNoDriver && !_retrySearchingOverride) ...[
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                   decoration: BoxDecoration(
@@ -890,16 +968,63 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                   ],
                                 ),
                               ] else if (isCancelled) ...[
-                                Row(
-                                  children: [
-                                    const Icon(Icons.cancel_outlined, size: 16, color: AppColors.error),
-                                    const SizedBox(width: 6),
-                                    const Text(
-                                      'Requirement search was cancelled.',
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.error),
+                                Builder(builder: (context) {
+                                  final cancelRole = (req['cancelledByRole'] ?? '').toString().trim().toUpperCase();
+                                  final canceller = cancelRole == 'DRIVER'
+                                      ? 'Driver'
+                                      : cancelRole == 'VENDOR'
+                                          ? 'Vendor'
+                                          : cancelRole == 'ADMIN'
+                                              ? 'Admin'
+                                              : 'System';
+                                  final reason = (req['cancellationReason'] ?? '').toString().trim();
+                                  return Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.error.withValues(alpha: isDark ? 0.16 : 0.08),
+                                      borderRadius: BorderRadius.circular(AppRadius.md),
+                                      border: Border.all(color: AppColors.error.withValues(alpha: 0.55)),
                                     ),
-                                  ],
-                                ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.error_rounded, size: 18, color: AppColors.error),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                'Ride Cancelled by $canceller',
+                                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.error),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (reason.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Reason: $reason',
+                                            style: TextStyle(fontSize: 12, color: isDark ? AppColors.textPrimaryDark : AppColors.slate700),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 8),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: ElevatedButton.icon(
+                                            onPressed: () => context.push(AppRoutes.userCreateRequirementScreen),
+                                            icon: const Icon(Icons.replay_rounded, size: 16, color: Colors.white),
+                                            label: const Text('Rebook Trip', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: AppColors.primary,
+                                              padding: const EdgeInsets.symmetric(vertical: 8),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }),
                               ] else if (isExpired) ...[
                                 Row(
                                   children: [
@@ -1444,7 +1569,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                                         Icon(Icons.star_rounded, size: 16, color: AppColors.starAmber),
                                                         SizedBox(width: 4),
                                                         Text(
-                                                          'Rated ⭐',
+                                                          'Rated',
                                                           style: TextStyle(color: AppColors.success, fontSize: 12, fontWeight: FontWeight.bold),
                                                         ),
                                                       ],
@@ -1466,7 +1591,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                                     },
                                                     icon: const Icon(Icons.star_rounded, size: 16, color: Colors.white),
                                                     label: const Text(
-                                                      'Rate Driver ⭐',
+                                                      'Rate Driver',
                                                       style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                                                     ),
                                                     style: ElevatedButton.styleFrom(
@@ -1537,7 +1662,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                               ),
                             ],
                           ),
-                        ] else if (isNoDriver) ...[
+                        ] else if (isNoDriver && !_retrySearchingOverride) ...[
                           Column(
                             children: [
                               Row(

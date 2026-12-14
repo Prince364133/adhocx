@@ -315,16 +315,23 @@ describe('TripsService Unit Tests', () => {
     );
   });
 
-  it('should cancel pre-start trip, reopen requirement capacity, and trigger redispatch', async () => {
+  it('cancels pre-start trip without auto-redispatch when driver cancels, refunds vendor, preserves requirement quantity, and notifies vendor', async () => {
     const now = new Date();
     db.trip.findUnique.mockResolvedValue({
       id: 'trip-1',
       driverId: 'drv-1',
+      vendorId: 'vnd-1',
       assignmentId: 'asg-1',
       requirementId: 'req-1',
       status: TripStatus.ASSIGNED,
       driver: { id: 'drv-1', userId: 'usr-drv-1' },
-      requirement: { assignedQuantity: 1, vendor: { userId: 'usr-vnd-1' } },
+      requirement: {
+        id: 'req-1',
+        quantity: 1,
+        assignedQuantity: 1,
+        ratePerVehicle: 1800,
+        vendor: { id: 'vnd-1', userId: 'usr-vnd-1' },
+      },
     });
 
     let tx: any;
@@ -332,6 +339,7 @@ describe('TripsService Unit Tests', () => {
       tx = {
         trip: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          count: jest.fn().mockResolvedValue(0),
           findUnique: jest.fn().mockResolvedValue({
             id: 'trip-1',
             requirementId: 'req-1',
@@ -342,6 +350,8 @@ describe('TripsService Unit Tests', () => {
             pickupAddress: 'Pickup',
             dropAddress: 'Drop',
             status: TripStatus.CANCELLED,
+            cancelledByRole: UserRole.DRIVER,
+            cancellationReason: 'Flat tyre',
             driverRate: 1500,
             totalDriverEarnings: 0,
             createdAt: now,
@@ -355,10 +365,16 @@ describe('TripsService Unit Tests', () => {
           update: jest.fn().mockResolvedValue({ id: 'drv-1', availabilityStatus: DriverAvailability.AVAILABLE }),
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
+        vendor: {
+          update: jest.fn().mockResolvedValue({ id: 'vnd-1', escrowBalance: 1800 }),
+        },
+        ledgerEntry: {
+          create: jest.fn().mockResolvedValue({ id: 'led-1' }),
+        },
         requirement: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findUnique: jest.fn().mockResolvedValue({ id: 'req-1', assignedQuantity: 0, status: RequirementStatus.FULFILLED }),
-          update: jest.fn().mockResolvedValue({ id: 'req-1', assignedQuantity: 0 }),
+          findUnique: jest.fn().mockResolvedValue({ id: 'req-1', quantity: 1, assignedQuantity: 0, status: RequirementStatus.FULFILLED }),
+          update: jest.fn().mockResolvedValue({ id: 'req-1', quantity: 1, assignedQuantity: 0, status: RequirementStatus.CANCELLED }),
         },
       };
       return callback(tx);
@@ -369,15 +385,27 @@ describe('TripsService Unit Tests', () => {
     });
 
     expect(result.status).toBe(TripStatus.CANCELLED);
-    // Atomic decrement, never an absolute stale write; driver penalty is an atomic decrement too
     expect(tx.requirement.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { assignedQuantity: { decrement: 1 } } }),
     );
+    expect(tx.requirement.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: RequirementStatus.CANCELLED }),
+      }),
+    );
+    const reqUpdateData = tx.requirement.update.mock.calls[0][0].data;
+    expect(reqUpdateData.quantity).toBeUndefined();
     expect(tx.driver.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ trustScore: { decrement: 5.0 } }) }),
     );
-    // Replacement wave gets a fresh wave budget
-    expect(dispatchService.dispatchRequirement).toHaveBeenCalledWith('req-1', true);
+    expect(tx.vendor.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { escrowBalance: { increment: 1800 } } }),
+    );
+    expect(dispatchService.dispatchRequirement).not.toHaveBeenCalled();
+    expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+      'usr-vnd-1',
+      expect.objectContaining({ title: 'Ride Cancelled by Driver' }),
+    );
     expect(db.tripEvent.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ eventType: 'TRIP_CANCELLED' }),

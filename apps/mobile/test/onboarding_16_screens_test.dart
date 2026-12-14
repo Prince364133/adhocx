@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:adhocx/presentation/01_splash_screen/splash_screen.dart';
 import 'package:adhocx/presentation/03_sign_in_screen/sign_in_screen.dart';
 import 'package:adhocx/presentation/05_sign_up_screen/sign_up_screen.dart';
@@ -13,9 +17,12 @@ import 'package:adhocx/services/auth_provider.dart';
 import 'package:adhocx/services/auth_service.dart';
 import 'package:adhocx/services/driver_service.dart';
 import 'package:adhocx/services/onboarding_provider.dart';
+import 'package:adhocx/shared/theme/theme_provider.dart';
+import 'dart:convert';
 import 'package:adhocx/theme/app_theme.dart';
 
 import 'package:adhocx/user/home/user_home_screen.dart';
+import 'package:adhocx/user/profile/user_profile_extended_screen.dart';
 import 'package:adhocx/user/profile/user_profile_screen.dart';
 
 Widget createTestApp(Widget child, {String role = 'DRIVER'}) {
@@ -25,6 +32,7 @@ Widget createTestApp(Widget child, {String role = 'DRIVER'}) {
     providers: [
       ChangeNotifierProvider(create: (_) => AuthProvider()),
       ChangeNotifierProvider<OnboardingProvider>.value(value: onboarding),
+      ChangeNotifierProvider(create: (_) => ThemeProvider()),
       Provider<AuthService>(create: (_) => AuthService.instance),
       Provider<DriverService>(create: (_) => DriverService.instance),
     ],
@@ -37,6 +45,19 @@ Widget createTestApp(Widget child, {String role = 'DRIVER'}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (MethodCall call) async => null,
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('PonnamKarthik/fluttertoast'),
+      (MethodCall call) async => true,
+    );
+  });
 
   group('AdhocX 16-Screen Mobile Suite Tests', () {
     testWidgets('Screen 1: Splash Screen renders title and Get Started button',
@@ -116,7 +137,35 @@ void main() {
 
     testWidgets('Screen 12: Vehicle Step 2 renders vehicle options for drivers',
         (WidgetTester tester) async {
-      await tester.pumpWidget(createTestApp(const OnboardingVehicleScreen(), role: 'DRIVER'));
+      final client = MockClient((request) async {
+        if (request.url.path.contains('/pricing/tiers')) {
+          return http.Response(
+            jsonEncode([
+              {
+                'vehicleType': 'SEDAN',
+                'categoryLabel': 'Prime Sedan',
+                'seatingCapacity': '4 Seats',
+                'perKmRate': 14,
+                'baseFare': 300,
+                'baseKm': 10,
+                'isActive': true,
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({'data': {}}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      await http.runWithClient(() async {
+        await tester.pumpWidget(createTestApp(const OnboardingVehicleScreen(), role: 'DRIVER'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }, () => client);
 
       expect(find.text('Add Vehicle Details'), findsOneWidget);
       expect(find.text('Prime Sedan'), findsWidgets);
@@ -149,11 +198,16 @@ void main() {
       expect(find.text('Recent Requirements'), findsOneWidget);
     });
 
-    testWidgets('User Profile: Screen renders User ID and Verified User badge',
+    testWidgets('User Profile: Screen renders Profile & Extended User badge cleanly',
         (WidgetTester tester) async {
       await tester.pumpWidget(createTestApp(const UserProfileScreen()));
+      await tester.pump();
 
       expect(find.text('Profile'), findsOneWidget);
+      expect(find.text('Verified Partner'), findsOneWidget);
+
+      await tester.pumpWidget(createTestApp(const UserProfileExtendedScreen()));
+      await tester.pump();
       expect(find.text('User ID: USR-1001'), findsOneWidget);
       expect(find.text('Verified User'), findsOneWidget);
     });

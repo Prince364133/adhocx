@@ -565,13 +565,18 @@ export class ManualDispatchService {
     const h3PickupCell = this.locations.latLngToH3(pickupLat, pickupLng);
     const expiresInSeconds = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
 
-    this.notifications.emitEvent(`driver:${driver.id}`, 'OFFER_RECEIVED', {
+    const isFleetCandidate = Boolean((driver as any).fleetId);
+    const manualOfferPayload = {
       offerId: offer.id,
       id: offer.id,
       requirementId,
       vehicleType: requirement.vehicleType,
-      offeredRate,
-      offeredEarnings: `₹${offeredRate.toFixed(2)} Net Guaranteed`,
+      ...(isFleetCandidate
+        ? { isFleetDriver: true }
+        : {
+            offeredRate,
+            offeredEarnings: `₹${offeredRate.toFixed(2)} Net Guaranteed`,
+          }),
       source: OfferSource.OPS_MANUAL,
       manualOverride: Boolean(dto.overrideVehicleMismatch),
       h3PickupCell,
@@ -592,19 +597,26 @@ export class ManualDispatchService {
       expiresAt: expiresAt.toISOString(),
       expiresInSeconds,
       pickupDistanceKm: offer.distanceKm ?? undefined,
-    });
+    };
+    this.notifications.emitEvent(`driver:${driver.id}`, 'OFFER_RECEIVED', manualOfferPayload);
+    if (driver.userId && driver.userId !== driver.id) {
+      this.notifications.emitEvent(`user:${driver.userId}`, 'OFFER_RECEIVED', manualOfferPayload);
+    }
 
     const targetUserId = driver.userId || driver.id;
     await this.notifications.sendPushToUser(targetUserId, {
-      title: '🚖 New Trip Offer Available!',
+      title: 'New Trip Offer Available',
       body: `Ops-assigned ${requirement.vehicleType} pickup at ${requirement.pickupAddress} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`,
       type: NotificationType.TRIP_OFFER,
       data: {
+        type: 'TRIP_OFFER',
         offerId: offer.id,
         id: offer.id,
         requirementId,
+        status: OfferStatus.SENT,
         vehicleType: String(requirement.vehicleType),
-        rate: String(offeredRate),
+        isFleetDriver: String(isFleetCandidate),
+        ...(isFleetCandidate ? {} : { rate: String(offeredRate) }),
         source: OfferSource.OPS_MANUAL,
         h3Cell: h3PickupCell,
         pickupAddress: requirement.pickupAddress,

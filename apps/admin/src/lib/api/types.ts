@@ -259,6 +259,13 @@ export interface DriverListItem {
   vehicleColor?: string;
   verificationStatus:
     "PENDING" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "SUSPENDED";
+  verificationType?: "ONBOARDING_VERIFICATION" | "DOCUMENT_UPDATE_VERIFICATION";
+  pendingDocumentChanges?: {
+    updatedDocTypes?: string[];
+    stagedDocTypes?: string[];
+    reason?: string;
+    submittedAt?: string;
+  } | null;
   availabilityStatus?: string;
   walletBalance?: number;
   joinedAt?: string;
@@ -357,7 +364,14 @@ export interface VendorListItem {
   state?: string;
   verificationStatus:
     "PENDING" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "SUSPENDED";
-  accountStatus?: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+  verificationType?: "ONBOARDING_VERIFICATION" | "DOCUMENT_UPDATE_VERIFICATION";
+  pendingDocumentChanges?: {
+    updatedDocTypes?: string[];
+    stagedDocTypes?: string[];
+    reason?: string;
+    submittedAt?: string;
+  } | null;
+  accountStatus?: "ACTIVE" | "SUSPENDED" | "DEACTIVATED" | "DISABLED";
   rejectionReason?: string;
   requirementsCount?: number;
   escrowBalance?: number;
@@ -371,7 +385,7 @@ export interface UserListItem {
   phone: string;
   email: string;
   role: string;
-  status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+  status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED" | "DISABLED";
   companyName?: string;
   address?: string;
   city?: string;
@@ -411,7 +425,7 @@ export interface UserProfileDetail {
   email: string;
   phone: string;
   role: string;
-  status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+  status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED" | "DISABLED";
   mustChangePassword?: boolean;
   lastLoginAt?: string | null;
   lastActiveAt?: string | null;
@@ -532,7 +546,7 @@ export interface CorporateVendorDetail {
   businessType?: string | null;
   verificationStatus:
     "PENDING" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED" | "SUSPENDED";
-  accountStatus: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+  accountStatus: "ACTIVE" | "SUSPENDED" | "DEACTIVATED" | "DISABLED";
   escrowBalance: number;
   createdAt: string;
   updatedAt: string;
@@ -609,6 +623,13 @@ export interface VerificationItem {
   phone: string;
   email?: string;
   verificationStatus: "PENDING" | "UNDER_REVIEW" | "VERIFIED" | "REJECTED";
+  verificationType?: "ONBOARDING_VERIFICATION" | "DOCUMENT_UPDATE_VERIFICATION";
+  pendingDocumentChanges?: {
+    updatedDocTypes?: string[];
+    stagedDocTypes?: string[];
+    reason?: string;
+    submittedAt?: string;
+  } | null;
   rejectionReason?: string;
   rejectedItems?: VerificationRejectionItem[];
   vehiclePlate?: string;

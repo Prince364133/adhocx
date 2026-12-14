@@ -19,6 +19,7 @@ import {
   VerifyVendorDto,
   RejectVendorDto,
   VerificationStatus,
+  NotificationType,
   UserRole,
   validateVerificationTransition,
 } from '@adhocx/contracts';
@@ -89,6 +90,87 @@ export class AdminService {
       aadharFrontUrl: await opt(d.aadharFrontUrl),
       aadharBackUrl: await opt(d.aadharBackUrl),
       panDocUrl: await opt(d.panDocUrl),
+    };
+  }
+
+  /** Sign all stored Vendor KYC & company logo document URLs for Admin Portal viewing. */
+  private async signVendorDocuments(v: any) {
+    const rawKyc = v?.kycDocuments;
+    const isArrayKyc = Array.isArray(rawKyc);
+    const clonedObj: Record<string, any> =
+      !isArrayKyc && rawKyc && typeof rawKyc === 'object' ? { ...rawKyc } : {};
+    if (clonedObj.companyDetails && typeof clonedObj.companyDetails === 'object') {
+      clonedObj.companyDetails = { ...clonedObj.companyDetails };
+    }
+
+    const opt = async (raw?: string | null) => (raw ? await this.documentUrl(raw) : undefined);
+
+    const urlKeys: Array<[string, string, string]> = [
+      ['gstCertificateUrl', 'GST_CERTIFICATE', 'GST Certificate'],
+      ['panCardUrl', 'PAN_CARD', 'Company PAN Card'],
+      ['incorporationUrl', 'COMPANY_REGISTRATION', 'Incorporation / Trade License'],
+      ['incorporationCertificateUrl', 'INCORPORATION_CERTIFICATE', 'Incorporation Certificate'],
+      ['businessLicenseUrl', 'BUSINESS_LICENSE', 'Business License'],
+      ['ownerIdFrontUrl', 'OWNER_ID_FRONT', 'Authorized Signatory ID (Front)'],
+      ['ownerIdBackUrl', 'OWNER_ID_BACK', 'Authorized Signatory ID (Back)'],
+      ['idProofUrl', 'ID_PROOF', 'Authorized Signatory ID'],
+      ['addressProofUrl', 'ADDRESS_PROOF', 'Address Proof'],
+      ['otherDocUrl', 'OTHER', 'Business Document'],
+    ];
+    for (const [key] of urlKeys) {
+      if (typeof clonedObj[key] === 'string' && clonedObj[key]) {
+        clonedObj[key] = await this.documentUrl(clonedObj[key]);
+      }
+    }
+
+    const rawLogo = clonedObj.companyDetails?.logoUrl || clonedObj.logoUrl || clonedObj.companyLogoUrl;
+    const companyLogoUrl = (await opt(rawLogo)) || null;
+    if (companyLogoUrl) {
+      if (clonedObj.logoUrl) clonedObj.logoUrl = companyLogoUrl;
+      if (clonedObj.companyLogoUrl) clonedObj.companyLogoUrl = companyLogoUrl;
+      if (clonedObj.companyDetails?.logoUrl) clonedObj.companyDetails.logoUrl = companyLogoUrl;
+    }
+
+    const rawDocsList = isArrayKyc
+      ? rawKyc
+      : Array.isArray(clonedObj.documents)
+        ? clonedObj.documents
+        : [];
+    const signedList = await Promise.all(
+      rawDocsList.map(async (doc: any, idx: number) => ({
+        id: doc?.id || `${v.id}_vdoc_${idx}`,
+        documentType: String(doc?.documentType || doc?.type || 'DOCUMENT').toUpperCase(),
+        title: doc?.title || doc?.documentType || `Vendor Document ${idx + 1}`,
+        fileUrl: await this.documentUrl(doc?.fileUrl || doc?.url),
+        verified: doc?.verified === true || v?.verificationStatus === VerificationStatus.VERIFIED,
+        uploadedAt: doc?.uploadedAt || v?.updatedAt?.toISOString?.() || new Date().toISOString(),
+      })),
+    );
+
+    const seenTypes = new Set(signedList.map((d: any) => d.documentType));
+    for (const [key, docType, title] of urlKeys) {
+      const signed = clonedObj[key];
+      if (typeof signed === 'string' && signed && !seenTypes.has(docType)) {
+        signedList.push({
+          id: `${v.id}_${docType.toLowerCase()}`,
+          documentType: docType,
+          title,
+          fileUrl: signed,
+          verified: v?.verificationStatus === VerificationStatus.VERIFIED,
+          uploadedAt: v?.updatedAt?.toISOString?.() || new Date().toISOString(),
+        });
+        seenTypes.add(docType);
+      }
+    }
+
+    if (!isArrayKyc && clonedObj && Array.isArray(clonedObj.documents)) {
+      clonedObj.documents = signedList;
+    }
+
+    return {
+      companyLogoUrl,
+      documents: signedList,
+      kycDocuments: isArrayKyc ? signedList : clonedObj,
     };
   }
 
@@ -310,6 +392,11 @@ export class AdminService {
         ...d,
         phone: d.phone || d.user?.phone || '',
         email: d.user?.email || kyc.email || undefined,
+        accountStatus: d.user?.status || 'ACTIVE',
+        disabledAt:
+          d.user?.disabledAt instanceof Date
+            ? d.user.disabledAt.toISOString()
+            : d.user?.disabledAt || null,
         fullName: sanitizeRealName(d.fullName) || sanitizeRealName(d.user?.fullName) || d.phone || 'Driver Applicant',
         profilePhotoUrl: await this.documentUrl(d.profilePhotoUrl || kyc.profilePhotoUrl),
         ...docs,
@@ -522,6 +609,11 @@ export class AdminService {
       profilePhotoUrl: await this.documentUrl((driver.kycDocuments as any)?.profilePhotoUrl),
       phone: driver.phone || driver.user?.phone || '',
       email: driver.user?.email || (driver.kycDocuments as any)?.email || undefined,
+      accountStatus: driver.user?.status || 'ACTIVE',
+      disabledAt:
+        driver.user?.disabledAt instanceof Date
+          ? driver.user.disabledAt.toISOString()
+          : driver.user?.disabledAt || null,
       fullName: sanitizeRealName(driver.fullName) || sanitizeRealName(driver.user?.fullName) || driver.phone || 'Driver Applicant',
       rejectedItems:
         driver.verificationStatus === VerificationStatus.REJECTED &&
@@ -575,13 +667,17 @@ export class AdminService {
       delete existingKyc.verificationRejection;
     }
 
+    const wasDocumentUpdate =
+      (driver as any).verificationType === 'DOCUMENT_UPDATE_VERIFICATION';
     const updated = await this.db.driver.update({
       where: { id },
       data: {
         verificationStatus: VerificationStatus.VERIFIED,
+        verificationType: 'ONBOARDING_VERIFICATION' as any,
+        pendingDocumentChanges: null,
         rejectionReason: null,
         ...(existingKyc ? { kycDocuments: existingKyc } : {}),
-      },
+      } as any,
     });
 
     let digioChecksSummary: Record<string, any> | undefined;
@@ -615,6 +711,7 @@ export class AdminService {
       metadata: {
         previousStatus: driver.verificationStatus,
         nextStatus: VerificationStatus.VERIFIED,
+        verificationType: wasDocumentUpdate ? 'DOCUMENT_UPDATE_VERIFICATION' : 'ONBOARDING_VERIFICATION',
         notes: dto.notes,
         ...(Array.isArray(dto.verifiedChecklist) && dto.verifiedChecklist.length > 0
           ? { verifiedChecklist: dto.verifiedChecklist }
@@ -1255,28 +1352,40 @@ export class AdminService {
       this.db.vendor.count({ where }),
     ]);
 
-    const mapped = items.map((v: any) => ({
-      id: v.id,
-      userId: v.userId,
-      organizationName: v.organizationName,
-      companyName: v.organizationName,
-      fullName: sanitizeRealName(v.fullName) || sanitizeRealName(v.user?.fullName) || v.organizationName || 'Vendor Partner',
-      contactPerson: sanitizeRealName(v.fullName) || sanitizeRealName(v.user?.fullName) || v.organizationName || 'Vendor Partner',
-      phone: v.phone || v.user?.phone || '',
-      email: v.user?.email || (v.kycDocuments as any)?.email || undefined,
-      gstNumber: v.gstNumber,
-      address: v.address,
-      verificationStatus: v.verificationStatus,
-      rejectionReason: v.rejectionReason || undefined,
-      rejectedItems:
-        v.verificationStatus === VerificationStatus.REJECTED &&
-        Array.isArray((v.kycDocuments as any)?.verificationRejection?.items)
-          ? (v.kycDocuments as any).verificationRejection.items
-          : undefined,
-      requirementsCount: v.requirements?.length || 0,
-      createdAt: v.createdAt.toISOString(),
-      updatedAt: v.updatedAt.toISOString(),
-    }));
+    const mapped = await Promise.all(
+      items.map(async (v: any) => {
+        const signed = await this.signVendorDocuments(v);
+        return {
+          id: v.id,
+          userId: v.userId,
+          organizationName: v.organizationName,
+          companyName: v.organizationName,
+          fullName: sanitizeRealName(v.fullName) || sanitizeRealName(v.user?.fullName) || v.organizationName || 'Vendor Partner',
+          contactPerson: sanitizeRealName(v.fullName) || sanitizeRealName(v.user?.fullName) || v.organizationName || 'Vendor Partner',
+          phone: v.phone || v.user?.phone || '',
+          email: v.user?.email || (v.kycDocuments as any)?.email || undefined,
+          gstNumber: v.gstNumber,
+          address: v.address,
+          companyLogoUrl: signed.companyLogoUrl,
+          verificationStatus: v.verificationStatus,
+          verificationType: v.verificationType || 'ONBOARDING_VERIFICATION',
+          pendingDocumentChanges: v.pendingDocumentChanges || undefined,
+          accountStatus: v.user?.status || 'ACTIVE',
+          disabledAt: v.user?.disabledAt?.toISOString?.() || undefined,
+          kycDocuments: signed.kycDocuments,
+          documents: signed.documents,
+          rejectionReason: v.rejectionReason || undefined,
+          rejectedItems:
+            v.verificationStatus === VerificationStatus.REJECTED &&
+            Array.isArray((v.kycDocuments as any)?.verificationRejection?.items)
+              ? (v.kycDocuments as any).verificationRejection.items
+              : undefined,
+          requirementsCount: v.requirements?.length || 0,
+          createdAt: v.createdAt.toISOString(),
+          updatedAt: v.updatedAt.toISOString(),
+        };
+      }),
+    );
 
     return {
       items: mapped,
@@ -1568,13 +1677,17 @@ export class AdminService {
       })),
     ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()).slice(0, 15);
 
+    const signedVendorDocs = await this.signVendorDocuments(vendor);
+
     return {
       ...vendor,
       id: vendor.id,
       userId: vendor.userId,
       companyName: vendor.organizationName || 'Vendor Partner',
       organizationName: vendor.organizationName || 'Vendor Partner',
-      companyLogoUrl: companyDetails.logoUrl || kycDoc.logoUrl || null,
+      companyLogoUrl: signedVendorDocs.companyLogoUrl,
+      kycDocuments: signedVendorDocs.kycDocuments,
+      documents: signedVendorDocs.documents,
       contactPerson: sanitizeRealName(vendor.fullName) || sanitizeRealName(vendor.user?.fullName) || vendor.organizationName || 'Vendor Partner',
       fullName: sanitizeRealName(vendor.fullName) || sanitizeRealName(vendor.user?.fullName) || vendor.organizationName || 'Vendor Partner',
       phone: vendor.phone || vendor.user?.phone || 'Not Available',
@@ -1585,7 +1698,10 @@ export class AdminService {
       gstNumber: vendor.gstNumber || companyDetails.gstin || null,
       businessType: companyDetails.businessType || 'Logistics & Transportation',
       verificationStatus: vendor.verificationStatus,
+      verificationType: (vendor as any).verificationType || 'ONBOARDING_VERIFICATION',
+      pendingDocumentChanges: (vendor as any).pendingDocumentChanges || undefined,
       accountStatus: vendor.user?.status || 'ACTIVE',
+      disabledAt: vendor.user?.disabledAt?.toISOString?.() || undefined,
       escrowBalance: Number(vendor.escrowBalance || 0),
       createdAt: vendor.createdAt.toISOString(),
       updatedAt: vendor.updatedAt.toISOString(),
@@ -2407,6 +2523,11 @@ export class AdminService {
       throw new NotFoundException('Vendor not found');
     }
 
+    validateVerificationTransition(
+      vendor.verificationStatus as VerificationStatus,
+      VerificationStatus.VERIFIED,
+    );
+
     const existingKyc =
       vendor.kycDocuments && typeof vendor.kycDocuments === 'object' && !Array.isArray(vendor.kycDocuments)
         ? { ...(vendor.kycDocuments as Record<string, any>) }
@@ -2415,14 +2536,18 @@ export class AdminService {
       delete existingKyc.verificationRejection;
     }
 
+    const wasDocumentUpdate =
+      (vendor as any).verificationType === 'DOCUMENT_UPDATE_VERIFICATION';
     const updated = await this.db.vendor.update({
       where: { id },
       data: {
         verificationStatus: VerificationStatus.VERIFIED,
+        verificationType: 'ONBOARDING_VERIFICATION' as any,
+        pendingDocumentChanges: null,
         rejectionReason: null,
         approvedAt: new Date(),
         ...(existingKyc ? { kycDocuments: existingKyc } : {}),
-      },
+      } as any,
     });
 
     await this.audit.log({
@@ -2433,6 +2558,7 @@ export class AdminService {
       metadata: {
         previousStatus: vendor.verificationStatus,
         nextStatus: VerificationStatus.VERIFIED,
+        verificationType: wasDocumentUpdate ? 'DOCUMENT_UPDATE_VERIFICATION' : 'ONBOARDING_VERIFICATION',
         notes: dto.notes,
         ...(Array.isArray(dto.verifiedChecklist) && dto.verifiedChecklist.length > 0
           ? { verifiedChecklist: dto.verifiedChecklist }
@@ -5432,14 +5558,26 @@ export class AdminService {
     const assigneeName =
       dto?.assigneeName?.trim() || adminUser?.fullName || adminUser?.phone || 'AdhocX Support';
 
-    const corp = await this.db.corporateSupportTicket.findUnique({ where: { id } }).catch(() => null);
+    const corp = await this.db.corporateSupportTicket
+      .findUnique({
+        where: { id },
+        include: { employee: { select: { userId: true } } },
+      } as any)
+      .catch(() => null);
+    let ticketOwnerUserId: string | null;
     if (corp) {
       await this.db.corporateSupportTicket.update({
         where: { id },
         data: { assignedToUserId: assigneeId },
       });
+      ticketOwnerUserId =
+        (corp as any).raisedByUserId ||
+        (corp as any).employee?.userId ||
+        null;
     } else if (dto?.desk === 'fleet') {
-      const fleetTicket = await (this.db as any).fleetSupportTicket?.findUnique({ where: { id } }).catch(() => null);
+      const fleetTicket = await (this.db as any).fleetSupportTicket
+        ?.findUnique({ where: { id }, include: { createdBy: true } })
+        .catch(() => null);
       if (!fleetTicket) throw new NotFoundException('Fleet support ticket not found');
       await runSafeTelemetry(this.logger, `FleetSupportTicket.assign(${id})`, () =>
         (this.db as any).fleetSupportTicket.update({
@@ -5447,6 +5585,12 @@ export class AdminService {
           data: { assignedToUserId: assigneeId, assignedToName: assigneeName, assignedAt: new Date() },
         }),
       );
+      ticketOwnerUserId =
+        fleetTicket.userId ??
+        (await this.resolveLeadCaptureOwnerUserId({
+          email: fleetTicket.createdBy?.email,
+          phone: fleetTicket.createdBy?.phone,
+        }));
     } else {
       const dispute = await this.db.dispute.findUnique({ where: { id } }).catch(() => null);
       const lead = !dispute ? await this.db.leadCapture.findUnique({ where: { id } }).catch(() => null) : null;
@@ -5457,8 +5601,11 @@ export class AdminService {
             data: { assignedToUserId: assigneeId, assignedToName: assigneeName, assignedAt: new Date() },
           }),
         );
+        ticketOwnerUserId = dispute.reporterId ?? null;
       } else if (!lead) {
-        const fleetFallback = await (this.db as any).fleetSupportTicket?.findUnique({ where: { id } }).catch(() => null);
+        const fleetFallback = await (this.db as any).fleetSupportTicket
+          ?.findUnique({ where: { id }, include: { createdBy: true } })
+          .catch(() => null);
         if (!fleetFallback) throw new NotFoundException('Support ticket not found');
         await runSafeTelemetry(this.logger, `FleetSupportTicket.assign(${id})`, () =>
           (this.db as any).fleetSupportTicket.update({
@@ -5466,8 +5613,23 @@ export class AdminService {
             data: { assignedToUserId: assigneeId, assignedToName: assigneeName, assignedAt: new Date() },
           }),
         );
+        ticketOwnerUserId =
+          fleetFallback.userId ??
+          (await this.resolveLeadCaptureOwnerUserId({
+            email: fleetFallback.createdBy?.email,
+            phone: fleetFallback.createdBy?.phone,
+          }));
+      } else {
+        ticketOwnerUserId = await this.resolveLeadCaptureOwnerUserId(lead);
       }
     }
+
+    await this.notifySupportTicketUpdate(
+      ticketOwnerUserId,
+      id,
+      'IN_PROGRESS',
+      `Your support ticket has been assigned to ${assigneeName}.`,
+    );
 
     await this.audit.log({
       userId: adminId,
@@ -5517,6 +5679,18 @@ export class AdminService {
         metadata: { status: mappedStatus, notes: dto.notes },
       });
 
+      const corpOwnerId =
+        (corpTicket as any).raisedByUserId ||
+        (corpTicket as any).createdByUserId ||
+        (corpTicket.employeeId
+          ? (
+              await this.db.corporateEmployee
+                .findUnique({ where: { id: corpTicket.employeeId }, select: { userId: true } })
+                .catch(() => null)
+            )?.userId
+          : null);
+      await this.notifySupportTicketUpdate(corpOwnerId, updated.id, mappedStatus, dto.notes);
+
       return {
         id: updated.id,
         status: dto.status,
@@ -5541,6 +5715,8 @@ export class AdminService {
         entityId: id,
         metadata: { status: dto.status, notes: dto.notes },
       });
+
+      await this.notifySupportTicketUpdate(dispute.reporterId, id, mappedDisputeStatus, dto.notes);
 
       return updated;
     }
@@ -5572,6 +5748,9 @@ export class AdminService {
         metadata: { status: dto.status, notes: dto.notes },
       });
 
+      const leadOwnerId = await this.resolveLeadCaptureOwnerUserId(lead);
+      await this.notifySupportTicketUpdate(leadOwnerId, updated.id, dto.status, dto.notes);
+
       return {
         id: updated.id,
         status: dto.status,
@@ -5580,6 +5759,66 @@ export class AdminService {
     }
 
     throw new NotFoundException('Support ticket not found');
+  }
+
+  private async resolveLeadCaptureOwnerUserId(lead: { email?: string | null; phone?: string | null }): Promise<string | null> {
+    if (!this.db?.user?.findFirst) return null;
+    const orCond: Array<{ email?: string; phone?: string }> = [];
+    if (lead.email && !lead.email.endsWith('@adhocx.com')) {
+      orCond.push({ email: lead.email });
+    }
+    if (lead.phone && lead.phone.trim().length > 0) {
+      orCond.push({ phone: lead.phone.trim() });
+    }
+    if (orCond.length === 0) return null;
+    const owner = await this.db.user
+      .findFirst({ where: { OR: orCond }, select: { id: true } })
+      .catch(() => null);
+    return owner?.id ?? null;
+  }
+
+  private async notifySupportTicketUpdate(
+    userId: string | null | undefined,
+    ticketId: string,
+    status: string,
+    notes?: string,
+  ): Promise<void> {
+    if (!userId || !this.notifications) return;
+    const normalized = String(status).toUpperCase();
+    const label =
+      normalized === 'RESOLVED' || normalized === 'CLOSED'
+        ? 'Resolved'
+        : normalized === 'UNDER_REVIEW' || normalized === 'IN_PROGRESS'
+          ? 'In Progress'
+          : 'Updated';
+    const shortId = ticketId.length > 8 ? ticketId.substring(0, 8).toUpperCase() : ticketId.toUpperCase();
+    const title = `Support Ticket ${label}`;
+    const body = notes?.trim()
+      ? `Ticket #${shortId} is now ${label}: ${notes.trim()}`
+      : `Your support ticket #${shortId} status is now ${label}.`;
+
+    this.notifications.emitEvent(`user:${userId}`, 'TICKET_STATUS_UPDATED', {
+      ticketId,
+      status: normalized,
+      resolutionText: notes ?? '',
+    });
+
+    await this.notifications
+      .sendPushToUser(userId, {
+        title,
+        body,
+        type: NotificationType.SUPPORT,
+        data: {
+          type: 'TICKET_STATUS_UPDATED',
+          ticketId,
+          status: normalized,
+          resolutionText: notes ?? '',
+          route: `/support/tickets/${ticketId}`,
+        },
+        actionUrl: `/support/tickets/${ticketId}`,
+        saveInApp: true,
+      })
+      .catch((err) => this.logger.warn(`Support ticket push failed for ${userId}: ${err?.message ?? err}`));
   }
 
   /**

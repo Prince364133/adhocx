@@ -458,25 +458,26 @@ class _OpportunitiesScreenState extends State<OpportunitiesScreen> {
                   ),
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    context.tr('Net Rate'),
-                    style: AppTypography.caption(
-                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                      fontWeight: FontWeight.w500,
+              if (AuthService.instance.currentUser?.isFleetDriver != true)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      context.tr('Net Rate'),
+                      style: AppTypography.caption(
+                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                  Text(
-                    earnings,
-                    style: AppTypography.h3(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
+                    Text(
+                      earnings,
+                      style: AppTypography.h3(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),

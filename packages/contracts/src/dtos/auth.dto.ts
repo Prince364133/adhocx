@@ -231,6 +231,12 @@ export class LogoutDto {
   refreshToken!: string;
 }
 
+export class ReactivateAccountDto {
+  @IsNotEmpty({ message: "Reactivation token is required" })
+  @IsString()
+  reactivationToken!: string;
+}
+
 export class UpdateUserDto {
   @IsOptional()
   @IsString()
@@ -243,6 +249,31 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   phone?: string;
+}
+
+export class RequestProfileContactOtpDto {
+  @IsNotEmpty({ message: "Channel (EMAIL or PHONE) is required" })
+  @IsString()
+  channel!: "EMAIL" | "PHONE";
+
+  @IsNotEmpty({ message: "New email address or phone number is required" })
+  @IsString()
+  value!: string;
+}
+
+export class VerifyProfileContactOtpDto {
+  @IsNotEmpty({ message: "Channel (EMAIL or PHONE) is required" })
+  @IsString()
+  channel!: "EMAIL" | "PHONE";
+
+  @IsNotEmpty({ message: "Email address or phone number is required" })
+  @IsString()
+  value!: string;
+
+  @IsNotEmpty({ message: "Verification OTP is required" })
+  @IsString()
+  @Length(4, 8, { message: "OTP must be 4 to 8 characters" })
+  otp!: string;
 }
 
 export class UserMeResponseDto {
@@ -268,6 +299,8 @@ export class UserMeResponseDto {
     address?: string | null;
     gstNumber?: string | null;
     verificationStatus: string;
+    verificationType?: string;
+    pendingDocumentChanges?: Record<string, any> | null;
     rejectionReason?: string;
     rejectedItems?: VerificationRejectionItemDto[];
     createdAt?: any;
@@ -294,6 +327,8 @@ export class UserMeResponseDto {
     fullName?: string;
     phone?: string;
     verificationStatus: string;
+    verificationType?: string;
+    pendingDocumentChanges?: Record<string, any> | null;
     availabilityStatus: string;
     vehicleType?: string;
     walletBalance?: number;

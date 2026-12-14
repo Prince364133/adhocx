@@ -51,6 +51,17 @@ export function getVehiclePlateVariants(rawPlate?: string | null): string[] {
   return Array.from(new Set([trimmed, stripped])).filter(Boolean);
 }
 
+function throwAccountDisabledConflict(): never {
+  throw new ConflictException({
+    statusCode: 409,
+    code: 'ACCOUNT_DISABLED',
+    error: 'ACCOUNT_DISABLED',
+    details: { code: 'ACCOUNT_DISABLED' },
+    message:
+      'Your account already exists and is currently disabled. Please sign in to reactivate your account.',
+  });
+}
+
 /**
  * Asserts that a phone number is not already assigned to another User, Driver, or Vendor account.
  * Throws ConflictException if any collision is found.
@@ -76,6 +87,9 @@ export async function assertPhoneAvailable(
       },
     });
     if (existingUser) {
+      if ((existingUser as any).status === 'DISABLED') {
+        throwAccountDisabledConflict();
+      }
       throw new ConflictException(
         `This mobile number is already registered to another account. Every account must have a unique mobile number.`,
       );
@@ -90,8 +104,12 @@ export async function assertPhoneAvailable(
         ...(options?.excludeDriverId ? { id: { not: options.excludeDriverId } } : {}),
         ...(options?.excludeUserId ? { userId: { not: options.excludeUserId } } : {}),
       },
+      include: { user: { select: { status: true } } },
     });
     if (existingDriver) {
+      if ((existingDriver as any).user?.status === 'DISABLED') {
+        throwAccountDisabledConflict();
+      }
       throw new ConflictException(
         `This mobile number is already registered to another driver account.`,
       );
@@ -106,8 +124,12 @@ export async function assertPhoneAvailable(
         ...(options?.excludeVendorId ? { id: { not: options.excludeVendorId } } : {}),
         ...(options?.excludeUserId ? { userId: { not: options.excludeUserId } } : {}),
       },
+      include: { user: { select: { status: true } } },
     });
     if (existingVendor) {
+      if ((existingVendor as any).user?.status === 'DISABLED') {
+        throwAccountDisabledConflict();
+      }
       throw new ConflictException(
         `This mobile number is already registered to another vendor account.`,
       );

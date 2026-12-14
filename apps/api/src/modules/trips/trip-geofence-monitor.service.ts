@@ -143,12 +143,23 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
       ? Number(trip.driver.currentLng)
       : NaN;
     const dbAt = trip?.driver?.lastLocationAt ? new Date(trip.driver.lastLocationAt).getTime() : NaN;
+    const dbAccuracy =
+      trip?.driver?.gpsAccuracyM !== null && trip?.driver?.gpsAccuracyM !== undefined
+        ? Number(trip.driver.gpsAccuracyM)
+        : undefined;
     const dbPos: GeofenceDriverPosition | null =
       Number.isFinite(dbLat) &&
       Number.isFinite(dbLng) &&
       Number.isFinite(dbAt) &&
       nowMs - dbAt <= maxAgeMs
-        ? { latitude: dbLat, longitude: dbLng, recordedAtMs: dbAt }
+        ? {
+            latitude: dbLat,
+            longitude: dbLng,
+            recordedAtMs: dbAt,
+            ...(dbAccuracy !== undefined && Number.isFinite(dbAccuracy)
+              ? { accuracyM: dbAccuracy }
+              : {}),
+          }
         : null;
 
     if (redisPos && dbPos) {
@@ -186,8 +197,13 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
     const driverUserId = trip?.driver?.userId;
     const now = new Date(nowMs);
 
+    const hasAcceptableAccuracy =
+      accuracyM === undefined ||
+      (Number.isFinite(accuracyM) && accuracyM >= 0 && accuracyM <= TripGeofenceConfig.maxLocationAccuracyM);
+
     // 1. Entering 100m pickup radius while ASSIGNED -> notify both vendor and driver once
     if (
+      hasAcceptableAccuracy &&
       trip.status === TripStatus.ASSIGNED &&
       pickupDistanceMeters !== undefined &&
       pickupDistanceMeters <= radiusM &&
@@ -273,6 +289,7 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
 
     // 2. Exiting 100m pickup radius after OTP verification -> permanently lock vendor post-OTP cancellation
     if (
+      hasAcceptableAccuracy &&
       trip.status === TripStatus.IN_PROGRESS &&
       pickupDistanceMeters !== undefined &&
       pickupDistanceMeters > radiusM &&
@@ -310,6 +327,7 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
 
     // 3. Entering 100m destination radius while IN_PROGRESS -> notify both driver and vendor once
     if (
+      hasAcceptableAccuracy &&
       trip.status === TripStatus.IN_PROGRESS &&
       dropDistanceMeters !== undefined &&
       dropDistanceMeters <= radiusM &&
@@ -392,13 +410,17 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
     }
 
     const geofence = computeTripGeofenceStatus(trip, { latitude, longitude });
+    const canMarkArrived = hasAcceptableAccuracy && geofence.canMarkArrived;
+    const canCompleteTrip = hasAcceptableAccuracy && geofence.canCompleteTrip;
     const updatePayload = {
       tripId: trip.id,
       pickupDistanceMeters,
       dropDistanceMeters,
       geofenceRadiusMeters: radiusM,
-      canMarkArrived: geofence.canMarkArrived,
-      canCompleteTrip: geofence.canCompleteTrip,
+      accuracyAcceptable: hasAcceptableAccuracy,
+      ...(accuracyM !== undefined ? { accuracyM } : {}),
+      canMarkArrived,
+      canCompleteTrip,
       canVendorCancelPostOtp: geofence.canVendorCancelPostOtp,
     };
 
@@ -414,8 +436,8 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
       pickupNearbyTriggered,
       dropNearbyTriggered,
       postOtpCancelLockedTriggered,
-      canMarkArrived: geofence.canMarkArrived,
-      canCompleteTrip: geofence.canCompleteTrip,
+      canMarkArrived,
+      canCompleteTrip,
       canVendorCancelPostOtp: geofence.canVendorCancelPostOtp,
     };
   }

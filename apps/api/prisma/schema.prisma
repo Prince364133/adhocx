@@ -21,6 +21,7 @@ enum UserStatus {
   ACTIVE
   SUSPENDED
   DEACTIVATED
+  DISABLED
 }
 
 enum VerificationStatus {
@@ -29,6 +30,11 @@ enum VerificationStatus {
   VERIFIED
   REJECTED
   SUSPENDED
+}
+
+enum VerificationType {
+  ONBOARDING_VERIFICATION
+  DOCUMENT_UPDATE_VERIFICATION
 }
 
 enum DriverAvailability {
@@ -47,6 +53,7 @@ enum DisputeStatus {
   UNDER_REVIEW
   RESOLVED
   REJECTED
+  CLOSED
 }
 
 enum RequirementStatus {
@@ -161,6 +168,7 @@ model User {
   fullName            String?            @map("full_name")
   role                UserRole           @default(DRIVER)
   status              UserStatus         @default(ACTIVE)
+  disabledAt          DateTime?          @map("disabled_at")
   /// Corporate tenant this user belongs to (CORPORATE_ADMIN / CORPORATE_MANAGER / EMPLOYEE). Null for platform users.
   corporateTenantId   String?            @map("corporate_tenant_id") @db.Uuid
   /// WS-F: fine-grained corporate role. Null => derived from `role` (CORPORATE_ADMIN -> CORP_SUPER_ADMIN, CORPORATE_MANAGER -> TRANSPORT).
@@ -210,8 +218,10 @@ model Vendor {
   phone              String?
   gstNumber          String?            @map("gst_number")
   address            String?
-  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
-  escrowBalance      Decimal            @default(0.00) @map("escrow_balance") @db.Decimal(12, 2)
+  verificationStatus     VerificationStatus @default(PENDING) @map("verification_status")
+  verificationType       VerificationType   @default(ONBOARDING_VERIFICATION) @map("verification_type")
+  pendingDocumentChanges Json?              @map("pending_document_changes")
+  escrowBalance          Decimal            @default(0.00) @map("escrow_balance") @db.Decimal(12, 2)
   rejectionReason    String?            @map("rejection_reason")
   kycDocuments       Json?              @map("kyc_documents")
   approvedAt         DateTime?          @map("approved_at")
@@ -236,8 +246,10 @@ model Driver {
   referralCode        String?                  @unique @map("referral_code") @db.VarChar(12)
   referredById        String?                  @map("referred_by_id") @db.Uuid
   referredAt          DateTime?                @map("referred_at")
-  verificationStatus  VerificationStatus       @default(PENDING) @map("verification_status")
-  availabilityStatus  DriverAvailability       @default(OFFLINE) @map("availability_status")
+  verificationStatus     VerificationStatus       @default(PENDING) @map("verification_status")
+  verificationType       VerificationType         @default(ONBOARDING_VERIFICATION) @map("verification_type")
+  pendingDocumentChanges Json?                    @map("pending_document_changes")
+  availabilityStatus     DriverAvailability       @default(OFFLINE) @map("availability_status")
   vehicleType         String?                  @map("vehicle_type") @db.VarChar(50)
   vehicleModel        String?                  @map("vehicle_model")
   vehiclePlate        String?                  @map("vehicle_plate")
@@ -598,6 +610,7 @@ model Dispute {
   description      String?
   status           DisputeStatus @default(OPEN)
   resolutionText   String?       @map("resolution_text")
+  rating           Int?          @map("rating")
   assignedToUserId String?       @map("assigned_to_user_id") @db.Uuid
   assignedToName   String?       @map("assigned_to_name") @db.VarChar(120)
   assignedAt       DateTime?     @map("assigned_at")
@@ -979,7 +992,8 @@ model LeadCapture {
   monthlyTripsEstimate String?  @map("monthly_trips_estimate")
   preferredVehicles    String?  @map("preferred_vehicles")
   notes                String?  @map("notes")
-  status               String   @default("NEW") @map("status") // 'NEW' | 'CONTACTED' | 'RESOLVED'
+  rating               Int?     @map("rating")
+  status               String   @default("NEW") @map("status") // 'NEW' | 'CONTACTED' | 'RESOLVED' | 'CLOSED'
   createdAt            DateTime @default(now()) @map("created_at")
   updatedAt            DateTime @updatedAt @map("updated_at")
 

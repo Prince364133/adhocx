@@ -29,6 +29,9 @@ import {
   UpdateUserDto,
   UserRole,
   ChangePasswordDto,
+  ReactivateAccountDto,
+  RequestProfileContactOtpDto,
+  VerifyProfileContactOtpDto,
 } from "@adhocx/contracts";
 import { JwtAuthGuard, RolesGuard, Roles, CurrentUser } from "../../common";
 import { AuthService } from "./auth.service";
@@ -243,6 +246,36 @@ export class AuthController {
     return this.authService.updateUserProfile(user.id, dto);
   }
 
+  @Post("profile/otp/request")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Send verification OTP via SMTP (Email) or SMS (Phone) before updating account contact info",
+  })
+  async requestProfileContactOtp(
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: RequestProfileContactOtpDto,
+  ) {
+    return this.authService.requestProfileContactOtp(user.id, dto);
+  }
+
+  @Post("profile/otp/verify")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Verify OTP and atomically update account email or phone number across all records",
+  })
+  async verifyProfileContactOtp(
+    @CurrentUser() user: AuthUserDto,
+    @Body() dto: VerifyProfileContactOtpDto,
+  ) {
+    return this.authService.verifyProfileContactOtp(user.id, dto);
+  }
+
   @Post("logout")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -261,11 +294,12 @@ export class AuthController {
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: "Permanently delete user account and all data from database",
+    summary:
+      "Disable user account (soft delete; retains records for self-service reactivation)",
   })
   @SwaggerResponse({
     status: 200,
-    description: "Account permanently deleted from database",
+    description: "Account disabled successfully",
   })
   async deleteAccount(@CurrentUser() user: AuthUserDto, @Req() req: any) {
     const authHeader = req.headers.authorization;
@@ -273,7 +307,22 @@ export class AuthController {
     await this.authService.deleteAccount(user.id, token);
     return {
       success: true,
-      message: "Account permanently deleted from database",
+      status: "DISABLED",
+      message: "Account has been disabled",
     };
+  }
+
+  @Post("reactivate")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Reactivate a previously self-deleted (DISABLED) account using a verified reactivation challenge token",
+  })
+  @SwaggerResponse({
+    status: 200,
+    description: "Account reactivated and authenticated",
+  })
+  async reactivateAccount(@Body() dto: ReactivateAccountDto) {
+    return this.authService.reactivateAccount(dto.reactivationToken);
   }
 }

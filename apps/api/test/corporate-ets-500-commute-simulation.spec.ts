@@ -245,7 +245,8 @@ describe('Corporate ETS Enterprise 500-Commuter Full-Lifecycle Simulation & Stre
       },
       corporateTransportRequest: {
         create: jest.fn(async ({ data }) => {
-          const req = { ...data, id: data.id || `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` };
+          const seq = simDb.requests.size + 1;
+          const req = { ...data, id: data.id || `req-${seq}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
           simDb.requests.set(req.id, req);
           return req;
         }),
@@ -275,9 +276,10 @@ describe('Corporate ETS Enterprise 500-Commuter Full-Lifecycle Simulation & Stre
       },
       corporateRoute: {
         create: jest.fn(async ({ data }) => {
+          const seq = simDb.routes.size + 1;
           const rt = {
             ...data,
-            id: data.id || `route-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            id: data.id || `route-${seq}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             stops: [],
             office: OFFICE_HUB,
             tenant: simDb.tenants.get(data.tenantId),

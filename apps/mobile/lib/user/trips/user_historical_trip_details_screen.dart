@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../routes/app_routes.dart';
 import '../../services/user_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_radius.dart';
@@ -91,11 +92,77 @@ class _UserHistoricalTripDetailsScreenState extends State<UserHistoricalTripDeta
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: AppColors.success.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(AppRadius.sm)),
-                          child: Text(status, style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold, fontSize: 12)),
+                          decoration: BoxDecoration(
+                            color: (status.toUpperCase() == 'CANCELLED' ? AppColors.error : AppColors.success).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                          ),
+                          child: Text(
+                            status,
+                            style: TextStyle(
+                              color: status.toUpperCase() == 'CANCELLED' ? AppColors.error : AppColors.success,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
                       ],
                     ),
+
+                    if (status.toUpperCase() == 'CANCELLED') ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Builder(
+                        builder: (context) {
+                          final rawRole = (trip['cancelledByRole'] ?? '').toString().trim().toUpperCase();
+                          final byLabel = rawRole == 'DRIVER'
+                              ? 'Driver'
+                              : rawRole == 'VENDOR'
+                                  ? 'Vendor'
+                                  : rawRole == 'ADMIN'
+                                      ? 'Admin'
+                                      : 'System';
+                          final reasonText = (trip['cancellationReason'] ?? '').toString().trim();
+                          return Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: isDark ? 0.18 : 0.1),
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              border: Border.all(color: AppColors.error.withValues(alpha: 0.6), width: 1.5),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.error_rounded, color: AppColors.error, size: 22),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Ride Cancelled by $byLabel',
+                                        style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 14),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (reasonText.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text('Reason: $reasonText', style: const TextStyle(fontSize: 12)),
+                                ],
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () => context.push(AppRoutes.userCreateRequirementScreen),
+                                    icon: const Icon(Icons.replay_rounded, size: 18, color: Colors.white),
+                                    label: const Text('Rebook Trip', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
 
                     const SizedBox(height: AppSpacing.md),
 
@@ -155,7 +222,14 @@ class _UserHistoricalTripDetailsScreenState extends State<UserHistoricalTripDeta
                           const Divider(),
                           _buildRow(context, 'Total Fare', '₹ $fare.00', isDark, isBold: true),
                           const Divider(),
-                          _buildRow(context, 'Trip Status', status, isDark, isGreen: true),
+                          _buildRow(
+                            context,
+                            'Trip Status',
+                            status,
+                            isDark,
+                            isGreen: status.toUpperCase() != 'CANCELLED',
+                            isError: status.toUpperCase() == 'CANCELLED',
+                          ),
                           const Divider(),
                           _buildRow(context, 'Payment Mode', 'AdhocX Escrow Wallet', isDark),
                         ],
@@ -185,7 +259,7 @@ class _UserHistoricalTripDetailsScreenState extends State<UserHistoricalTripDeta
     );
   }
 
-  Widget _buildRow(BuildContext context, String label, String value, bool isDark, {bool isBold = false, bool isGreen = false}) {
+  Widget _buildRow(BuildContext context, String label, String value, bool isDark, {bool isBold = false, bool isGreen = false, bool isError = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
@@ -195,9 +269,11 @@ class _UserHistoricalTripDetailsScreenState extends State<UserHistoricalTripDeta
           Text(
             value,
             style: TextStyle(
-              fontWeight: isBold || isGreen ? FontWeight.bold : FontWeight.w500,
+              fontWeight: isBold || isGreen || isError ? FontWeight.bold : FontWeight.w500,
               fontSize: 12,
-              color: isGreen ? AppColors.success : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+              color: isError
+                  ? AppColors.error
+                  : (isGreen ? AppColors.success : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)),
             ),
           ),
         ],

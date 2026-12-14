@@ -8,6 +8,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../widgets/common/account_reactivation_dialog.dart';
 import '../../../widgets/common/app_card.dart';
 import '../../../widgets/common/app_otp_field.dart';
 import '../../../widgets/common/app_primary_button.dart';
@@ -83,6 +84,25 @@ class _AuthOtpStepWidgetState extends State<AuthOtpStepWidget> {
       _startCountdown();
     } catch (e) {
       if (!mounted) return;
+      final authProvider = context.read<AuthProvider>();
+      final reactivated = await showAccountReactivationDialog(
+        context: context,
+        error: e,
+        onReactivate: (tok) =>
+            authProvider.reactivateAccount(reactivationToken: tok),
+      );
+      if (reactivated != null && mounted) {
+        await authProvider.checkSession();
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        AppToast.showSuccess(
+          'Your account has been reactivated!',
+          context: context,
+        );
+        widget.onVerificationSuccess(reactivated);
+        return;
+      }
+      if (!mounted) return;
       final cleanMsg = AppToast.cleanErrorMessage(e);
       setState(() {
         _isLoading = false;
@@ -125,6 +145,25 @@ class _AuthOtpStepWidgetState extends State<AuthOtpStepWidget> {
 
       widget.onVerificationSuccess(authResult.user);
     } catch (e) {
+      if (!mounted) return;
+      final authProvider = context.read<AuthProvider>();
+      final reactivated = await showAccountReactivationDialog(
+        context: context,
+        error: e,
+        onReactivate: (tok) =>
+            authProvider.reactivateAccount(reactivationToken: tok),
+      );
+      if (reactivated != null && mounted) {
+        await authProvider.checkSession();
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        AppToast.showSuccess(
+          'Your account has been reactivated!',
+          context: context,
+        );
+        widget.onVerificationSuccess(reactivated);
+        return;
+      }
       if (!mounted) return;
       final cleanMsg = AppToast.cleanErrorMessage(e);
       setState(() {

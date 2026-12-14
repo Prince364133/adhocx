@@ -58,6 +58,7 @@ export const Badge: React.FC<BadgeProps> = ({
 
       case "REJECTED":
       case "SUSPENDED":
+      case "DISABLED":
       case "CANCELLED":
       case "FAILED":
       case "NO_SHOW":

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../routes/app_routes.dart';
+import '../core/networking/api_client.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
@@ -18,6 +19,7 @@ import '../utils/vehicle_utils.dart';
 import './auth_service.dart';
 import './driver_service.dart';
 import './local_notification_service.dart';
+import './offer_dedup_store.dart';
 
 /// Global Dispatch Overlay Service for AdhocX Driver App.
 /// Decoupled singleton that manages:
@@ -35,6 +37,7 @@ class GlobalDispatchOverlayService {
   bool _isShowingOffer = false;
   bool _isInAppOfferSheet = false;
   String? _activeOfferId;
+  Map<String, dynamic>? _activeOverlayOfferData;
   http.Client? _sseClient;
   StreamSubscription<String>? _sseSubscription;
   Timer? _reconnectTimer;
@@ -43,7 +46,7 @@ class GlobalDispatchOverlayService {
   String? _lastToken;
   String? _lastChannel;
   int _reconnectAttempts = 0;
-  static const int _maxReconnectAttempts = 10;
+  static const int _maxBackoffShift = 4;
   bool _isPaymentFlowActive = false;
 
   bool _isBubbleActive = false;
@@ -62,7 +65,20 @@ class GlobalDispatchOverlayService {
   /// expired / dismissed). Late duplicate FCM/SSE payloads for these ids must
   /// never resurrect the offer UI or restart the alert.
   final Set<String> _closedOfferIds = {};
-  static const Duration _offerDedupWindow = Duration(seconds: 15);
+  final Set<String> _inFlightOfferIds = {};
+  static const Duration _offerDedupWindow = Duration(seconds: 60);
+
+  bool isOfferClosedSync(String offerId) =>
+      offerId.isNotEmpty && _closedOfferIds.contains(offerId);
+
+  void registerOfferScreenOpen(String offerId) {
+    final clean = offerId.trim();
+    if (clean.isEmpty) return;
+    _isShowingOffer = true;
+    _isInAppOfferSheet = true;
+    _activeOfferId = clean;
+    _recentOfferPresentations[clean] = DateTime.now();
+  }
 
   /// Broadcast whenever the active offer is dismissed so full-page offer
   /// screens can auto-close instantly (ringing already stopped by caller).
@@ -84,14 +100,36 @@ class GlobalDispatchOverlayService {
   }
   final StreamController<Map<String, dynamic>> _tripChatController = StreamController<Map<String, dynamic>>.broadcast();
   final StreamController<Map<String, dynamic>> _tripRealtimeController = StreamController<Map<String, dynamic>>.broadcast();
+  final StreamController<Map<String, dynamic>> _notificationEventsController = StreamController<Map<String, dynamic>>.broadcast();
 
   Stream<Map<String, dynamic>> get tripChatStream => _tripChatController.stream;
   Stream<Map<String, dynamic>> get tripRealtimeStream => _tripRealtimeController.stream;
+  Stream<Map<String, dynamic>> get notificationEventsStream => _notificationEventsController.stream;
 
   void emitTripRealtimeEvent(String event, Map<String, dynamic> payload) {
     if (!_tripRealtimeController.isClosed) {
       _tripRealtimeController.add({'event': event, ...payload});
     }
+  }
+
+  /// Unwraps NestJS `@Sse()` `{channel, event, payload, timestamp}` frames when
+  /// the server omits an explicit `event:` line (so `currentEvent` is `'message'`),
+  /// or when the event wrapper carries a nested `payload` map.
+  static ({String event, Map<String, dynamic> payload}) unwrapSseFrame(
+    String currentEvent,
+    Map<String, dynamic> decoded,
+  ) {
+    final innerEvent = decoded['event']?.toString().trim();
+    final innerPayload = decoded['payload'];
+    final resolvedEvent = (currentEvent == 'message' || currentEvent.isEmpty) &&
+            innerEvent != null &&
+            innerEvent.isNotEmpty
+        ? innerEvent
+        : currentEvent;
+    final resolvedPayload = innerPayload is Map
+        ? Map<String, dynamic>.from(innerPayload)
+        : decoded;
+    return (event: resolvedEvent, payload: resolvedPayload);
   }
 
   /// Returns true the first time a notification key is seen within a 15s window (prevents FCM+SSE double-chime).
@@ -152,16 +190,18 @@ class GlobalDispatchOverlayService {
   void _connectSseStream() async {
     if (!_isListening || _lastBaseUrl == null || _lastToken == null) return;
     if (_isPaymentFlowActive) return; // Don't reconnect during payment flows
-    if (_reconnectAttempts >= _maxReconnectAttempts) {
-      debugPrint('⛔ [SSE] Max reconnect attempts ($_maxReconnectAttempts) reached. Stopping.');
-      return;
-    }
 
     _reconnectTimer?.cancel();
     _sseSubscription?.cancel();
     _sseClient?.close();
 
     final targetChannel = _lastChannel ?? 'events';
+    try {
+      final freshToken = await ApiClient.instance.getToken();
+      if (freshToken != null && freshToken.isNotEmpty) {
+        _lastToken = freshToken;
+      }
+    } catch (_) {}
     final uri = Uri.parse('$_lastBaseUrl/notifications/events?channel=$targetChannel');
 
     try {
@@ -182,7 +222,7 @@ class GlobalDispatchOverlayService {
             .transform(utf8.decoder)
             .listen(
               (chunk) {
-                buffer += chunk;
+                buffer += chunk.replaceAll('\r\n', '\n');
                 while (buffer.contains('\n\n')) {
                   final index = buffer.indexOf('\n\n');
                   final message = buffer.substring(0, index);
@@ -200,6 +240,20 @@ class GlobalDispatchOverlayService {
               },
               cancelOnError: true,
             );
+      } else if (response.statusCode == 401) {
+        debugPrint('🔐 [SSE HTTP 401] Refreshing JWT before reconnecting...');
+        final refreshed = await ApiClient.instance.attemptTokenRefresh();
+        if (refreshed) {
+          final updated = await ApiClient.instance.getToken();
+          if (updated != null && updated.isNotEmpty) {
+            _lastToken = updated;
+          }
+          _reconnectAttempts = 0;
+          _scheduleSseReconnect(delaySeconds: 1);
+        } else {
+          debugPrint('🛑 [SSE HTTP 401] Token refresh failed; pausing SSE listener.');
+          _isListening = false;
+        }
       } else {
         debugPrint('⚠️ [SSE HTTP ERROR] Status ${response.statusCode}. Reconnecting in 5s...');
         _scheduleSseReconnect(delaySeconds: 5);
@@ -228,7 +282,9 @@ class GlobalDispatchOverlayService {
       try {
         final decoded = jsonDecode(dataContent);
         if (decoded is Map<String, dynamic>) {
-          handleRealtimeDispatchEvent(currentEvent, decoded);
+          final unwrapped = unwrapSseFrame(currentEvent, decoded);
+          if (unwrapped.event == 'heartbeat') return;
+          handleRealtimeDispatchEvent(unwrapped.event, unwrapped.payload);
         }
       } catch (e) {
         debugPrint('⚠️ [SSE JSON PARSE ERROR] $e on raw data: $dataContent');
@@ -238,13 +294,10 @@ class GlobalDispatchOverlayService {
 
   void _scheduleSseReconnect({int delaySeconds = 3}) {
     if (!_isListening || _isPaymentFlowActive) return;
+    final shift = _reconnectAttempts.clamp(0, _maxBackoffShift);
     _reconnectAttempts++;
-    if (_reconnectAttempts >= _maxReconnectAttempts) {
-      debugPrint('⛔ [SSE] Max reconnect attempts reached. Call resumeAfterPaymentFlow() or stopRealtimeListener() to reset.');
-      return;
-    }
-    // Exponential backoff: 3s, 4s, 5s, 8s, 13s... capped at 30s
-    final backoffDelay = (delaySeconds + _reconnectAttempts).clamp(3, 30);
+    // Exponential backoff: 3s, 6s, 12s, 24s, 30s... never stops while listening
+    final backoffDelay = (delaySeconds * (1 << shift)).clamp(3, 30);
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(Duration(seconds: backoffDelay), () {
       if (_isListening && !_isPaymentFlowActive) {
@@ -485,13 +538,15 @@ class GlobalDispatchOverlayService {
         } else if (action == 'OFFER_ACTION_COMPLETED' && offerId != null) {
           final outcome = decoded['outcome']?.toString();
           _lastOffers.removeWhere((o) => (o['id'] ?? o['offerId'])?.toString() == offerId);
+          _closedOfferIds.add(offerId);
+          unawaited(OfferDedupStore.markClosed(offerId));
           DriverService.instance.invalidateCache(offers: true, trips: outcome == 'accepted');
           syncOffersToBubble(_lastOffers);
           if (_activeOfferId == offerId) {
             _isShowingOffer = false;
             _isInAppOfferSheet = false;
             _activeOfferId = null;
-            _closedOfferIds.add(offerId);
+            _activeOverlayOfferData = null;
             _emitOfferDismissed(offerId, 'overlay-action');
             DispatchSoundPlayer.stopAlert();
             unawaited(
@@ -531,63 +586,89 @@ class GlobalDispatchOverlayService {
   /// Display an incoming trip offer anywhere in the application.
   Future<bool?> showIncomingOffer(Map<String, dynamic> offerData) async {
     final offerId = (offerData['id'] ?? offerData['offerId']) as String? ?? '';
-
-    // Deduplicate overlapping FCM + SSE triggers and suppress offers that
-    // already reached a terminal state (accepted/declined/expired).
-    if (offerId.isNotEmpty) {
-      _pruneOfferDedupe();
-      if (_closedOfferIds.contains(offerId)) {
-        debugPrint('🚫 [OverlayService] Dropping offer $offerId: already closed');
-        return null;
-      }
-      final lastPresented = _recentOfferPresentations[offerId];
-      if (lastPresented != null &&
-          DateTime.now().difference(lastPresented) < _offerDedupWindow) {
-        debugPrint('🚫 [OverlayService] Dropping duplicate trigger for offer $offerId');
-        return null;
-      }
-    }
-
-    if (offerId.isNotEmpty && _isShowingOffer && _activeOfferId == offerId) {
-      return null;
-    }
-
-    // Do not alert or open an offer that has already expired
-    final rawStatus = offerData['status']?.toString().toUpperCase();
-    if (rawStatus != null && rawStatus != 'SENT') {
-      debugPrint('🚫 [OverlayService] Dropping incoming offer $offerId: non-pending status $rawStatus');
-      return null;
-    }
-    final expiresAtStr = offerData['expiresAt']?.toString();
-    if (expiresAtStr != null && expiresAtStr.isNotEmpty) {
-      final expiresAt = DateTime.tryParse(expiresAtStr);
-      if (expiresAt != null && !DateTime.now().isBefore(expiresAt)) {
-        debugPrint('🚫 [OverlayService] Dropping expired incoming offer $offerId (expired at $expiresAtStr)');
-        return null;
-      }
-    }
-
-    // Keep an incoming offer aligned with the driver's registered category.
-    // OPS_MANUAL offers are exempt: ops explicitly audited the assignment (including any
-    // vehicle-mismatch override) before the offer was created.
     final req = offerData['requirement'] as Map<String, dynamic>?;
-    final isOpsManualOffer = offerData['source']?.toString() == 'OPS_MANUAL' ||
-        offerData['manualOverride'] == true;
-    if (!isOpsManualOffer) {
-      final driverProf = AuthService.instance.currentUser?.driverProfile;
-      final driverV = VehicleUtils.extractVehicleType(driverProf);
-      final reqV = (req?['vehicleType'] ?? offerData['vehicleType'])?.toString();
 
-      if (!VehicleUtils.isCompatible(driverVehicle: driverV, requiredVehicle: reqV)) {
-        debugPrint('🚫 [OverlayService] Dropping incoming offer $offerId: vehicle mismatch (driver: $driverV, req: $reqV)');
+    if (offerId.isNotEmpty) {
+      if (_inFlightOfferIds.contains(offerId)) {
+        debugPrint('🚫 [OverlayService] Dropping concurrent trigger for offer $offerId');
         return null;
       }
+      _inFlightOfferIds.add(offerId);
     }
 
-    _isShowingOffer = true;
-    _activeOfferId = offerId;
-    if (offerId.isNotEmpty) {
-      _recentOfferPresentations[offerId] = DateTime.now();
+    try {
+      // Deduplicate overlapping FCM + SSE triggers and suppress offers that
+      // already reached a terminal state (accepted/declined/expired).
+      if (offerId.isNotEmpty) {
+        _pruneOfferDedupe();
+        if (_closedOfferIds.contains(offerId) ||
+            await OfferDedupStore.isClosed(offerId)) {
+          _closedOfferIds.add(offerId);
+          debugPrint('🚫 [OverlayService] Dropping offer $offerId: already closed');
+          return null;
+        }
+        final lastPresented = _recentOfferPresentations[offerId];
+        if (lastPresented != null &&
+            DateTime.now().difference(lastPresented) < _offerDedupWindow) {
+          debugPrint('🚫 [OverlayService] Dropping duplicate trigger for offer $offerId');
+          return null;
+        }
+      }
+
+      final isAppForegroundNow =
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      if (offerId.isNotEmpty &&
+          _isShowingOffer &&
+          _activeOfferId == offerId &&
+          (_isInAppOfferSheet || !isAppForegroundNow)) {
+        return null;
+      }
+
+      if (!isAppForegroundNow && !(await OfferDedupStore.isDriverOnlineCached())) {
+        debugPrint('🚫 [OverlayService] Dropping background offer $offerId: driver is offline');
+        return null;
+      }
+
+      // Do not alert or open an offer that has already expired
+      final rawStatus = offerData['status']?.toString().toUpperCase();
+      if (rawStatus != null && rawStatus != 'SENT') {
+        debugPrint('🚫 [OverlayService] Dropping incoming offer $offerId: non-pending status $rawStatus');
+        return null;
+      }
+      final expiresAtStr = offerData['expiresAt']?.toString();
+      if (expiresAtStr != null && expiresAtStr.isNotEmpty) {
+        final expiresAt = DateTime.tryParse(expiresAtStr);
+        if (expiresAt != null && !DateTime.now().isBefore(expiresAt)) {
+          debugPrint('🚫 [OverlayService] Dropping expired incoming offer $offerId (expired at $expiresAtStr)');
+          return null;
+        }
+      }
+
+      // Keep an incoming offer aligned with the driver's registered category.
+      // OPS_MANUAL offers are exempt: ops explicitly audited the assignment (including any
+      // vehicle-mismatch override) before the offer was created.
+      final isOpsManualOffer = offerData['source']?.toString() == 'OPS_MANUAL' ||
+          offerData['manualOverride'] == true;
+      if (!isOpsManualOffer) {
+        final driverProf = AuthService.instance.currentUser?.driverProfile;
+        final driverV = VehicleUtils.extractVehicleType(driverProf);
+        final reqV = (req?['vehicleType'] ?? offerData['vehicleType'])?.toString();
+
+        if (!VehicleUtils.isCompatible(driverVehicle: driverV, requiredVehicle: reqV)) {
+          debugPrint('🚫 [OverlayService] Dropping incoming offer $offerId: vehicle mismatch (driver: $driverV, req: $reqV)');
+          return null;
+        }
+      }
+
+      _isShowingOffer = true;
+      _activeOfferId = offerId;
+      if (offerId.isNotEmpty) {
+        _recentOfferPresentations[offerId] = DateTime.now();
+      }
+    } finally {
+      if (offerId.isNotEmpty) {
+        _inFlightOfferIds.remove(offerId);
+      }
     }
 
     // 1. Trigger audible chime and repeating attention vibration
@@ -656,14 +737,34 @@ class GlobalDispatchOverlayService {
 
     if (!isAppForeground) {
       if (offerDeliveredToOverlay) {
+        _isInAppOfferSheet = false;
+        _activeOverlayOfferData = Map<String, dynamic>.from(offerData);
         debugPrint('ℹ️ [OverlayService] App is backgrounded: offer $offerId sent to the floating sheet');
       } else {
         _isShowingOffer = false;
+        _isInAppOfferSheet = false;
         _activeOfferId = null;
+        _activeOverlayOfferData = null;
         DispatchSoundPlayer.stopAlert();
         debugPrint('ℹ️ [OverlayService] App is backgrounded without an active floating overlay for offer $offerId');
       }
       return null;
+    }
+
+    _isInAppOfferSheet = true;
+    _activeOverlayOfferData = null;
+
+    // Foreground: dismiss any lingering overlay bottom sheet first so ONLY the
+    // full-screen incoming trip page appears while the driver is in-app.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        if (await FlutterOverlayWindow.isActive()) {
+          await FlutterOverlayWindow.shareData(jsonEncode({
+            'type': 'DISMISS_OFFER',
+            'offerId': offerId,
+          }));
+        }
+      } catch (_) {}
     }
 
     final context = rootNavigatorKey.currentContext;
@@ -706,6 +807,7 @@ class GlobalDispatchOverlayService {
     final effectiveId = offerId ?? _activeOfferId;
     if (effectiveId != null && effectiveId.isNotEmpty) {
       _closedOfferIds.add(effectiveId);
+      unawaited(OfferDedupStore.markClosed(effectiveId));
       unawaited(
         LocalNotificationService.instance
             .cancelIncomingRideNotification(effectiveId),
@@ -717,19 +819,20 @@ class GlobalDispatchOverlayService {
       return;
     }
     DispatchSoundPlayer.stopAlert();
+    try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        unawaited(
+          Future.sync(() => FlutterOverlayWindow.shareData(jsonEncode({
+            'type': 'DISMISS_OFFER',
+            'offerId': effectiveId,
+          }))).catchError((_) => null),
+        );
+      }
+    } catch (_) {}
     if (!_isShowingOffer) {
       _activeOfferId = null;
       return;
     }
-
-    try {
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        FlutterOverlayWindow.shareData(jsonEncode({
-          'type': 'DISMISS_OFFER',
-          'offerId': offerId,
-        }));
-      }
-    } catch (_) {}
 
     final navState = rootNavigatorKey.currentState;
     if (_isInAppOfferSheet && navState != null && navState.canPop()) {
@@ -738,6 +841,23 @@ class GlobalDispatchOverlayService {
     _isShowingOffer = false;
     _isInAppOfferSheet = false;
     _activeOfferId = null;
+    _activeOverlayOfferData = null;
+  }
+
+  /// Promotes an active background overlay offer to the full-screen incoming
+  /// offer screen when the driver returns to the foreground app before acting.
+  Future<void> promotePendingOverlayOfferToForegroundIfAny() async {
+    final pending = _activeOverlayOfferData;
+    final offerId = (pending?['id'] ?? pending?['offerId'])?.toString() ?? '';
+    if (pending == null || offerId.isEmpty || _isInAppOfferSheet) return;
+    if (_closedOfferIds.contains(offerId) || await OfferDedupStore.isClosed(offerId)) {
+      _activeOverlayOfferData = null;
+      return;
+    }
+    _activeOverlayOfferData = null;
+    _isShowingOffer = false;
+    _activeOfferId = null;
+    await showIncomingOffer(pending);
   }
 
   void _handleTripChatEvent(Map<String, dynamic> payload) {
@@ -782,10 +902,20 @@ class GlobalDispatchOverlayService {
 
   /// Dispatches real-time SSE / WebSocket event to overlay service
   void handleRealtimeDispatchEvent(String event, Map<String, dynamic> payload) {
+    if (event == 'heartbeat') return;
     debugPrint('🔔 [REALTIME DISPATCH EVENT] Event: "$event" | Payload ID: ${payload['id'] ?? payload['offerId']}');
     switch (event) {
       case 'OFFER_RECEIVED':
+        emitTripRealtimeEvent(event, payload);
         showIncomingOffer(payload);
+        break;
+      case 'ASSIGNMENT_CONFIRMED':
+        DriverService.instance.notifyTripChanged(
+          tripId: payload['tripId']?.toString(),
+          status: 'ASSIGNED',
+        );
+        emitTripRealtimeEvent(event, payload);
+        syncActiveTripToBubble(payload);
         break;
       case 'CHAT_MESSAGE':
       case 'TRIP_CHAT_MESSAGE':
@@ -843,6 +973,9 @@ class GlobalDispatchOverlayService {
         }
         break;
       case 'NEW_NOTIFICATION':
+        if (!_notificationEventsController.isClosed) {
+          _notificationEventsController.add({'event': event, ...payload});
+        }
         final type = payload['type']?.toString();
         final data = payload['data'] as Map<String, dynamic>?;
         final dataType = data?['type']?.toString() ?? type;
@@ -858,6 +991,10 @@ class GlobalDispatchOverlayService {
         }
         const realtimeTripTypes = {
           'TRIP_STATUS',
+          'TRIP_ASSIGNED',
+          'TRIP_STARTED',
+          'TRIP_COMPLETED',
+          'TRIP_ARRIVED',
           'WALLET_UPDATE',
           'PICKUP_NEARBY_100M',
           'DROP_NEARBY_100M',
@@ -865,6 +1002,9 @@ class GlobalDispatchOverlayService {
           'TRIP_DRIVER_ARRIVED',
           'TRIP_CANCELLED',
           'POST_OTP_CANCEL_LOCKED',
+          'KYC_APPROVED',
+          'KYC_REJECTED',
+          'TICKET_STATUS_UPDATED',
         };
         if (realtimeTripTypes.contains(dataType) || realtimeTripTypes.contains(type)) {
           DriverService.instance.notifyTripChanged(
@@ -903,8 +1043,37 @@ class GlobalDispatchOverlayService {
       case 'OFFER_WITHDRAWN':
         final offId = payload['offerId'] as String?;
         dismissCurrentOffer(offerId: offId, reason: event.toLowerCase());
+        DriverService.instance.invalidateCache(offers: true);
+        emitTripRealtimeEvent(event, payload);
+        break;
+      case 'REQUIREMENT_FULFILLMENT_UPDATED':
+      case 'REQUIREMENT_DISPATCHING':
+      case 'REQUIREMENT_NO_DRIVERS':
+      case 'REQUIREMENT_MANUAL_QUEUE':
+      case 'REQUIREMENT_PARTIAL_EXHAUSTION':
+      case 'REQUIREMENT_AUTO_CANCELLED':
+      case 'WALLET_REFUNDED':
+      case 'SCHEDULED_RIDE_DISPATCH_ALERT':
+      case 'SCHEDULED_RIDE_DISPATCHING':
+      case 'WITHDRAWAL_REQUESTED':
+      case 'SETTLEMENT_SETTLED':
+      case 'SETTLEMENT_FAILED':
+      case 'SETTLEMENT_CANCELLED':
+      case 'SUBSCRIPTION_RENEWED':
+      case 'SUBSCRIPTION_ACTIVATED':
+      case 'EMERGENCY_SOS_ACTIVE':
+      case 'TICKET_STATUS_UPDATED':
+        DriverService.instance.notifyTripChanged(
+          tripId: payload['tripId']?.toString(),
+          status: payload['status']?.toString(),
+        );
+        emitTripRealtimeEvent(event, payload);
+        if (!_notificationEventsController.isClosed) {
+          _notificationEventsController.add({'event': event, ...payload});
+        }
         break;
       case 'DRIVER_COOLDOWN':
+        emitTripRealtimeEvent(event, payload);
         final minutes = payload['cooldownMinutes']?.toString() ?? '3';
         final cooldownTitle = 'Offers paused for $minutes min';
         final cooldownBody = payload['message']?.toString() ??
@@ -917,6 +1086,7 @@ class GlobalDispatchOverlayService {
         );
         break;
       case 'DRIVER_COOLDOWN_CLEARED':
+        emitTripRealtimeEvent(event, payload);
         const resumedTitle = 'Offers resumed';
         final resumedBody = payload['message']?.toString() ?? 'You can receive new trip offers again.';
         DispatchSoundPlayer.playNotificationChime(title: resumedTitle, body: resumedBody, withVoice: false);

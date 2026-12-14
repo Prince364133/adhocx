@@ -213,6 +213,64 @@ class PermissionService {
   /// [getDispatchFix] as a plain position.
   Future<Position?> getDispatchPosition() async => (await getDispatchFix())?.position;
 
+  /// Obtains a high-accuracy GPS fix suitable for strict 100m geofence actions
+  /// (arrival, trip start, completion). Retries once with `bestForNavigation`
+  /// if the initial reading has coarse accuracy (`> 100m`).
+  Future<DispatchFix?> getTripActionFix({Duration timeout = const Duration(seconds: 8)}) async {
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {
+        return null;
+      }
+      Position? fresh;
+      try {
+        fresh = await Geolocator.getCurrentPosition(
+          locationSettings: LocationSettings(
+            accuracy: LocationAccuracy.bestForNavigation,
+            timeLimit: timeout,
+          ),
+        );
+      } catch (_) {}
+
+      if (fresh != null && fresh.accuracy > 100) {
+        try {
+          final refined = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.best,
+              timeLimit: Duration(seconds: 5),
+            ),
+          );
+          if (refined.accuracy < fresh.accuracy) {
+            fresh = refined;
+          }
+        } catch (_) {}
+      }
+
+      if (fresh != null &&
+          DispatchLocationPolicy.select(
+                fresh: fresh,
+                maxAccuracyM: DispatchLocationPolicy.maxTripActionAccuracyM,
+              ) !=
+              null) {
+        return DispatchFix(fresh, DispatchFixSource.gps);
+      }
+      Position? lastKnown;
+      if (!kIsWeb) {
+        try {
+          lastKnown = await Geolocator.getLastKnownPosition();
+        } catch (_) {}
+      }
+      return DispatchLocationPolicy.select(
+        fresh: fresh,
+        lastKnown: lastKnown,
+        maxAccuracyM: DispatchLocationPolicy.maxTripActionAccuracyM,
+      );
+    } catch (e) {
+      debugPrint('📍 [PermissionService] getTripActionFix error: $e');
+      return null;
+    }
+  }
+
   /// Get current device GPS position — FOR MAP CENTERING / ADDRESS PICKING ONLY.
   ///
   /// DO NOT use this for anything sent to dispatch (availability, heartbeat, trip start/complete):

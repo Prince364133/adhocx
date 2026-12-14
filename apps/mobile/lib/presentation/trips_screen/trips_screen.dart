@@ -12,6 +12,7 @@ import '../../shared/theme/app_radius.dart';
 import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_typography.dart';
 import '../../services/language_service.dart';
+import '../home_screen/widgets/driver_trip_logs_section.dart';
 
 class TripsScreen extends StatefulWidget {
   const TripsScreen({super.key});
@@ -24,7 +25,10 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
   static const int _pageSize = 20;
 
   final ScrollController _scrollController = ScrollController();
-  List<Map<String, dynamic>> _completedTrips = [];
+  final TextEditingController _searchController = TextEditingController();
+  List<Map<String, dynamic>> _allTrips = [];
+  String _selectedStatus = 'ALL';
+  String _searchQuery = '';
   StreamSubscription<Map<String, dynamic>>? _tripSubscription;
   bool _isLoading = true;
   bool _isLoadingMore = false;
@@ -40,8 +44,8 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
     unawaited(_loadTrips(forceRefresh: true));
-    _tripSubscription = DriverService.instance.tripEventsStream.listen((event) {
-      if (event['status']?.toString().toUpperCase() == 'COMPLETED') {
+    _tripSubscription = DriverService.instance.tripEventsStream.listen((_) {
+      if (mounted) {
         unawaited(_loadTrips(forceRefresh: true, silent: true));
       }
     });
@@ -53,6 +57,7 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
+    _searchController.dispose();
     _tripSubscription?.cancel();
     super.dispose();
   }
@@ -85,7 +90,7 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
         if (loadMore) {
           _isLoadingMore = true;
           _loadMoreError = null;
-        } else if (!silent || _completedTrips.isEmpty) {
+        } else if (!silent || _allTrips.isEmpty) {
           _isLoading = true;
           _errorMessage = null;
         }
@@ -94,21 +99,21 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
 
     try {
       final response = await DriverService.instance.getTrips(
-        status: 'COMPLETED',
+        status: _selectedStatus == 'ALL' ? null : _selectedStatus,
         page: requestedPage,
         limit: _pageSize,
         forceRefresh: forceRefresh || loadMore,
       );
-      final completed = response.whereType<Map>().map((trip) => Map<String, dynamic>.from(trip)).where((trip) => trip['status']?.toString().toUpperCase() == 'COMPLETED').toList();
+      final parsed = response.whereType<Map>().map((trip) => Map<String, dynamic>.from(trip)).toList();
 
       if (!mounted) return;
       setState(() {
         if (requestedPage == 1) {
-          _completedTrips = completed;
+          _allTrips = parsed;
         } else {
-          final knownIds = _completedTrips.map((trip) => trip['id']?.toString()).toSet();
-          _completedTrips.addAll(
-            completed.where((trip) => !knownIds.contains(trip['id']?.toString())),
+          final knownIds = _allTrips.map((trip) => trip['id']?.toString()).toSet();
+          _allTrips.addAll(
+            parsed.where((trip) => !knownIds.contains(trip['id']?.toString())),
           );
         }
         _page = requestedPage;
@@ -181,7 +186,7 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
                       ),
                       Expanded(
                         child: Text(
-                          context.tr('Completed Trips'),
+                          context.tr('Trip Logs & History'),
                           style: AppTypography.h2(
                             color: foreground,
                             fontWeight: FontWeight.bold,
@@ -189,15 +194,72 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
                         ),
                       ),
                       IconButton(
-                        tooltip: context.tr('Refresh completed trips'),
+                        tooltip: context.tr('Refresh trip logs'),
                         onPressed: () => _loadTrips(forceRefresh: true),
                         icon: Icon(Icons.refresh_rounded, color: foreground),
                       ),
                     ],
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+                  child: Column(
+                    children: [
+                      TextField(
+                        controller: _searchController,
+                        onChanged: (v) => setState(() => _searchQuery = v),
+                        decoration: InputDecoration(
+                          hintText: 'Search trip ID, location, status...',
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close_rounded, size: 18),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                )
+                              : null,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: const [
+                            ('ALL', 'All'),
+                            ('ASSIGNED', 'Assigned'),
+                            ('ARRIVED', 'Arrived'),
+                            ('IN_PROGRESS', 'In Progress'),
+                            ('COMPLETED', 'Completed'),
+                            ('CANCELLED', 'Cancelled'),
+                          ].map((entry) {
+                            final selected = _selectedStatus == entry.$1;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text(entry.$2),
+                                selected: selected,
+                                onSelected: (_) {
+                                  setState(() => _selectedStatus = entry.$1);
+                                  unawaited(_loadTrips(forceRefresh: true));
+                                },
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 Expanded(
-                  child: _isLoading && _completedTrips.isEmpty
+                  child: _isLoading && _allTrips.isEmpty
                       ? const Center(child: CircularProgressIndicator())
                       : RefreshIndicator(
                           onRefresh: () => _loadTrips(forceRefresh: true),
@@ -213,7 +275,12 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildTripList(bool isDark) {
-    if (_errorMessage != null && _completedTrips.isEmpty) {
+    final visibleTrips = DriverTripLogsSection.filterTrips(
+      _allTrips,
+      statusFilter: _selectedStatus,
+      query: _searchQuery,
+    );
+    if (_errorMessage != null && _allTrips.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -222,7 +289,7 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
           Icon(Icons.cloud_off_rounded, size: 48, color: AppColors.error),
           const SizedBox(height: AppSpacing.md),
           Text(
-            context.tr('Could not load completed trips'),
+            context.tr('Could not load trip logs'),
             textAlign: TextAlign.center,
             style: AppTypography.h3(
               color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
@@ -249,20 +316,20 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
       );
     }
 
-    if (_completedTrips.isEmpty) {
+    if (visibleTrips.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.xl),
         children: [
           const SizedBox(height: 110),
           Icon(
-            Icons.check_circle_outline_rounded,
+            Icons.history_rounded,
             size: 56,
             color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            context.tr('No Completed Trips Yet'),
+            context.tr('No Matching Trips'),
             textAlign: TextAlign.center,
             style: AppTypography.h3(
               color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
@@ -271,7 +338,7 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            context.tr('Completed rides will appear here. Your current trip is available from Home.'),
+            context.tr('Assigned, active, completed, and cancelled trips will appear here.'),
             textAlign: TextAlign.center,
             style: AppTypography.body(
               color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
@@ -287,7 +354,7 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         Text(
-          context.tr('Completed Trips'),
+          'Showing ${visibleTrips.length} trip(s)',
           style: AppTypography.caption(
             color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
             fontWeight: FontWeight.bold,
@@ -307,7 +374,7 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
               style: AppTypography.caption(color: AppColors.error),
             ),
           ),
-        ..._completedTrips.map((trip) => _buildTripCard(trip, isDark)),
+        ...visibleTrips.map((trip) => _buildTripCard(trip, isDark)),
         if (_isLoadingMore)
           const Padding(
             padding: EdgeInsets.all(AppSpacing.lg),
@@ -338,10 +405,14 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          onTap: () => context.push(
-            AppRoutes.tripDetailsScreen,
-            extra: trip,
-          ),
+          onTap: () {
+            final tripId = (trip['id'] ?? trip['tripId'])?.toString() ?? '';
+            if (tripId.isNotEmpty) {
+              context.push('/trips/$tripId', extra: trip);
+            } else {
+              context.push(AppRoutes.tripDetailsScreen, extra: trip);
+            }
+          },
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
@@ -391,15 +462,27 @@ class _TripsScreenState extends State<TripsScreen> with WidgetsBindingObserver {
                 Row(
                   children: [
                     Icon(
-                      Icons.check_circle_rounded,
+                      (trip['status'] ?? '').toString().toUpperCase() == 'CANCELLED'
+                          ? Icons.cancel_rounded
+                          : ((trip['status'] ?? '').toString().toUpperCase() == 'COMPLETED'
+                              ? Icons.check_circle_rounded
+                              : Icons.directions_car_rounded),
                       size: 16,
-                      color: isDark ? AppColors.accentGreen : AppColors.accentGreenDark,
+                      color: (trip['status'] ?? '').toString().toUpperCase() == 'CANCELLED'
+                          ? AppColors.error
+                          : ((trip['status'] ?? '').toString().toUpperCase() == 'COMPLETED'
+                              ? (isDark ? AppColors.accentGreen : AppColors.accentGreenDark)
+                              : AppColors.primary),
                     ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
-                      context.tr('Completed'),
+                      (trip['status'] ?? 'COMPLETED').toString().toUpperCase(),
                       style: AppTypography.caption(
-                        color: isDark ? AppColors.accentGreen : AppColors.accentGreenDark,
+                        color: (trip['status'] ?? '').toString().toUpperCase() == 'CANCELLED'
+                            ? AppColors.error
+                            : ((trip['status'] ?? '').toString().toUpperCase() == 'COMPLETED'
+                                ? (isDark ? AppColors.accentGreen : AppColors.accentGreenDark)
+                                : AppColors.primary),
                         fontWeight: FontWeight.bold,
                       ),
                     ),

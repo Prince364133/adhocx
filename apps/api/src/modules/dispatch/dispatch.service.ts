@@ -358,7 +358,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         expiresAt: { lte: now },
         ...(specificRequirementId ? { requirementId: specificRequirementId } : {}),
       },
-      include: { requirement: true },
+      include: { requirement: true, driver: { select: { userId: true } } },
       take: 500,
     });
 
@@ -394,6 +394,13 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
         requirementId: offer.requirementId,
         reason: 'Offer timed out',
       });
+      if ((offer as any).driver?.userId) {
+        this.notifications.emitEvent(`user:${(offer as any).driver.userId}`, 'OFFER_EXPIRED', {
+          offerId: offer.id,
+          requirementId: offer.requirementId,
+          reason: 'Offer timed out',
+        });
+      }
       if (offer.source === OfferSource.OPS_MANUAL) {
         this.notifications.emitEvent('ops:manual-dispatch', 'MANUAL_OFFER_EXPIRED', {
           offerId: offer.id,
@@ -915,7 +922,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           : await this.db.driver.findUnique({ where: { id: driverId }, select: { fleetId: true, userId: true } });
         const isFleetCandidate = isFleetDriverRecord(driverRecord);
 
-        this.notifications.emitEvent(`driver:${driverId}`, 'OFFER_RECEIVED', {
+        const offerEventPayload = {
           type: 'TRIP_OFFER',
           offerId: offer.id,
           id: offer.id,
@@ -960,11 +967,16 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           expiresInSeconds,
           pickupEtaMinutes: candidate.hasLocation ? candidate.etaMinutes : undefined,
           pickupDistanceKm: candidate.roadDistanceKm ?? undefined,
-        });
+        };
+        this.notifications.emitEvent(`driver:${driverId}`, 'OFFER_RECEIVED', offerEventPayload);
+        const offerTargetUserId = candidate.driver?.userId || driverRecord?.userId;
+        if (offerTargetUserId && offerTargetUserId !== driverId) {
+          this.notifications.emitEvent(`user:${offerTargetUserId}`, 'OFFER_RECEIVED', offerEventPayload);
+        }
 
         const targetUserId = candidate.driver?.userId || driverRecord?.userId || driverId;
         await this.notifications.sendPushToUser(targetUserId, {
-          title: '🚖 New Trip Offer Available!',
+          title: 'New Trip Offer Available',
           body: isFleetCandidate
             ? `New fleet dispatch for ${requirement.vehicleType} pickup at ${sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location')} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`
             : `Guaranteed net payout of ₹${driverOfferedRate.toFixed(2)} for ${requirement.vehicleType} pickup at ${sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location')} (${tripRoute.distanceKm} km). ${expiresInSeconds}s to accept!`,
@@ -979,6 +991,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
             attemptNumber,
             waveNumber,
             vehicleType: String(requirement.vehicleType),
+            isFleetDriver: String(isFleetCandidate),
             ...(isFleetCandidate ? {} : { rate: String(driverOfferedRate) }),
             h3Cell: h3PickupCell,
             pickupAddress: sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location'),
