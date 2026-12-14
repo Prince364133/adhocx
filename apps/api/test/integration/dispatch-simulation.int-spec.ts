@@ -78,6 +78,7 @@ describeSim('Dispatch simulation: 50 rides on real Postgres', () => {
   let trips: TripsService;
   let reviews: ReviewsService;
   let behavior: DriverBehaviorService;
+  let locations: LocationsService;
   const events: { channel: string; event: string; payload: any }[] = [];
 
   // Deterministic routing stub (Phase B of two-phase routing)
@@ -340,7 +341,7 @@ describeSim('Dispatch simulation: 50 rides on real Postgres', () => {
       findBookingForQuote: async () => null,
     };
 
-    const locations = new LocationsService(db, new H3Service(), undefined);
+    locations = new LocationsService(db, new H3Service(), undefined);
     scheduler = new DispatchSchedulerService(undefined); // in-process job store, ticked manually
     behavior = new DriverBehaviorService(db, notifications, audit);
     dispatch = new DispatchService(db, locations, notifications, audit, routing as any, undefined, scheduler, behavior);
