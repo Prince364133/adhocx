@@ -66,6 +66,54 @@ async function approveDriverKycForTest(userId) {
         updatedBy: 'TEST_SUITE',
       },
     });
+    for (const category of ['SEDAN', 'SUV']) {
+      const existingActive = await prisma.pricingPlan.findFirst({
+        where: { vehicleCategory: category, status: 'ACTIVE' },
+        include: { slabs: { where: { active: true } } },
+      });
+      if (!existingActive) {
+        const plan = await prisma.pricingPlan.upsert({
+          where: { vehicleCategory_version: { vehicleCategory: category, version: 'e2e-v1' } },
+          update: { status: 'ACTIVE', effectiveFrom: new Date(Date.now() - 60_000), publishedAt: new Date() },
+          create: {
+            vehicleCategory: category,
+            version: 'e2e-v1',
+            name: `${category} E2E Test Plan`,
+            status: 'ACTIVE',
+            effectiveFrom: new Date(Date.now() - 60_000),
+            publishedAt: new Date(),
+            createdBy: 'TEST_SUITE',
+            publishedBy: 'TEST_SUITE',
+          },
+        });
+        const slabCount = await prisma.pricingSlab.count({ where: { planId: plan.id, active: true } });
+        if (slabCount === 0) {
+          await prisma.pricingSlab.create({
+            data: {
+              planId: plan.id,
+              minDistanceMExclusive: 0,
+              maxDistanceMInclusive: 1000000,
+              vendorPricePaise: category === 'SUV' ? 450000 : 85000,
+              driverPayoutPaise: category === 'SUV' ? 380000 : 70000,
+              active: true,
+              sortOrder: 0,
+            },
+          });
+        }
+      } else if (existingActive.slabs.length === 0) {
+        await prisma.pricingSlab.create({
+          data: {
+            planId: existingActive.id,
+            minDistanceMExclusive: 0,
+            maxDistanceMInclusive: 1000000,
+            vendorPricePaise: category === 'SUV' ? 450000 : 85000,
+            driverPayoutPaise: category === 'SUV' ? 380000 : 70000,
+            active: true,
+            sortOrder: 0,
+          },
+        });
+      }
+    }
   } finally {
     await prisma.$disconnect();
   }
