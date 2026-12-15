@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 class EmployeeAuthPhotoBackdrop extends StatelessWidget {
   const EmployeeAuthPhotoBackdrop({
@@ -60,11 +61,12 @@ class EmployeeAuthPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Align(
         alignment: Alignment.topCenter,

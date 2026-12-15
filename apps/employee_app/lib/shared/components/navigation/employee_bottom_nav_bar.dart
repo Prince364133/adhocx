@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_typography.dart';
+import '../../../theme/employee_palette.dart';
 
 /// Bottom navigation — same design as the Driver app's rider navigation
 /// (apps/mobile/lib/user/widgets/user_app_navigation.dart): frosted surface,
@@ -48,8 +49,9 @@ class EmployeeBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = EmployeePalette.of(context);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    const activeColor = AppColors.employeeHeader;
+    final activeColor = palette.accent;
     final idleColor =
         isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
     Duration d(int ms) =>
@@ -112,7 +114,7 @@ class EmployeeBottomNavBar extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: isActive
-                                    ? AppColors.employeeTint
+                                    ? palette.brandContainer
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(20),
                               ),

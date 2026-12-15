@@ -149,7 +149,7 @@ class IncidentAttachmentsBar extends StatelessWidget {
       children: [
         CustomPaint(
           painter: _DashedBorderPainter(
-            color: AppColors.employeeHeader.withAlpha(150),
+            color: p.accent.withAlpha(150),
             radius: AppRadius.lg,
           ),
           child: Material(
@@ -164,25 +164,25 @@ class IncidentAttachmentsBar extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (picking)
-                      const SizedBox(
+                      SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.employeeHeader,
+                          color: p.accent,
                         ),
                       )
                     else
-                      const Icon(
+                      Icon(
                         Icons.add_photo_alternate_rounded,
                         size: 17,
-                        color: AppColors.employeeHeader,
+                        color: p.accent,
                       ),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
                       picking ? 'Adding attachment…' : 'Add attachment',
                       style: AppTypography.small(
-                        color: AppColors.employeeHeader,
+                        color: p.accent,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -235,7 +235,7 @@ class _AttachmentRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: AppRadius.borderLg,
-        border: Border.all(color: AppColors.employeeBorder),
+        border: Border.all(color: p.border),
       ),
       child: Row(
         children: [

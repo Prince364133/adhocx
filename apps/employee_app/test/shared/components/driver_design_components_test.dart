@@ -74,7 +74,7 @@ void main() {
     await _pump(tester, const SizedBox.shrink());
 
     expect(AppTheme.lightTheme.colorScheme.primary, AppColors.employeeHeader);
-    expect(AppTheme.darkTheme.colorScheme.primary, AppColors.employeeHeader);
+    expect(AppTheme.darkTheme.colorScheme.primary, AppColors.darkBrandAccent);
     expect(
       AppTheme.lightTheme.elevatedButtonTheme.style!.backgroundColor!
           .resolve({}),
@@ -146,6 +146,17 @@ void main() {
         expect(fillOf(tester), expected);
       });
     });
+
+    testWidgets('information badges use purple surfaces in dark mode',
+        (tester) async {
+      await _pump(
+        tester,
+        EmployeeStatusBadge.fromString('Cab Assigned'),
+        dark: true,
+      );
+
+      expect(fillOf(tester), AppColors.darkInfoContainer);
+    });
   });
 
   testWidgets('bottom nav reports taps and marks the selected tab',
@@ -169,6 +180,19 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
     expect(tester.widget<Icon>(find.byIcon(Icons.person)).size, 20);
+  });
+
+  testWidgets('dark bottom nav uses the brand accent', (tester) async {
+    await _pump(
+      tester,
+      const EmployeeBottomNavBar(currentIndex: 1),
+      dark: true,
+    );
+
+    final profileIcon = tester.widget<Icon>(find.byIcon(Icons.person));
+    final profileLabel = tester.widget<Text>(find.text('Profile'));
+    expect(profileIcon.color, AppColors.darkBrandAccent);
+    expect(profileLabel.style?.color, AppColors.darkBrandAccent);
   });
 
   testWidgets('map selection keeps a fixed centre pointer', (tester) async {
@@ -320,7 +344,7 @@ void main() {
         bar.backgroundColor,
         dark ? AppColors.bgDark : AppColors.employeeBackground,
       );
-      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
     });
   }
 }

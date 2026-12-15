@@ -7,6 +7,7 @@ import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 /// SOS sent confirmation screen.
 class SosAlertConfirmedScreen extends StatelessWidget {
@@ -14,7 +15,8 @@ class SosAlertConfirmedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onDark = Colors.white.withAlpha(179);
+    final p = EmployeePalette.of(context);
+    final onDark = p.textSecondary;
     Map<String, dynamic>? alert;
     try {
       final extra = GoRouterState.of(context).extra;
@@ -38,7 +40,7 @@ class SosAlertConfirmedScreen extends StatelessWidget {
       final dot = done
           ? AppColors.success
           : active
-              ? AppColors.accentBlue
+              ? p.accent
               : Colors.white.withAlpha(61);
       return Row(
         children: [
@@ -77,7 +79,7 @@ class SosAlertConfirmedScreen extends StatelessWidget {
               color: done
                   ? AppColors.accentGreenLight
                   : active
-                      ? AppColors.primaryLight
+                      ? p.accent
                       : Colors.white.withAlpha(97),
               fontWeight: FontWeight.w600,
             ),
@@ -87,7 +89,7 @@ class SosAlertConfirmedScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.slate800,
+      backgroundColor: p.background,
       appBar: EmployeeAppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
@@ -134,14 +136,14 @@ class SosAlertConfirmedScreen extends StatelessWidget {
                       width: double.infinity,
                       padding: AppSpacing.paddingLg,
                       decoration: BoxDecoration(
-                        color: AppColors.error.withAlpha(51),
+                        color: p.brandContainer,
                         borderRadius: AppRadius.borderXxl,
-                        border: Border.all(color: AppColors.error),
+                        border: Border.all(color: p.accent),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.headset_mic_rounded,
-                              color: AppColors.errorContainer, size: 24),
+                          Icon(Icons.headset_mic_rounded,
+                              color: p.accent, size: 24),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Column(
@@ -170,7 +172,7 @@ class SosAlertConfirmedScreen extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(AppSpacing.lg + 2),
                       decoration: BoxDecoration(
-                        color: AppColors.slate900,
+                        color: p.surfaceElevated,
                         borderRadius: AppRadius.borderXxl,
                         border: Border.all(color: Colors.white.withAlpha(26)),
                       ),
@@ -236,7 +238,7 @@ class SosAlertConfirmedScreen extends StatelessWidget {
               ),
               child: EmployeePrimaryButton(
                 label: 'Call Safety Team Now',
-                backgroundColor: AppColors.accentBlue,
+                backgroundColor: p.accent,
                 onPressed: () => context.push(AppRoutes.safetyTeamCall),
               ),
             ),

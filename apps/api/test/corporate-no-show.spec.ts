@@ -16,6 +16,7 @@ describe("CorporateNoShowService (Task 4 monthly no-show policy)", () => {
   let service: CorporateNoShowService;
   let db: any;
   let audit: any;
+  let notifications: any;
 
   const currentMonthKey = CorporateNoShowService.istMonthKey();
   const [cy, cm] = currentMonthKey.split("-").map(Number);
@@ -64,7 +65,8 @@ describe("CorporateNoShowService (Task 4 monthly no-show policy)", () => {
       $transaction: jest.fn((cb: any) => cb(db)),
     };
     audit = { log: jest.fn().mockResolvedValue(undefined) };
-    service = new CorporateNoShowService(db, audit);
+    notifications = { sendPushToUser: jest.fn().mockResolvedValue(undefined) };
+    service = new CorporateNoShowService(db, audit, notifications);
   });
 
   describe("IST calendar-month helpers", () => {
@@ -550,7 +552,10 @@ describe("CorporateNoShowService (Task 4 monthly no-show policy)", () => {
   describe("manager decisions", () => {
     it("approves a PENDING request and snapshots the monthly count", async () => {
       db.corporateNoShowReactivationRequest.findFirst.mockResolvedValue(
-        pendingRequest,
+        {
+          ...pendingRequest,
+          employee: { ...pendingRequest.employee, userId: "user-emp-1" },
+        },
       );
       db.corporateNoShowReactivationRequest.updateMany.mockResolvedValue({
         count: 1,
@@ -596,6 +601,19 @@ describe("CorporateNoShowService (Task 4 monthly no-show policy)", () => {
       expect(audit.log).toHaveBeenCalledWith(
         expect.objectContaining({
           action: "CORPORATE_NO_SHOW_REACTIVATION_APPROVED",
+        }),
+      );
+      expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+        "user-emp-1",
+        expect.objectContaining({
+          actionUrl:
+            "/no-shows/reactivation-requests?requestId=req-1",
+          data: {
+            kind: "no-show-reactivation",
+            requestId: "req-1",
+            monthKey: currentMonthKey,
+            status: "APPROVED",
+          },
         }),
       );
     });

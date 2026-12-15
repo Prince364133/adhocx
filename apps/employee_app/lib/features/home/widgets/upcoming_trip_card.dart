@@ -39,7 +39,7 @@ class UpcomingTripCard extends StatelessWidget {
     return AppCard(
       onTap: onTap,
       padding: AppSpacing.paddingMd,
-      borderColor: AppColors.employeeBorder,
+      borderColor: p.border,
       borderRadius: AppRadius.borderXxl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -102,6 +102,8 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
   String _fittedSignature = '';
   Size _mapSize = Size.zero;
 
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
+
   static bool _isValidPoint(double lat, double lng) =>
       lat.isFinite &&
       lng.isFinite &&
@@ -202,13 +204,15 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
 
   Set<Marker> _buildMarkers() {
     final set = <Marker>{};
+    final isDark = _isDark;
     for (final spec in _validMarkers) {
       final hue = switch (spec.kind) {
         EmployeeMapMarkerKind.pickup => BitmapDescriptor.hueGreen,
         EmployeeMapMarkerKind.drop => BitmapDescriptor.hueRed,
-        EmployeeMapMarkerKind.driver => BitmapDescriptor.hueAzure,
+        EmployeeMapMarkerKind.driver =>
+          isDark ? BitmapDescriptor.hueViolet : BitmapDescriptor.hueAzure,
         EmployeeMapMarkerKind.location => spec.selected
-            ? BitmapDescriptor.hueAzure
+            ? (isDark ? BitmapDescriptor.hueViolet : BitmapDescriptor.hueAzure)
             : BitmapDescriptor.hueViolet,
       };
       set.add(
@@ -291,6 +295,7 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
       child: GoogleMap(
         initialCameraPosition: _initialCamera(),
         markers: _buildMarkers(),
+        style: _isDark ? EmployeePalette.darkGoogleMapStyle : null,
         onMapCreated: (controller) {
           _controller = controller;
           widget.onMapCreated?.call(controller);
@@ -310,7 +315,7 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
         zoomControlsEnabled: false,
         myLocationButtonEnabled: false,
         mapToolbarEnabled: false,
-        compassEnabled: interactive,
+        compassEnabled: false,
         buildingsEnabled: true,
       ),
     );
@@ -339,7 +344,7 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
       height: widget.height.isFinite ? widget.height : null,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: AppColors.slate100,
+        color: p.neutralSubtle,
         borderRadius: radius,
         border: showBorder ? Border.all(color: p.border) : null,
       ),
@@ -381,7 +386,8 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.employeeHeader.withValues(alpha: 0.35),
+                              color: AppColors.employeeHeader
+                                  .withValues(alpha: 0.35),
                               blurRadius: 8,
                               offset: const Offset(0, 3),
                             ),

@@ -305,7 +305,7 @@ class _TripHistoryOverviewScreenState extends State<TripHistoryOverviewScreen> {
           decoration: BoxDecoration(
             color: p.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.employeeBorder),
+            border: Border.all(color: p.border),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -369,6 +369,7 @@ class _TripHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     final isDrop = trip.isDrop;
     final isCompleted = trip.displayStatus == 'Completed';
     final isCancelled =
@@ -377,21 +378,21 @@ class _TripHistoryCard extends StatelessWidget {
         ? AppColors.employeeApprovedText
         : isCancelled
             ? AppColors.errorText
-            : AppColors.infoText;
+            : p.infoText;
     final statusBackground = isCompleted
         ? AppColors.employeeApprovedBackground
         : isCancelled
             ? AppColors.errorContainer
-            : AppColors.infoContainer;
-    final accent = isDrop ? AppColors.warningText : AppColors.employeeHeader;
-    final tint = isDrop ? AppColors.warningContainer : AppColors.employeeTint;
+            : p.infoContainer;
+    final accent = isDrop ? p.statusWarningText : p.accent;
+    final tint = isDrop ? p.statusWarningContainer : p.brandContainer;
     final title = isDrop ? 'Logout' : 'Login';
     final route = '${trip.pickupAddress} → ${trip.destinationAddress}';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
-        color: Colors.white,
+        color: p.surface,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
@@ -400,7 +401,7 @@ class _TripHistoryCard extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.employeeBorder),
+              border: Border.all(color: p.border),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -448,7 +449,7 @@ class _TripHistoryCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.bodyMedium(
-                                color: AppColors.textPrimaryLight,
+                                color: p.textPrimary,
                                 fontSize: 14,
                               ),
                             ),
@@ -477,7 +478,7 @@ class _TripHistoryCard extends StatelessWidget {
                       Text(
                         route,
                         style: AppTypography.small(
-                          color: AppColors.textPrimaryLight,
+                          color: p.textPrimary,
                         ),
                       ),
                     ],

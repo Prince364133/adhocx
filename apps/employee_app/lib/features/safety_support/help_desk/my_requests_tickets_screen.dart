@@ -148,7 +148,7 @@ class _MyRequestsTicketsScreenState extends State<MyRequestsTicketsScreen> {
             ),
             Expanded(
               child: RefreshIndicator(
-                color: AppColors.employeeHeader,
+                color: p.accent,
                 onRefresh: () => _loadTickets(force: true),
                 child: cannotVerifyTickets || loadError != null
                     ? _TicketErrorState(
@@ -197,6 +197,7 @@ class _ActiveTicketBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.pageHorizontal,
@@ -209,7 +210,7 @@ class _ActiveTicketBanner extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.warningContainer,
           borderRadius: AppRadius.borderXl,
-          border: Border.all(color: AppColors.employeeBorder),
+          border: Border.all(color: p.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,9 +271,9 @@ class _TicketFilterBar extends StatelessWidget {
       height: 46,
       decoration: BoxDecoration(
         color: p.surface,
-        border: const Border(
-          top: BorderSide(color: AppColors.employeeBorder),
-          bottom: BorderSide(color: AppColors.employeeBorder),
+        border: Border(
+          top: BorderSide(color: p.border),
+          bottom: BorderSide(color: p.border),
         ),
       ),
       child: Row(
@@ -291,7 +292,7 @@ class _TicketFilterBar extends StatelessWidget {
                           _MyRequestsTicketsScreenState._filters[index],
                           style: AppTypography.caption(
                             color: index == selectedIndex
-                                ? AppColors.employeeHeader
+                                ? p.accent
                                 : p.textSecondary,
                             fontWeight: index == selectedIndex
                                 ? FontWeight.w600
@@ -304,7 +305,7 @@ class _TicketFilterBar extends StatelessWidget {
                       height: 2,
                       width: 34,
                       color: index == selectedIndex
-                          ? AppColors.employeeHeader
+                          ? p.accent
                           : Colors.transparent,
                     ),
                   ],
@@ -353,7 +354,7 @@ class _TicketHistoryCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: p.surface,
             borderRadius: AppRadius.borderXl,
-            border: Border.all(color: AppColors.employeeBorder),
+            border: Border.all(color: p.border),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -361,13 +362,13 @@ class _TicketHistoryCard extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                decoration: const BoxDecoration(
-                  color: AppColors.employeeTint,
+                decoration: BoxDecoration(
+                  color: p.brandContainer,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   _MyRequestsTicketsScreenState._icon(category),
-                  color: AppColors.employeeHeader,
+                  color: p.accent,
                   size: 18,
                 ),
               ),

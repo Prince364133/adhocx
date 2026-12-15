@@ -105,7 +105,7 @@ class _SplashScreenState extends State<SplashScreen> {
                         child: CircularProgressIndicator(
                           strokeWidth: 2.0,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            AppColors.primarySubtle,
+                            AppColors.darkBrandAccent,
                           ),
                         ),
                       ),

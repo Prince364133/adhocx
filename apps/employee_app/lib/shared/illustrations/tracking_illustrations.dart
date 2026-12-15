@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 /// 2. Walking Path Graphic (Perspective walkway with directional arrows)
 class WalkingPathGraphic extends StatelessWidget {
@@ -7,11 +8,12 @@ class WalkingPathGraphic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: double.infinity,
       height: 280,
       decoration: BoxDecoration(
-        color: AppColors.slate200,
+        color: p.neutralLow,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Stack(
@@ -21,10 +23,10 @@ class WalkingPathGraphic extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [AppColors.slate300, AppColors.slate100],
+                colors: [p.neutralMid, p.neutralSubtle],
               ),
             ),
           ),
@@ -35,25 +37,25 @@ class WalkingPathGraphic extends StatelessWidget {
             child: Container(
               width: 140,
               height: 220,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [AppColors.slate400, AppColors.slate500],
+                  colors: [p.neutralStrong, p.neutralMid],
                 ),
-                borderRadius: BorderRadius.only(
+                borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(24),
                   topRight: Radius.circular(24),
                 ),
               ),
-              child: const Column(
+              child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   Icon(Icons.keyboard_arrow_up_rounded,
-                      size: 36, color: AppColors.primarySubtle),
+                      size: 36, color: p.textSecondary),
                   Icon(Icons.keyboard_arrow_up_rounded,
-                      size: 42, color: AppColors.primary),
-                  Icon(Icons.keyboard_arrow_up_rounded,
+                      size: 42, color: p.accent),
+                  const Icon(Icons.keyboard_arrow_up_rounded,
                       size: 48, color: Colors.white),
                 ],
               ),
@@ -61,27 +63,27 @@ class WalkingPathGraphic extends StatelessWidget {
           ),
 
           // Street surroundings
-          const Positioned(
+          Positioned(
             left: 20,
             top: 40,
             child: Row(
               children: [
-                Icon(Icons.park_rounded, size: 32, color: AppColors.success),
-                SizedBox(width: 8),
-                Icon(Icons.apartment_rounded,
-                    size: 36, color: AppColors.slate500),
+                const Icon(Icons.park_rounded,
+                    size: 32, color: AppColors.success),
+                const SizedBox(width: 8),
+                Icon(Icons.apartment_rounded, size: 36, color: p.textMuted),
               ],
             ),
           ),
-          const Positioned(
+          Positioned(
             right: 20,
             top: 40,
             child: Row(
               children: [
-                Icon(Icons.apartment_rounded,
-                    size: 36, color: AppColors.slate500),
-                SizedBox(width: 8),
-                Icon(Icons.park_rounded, size: 32, color: AppColors.success),
+                Icon(Icons.apartment_rounded, size: 36, color: p.textMuted),
+                const SizedBox(width: 8),
+                const Icon(Icons.park_rounded,
+                    size: 32, color: AppColors.success),
               ],
             ),
           ),
@@ -97,17 +99,18 @@ class SatelliteGpsBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 84,
       height: 84,
       decoration: BoxDecoration(
-        color: AppColors.warningContainer,
+        color: p.statusWarningContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.warningContainer, width: 2),
+        border: Border.all(color: p.statusWarningText, width: 2),
       ),
-      child: const Center(
+      child: Center(
         child: Icon(Icons.satellite_alt_rounded,
-            size: 44, color: AppColors.warning),
+            size: 44, color: p.statusWarningText),
       ),
     );
   }
@@ -119,24 +122,24 @@ class StaleLocationBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 84,
       height: 84,
       decoration: BoxDecoration(
-        color: AppColors.primarySubtle,
+        color: p.brandContainer,
         shape: BoxShape.circle,
-        border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.3), width: 2),
+        border: Border.all(color: p.brand, width: 2),
       ),
-      child: const Stack(
+      child: Stack(
         alignment: Alignment.center,
         children: [
-          Icon(Icons.location_on_rounded, size: 44, color: AppColors.primary),
+          Icon(Icons.location_on_rounded, size: 44, color: p.accent),
           Positioned(
             right: 14,
             bottom: 14,
             child: Icon(Icons.access_time_filled_rounded,
-                size: 20, color: AppColors.warning),
+                size: 20, color: p.statusWarningText),
           ),
         ],
       ),
@@ -150,17 +153,18 @@ class PoorNetworkBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 84,
       height: 84,
       decoration: BoxDecoration(
-        color: AppColors.errorContainer,
+        color: p.statusErrorContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.errorContainer, width: 2),
+        border: Border.all(color: p.statusErrorText, width: 2),
       ),
-      child: const Center(
+      child: Center(
         child: Icon(Icons.signal_cellular_connected_no_internet_4_bar_rounded,
-            size: 44, color: AppColors.error),
+            size: 44, color: p.statusErrorText),
       ),
     );
   }
@@ -172,16 +176,17 @@ class ReconnectingSpinnerGraphic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 90,
       height: 90,
       decoration: BoxDecoration(
-        color: AppColors.primarySubtle,
+        color: p.brandContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.primarySubtle, width: 2),
+        border: Border.all(color: p.brand, width: 2),
       ),
-      child: const Center(
-        child: Icon(Icons.sync_rounded, size: 48, color: AppColors.primary),
+      child: Center(
+        child: Icon(Icons.sync_rounded, size: 48, color: p.accent),
       ),
     );
   }

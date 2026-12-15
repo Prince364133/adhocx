@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 /// Vector badges and illustrations for Batch 04 (Driver & Cab Assignment)
 
@@ -52,18 +53,19 @@ class DriverReplacedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 84,
       height: 84,
       decoration: BoxDecoration(
-        color: AppColors.primarySubtle.withValues(alpha: 0.4),
+        color: p.brandContainer.withValues(alpha: 0.4),
         shape: BoxShape.circle,
         border: Border.all(
             color: AppColors.primary.withValues(alpha: 0.3), width: 2),
       ),
       child: const Center(
-        child: Icon(Icons.swap_horiz_rounded,
-            size: 44, color: AppColors.primary),
+        child:
+            Icon(Icons.swap_horiz_rounded, size: 44, color: AppColors.primary),
       ),
     );
   }
@@ -75,11 +77,12 @@ class DriverDelayGraphic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 110,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.primarySubtle,
+        color: p.brandContainer,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Stack(
@@ -142,11 +145,12 @@ class NoCabAvailableGraphic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 110,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.primarySubtle,
+        color: p.brandContainer,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Stack(
@@ -200,19 +204,20 @@ class DriverAvatarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: p.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
+        border: Border.all(color: p.border),
       ),
       child: Row(
         children: [
-          const CircleAvatar(
+          CircleAvatar(
             radius: 26,
-            backgroundColor: AppColors.primarySubtle,
-            child: Icon(Icons.person, color: AppColors.primary, size: 30),
+            backgroundColor: p.brandContainer,
+            child: Icon(Icons.person, color: p.accent, size: 30),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -221,10 +226,10 @@ class DriverAvatarCard extends StatelessWidget {
               children: [
                 Text(
                   name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimaryLight,
+                    color: p.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),

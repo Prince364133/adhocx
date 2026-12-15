@@ -13,7 +13,9 @@ import '../../../theme/employee_palette.dart';
 import 'address_request_detail_screen.dart';
 
 class AddressRequestStatusScreen extends StatefulWidget {
-  const AddressRequestStatusScreen({super.key});
+  const AddressRequestStatusScreen({super.key, this.initialRequestId});
+
+  final String? initialRequestId;
 
   @override
   State<AddressRequestStatusScreen> createState() =>
@@ -26,6 +28,7 @@ class _AddressRequestStatusScreenState
   Object? _loadError;
   bool _loading = true;
   bool _didLoad = false;
+  bool _didOpenInitialRequest = false;
 
   @override
   void didChangeDependencies() {
@@ -42,9 +45,22 @@ class _AddressRequestStatusScreenState
       _loadError = null;
     });
     try {
-      final summary = await context
-          .read<HttpEmployeeRiderRepository>()
-          .getManagerRequestSummary();
+      final repository = context.read<HttpEmployeeRiderRepository>();
+      final results = await Future.wait([
+        repository.getManagerRequestSummary(),
+        repository.getAddressRequests(),
+      ]);
+      final summary = Map<String, dynamic>.from(results[0] as Map);
+      summary['addressRequests'] =
+          (results[1] as List).whereType<Map>().map((item) {
+        final request = Map<String, dynamic>.from(item);
+        return {
+          ...request,
+          'remarks': request['rejectionReason'] ?? request['remarks'],
+          'requestDate': request['createdAt'] ?? request['requestDate'],
+          'decisionDate': request['decidedAt'] ?? request['decisionDate'],
+        };
+      }).toList();
       if (!mounted) return;
       setState(() {
         _summary = summary;
@@ -53,6 +69,7 @@ class _AddressRequestStatusScreenState
       context
           .read<EmployeeFeatureProvider>()
           .updateManagerRequestSummary(summary);
+      _openInitialRequest(summary);
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -60,6 +77,37 @@ class _AddressRequestStatusScreenState
         _loading = false;
       });
     }
+  }
+
+  void _openInitialRequest(Map<String, dynamic> summary) {
+    final requestId = widget.initialRequestId;
+    if (_didOpenInitialRequest ||
+        requestId == null ||
+        requestId.isEmpty ||
+        !mounted) {
+      return;
+    }
+    final requests = (summary['addressRequests'] as List?)
+            ?.whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final request = requests.cast<Map<String, dynamic>?>().firstWhere(
+          (item) => item?['id']?.toString() == requestId,
+          orElse: () => null,
+        );
+    if (request == null) return;
+    _didOpenInitialRequest = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.push(
+        AppRoutes.addressRequestDetail,
+        extra: {
+          ...request,
+          'registeredAddress': summary['registeredAddress']?.toString(),
+        },
+      );
+    });
   }
 
   @override
@@ -125,13 +173,13 @@ class _AddressRequestStatusScreenState
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 FeatureSectionCard(
-                  borderColor: AppColors.employeeBorder,
+                  borderColor: p.border,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.home_rounded,
-                        color: AppColors.employeeHeader,
+                        color: p.accent,
                       ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(

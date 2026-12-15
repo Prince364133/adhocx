@@ -95,7 +95,7 @@ class _SafetyTeamCallScreenState extends State<SafetyTeamCallScreen> {
             : 'No organization helpline configured • National emergency $_nationalEmergency';
 
     return Scaffold(
-      backgroundColor: AppColors.slate900,
+      backgroundColor: AppColors.gray950,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(

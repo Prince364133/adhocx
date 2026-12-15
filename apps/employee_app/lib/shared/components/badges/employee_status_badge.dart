@@ -145,20 +145,28 @@ class EmployeeStatusBadge extends StatelessWidget {
       case BadgeVariant.completed:
       case BadgeVariant.approved:
       case BadgeVariant.active:
-        return (AppColors.successContainer, AppColors.successText);
+        return isDark
+            ? (AppColors.darkSuccessContainer, AppColors.darkSuccessText)
+            : (AppColors.successContainer, AppColors.successText);
       case BadgeVariant.cancelled:
       case BadgeVariant.rejected:
-        return (AppColors.errorContainer, AppColors.errorText);
+        return isDark
+            ? (AppColors.darkErrorContainer, AppColors.darkErrorText)
+            : (AppColors.errorContainer, AppColors.errorText);
       case BadgeVariant.delayed:
       case BadgeVariant.pending:
-        return (AppColors.warningContainer, AppColors.warningText);
+        return isDark
+            ? (AppColors.darkWarningContainer, AppColors.darkWarningText)
+            : (AppColors.warningContainer, AppColors.warningText);
       case BadgeVariant.upcoming:
       case BadgeVariant.assigned:
       case BadgeVariant.approaching:
       case BadgeVariant.arrived:
       case BadgeVariant.boarded:
       case BadgeVariant.inProgress:
-        return (AppColors.infoContainer, AppColors.infoText);
+        return isDark
+            ? (AppColors.darkInfoContainer, AppColors.darkInfoText)
+            : (AppColors.infoContainer, AppColors.infoText);
       case BadgeVariant.neutral:
         return isDark
             ? (AppColors.surfaceElevatedDark, AppColors.textSecondaryDark)

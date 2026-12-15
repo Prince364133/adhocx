@@ -34,7 +34,7 @@ class HelpSupportPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: AppRadius.borderXl,
-        border: Border.all(color: AppColors.employeeBorder),
+        border: Border.all(color: p.border),
       ),
       child: child,
     );
@@ -48,6 +48,7 @@ class HelpSupportStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     final label = status.toLowerCase().contains('progress')
         ? 'In progress'
         : status.toLowerCase() == 'open' ||
@@ -57,15 +58,15 @@ class HelpSupportStatusChip extends StatelessWidget {
             : 'Closed';
     final isOpen = label == 'Open';
     final background = isOpen
-        ? AppColors.employeeTint
+        ? p.brandContainer
         : label == 'In progress'
-            ? AppColors.employeePendingBackground
-            : AppColors.employeeNoShowProgressTrack;
+            ? p.statusWarningContainer
+            : p.neutralSubtle;
     final foreground = isOpen
-        ? AppColors.employeeHeader
+        ? p.accent
         : label == 'In progress'
-            ? AppColors.employeePendingText
-            : AppColors.gray600;
+            ? p.statusWarningText
+            : p.textSecondary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -99,13 +100,13 @@ class HelpSupportPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     final disabled = onPressed == null;
-    final foreground =
-        outlined || disabled ? AppColors.employeeHeader : Colors.white;
+    final foreground = outlined || disabled ? p.accent : Colors.white;
     final background = outlined
         ? Colors.transparent
         : disabled
-            ? AppColors.employeeTint
+            ? p.brandContainer
             : AppColors.employeeHeader;
     return SizedBox(
       height: 48,
@@ -115,7 +116,7 @@ class HelpSupportPrimaryButton extends StatelessWidget {
           foregroundColor: foreground,
           backgroundColor: background,
           side: BorderSide(
-            color: AppColors.employeeHeader,
+            color: p.accent,
             width: outlined ? 1.2 : 0,
           ),
           shape: RoundedRectangleBorder(borderRadius: AppRadius.borderLg),

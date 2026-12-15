@@ -459,7 +459,7 @@ export class CorporateAddressRequestService {
       metadata: { employeeId: employee.id, tenantId },
     });
 
-    await this.notifyRequestEmployee(employee, true, null);
+    await this.notifyRequestEmployee(employee, requestId, true, null);
 
     if (this.demandReconciler) {
       await this.demandReconciler
@@ -524,13 +524,14 @@ export class CorporateAddressRequestService {
       metadata: { employeeId: request.employeeId, tenantId, rejectionReason: reason },
     });
 
-    await this.notifyRequestEmployee(request.employee, false, reason);
+    await this.notifyRequestEmployee(request.employee, requestId, false, reason);
 
     return this.serialize(updated);
   }
 
   private async notifyRequestEmployee(
     employee: { userId?: string | null; fullName?: string | null } | null | undefined,
+    requestId: string,
     approved: boolean,
     reason?: string | null,
   ) {
@@ -543,8 +544,12 @@ export class CorporateAddressRequestService {
           : `Your address change request was rejected${reason ? `: ${reason}` : '.'}`,
         type: NotificationType.SYSTEM,
         saveInApp: true,
-        actionUrl: '/dashboard',
-        data: { kind: 'address-request', status: approved ? 'APPROVED' : 'REJECTED' },
+        actionUrl: `/address-requests?requestId=${encodeURIComponent(requestId)}`,
+        data: {
+          kind: 'address-request',
+          requestId,
+          status: approved ? 'APPROVED' : 'REJECTED',
+        },
       })
       .catch((err) => this.logger.warn(`Failed to notify employee of address decision: ${err?.message ?? err}`));
   }

@@ -148,6 +148,127 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
     }
   }
 
+  ({String route, Object? extra})? _destinationFor(
+    Map<String, dynamic> notification,
+  ) {
+    final metadata = notification['metadata'];
+    final data = notification['data'];
+    final fields = <String, dynamic>{
+      if (metadata is Map) ...metadata,
+      if (data is Map) ...data,
+    };
+    final explicitRoute = (notification['actionUrl'] ??
+            notification['route'] ??
+            fields['actionUrl'] ??
+            fields['route'])
+        ?.toString()
+        .trim();
+    final routeAliases = <String, String>{
+      '/home': AppRoutes.homeUpcomingPickup,
+      '/trips': AppRoutes.tripDetails,
+      '/trip-history': AppRoutes.historyOverview,
+      '/notifications': AppRoutes.notificationsCenter,
+      '/profile': AppRoutes.profileOverview,
+      '/support': AppRoutes.myRequestsTickets,
+      '/tickets': AppRoutes.myRequestsTickets,
+      '/employee-support': AppRoutes.safetyRequestDetails,
+      '/safety': AppRoutes.safetyOverview,
+      '/sos': AppRoutes.safetySos,
+      '/address-requests': AppRoutes.addressRequestStatus,
+      '/no-shows': AppRoutes.myNoShows,
+      '/no-shows/reactivation-requests': AppRoutes.noShowReactivationRequests,
+    };
+    if (explicitRoute != null &&
+        explicitRoute.isNotEmpty &&
+        explicitRoute != AppRoutes.notificationsCenter) {
+      final normalized = explicitRoute.startsWith('/')
+          ? explicitRoute.split('?').first
+          : '/$explicitRoute';
+      final knownRoute = routeAliases[normalized];
+      if (knownRoute != null) {
+        final query = Uri.tryParse(explicitRoute)?.queryParameters;
+        final extra = query?['ticket'] ??
+            query?['requestId'] ??
+            fields['ticketId'] ??
+            fields['requestId'];
+        return (route: knownRoute, extra: extra);
+      }
+      if (normalized.startsWith('/home/') ||
+          normalized.startsWith('/trips/') ||
+          normalized.startsWith('/schedule/') ||
+          normalized.startsWith('/safety/') ||
+          normalized.startsWith('/history/') ||
+          normalized.startsWith('/profile/') ||
+          normalized.startsWith('/settings/')) {
+        return (route: normalized, extra: null);
+      }
+    }
+
+    final category = fields['category']
+            ?.toString()
+            .trim()
+            .toUpperCase()
+            .replaceAll('-', '_') ??
+        '';
+    final kind =
+        fields['kind']?.toString().trim().toUpperCase().replaceAll('-', '_') ??
+            '';
+    final event = (fields['event'] ?? notification['type'])
+            ?.toString()
+            .trim()
+            .toUpperCase()
+            .replaceAll('-', '_') ??
+        '';
+    if (category == 'SUPPORT' ||
+        event.contains('TICKET') ||
+        event.contains('SUPPORT')) {
+      return (
+        route: fields['ticketId'] != null
+            ? AppRoutes.safetyRequestDetails
+            : AppRoutes.myRequestsTickets,
+        extra: fields['ticketId'],
+      );
+    }
+    if (category == 'SAFETY' ||
+        event.contains('SOS') ||
+        event.contains('SAFE')) {
+      return (route: AppRoutes.safetyOverview, extra: null);
+    }
+    if (category == 'ADDRESS' ||
+        category == 'ADDRESS_REQUEST' ||
+        kind == 'ADDRESS_REQUEST' ||
+        event.contains('ADDRESS_REQUEST')) {
+      return (
+        route: AppRoutes.addressRequestStatus,
+        extra: fields['requestId'],
+      );
+    }
+    if (category == 'TRIP' ||
+        event.contains('TRIP') ||
+        event.contains('CAB') ||
+        event.contains('ROUTE') ||
+        event.contains('DRIVER') ||
+        event.contains('BOARD')) {
+      return (route: AppRoutes.tripDetails, extra: null);
+    }
+    return null;
+  }
+
+  void _openNotification(
+    EmployeeDataProvider data,
+    Map<String, dynamic> notification,
+  ) async {
+    final id = notification['id']?.toString();
+    if (id != null && id.isNotEmpty) {
+      unawaited(data.markNotificationRead(id));
+    }
+    if (!mounted) return;
+    final destination = _destinationFor(notification);
+    if (destination != null) {
+      context.push(destination.route, extra: destination.extra);
+    }
+  }
+
   static (IconData, Color) _style(
     String type, {
     bool isSupport = false,
@@ -288,7 +409,11 @@ class _NotificationsCenterScreenState extends State<NotificationsCenterScreen> {
                               n['body']?.toString() ??
                               '';
 
+                          final provider = data;
                           return AppCard(
+                            onTap: provider == null
+                                ? null
+                                : () => _openNotification(provider, n),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -374,8 +499,7 @@ class _NotificationAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
-    final actionColor =
-        onTap == null ? p.textMuted : color ?? AppColors.employeeHeader;
+    final actionColor = onTap == null ? p.textMuted : color ?? p.accent;
 
     return Semantics(
       button: true,

@@ -578,7 +578,9 @@ class _MyNoShowsScreenState extends State<MyNoShowsScreen> {
 }
 
 class NoShowReactivationRequestsScreen extends StatefulWidget {
-  const NoShowReactivationRequestsScreen({super.key});
+  const NoShowReactivationRequestsScreen({super.key, this.initialRequestId});
+
+  final String? initialRequestId;
 
   @override
   State<NoShowReactivationRequestsScreen> createState() =>
@@ -601,7 +603,13 @@ class _NoShowReactivationRequestsScreenState
     final background =
         p.isDark ? AppColors.bgDark : AppColors.employeeNoShowBackground;
     final data = context.watch<EmployeeDataProvider>();
-    final requests = data.noShowReactivationRequests;
+    final allRequests = data.noShowReactivationRequests;
+    final matchingRequests = allRequests
+        .where(
+            (request) => request['id']?.toString() == widget.initialRequestId)
+        .toList();
+    final requests =
+        matchingRequests.isEmpty ? allRequests : [matchingRequests.first];
 
     return Scaffold(
       backgroundColor: background,
@@ -972,12 +980,10 @@ class _NoShowHistoryCard extends StatelessWidget {
         record['time'] ?? record['plannedAt'] ?? record['actualDepartureTime'];
     final date = EmployeeDataProvider.formatDisplayDate(dateValue?.toString());
     final time = EmployeeDataProvider.formatDisplayTime(timeValue?.toString());
-    final reason = (record['reason'] ??
-            record['noShowReason'] ??
-            record['remarks'] ??
-            '')
-        .toString()
-        .trim();
+    final reason =
+        (record['reason'] ?? record['noShowReason'] ?? record['remarks'] ?? '')
+            .toString()
+            .trim();
 
     return Semantics(
       button: true,

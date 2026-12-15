@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 /// Illustrations for home and trip overview states.
 
@@ -55,11 +56,12 @@ class CarArrivedIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 140,
       height: 110,
       decoration: BoxDecoration(
-        color: AppColors.primarySubtle,
+        color: p.brandContainer,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Stack(
@@ -100,11 +102,12 @@ class BoardedSeatIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 120,
       height: 110,
       decoration: BoxDecoration(
-        color: AppColors.slate100,
+        color: p.neutralSubtle,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Stack(
@@ -143,20 +146,24 @@ class InProgressMapIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       height: 200,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: AppColors.slate200,
+        color: p.neutralLow,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight),
+        border: Border.all(color: p.border),
       ),
       child: Stack(
         children: [
           // Road canvas
           Positioned.fill(
             child: CustomPaint(
-              painter: _InProgressRoadPainter(),
+              painter: _InProgressRoadPainter(
+                roadColor: p.neutralStrong,
+                routeColor: p.accent,
+              ),
             ),
           ),
           // Start point
@@ -180,7 +187,7 @@ class InProgressMapIllustration extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: p.surface,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
@@ -189,10 +196,10 @@ class InProgressMapIllustration extends StatelessWidget {
                   ),
                 ],
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.directions_car_filled_rounded,
                 size: 20,
-                color: AppColors.primary,
+                color: p.accent,
               ),
             ),
           ),
@@ -217,16 +224,24 @@ class InProgressMapIllustration extends StatelessWidget {
 }
 
 class _InProgressRoadPainter extends CustomPainter {
+  const _InProgressRoadPainter({
+    required this.roadColor,
+    required this.routeColor,
+  });
+
+  final Color roadColor;
+  final Color routeColor;
+
   @override
   void paint(Canvas canvas, Size size) {
     final roadPaint = Paint()
-      ..color = Colors.white
+      ..color = roadColor
       ..strokeWidth = 14
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
     final routePaint = Paint()
-      ..color = AppColors.primary
+      ..color = routeColor
       ..strokeWidth = 4
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -241,7 +256,9 @@ class _InProgressRoadPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _InProgressRoadPainter oldDelegate) =>
+      roadColor != oldDelegate.roadColor ||
+      routeColor != oldDelegate.routeColor;
 }
 
 /// 5. Completed Checkmark Badge (Screen 10)
@@ -250,16 +267,21 @@ class TripCompletedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.successContainer,
+        color: p.statusSuccessContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.accentGreenLight, width: 2),
+        border: Border.all(color: p.statusSuccessText, width: 2),
       ),
-      child: const Center(
-        child: Icon(Icons.check_rounded, size: 44, color: AppColors.success),
+      child: Center(
+        child: Icon(
+          Icons.check_rounded,
+          size: 44,
+          color: p.statusSuccessText,
+        ),
       ),
     );
   }
@@ -271,16 +293,21 @@ class TripCancelledBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.errorContainer,
+        color: p.statusErrorContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.errorContainer, width: 2),
+        border: Border.all(color: p.statusErrorText, width: 2),
       ),
-      child: const Center(
-        child: Icon(Icons.close_rounded, size: 44, color: AppColors.error),
+      child: Center(
+        child: Icon(
+          Icons.close_rounded,
+          size: 44,
+          color: p.statusErrorText,
+        ),
       ),
     );
   }
@@ -292,17 +319,18 @@ class TripUnservedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.warningContainer,
+        color: p.statusWarningContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.warningContainer, width: 2),
+        border: Border.all(color: p.statusWarningText, width: 2),
       ),
-      child: const Center(
+      child: Center(
         child: Icon(Icons.warning_amber_rounded,
-            size: 44, color: AppColors.warning),
+            size: 44, color: p.statusWarningText),
       ),
     );
   }

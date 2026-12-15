@@ -19,6 +19,7 @@ class RequestStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EmployeePalette.of(context);
     final normalized = status.toUpperCase();
     final isApproved = normalized == 'APPROVED';
     final isRejected = normalized == 'REJECTED';
@@ -29,7 +30,7 @@ class RequestStatusBadge extends StatelessWidget {
             ? AppColors.error
             : isPending
                 ? AppColors.warning
-                : AppColors.info;
+                : palette.info;
     final statusLabel = normalized.isEmpty ? 'Unknown' : _title(normalized);
 
     return Container(

@@ -68,11 +68,26 @@ void main() {
     expect(find.text('Tracking live location'), findsNothing);
     expect(find.textContaining('GPS status:'), findsNothing);
     expect(find.byIcon(Icons.layers_rounded), findsNothing);
+    expect(find.byTooltip('Reset map orientation'), findsNothing);
     expect(
       tester.widget<EmployeeBackButton>(find.byType(EmployeeBackButton)).color,
       Colors.black,
     );
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('full live map back arrow is white in dark mode', (tester) async {
+    await _pump(
+      tester,
+      const TripLiveMapFullScreen(),
+      dark: true,
+    );
+
+    expect(
+      tester.widget<EmployeeBackButton>(find.byType(EmployeeBackButton)).color,
+      Colors.white,
+    );
+    expect(find.byTooltip('Reset map orientation'), findsNothing);
   });
 
   testWidgets('full live map back arrow returns to the previous screen',

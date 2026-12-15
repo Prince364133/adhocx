@@ -39,7 +39,7 @@ class TripLiveMapFullScreen extends StatelessWidget {
                       top: AppSpacing.sm,
                     ),
                     child: EmployeeBackButton(
-                      color: Colors.black,
+                      color: p.isDark ? Colors.white : Colors.black,
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
                   ),
