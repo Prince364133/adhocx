@@ -28,7 +28,7 @@ class EmployeeAuthPhotoBackdrop extends StatelessWidget {
             alignment: imageAlignment,
           ),
         ),
-        DecoratedBox(
+        const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -39,7 +39,7 @@ class EmployeeAuthPhotoBackdrop extends StatelessWidget {
                 Color(0x991E0758),
                 AppColors.deepPurple,
               ],
-              stops: const [0, 0.38, 0.68, 1],
+              stops: [0, 0.38, 0.68, 1],
             ),
           ),
         ),
