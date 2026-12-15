@@ -329,8 +329,11 @@ export async function apiClient<T = unknown>(
     timeoutMs = 30000,
   } = options;
 
+  const effectiveFormData =
+    formData ?? (typeof FormData !== "undefined" && body instanceof FormData ? body : undefined);
+
   const requestHeaders: Record<string, string> = {
-    ...(formData ? {} : { "Content-Type": "application/json" }),
+    ...(effectiveFormData ? {} : { "Content-Type": "application/json" }),
     ...headers,
   };
 
@@ -351,7 +354,7 @@ export async function apiClient<T = unknown>(
     response = await fetch(`${baseUrl}${endpoint}`, {
       method,
       headers: requestHeaders,
-      body: formData ?? (body !== undefined ? JSON.stringify(body) : undefined),
+      body: effectiveFormData ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: controller.signal,
     });
   } catch (netErr: any) {
@@ -737,7 +740,7 @@ export const adminApi = {
       rawUrl: string;
     }>(`/admin/drivers/${encodeURIComponent(driverId)}/documents`, {
       method: "POST",
-      body: formData,
+      formData,
     });
   },
 
