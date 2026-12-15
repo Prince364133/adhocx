@@ -10,6 +10,9 @@ import {
 } from '@nestjs/common';
 import {
   AdminDriverQueryDto,
+  AdminDriverDateRangeQueryDto,
+  AdminDriverAnalyticsQueryDto,
+  AdminDriverTripsQueryDto,
   AdminVendorQueryDto,
   CreateVendorDto,
   VerifyDriverKycDto,
@@ -31,7 +34,8 @@ import { assertPhoneAvailable, assertVehiclePlateAvailable, sanitizeRealName } f
 import { hashPassword } from '../../common/utils/password.util';
 import { RedisService } from '../../redis/redis.service';
 import { DigioService } from '../digio/digio.service';
-import { runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
+import { GoogleRoutesV2Adapter } from '../../domains/corporate/routing/google-routes-v2.adapter';
+import { runSafeTelemetry, recordDriverAvailabilityChange } from '../../common/utils/telemetry-safe.util';
 import { buildBusinessDashboard, type BusinessDashboardResponse } from './dashboard-business.helper';
 import {
   listTripsWithLifecycle,
@@ -44,6 +48,14 @@ import {
   getVendorIntelligence,
 } from './ecosystem-intelligence.helper';
 import { getFinanceEnterpriseSummary } from './finance-enterprise.helper';
+import {
+  buildDriverAnalytics,
+  buildDriverAvailabilityLogs,
+  buildDriverKpiAndClients,
+  buildDriverReviews,
+  buildDriverUnifiedTrips,
+  parseDriverDateRange,
+} from './driver-analytics.helper';
 import {
   getUser360Telemetry,
   listAppVersionConfigs,
@@ -64,6 +76,7 @@ export class AdminService {
     @Optional() private readonly storage?: StorageService,
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly digio?: DigioService,
+    @Optional() private readonly routesAdapter?: GoogleRoutesV2Adapter,
   ) {}
 
   /** Identity documents go out as short-lived signed links (see StorageService.getDocumentAccessUrl). */
@@ -477,11 +490,17 @@ export class AdminService {
    * Get complete driver details including vehicles for verification review.
    * Redacts sensitive PII (Aadhaar/Bank) for non-superadmin/finance support staff.
    */
-  async getDriverDetails(id: string, actorRole?: string) {
+  async getDriverDetails(
+    id: string,
+    actorRole?: string,
+    query?: AdminDriverDateRangeQueryDto,
+  ) {
+    const range = parseDriverDateRange(query?.startDate, query?.endDate);
     const driver = await this.db.driver.findUnique({
       where: { id },
       include: {
         user: true,
+        fleet: { select: { id: true, name: true, code: true, city: true } },
         vehicles: true,
         trips: {
           take: 100,
@@ -523,7 +542,12 @@ export class AdminService {
     const docs = await this.signDriverDocuments(driver, kyc);
 
     const client = this.db as any;
-    const [kycAuditLogs, kycReviewRows] = await Promise.all([
+    const [
+      kycAuditLogs,
+      kycReviewRows,
+      { kpiSummary, clientsSummary },
+      { reviews, safetySummary },
+    ] = await Promise.all([
       this.db.auditLog?.findMany
         ? this.db.auditLog
             .findMany({
@@ -548,6 +572,8 @@ export class AdminService {
             })
             .catch(() => [])
         : Promise.resolve([]),
+      buildDriverKpiAndClients(this.db, id, range),
+      buildDriverReviews(this.db, id),
     ]);
 
     const mappedAuditHistory = (kycAuditLogs || []).map((log: any) => {
@@ -622,7 +648,216 @@ export class AdminService {
           : undefined,
       reviewHistory,
       latestApproval,
+      joinedAt:
+        driver.createdAt instanceof Date
+          ? driver.createdAt.toISOString()
+          : String(driver.createdAt),
+      kpiSummary,
+      clientsSummary,
+      reviews,
+      safetySummary,
     };
+  }
+
+  async getDriverAnalytics(id: string, query: AdminDriverAnalyticsQueryDto) {
+    const driver = await this.db.driver.findUnique({ where: { id }, select: { id: true } });
+    if (!driver) {
+      throw new NotFoundException('Driver not found');
+    }
+    const granularity =
+      query?.granularity === 'day' || query?.granularity === 'year'
+        ? query.granularity
+        : 'month';
+    const range = parseDriverDateRange(query?.startDate, query?.endDate);
+    return buildDriverAnalytics(this.db, id, granularity, range);
+  }
+
+  async getDriverAvailabilityLogs(id: string, query: AdminDriverDateRangeQueryDto) {
+    const driver = await this.db.driver.findUnique({ where: { id }, select: { id: true } });
+    if (!driver) {
+      throw new NotFoundException('Driver not found');
+    }
+    const range = parseDriverDateRange(query?.startDate, query?.endDate);
+    return buildDriverAvailabilityLogs(this.db, id, range);
+  }
+
+  async getDriverUnifiedTrips(id: string, query: AdminDriverTripsQueryDto) {
+    const driver = await this.db.driver.findUnique({ where: { id }, select: { id: true } });
+    if (!driver) {
+      throw new NotFoundException('Driver not found');
+    }
+    const range = parseDriverDateRange(query?.startDate, query?.endDate);
+    return buildDriverUnifiedTrips(this.db, id, {
+      range,
+      status: query?.status,
+      page: query?.page,
+      limit: query?.limit,
+    });
+  }
+
+  async getTripRouteGeometry(tripId: string) {
+    const trip = await this.db.trip.findUnique({
+      where: { id: tripId },
+      select: {
+        id: true,
+        status: true,
+        pickupAddress: true,
+        dropAddress: true,
+        pickupLat: true,
+        pickupLng: true,
+        dropLat: true,
+        dropLng: true,
+        actualDistanceM: true,
+        selectedRouteDistanceM: true,
+        actualDurationSeconds: true,
+        startedAt: true,
+      },
+    });
+    if (!trip) {
+      throw new NotFoundException('Trip not found');
+    }
+
+    const cacheKey = `admin:trip:geom:${tripId}`;
+    if (this.redis?.get) {
+      const rawCached = await this.redis.get(cacheKey).catch(() => null);
+      if (rawCached) {
+        try {
+          return JSON.parse(rawCached);
+        } catch {
+          // ignore malformed cache entry
+        }
+      }
+    }
+
+    const client = this.db as any;
+    const positions = client.tripPosition?.findMany
+      ? await client.tripPosition
+          .findMany({
+            where: { tripId },
+            orderBy: { recordedAt: 'asc' },
+            select: {
+              latitude: true,
+              longitude: true,
+              speedKph: true,
+              recordedAt: true,
+            },
+            take: 1000,
+          })
+          .catch(() => [])
+      : [];
+
+    const pickupLat = trip.pickupLat !== null && trip.pickupLat !== undefined ? Number(trip.pickupLat) : null;
+    const pickupLng = trip.pickupLng !== null && trip.pickupLng !== undefined ? Number(trip.pickupLng) : null;
+    const dropLat = trip.dropLat !== null && trip.dropLat !== undefined ? Number(trip.dropLat) : null;
+    const dropLng = trip.dropLng !== null && trip.dropLng !== undefined ? Number(trip.dropLng) : null;
+
+    const pickup =
+      pickupLat !== null && pickupLng !== null
+        ? { lat: pickupLat, lng: pickupLng, address: trip.pickupAddress }
+        : null;
+    const drop =
+      dropLat !== null && dropLng !== null
+        ? { lat: dropLat, lng: dropLng, address: trip.dropAddress }
+        : null;
+
+    let encodedPolyline: string | null = null;
+    let decodedPath: Array<[number, number]> = [];
+    let isRealRoad = false;
+    let distanceMeters = Number(trip.actualDistanceM ?? trip.selectedRouteDistanceM ?? 0);
+    let durationSeconds = Number(trip.actualDurationSeconds ?? 0);
+
+    if (pickup && drop && this.routesAdapter) {
+      try {
+        const computed = await this.routesAdapter.computeRoute(
+          { lat: pickup.lat, lng: pickup.lng },
+          [],
+          { lat: drop.lat, lng: drop.lng },
+          trip.startedAt || new Date(),
+        );
+        encodedPolyline = computed.encodedPolyline || null;
+        decodedPath = computed.decodedPath || [];
+        isRealRoad = computed.isRealRoad;
+        if (!distanceMeters) distanceMeters = computed.distanceMeters;
+        if (!durationSeconds) durationSeconds = computed.durationSeconds;
+      } catch {
+        decodedPath = [
+          [pickup.lat, pickup.lng],
+          [drop.lat, drop.lng],
+        ];
+      }
+    } else if (pickup && drop) {
+      decodedPath = [
+        [pickup.lat, pickup.lng],
+        [drop.lat, drop.lng],
+      ];
+    }
+
+    const payload = {
+      tripId: trip.id,
+      pickup,
+      drop,
+      encodedPolyline,
+      decodedPath,
+      recordedPath: (positions || []).map((p: any) => ({
+        lat: Number(p.latitude),
+        lng: Number(p.longitude),
+        speedKph: p.speedKph !== null && p.speedKph !== undefined ? Number(p.speedKph) : null,
+        recordedAt: new Date(p.recordedAt).toISOString(),
+      })),
+      isRealRoad,
+      distanceMeters,
+      durationSeconds,
+    };
+
+    if (this.redis?.set) {
+      const ttl = trip.status === 'COMPLETED' ? 86400 : 120;
+      await this.redis.set(cacheKey, JSON.stringify(payload), ttl).catch(() => undefined);
+    }
+
+    return payload;
+  }
+
+  async updateDriverAvailability(
+    id: string,
+    adminId: string,
+    availabilityStatus: 'AVAILABLE' | 'OFFLINE',
+  ) {
+    if (availabilityStatus !== 'AVAILABLE' && availabilityStatus !== 'OFFLINE') {
+      throw new BadRequestException('availabilityStatus must be AVAILABLE or OFFLINE');
+    }
+
+    const driver = await this.db.driver.findUnique({
+      where: { id },
+      select: { id: true, availabilityStatus: true },
+    });
+    if (!driver) {
+      throw new NotFoundException('Driver not found');
+    }
+
+    const previousStatus = driver.availabilityStatus;
+    const updated = await this.db.driver.update({
+      where: { id },
+      data: { availabilityStatus },
+      select: { id: true, availabilityStatus: true },
+    });
+
+    await recordDriverAvailabilityChange(this.db, this.logger, {
+      driverId: id,
+      previousStatus,
+      newStatus: availabilityStatus,
+      source: 'ADMIN_PORTAL',
+    });
+
+    await this.audit.log({
+      userId: adminId,
+      actorRole: UserRole.ADMIN,
+      action: 'ADMIN_DRIVER_AVAILABILITY_UPDATED',
+      entityType: 'DRIVER',
+      entityId: id,
+      metadata: { previousStatus, newStatus: availabilityStatus },
+    });
+
+    return updated;
   }
 
   /**
@@ -4913,16 +5148,46 @@ export class AdminService {
         throw new NotFoundException(`Driver not found with ID ${driverId}`);
       }
 
-      const ledgerEntries = await this.db.ledgerEntry
-        .findMany({
-          where: {
-            accountType: 'DRIVER',
-            accountId: driverId,
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 50,
-        })
-        .catch(() => []);
+      const client = this.db as any;
+      const [ledgerEntries, corporateEarnings, corporatePayouts] = await Promise.all([
+        this.db.ledgerEntry
+          .findMany({
+            where: {
+              accountType: 'DRIVER',
+              accountId: driverId,
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 50,
+          })
+          .catch(() => []),
+        client.corporateDriverEarning?.findMany
+          ? client.corporateDriverEarning
+              .findMany({
+                where: { driverId },
+                include: {
+                  route: {
+                    select: {
+                      id: true,
+                      shiftDate: true,
+                      tenant: { select: { name: true } },
+                    },
+                  },
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 100,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        client.corporatePayout?.findMany
+          ? client.corporatePayout
+              .findMany({
+                where: { driverId },
+                orderBy: { createdAt: 'desc' },
+                take: 50,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+      ]);
 
       const totalSettledAmount = driver.settlements
         .filter((s) => s.status === 'SETTLED')
@@ -4995,6 +5260,31 @@ export class AdminService {
           description: l.description,
           referenceType: l.referenceType,
           createdAt: l.createdAt.toISOString(),
+        })),
+        corporateEarnings: (corporateEarnings || []).map((e: any) => ({
+          id: e.id,
+          routeId: e.routeId,
+          tenantName: e.route?.tenant?.name || 'Corporate Client',
+          shiftDate: e.route?.shiftDate ? new Date(e.route.shiftDate).toISOString() : null,
+          routeFare: Number(e.routeFarePaise || 0) / 100,
+          approachBonus: Number(e.approachBonusPaise || 0) / 100,
+          tollReimbursement: Number(e.tollReimbursementPaise || 0) / 100,
+          totalEarned: Number(e.totalEarnedPaise || 0) / 100,
+          payoutStatus: e.payoutStatus,
+          voidedAt: e.voidedAt ? new Date(e.voidedAt).toISOString() : null,
+          createdAt: new Date(e.createdAt).toISOString(),
+        })),
+        corporatePayouts: (corporatePayouts || []).map((p: any) => ({
+          id: p.id,
+          batchId: p.batchId,
+          kind: p.kind,
+          status: p.status,
+          grossAmount: Number(p.grossPaise || 0) / 100,
+          tdsAmount: Number(p.tdsPaise || 0) / 100,
+          netAmount: Number(p.netPaise || 0) / 100,
+          providerReference: p.providerReference || null,
+          paidAt: p.paidAt ? new Date(p.paidAt).toISOString() : null,
+          createdAt: new Date(p.createdAt).toISOString(),
         })),
       };
     } catch (err: any) {

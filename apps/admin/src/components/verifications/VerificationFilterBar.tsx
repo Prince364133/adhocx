@@ -127,10 +127,10 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
           <span className="text-label text-muted font-semibold">Status:</span>
           {(
             [
-              { id: "UNDER_REVIEW", label: "Under Review" },
-              { id: "PENDING", label: "Incomplete (Draft)" },
               { id: "ALL", label: "All" },
               { id: "VERIFIED", label: "Approved" },
+              { id: "UNDER_REVIEW", label: "Under Review" },
+              { id: "PENDING", label: "Incomplete" },
               { id: "REJECTED", label: "Declined" },
             ] as const
           ).map((pill) => {

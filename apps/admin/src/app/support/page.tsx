@@ -152,6 +152,7 @@ function SupportPageContent() {
             status && status !== "ALL"
               ? (status as CorporateTicketStatus)
               : undefined,
+          employeeTickets: "exclude",
           limit: 100,
         });
       setCorpTickets(Array.isArray(data) ? data : []);

@@ -140,6 +140,11 @@ export class FleetQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(['ACTIVE', 'INACTIVE', 'ALL'])
   status?: 'ACTIVE' | 'INACTIVE' | 'ALL';
+
+  /** Filter fleets by payout request status; 'NONE' matches fleets with no payout requests. */
+  @IsOptional()
+  @IsString()
+  payoutStatus?: string;
 }
 
 export class DriverFleetQueryDto extends PaginationQueryDto {

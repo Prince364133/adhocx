@@ -18,6 +18,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse as SwaggerResponse } from '@nestjs/swagger';
 import {
   AdminDriverQueryDto,
+  AdminDriverDateRangeQueryDto,
+  AdminDriverAnalyticsQueryDto,
+  AdminDriverTripsQueryDto,
   AdminVendorQueryDto,
   VerifyDriverKycDto,
   RejectDriverKycDto,
@@ -58,10 +61,51 @@ export class AdminController {
   }
 
   @Get('drivers/:id')
-  @ApiOperation({ summary: 'Get full driver details including vehicles and KYC documents' })
+  @ApiOperation({ summary: 'Get full driver details including vehicles, KYC documents, KPIs, and reviews' })
   @SwaggerResponse({ status: 200, description: 'Driver details retrieved' })
-  async getDriverDetails(@Param('id') id: string, @CurrentUser() user: AuthUserDto) {
-    return this.adminService.getDriverDetails(id, user.role);
+  async getDriverDetails(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUserDto,
+    @Query() query: AdminDriverDateRangeQueryDto,
+  ) {
+    return this.adminService.getDriverDetails(id, user.role, query);
+  }
+
+  @Get('drivers/:id/analytics')
+  @ApiOperation({ summary: 'Get driver-scoped route performance and trip frequency analytics' })
+  @SwaggerResponse({ status: 200, description: 'Driver analytics retrieved' })
+  async getDriverAnalytics(
+    @Param('id') id: string,
+    @Query() query: AdminDriverAnalyticsQueryDto,
+  ) {
+    return this.adminService.getDriverAnalytics(id, query);
+  }
+
+  @Get('drivers/:id/availability-logs')
+  @ApiOperation({ summary: 'Get driver availability logs and active hours breakdown' })
+  @SwaggerResponse({ status: 200, description: 'Driver availability logs retrieved' })
+  async getDriverAvailabilityLogs(
+    @Param('id') id: string,
+    @Query() query: AdminDriverDateRangeQueryDto,
+  ) {
+    return this.adminService.getDriverAvailabilityLogs(id, query);
+  }
+
+  @Get('drivers/:id/trips')
+  @ApiOperation({ summary: 'Get unified driver trips (on-demand + corporate) with customer details' })
+  @SwaggerResponse({ status: 200, description: 'Driver unified trips retrieved' })
+  async getDriverUnifiedTrips(
+    @Param('id') id: string,
+    @Query() query: AdminDriverTripsQueryDto,
+  ) {
+    return this.adminService.getDriverUnifiedTrips(id, query);
+  }
+
+  @Get('trips/:id/route-geometry')
+  @ApiOperation({ summary: 'Get trip pickup/drop coordinates, recorded GPS breadcrumbs, and road polyline' })
+  @SwaggerResponse({ status: 200, description: 'Trip route geometry retrieved' })
+  async getTripRouteGeometry(@Param('id') id: string) {
+    return this.adminService.getTripRouteGeometry(id);
   }
 
   @Patch('drivers/:id')
@@ -73,6 +117,17 @@ export class AdminController {
     @Body() dto: { fullName?: string; phone?: string; vehiclePlate?: string; vehicleModel?: string; vehicleType?: string },
   ) {
     return this.adminService.updateDriver(id, admin.id, dto);
+  }
+
+  @Patch('drivers/:id/availability')
+  @ApiOperation({ summary: 'Toggle driver availability status (AVAILABLE / OFFLINE)' })
+  @SwaggerResponse({ status: 200, description: 'Driver availability updated' })
+  async updateDriverAvailability(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @Body() dto: { availabilityStatus: 'AVAILABLE' | 'OFFLINE' },
+  ) {
+    return this.adminService.updateDriverAvailability(id, admin.id, dto.availabilityStatus);
   }
 
   @Post('drivers/:id/verify')

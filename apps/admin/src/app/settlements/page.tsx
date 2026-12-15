@@ -271,7 +271,7 @@ function SettlementsPageContent() {
             ? "Bank details verified. This payout can now be marked as paid after transfer."
             : "Bank details rejected. The driver has been notified.",
       });
-      await loadSettlements(activeTab);
+      await loadSettlements("ALL");
     } catch (err: any) {
       setAlert({ type: "error", message: err.message || "Bank review failed" });
     } finally {
@@ -320,7 +320,7 @@ function SettlementsPageContent() {
       setConfirmActionOpen(false);
       setSelectedSettlement(null);
       setActionType(null);
-      loadSettlements(activeTab);
+      loadSettlements("ALL");
     } catch (err: any) {
       setAlert({ type: "error", message: err.message || "Operation failed" });
     } finally {
@@ -354,7 +354,7 @@ function SettlementsPageContent() {
         onFeedback={setAlert}
         onRetried={() =>
           deskScope === "DRIVER"
-            ? loadSettlements(activeTab)
+            ? loadSettlements("ALL")
             : Promise.resolve()
         }
       />
@@ -414,17 +414,31 @@ function SettlementsPageContent() {
 
       {/* Filter Bar */}
       <FilterBar
-        tabs={STATUS_TABS.map((t) => ({
-          id: t.id,
-          label: t.label,
-          count:
-            t.id === "ALL"
-              ? contextScopedSettlements.length
-              : contextScopedSettlements.filter((s) => s.status === t.id)
-                  .length,
-        }))}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+        extraFilters={
+          <label className="text-xs text-muted flex items-center gap-1.5">
+            <span>Status</span>
+            <select
+              className="form-select"
+              style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value)}
+              aria-label="Filter settlements by status"
+            >
+              {STATUS_TABS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                  {t.id === "ALL"
+                    ? ` (${contextScopedSettlements.length})`
+                    : ` (${
+                        contextScopedSettlements.filter(
+                          (s) => s.status === t.id,
+                        ).length
+                      })`}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search by ID, driver name, IFSC, or UTR..."
@@ -477,7 +491,7 @@ function SettlementsPageContent() {
       {loadError ? (
         <ErrorState
           message={loadError}
-          onRetry={() => void loadSettlements(activeTab)}
+          onRetry={() => void loadSettlements("ALL")}
         />
       ) : (
       <DataTable

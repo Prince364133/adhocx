@@ -1,3 +1,27 @@
+import type {
+  DriverKpiSummary,
+  DriverAnalyticsBucket,
+  DriverAnalyticsResponse,
+  DriverAvailabilityLogItem,
+  DriverTripPassengerItem,
+  DriverUnifiedTripItem,
+  DriverClientSummaryItem,
+  DriverReviewItem,
+  DriverTripRouteGeometry,
+} from "@adhocx/contracts";
+
+export type {
+  DriverKpiSummary,
+  DriverAnalyticsBucket,
+  DriverAnalyticsResponse,
+  DriverAvailabilityLogItem,
+  DriverTripPassengerItem,
+  DriverUnifiedTripItem,
+  DriverClientSummaryItem,
+  DriverReviewItem,
+  DriverTripRouteGeometry,
+};
+
 export interface AdminMetrics {
   totalDrivers: number;
   verifiedDrivers: number;
@@ -346,8 +370,14 @@ export interface DriverDetail extends DriverListItem {
   trips?: any[];
   vehicles?: any[];
   corporateRoutes?: any[];
+  fleet?: { id: string; name: string; code: string; city?: string | null } | null;
   reviewHistory?: DriverReviewHistoryItem[];
   latestApproval?: DriverReviewHistoryItem | null;
+  joinedAt?: string;
+  kpiSummary?: DriverKpiSummary;
+  clientsSummary?: DriverClientSummaryItem[];
+  reviews?: DriverReviewItem[];
+  safetySummary?: { feltSafeCount: number; totalFeedbacks: number };
 }
 
 export interface VendorListItem {

@@ -2,6 +2,15 @@ import { Injectable, Logger, NotFoundException, BadRequestException } from '@nes
 import { DatabaseService } from '../../database/database.service';
 import { CreateEnterpriseLeadDto, SubscribeNewsletterDto } from './dto/create-lead.dto';
 
+/** Canonical CRM pipeline stages with legacy status aliases. */
+const LEAD_STAGE_ALIASES: Record<string, string[]> = {
+  ENQUIRY: ['ENQUIRY', 'NEW'],
+  CAPTURED: ['CAPTURED'],
+  FOLLOW_UP: ['FOLLOW_UP', 'CONTACTED'],
+  DEMO: ['DEMO'],
+  CONVERTED: ['CONVERTED', 'RESOLVED'],
+};
+
 @Injectable()
 export class LeadsService {
   private readonly logger = new Logger(LeadsService.name);
@@ -26,7 +35,7 @@ export class LeadsService {
         monthlyTripsEstimate: dto.monthlyTripsEstimate?.trim(),
         preferredVehicles: dto.preferredVehicles?.trim(),
         notes: dto.notes?.trim(),
-        status: 'NEW',
+        status: 'ENQUIRY',
       },
     });
 
@@ -106,7 +115,10 @@ export class LeadsService {
   async listLeads(type?: string, status?: string, page = 1, limit = 50) {
     const where: any = {};
     if (type && type !== 'ALL') where.type = type;
-    if (status && status !== 'ALL') where.status = status;
+    if (status && status !== 'ALL') {
+      const canonical = status.toUpperCase().trim();
+      where.status = { in: LEAD_STAGE_ALIASES[canonical] || [canonical] };
+    }
 
     const skip = (Math.max(1, page) - 1) * limit;
 
@@ -140,10 +152,12 @@ export class LeadsService {
     const existing = await this.db.leadCapture.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException(`Lead ${id} not found`);
 
-    const allowed = new Set(['NEW', 'CONTACTED', 'RESOLVED']);
+    const allowed = new Set(Object.keys(LEAD_STAGE_ALIASES));
     const nextStatus = body?.status ? body.status.toUpperCase().trim() : existing.status;
     if (!allowed.has(nextStatus)) {
-      throw new BadRequestException('Status must be NEW, CONTACTED, or RESOLVED.');
+      throw new BadRequestException(
+        `Status must be one of: ${Object.keys(LEAD_STAGE_ALIASES).join(', ')}.`,
+      );
     }
 
     const updated = await this.db.leadCapture.update({
@@ -200,7 +214,7 @@ export class LeadsService {
     const updatedLead = await this.db.leadCapture.update({
       where: { id },
       data: {
-        status: 'RESOLVED',
+        status: 'CONVERTED',
         notes: [lead.notes, `Converted to Corporate Tenant ${tenant.code} (${tenant.id})`]
           .filter(Boolean)
           .join('\n'),

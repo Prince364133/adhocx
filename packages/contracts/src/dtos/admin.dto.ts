@@ -398,3 +398,170 @@ export class ResolveSupportTicketDto {
   notes?: string;
 }
 
+export class AdminDriverDateRangeQueryDto {
+  @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @IsOptional()
+  @IsString()
+  endDate?: string;
+}
+
+export class AdminDriverAnalyticsQueryDto extends AdminDriverDateRangeQueryDto {
+  @IsOptional()
+  @IsString()
+  granularity?: 'day' | 'month' | 'year';
+}
+
+export class AdminDriverTripsQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @IsOptional()
+  @IsString()
+  endDate?: string;
+
+  @IsOptional()
+  @IsString()
+  status?: string;
+}
+
+export interface DriverKpiSummary {
+  range: {
+    isCustom: boolean;
+    startDate: string | null;
+    endDate: string | null;
+  };
+  totalTrips: number;
+  completedTrips: number;
+  cancelledTrips: number;
+  inProgressTrips: number;
+  onDemandTrips: number;
+  corporateRoutes: number;
+  totalDistanceKm: number;
+  totalEarnings: number;
+  totalActiveHours: number;
+  totalTripHours: number;
+  activeDaysCount: number;
+  dailyAvgTrips: number;
+  dailyAvgDistanceKm: number;
+  dailyAvgEarnings: number;
+  dailyAvgActiveHours: number;
+}
+
+export interface DriverAnalyticsBucket {
+  dateKey: string;
+  label: string;
+  tripsCount: number;
+  completedCount: number;
+  distanceKm: number;
+  durationMinutes: number;
+  earnings: number;
+}
+
+export interface DriverAnalyticsResponse {
+  driverId: string;
+  granularity: 'day' | 'month' | 'year';
+  range: {
+    isCustom: boolean;
+    startDate: string | null;
+    endDate: string | null;
+  };
+  buckets: DriverAnalyticsBucket[];
+  totals: {
+    tripsCount: number;
+    completedCount: number;
+    distanceKm: number;
+    durationMinutes: number;
+    earnings: number;
+  };
+}
+
+export interface DriverAvailabilityLogItem {
+  id: string;
+  previousStatus: string | null;
+  newStatus: string;
+  durationSec: number;
+  source: string | null;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export interface DriverTripPassengerItem {
+  name: string;
+  phone: string | null;
+  stopAddress: string | null;
+  status: string | null;
+  stopSequence?: number;
+}
+
+export interface DriverUnifiedTripItem {
+  id: string;
+  sourceType: 'ON_DEMAND' | 'CORPORATE';
+  tripCode: string;
+  status: string;
+  tripDate: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  pickupAddress: string;
+  dropAddress: string;
+  pickupLat: number | null;
+  pickupLng: number | null;
+  dropLat: number | null;
+  dropLng: number | null;
+  distanceKm: number;
+  durationMinutes: number;
+  earnings: number;
+  customer: {
+    type: 'CORPORATE' | 'VENDOR' | 'PASSENGER';
+    name: string;
+    officeName?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    passengerCount: number;
+    passengers: DriverTripPassengerItem[];
+  };
+}
+
+export interface DriverClientSummaryItem {
+  clientKey: string;
+  type: 'CORPORATE' | 'VENDOR';
+  name: string;
+  tripsCount: number;
+  completedCount: number;
+  totalEarnings: number;
+  lastTripAt: string | null;
+}
+
+export interface DriverReviewItem {
+  id: string;
+  source: 'ON_DEMAND' | 'CORPORATE';
+  rating: number;
+  comment: string | null;
+  feltSafe?: boolean | null;
+  tags?: string[];
+  reviewerName: string | null;
+  tripOrRouteId: string;
+  createdAt: string;
+}
+
+export interface DriverTripRouteGeometry {
+  tripId: string;
+  pickup: { lat: number; lng: number; address: string } | null;
+  drop: { lat: number; lng: number; address: string } | null;
+  encodedPolyline: string | null;
+  decodedPath: Array<[number, number]>;
+  recordedPath: Array<{
+    lat: number;
+    lng: number;
+    speedKph: number | null;
+    recordedAt: string;
+  }>;
+  isRealRoad: boolean;
+  distanceMeters: number;
+  durationSeconds: number;
+}
+
+

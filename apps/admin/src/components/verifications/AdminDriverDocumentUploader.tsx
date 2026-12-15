@@ -37,14 +37,27 @@ interface AdminDriverDocumentUploaderProps {
   driverId: string;
   driverName?: string;
   existingDocTypes?: string[];
+  preferredType?: string | null;
   onUploaded: () => Promise<void> | void;
 }
 
 export const AdminDriverDocumentUploader: React.FC<
   AdminDriverDocumentUploaderProps
-> = ({ driverId, driverName, existingDocTypes = [], onUploaded }) => {
+> = ({ driverId, driverName, existingDocTypes = [], preferredType, onUploaded }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedType, setSelectedType] = useState("DRIVING_LICENSE_FRONT");
+  const [selectedType, setSelectedType] = useState(
+    preferredType || "DRIVING_LICENSE_FRONT",
+  );
+
+  React.useEffect(() => {
+    if (
+      preferredType &&
+      ADMIN_KYC_DOCUMENT_SLOTS.some((s) => s.value === preferredType)
+    ) {
+      setSelectedType(preferredType);
+      setFeedback(null);
+    }
+  }, [preferredType]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
