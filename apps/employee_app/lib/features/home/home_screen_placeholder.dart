@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
+import 'package:adhocx_employee/shared/illustrations/trip_illustrations.dart';
 import 'package:adhocx_employee/state/employee_auth_provider.dart';
 import 'package:adhocx_employee/features/driver/profiles/contact_driver_actions.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
@@ -251,7 +252,7 @@ class _WelcomeBanner extends StatelessWidget {
                     borderRadius: AppRadius.borderPill,
                   ),
                   child: Text(
-                    employeeId,
+                    'Emp ID: $employeeId',
                     style: AppTypography.micro(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
@@ -293,7 +294,7 @@ class _EmptyTripBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.event_available_rounded, size: 20, color: p.accent),
+              const NoTripsTodayIllustration(width: 44, height: 44),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(

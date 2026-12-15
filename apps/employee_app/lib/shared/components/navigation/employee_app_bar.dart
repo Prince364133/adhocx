@@ -5,6 +5,35 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
 import 'no_show_icon_button.dart';
 
+class EmployeeBackButton extends StatelessWidget {
+  const EmployeeBackButton({
+    super.key,
+    required this.onPressed,
+    this.color,
+  });
+
+  final VoidCallback onPressed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Back',
+      onPressed: onPressed,
+      iconSize: 20,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 56, height: 56),
+      style: IconButton.styleFrom(
+        foregroundColor: color,
+        backgroundColor: Colors.transparent,
+        overlayColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      ),
+      icon: const Icon(Icons.arrow_back_rounded),
+    );
+  }
+}
+
 /// Standard screen AppBar — Driver app pattern:
 /// page-background fill, no elevation, `arrow_back` icon,
 /// title in AppTypography.h3 bold, light/dark aware.
@@ -57,11 +86,11 @@ class EmployeeAppBar extends StatelessWidget implements PreferredSizeWidget {
       scrolledUnderElevation: 0,
       centerTitle: centerTitle,
       automaticallyImplyLeading: false,
+      leadingWidth: 56,
       leading: leading ??
           (showBackButton
-              ? IconButton(
-                  tooltip: 'Back',
-                  icon: Icon(Icons.arrow_back, color: effectiveFg),
+              ? EmployeeBackButton(
+                  color: effectiveFg,
                   onPressed: onBack ??
                       () {
                         if (context.canPop()) {
@@ -113,39 +142,17 @@ class EmployeeBrandedAppBar extends StatelessWidget
       elevation: 0,
       scrolledUnderElevation: 0,
       automaticallyImplyLeading: false,
-      leadingWidth: 60,
+      leadingWidth: 56,
       titleSpacing: 0,
-      leading: Padding(
-        padding: const EdgeInsets.only(left: AppSpacing.md),
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.white.withAlpha(35),
-            shape: BoxShape.circle,
-          ),
-          child: Semantics(
-            button: true,
-            label: 'Back',
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  Navigator.of(context).maybePop();
-                }
-              },
-              child: const Center(
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  size: 20,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ),
+      leading: EmployeeBackButton(
+        color: Colors.white,
+        onPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            Navigator.of(context).maybePop();
+          }
+        },
       ),
       title: titleWidget ??
           (title == null

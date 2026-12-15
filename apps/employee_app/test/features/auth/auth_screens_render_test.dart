@@ -123,4 +123,36 @@ void main() {
       });
     });
   }
+
+  testWidgets('Welcome matches the supplied copy and CTA color',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const WelcomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('EMPLOYEE'), findsOneWidget);
+    expect(find.text('CORPORATE COMMUTE'), findsOneWidget);
+    expect(find.text('Your office ride,\nmade simple.'), findsOneWidget);
+    expect(
+      find.text(
+        'Check your pickup time and track your company cab in one place.',
+      ),
+      findsOneWidget,
+    );
+    final cta = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'Get started'));
+    expect(
+      cta.style?.backgroundColor?.resolve(const {}),
+      AppColors.employeeWelcomeCta,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
