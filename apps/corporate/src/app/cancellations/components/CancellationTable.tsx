@@ -40,9 +40,7 @@ interface CancellationTableProps {
 const columns = [
   "Employee ID",
   "Employee Name",
-  "Booking ID",
   "Route",
-  "Office",
   "Travel Date",
   "Shift Time",
   "Direction",
@@ -53,9 +51,7 @@ const columns = [
 const columnWidths = [
   100,
   150,
-  110,
   210,
-  140,
   120,
   110,
   100,
@@ -94,7 +90,7 @@ function SkeletonRows() {
         <div
           key={row}
           style={{
-            minWidth: 1300,
+            minWidth: 1050,
             height: 58,
             display: "grid",
             gridTemplateColumns: columnWidths.map((width) => `${width}px`).join(" "),
@@ -208,7 +204,7 @@ export function CancellationTable({
           <table
             style={{
               width: "100%",
-              minWidth: 1300,
+              minWidth: 1050,
               borderCollapse: "collapse",
               tableLayout: "fixed",
               textAlign: "center",
@@ -260,13 +256,10 @@ export function CancellationTable({
                   : entry.stop.employeeName ??
                     entry.stop.employee?.fullName ??
                     "—";
-                const bookingId = isCancellation
-                  ? entry.record.id
-                  : entry.stop.transportRequest?.id ?? "—";
                 const [pickupLocation, dropLocation] = getEntryLocations(entry);
-                const officeName = isCancellation
-                  ? entry.record.roster?.office?.name ?? "—"
-                  : entry.route.office?.name ?? "—";
+                const routeId = isCancellation
+                  ? entry.record.routeStop?.routeId ?? "—"
+                  : entry.route.id ?? "—";
                 const travelDate = isCancellation
                   ? entry.record.scheduledDate
                   : entry.route.shiftDate;
@@ -324,42 +317,13 @@ export function CancellationTable({
                       style={{
                         padding: "13px 14px",
                         color: "var(--text-secondary)",
-                        fontWeight: 600,
-                        textAlign: "center",
-                        verticalAlign: "middle",
-                        overflowWrap: "anywhere",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {bookingId}
-                    </td>
-                    <td
-                      style={{
-                        padding: "13px 14px",
-                        color: "var(--text-secondary)",
                         textAlign: "center",
                         verticalAlign: "middle",
                         overflow: "hidden",
                         overflowWrap: "anywhere",
                       }}
                     >
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 4, overflowWrap: "anywhere" }}>
-                        <span style={{ maxWidth: "45%", overflowWrap: "anywhere" }}>{pickupLocation}</span>
-                        <span aria-hidden="true" style={{ color: "var(--text-muted)" }}>→</span>
-                        <span style={{ maxWidth: "45%", overflowWrap: "anywhere" }}>{dropLocation}</span>
-                      </div>
-                    </td>
-                    <td
-                      style={{
-                        padding: "13px 14px",
-                        color: "var(--text-secondary)",
-                        textAlign: "center",
-                        verticalAlign: "middle",
-                        overflowWrap: "anywhere",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {officeName}
+                      {routeId}
                     </td>
                     <td
                       style={{

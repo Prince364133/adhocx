@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { MapPin, Navigation, Search, X } from 'lucide-react';
+import { MapPin, Navigation, Search, X, Locate } from 'lucide-react';
 import { PageLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { Button } from '../../components/common/Buttons/Button';
 import { useGoogleMapsApiKey } from '../../lib/maps/useGoogleMapsApiKey';
@@ -40,6 +40,8 @@ function LocationSearchInner() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [reverseGeocoding, setReverseGeocoding] = useState(false);
   const [reverseGeocodeError, setReverseGeocodeError] = useState<string | null>(null);
+  const [gettingLocation, setGettingLocation] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!embedded) return;
@@ -324,6 +326,46 @@ function LocationSearchInner() {
     void searchLocations(query);
   };
 
+  const handleGetCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError('Geolocation is not supported by your browser.');
+      return;
+    }
+
+    setGettingLocation(true);
+    setLocationError(null);
+    setSearchError(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        setGettingLocation(false);
+        selectPoint(latitude, longitude);
+      },
+      (error) => {
+        setGettingLocation(false);
+        let errorMessage = 'Unable to get your current location.';
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            errorMessage = 'Location permission denied. Please enable location access.';
+            break;
+          case error.POSITION_UNAVAILABLE:
+            errorMessage = 'Location information is unavailable.';
+            break;
+          case error.TIMEOUT:
+            errorMessage = 'Location request timed out. Please try again.';
+            break;
+        }
+        setLocationError(errorMessage);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      }
+    );
+  };
+
   return (
     <div className={styles.overlay} onClick={handleClose}>
       <div className={styles.sheet} onClick={(event) => event.stopPropagation()}>
@@ -353,8 +395,26 @@ function LocationSearchInner() {
             <Button type="submit" size="sm" disabled={loading || !mapInitialized || !query.trim()}>
               {loading ? 'Searching…' : 'Search'}
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={handleGetCurrentLocation}
+              disabled={gettingLocation || !mapInitialized}
+              title="Use your current location"
+            >
+              {gettingLocation ? (
+                'Locating…'
+              ) : (
+                <>
+                  <Locate size={14} />
+                  Current Location
+                </>
+              )}
+            </Button>
           </form>
           {searchError && <p className={styles.errorMessage} role="alert">{searchError}</p>}
+          {locationError && <p className={styles.errorMessage} role="alert">{locationError}</p>}
         </div>
 
         <div className={styles.mapFrame}>

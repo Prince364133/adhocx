@@ -13,9 +13,6 @@
     </linearGradient>
   </defs>
 
-  <!-- Clean White Background -->
-  <rect width="600" height="200" rx="24" fill="#FFFFFF" />
-
   <!-- Natural Typography Wordmark -->
   <text
     x="300"
