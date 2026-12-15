@@ -2,6 +2,30 @@ import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/commo
 import { PrismaClient } from '@prisma/client';
 import { tenantIsolationExtension } from './tenant-prisma.extension';
 
+function shouldRequireSsl(dbUrl: string): boolean {
+  if (!dbUrl || dbUrl.includes('sslmode=')) return false;
+  try {
+    const host = new URL(dbUrl).hostname.toLowerCase();
+    // Skip local loopback and internal Docker Compose service hostnames (e.g. "postgres").
+    if (
+      !host ||
+      !host.includes('.') ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 @Injectable()
 export class DatabaseService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
@@ -13,12 +37,7 @@ export class DatabaseService extends PrismaClient implements OnModuleInit, OnMod
       const sep = dbUrl.includes('?') ? '&' : '?';
       dbUrl = `${dbUrl}${sep}connection_limit=15`;
     }
-    if (
-      dbUrl &&
-      !dbUrl.includes('sslmode=') &&
-      !dbUrl.includes('localhost') &&
-      !dbUrl.includes('127.0.0.1')
-    ) {
+    if (shouldRequireSsl(dbUrl)) {
       const sep = dbUrl.includes('?') ? '&' : '?';
       dbUrl = `${dbUrl}${sep}sslmode=require`;
     }
