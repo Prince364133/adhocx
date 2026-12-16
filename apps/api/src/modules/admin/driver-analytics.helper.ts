@@ -177,10 +177,10 @@ export async function buildDriverKpiAndClients(
               completedAt: true,
               createdAt: true,
               vendorId: true,
-              vendor: { select: { id: true, businessName: true, contactName: true, phone: true } },
+              vendor: { select: { id: true, organizationName: true, fullName: true, phone: true } },
               requirement: {
                 select: {
-                  vendor: { select: { id: true, businessName: true, contactName: true, phone: true } },
+                  vendor: { select: { id: true, organizationName: true, fullName: true, phone: true } },
                 },
               },
             },
@@ -306,7 +306,7 @@ export async function buildDriverKpiAndClients(
       recordClient(
         `VENDOR:${vendor.id}`,
         'VENDOR',
-        vendor.businessName || vendor.contactName || 'Vendor',
+        vendor.organizationName || vendor.fullName || 'Vendor',
         isCompleted,
         tripEarnings,
         refDate,
@@ -698,10 +698,26 @@ export async function buildDriverUnifiedTrips(
           .findMany({
             where: { driverId },
             include: {
-              vendor: { select: { id: true, businessName: true, contactName: true, phone: true, email: true } },
+              vendor: {
+                select: {
+                  id: true,
+                  organizationName: true,
+                  fullName: true,
+                  phone: true,
+                  user: { select: { email: true } },
+                },
+              },
               requirement: {
                 select: {
-                  vendor: { select: { id: true, businessName: true, contactName: true, phone: true, email: true } },
+                  vendor: {
+                    select: {
+                      id: true,
+                      organizationName: true,
+                      fullName: true,
+                      phone: true,
+                      user: { select: { email: true } },
+                    },
+                  },
                 },
               },
             },
@@ -715,7 +731,7 @@ export async function buildDriverUnifiedTrips(
             where: { driverId },
             include: {
               tenant: { select: { id: true, name: true } },
-              office: { select: { id: true, name: true, address: true } },
+              office: { select: { id: true, name: true, addressText: true } },
               stops: {
                 orderBy: { stopSequence: 'asc' },
                 select: {
@@ -793,9 +809,9 @@ export async function buildDriverUnifiedTrips(
       earnings: status === 'COMPLETED' ? roundTo(Number(t.totalDriverEarnings || t.driverRate || 0), 2) : 0,
       customer: {
         type: vendor ? 'VENDOR' : 'PASSENGER',
-        name: vendor?.businessName || vendor?.contactName || 'Direct / Custom Booking',
+        name: vendor?.organizationName || vendor?.fullName || 'Direct / Custom Booking',
         phone: vendor?.phone || null,
-        email: vendor?.email || null,
+        email: vendor?.user?.email || null,
         passengerCount: Number(t.customGuestCount || customPassengers.length || 1),
         passengers: customPassengers,
       },
@@ -829,7 +845,7 @@ export async function buildDriverUnifiedTrips(
       tripDate: refDate.toISOString(),
       startedAt: r.startedAt ? new Date(r.startedAt).toISOString() : null,
       completedAt: r.completedAt ? new Date(r.completedAt).toISOString() : null,
-      pickupAddress: firstStop?.addressText || r.office?.address || 'Route Origin',
+      pickupAddress: firstStop?.addressText || r.office?.addressText || 'Route Origin',
       dropAddress:
         r.office?.name || lastStop?.addressText || 'Corporate Office',
       pickupLat: firstStop?.latitude !== null && firstStop?.latitude !== undefined ? Number(firstStop.latitude) : null,

@@ -55,10 +55,10 @@ describe('driver-analytics.helper (Phase 1)', () => {
         vendorId: 'vendor-1',
         vendor: {
           id: 'vendor-1',
-          businessName: 'Acme Travels',
-          contactName: 'Ravi',
+          organizationName: 'Acme Travels',
+          fullName: 'Ravi',
           phone: '+919888888888',
-          email: 'ravi@acme.in',
+          user: { email: 'ravi@acme.in' },
         },
         requirement: null,
       },
@@ -96,7 +96,7 @@ describe('driver-analytics.helper (Phase 1)', () => {
         assignedPassengerCount: 2,
         tenantId: 'tenant-1',
         tenant: { id: 'tenant-1', name: 'Infosys Hyd' },
-        office: { id: 'off-1', name: 'STP Campus', address: 'Pocharam' },
+        office: { id: 'off-1', name: 'STP Campus', addressText: 'Pocharam' },
         stops: [
           {
             id: 'stop-1',

@@ -104,9 +104,16 @@ export async function listTripsWithLifecycle(
     where.status = query.status;
   }
   if (query?.fromDate || query?.toDate) {
+    const indiaOffsetMs = 5.5 * 60 * 60 * 1000;
     where.createdAt = {};
-    if (query.fromDate) where.createdAt.gte = new Date(`${query.fromDate}T00:00:00.000Z`);
-    if (query.toDate) where.createdAt.lte = new Date(`${query.toDate}T23:59:59.999Z`);
+    if (query.fromDate) {
+      const [y, m, d] = query.fromDate.slice(0, 10).split('-').map(Number);
+      where.createdAt.gte = new Date(Date.UTC(y, (m || 1) - 1, d || 1, 0, 0, 0, 0) - indiaOffsetMs);
+    }
+    if (query.toDate) {
+      const [y, m, d] = query.toDate.slice(0, 10).split('-').map(Number);
+      where.createdAt.lte = new Date(Date.UTC(y, (m || 1) - 1, d || 1, 23, 59, 59, 999) - indiaOffsetMs);
+    }
   }
   if (query?.search?.trim()) {
     const q = query.search.trim();

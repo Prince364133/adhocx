@@ -4110,6 +4110,25 @@ export class AdminService {
     });
   }
 
+  private parseIstBoundary(dateInput: string, endOfDay: boolean): Date {
+    const trimmed = dateInput.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const [y, m, d] = trimmed.split('-').map(Number);
+      const indiaOffsetMs = 5.5 * 60 * 60 * 1000;
+      const utcMs = Date.UTC(
+        y,
+        (m || 1) - 1,
+        d || 1,
+        endOfDay ? 23 : 0,
+        endOfDay ? 59 : 0,
+        endOfDay ? 59 : 0,
+        endOfDay ? 999 : 0,
+      );
+      return new Date(utcMs - indiaOffsetMs);
+    }
+    return new Date(trimmed);
+  }
+
   /**
    * Main Finance Dashboard Aggregator.
    * Pulls actual live data from Postgres DB: trips, payments, settlements, drivers, requirements, policy.
@@ -4133,8 +4152,8 @@ export class AdminService {
     } else if (range === '1Y') {
       startDate = new Date(now.getFullYear(), 0, 1);
     } else if (range === 'CUSTOM' && customStart) {
-      startDate = new Date(customStart);
-      if (customEnd) endDate = new Date(customEnd);
+      startDate = this.parseIstBoundary(customStart, false);
+      if (customEnd) endDate = this.parseIstBoundary(customEnd, true);
     } else {
       startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     }
@@ -4468,8 +4487,8 @@ export class AdminService {
     } else if (range === '1Y') {
       startDate = new Date(now.getFullYear(), 0, 1);
     } else if (range === 'CUSTOM' && customStart) {
-      startDate = new Date(customStart);
-      if (customEnd) endDate = new Date(customEnd);
+      startDate = this.parseIstBoundary(customStart, false);
+      if (customEnd) endDate = this.parseIstBoundary(customEnd, true);
     } else {
       startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     }
