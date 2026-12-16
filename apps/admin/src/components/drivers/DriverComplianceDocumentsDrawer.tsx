@@ -423,28 +423,42 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                   label: `Not Uploaded (${slots.length - uploadedDocs.length})`,
                 },
               ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSlotFilter(tab.id)}
-                className={`px-2.5 py-1 rounded text-xs font-semibold border transition-colors ${
-                  slotFilter === tab.id
-                    ? "bg-brand-subtle text-brand border-brand"
-                    : "bg-surface text-secondary border-subtle hover:bg-surface-elevated"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            ).map((tab) => {
+              const isActive = slotFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSlotFilter(tab.id)}
+                  style={{
+                    padding: "0.32rem 0.75rem",
+                    borderRadius: "8px",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    transition: "all 0.15s ease",
+                    background: isActive ? "#eff6ff" : "var(--bg-surface, #ffffff)",
+                    color: isActive ? "#1d4ed8" : "var(--text-secondary, #475569)",
+                    border: isActive
+                      ? "1px solid #93c5fd"
+                      : "1px solid var(--border, #e2e8f0)",
+                    boxShadow: isActive
+                      ? "0 1px 2px rgba(37, 99, 235, 0.08)"
+                      : "none",
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
-          <span className="text-xs text-muted">
+          <span className="text-muted" style={{ fontSize: "0.75rem" }}>
             Use Left/Right arrows to navigate uploaded documents
           </span>
         </div>
 
         {/* 1. HORIZONTAL DOCUMENT CAROUSEL WITH LEFT / RIGHT ARROWS */}
-        <div className="flex items-center gap-2">
+        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
           <button
             type="button"
             onClick={() => scrollCarousel("left")}
@@ -457,8 +471,15 @@ export const DriverComplianceDocumentsDrawer: React.FC<
 
           <div
             ref={carouselRef}
-            className="flex items-stretch gap-3 overflow-x-auto flex-1 pb-1"
-            style={{ scrollSnapType: "x proximity" }}
+            style={{
+              display: "flex",
+              alignItems: "stretch",
+              gap: "0.75rem",
+              overflowX: "auto",
+              flex: 1,
+              padding: "0.25rem 0.15rem 0.4rem",
+              scrollSnapType: "x proximity",
+            }}
           >
             {slots
               .filter((s) => {
@@ -483,35 +504,87 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                         setSelectedSlotKey(slot.key);
                       }
                     }}
-                    className="rounded-lg border text-left flex-shrink-0 flex flex-col justify-between"
                     style={{
-                      width: "218px",
-                      minHeight: "96px",
-                      padding: "0.75rem 0.85rem",
-                      background: isSelected
-                        ? "var(--bg-surface)"
-                        : "var(--bg-surface-elevated)",
-                      borderColor: isSelected
-                        ? "var(--brand-primary, #2563eb)"
-                        : "var(--border)",
-                      borderStyle: isSelected ? "solid" : "dashed",
+                      width: "240px",
+                      minHeight: "102px",
+                      padding: "0.85rem 0.95rem",
+                      borderRadius: "12px",
+                      textAlign: "left",
+                      flexShrink: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "space-between",
+                      background: isSelected ? "#f8fafc" : "#f8fafc",
+                      border: isSelected
+                        ? "1.5px solid #2563eb"
+                        : "1.5px dashed #cbd5e1",
+                      boxShadow: isSelected
+                        ? "0 0 0 2px rgba(37, 99, 235, 0.12)"
+                        : "none",
                       cursor: "pointer",
                       scrollSnapAlign: "start",
+                      transition: "all 0.15s ease",
                     }}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "0.5rem",
+                        width: "100%",
+                      }}
+                    >
                       <span
-                        className="text-xs font-bold uppercase text-muted truncate"
-                        style={{ letterSpacing: "0.04em" }}
+                        className="text-muted"
+                        style={{
+                          fontSize: "0.6875rem",
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.04em",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
                       >
                         {formatDocumentTypeLabel(slot.documentType)}
                       </span>
-                      <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-surface border text-muted flex-shrink-0">
+                      <span
+                        style={{
+                          padding: "0.18rem 0.5rem",
+                          borderRadius: "9999px",
+                          fontSize: "0.68rem",
+                          fontWeight: 600,
+                          lineHeight: 1.2,
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
+                          background: "#f1f5f9",
+                          border: "1px solid #cbd5e1",
+                          color: "#475569",
+                        }}
+                      >
                         Not Uploaded
                       </span>
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      <div className="font-semibold text-secondary text-sm truncate">
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "0.5rem",
+                        marginTop: "0.5rem",
+                      }}
+                    >
+                      <div
+                        className="text-secondary font-semibold"
+                        style={{
+                          fontSize: "0.8125rem",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                        title={slot.title}
+                      >
                         {slot.title}
                       </div>
                       <button
@@ -521,7 +594,12 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                           setSelectedSlotKey(slot.key);
                           handleJumpToUploader(slot.documentType);
                         }}
-                        className="text-xs font-semibold text-brand hover:underline bg-transparent border-0 p-0 cursor-pointer flex-shrink-0"
+                        className="hover:underline bg-transparent border-0 p-0 cursor-pointer flex-shrink-0"
+                        style={{
+                          fontSize: "0.75rem",
+                          fontWeight: 600,
+                          color: "#2563eb",
+                        }}
                       >
                         Upload
                       </button>
@@ -548,52 +626,108 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                       setSelectedSlotKey(slot.key);
                     }
                   }}
-                  className="rounded-lg border text-left flex-shrink-0 flex flex-col justify-between"
                   style={{
-                    width: "238px",
-                    minHeight: "96px",
-                    padding: "0.75rem 0.85rem",
-                    background: isSelected
-                      ? "var(--bg-brand-subtle, #eff6ff)"
-                      : "var(--bg-surface)",
-                    borderColor: isSelected
-                      ? "var(--brand-primary, #2563eb)"
-                      : "var(--border)",
+                    width: "240px",
+                    minHeight: "102px",
+                    padding: "0.85rem 0.95rem",
+                    borderRadius: "12px",
+                    textAlign: "left",
+                    flexShrink: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    background: isSelected ? "#eff6ff" : "var(--bg-surface, #ffffff)",
+                    border: isSelected
+                      ? "1.5px solid #2563eb"
+                      : "1px solid var(--border, #e2e8f0)",
                     boxShadow: isSelected
-                      ? "0 0 0 1px var(--brand-primary, #2563eb)"
-                      : "none",
+                      ? "0 0 0 2px rgba(37, 99, 235, 0.12)"
+                      : "var(--shadow-xs)",
                     cursor: "pointer",
                     scrollSnapAlign: "start",
                     transition: "all 0.15s ease",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2 w-full">
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "0.5rem",
+                      width: "100%",
+                    }}
+                  >
                     <span
-                      className="text-xs font-bold uppercase text-muted truncate"
-                      style={{ letterSpacing: "0.04em" }}
+                      className="text-muted"
+                      style={{
+                        fontSize: "0.6875rem",
+                        fontWeight: 700,
+                        textTransform: "uppercase",
+                        letterSpacing: "0.04em",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
                     >
                       {formatDocumentTypeLabel(slot.documentType)}
                     </span>
                     {renderStatusPill(verificationState)}
                   </div>
-                  <div className="mt-1">
-                    <div className="font-bold text-primary text-sm truncate">
+                  <div style={{ marginTop: "0.4rem" }}>
+                    <div
+                      className="font-bold text-primary"
+                      style={{
+                        fontSize: "0.84rem",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                      title={slot.title}
+                    >
                       {slot.title}
                     </div>
-                    <div className="flex items-center justify-between gap-2 mt-1">
-                      <span className="text-xs text-muted truncate">
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "0.5rem",
+                        marginTop: "0.35rem",
+                      }}
+                    >
+                      <span
+                        className="text-muted tabular-nums"
+                        style={{
+                          fontSize: "0.72rem",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
                         {uploadDate
                           ? new Date(uploadDate).toLocaleDateString("en-IN")
                           : "On File"}
                       </span>
-                      <div className="flex items-center gap-2 flex-shrink-0">
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.6rem",
+                          flexShrink: 0,
+                        }}
+                      >
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedSlotKey(slot.key);
                           }}
-                          className="text-xs font-semibold text-brand hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                          className="hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                          style={{
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
+                            color: "#2563eb",
+                          }}
                         >
                           View
                         </button>
@@ -604,7 +738,11 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                             setSelectedSlotKey(slot.key);
                             handleJumpToUploader(slot.documentType);
                           }}
-                          className="text-xs font-semibold text-secondary hover:text-primary hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                          className="text-secondary hover:text-primary hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                          style={{
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
+                          }}
                         >
                           Edit
                         </button>

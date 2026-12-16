@@ -6,6 +6,7 @@ import type { FleetDriverDetailDto, FleetDriverSummaryDto } from '@adhocx/contra
 import { Car, RotateCcw, Search, UserMinus, Users } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
+import { FleetFilterBar } from '../../components/common/FleetFilterBar';
 import { DrawerSkeleton, TablePageSkeleton } from '../../components/common/Skeletons';
 import {
   ActionMenu,
@@ -31,7 +32,6 @@ export default function FleetDriversPage() {
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
-  const [vehicleFilter, setVehicleFilter] = useState('');
   const [page, setPage] = useState(1);
 
   const [drivers, setDrivers] = useState<FleetDriverSummaryDto[]>([]);
@@ -60,7 +60,6 @@ export default function FleetDriversPage() {
       const res = await fleetApi.listDrivers({
         search: search.trim() || undefined,
         status,
-        vehiclePlate: vehicleFilter.trim() || undefined,
         page,
         limit: 20,
       });
@@ -71,7 +70,7 @@ export default function FleetDriversPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, status, vehicleFilter, page]);
+  }, [search, status, page]);
 
   useEffect(() => {
     void loadDrivers();
@@ -134,85 +133,58 @@ export default function FleetDriversPage() {
     }
   };
 
-  const hasFilters = Boolean(search.trim() || vehicleFilter.trim() || status !== 'ALL');
+  const hasFilters = Boolean(search.trim() || status !== 'ALL');
   const totalPages = Math.max(1, Math.ceil(total / 20));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
       {/* Compact Search & Filter Bar */}
-      <div
-        className="fleet-card-tight"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
-          gap: '0.6rem',
-          alignItems: 'center',
+      <FleetFilterBar
+        search={search}
+        onSearchChange={(val) => {
+          setPage(1);
+          setSearch(val);
         }}
-      >
-        <div style={{ position: 'relative', gridColumn: 'span 1' }}>
-          <Search
-            size={14}
-            color="var(--text-muted)"
-            style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
+        searchPlaceholder="Search driver name, ID, or phone..."
+        selects={[
+          {
+            id: 'driver-status-filter',
+            ariaLabel: 'Filter by driver status',
+            value: status,
+            onChange: (val) => {
               setPage(1);
-              setSearch(e.target.value);
+              setStatus(val);
+            },
+            options: [
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'AVAILABLE', label: 'Available' },
+              { value: 'BUSY', label: 'On Trip' },
+              { value: 'OFFLINE', label: 'Offline' },
+            ],
+          },
+        ]}
+        hasActiveFilters={hasFilters}
+        onReset={() => {
+          setPage(1);
+          setSearch('');
+          setStatus('ALL');
+        }}
+        rightSlot={
+          <span
+            style={{
+              padding: '0.28rem 0.65rem',
+              borderRadius: '9999px',
+              background: 'var(--brand-primary-subtle)',
+              color: 'var(--brand-primary)',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
             }}
-            placeholder="Search driver name, ID, or phone..."
-            className="fleet-input"
-            style={{ paddingLeft: '2rem' }}
-          />
-        </div>
-
-        <input
-          type="text"
-          value={vehicleFilter}
-          onChange={(e) => {
-            setPage(1);
-            setVehicleFilter(e.target.value);
-          }}
-          placeholder="Filter by vehicle plate..."
-          className="fleet-input"
-        />
-
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <select
-            aria-label="Filter by driver status"
-            value={status}
-            onChange={(e) => {
-              setPage(1);
-              setStatus(e.target.value);
-            }}
-            className="fleet-select"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="AVAILABLE">Available</option>
-            <option value="BUSY">On Trip</option>
-            <option value="OFFLINE">Offline</option>
-          </select>
-
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => {
-                setPage(1);
-                setSearch('');
-                setVehicleFilter('');
-                setStatus('ALL');
-              }}
-              className="fleet-btn fleet-btn-sm fleet-btn-secondary"
-              title="Reset filters"
-            >
-              <RotateCcw size={13} />
-              <span>Reset</span>
-            </button>
-          )}
-        </div>
-      </div>
+            {total} {total === 1 ? 'Driver' : 'Drivers'}
+          </span>
+        }
+      />
 
       {error && <ErrorState message={error} onRetry={loadDrivers} />}
 
@@ -234,7 +206,6 @@ export default function FleetDriversPage() {
                 className="fleet-btn fleet-btn-sm fleet-btn-secondary"
                 onClick={() => {
                   setSearch('');
-                  setVehicleFilter('');
                   setStatus('ALL');
                 }}
               >
@@ -258,16 +229,45 @@ export default function FleetDriversPage() {
                 </tr>
               </thead>
               <tbody>
-                {drivers.map((drv) => (
+                {drivers.map((drv) => {
+                  const initials = (drv.fullName || 'D')
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() || '')
+                    .join('');
+                  return (
                   <tr
                     key={drv.id}
                     onClick={() => router.push(`/drivers/${drv.id}`)}
                     style={{ cursor: 'pointer' }}
                   >
                     <td>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{drv.fullName}</div>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                        {drv.phone} · <span style={{ fontFamily: 'monospace' }}>{drv.id}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <span
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '9999px',
+                            background: 'var(--brand-primary-subtle)',
+                            border: '1px solid rgba(87, 40, 178, 0.2)',
+                            color: 'var(--brand-primary)',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {initials || 'D'}
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{drv.fullName}</div>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                            {drv.phone}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td>
@@ -275,11 +275,24 @@ export default function FleetDriversPage() {
                     </td>
                     <td>
                       {drv.vehiclePlate ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <Car size={14} color="var(--text-muted)" />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <span
+                            style={{
+                              width: '26px',
+                              height: '26px',
+                              borderRadius: '7px',
+                              background: 'var(--bg-surface-muted)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Car size={13} color="var(--brand-primary)" />
+                          </span>
                           <div>
-                            <div style={{ fontWeight: 600 }}>{drv.vehiclePlate}</div>
-                            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                            <div style={{ fontWeight: 700, fontFamily: 'monospace', fontSize: '0.8rem' }}>{drv.vehiclePlate}</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                               {[drv.vehicleType, drv.vehicleModel].filter(Boolean).join(' · ') || 'Commercial'}
                             </div>
                           </div>
@@ -288,8 +301,8 @@ export default function FleetDriversPage() {
                         <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>Unassigned</span>
                       )}
                     </td>
-                    <td style={{ fontWeight: 600 }}>{drv.tripsInPeriod ?? 0}</td>
-                    <td style={{ fontWeight: 700 }}>{formatINR(drv.earningsInPeriod ?? 0)}</td>
+                    <td style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{drv.tripsInPeriod ?? 0}</td>
+                    <td style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{formatINR(drv.earningsInPeriod ?? 0)}</td>
                     <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
                         <button
@@ -323,7 +336,8 @@ export default function FleetDriversPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -66,9 +66,6 @@ type UserDraft = InviteCorporateCompanyUserInput;
 const sectionItems: { id: Section; label: string; icon: React.ReactNode }[] = [
   { id: "organization", label: "Organization", icon: <Building2 size={17} /> },
   { id: "legal", label: "Legal & tax", icon: <FileText size={17} /> },
-  { id: "offices", label: "Offices", icon: <MapPin size={17} /> },
-  { id: "departments", label: "Departments", icon: <Layers size={17} /> },
-  { id: "zones", label: "Transport zones", icon: <Shield size={17} /> },
   { id: "users", label: "Users & managers", icon: <Users size={17} /> },
   { id: "employees", label: "Employees", icon: <UserCheck size={17} /> },
   { id: "ets_intelligence", label: "ETS & Telemetry", icon: <Activity size={17} /> },
@@ -356,6 +353,7 @@ export default function CompanyProfilePage() {
   const [employees, setEmployees] = useState<CorporateEmployeeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<Notice>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [hqOfficeWarning, setHqOfficeWarning] = useState<string | null>(null);
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [search, setSearch] = useState<
@@ -672,6 +670,12 @@ export default function CompanyProfilePage() {
   async function saveOrganization(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!company) return;
+    if (!company.logoUrl) {
+      const msg = "Company logo is required. Please upload a JPG, JPEG, PNG, or WebP image (up to 2 MB).";
+      setLogoError(msg);
+      setNotice({ kind: "error", text: msg });
+      return;
+    }
     const phoneError = validateIndianPhone(
       organizationDraft.primaryContactPhone,
       { required: false },
@@ -760,17 +764,34 @@ export default function CompanyProfilePage() {
   }
 
   async function uploadLogo(file?: File) {
-    if (!file) return;
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 2 * 1024 * 1024
-    ) {
-      setNotice({
-        kind: "error",
-        text: "Choose a JPEG, PNG, or WebP logo up to 2 MB.",
-      });
+    if (!file) {
+      if (!company?.logoUrl) {
+        setLogoError("Company logo is required. Please select a JPG, JPEG, PNG, or WebP image.");
+      }
       return;
     }
+    const allowedMimeTypes = new Set([
+      "image/jpeg",
+      "image/jpg",
+      "image/png",
+      "image/webp",
+    ]);
+    const hasAllowedExt = /\.(jpe?g|png|webp)$/i.test(file.name);
+    const hasAllowedMime = file.type ? allowedMimeTypes.has(file.type.toLowerCase()) : false;
+    if (!hasAllowedExt || !hasAllowedMime) {
+      const msg =
+        "Invalid file format. Please upload a JPG, JPEG, PNG, or WebP image only (DOC, DOCX, PDF, and other non-image files are not allowed).";
+      setLogoError(msg);
+      setNotice({ kind: "error", text: msg });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      const msg = "File size exceeds 2 MB. Please upload a JPG, JPEG, PNG, or WebP image up to 2 MB.";
+      setLogoError(msg);
+      setNotice({ kind: "error", text: msg });
+      return;
+    }
+    setLogoError(null);
     setSaving(true);
     setNotice(null);
     try {
@@ -1558,21 +1579,52 @@ export default function CompanyProfilePage() {
                     </div>
                     <div>
                       <label style={{ ...labelStyle, maxWidth: 320 }}>
-                        Company logo
+                        <span>
+                          Company logo{" "}
+                          <span
+                            aria-hidden="true"
+                            style={{ color: "var(--color-danger, #dc2626)", fontWeight: 700 }}
+                          >
+                            *
+                          </span>
+                        </span>
                         <input
                           type="file"
-                          accept="image/jpeg,image/png,image/webp"
+                          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                          required={!company?.logoUrl}
+                          aria-required="true"
+                          aria-invalid={Boolean(logoError)}
                           disabled={saving}
                           onChange={(event) => {
-                            void uploadLogo(event.target.files?.[0]);
+                            const selected = event.target.files?.[0];
+                            void uploadLogo(selected);
                             event.currentTarget.value = "";
                           }}
-                          style={{ ...fieldStyle, padding: "0.45rem" }}
+                          style={{
+                            ...fieldStyle,
+                            padding: "0.45rem",
+                            borderColor: logoError
+                              ? "var(--color-danger, #dc2626)"
+                              : undefined,
+                          }}
                         />
                       </label>
                       <small className="block text-muted mt-tight">
-                        JPEG, PNG, or WebP up to 2 MB.
+                        JPG, JPEG, PNG, or WebP up to 2 MB.
                       </small>
+                      {logoError && (
+                        <small
+                          role="alert"
+                          className="block mt-tight"
+                          style={{
+                            color: "var(--color-danger, #dc2626)",
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
+                          }}
+                        >
+                          {logoError}
+                        </small>
+                      )}
                     </div>
                   </div>
                   <div

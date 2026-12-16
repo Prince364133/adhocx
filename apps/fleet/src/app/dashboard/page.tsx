@@ -6,12 +6,14 @@ import type {
   FleetDashboardResponseDto,
   FleetDriverSummaryDto,
   FleetLiveOpsResponseDto,
+  FleetTripListItemDto,
 } from '@adhocx/contracts';
 import {
   Activity,
   BarChart3,
   Car,
   Check,
+  Clock,
   Copy,
   Filter,
   LifeBuoy,
@@ -23,6 +25,7 @@ import {
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
 import { DashboardSkeleton } from '../../components/common/Skeletons';
+import { FleetFilterBar } from '../../components/common/FleetFilterBar';
 import { EmptyState, ErrorState, SideDrawer, StatusBadge } from '../../components/common/StatePrimitives';
 
 type TimePeriodPreset = 'DEFAULT' | 'TODAY' | 'YESTERDAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'CUSTOM';
@@ -109,6 +112,36 @@ function formatINR(value: number): string {
   }).format(value || 0);
 }
 
+function formatHour12(hour: number): string {
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h12} ${period}`;
+}
+
+function formatHourRange12(hour: number): string {
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h12}:00 ${period} – ${h12}:59 ${period}`;
+}
+
+function buildSmoothLinePath(pts: Array<{ x: number; y: number }>, minY: number, maxY: number): string {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M ${pts[0].x},${pts[0].y}`;
+  let d = `M ${pts[0].x},${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = Math.min(maxY, Math.max(minY, p1.y + (p2.y - p0.y) / 6));
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = Math.min(maxY, Math.max(minY, p2.y - (p3.y - p1.y) / 6));
+    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+  }
+  return d;
+}
+
 export default function FleetDashboardPage() {
   const storedUser = getStoredFleetUser();
 
@@ -119,6 +152,10 @@ export default function FleetDashboardPage() {
   const [data, setData] = useState<FleetDashboardResponseDto | null>(null);
   const [liveOps, setLiveOps] = useState<FleetLiveOpsResponseDto | null>(null);
   const [filteredDrivers, setFilteredDrivers] = useState<FleetDriverSummaryDto[] | null>(null);
+  const [hourlyTrips, setHourlyTrips] = useState<FleetTripListItemDto[]>([]);
+  const [hoveredHour, setHoveredHour] = useState<number | null>(null);
+  const [pinnedHour, setPinnedHour] = useState<number | null>(null);
+  const [lastHour, setLastHour] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -130,7 +167,7 @@ export default function FleetDashboardPage() {
       const { from, to } = computePeriodDates(filters.period, filters.fromDate, filters.toDate);
       const isLiveStatus = ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'].includes(filters.status);
       const hasDriverFilter = filters.driverStatus !== 'ALL' || Boolean(filters.search.trim());
-      const [dashRes, liveRes, driversRes] = await Promise.all([
+      const [dashRes, liveRes, driversRes, tripsRes] = await Promise.all([
         fleetApi.getDashboard({ from, to }),
         isLiveStatus || filters.search.trim()
           ? fleetApi.getLiveOperations({ status: isLiveStatus ? filters.status : 'ALL' }).catch(() => null)
@@ -144,10 +181,20 @@ export default function FleetDashboardPage() {
               })
               .catch(() => null)
           : Promise.resolve(null),
+        fleetApi
+          .listTrips({
+            from,
+            to,
+            status: filters.status !== 'ALL' ? filters.status : undefined,
+            search: filters.search.trim() || undefined,
+            limit: 100,
+          })
+          .catch(() => null),
       ]);
       setData(dashRes);
       setLiveOps(liveRes);
       setFilteredDrivers(driversRes ? driversRes.items || [] : null);
+      setHourlyTrips(tripsRes?.items || []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unable to load dashboard metrics.');
     } finally {
@@ -259,95 +306,51 @@ export default function FleetDashboardPage() {
     );
   });
 
+  // Build 24-hour Fleet Trip Activity buckets in 12-hour AM/PM format
+  const hourlyBuckets = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    label: formatHour12(hour),
+    rangeLabel: formatHourRange12(hour),
+    tripCount: 0,
+    earnings: 0,
+    drivers: new Map<string, { driverName: string; trips: number; earnings: number }>(),
+  }));
+
+  for (const trip of hourlyTrips) {
+    if (searchLower) {
+      const hay = `${trip.driverName} ${trip.driverId} ${trip.vehiclePlate || ''} ${trip.id}`.toLowerCase();
+      if (!hay.includes(searchLower)) continue;
+    }
+    const ts = new Date(trip.startedAt || trip.createdAt);
+    if (Number.isNaN(ts.getTime())) continue;
+    const h = ts.getHours();
+    const bucket = hourlyBuckets[h];
+    if (!bucket) continue;
+    bucket.tripCount += 1;
+    bucket.earnings += Number(trip.earnings || 0);
+    const existingDrv = bucket.drivers.get(trip.driverId) || {
+      driverName: trip.driverName || 'Fleet Driver',
+      trips: 0,
+      earnings: 0,
+    };
+    existingDrv.trips += 1;
+    existingDrv.earnings += Number(trip.earnings || 0);
+    bucket.drivers.set(trip.driverId, existingDrv);
+  }
+
+  const maxHourlyTrips = Math.max(1, ...hourlyBuckets.map((b) => b.tripCount));
+  const peakHour = hourlyBuckets.reduce<number | null>(
+    (best, b) =>
+      b.tripCount > 0 && (best === null || b.tripCount > hourlyBuckets[best].tripCount)
+        ? b.hour
+        : best,
+    null,
+  );
+  const selectedHour = hoveredHour ?? pinnedHour ?? lastHour ?? peakHour;
+  const activeHoverBucket = selectedHour !== null ? hourlyBuckets[selectedHour] : null;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-      {/* Compact Fleet Account Header + Trips & Rides Filter + Map View */}
-      <section
-        className="fleet-card-tight"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.75rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Fleet Account
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', marginTop: '0.1rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                {data?.fleetName || storedUser?.fleetName || 'Fleet Account'}
-              </h2>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.16rem 0.5rem',
-                  borderRadius: '7px',
-                  background: 'var(--brand-primary-subtle)',
-                  border: '1px solid rgba(87, 40, 178, 0.22)',
-                }}
-              >
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--brand-primary)', letterSpacing: '0.03em' }}>
-                  {activeFleetCode}
-                </span>
-                <StatusBadge status={data?.codeStatus || 'ACTIVE'} />
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  aria-label="Copy Fleet Code"
-                  title="Copy Fleet Code"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.2rem',
-                    border: 'none',
-                    background: 'transparent',
-                    color: copied ? 'var(--color-success)' : 'var(--brand-primary)',
-                    cursor: 'pointer',
-                    padding: '0.1rem 0.2rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                  }}
-                >
-                  {copied ? <Check size={13} /> : <Copy size={13} />}
-                  <span>{copied ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={openFilterDrawer}
-            className="fleet-btn fleet-btn-sm fleet-btn-secondary"
-          >
-            <Filter size={13} />
-            <span>Fleet Activity Filter</span>
-            {activeFilterCount > 0 && (
-              <span
-                style={{
-                  padding: '0.02rem 0.36rem',
-                  borderRadius: '9999px',
-                  background: 'var(--brand-primary)',
-                  color: '#ffffff',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                }}
-              >
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-        </div>
-      </section>
-
       {/* Active Filter Chips */}
       {activeFilterCount > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', fontSize: '0.75rem' }}>
@@ -471,12 +474,60 @@ export default function FleetDashboardPage() {
         </div>
       )}
 
+      {/* Reusable Fleet Filter Bar */}
+      <FleetFilterBar
+        search={appliedFilters.search}
+        onSearchChange={(val) => setAppliedFilters((f) => ({ ...f, search: val }))}
+        searchPlaceholder="Search driver, plate, or trip..."
+        selects={[
+          {
+            id: 'dash-period',
+            ariaLabel: 'Filter by period',
+            value: appliedFilters.period,
+            onChange: (val) =>
+              setAppliedFilters((f) => ({
+                ...f,
+                period: val as TimePeriodPreset,
+              })),
+            options: [
+              { value: 'DEFAULT', label: 'Last 30 Days' },
+              { value: 'TODAY', label: 'Today' },
+              { value: 'YESTERDAY', label: 'Yesterday' },
+              { value: 'THIS_WEEK', label: 'This Week' },
+              { value: 'THIS_MONTH', label: 'This Month' },
+              { value: 'CUSTOM', label: 'Custom Range' },
+            ],
+          },
+        ]}
+        fromDate={appliedFilters.period === 'CUSTOM' ? appliedFilters.fromDate : undefined}
+        toDate={appliedFilters.period === 'CUSTOM' ? appliedFilters.toDate : undefined}
+        onFromDateChange={
+          appliedFilters.period === 'CUSTOM'
+            ? (val) => setAppliedFilters((f) => ({ ...f, fromDate: val }))
+            : undefined
+        }
+        onToDateChange={
+          appliedFilters.period === 'CUSTOM'
+            ? (val) => setAppliedFilters((f) => ({ ...f, toDate: val }))
+            : undefined
+        }
+        hasActiveFilters={activeFilterCount > 0}
+        onReset={handleResetFilters}
+      />
+
       {/* Compact KPI Strip */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '0.75rem' }}>
         {[
-          { label: 'Total Drivers', value: data?.kpis.totalDrivers ?? 0, icon: Users },
-          { label: 'Active Drivers', value: data?.kpis.activeDrivers ?? 0, icon: Check },
-          { label: 'Drivers on Trip', value: data?.kpis.driversOnTrip ?? 0, icon: Car },
+          {
+            label: 'Total / Active Drivers',
+            value: `${data?.kpis.totalDrivers ?? 0} / ${data?.kpis.activeDrivers ?? 0}`,
+            icon: Users,
+          },
+          {
+            label: 'Busy vs Free Drivers',
+            value: `${data?.kpis.driversOnTrip ?? 0} / ${data?.kpis.activeDrivers ?? 0}`,
+            icon: Car,
+          },
           { label: 'Trips Today', value: data?.kpis.tripsToday ?? 0, icon: Activity },
           {
             label: 'Completed / Cancelled',
@@ -587,103 +638,349 @@ export default function FleetDashboardPage() {
         </section>
       )}
 
-      {/* Activity Chart & Driver Status Breakdown */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '0.85rem' }}>
-        <div className="fleet-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
-            <h3 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700 }}>
-              Trip Activity ({PERIOD_LABELS[appliedFilters.period]})
+      {/* Fleet Trip Activity Full-Width Dual-Line Frequency Graph (12-Hour AM/PM) */}
+      <section className="fleet-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Clock size={16} color="var(--brand-primary)" />
+            <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700 }}>
+              Fleet Trip Activity (12-Hour)
             </h3>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.85rem', marginLeft: '0.5rem', fontSize: '0.75rem', fontWeight: 600 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)' }}>
+                <span style={{ width: '12px', height: '3px', borderRadius: '2px', background: '#2563eb', display: 'inline-block' }} />
+                Trips (Count)
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-secondary)' }}>
+                <span style={{ width: '12px', height: '3px', borderRadius: '2px', background: '#059669', display: 'inline-block' }} />
+                Earnings (₹)
+              </span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            {(pinnedHour !== null || lastHour !== null) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPinnedHour(null);
+                  setLastHour(null);
+                }}
+                className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+                style={{ fontSize: '0.72rem', padding: '0.18rem 0.55rem' }}
+              >
+                Clear Hour ({formatHour12((pinnedHour ?? lastHour)!)})
+              </button>
+            )}
             <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-              {appliedFilters.status === 'COMPLETED'
-                ? 'Completed trips'
-                : appliedFilters.status === 'CANCELLED'
-                  ? 'Cancelled trips'
-                  : appliedFilters.status !== 'ALL'
-                    ? `${appliedFilters.status.replace(/_/g, ' ')} / active trips`
-                    : 'Total daily trips'}
+              Hover or click any hour to inspect driver names, trip counts &amp; earnings
             </span>
           </div>
-          {series.length === 0 ? (
-            <EmptyState
-              icon={<BarChart3 size={18} />}
-              title="No Trip Volume Recorded"
-              description="Trip activity bars will appear once fleet drivers complete rides in this period."
-            />
-          ) : (
-            <svg viewBox="0 0 600 175" style={{ width: '100%', height: '175px', display: 'block' }} role="img" aria-label="Trip volume chart">
-              {[0.25, 0.5, 0.75, 1].map((ratio) => {
-                const y = 148 - Math.round(ratio * 124);
-                return (
-                  <line
-                    key={ratio}
-                    x1="20"
-                    x2="585"
-                    y1={y}
-                    y2={y}
-                    stroke="var(--border-subtle)"
-                    strokeDasharray="3 3"
-                    strokeWidth="1"
-                  />
-                );
-              })}
-              {series.map((pt, idx) => {
-                const slot = 550 / Math.max(1, series.length);
-                const barWidth = Math.min(42, Math.max(14, Math.floor(slot) - 10));
-                const x = 30 + idx * slot + (slot - barWidth) / 2;
-                const barH = Math.max(4, Math.round((pt.displayCount / maxTrips) * 124));
-                const y = 148 - barH;
-                return (
-                  <g key={pt.date}>
-                    <title>{`${pt.date}: ${pt.trips} total (${pt.completed} completed, ${pt.cancelled} cancelled)`}</title>
-                    <rect x={x} y={y} width={barWidth} height={barH} rx="5" fill="var(--brand-primary)" />
-                    <text x={x + barWidth / 2} y={Math.max(12, y - 5)} textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--text-secondary)">
-                      {pt.displayCount}
-                    </text>
-                    <text x={x + barWidth / 2} y={165} textAnchor="middle" fontSize="9.5" fill="var(--text-muted)">
-                      {pt.date.slice(5)}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          )}
         </div>
 
-        <div className="fleet-card">
-          <h3 style={{ margin: '0 0 0.7rem', fontSize: '0.9rem', fontWeight: 700 }}>Driver Status Breakdown</h3>
-          {(data?.statusBreakdown || []).length === 0 ? (
-            <EmptyState
-              icon={<Users size={18} />}
-              title="No Drivers Associated Yet"
-              description="Share your Fleet Code from the header so drivers can link to your fleet."
-            />
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-              {data?.statusBreakdown.map((item) => {
-                const pct = Math.round((item.count / totalBreakdown) * 100);
-                return (
-                  <div key={item.status} style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <StatusBadge status={item.status} />
-                      <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {item.count} <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({pct}%)</span>
+        {/* Full-Width 12-Hour AM/PM Dual-Line Frequency Graph */}
+        {(() => {
+          const svgW = 1200;
+          const svgH = 225;
+          const padL = 36;
+          const padR = 54;
+          const padT = 26;
+          const padB = 30;
+          const plotW = svgW - padL - padR;
+          const plotH = svgH - padT - padB;
+          const slotW = plotW / 24;
+          const maxHourlyEarnings = Math.max(100, ...hourlyBuckets.map((b) => b.earnings));
+          const baseLineY = padT + plotH;
+
+          const points = hourlyBuckets.map((b, idx) => {
+            const cx = padL + slotW * idx + slotW / 2;
+            const tripY = baseLineY - (b.tripCount / maxHourlyTrips) * plotH;
+            const earnY = baseLineY - (b.earnings / maxHourlyEarnings) * plotH;
+            return { ...b, cx, tripY, earnY };
+          });
+
+          const tripLinePath = buildSmoothLinePath(
+            points.map((p) => ({ x: p.cx, y: p.tripY })),
+            padT,
+            baseLineY,
+          );
+          const earnLinePath = buildSmoothLinePath(
+            points.map((p) => ({ x: p.cx, y: p.earnY })),
+            padT,
+            baseLineY,
+          );
+          const tripAreaPath =
+            points.length > 0
+              ? `${tripLinePath} L ${points[points.length - 1].cx},${baseLineY} L ${points[0].cx},${baseLineY} Z`
+              : '';
+
+          return (
+            <div style={{ width: '100%' }}>
+              <svg
+                viewBox={`0 0 ${svgW} ${svgH}`}
+                style={{ width: '100%', height: 'auto', display: 'block', overflow: 'visible' }}
+                role="img"
+                aria-label="12-hour AM/PM fleet trip and earnings frequency graph"
+              >
+                <defs>
+                  <linearGradient id="fleetFreqAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2563eb" stopOpacity="0.14" />
+                    <stop offset="100%" stopColor="#2563eb" stopOpacity="0.01" />
+                  </linearGradient>
+                </defs>
+
+                {/* Horizontal gridlines + Left (Trips) & Right (Earnings) Y-axis labels */}
+                {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                  const y = padT + plotH * (1 - t);
+                  const tripVal = Math.round(maxHourlyTrips * t);
+                  const earnVal = Math.round(maxHourlyEarnings * t);
+                  const earnLabel = earnVal >= 1000 ? `₹${(earnVal / 1000).toFixed(1)}k` : `₹${earnVal}`;
+                  return (
+                    <g key={t}>
+                      <line
+                        x1={padL}
+                        x2={svgW - padR}
+                        y1={y}
+                        y2={y}
+                        stroke="var(--border-subtle)"
+                        strokeDasharray={t === 0 ? undefined : '3 3'}
+                        strokeWidth="1"
+                      />
+                      <text
+                        x={padL - 8}
+                        y={y + 3}
+                        textAnchor="end"
+                        fontSize="10"
+                        fill="#2563eb"
+                        fontWeight="600"
+                      >
+                        {tripVal}
+                      </text>
+                      <text
+                        x={svgW - padR + 8}
+                        y={y + 3}
+                        textAnchor="start"
+                        fontSize="10"
+                        fill="#059669"
+                        fontWeight="600"
+                      >
+                        {earnLabel}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Soft area fill under Trips curve */}
+                {tripAreaPath && <path d={tripAreaPath} fill="url(#fleetFreqAreaGrad)" />}
+
+                {/* Earnings smooth line (emerald) */}
+                {earnLinePath && (
+                  <path
+                    d={earnLinePath}
+                    fill="none"
+                    stroke="#059669"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+
+                {/* Trips smooth line (blue) */}
+                {tripLinePath && (
+                  <path
+                    d={tripLinePath}
+                    fill="none"
+                    stroke="#2563eb"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+
+                {/* Interactive hour columns, crosshair & dual data nodes */}
+                {points.map((p) => {
+                  const isSelected = selectedHour === p.hour;
+                  const isPinned = pinnedHour === p.hour;
+                  return (
+                    <g
+                      key={p.hour}
+                      onMouseEnter={() => {
+                        setHoveredHour(p.hour);
+                        setLastHour(p.hour);
+                      }}
+                      onMouseLeave={() => setHoveredHour(null)}
+                      onClick={() => {
+                        setPinnedHour((prev) => (prev === p.hour ? null : p.hour));
+                        setLastHour(p.hour);
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <title>{`${p.rangeLabel} | ${p.tripCount} trips | ${formatINR(p.earnings)}`}</title>
+                      <rect
+                        x={p.cx - slotW / 2}
+                        y={padT - 8}
+                        width={slotW}
+                        height={plotH + 34}
+                        fill="transparent"
+                      />
+                      {isSelected && (
+                        <line
+                          x1={p.cx}
+                          x2={p.cx}
+                          y1={padT}
+                          y2={baseLineY}
+                          stroke="#2563eb"
+                          strokeOpacity="0.35"
+                          strokeDasharray="3 3"
+                          strokeWidth="1.5"
+                        />
+                      )}
+                      {(p.earnings > 0 || isSelected) && (
+                        <circle
+                          cx={p.cx}
+                          cy={p.earnY}
+                          r={isSelected ? 5 : 3.2}
+                          fill={isSelected ? '#059669' : '#ffffff'}
+                          stroke="#059669"
+                          strokeWidth={isSelected || isPinned ? 2.5 : 2}
+                        />
+                      )}
+                      {(p.tripCount > 0 || isSelected) && (
+                        <circle
+                          cx={p.cx}
+                          cy={p.tripY}
+                          r={isSelected ? 5.5 : 3.5}
+                          fill={isSelected ? '#2563eb' : '#ffffff'}
+                          stroke="#2563eb"
+                          strokeWidth={isSelected || isPinned ? 2.5 : 2}
+                        />
+                      )}
+                      {p.tripCount > 0 && (
+                        <text
+                          x={p.cx}
+                          y={Math.max(13, p.tripY - 9)}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fontWeight="700"
+                          fill={isSelected ? '#2563eb' : 'var(--text-secondary)'}
+                        >
+                          {p.tripCount}
+                        </text>
+                      )}
+                      <text
+                        x={p.cx}
+                        y={svgH - 7}
+                        textAnchor="middle"
+                        fontSize="9"
+                        fontWeight={isSelected ? '700' : '500'}
+                        fill={isSelected ? '#2563eb' : 'var(--text-muted)'}
+                      >
+                        {p.label}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          );
+        })()}
+
+        {/* Interactive Hourly Hover / Click Driver Cards (Sticky while scrolling) */}
+        <div
+          style={{
+            position: 'sticky',
+            bottom: '0.75rem',
+            zIndex: 20,
+            padding: '0.8rem 0.95rem',
+            borderRadius: '10px',
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--bg-surface, #ffffff)',
+            boxShadow: activeHoverBucket ? '0 6px 20px rgba(15, 23, 42, 0.08)' : 'none',
+            maxHeight: '220px',
+            overflowY: 'auto',
+            fontSize: '0.8rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.6rem',
+          }}
+        >
+          {activeHoverBucket ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <strong style={{ color: 'var(--text-primary)', fontSize: '0.86rem' }}>
+                    {activeHoverBucket.rangeLabel}
+                  </strong>
+                  {pinnedHour === activeHoverBucket.hour && (
+                    <span
+                      style={{
+                        padding: '0.12rem 0.5rem',
+                        borderRadius: '9999px',
+                        background: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        color: '#1d4ed8',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                      }}
+                    >
+                      Pinned
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', fontWeight: 700 }}>
+                  <span style={{ color: '#2563eb' }}>
+                    {activeHoverBucket.tripCount} {activeHoverBucket.tripCount === 1 ? 'Trip' : 'Trips'}
+                  </span>
+                  <span style={{ color: '#059669' }}>
+                    {formatINR(activeHoverBucket.earnings)}
+                  </span>
+                </div>
+              </div>
+              {activeHoverBucket.drivers.size === 0 ? (
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>
+                  No drivers active in this hour.
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                    gap: '0.55rem',
+                  }}
+                >
+                  {Array.from(activeHoverBucket.drivers.values()).map((d) => (
+                    <div
+                      key={d.driverName}
+                      style={{
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: '8px',
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.8rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {d.driverName}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+                          {d.trips} {d.trips === 1 ? 'trip' : 'trips'}
+                        </div>
+                      </div>
+                      <span style={{ fontWeight: 800, color: 'var(--color-success)', fontSize: '0.82rem', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                        {formatINR(d.earnings)}
                       </span>
                     </div>
-                    <div style={{ height: '6px', borderRadius: '9999px', background: 'var(--bg-surface-muted)', overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          width: `${pct}%`,
-                          height: '100%',
-                          background: 'var(--brand-primary)',
-                          borderRadius: '9999px',
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>
+              Hover or click any hour bar above to view the driver cards, trip count, and earnings for that hour.
+            </span>
           )}
         </div>
       </section>
@@ -758,43 +1055,11 @@ export default function FleetDashboardPage() {
       <SideDrawer
         isOpen={filterDrawerOpen}
         title="Fleet Activity Filter"
-        subtitle="Filter fleet operations by trip status, driver status, date range, or search"
+        subtitle="Filter fleet operations by date range or search"
         width="430px"
         onClose={() => setFilterDrawerOpen(false)}
       >
         <form onSubmit={handleApplyFilters} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <div>
-            <label className="fleet-label" htmlFor="dash-filter-status">Trip Status</label>
-            <select
-              id="dash-filter-status"
-              value={draftFilters.status}
-              onChange={(e) => setDraftFilters((f) => ({ ...f, status: e.target.value }))}
-              className="fleet-select"
-            >
-              {TRIP_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="fleet-label" htmlFor="dash-filter-driver-status">Driver Status</label>
-            <select
-              id="dash-filter-driver-status"
-              value={draftFilters.driverStatus}
-              onChange={(e) => setDraftFilters((f) => ({ ...f, driverStatus: e.target.value }))}
-              className="fleet-select"
-            >
-              {DRIVER_STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <div>
             <label className="fleet-label" htmlFor="dash-filter-period">Date Range</label>
             <select

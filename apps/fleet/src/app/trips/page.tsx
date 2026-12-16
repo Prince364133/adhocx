@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { FleetTripListItemDto } from '@adhocx/contracts';
 import { Download, Route, Search } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
+import { FleetFilterBar } from '../../components/common/FleetFilterBar';
 import { TablePageSkeleton } from '../../components/common/Skeletons';
 import { EmptyState, ErrorState, StatusBadge } from '../../components/common/StatePrimitives';
 
@@ -92,31 +93,64 @@ export default function FleetTripsPage() {
         </button>
       </div>
 
-      <div className="fleet-card-tight" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: '300px' }}>
-          <Search size={14} style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-          <input
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search driver, plate, pickup, drop, client..."
-            className="fleet-input"
-            style={{ paddingLeft: '2rem', fontSize: '0.78rem' }}
-          />
-        </div>
-        <select value={source} onChange={(e) => { setSource(e.target.value); setPage(1); }} className="fleet-select" style={{ width: 'auto', fontSize: '0.78rem' }}>
-          <option value="ALL">All Sources</option>
-          <option value="ON_DEMAND">On-Demand</option>
-          <option value="CORPORATE_ETS">Corporate ETS</option>
-        </select>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="fleet-select" style={{ width: 'auto', fontSize: '0.78rem' }}>
-          <option value="ALL">All Statuses</option>
-          <option value="COMPLETED">Completed</option>
-          <option value="IN_PROGRESS">In Progress</option>
-          <option value="CANCELLED">Cancelled</option>
-        </select>
-        <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className="fleet-input" style={{ width: 'auto', fontSize: '0.78rem' }} />
-        <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className="fleet-input" style={{ width: 'auto', fontSize: '0.78rem' }} />
-      </div>
+      <FleetFilterBar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search driver, plate, pickup, drop, client..."
+        selects={[
+          {
+            id: 'trips-source-filter',
+            ariaLabel: 'Filter by trip source',
+            value: source,
+            onChange: (val) => {
+              setSource(val);
+              setPage(1);
+            },
+            options: [
+              { value: 'ALL', label: 'All Sources' },
+              { value: 'ON_DEMAND', label: 'On-Demand' },
+              { value: 'CORPORATE_ETS', label: 'Corporate ETS' },
+            ],
+          },
+          {
+            id: 'trips-status-filter',
+            ariaLabel: 'Filter by trip status',
+            value: status,
+            onChange: (val) => {
+              setStatus(val);
+              setPage(1);
+            },
+            options: [
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'COMPLETED', label: 'Completed' },
+              { value: 'IN_PROGRESS', label: 'In Progress' },
+              { value: 'CANCELLED', label: 'Cancelled' },
+            ],
+          },
+        ]}
+        fromDate={from}
+        toDate={to}
+        onFromDateChange={(val) => {
+          setFrom(val);
+          setPage(1);
+        }}
+        onToDateChange={(val) => {
+          setTo(val);
+          setPage(1);
+        }}
+        hasActiveFilters={Boolean(search.trim() || source !== 'ALL' || status !== 'ALL' || from || to)}
+        onReset={() => {
+          setSearch('');
+          setSource('ALL');
+          setStatus('ALL');
+          setFrom('');
+          setTo('');
+          setPage(1);
+        }}
+      />
 
       {error && <ErrorState message={error} onRetry={loadTrips} />}
       {loading ? (

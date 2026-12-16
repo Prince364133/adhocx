@@ -11,6 +11,7 @@ import type {
 } from '@adhocx/contracts';
 import { PauseCircle, Pencil, PlayCircle, Plus, StopCircle, Target } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
+import { FleetFilterBar } from '../../components/common/FleetFilterBar';
 import { getStoredFleetUser } from '../../lib/auth/session';
 import { TablePageSkeleton } from '../../components/common/Skeletons';
 import {
@@ -207,43 +208,55 @@ export default function FleetIncentivesPage() {
             Configure trip-based or time-based bonuses and monitor driver qualification progress.
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="fleet-select"
-            style={{ maxWidth: '140px', padding: '0.3rem 0.5rem', fontSize: '0.78rem' }}
+        {isOwner && (
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setShowCreate(true);
+            }}
+            className="fleet-btn fleet-btn-sm fleet-btn-primary"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="PAUSED">Paused</option>
-            <option value="EXPIRED">Expired</option>
-          </select>
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="fleet-select"
-            style={{ maxWidth: '150px', padding: '0.3rem 0.5rem', fontSize: '0.78rem' }}
-          >
-            <option value="ALL">All Types</option>
-            <option value="TARGET_BASED">Target-Based</option>
-            <option value="TIME_BASED">Time-Based</option>
-          </select>
-          {isOwner && (
-            <button
-              type="button"
-              onClick={() => {
-                setFormError(null);
-                setShowCreate(true);
-              }}
-              className="fleet-btn fleet-btn-sm fleet-btn-primary"
-            >
-              <Plus size={14} />
-              <span>Create Incentive</span>
-            </button>
-          )}
-        </div>
+            <Plus size={14} />
+            <span>Create Incentive</span>
+          </button>
+        )}
       </div>
+
+      <FleetFilterBar
+        selects={[
+          {
+            id: 'incentives-status-filter',
+            ariaLabel: 'Filter incentives by status',
+            value: statusFilter,
+            onChange: setStatusFilter,
+            minWidth: '140px',
+            options: [
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'ACTIVE', label: 'Active' },
+              { value: 'PAUSED', label: 'Paused' },
+              { value: 'EXPIRED', label: 'Expired' },
+            ],
+          },
+          {
+            id: 'incentives-type-filter',
+            ariaLabel: 'Filter incentives by type',
+            value: typeFilter,
+            onChange: setTypeFilter,
+            minWidth: '145px',
+            options: [
+              { value: 'ALL', label: 'All Types' },
+              { value: 'TARGET_BASED', label: 'Target-Based' },
+              { value: 'TIME_BASED', label: 'Time-Based' },
+            ],
+          },
+        ]}
+        hasActiveFilters={statusFilter !== 'ALL' || typeFilter !== 'ALL'}
+        onReset={() => {
+          setStatusFilter('ALL');
+          setTypeFilter('ALL');
+        }}
+      />
 
       {/* Structured Create Incentive Side Drawer */}
       <SideDrawer

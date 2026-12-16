@@ -1542,6 +1542,70 @@ html.dark .sidebar-nav-item.is-active::before,
   gap: 0.75rem;
 }
 
+.drivers-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+@media (max-width: 1023px) {
+  .drivers-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .drivers-kpi-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+}
+
+.driver-profile-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 1.25rem 1.5rem;
+  box-shadow: var(--shadow-card);
+}
+
+.driver-profile-metrics {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  flex-wrap: wrap;
+  border-left: 1px solid var(--border);
+  padding-left: 1.75rem;
+}
+
+@media (max-width: 1023px) {
+  .driver-profile-metrics {
+    width: 100%;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    padding-left: 0;
+    padding-top: 1rem;
+  }
+}
+
+.driver-two-col-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+
+@media (max-width: 1023px) {
+  .driver-two-col-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+}
+
 /* ─────────────────────────────────────────────────────────────
  * 5. BORDERS & BORDER RADIUS UTILITIES
  * ───────────────────────────────────────────────────────────── */
