@@ -8,6 +8,7 @@ import type {
 } from '@adhocx/contracts';
 import { LifeBuoy, Paperclip, Plus, Search, Send, X } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
+import { FleetFilterBar } from '../../components/common/FleetFilterBar';
 import { DrawerSkeleton, TablePageSkeleton } from '../../components/common/Skeletons';
 import {
   ConfirmDialog,
@@ -225,44 +226,51 @@ export default function FleetSupportPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
       {/* Filter & Action Toolbar */}
-      <div className="fleet-card-tight" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
-          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', flex: '1 1 320px' }}>
-            <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: '300px' }}>
-              <Search
-                size={14}
-                color="var(--text-muted)"
-                style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search ticket # or subject..."
-                className="fleet-input"
-                style={{ paddingLeft: '2rem' }}
-              />
-            </div>
-
-            <select
-              aria-label="Filter by ticket category"
-              value={categoryFilter}
-              onChange={(e) => {
-                setPage(1);
-                setCategoryFilter(e.target.value);
-              }}
-              className="fleet-select"
-              style={{ width: '185px' }}
-            >
-              <option value="ALL">All Categories</option>
-              {TICKET_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c.replace(/_/g, ' ')}
-                </option>
-              ))}
-            </select>
-          </div>
-
+      <FleetFilterBar
+        search={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search ticket # or subject..."
+        selects={[
+          {
+            id: 'support-category-filter',
+            ariaLabel: 'Filter by ticket category',
+            value: categoryFilter,
+            onChange: (val) => {
+              setPage(1);
+              setCategoryFilter(val);
+            },
+            minWidth: '175px',
+            options: [
+              { value: 'ALL', label: 'All Categories' },
+              ...TICKET_CATEGORIES.map((c) => ({
+                value: c,
+                label: c.replace(/_/g, ' '),
+              })),
+            ],
+          },
+          {
+            id: 'support-status-filter',
+            ariaLabel: 'Filter by ticket status',
+            value: statusFilter,
+            onChange: (val) => {
+              setPage(1);
+              setStatusFilter(val);
+            },
+            minWidth: '145px',
+            options: STATUS_TABS.map((s) => ({
+              value: s,
+              label: s === 'ALL' ? 'All Statuses' : s.replace(/_/g, ' '),
+            })),
+          },
+        ]}
+        hasActiveFilters={Boolean(searchQuery.trim() || categoryFilter !== 'ALL' || statusFilter !== 'ALL')}
+        onReset={() => {
+          setSearchQuery('');
+          setCategoryFilter('ALL');
+          setStatusFilter('ALL');
+          setPage(1);
+        }}
+        rightSlot={
           <button
             type="button"
             onClick={() => {
@@ -274,24 +282,8 @@ export default function FleetSupportPage() {
             <Plus size={14} />
             <span>New Support Ticket</span>
           </button>
-        </div>
-
-        <div className="fleet-tabs" style={{ borderBottom: 'none', paddingBottom: 0 }}>
-          {STATUS_TABS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => {
-                setPage(1);
-                setStatusFilter(s);
-              }}
-              className={`fleet-tab ${statusFilter === s ? 'is-active' : ''}`}
-            >
-              {s.replace(/_/g, ' ')}
-            </button>
-          ))}
-        </div>
-      </div>
+        }
+      />
 
       {error && <ErrorState message={error} onRetry={loadTickets} />}
 

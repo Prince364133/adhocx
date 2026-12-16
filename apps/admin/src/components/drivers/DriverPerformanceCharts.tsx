@@ -28,21 +28,42 @@ const GranularityTabs: React.FC<{
   value: Granularity;
   onChange: (g: Granularity) => void;
 }> = ({ value, onChange }) => (
-  <div className="inline-flex items-center rounded-md border bg-surface-elevated p-0.5">
-    {(["day", "month", "year"] as const).map((g) => (
-      <button
-        key={g}
-        type="button"
-        onClick={() => onChange(g)}
-        className={`px-2.5 py-1 rounded text-xs font-semibold capitalize transition-colors border-0 cursor-pointer ${
-          value === g
-            ? "bg-surface text-brand shadow-xs"
-            : "bg-transparent text-muted hover:text-primary"
-        }`}
-      >
-        {g}
-      </button>
-    ))}
+  <div
+    style={{
+      display: "inline-flex",
+      alignItems: "center",
+      gap: "3px",
+      padding: "3px",
+      borderRadius: "8px",
+      background: "var(--bg-surface-elevated, #f1f5f9)",
+      border: "1px solid var(--border, #e2e8f0)",
+    }}
+  >
+    {(["day", "month", "year"] as const).map((g) => {
+      const isActive = value === g;
+      return (
+        <button
+          key={g}
+          type="button"
+          onClick={() => onChange(g)}
+          style={{
+            padding: "0.28rem 0.7rem",
+            borderRadius: "6px",
+            fontSize: "0.73rem",
+            fontWeight: 600,
+            textTransform: "capitalize",
+            border: "none",
+            cursor: "pointer",
+            transition: "all 0.15s ease",
+            background: isActive ? "var(--bg-surface, #ffffff)" : "transparent",
+            color: isActive ? "#1d4ed8" : "var(--text-muted, #64748b)",
+            boxShadow: isActive ? "0 1px 2px rgba(15, 23, 42, 0.08)" : "none",
+          }}
+        >
+          {g}
+        </button>
+      );
+    })}
   </div>
 );
 
@@ -109,12 +130,12 @@ export const DriverPerformanceCharts: React.FC<
   }, [driverId, freqGranularity, dateRange?.startDate, dateRange?.endDate]);
 
   // SVG dimensions
-  const svgW = 540;
-  const svgH = 220;
+  const svgW = 520;
+  const svgH = 190;
   const padL = 44;
   const padR = 18;
-  const padT = 18;
-  const padB = 34;
+  const padT = 16;
+  const padB = 30;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
 
@@ -141,18 +162,38 @@ export const DriverPerformanceCharts: React.FC<
     hoveredFreqIdx !== null ? freqBuckets[hoveredFreqIdx] || null : null;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+    <div className="driver-two-col-grid">
       {/* LEFT CARD: Route Performance (Earnings & Distance) */}
-      <div className="bg-surface border rounded-xl p-4 shadow-sm flex flex-col justify-between">
-        <div className="flex items-center justify-between gap-3 flex-wrap pb-3 border-b mb-3">
+      <div
+        className="bg-surface border rounded-xl shadow-sm"
+        style={{
+          padding: "1rem",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          minWidth: 0,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+            paddingBottom: "0.65rem",
+            borderBottom: "1px solid var(--border)",
+            marginBottom: "0.75rem",
+          }}
+        >
           <div>
-            <div className="flex items-center gap-2">
-              <TrendingUp size={16} color="var(--text-brand)" />
-              <h3 className="m-0 font-bold text-primary text-title-sm">
+            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+              <TrendingUp size={15} color="#2563eb" />
+              <h3 className="m-0 font-bold text-primary" style={{ fontSize: "0.95rem", lineHeight: 1.3 }}>
                 Route Performance
               </h3>
             </div>
-            <div className="text-xs text-muted mt-0.5">
+            <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}>
               Earnings (bars) & Distance (line) breakdown
             </div>
           </div>
@@ -162,7 +203,10 @@ export const DriverPerformanceCharts: React.FC<
           />
         </div>
 
-        <div className="relative flex-1 flex flex-col justify-center min-h-[240px]">
+        <div
+          className="relative flex-1 flex flex-col justify-center"
+          style={{ minHeight: "210px" }}
+        >
           {perfLoading ? (
             <div className="py-12 text-center text-sm text-muted">
               Loading route performance...
@@ -348,16 +392,36 @@ export const DriverPerformanceCharts: React.FC<
       </div>
 
       {/* RIGHT CARD: Trip Frequency */}
-      <div className="bg-surface border rounded-xl p-4 shadow-sm flex flex-col justify-between">
-        <div className="flex items-center justify-between gap-3 flex-wrap pb-3 border-b mb-3">
+      <div
+        className="bg-surface border rounded-xl shadow-sm"
+        style={{
+          padding: "1rem",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          minWidth: 0,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+            paddingBottom: "0.65rem",
+            borderBottom: "1px solid var(--border)",
+            marginBottom: "0.75rem",
+          }}
+        >
           <div>
-            <div className="flex items-center gap-2">
-              <Calendar size={16} color="var(--text-brand)" />
-              <h3 className="m-0 font-bold text-primary text-title-sm">
+            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+              <Calendar size={15} color="#2563eb" />
+              <h3 className="m-0 font-bold text-primary" style={{ fontSize: "0.95rem", lineHeight: 1.3 }}>
                 Trip Frequency
               </h3>
             </div>
-            <div className="text-xs text-muted mt-0.5">
+            <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}>
               Completed trips across selected period
             </div>
           </div>
@@ -367,7 +431,10 @@ export const DriverPerformanceCharts: React.FC<
           />
         </div>
 
-        <div className="relative flex-1 flex flex-col justify-center min-h-[240px]">
+        <div
+          className="relative flex-1 flex flex-col justify-center"
+          style={{ minHeight: "210px" }}
+        >
           {freqLoading ? (
             <div className="py-12 text-center text-sm text-muted">
               Loading trip frequency...

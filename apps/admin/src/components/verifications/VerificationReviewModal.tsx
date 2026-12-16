@@ -4,11 +4,17 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
   Eye,
   FileText,
   Loader2,
+  RotateCw,
   ShieldCheck,
   XCircle,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import {
   DigioComplianceAlert,
@@ -23,7 +29,7 @@ import {
 } from "../../lib/api/client";
 import { Modal } from "../Modal";
 import { Button } from "../common/Button";
-import { DocumentPreviewModal } from "./DocumentPreviewModal";
+import { Drawer } from "../common/Drawer";
 
 export type ReviewModalMode = "APPROVE" | "REJECT";
 
@@ -131,9 +137,17 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
   const [overallNotes, setOverallNotes] = useState("");
   const [overrideReason, setOverrideReason] = useState(initialOverrideReason);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewRotation, setPreviewRotation] = useState(0);
+  const [failedThumbKeys, setFailedThumbKeys] = useState<Record<string, boolean>>({});
 
   const targetId = target?.id;
   const targetEntityType = target?.entityType;
+
+  useEffect(() => {
+    setPreviewZoom(1);
+    setPreviewRotation(0);
+  }, [previewIdx]);
 
   useEffect(() => {
     if (!isOpen || !targetId) return;
@@ -141,6 +155,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
     setItemNotes({});
     setOverrideReason(initialOverrideReason);
     setPreviewIdx(null);
+    setFailedThumbKeys({});
 
     if (targetEntityType === "DRIVER") {
       setLoadingDetail(true);
@@ -567,7 +582,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
               <Button
                 variant="secondary"
                 size="md"
@@ -604,31 +619,50 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
         }
       >
         {target && (
-          <div className="flex flex-col gap-4">
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}>
             {/* Top summary & mode bar */}
-            <div className="bg-card-elevated rounded-md border px-4 py-3 flex justify-between items-center gap-3 flex-wrap">
-              <div className="text-base">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <strong className="text-primary">{target.name}</strong>
+            <div
+              style={{
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: "12px",
+                padding: "0.9rem 1.15rem",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "0.85rem",
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", flexWrap: "wrap" }}>
+                  <strong className="text-primary" style={{ fontSize: "1rem" }}>
+                    {target.name}
+                  </strong>
                   {target.organizationName ? (
-                    <span className="text-secondary"> · {target.organizationName}</span>
+                    <span className="text-secondary" style={{ fontSize: "0.85rem" }}>
+                      · {target.organizationName}
+                    </span>
                   ) : null}
                   {(target.entityType === "DRIVER" || target.entityType === "VENDOR") && (
                     <span
-                      className="text-xs font-bold px-2 py-0.5 rounded-full"
                       style={{
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        padding: "0.2rem 0.65rem",
+                        borderRadius: "9999px",
                         background:
                           target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
-                            ? "rgba(245, 158, 11, 0.16)"
-                            : "rgba(100, 116, 139, 0.12)",
+                            ? "rgba(245, 158, 11, 0.14)"
+                            : "#eff6ff",
                         color:
                           target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
-                            ? "#d97706"
-                            : "var(--text-secondary)",
+                            ? "#b45309"
+                            : "#1d4ed8",
                         border:
                           target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
                             ? "1px solid rgba(245, 158, 11, 0.35)"
-                            : "1px solid var(--border-subtle)",
+                            : "1px solid #dbeafe",
                       }}
                     >
                       {target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
@@ -637,16 +671,19 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-muted mt-0.5">
+                <div className="text-muted" style={{ fontSize: "0.78rem", marginTop: "0.25rem" }}>
                   {target.entityType} · {target.phone || "No phone"}
                   {target.email ? ` · ${target.email}` : ""}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                 <span
-                  className="text-xs font-bold px-2.5 py-1 rounded-full"
                   style={{
+                    fontSize: "0.75rem",
+                    fontWeight: 700,
+                    padding: "0.25rem 0.7rem",
+                    borderRadius: "9999px",
                     background:
                       mode === "APPROVE"
                         ? allChecked
@@ -654,7 +691,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                           : "var(--color-warning-bg)"
                         : selectedRejectEntries.length > 0
                           ? "var(--color-danger-bg)"
-                          : "var(--bg-surface)",
+                          : "#ffffff",
                     color:
                       mode === "APPROVE"
                         ? allChecked
@@ -663,7 +700,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                         : selectedRejectEntries.length > 0
                           ? "var(--color-danger)"
                           : "var(--text-muted)",
-                    border: "1px solid var(--border)",
+                    border: "1px solid #e2e8f0",
+                    whiteSpace: "nowrap",
                   }}
                 >
                   {mode === "APPROVE"
@@ -673,7 +711,14 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                 <button
                   type="button"
                   onClick={allChecked ? clearAll : selectAll}
-                  className="text-xs font-semibold text-brand bg-transparent border-0 cursor-pointer underline"
+                  className="bg-transparent border-0 cursor-pointer hover:underline"
+                  style={{
+                    fontSize: "0.78rem",
+                    fontWeight: 600,
+                    color: "#2563eb",
+                    padding: 0,
+                    whiteSpace: "nowrap",
+                  }}
                 >
                   {allChecked ? "Uncheck All" : "Check All"}
                 </button>
@@ -748,42 +793,88 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
               <>
                 {/* Incoming Personal / Vehicle / Business Data */}
                 <div>
-                  <div className="text-xs font-bold uppercase text-muted mb-2 tracking-wider">
+                  <div
+                    className="text-muted uppercase font-bold"
+                    style={{
+                      fontSize: "0.72rem",
+                      letterSpacing: "0.06em",
+                      marginBottom: "0.6rem",
+                    }}
+                  >
                     {mode === "APPROVE"
                       ? "1. Incoming Applicant Details (Checked by Default)"
                       : "1. Select Any Incorrect Applicant Details"}
                   </div>
-                  <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                      gap: "0.65rem",
+                    }}
+                  >
                     {fieldEntries.map((entry) => {
                       const isChecked = checkedKeys.has(entry.key);
                       const isDanger = mode === "REJECT" && isChecked;
                       return (
                         <div
                           key={entry.key}
-                          className="border rounded-md p-2.5 flex flex-col gap-2"
                           style={{
-                            borderColor: isDanger
-                              ? "var(--color-danger)"
+                            borderRadius: "10px",
+                            padding: "0.7rem 0.9rem",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "0.5rem",
+                            border: isDanger
+                              ? "1px solid var(--color-danger)"
                               : isChecked && mode === "APPROVE"
-                                ? "rgba(16, 185, 129, 0.4)"
-                                : "var(--border)",
+                                ? "1px solid #bfdbfe"
+                                : "1px solid #e2e8f0",
                             background: isDanger
                               ? "var(--color-danger-bg)"
-                              : "var(--bg-surface-elevated)",
+                              : isChecked && mode === "APPROVE"
+                                ? "#f8fafc"
+                                : "#ffffff",
+                            transition: "all 0.15s ease",
                           }}
                         >
-                          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                          <label
+                            style={{
+                              display: "flex",
+                              alignItems: "flex-start",
+                              gap: "0.65rem",
+                              cursor: "pointer",
+                              userSelect: "none",
+                            }}
+                          >
                             <input
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => toggleKey(entry.key)}
-                              className="mt-1 cursor-pointer"
+                              style={{
+                                marginTop: "0.2rem",
+                                width: "15px",
+                                height: "15px",
+                                accentColor: "#2563eb",
+                                cursor: "pointer",
+                                flexShrink: 0,
+                              }}
                             />
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs text-muted font-semibold">
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div
+                                className="text-muted font-semibold"
+                                style={{ fontSize: "0.72rem", lineHeight: 1.3 }}
+                              >
                                 {entry.label}
                               </div>
-                              <div className="text-sm text-primary font-semibold break-words">
+                              <div
+                                className="text-primary font-semibold"
+                                style={{
+                                  fontSize: "0.84rem",
+                                  lineHeight: 1.35,
+                                  marginTop: "0.15rem",
+                                  wordBreak: "break-word",
+                                }}
+                              >
                                 {entry.value}
                               </div>
                             </div>
@@ -799,7 +890,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                                 }))
                               }
                               placeholder={`Describe issue with ${entry.label}...`}
-                              className="bg-surface border rounded px-2.5 py-1.5 text-xs text-primary w-full"
+                              className="bg-surface border rounded text-xs text-primary w-full"
+                              style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
                             />
                           )}
                         </div>
@@ -810,65 +902,150 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
 
                 {/* Uploaded Documents */}
                 <div>
-                  <div className="text-xs font-bold uppercase text-muted mb-2 tracking-wider">
+                  <div
+                    className="text-muted uppercase font-bold"
+                    style={{
+                      fontSize: "0.72rem",
+                      letterSpacing: "0.06em",
+                      marginBottom: "0.6rem",
+                    }}
+                  >
                     {mode === "APPROVE"
                       ? `2. Uploaded Documents (${docEntries.length})`
                       : `2. Select Defective Documents to Re-Upload (${docEntries.length})`}
                   </div>
                   {docEntries.length === 0 ? (
-                    <div className="border border-dashed rounded-md p-4 text-center text-sm text-muted">
+                    <div
+                      className="text-muted text-center"
+                      style={{
+                        border: "1px dashed #cbd5e1",
+                        borderRadius: "10px",
+                        padding: "1.25rem",
+                        fontSize: "0.85rem",
+                      }}
+                    >
                       No uploaded documents found on this application.
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-2">
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
                       {docEntries.map((entry) => {
                         const isChecked = checkedKeys.has(entry.key);
                         const isDanger = mode === "REJECT" && isChecked;
                         const doc = entry.document!;
+                        const resolvedThumbUrl = resolveDocumentUrl(doc.fileUrl);
+                        const isPdf = resolvedThumbUrl.toLowerCase().split("?")[0].endsWith(".pdf");
+                        const thumbFailed = Boolean(failedThumbKeys[entry.key]) || !resolvedThumbUrl;
                         return (
                           <div
                             key={entry.key}
-                            className="border rounded-md p-2.5 flex flex-col gap-2"
                             style={{
-                              borderColor: isDanger
-                                ? "var(--color-danger)"
+                              borderRadius: "10px",
+                              padding: "0.65rem 0.9rem",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: "0.55rem",
+                              border: isDanger
+                                ? "1px solid var(--color-danger)"
                                 : isChecked && mode === "APPROVE"
-                                  ? "rgba(16, 185, 129, 0.4)"
-                                  : "var(--border)",
+                                  ? "1px solid #bfdbfe"
+                                  : "1px solid #e2e8f0",
                               background: isDanger
                                 ? "var(--color-danger-bg)"
-                                : "var(--bg-surface-elevated)",
+                                : "#ffffff",
+                              transition: "all 0.15s ease",
                             }}
                           >
-                            <div className="flex items-center justify-between gap-3">
-                              <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0 select-none">
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: "0.75rem",
+                              }}
+                            >
+                              <label
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: "0.75rem",
+                                  cursor: "pointer",
+                                  flex: 1,
+                                  minWidth: 0,
+                                  userSelect: "none",
+                                }}
+                              >
                                 <input
                                   type="checkbox"
                                   checked={isChecked}
                                   onChange={() => toggleKey(entry.key)}
-                                  className="cursor-pointer"
+                                  style={{
+                                    width: "15px",
+                                    height: "15px",
+                                    accentColor: "#2563eb",
+                                    cursor: "pointer",
+                                    flexShrink: 0,
+                                  }}
                                 />
                                 <div
-                                  className="bg-surface border rounded overflow-hidden flex items-center justify-center flex-shrink-0"
-                                  style={{ width: "44px", height: "44px" }}
+                                  style={{
+                                    position: "relative",
+                                    width: "48px",
+                                    height: "48px",
+                                    borderRadius: "8px",
+                                    overflow: "hidden",
+                                    background: "#f8fafc",
+                                    border: "1px solid #e2e8f0",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    flexShrink: 0,
+                                  }}
                                 >
-                                  <img
-                                    src={doc.fileUrl}
-                                    alt={entry.label}
-                                    className="w-full h-full object-cover"
-                                    onError={handleDocumentImageError}
-                                  />
-                                  <FileText
-                                    size={16}
-                                    color="var(--text-muted)"
-                                    style={{ position: "absolute", pointerEvents: "none" }}
-                                  />
+                                  {!isPdf && !thumbFailed ? (
+                                    <img
+                                      src={resolvedThumbUrl}
+                                      alt={entry.label}
+                                      style={{
+                                        width: "100%",
+                                        height: "100%",
+                                        objectFit: "cover",
+                                        display: "block",
+                                      }}
+                                      onError={(e) => {
+                                        handleDocumentImageError(e, entry.label);
+                                        setFailedThumbKeys((prev) => ({
+                                          ...prev,
+                                          [entry.key]: true,
+                                        }));
+                                      }}
+                                    />
+                                  ) : (
+                                    <FileText size={18} color="#64748b" />
+                                  )}
                                 </div>
-                                <div className="min-w-0">
-                                  <div className="text-sm font-semibold text-primary truncate">
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                  <div
+                                    className="font-semibold text-primary"
+                                    style={{
+                                      fontSize: "0.85rem",
+                                      lineHeight: 1.3,
+                                      whiteSpace: "nowrap",
+                                      overflow: "hidden",
+                                      textOverflow: "ellipsis",
+                                    }}
+                                  >
                                     {entry.label}
                                   </div>
-                                  <div className="text-xs text-muted">
+                                  <div
+                                    className="text-muted"
+                                    style={{
+                                      fontSize: "0.73rem",
+                                      marginTop: "0.15rem",
+                                      whiteSpace: "nowrap",
+                                      overflow: "hidden",
+                                      textOverflow: "ellipsis",
+                                    }}
+                                  >
                                     {doc.documentType}
                                     {entry.value ? ` · ${entry.value}` : ""}
                                   </div>
@@ -877,18 +1054,37 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
 
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setPreviewIdx(entry.docIndex ?? 0)
-                                }
-                                className="bg-surface border rounded px-2.5 py-1.5 text-xs font-semibold text-brand flex items-center gap-1 cursor-pointer flex-shrink-0"
+                                onClick={() => setPreviewIdx(entry.docIndex ?? 0)}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "0.35rem",
+                                  padding: "0.38rem 0.75rem",
+                                  borderRadius: "8px",
+                                  background: "#eff6ff",
+                                  border: "1px solid #dbeafe",
+                                  color: "#1d4ed8",
+                                  fontSize: "0.75rem",
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                  flexShrink: 0,
+                                  whiteSpace: "nowrap",
+                                }}
                               >
                                 <Eye size={13} /> Inspect
                               </button>
                             </div>
 
                             {isDanger && (
-                              <div className="pl-7 flex flex-col gap-1.5">
-                                <div className="flex flex-wrap gap-1.5">
+                              <div
+                                style={{
+                                  paddingLeft: "1.75rem",
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: "0.45rem",
+                                }}
+                              >
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
                                   {REJECT_PRESETS.map((preset) => (
                                     <button
                                       key={preset}
@@ -899,7 +1095,14 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                                           [entry.key]: preset,
                                         }))
                                       }
-                                      className="text-xs px-2 py-0.5 rounded border bg-surface text-secondary cursor-pointer"
+                                      className="text-secondary cursor-pointer"
+                                      style={{
+                                        fontSize: "0.72rem",
+                                        padding: "0.2rem 0.55rem",
+                                        borderRadius: "6px",
+                                        border: "1px solid #cbd5e1",
+                                        background: "#ffffff",
+                                      }}
                                     >
                                       {preset}
                                     </button>
@@ -915,7 +1118,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                                     }))
                                   }
                                   placeholder={`Exact feedback for ${entry.label} (shown to applicant)...`}
-                                  className="bg-surface border rounded px-2.5 py-1.5 text-xs text-primary w-full"
+                                  className="bg-surface border text-xs text-primary w-full"
+                                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px" }}
                                 />
                               </div>
                             )}
@@ -928,16 +1132,27 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
 
                 {/* Notes / Override / Overall Rejection Description */}
                 {mode === "APPROVE" ? (
-                  <div className="flex flex-col gap-2">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
                     {needsOverride && (
                       <div
-                        className="rounded-md p-3 text-sm"
                         style={{
-                          background: "rgba(244, 63, 94, 0.08)",
-                          border: "1px solid rgba(244, 63, 94, 0.35)",
+                          borderRadius: "10px",
+                          padding: "0.8rem 0.95rem",
+                          fontSize: "0.84rem",
+                          background: "rgba(244, 63, 94, 0.06)",
+                          border: "1px solid rgba(244, 63, 94, 0.3)",
                         }}
                       >
-                        <div className="font-bold text-danger mb-1 flex items-center gap-1.5">
+                        <div
+                          className="font-bold text-danger"
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.4rem",
+                            marginBottom: "0.4rem",
+                            fontSize: "0.8rem",
+                          }}
+                        >
                           <AlertTriangle size={14} /> Compliance Override Justification
                         </div>
                         <textarea
@@ -946,16 +1161,21 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                           onChange={(e) => setOverrideReason(e.target.value)}
                           placeholder="Reason for overriding compliance blocker (min 10 chars recommended)"
                           className="form-textarea w-full"
+                          style={{ padding: "0.55rem 0.75rem", borderRadius: "8px" }}
                         />
                       </div>
                     )}
                     <div className="form-group mb-0">
-                      <label className="form-label">
+                      <label
+                        className="form-label"
+                        style={{ fontSize: "0.78rem", fontWeight: 600, marginBottom: "0.35rem", display: "block" }}
+                      >
                         Approval Notes (Optional)
                       </label>
                       <textarea
                         rows={2}
                         className="form-textarea"
+                        style={{ padding: "0.6rem 0.8rem", borderRadius: "8px" }}
                         placeholder="Optional verification note recorded in audit history..."
                         value={overallNotes}
                         onChange={(e) => setOverallNotes(e.target.value)}
@@ -964,13 +1184,17 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                   </div>
                 ) : (
                   <div className="form-group mb-0">
-                    <label className="form-label">
+                    <label
+                      className="form-label"
+                      style={{ fontSize: "0.78rem", fontWeight: 600, marginBottom: "0.35rem", display: "block" }}
+                    >
                       Overall Rejection Description Shown to Applicant{" "}
                       <span className="text-danger">*</span>
                     </label>
                     <textarea
                       rows={3}
                       className="form-textarea"
+                      style={{ padding: "0.6rem 0.8rem", borderRadius: "8px" }}
                       placeholder="Explain clearly what needs to be re-uploaded or corrected (e.g., Aadhaar Front photo is blurry and PAN details are cropped)..."
                       value={overallNotes}
                       onChange={(e) => setOverallNotes(e.target.value)}
@@ -983,20 +1207,236 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
         )}
       </Modal>
 
-      <DocumentPreviewModal
+      {/* Right-Side Document Preview Drawer */}
+      <Drawer
         isOpen={previewIdx !== null && activePreviewDoc !== null}
-        document={activePreviewDoc}
-        documents={effectiveDocs}
-        currentIndex={previewIdx ?? 0}
-        onNavigate={(nextIdx) => setPreviewIdx(nextIdx)}
-        driverInfo={{
-          name: target?.name || "",
-          phone: target?.phone,
-          verificationStatus: target?.verificationStatus,
-          vehiclePlate: target?.vehiclePlate,
-        }}
         onClose={() => setPreviewIdx(null)}
-      />
+        title={
+          activePreviewDoc
+            ? activePreviewDoc.title ||
+              activePreviewDoc.documentType.replace(/_/g, " ")
+            : "Document Preview"
+        }
+        subtitle={
+          target
+            ? `${target.name}${target.phone ? ` · ${target.phone}` : ""} · Document ${(previewIdx ?? 0) + 1} of ${effectiveDocs.length}`
+            : undefined
+        }
+        width="min(94vw, 620px)"
+        footer={
+          activePreviewDoc && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "0.75rem",
+                width: "100%",
+              }}
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!previewIdx || previewIdx <= 0}
+                onClick={() =>
+                  setPreviewIdx((idx) => (idx !== null && idx > 0 ? idx - 1 : idx))
+                }
+                leftIcon={<ChevronLeft size={14} />}
+              >
+                Previous
+              </Button>
+              <span className="text-xs text-muted font-semibold tabular-nums">
+                {(previewIdx ?? 0) + 1} / {effectiveDocs.length}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={
+                  previewIdx === null || previewIdx >= effectiveDocs.length - 1
+                }
+                onClick={() =>
+                  setPreviewIdx((idx) =>
+                    idx !== null && idx < effectiveDocs.length - 1
+                      ? idx + 1
+                      : idx,
+                  )
+                }
+                rightIcon={<ChevronRight size={14} />}
+              >
+                Next
+              </Button>
+            </div>
+          )
+        }
+      >
+        {activePreviewDoc && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem", height: "100%" }}>
+            {/* Toolbar: Zoom & Rotate & Open Original */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: "0.5rem",
+                padding: "0.55rem 0.75rem",
+                borderRadius: "10px",
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setPreviewZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.25rem",
+                    padding: "0.3rem 0.6rem",
+                    borderRadius: "6px",
+                    background: "#ffffff",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <ZoomOut size={13} />
+                </button>
+                <span
+                  className="tabular-nums font-semibold text-primary"
+                  style={{ fontSize: "0.75rem", minWidth: "44px", textAlign: "center" }}
+                >
+                  {Math.round(previewZoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.25rem",
+                    padding: "0.3rem 0.6rem",
+                    borderRadius: "6px",
+                    background: "#ffffff",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <ZoomIn size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewRotation((r) => (r + 90) % 360)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.3rem",
+                    padding: "0.3rem 0.65rem",
+                    borderRadius: "6px",
+                    background: "#ffffff",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  <RotateCw size={13} /> Rotate
+                </button>
+              </div>
+
+              {resolveDocumentUrl(activePreviewDoc.fileUrl) && (
+                <a
+                  href={resolveDocumentUrl(activePreviewDoc.fileUrl)}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.3rem",
+                    padding: "0.3rem 0.65rem",
+                    borderRadius: "6px",
+                    background: "#eff6ff",
+                    border: "1px solid #dbeafe",
+                    color: "#1d4ed8",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    textDecoration: "none",
+                  }}
+                >
+                  <ExternalLink size={13} /> Open Original
+                </a>
+              )}
+            </div>
+
+            {/* Preview Canvas */}
+            <div
+              style={{
+                flex: 1,
+                minHeight: "380px",
+                borderRadius: "10px",
+                border: "1px solid #e2e8f0",
+                background: "#f1f5f9",
+                overflow: "auto",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "1rem",
+              }}
+            >
+              {(() => {
+                const docUrl = resolveDocumentUrl(activePreviewDoc.fileUrl);
+                if (!docUrl) {
+                  return (
+                    <div className="text-muted text-sm">
+                      Document URL is unavailable.
+                    </div>
+                  );
+                }
+                if (docUrl.toLowerCase().split("?")[0].endsWith(".pdf")) {
+                  return (
+                    <iframe
+                      src={docUrl}
+                      title={activePreviewDoc.title || "PDF Preview"}
+                      style={{
+                        width: "100%",
+                        height: "460px",
+                        border: "none",
+                        borderRadius: "8px",
+                        background: "#ffffff",
+                      }}
+                    />
+                  );
+                }
+                return (
+                  <img
+                    src={docUrl}
+                    alt={activePreviewDoc.title || activePreviewDoc.documentType}
+                    onError={(e) =>
+                      handleDocumentImageError(
+                        e,
+                        activePreviewDoc.title || activePreviewDoc.documentType,
+                      )
+                    }
+                    style={{
+                      maxWidth: "100%",
+                      maxHeight: "520px",
+                      objectFit: "contain",
+                      borderRadius: "8px",
+                      transform: `scale(${previewZoom}) rotate(${previewRotation}deg)`,
+                      transformOrigin: "center center",
+                      transition: "transform 0.15s ease",
+                    }}
+                  />
+                );
+              })()}
+            </div>
+          </div>
+        )}
+      </Drawer>
     </>
   );
 };

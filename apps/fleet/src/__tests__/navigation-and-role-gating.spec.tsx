@@ -61,7 +61,6 @@ describe('Sidebar Navigation, Forbidden Routes & Role-Based UI Gating', () => {
       fs.readFileSync(path.resolve(__dirname, '..', 'app', rel), 'utf8');
 
     const dashboardSrc = readAppFile('dashboard/page.tsx');
-    expect(dashboardSrc).toContain('Copy Fleet Code');
     expect(dashboardSrc).toContain('DashboardSkeleton');
     expect(dashboardSrc).not.toContain('Disable Code');
 

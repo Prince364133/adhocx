@@ -203,17 +203,36 @@ export const DriverRouteTracking: React.FC<DriverRouteTrackingProps> = ({
   }, []);
 
   return (
-    <div className="w-full pb-2 flex flex-col gap-6">
-      {/* SECTION: Interactive Route Map (Left) + Clickable Route Details (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {/* LEFT: Interactive Google Map (7 cols) */}
-        <div className="lg:col-span-7 bg-surface border rounded-xl p-4 shadow-sm flex flex-col gap-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
+    <div style={{ width: "100%", paddingBottom: "0.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+      {/* TOP ROW: Interactive Route Map (Left) + Clickable Route Details (Right) */}
+      <div className="driver-two-col-grid">
+        {/* LEFT: Interactive Google Map */}
+        <div
+          className="bg-surface border rounded-xl shadow-sm"
+          style={{
+            padding: "1rem",
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.75rem",
+            minWidth: 0,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "0.5rem",
+              paddingBottom: "0.65rem",
+              borderBottom: "1px solid var(--border)",
+            }}
+          >
             <div>
-              <h3 className="m-0 font-bold text-primary text-title-sm">
+              <h3 className="m-0 font-bold text-primary" style={{ fontSize: "0.95rem", lineHeight: 1.3 }}>
                 Route Map
               </h3>
-              <div className="text-xs text-muted">
+              <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}>
                 Interactive geographical route, pickup/drop-off markers & path
               </div>
             </div>
@@ -234,29 +253,58 @@ export const DriverRouteTracking: React.FC<DriverRouteTrackingProps> = ({
             intermediateStops={intermediateStops}
             driverLiveCoords={driverLiveCoords}
             loadingRoute={loadingRoute}
-            height={420}
+            height={320}
           />
         </div>
 
-        {/* RIGHT: Route Details Trip List (5 cols) */}
-        <div className="lg:col-span-5 bg-surface border rounded-xl p-4 shadow-sm flex flex-col">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b mb-3">
+        {/* RIGHT: Route Details Trip List */}
+        <div
+          className="bg-surface border rounded-xl shadow-sm"
+          style={{
+            padding: "1rem",
+            display: "flex",
+            flexDirection: "column",
+            minWidth: 0,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "0.5rem",
+              paddingBottom: "0.65rem",
+              borderBottom: "1px solid var(--border)",
+              marginBottom: "0.65rem",
+            }}
+          >
             <div>
-              <h3 className="m-0 font-bold text-primary text-title-sm">
+              <h3 className="m-0 font-bold text-primary" style={{ fontSize: "0.95rem", lineHeight: 1.3 }}>
                 Route Details
               </h3>
-              <div className="text-xs text-muted">
+              <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}>
                 Click any trip to view its route on the map & full details
               </div>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-brand-subtle text-brand text-xs font-bold">
+            <span
+              style={{
+                padding: "0.22rem 0.65rem",
+                borderRadius: "9999px",
+                background: "var(--support-blue-soft, #eff6ff)",
+                border: "1px solid var(--support-accent-border, #dbeafe)",
+                color: "#1d4ed8",
+                fontSize: "0.72rem",
+                fontWeight: 700,
+                whiteSpace: "nowrap",
+              }}
+            >
               {trips.length} {trips.length === 1 ? "Trip" : "Trips"}
             </span>
           </div>
 
           <div
             className="overflow-auto flex-1"
-            style={{ maxHeight: "420px" }}
+            style={{ maxHeight: "320px", minHeight: "260px" }}
           >
             {tripsLoading ? (
               <div className="py-12 text-center text-sm text-muted">
@@ -276,7 +324,7 @@ export const DriverRouteTracking: React.FC<DriverRouteTrackingProps> = ({
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 bg-surface-elevated border-b z-10">
                   <tr className="text-[11px] uppercase tracking-wider text-muted font-bold">
-                    <th className="py-2.5 px-2.5">Trip</th>
+                    <th className="py-2.5 px-2.5">Trip Number</th>
                     <th className="py-2.5 px-2">Date</th>
                     <th className="py-2.5 px-2">Time</th>
                     <th className="py-2.5 px-2 text-right">Earnings</th>

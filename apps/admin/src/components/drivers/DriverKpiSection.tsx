@@ -235,9 +235,31 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
   return (
     <div className="flex flex-col gap-3">
       {/* Compact Timeframe Selector */}
-      <div className="flex items-center justify-between flex-wrap gap-2 bg-surface border rounded-lg px-3.5 py-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-muted">
-          <Calendar size={14} color="var(--text-brand)" />
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "0.75rem",
+          background: "var(--bg-surface, #ffffff)",
+          border: "1px solid var(--border, #e2e8f0)",
+          borderRadius: "10px",
+          padding: "0.65rem 1rem",
+          boxShadow: "var(--shadow-xs)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            fontSize: "0.8125rem",
+            fontWeight: 600,
+            color: "var(--text-muted, #64748b)",
+          }}
+        >
+          <Calendar size={15} color="#2563eb" />
           <span>Performance Period:</span>
           <span className="text-primary font-bold">
             {preset === "LIFETIME"
@@ -247,40 +269,80 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
                 : "Custom"}
           </span>
           {loading && (
-            <span className="text-brand ml-1 font-medium">Updating...</span>
+            <span
+              style={{
+                color: "#2563eb",
+                marginLeft: "0.25rem",
+                fontWeight: 500,
+                fontSize: "0.75rem",
+              }}
+            >
+              Updating...
+            </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.45rem",
+            flexWrap: "wrap",
+          }}
+        >
           {(
             [
               { id: "LIFETIME", label: "Lifetime" },
-              { id: "7D", label: "7 Days" },
-              { id: "30D", label: "30 Days" },
-              { id: "CUSTOM", label: "Custom" },
+              { id: "7D", label: "Last 7 Days" },
+              { id: "30D", label: "Last 30 Days" },
+              { id: "CUSTOM", label: "Custom Range" },
             ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => handlePresetClick(tab.id)}
-              className={`px-2.5 py-1 rounded text-xs font-semibold border transition-colors ${
-                preset === tab.id
-                  ? "bg-brand-subtle text-brand border-brand"
-                  : "bg-surface text-secondary border-subtle hover:bg-surface-elevated"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ).map((tab) => {
+            const isActive = preset === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handlePresetClick(tab.id)}
+                style={{
+                  padding: "0.35rem 0.85rem",
+                  borderRadius: "8px",
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
+                  lineHeight: 1.3,
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                  background: isActive ? "#eff6ff" : "var(--bg-surface, #ffffff)",
+                  color: isActive ? "#1d4ed8" : "var(--text-secondary, #475569)",
+                  border: isActive
+                    ? "1px solid #93c5fd"
+                    : "1px solid var(--border, #e2e8f0)",
+                  boxShadow: isActive
+                    ? "0 1px 2px rgba(37, 99, 235, 0.08)"
+                    : "none",
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
 
           {preset === "CUSTOM" && (
-            <div className="flex items-center gap-1.5 ml-1">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.45rem",
+                marginLeft: "0.25rem",
+                flexWrap: "wrap",
+              }}
+            >
               <input
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="form-input text-xs py-1 px-2"
+                className="form-input text-xs"
+                style={{ padding: "0.3rem 0.55rem", borderRadius: "8px" }}
                 aria-label="Start date"
               />
               <span className="text-xs text-muted">to</span>
@@ -288,7 +350,8 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="form-input text-xs py-1 px-2"
+                className="form-input text-xs"
+                style={{ padding: "0.3rem 0.55rem", borderRadius: "8px" }}
                 aria-label="End date"
               />
               <Button

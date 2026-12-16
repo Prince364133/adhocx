@@ -203,18 +203,59 @@ export const AdminDriverDocumentUploader: React.FC<
 
   return (
     <div
-      className="bg-surface border rounded-xl p-4 flex flex-col gap-3"
-      style={{ borderColor: "var(--border)" }}
+      style={{
+        background: "var(--bg-surface, #ffffff)",
+        border: "1px solid var(--border, #e2e8f0)",
+        borderRadius: "12px",
+        padding: "1.15rem 1.25rem",
+        display: "flex",
+        flexDirection: "column",
+        gap: "0.9rem",
+        boxShadow: "var(--shadow-xs)",
+      }}
     >
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <h4 className="m-0 text-sm font-bold text-primary flex items-center gap-1.5">
-            <Upload size={14} className="text-brand" />
-            Manual Admin KYC Document Upload
-          </h4>
-          <p className="m-0 text-xs text-muted mt-0.5">
-            Upload or replace KYC assets directly (JPG, PNG, WEBP, or PDF, max 10 MB)
-          </p>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "0.75rem",
+          flexWrap: "wrap",
+          paddingBottom: "0.75rem",
+          borderBottom: "1px solid var(--border, #e2e8f0)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+          <span
+            style={{
+              width: "32px",
+              height: "32px",
+              borderRadius: "8px",
+              background: "#eff6ff",
+              border: "1px solid #dbeafe",
+              color: "#2563eb",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <Upload size={15} />
+          </span>
+          <div>
+            <h4
+              className="m-0 font-bold text-primary"
+              style={{ fontSize: "0.9rem", lineHeight: 1.3 }}
+            >
+              Manual Admin KYC Document Upload
+            </h4>
+            <p
+              className="m-0 text-muted"
+              style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}
+            >
+              Upload or replace KYC assets directly (JPG, PNG, WEBP, or PDF, max 10 MB)
+            </p>
+          </div>
         </div>
         {hasExistingForSlot && (
           <Button
@@ -241,16 +282,25 @@ export const AdminDriverDocumentUploader: React.FC<
       )}
 
       <div
-        className="grid gap-3"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gap: "0.85rem",
+          alignItems: "end",
+        }}
       >
         <div>
-          <label className="form-label" htmlFor="admin-kyc-doc-type">
+          <label
+            className="form-label"
+            htmlFor="admin-kyc-doc-type"
+            style={{ marginBottom: "0.35rem", display: "block", fontSize: "0.75rem", fontWeight: 600 }}
+          >
             Document Type
           </label>
           <select
             id="admin-kyc-doc-type"
             className="form-select"
+            style={{ height: "40px", borderRadius: "8px" }}
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
             disabled={uploading}
@@ -264,7 +314,11 @@ export const AdminDriverDocumentUploader: React.FC<
         </div>
 
         <div>
-          <label className="form-label" htmlFor="admin-kyc-doc-file">
+          <label
+            className="form-label"
+            htmlFor="admin-kyc-doc-file"
+            style={{ marginBottom: "0.35rem", display: "block", fontSize: "0.75rem", fontWeight: 600 }}
+          >
             Drop Document or Browse (Max 10 MB)
           </label>
           <div
@@ -275,20 +329,37 @@ export const AdminDriverDocumentUploader: React.FC<
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
             onClick={() => !uploading && fileInputRef.current?.click()}
-            className="rounded-md border p-3 cursor-pointer text-xs text-secondary flex items-center justify-between gap-2"
             style={{
-              borderStyle: "dashed",
-              borderColor: dragging ? "var(--text-brand)" : "var(--border)",
-              background: dragging ? "var(--brand-primary-subtle)" : "var(--bg-surface-elevated)",
+              height: "40px",
+              padding: "0 0.85rem",
+              borderRadius: "8px",
+              border: dragging ? "1.5px dashed #2563eb" : "1.5px dashed #cbd5e1",
+              background: dragging ? "#eff6ff" : "#f8fafc",
+              color: dragging ? "#1d4ed8" : "var(--text-secondary, #475569)",
+              fontSize: "0.75rem",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "0.5rem",
+              cursor: uploading ? "not-allowed" : "pointer",
+              transition: "all 0.15s ease",
             }}
           >
-            <span>
+            <span
+              style={{
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                fontWeight: selectedFile ? 600 : 400,
+              }}
+            >
               {selectedFile
                 ? selectedFile.name
                 : dragging
                   ? "Release file to attach..."
                   : "Drag & drop JPG/PNG/WEBP/PDF here or click to browse"}
             </span>
+            <Upload size={14} color="#2563eb" style={{ flexShrink: 0 }} />
             <input
               ref={fileInputRef}
               id="admin-kyc-doc-file"
@@ -303,29 +374,41 @@ export const AdminDriverDocumentUploader: React.FC<
       </div>
 
       {selectedFile && (
-        <div className="bg-surface-elevated border rounded-lg p-3 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3 min-w-0">
+        <div
+          style={{
+            background: "#f8fafc",
+            border: "1px solid var(--border, #e2e8f0)",
+            borderRadius: "10px",
+            padding: "0.65rem 0.85rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}>
             {localPreviewUrl ? (
               <img
                 src={localPreviewUrl}
                 alt={selectedFile.name}
                 style={{
-                  width: "48px",
-                  height: "48px",
+                  width: "44px",
+                  height: "44px",
                   objectFit: "cover",
-                  borderRadius: "6px",
+                  borderRadius: "8px",
                   border: "1px solid var(--border)",
                 }}
               />
             ) : (
               <div
                 className="bg-surface border rounded-md flex items-center justify-center flex-shrink-0"
-                style={{ width: "48px", height: "48px" }}
+                style={{ width: "44px", height: "44px" }}
               >
-                <FileText size={20} className="text-brand" />
+                <FileText size={18} color="#2563eb" />
               </div>
             )}
-            <div className="min-w-0">
+            <div style={{ minWidth: 0 }}>
               <div className="text-sm font-semibold text-primary truncate">
                 {selectedFile.name}
               </div>
@@ -335,13 +418,14 @@ export const AdminDriverDocumentUploader: React.FC<
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             {localPreviewUrl && (
               <a
                 href={localPreviewUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs font-semibold text-brand inline-flex items-center gap-1"
+                className="text-xs font-semibold inline-flex items-center gap-1"
+                style={{ color: "#2563eb" }}
               >
                 <ExternalLink size={12} /> Preview
               </a>
@@ -361,20 +445,33 @@ export const AdminDriverDocumentUploader: React.FC<
       )}
 
       {uploading && (
-        <div className="flex flex-col gap-1">
-          <div className="flex justify-between text-xs text-secondary font-medium">
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: "0.75rem",
+              fontWeight: 500,
+              color: "var(--text-secondary)",
+            }}
+          >
             <span>Uploading to Cloudflare R2...</span>
             <span className="tabular-nums">{progress}%</span>
           </div>
           <div
-            className="w-full rounded-full overflow-hidden"
-            style={{ height: "6px", background: "var(--bg-surface-elevated)" }}
+            style={{
+              width: "100%",
+              height: "6px",
+              borderRadius: "9999px",
+              overflow: "hidden",
+              background: "var(--bg-surface-elevated)",
+            }}
           >
             <div
               style={{
                 width: `${progress}%`,
                 height: "100%",
-                background: "var(--brand-primary)",
+                background: "#2563eb",
                 transition: "width 0.15s ease",
               }}
             />
@@ -382,7 +479,15 @@ export const AdminDriverDocumentUploader: React.FC<
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "0.75rem",
+          flexWrap: "wrap",
+        }}
+      >
         <input
           type="text"
           value={notes}
@@ -390,7 +495,7 @@ export const AdminDriverDocumentUploader: React.FC<
           disabled={uploading}
           placeholder="Optional audit note (e.g. Received via WhatsApp / physical inspection)"
           className="form-input text-xs"
-          style={{ flex: "1 1 240px" }}
+          style={{ flex: "1 1 260px", height: "38px", borderRadius: "8px" }}
         />
         <Button
           type="button"
