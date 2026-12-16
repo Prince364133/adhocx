@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:adhocx_employee/features/home/home.dart';
 import 'package:adhocx_employee/features/home/widgets/employee_home_header.dart';
 import 'package:adhocx_employee/features/home/widgets/upcoming_trip_card.dart';
+import 'package:adhocx_employee/features/schedule/shifts/shift_details_view.dart';
 import 'package:adhocx_employee/models/employee_user.dart';
 import 'package:adhocx_employee/repositories/employee_auth_repository.dart';
 import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
@@ -86,6 +87,7 @@ final _screens = <String, Widget Function()>{
 EmployeeDataProvider _seededDataProvider({
   bool hasActiveTrip = true,
   List<Map<String, dynamic>> scheduledTrips = const [],
+  Map<String, dynamic> trackingData = const {},
 }) {
   SharedPreferences.setMockInitialValues({});
   final mockHttp = MockClient((req) async {
@@ -134,7 +136,7 @@ EmployeeDataProvider _seededDataProvider({
     }
     if (path.endsWith('/tracking')) {
       return http.Response(
-        jsonEncode({'data': {}}),
+        jsonEncode({'data': trackingData}),
         200,
         headers: {'content-type': 'application/json'},
       );
@@ -216,6 +218,12 @@ void _expectNoTripsTodayIllustration(WidgetTester tester) {
   );
 }
 
+Widget _tripDetailsScreen() => const ShiftDetailsView(
+      sectionKey: 'login',
+      badge: Text('Login shift'),
+      accent: AppColors.primary,
+    );
+
 void main() {
   for (final dark in [false, true]) {
     final mode = dark ? 'dark' : 'light';
@@ -281,6 +289,132 @@ void main() {
     expect(find.byTooltip('More trip actions'), findsNothing);
   });
 
+  testWidgets('active trip card opens the existing shift details route',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final router = GoRouter(
+      initialLocation: AppRoutes.homeUpcomingPickup,
+      routes: [
+        GoRoute(
+          path: AppRoutes.homeUpcomingPickup,
+          builder: (_, __) => const HomeUpcomingPickupScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.shiftDetailsLogin,
+          builder: (_, __) => _tripDetailsScreen(),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) =>
+                EmployeeAuthProvider(repository: _FakeAuthRepository()),
+          ),
+          ChangeNotifierProvider(create: (_) => EmployeeFeatureProvider()),
+          ChangeNotifierProvider<EmployeeDataProvider>.value(
+            value: _seededDataProvider(),
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.lightTheme,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Login trip'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trip Details'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeUpcomingPickupScreen), findsOneWidget);
+  });
+
+  testWidgets('live wait countdown uses only confirmed backend arrival data',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app(
+        HomeUpcomingPickupScreen(key: UniqueKey()),
+        dataProvider: _seededDataProvider(
+          trackingData: {
+            'stopId': 'stop-1',
+            'stopStatus': 'ARRIVED',
+            'dwellRemainingSeconds': 180,
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting Time: 03:00'), findsOneWidget);
+
+    await tester.pumpWidget(
+      _app(
+        HomeUpcomingPickupScreen(key: UniqueKey()),
+        dataProvider: _seededDataProvider(
+          trackingData: {
+            'stopId': 'stop-1',
+            'stopStatus': 'PENDING',
+            'dwellRemainingSeconds': 180,
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Waiting Time:'), findsNothing);
+
+    await tester.pumpWidget(
+      _app(
+        HomeUpcomingPickupScreen(key: UniqueKey()),
+        dataProvider: _seededDataProvider(
+          trackingData: {
+            'stopId': 'stop-1',
+            'stopStatus': 'ARRIVED',
+            'dwellRemainingSeconds': 0,
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Wait expired: 00:00'), findsOneWidget);
+  });
+
+  testWidgets('tapping the assigned driver opens real driver details',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app(
+        const HomeUpcomingPickupScreen(),
+        dataProvider: _seededDataProvider(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Arjun Reddy').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Driver details'), findsOneWidget);
+    expect(find.text('Profile photo not available'), findsOneWidget);
+    expect(find.text('Toyota Innova'), findsOneWidget);
+    expect(find.text('TS09UB7845'), findsOneWidget);
+  });
+
   testWidgets('View all opens the upcoming trips screen', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
@@ -296,6 +430,10 @@ void main() {
         GoRoute(
           path: AppRoutes.upcomingTrips,
           builder: (_, __) => const UpcomingTripsScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.shiftDetailsLogin,
+          builder: (_, __) => _tripDetailsScreen(),
         ),
       ],
     );
@@ -329,6 +467,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Upcoming trips'), findsNothing);
+    expect(find.text('Upcoming Trips'), findsOneWidget);
     expect(find.text('No upcoming trips'), findsOneWidget);
     expect(find.byType(EmptyScheduleIllustration), findsOneWidget);
     final illustration = tester.widget<EmptyScheduleIllustration>(
@@ -338,12 +477,18 @@ void main() {
     expect(illustration.height, 44);
     _expectClipboardIllustration(tester);
     expect(find.byType(EmployeeBottomNavBar), findsNothing);
-    expect(find.byType(EmployeeBackButton), findsNothing);
-    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+    expect(find.byType(EmployeeBackButton), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(find.textContaining('Live trip: Login'));
     await tester.pumpAndSettle();
-    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Trip Details'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Upcoming Trips'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeUpcomingPickupScreen), findsOneWidget);
   });
 
   testWidgets('no-show badge shows only positive counts', (tester) async {
@@ -449,7 +594,7 @@ void main() {
     expect(find.byType(UpcomingTripCard), findsOneWidget);
   });
 
-  testWidgets('live trip banner returns to the home screen', (tester) async {
+  testWidgets('live trip banner opens shift details', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -464,6 +609,10 @@ void main() {
         GoRoute(
           path: AppRoutes.upcomingTrips,
           builder: (_, __) => const UpcomingTripsScreen(),
+        ),
+        GoRoute(
+          path: AppRoutes.shiftDetailsLogin,
+          builder: (_, __) => _tripDetailsScreen(),
         ),
       ],
     );
@@ -492,12 +641,13 @@ void main() {
     expect(find.byIcon(Icons.warning_rounded), findsNothing);
     expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
     expect(find.text('SOS'), findsNothing);
-    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
     expect(find.text('Upcoming trips'), findsNothing);
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(find.textContaining('Live trip: Login'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Trip Details'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
   });
 
   testWidgets('home map expand opens the full-screen live map route',

@@ -263,11 +263,18 @@ class EmployeeApiClient {
     });
   }
 
-  Future<Map<String, dynamic>> delete(String endpoint) async {
+  Future<Map<String, dynamic>> delete(
+    String endpoint, {
+    dynamic body,
+  }) async {
     return _sendWithAuth((token) async {
       final uri = Uri.parse('$baseUrl$endpoint');
       final headers = _buildHeaders(token);
-      return _httpClient.delete(uri, headers: headers);
+      return _httpClient.delete(
+        uri,
+        headers: headers,
+        body: body == null ? null : jsonEncode(body),
+      );
     });
   }
 

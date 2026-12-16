@@ -7,6 +7,7 @@ import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 /// SOS sent confirmation screen.
 class SosAlertConfirmedScreen extends StatelessWidget {
@@ -14,7 +15,7 @@ class SosAlertConfirmedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onDark = Colors.white.withAlpha(179);
+    final p = EmployeePalette.of(context);
     Map<String, dynamic>? alert;
     try {
       final extra = GoRouterState.of(context).extra;
@@ -38,8 +39,8 @@ class SosAlertConfirmedScreen extends StatelessWidget {
       final dot = done
           ? AppColors.success
           : active
-              ? AppColors.accentBlue
-              : Colors.white.withAlpha(61);
+              ? p.accent
+              : p.textMuted;
       return Row(
         children: [
           Container(
@@ -66,7 +67,7 @@ class SosAlertConfirmedScreen extends StatelessWidget {
             child: Text(
               title,
               style: AppTypography.small(
-                color: Colors.white,
+                color: p.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -75,10 +76,12 @@ class SosAlertConfirmedScreen extends StatelessWidget {
             status,
             style: AppTypography.caption(
               color: done
-                  ? AppColors.accentGreenLight
+                  ? p.isDark
+                      ? AppColors.accentGreenLight
+                      : AppColors.successText
                   : active
-                      ? AppColors.primaryLight
-                      : Colors.white.withAlpha(97),
+                      ? p.accent
+                      : p.textMuted,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -87,13 +90,13 @@ class SosAlertConfirmedScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.slate800,
+      backgroundColor: p.background,
       appBar: EmployeeAppBar(
         backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
+        foregroundColor: p.textPrimary,
         leading: IconButton(
           tooltip: 'Close',
-          icon: Icon(Icons.close_rounded, color: onDark),
+          icon: Icon(Icons.close_rounded, color: p.textSecondary),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
       ),
@@ -101,129 +104,148 @@ class SosAlertConfirmedScreen extends StatelessWidget {
         child: Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.pageHorizontal,
-                  vertical: AppSpacing.lg,
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: const BoxDecoration(
-                        color: AppColors.success,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.check_rounded,
-                          color: Colors.white, size: 44),
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.pageHorizontal,
+                    vertical: AppSpacing.lg,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - AppSpacing.lg * 2)
+                          .clamp(0.0, double.infinity),
                     ),
-                    const SizedBox(height: AppSpacing.xl),
-                    Text(
-                      'SOS Alert Sent',
-                      style: AppTypography.h2(color: Colors.white),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Our safety team has been notified and is contacting you shortly.',
-                      textAlign: TextAlign.center,
-                      style: AppTypography.small(color: onDark),
-                    ),
-                    const SizedBox(height: AppSpacing.xxl),
-                    Container(
-                      width: double.infinity,
-                      padding: AppSpacing.paddingLg,
-                      decoration: BoxDecoration(
-                        color: AppColors.error.withAlpha(51),
-                        borderRadius: AppRadius.borderXxl,
-                        border: Border.all(color: AppColors.error),
-                      ),
-                      child: Row(
+                    child: IntrinsicHeight(
+                      child: Column(
                         children: [
-                          const Icon(Icons.headset_mic_rounded,
-                              color: AppColors.errorContainer, size: 24),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          Container(
+                            width: 80,
+                            height: 80,
+                            decoration: const BoxDecoration(
+                              color: AppColors.success,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.check_rounded,
+                                color: Colors.white, size: 48),
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                          Text(
+                            'SOS Alert Sent',
+                            style: AppTypography.h2(
+                              color: p.textPrimary,
+                              fontSize: 22,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            'Our safety team has been notified and is contacting you shortly.',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.body(color: p.textSecondary),
+                          ),
+                          const SizedBox(height: AppSpacing.xxl),
+                          Container(
+                            width: double.infinity,
+                            padding: AppSpacing.paddingLg,
+                            decoration: BoxDecoration(
+                              color: p.accentTint,
+                              borderRadius: AppRadius.borderXxl,
+                              border: Border.all(color: p.accent),
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  'Live Assistance',
-                                  style: AppTypography.small(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
+                                Icon(Icons.headset_mic_rounded,
+                                    color: p.accent, size: 24),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Live Assistance',
+                                        style: AppTypography.small(
+                                          color: p.textPrimary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'You can also place a direct call to our 24/7 safety desk below.',
+                                        style: AppTypography.caption(
+                                          color: p.textSecondary,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'You can also place a direct call to our 24/7 safety desk below.',
-                                  style: AppTypography.caption(color: onDark),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xxl),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(AppSpacing.lg + 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.slate900,
-                        borderRadius: AppRadius.borderXxl,
-                        border: Border.all(color: Colors.white.withAlpha(26)),
-                      ),
-                      child: Column(
-                        children: [
-                          step(
-                            'Alert Received',
-                            alertTime.isNotEmpty
-                                ? alertTime
-                                : 'Time unavailable',
-                            done: true,
-                          ),
-                          Divider(
-                              color: Colors.white.withAlpha(31),
-                              height: AppSpacing.xl),
-                          step('Command Center Status', alertStatus,
-                              active: true),
-                        ],
-                      ),
-                    ),
-                    if (smsAttempted > 0) ...[
-                      const SizedBox(height: AppSpacing.lg),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(15),
-                          borderRadius: AppRadius.borderLg,
-                          border: Border.all(
-                            color: Colors.white.withAlpha(51),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.sms_outlined,
-                              color: AppColors.accentGreenLight,
-                              size: 20,
+                          const SizedBox(height: AppSpacing.lg),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(AppSpacing.lg + 2),
+                            decoration: BoxDecoration(
+                              color: p.surfaceElevated,
+                              borderRadius: AppRadius.borderXxl,
+                              border: Border.all(color: p.border),
                             ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                smsSimulated > 0
-                                    ? 'SMS alerts queued for $smsAttempted emergency contact${smsAttempted == 1 ? '' : 's'} (simulated in this environment).'
-                                    : 'SOS SMS alerts sent to $smsSent of $smsAttempted emergency contact${smsAttempted == 1 ? '' : 's'}.',
-                                style: AppTypography.small(color: onDark),
+                            child: Column(
+                              children: [
+                                step(
+                                  'Alert Received',
+                                  alertTime.isNotEmpty
+                                      ? alertTime
+                                      : 'Time unavailable',
+                                  done: true,
+                                ),
+                                Divider(
+                                  color: p.border,
+                                  height: AppSpacing.xl,
+                                ),
+                                step('Command Center Status', alertStatus,
+                                    active: true),
+                              ],
+                            ),
+                          ),
+                          if (smsAttempted > 0) ...[
+                            const SizedBox(height: AppSpacing.lg),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(AppSpacing.md),
+                              decoration: BoxDecoration(
+                                color: p.surface,
+                                borderRadius: AppRadius.borderLg,
+                                border: Border.all(color: p.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.sms_outlined,
+                                    color: p.isDark
+                                        ? AppColors.accentGreenLight
+                                        : AppColors.successText,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      smsSimulated > 0
+                                          ? 'SMS alerts queued for $smsAttempted emergency contact${smsAttempted == 1 ? '' : 's'} (simulated in this environment).'
+                                          : 'SOS SMS alerts sent to $smsSent of $smsAttempted emergency contact${smsAttempted == 1 ? '' : 's'}.',
+                                      style: AppTypography.small(
+                                        color: p.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -236,7 +258,9 @@ class SosAlertConfirmedScreen extends StatelessWidget {
               ),
               child: EmployeePrimaryButton(
                 label: 'Call Safety Team Now',
-                backgroundColor: AppColors.accentBlue,
+                backgroundColor: p.isDark
+                    ? AppColors.primaryLight
+                    : AppColors.employeeHeader,
                 onPressed: () => context.push(AppRoutes.safetyTeamCall),
               ),
             ),

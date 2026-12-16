@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -8,7 +6,7 @@ import 'package:adhocx_employee/features/driver/profiles/contact_driver_actions.
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
-import 'package:adhocx_employee/shared/maps/map_env.dart';
+import 'package:adhocx_employee/shared/components/trip/live_wait_countdown.dart';
 import 'package:adhocx_employee/shared/illustrations/trip_illustrations.dart';
 import 'package:adhocx_employee/features/home/widgets/employee_home_header.dart';
 import 'package:adhocx_employee/features/home/widgets/upcoming_trip_card.dart';
@@ -134,7 +132,8 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
     final startOfToday = DateTime(today.year, today.month, today.day);
     final scheduleList =
         dataProvider?.scheduleItems ?? const <Map<String, dynamic>>[];
-    final todayNoShowTrip = scheduleList.cast<Map<String, dynamic>?>().firstWhere(
+    final todayNoShowTrip =
+        scheduleList.cast<Map<String, dynamic>?>().firstWhere(
       (trip) {
         if (trip == null) return false;
         final date = DateTime.tryParse(trip['date']?.toString() ?? '');
@@ -429,14 +428,14 @@ class _ActiveTripContent extends StatelessWidget {
       trip['plannedEta']?.toString(),
     );
     final etaMinutes = trip['etaMinutes'] ?? trackingEtaMinutes;
-    final stopStatus = (trip['stopStatus'] ?? tracking?['stopStatus'] ?? '')
+    final stopStatus = (tracking?['stopStatus'] ?? trip['stopStatus'] ?? '')
         .toString()
         .toUpperCase();
-    final isArrived = stopStatus == 'ARRIVED';
+    final isArrived =
+        tracking?['isDriverArrived'] == true || stopStatus == 'ARRIVED';
     final isBoarded = stopStatus == 'BOARDED';
-    final rawDwell = tracking?['dwellRemainingSeconds'] ??
-        trip['dwellRemainingSeconds'] ??
-        (isArrived ? 300 : null);
+    final rawDwell =
+        tracking?['dwellRemainingSeconds'] ?? trip['dwellRemainingSeconds'];
     final heading = isBoarded
         ? 'Boarded — En route'
         : isArrived
@@ -448,21 +447,40 @@ class _ActiveTripContent extends StatelessWidget {
                     : isDrop
                         ? 'Logout trip'
                         : 'Login trip');
-    final otp = (trip['boardingOtp'] ?? tracking?['boardingOtp'])?.toString() ?? '';
+    final otp =
+        (trip['boardingOtp'] ?? tracking?['boardingOtp'])?.toString() ?? '';
     final driverSource = trip['driver'] ?? tracking?['driver'];
     final driver =
         driverSource is Map ? Map<String, dynamic>.from(driverSource) : null;
     final vehicleSource = trip['vehicle'] ?? tracking?['vehicle'];
-    final vehicle = vehicleSource is Map
-        ? Map<String, dynamic>.from(vehicleSource)
-        : null;
+    final vehicle =
+        vehicleSource is Map ? Map<String, dynamic>.from(vehicleSource) : null;
+    final driverName = driver?['name']?.toString() ??
+        driver?['fullName']?.toString() ??
+        'Driver not assigned';
     final driverPhone =
         driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
+    final driverPhotoUrl =
+        firstDriverPhotoUrl([trip['driver'], tracking?['driver']]);
+    final vehicleModel = vehicle?['model']?.toString() ??
+        vehicle?['vehicleType']?.toString() ??
+        '';
+    final vehicleNumber = vehicle?['registrationNumber']?.toString() ??
+        vehicle?['plateNumber']?.toString() ??
+        '';
+    final vehicleType = vehicle?['vehicleType']?.toString();
+    final vehicleColor = vehicle?['color']?.toString();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppCard(
+          onTap: () => context.push(
+            isDrop
+                ? AppRoutes.shiftDetailsOvernight
+                : AppRoutes.shiftDetailsLogin,
+            extra: trip,
+          ),
           padding: EdgeInsets.zero,
           borderColor: AppColors.employeeBorder,
           borderRadius: AppRadius.borderXxl,
@@ -474,12 +492,23 @@ class _ActiveTripContent extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      tripType,
-                      style: AppTypography.caption(
-                        color: p.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tripType,
+                            style: AppTypography.caption(
+                              color: p.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (isArrived && rawDwell is num)
+                          LiveWaitCountdown(
+                            initialSeconds: rawDwell.round(),
+                            compact: true,
+                          ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
@@ -527,12 +556,6 @@ class _ActiveTripContent extends StatelessWidget {
                         label: isDrop ? 'Drop' : 'Office',
                         address: officeAddress,
                       ),
-                    if (isArrived && rawDwell is num && rawDwell > 0) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      _LiveWaitCountdownBanner(
-                        initialSeconds: rawDwell.toInt(),
-                      ),
-                    ],
                     if (otp.isNotEmpty && !isBoarded) ...[
                       const SizedBox(height: AppSpacing.md),
                       Container(
@@ -574,98 +597,27 @@ class _ActiveTripContent extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         _DriverContactCard(
-          name: driver?['name']?.toString() ??
-              driver?['fullName']?.toString() ??
-              'Driver not assigned',
-          vehicleModel: vehicle?['model']?.toString() ??
-              vehicle?['vehicleType']?.toString() ??
-              '',
-          vehicleNumber: vehicle?['registrationNumber']?.toString() ??
-              vehicle?['plateNumber']?.toString() ??
-              '',
+          name: driverName,
+          vehicleModel: vehicleModel,
+          vehicleNumber: vehicleNumber,
+          photoUrl: driverPhotoUrl,
           onCall: driver == null
               ? null
               : () => launchDriverCall(context, driverPhone),
+          onTap: driver == null
+              ? null
+              : () => showDriverDetailsDialog(
+                    context,
+                    name: driverName,
+                    photoUrl: driverPhotoUrl,
+                    phone: driverPhone,
+                    vehicleModel: vehicleModel,
+                    vehicleNumber: vehicleNumber,
+                    vehicleType: vehicleType,
+                    vehicleColor: vehicleColor,
+                  ),
         ),
       ],
-    );
-  }
-}
-
-class _LiveWaitCountdownBanner extends StatefulWidget {
-  final int initialSeconds;
-
-  const _LiveWaitCountdownBanner({required this.initialSeconds});
-
-  @override
-  State<_LiveWaitCountdownBanner> createState() =>
-      _LiveWaitCountdownBannerState();
-}
-
-class _LiveWaitCountdownBannerState extends State<_LiveWaitCountdownBanner> {
-  late int _remainingSeconds;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _remainingSeconds = widget.initialSeconds.clamp(0, 300);
-    if (!isFlutterTestEnv && _remainingSeconds > 0) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || _remainingSeconds <= 0) {
-          _timer?.cancel();
-          return;
-        }
-        setState(() => _remainingSeconds--);
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _LiveWaitCountdownBanner oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialSeconds != widget.initialSeconds) {
-      _remainingSeconds = widget.initialSeconds.clamp(0, 300);
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final mins = (_remainingSeconds ~/ 60).toString().padLeft(2, '0');
-    final secs = (_remainingSeconds % 60).toString().padLeft(2, '0');
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.warningContainer,
-        borderRadius: AppRadius.borderMd,
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.timer_rounded, size: 16, color: AppColors.warningText),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              _remainingSeconds > 0
-                  ? '5-min waiting timer: $mins:$secs remaining'
-                  : '5-min waiting window elapsed',
-              style: AppTypography.caption(
-                color: AppColors.warningText,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -817,30 +769,31 @@ class _DriverContactCard extends StatelessWidget {
   final String name;
   final String vehicleModel;
   final String vehicleNumber;
+  final String? photoUrl;
   final VoidCallback? onCall;
+  final VoidCallback? onTap;
 
   const _DriverContactCard({
     required this.name,
     required this.vehicleModel,
     required this.vehicleNumber,
+    required this.photoUrl,
     required this.onCall,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     return AppCard(
-      borderColor: AppColors.employeeBorder,
+      onTap: onTap,
+      borderColor: p.border,
       borderRadius: AppRadius.borderXxl,
       child: Row(
         children: [
-          const CircleAvatar(
+          DriverPhotoAvatar(
+            photoUrl: photoUrl,
             radius: 24,
-            backgroundColor: AppColors.employeeTint,
-            child: Icon(
-              Icons.person_rounded,
-              color: AppColors.employeeHeader,
-            ),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -888,6 +841,8 @@ class _DriverContactCard extends StatelessWidget {
               ),
             ),
           ],
+          if (onTap != null)
+            Icon(Icons.chevron_right_rounded, color: p.textSecondary),
         ],
       ),
     );

@@ -6,6 +6,7 @@ import { DatabaseService } from '../src/database/database.service';
 import { RedisService } from '../src/redis/redis.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { AuditService } from '../src/modules/audit/audit.service';
+import { StorageService } from '../src/common/storage/storage.service';
 import {
   BadRequestException,
   ConflictException,
@@ -26,6 +27,9 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
   let mockRedisClient: any;
   let mockNotifications: any;
   let mockAudit: any;
+  let mockStorage: any;
+
+  afterEach(() => jest.useRealTimers());
 
   const mockTenant = {
     id: 'tenant-acme-1',
@@ -98,6 +102,9 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
 
     mockAudit = {
       log: jest.fn().mockResolvedValue(undefined),
+    };
+    mockStorage = {
+      getDocumentAccessUrl: jest.fn(async (url: string) => `signed:${url}`),
     };
 
     mockDb = {
@@ -179,6 +186,7 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
         { provide: RedisService, useValue: mockRedis },
         { provide: NotificationsService, useValue: mockNotifications },
         { provide: AuditService, useValue: mockAudit },
+        { provide: StorageService, useValue: mockStorage },
       ],
     }).compile();
 
@@ -220,7 +228,7 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
   });
 
   describe('2. Commuter 7-Day Schedule API (/corporate/me/schedule)', () => {
-    it('aggregates scheduled shift rides and calculates 9-hour cancellation lock correctly', async () => {
+    it('aggregates scheduled shift rides and applies the 12-hour cancellation lock', async () => {
       mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
 
       const now = new Date();
@@ -275,11 +283,93 @@ describe('Corporate ETS Workstream C: Rider Self-Service API, SOS FSM & Support 
       const lockedItem = res.schedule.find((s) => s.requestId === 'req-locked-1')!;
       expect(futureItem).toBeDefined();
       expect(lockedItem).toBeDefined();
-      expect(futureItem.canCancel).toBe(true); // 48h away >= 9h cutoff
+      expect(futureItem.canCancel).toBe(true); // 48h away >= 12h cutoff
       expect(futureItem.canReschedule).toBe(true);
-      expect(lockedItem.canCancel).toBe(false); // 2h away < 9h cutoff (STRICTLY LOCKED)
+      expect(lockedItem.canCancel).toBe(false); // 2h away < 12h cutoff (STRICTLY LOCKED)
       expect(lockedItem.canReschedule).toBe(false);
       expect(lockedItem.vehicleCategory).toBe('SUV');
+    });
+
+    it('blocks direct stop cancellation inside 12 hours and allows the exact boundary', async () => {
+      const pickupAt = new Date('2026-12-17T02:30:00Z');
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+      mockDb.corporateRouteStop.findFirst.mockResolvedValue({
+        id: 'stop-cancel-1',
+        employeeId: mockEmployeeFemale.id,
+        routeId: 'route-cancel-1',
+        transportRequestId: null,
+        status: 'PENDING',
+        plannedEta: pickupAt,
+        route: {
+          status: 'ASSIGNED',
+          targetPickup1Time: pickupAt,
+          assignedPassengerCount: 1,
+        },
+      });
+
+      jest.useFakeTimers().setSystemTime(
+        new Date(pickupAt.getTime() - 11 * 60 * 60 * 1000),
+      );
+      await expect(
+        riderService.cancelRiderStop('user-priya-1', 'stop-cancel-1'),
+      ).rejects.toThrow('12-hour cutoff');
+      expect(mockDb.corporateRouteStop.update).not.toHaveBeenCalled();
+
+      jest.setSystemTime(
+        new Date(pickupAt.getTime() - 12 * 60 * 60 * 1000),
+      );
+      await expect(
+        riderService.cancelRiderStop('user-priya-1', 'stop-cancel-1'),
+      ).resolves.toMatchObject({ status: 'CANCELLED' });
+      expect(mockDb.corporateRouteStop.update).toHaveBeenCalled();
+    });
+
+    describe('2a. Next Trip Card API (/corporate/me/trips/next)', () => {
+      it('returns the assigned driver profile photo from existing KYC storage', async () => {
+        mockDb.corporateEmployee.findFirst.mockResolvedValue(mockEmployeeFemale);
+        mockDb.corporateRouteStop.findFirst.mockResolvedValue({
+          id: 'stop-next-1',
+          routeId: 'route-next-1',
+          status: 'PENDING',
+          stopSequence: 1,
+          plannedEta: new Date('2026-12-17T02:30:00Z'),
+          actualArrivalTime: null,
+          actualDepartureTime: null,
+          boardingOtp: '4829',
+          latitude: 17.4486,
+          longitude: 78.3908,
+          addressText: 'Green Meadows',
+          route: {
+            id: 'route-next-1',
+            shiftDate: new Date('2026-12-17T00:00:00Z'),
+            shiftTime: '08:00',
+            direction: 'LOGIN',
+            status: 'ASSIGNED',
+            office: mockOffice,
+            driver: {
+              ...mockDriver,
+              kycDocuments: { profilePhotoUrl: 'drivers/ramesh-profile.jpg' },
+            },
+            vehicle: {
+              id: 'vehicle-next-1',
+              registrationNumber: 'TS09UB4521',
+              model: 'Maruti Suzuki Dzire',
+              vehicleType: 'SEDAN',
+            },
+            stops: [],
+          },
+        });
+
+        const nextTrip = await riderService.getRiderNextTrip('user-priya-1');
+
+        if (!nextTrip.hasActiveTrip) {
+          throw new Error('Expected the active trip card response.');
+        }
+        expect(nextTrip.driver?.photoUrl).toBe('signed:drivers/ramesh-profile.jpg');
+        expect(mockStorage.getDocumentAccessUrl).toHaveBeenCalledWith(
+          'drivers/ramesh-profile.jpg',
+        );
+      });
     });
   });
 

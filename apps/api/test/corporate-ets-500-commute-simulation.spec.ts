@@ -892,9 +892,9 @@ describe('Corporate ETS Enterprise 500-Commuter Full-Lifecycle Simulation & Stre
   });
 
   // =========================================================================
-  // SIMULATION 11: 9-Hour Advance Shift Reschedule & Cutoff Rule
+  // SIMULATION 11: 12-Hour Advance Cancellation Cutoff Rule
   // =========================================================================
-  it('Simulation 11: Allows reschedule >9h before shift, strictly locks modification <9h before shift', async () => {
+  it('Simulation 11: Allows cancellation >12h before shift and locks it inside the cutoff', async () => {
 
     const reqFuture = {
       id: 'req-sim-future',
@@ -925,7 +925,7 @@ describe('Corporate ETS Enterprise 500-Commuter Full-Lifecycle Simulation & Stre
         employeeId: 'emp-id-1',
         action: 'CANCEL',
       }),
-    ).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 6 hours/);
+    ).rejects.toThrow(/Modification locked: Cancellation must be submitted at least 12 hours/);
   });
 
   // =========================================================================

@@ -93,6 +93,7 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
     return Scaffold(
       backgroundColor:
           p.isDark ? AppColors.bgDark : AppColors.employeeBackground,
+      appBar: const EmployeeAppBar(title: 'Upcoming Trips'),
       body: SafeArea(
         child: Column(
           children: [
@@ -111,7 +112,18 @@ class _UpcomingTripsScreenState extends State<UpcomingTripsScreen> {
                     if (data?.nextTrip?['hasActiveTrip'] == true) ...[
                       _LiveTripBanner(
                         trip: data!.nextTrip!,
-                        onTap: () => context.go(AppRoutes.homeUpcomingPickup),
+                        onTap: () {
+                          final trip = data!.nextTrip!;
+                          final direction = (trip['direction'] ?? '')
+                              .toString()
+                              .toUpperCase();
+                          context.push(
+                            direction == 'LOGOUT' || direction == 'DROP'
+                                ? AppRoutes.shiftDetailsOvernight
+                                : AppRoutes.shiftDetailsLogin,
+                            extra: trip,
+                          );
+                        },
                       ),
                       const SizedBox(height: AppSpacing.lg),
                     ],
@@ -241,7 +253,7 @@ class _LiveTripBanner extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Icon(
-                Icons.arrow_back_rounded,
+                Icons.chevron_right_rounded,
                 color: p.accent,
                 size: 18,
               ),

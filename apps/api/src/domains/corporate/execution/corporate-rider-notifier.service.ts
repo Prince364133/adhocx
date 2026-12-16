@@ -476,6 +476,24 @@ export class CorporateRiderNotifier {
           routeId: ctx.routeId,
           stopId: ctx.stopId ?? '',
           employeeId: ctx.employeeId,
+          ...(ctx.payload?.driverName
+            ? { driverName: String(ctx.payload.driverName) }
+            : {}),
+          ...(ctx.payload?.vehicleModel
+            ? { vehicleModel: String(ctx.payload.vehicleModel) }
+            : {}),
+          ...(ctx.payload?.vehicleNumber
+            ? { vehicleNumber: String(ctx.payload.vehicleNumber) }
+            : {}),
+          ...(ctx.payload?.vehicleType
+            ? { vehicleType: String(ctx.payload.vehicleType) }
+            : {}),
+          ...(event === 'ARRIVED' && ctx.payload?.dwellSeconds != null
+            ? { dwellSeconds: Number(ctx.payload.dwellSeconds) }
+            : {}),
+          ...(event === 'ARRIVED' && ctx.payload?.arrivalTime
+            ? { arrivalTime: new Date(ctx.payload.arrivalTime).toISOString() }
+            : {}),
           ...(ctx.payload?.boardingOtp && (event === 'ASSIGNED' || event === 'ARRIVED')
             ? { boardingOtp: String(ctx.payload.boardingOtp) }
             : {}),
@@ -592,12 +610,30 @@ export class CorporateRiderNotifier {
           body: 'Your cab is heading to your pickup point now. Please be ready at the pickup point.',
         };
       case 'ARRIVED':
-        return {
-          title: 'Cab has arrived',
-          body: p.boardingOtp
-            ? `Your cab has arrived! 5-minute boarding timer started. Share OTP ${p.boardingOtp} with your driver.`
-            : 'Your cab has arrived! 5-minute boarding timer started.',
-        };
+        {
+          const dwellSeconds = Number(p.dwellSeconds);
+          const waitLabel =
+            Number.isFinite(dwellSeconds) && dwellSeconds > 0
+              ? `${Math.max(1, Math.ceil(dwellSeconds / 60))}-minute waiting time started.`
+              : 'Your waiting time has started.';
+          const vehicle = [p.vehicleModel, p.vehicleNumber].filter(Boolean).join(' ');
+          const details = [
+            p.driverName ? `Driver: ${p.driverName}.` : '',
+            vehicle ? `Vehicle: ${vehicle}.` : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          return {
+            title: 'Your driver has arrived at your pickup location!',
+            body: [
+              details,
+              waitLabel,
+              p.boardingOtp ? `Share OTP ${p.boardingOtp} with your driver.` : '',
+            ]
+              .filter(Boolean)
+              .join(' '),
+          };
+        }
       case 'BOARDED':
         return { title: 'Boarding confirmed', body: 'You are on board. Have a safe ride!' };
       case 'NO_SHOW':

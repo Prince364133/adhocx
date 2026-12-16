@@ -130,7 +130,8 @@ void main() {
       MultiProvider(
         providers: [
           Provider<EmployeeApiClient>(
-            create: (_) => EmployeeApiClient(baseUrl: 'https://api.example.com'),
+            create: (_) =>
+                EmployeeApiClient(baseUrl: 'https://api.example.com'),
           ),
           ChangeNotifierProvider<EmployeeAuthProvider>.value(
             value: authProvider,
@@ -189,7 +190,8 @@ void main() {
     expect(repo.noShowsCalls, 1);
     expect(repo.noShowStatusCalls, 1);
     expect(find.text('Marked as No-Show'), findsOneWidget);
-    expect(find.textContaining('Employee did not answer gate call'), findsOneWidget);
+    expect(find.textContaining('Employee did not answer gate call'),
+        findsOneWidget);
 
     messengerKey.currentState?.clearSnackBars();
     await tester.pumpAndSettle();
@@ -208,5 +210,97 @@ void main() {
     expect(repo.nextTripCalls, 3);
     expect(repo.scheduleCalls, 3);
     expect(find.text('Return Trip Automatically Cancelled'), findsOneWidget);
+  });
+
+  testWidgets(
+      'arrival alert shows assigned details, dedupes and opens the trip',
+      (tester) async {
+    final messengerKey = GlobalKey<ScaffoldMessengerState>();
+    final repo = _SpyEmployeeRiderRepository();
+    final dataProvider = EmployeeDataProvider(repository: repo);
+    final authProvider =
+        EmployeeAuthProvider(repository: _StubEmployeeAuthRepository());
+    await authProvider.ensureSessionChecked();
+    var openedTrip = false;
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<EmployeeApiClient>(
+            create: (_) =>
+                EmployeeApiClient(baseUrl: 'https://api.example.com'),
+          ),
+          ChangeNotifierProvider<EmployeeAuthProvider>.value(
+            value: authProvider,
+          ),
+          ChangeNotifierProvider<EmployeeDataProvider>.value(
+            value: dataProvider,
+          ),
+        ],
+        child: MaterialApp(
+          scaffoldMessengerKey: messengerKey,
+          home: NotificationRealtimeListener(
+            scaffoldMessengerKey: messengerKey,
+            onOpenTrip: (_) async {
+              openedTrip = true;
+            },
+            child: const Scaffold(body: Text('Home')),
+          ),
+        ),
+      ),
+    );
+
+    final state = tester.state<NotificationRealtimeListenerState>(
+      find.byType(NotificationRealtimeListener),
+    );
+    const arrival = EmployeeRealtimeEvent(
+      channel: 'user:u-emp-1',
+      event: 'CAB_ARRIVED_AT_STOP',
+      payload: {
+        'routeId': 'route-1',
+        'stopId': 'stop-1',
+        'driverName': 'Ravi Kumar',
+        'vehicleModel': 'Dzire',
+        'vehicleNumber': 'TS09AB1234',
+        'dwellSeconds': 180,
+      },
+    );
+    state.handleRealtimeEvent(arrival);
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Your driver has arrived at your pickup location!'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Ravi Kumar'), findsOneWidget);
+    expect(find.textContaining('TS09AB1234'), findsOneWidget);
+    expect(find.text('Open trip'), findsOneWidget);
+    expect(find.text('Dismiss'), findsOneWidget);
+
+    state.handleRealtimeEvent(
+      const EmployeeRealtimeEvent(
+        channel: 'user:u-emp-1',
+        event: 'NEW_NOTIFICATION',
+        payload: {
+          'title': 'Your driver has arrived at your pickup location!',
+          'data': {
+            'action': 'CORPORATE_RIDE_ARRIVED',
+            'routeId': 'route-1',
+            'stopId': 'stop-1',
+          },
+        },
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.text('Your driver has arrived at your pickup location!'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('Open trip'));
+    await tester.tap(find.text('Open trip'));
+    await tester.pump();
+    expect(openedTrip, isTrue);
   });
 }

@@ -511,7 +511,7 @@ describe('Corporate ETS Rider Notifications', () => {
       expect(notifications.sendPushToUser).toHaveBeenCalledWith(
         'user-3',
         expect.objectContaining({
-          title: 'Cab has arrived',
+          title: 'Your driver has arrived at your pickup location!',
           type: 'TRIP_STATUS',
           data: expect.objectContaining({
             category: 'TRIP',
@@ -519,6 +519,32 @@ describe('Corporate ETS Rider Notifications', () => {
           }),
         }),
       );
+    });
+
+    it('sends confirmed arrival with assigned driver, vehicle and configured dwell details', async () => {
+      await service.arriveAtStop(ROUTE_ID, stopId(1), stopCoord(1));
+
+      const event = eventsFor('emp-1', 'CAB_ARRIVED_AT_STOP')[0];
+      expect(event.payload).toMatchObject({
+        driverName: 'Ravi Kumar',
+        vehicleModel: 'Dzire',
+        vehicleNumber: 'TS09AB1234',
+        dwellSeconds: 300,
+      });
+
+      const push = notifications.sendPushToUser.mock.calls.find(
+        (call: any[]) => call[1].data.action === 'CORPORATE_RIDE_ARRIVED',
+      );
+      expect(push?.[1]).toMatchObject({
+        title: 'Your driver has arrived at your pickup location!',
+        body: expect.stringContaining('Driver: Ravi Kumar'),
+        data: expect.objectContaining({
+          driverName: 'Ravi Kumar',
+          vehicleModel: 'Dzire',
+          vehicleNumber: 'TS09AB1234',
+          dwellSeconds: 300,
+        }),
+      });
     });
 
     it('employee with no linked app account gets websocket only', async () => {

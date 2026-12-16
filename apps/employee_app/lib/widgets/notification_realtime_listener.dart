@@ -1,10 +1,15 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../services/employee_api_client.dart';
-import '../../services/notification_realtime_client.dart';
-import '../../state/employee_auth_provider.dart';
-import '../../state/employee_data_provider.dart';
+import '../services/employee_api_client.dart';
+import '../services/employee_push_notification_service.dart';
+import '../services/notification_realtime_client.dart';
+import '../shared/maps/map_env.dart';
+import '../state/employee_auth_provider.dart';
+import '../state/employee_data_provider.dart';
 
 /// Keeps a Server-Sent Events subscription to the signed-in employee's
 /// personal `user:<id>` notification & rider lifecycle channel alive,
@@ -15,10 +20,14 @@ class NotificationRealtimeListener extends StatefulWidget {
     super.key,
     required this.child,
     required this.scaffoldMessengerKey,
+    this.pushNotificationService,
+    this.onOpenTrip,
   });
 
   final Widget child;
   final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey;
+  final EmployeePushNotificationService? pushNotificationService;
+  final PushPayloadCallback? onOpenTrip;
 
   @override
   State<NotificationRealtimeListener> createState() =>
@@ -26,8 +35,7 @@ class NotificationRealtimeListener extends StatefulWidget {
 }
 
 class NotificationRealtimeListenerState
-    extends State<NotificationRealtimeListener>
-    with WidgetsBindingObserver {
+    extends State<NotificationRealtimeListener> with WidgetsBindingObserver {
   static const Set<String> _tripRefreshEvents = {
     'NEW_NOTIFICATION',
     'CAB_ASSIGNED',
@@ -45,8 +53,13 @@ class NotificationRealtimeListenerState
 
   late final EmployeeRealtimeClient _client;
   EmployeeAuthProvider? _auth;
+  AudioPlayer? _arrivalPlayer;
+  EmployeePushNotificationService? _pushNotificationService;
+  final Set<String> _seenArrivalEvents = <String>{};
   DateTime? _lastBannerAt;
   String? _lastBannerKey;
+  bool _arrivalAlertActive = false;
+  bool _arrivalAcknowledged = true;
 
   @override
   void initState() {
@@ -63,12 +76,18 @@ class NotificationRealtimeListenerState
     if (state == AppLifecycleState.resumed) {
       _syncSubscription();
       _refreshRiderState('RESUMED');
+      if (_arrivalAlertActive && !_arrivalAcknowledged) {
+        unawaited(_playArrivalSound());
+      }
+    } else {
+      unawaited(_stopArrivalSound());
     }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _pushNotificationService = widget.pushNotificationService;
     final auth = context.read<EmployeeAuthProvider>();
     if (!identical(auth, _auth)) {
       _auth?.removeListener(_syncSubscription);
@@ -83,6 +102,8 @@ class NotificationRealtimeListenerState
     WidgetsBinding.instance.removeObserver(this);
     _auth?.removeListener(_syncSubscription);
     _client.dispose();
+    unawaited(_stopArrivalSound());
+    unawaited(_arrivalPlayer?.dispose());
     super.dispose();
   }
 
@@ -90,6 +111,7 @@ class NotificationRealtimeListenerState
     final auth = _auth;
     if (auth == null || !auth.isAuthenticated || auth.currentUser == null) {
       _client.disconnect();
+      unawaited(_pushNotificationService?.dispose());
       return;
     }
     final api = context.read<EmployeeApiClient>();
@@ -97,6 +119,15 @@ class NotificationRealtimeListenerState
       baseUrl: api.baseUrl,
       tokenProvider: api.getAccessToken,
     );
+    final push = _pushNotificationService;
+    if (push != null) {
+      unawaited(
+        push.initialize(
+          onMessageOpened: _handlePushOpened,
+          onForegroundMessage: _handleForegroundPush,
+        ),
+      );
+    }
   }
 
   void _refreshAllOnConnect() {
@@ -105,11 +136,14 @@ class NotificationRealtimeListenerState
   }
 
   void _refreshRiderState(String eventName) {
+    unawaited(_refreshRiderStateAsync(eventName));
+  }
+
+  Future<void> _refreshRiderStateAsync(String eventName) async {
     if (!mounted) return;
     try {
       final data = context.read<EmployeeDataProvider>();
       data.loadNotifications(force: true);
-      data.loadNextTrip(force: true);
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       data.loadSchedule(
@@ -117,8 +151,13 @@ class NotificationRealtimeListenerState
         endDate: today.add(const Duration(days: 7)),
         force: true,
       );
-      if (data.activeStopId != null || data.activeRouteId != null) {
-        data.loadTracking(force: true);
+      final nextTrip = await data.loadNextTrip(force: true);
+      final trackingId =
+          nextTrip?['stopId']?.toString() ?? nextTrip?['routeId']?.toString();
+      if (nextTrip?['hasActiveTrip'] == true &&
+          trackingId != null &&
+          trackingId.isNotEmpty) {
+        await data.loadTracking(tripOrStopId: trackingId, force: true);
       }
       if (eventName == 'CONNECTED' ||
           eventName == 'RESUMED' ||
@@ -128,7 +167,9 @@ class NotificationRealtimeListenerState
         data.loadNoShows(force: true);
         data.loadNoShowStatus(force: true);
       }
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('[NotificationRealtimeListener] Rider refresh failed: $error');
+    }
   }
 
   @visibleForTesting
@@ -141,8 +182,12 @@ class NotificationRealtimeListenerState
     if (event.event == 'NEW_NOTIFICATION') {
       final title = p['title']?.toString().trim() ?? 'Notification';
       final body = p['body']?.toString().trim() ?? '';
+      final notificationData = p['data'] is Map
+          ? Map<String, dynamic>.from(p['data'] as Map)
+          : const <String, dynamic>{};
       final actionKey =
-          p['data'] is Map ? (p['data']['action']?.toString() ?? '') : '';
+          (notificationData['action'] ?? notificationData['event'] ?? '')
+              .toString();
       return (
         title: title,
         body: body,
@@ -174,11 +219,9 @@ class NotificationRealtimeListenerState
         );
       case 'CAB_ARRIVED_AT_STOP':
         return (
-          title: 'Driver Arrived at Pickup',
-          body: otp.isNotEmpty
-              ? 'Share PIN $otp when boarding (5-minute waiting window started).'
-              : 'Please board within 5 minutes.',
-          dedupKey: 'CAB_ARRIVED_AT_STOP',
+          title: 'Your driver has arrived at your pickup location!',
+          body: _arrivalMessage(p),
+          dedupKey: 'CORPORATE_RIDE_ARRIVED',
         );
       case 'BOARDING_CONFIRMED':
         return (
@@ -234,6 +277,14 @@ class NotificationRealtimeListenerState
     final banner = _bannerForEvent(event);
     if (banner == null) return;
 
+    if (_isArrivalEvent(event)) {
+      final arrivalKey = _arrivalKey(event);
+      if (!_seenArrivalEvents.add(arrivalKey)) return;
+      if (_seenArrivalEvents.length > 128) _seenArrivalEvents.clear();
+      _showArrivalAlert(event, banner);
+      return;
+    }
+
     final now = DateTime.now();
     if (_lastBannerKey == banner.dedupKey &&
         _lastBannerAt != null &&
@@ -267,6 +318,156 @@ class NotificationRealtimeListenerState
         duration: const Duration(seconds: 5),
       ),
     );
+  }
+
+  bool _isArrivalEvent(EmployeeRealtimeEvent event) {
+    if (event.event == 'CAB_ARRIVED_AT_STOP') return true;
+    if (event.event != 'NEW_NOTIFICATION') return false;
+    final data = event.payload['data'];
+    if (data is! Map) return false;
+    return (data['action'] ?? data['event']).toString() ==
+        'CORPORATE_RIDE_ARRIVED';
+  }
+
+  String _arrivalKey(EmployeeRealtimeEvent event) {
+    final payload =
+        event.event == 'NEW_NOTIFICATION' && event.payload['data'] is Map
+            ? Map<String, dynamic>.from(event.payload['data'] as Map)
+            : event.payload;
+    final routeId = payload['routeId']?.toString() ?? '';
+    final stopId = payload['stopId']?.toString() ?? '';
+    if (routeId.isNotEmpty && stopId.isNotEmpty) return '$routeId:$stopId';
+    return payload['notificationKey']?.toString() ??
+        payload['notificationId']?.toString() ??
+        event.timestamp ??
+        'arrival:${DateTime.now().millisecondsSinceEpoch}';
+  }
+
+  String _arrivalMessage(Map<String, dynamic> payload) {
+    final driverName = payload['driverName']?.toString().trim() ?? '';
+    final vehicle = [
+      payload['vehicleModel']?.toString().trim() ?? '',
+      payload['vehicleNumber']?.toString().trim() ?? '',
+      payload['vehicleType']?.toString().trim() ?? '',
+    ].where((part) => part.isNotEmpty).join(' ');
+    final seconds = int.tryParse(payload['dwellSeconds']?.toString() ?? '');
+    final wait = seconds != null && seconds > 0
+        ? 'Configured waiting time: ${(seconds + 59) ~/ 60} min.'
+        : '';
+    final otp = payload['boardingOtp']?.toString().trim() ?? '';
+    return [
+      if (driverName.isNotEmpty) 'Driver: $driverName.',
+      if (vehicle.isNotEmpty) 'Vehicle: $vehicle.',
+      if (wait.isNotEmpty) wait,
+      if (otp.isNotEmpty) 'Boarding PIN: $otp.',
+    ].join(' ');
+  }
+
+  void _handleForegroundPush(Map<String, dynamic> payload) {
+    final event = (payload['event'] ?? payload['action'] ?? '').toString();
+    if (event != 'CORPORATE_RIDE_ARRIVED') return;
+    _handleEvent(
+      EmployeeRealtimeEvent(
+        channel: 'fcm',
+        event: 'CAB_ARRIVED_AT_STOP',
+        payload: payload,
+      ),
+    );
+  }
+
+  Future<void> _handlePushOpened(Map<String, dynamic> payload) async {
+    _refreshRiderState('PUSH_OPENED');
+    await widget.onOpenTrip?.call(payload);
+  }
+
+  void _showArrivalAlert(
+    EmployeeRealtimeEvent event,
+    ({String title, String body, String dedupKey}) banner,
+  ) {
+    final messenger = widget.scaffoldMessengerKey.currentState;
+    if (messenger == null) return;
+    final payload =
+        event.event == 'NEW_NOTIFICATION' && event.payload['data'] is Map
+            ? Map<String, dynamic>.from(event.payload['data'] as Map)
+            : event.payload;
+    _arrivalAlertActive = true;
+    _arrivalAcknowledged = false;
+    messenger.hideCurrentSnackBar();
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(days: 1),
+        behavior: SnackBarBehavior.floating,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              banner.title,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            if (banner.body.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(banner.body),
+              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: _acknowledgeArrival,
+                  child: const Text('Dismiss'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    _acknowledgeArrival();
+                    unawaited(widget.onOpenTrip?.call(payload));
+                  },
+                  child: const Text('Open trip'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    unawaited(_playArrivalSound());
+    unawaited(
+      controller.closed.then((_) {
+        _arrivalAlertActive = false;
+        _arrivalAcknowledged = true;
+        return _stopArrivalSound();
+      }),
+    );
+  }
+
+  void _acknowledgeArrival() {
+    _arrivalAcknowledged = true;
+    _arrivalAlertActive = false;
+    unawaited(_stopArrivalSound());
+    widget.scaffoldMessengerKey.currentState?.hideCurrentSnackBar();
+  }
+
+  Future<void> _playArrivalSound() async {
+    if (isFlutterTestEnv) return;
+    try {
+      final player = _arrivalPlayer ??= AudioPlayer();
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.play(AssetSource('audio/alert.wav'));
+    } catch (error) {
+      debugPrint(
+        '[NotificationRealtimeListener] Arrival alert sound failed: $error',
+      );
+    }
+  }
+
+  Future<void> _stopArrivalSound() async {
+    try {
+      await _arrivalPlayer?.stop();
+    } catch (error) {
+      debugPrint(
+        '[NotificationRealtimeListener] Stopping arrival alert failed: $error',
+      );
+    }
   }
 
   @override

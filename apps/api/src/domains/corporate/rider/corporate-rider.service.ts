@@ -9,6 +9,7 @@ import {
 import { latLngToCell } from 'h3-js';
 import { DatabaseService } from '../../../database/database.service';
 import { RedisService } from '../../../redis/redis.service';
+import { StorageService } from '../../../common/storage/storage.service';
 import { NotificationsService } from '../../../modules/notifications/notifications.service';
 import { AuditService } from '../../../modules/audit/audit.service';
 import { CorporateSafetyService } from '../safety/corporate-safety.service';
@@ -37,7 +38,14 @@ import {
   CorporateTransportDirection,
   NotificationType,
 } from '@adhocx/contracts';
-import { evaluateCutoff, IST_OFFSET_MINUTES, resolveCancelCutoffHours, resolvePickupTime } from '../replanning/cutoff-policy';
+import {
+  EMPLOYEE_CANCEL_MINIMUM_CUTOFF_HOURS,
+  evaluateCutoff,
+  IST_OFFSET_MINUTES,
+  resolveCancelCutoffHours,
+  resolveEmployeeCancelCutoffHours,
+  resolvePickupTime,
+} from '../replanning/cutoff-policy';
 import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 import { classifyGpsFreshness, CorporateGpsKeys } from '../tracking/tracking.types';
 
@@ -74,6 +82,7 @@ export class CorporateRiderService {
     private readonly tickets: CorporateSupportTicketService,
     @Optional() private readonly safetyService?: CorporateSafetyService,
     @Optional() private readonly executionService?: CorporateTripExecutionService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   /**
@@ -110,6 +119,33 @@ export class CorporateRiderService {
     }
 
     return employee;
+  }
+
+  private async resolveDriverProfilePhotoUrl(
+    kycDocuments: unknown,
+  ): Promise<string | null> {
+    if (
+      kycDocuments === null ||
+      typeof kycDocuments !== 'object' ||
+      Array.isArray(kycDocuments)
+    ) {
+      return null;
+    }
+
+    const rawPhotoUrl = (kycDocuments as Record<string, unknown>).profilePhotoUrl;
+    if (typeof rawPhotoUrl !== 'string' || !rawPhotoUrl.trim()) return null;
+
+    const photoUrl = rawPhotoUrl.trim();
+    try {
+      return (await this.storage?.getDocumentAccessUrl(photoUrl)) || photoUrl;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to sign driver profile photo URL: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return photoUrl;
+    }
   }
 
   /**
@@ -181,7 +217,7 @@ export class CorporateRiderService {
 
   /**
    * GET /corporate/me/schedule
-   * Aggregates upcoming scheduled shift rides with pickup & drop times and 9-hour modification lock status.
+   * Aggregates upcoming scheduled shift rides with pickup & drop times and cancellation eligibility.
    */
   async getRiderSchedule(userId: string, startDate?: string, endDate?: string): Promise<RiderScheduleResponse> {
     const emp = await this.resolveEmployee(userId, true);
@@ -234,15 +270,34 @@ export class CorporateRiderService {
     const safeDirectStops = Array.isArray(directStops) ? directStops : [];
 
     const defaultAddress = emp.locations && emp.locations.length > 0 ? emp.locations[0].addressText : 'Home Address';
-    // Same tenant policy, pickup anchor and IST interpretation as POST requests/:id/reschedule,
-    // so the app never offers an action the API will reject (or hides one it would accept).
-    const cutoffHours = await resolveCancelCutoffHours(this.db as any, emp.tenantId, now);
+    // Keep cancellation eligibility in sync with its API while preserving tenant reschedule policy.
+    const rescheduleCutoffHours = await resolveCancelCutoffHours(
+      this.db as any,
+      emp.tenantId,
+      now,
+    );
+    const cutoffHours = Math.max(
+      EMPLOYEE_CANCEL_MINIMUM_CUTOFF_HOURS,
+      rescheduleCutoffHours,
+    );
 
     const requestItems: RiderScheduleItem[] = requests.map((req) => {
       const shiftDateStr = req.scheduledDate.toISOString().substring(0, 10);
       const { pickupAt, source } = resolvePickupTime(req as any);
-      const cutoff = evaluateCutoff(pickupAt, source, now, null, cutoffHours);
-      const canModify = cutoff.allowed && !NON_MODIFIABLE_REQUEST_STATUSES.has(String(req.status));
+      const cancelCutoff = evaluateCutoff(pickupAt, source, now, null, cutoffHours);
+      const rescheduleCutoff = evaluateCutoff(
+        pickupAt,
+        source,
+        now,
+        null,
+        rescheduleCutoffHours,
+      );
+      const statusAllowsChanges = !NON_MODIFIABLE_REQUEST_STATUSES.has(
+        String(req.status),
+      );
+      const canCancel = cancelCutoff.allowed && statusAllowsChanges;
+      const canReschedule = rescheduleCutoff.allowed && statusAllowsChanges;
+      const canModify = canCancel || canReschedule;
 
       const stop = req.routeStop;
       const route = stop?.route;
@@ -262,11 +317,13 @@ export class CorporateRiderService {
         pickupAddress: (stop as any)?.addressText || defaultAddress,
         officeAddress: route?.office?.addressText ?? emp.office.addressText,
         vehicleCategory: route?.vehicleCategory ?? '',
-        canCancel: canModify,
-        canReschedule: canModify,
+        canCancel,
+        canReschedule,
         pickupAt: pickupAt.toISOString(),
-        cancelCutoffAt: cutoff.cutoffAt.toISOString(),
+        cancelCutoffAt: cancelCutoff.cutoffAt.toISOString(),
         cutoffHours,
+        rescheduleCutoffAt: rescheduleCutoff.cutoffAt.toISOString(),
+        rescheduleCutoffHours,
         canModify,
         pickupPoint: toPoint(req.pickupLat, req.pickupLng),
         dropoffPoint: toPoint(req.dropoffLat, req.dropoffLng),
@@ -810,6 +867,9 @@ export class CorporateRiderService {
     }
 
     const route = stop.route;
+    const driverPhotoUrl = route.driver
+      ? await this.resolveDriverProfilePhotoUrl(route.driver.kycDocuments)
+      : null;
     return {
       hasActiveTrip: true,
       stopId: stop.id,
@@ -840,6 +900,7 @@ export class CorporateRiderService {
             id: route.driver.id,
             name: route.driver.fullName || 'Assigned Driver',
             phone: route.driver.phone ?? null,
+            photoUrl: driverPhotoUrl,
           }
         : null,
       vehicle: route.vehicle
@@ -979,6 +1040,9 @@ export class CorporateRiderService {
     ).length;
 
     const activeSos = route.sosAlerts && route.sosAlerts.length > 0 ? route.sosAlerts[0] : null;
+    const driverPhotoUrl = route.driver
+      ? await this.resolveDriverProfilePhotoUrl(route.driver.kycDocuments)
+      : null;
 
     return {
       routeId: route.id,
@@ -1001,7 +1065,7 @@ export class CorporateRiderService {
             id: route.driver.id,
             fullName: route.driver.fullName,
             phoneNumber: route.driver.phone,
-            photoUrl: (route.driver as any).profilePhotoUrl ?? null,
+            photoUrl: driverPhotoUrl,
             rating: Number(route.driver.averageRating) || 5.0,
           }
         : null,
@@ -1370,7 +1434,11 @@ export class CorporateRiderService {
     }
 
     const now = new Date();
-    const cutoffHours = await resolveCancelCutoffHours(this.db as any, emp.tenantId, now);
+    const cutoffHours = await resolveEmployeeCancelCutoffHours(
+      this.db as any,
+      emp.tenantId,
+      now,
+    );
     const pickupAt = stop.plannedEta ? new Date(stop.plannedEta) : new Date(stop.route.targetPickup1Time);
     const cutoff = evaluateCutoff(pickupAt, 'stop_eta' as any, now, null, cutoffHours);
     if (!cutoff.allowed) {

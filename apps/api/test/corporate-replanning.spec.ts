@@ -459,7 +459,7 @@ beforeEach(async () => {
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
-describe('9-hour cutoff (Asia/Kolkata)', () => {
+describe('Employee cancellation cutoff (Asia/Kolkata)', () => {
   it('Nest DI injects CorporateReplanningService into the execution service', () => {
     expect((exec as any).replanning).toBe(replanning);
   });
@@ -482,36 +482,36 @@ describe('9-hour cutoff (Asia/Kolkata)', () => {
     expect(pickupAt.getTime()).toBeLessThan(istWallClockToUtc(DATE, '08:00').getTime());
   });
 
-  it('cancel at 6h01m before pickup is allowed', async () => {
+  it('cancel at 12h01m before pickup is allowed', async () => {
     const r = seedEmployee(...north(10), '08:00');
     seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
-    const now = new Date(pickupOf(r.id).getTime() - minutes(6 * 60 + 1));
+    const now = new Date(pickupOf(r.id).getTime() - minutes(12 * 60 + 1));
     const res = await cancel(r.id, now);
     expect(res.status).toBe('CANCELLED');
     expect(res.replan.cutoff.overridden).toBe(false);
   });
 
-  it('cancel at 5h59m before pickup is rejected and nothing changes', async () => {
+  it('cancel at 11h59m before pickup is rejected and nothing changes', async () => {
     const r = seedEmployee(...north(10), '08:00');
     const rt = seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
     const before = JSON.stringify(stopsOf(rt.id));
-    const now = new Date(pickupOf(r.id).getTime() - minutes(5 * 60 + 59));
-    await expect(cancel(r.id, now)).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 6 hours/);
+    const now = new Date(pickupOf(r.id).getTime() - minutes(12 * 60 - 1));
+    await expect(cancel(r.id, now)).rejects.toThrow(/Modification locked: Cancellation must be submitted at least 12 hours/);
     expect(request(r.id).status).toBe('PLANNED');
     expect(JSON.stringify(stopsOf(rt.id))).toBe(before);
   });
 
-  it('exactly 6h00m before pickup is still allowed (inclusive boundary)', async () => {
+  it('exactly 12h00m before pickup is still allowed (inclusive boundary)', async () => {
     const r = seedEmployee(...north(10), '08:00');
     seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
-    const res = await cancel(r.id, new Date(pickupOf(r.id).getTime() - minutes(6 * 60)));
+    const res = await cancel(r.id, new Date(pickupOf(r.id).getTime() - minutes(12 * 60)));
     expect(res.status).toBe('CANCELLED');
   });
 
   it('admin override bypasses the cutoff, is flagged and audited', async () => {
     const r = seedEmployee(...north(10), '08:00');
     seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
-    const now = new Date(pickupOf(r.id).getTime() - minutes(5 * 60 + 59));
+    const now = new Date(pickupOf(r.id).getTime() - minutes(12 * 60 - 1));
     const res = await cancel(r.id, now, { actorUserId: 'admin-1', reason: 'HR approved medical leave' });
     expect(res.status).toBe('CANCELLED');
     expect(res.replan.cutoff.overridden).toBe(true);
@@ -523,8 +523,8 @@ describe('9-hour cutoff (Asia/Kolkata)', () => {
     seedRoute('08:00', [r, seedEmployee(...north(9.5), '08:00')]);
     await expect(cancel(r.id, new Date(), { actorUserId: 'admin-1' })).rejects.toThrow(/requires actorUserId and reason/);
 
-    // Employee channel, 5h59m before pickup, smuggling override fields -> still locked.
-    jest.useFakeTimers({ now: pickupOf(r.id).getTime() - minutes(5 * 60 + 59), doNotFake: ['setTimeout', 'setImmediate', 'nextTick'] });
+    // Employee channel, 11h59m before pickup, smuggling override fields -> still locked.
+    jest.useFakeTimers({ now: pickupOf(r.id).getTime() - minutes(12 * 60 - 1), doNotFake: ['setTimeout', 'setImmediate', 'nextTick'] });
     try {
       await expect(
         controller.rescheduleOrCancel(r.id, {
@@ -877,12 +877,13 @@ describe('overnight simulation', () => {
 
     // Shuffle and pick 50 cancels + 25 reschedules (disjoint).
     const shuffled = [...reqs].sort(() => rnd() - 0.5);
+    const operationTime = new Date('2026-11-02T12:00:00.000Z');
     const ops = [
-      ...shuffled.slice(0, 50).map((r) => () => cancel(r.id, new Date('2026-11-02T14:00:00.000Z'))),
-      ...shuffled.slice(50, 75).map((r) => () => reschedule(r.id, r.shiftTime === '08:00' ? '09:00' : '08:00', new Date('2026-11-02T14:00:00.000Z'))),
+      ...shuffled.slice(0, 50).map((r) => () => cancel(r.id, operationTime)),
+      ...shuffled.slice(50, 75).map((r) => () => reschedule(r.id, r.shiftTime === '08:00' ? '09:00' : '08:00', operationTime)),
     ].sort(() => rnd() - 0.5);
 
-    // 7:30 PM IST overnight window; run in concurrent batches of 8.
+    // 5:30 PM IST: every pickup is still more than 12 hours away; run in concurrent batches of 8.
     let merges = 0;
     for (let i = 0; i < ops.length; i += 8) {
       const results = await Promise.all(ops.slice(i, i + 8).map((op) => op()));

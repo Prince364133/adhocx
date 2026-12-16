@@ -18,6 +18,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
   /// employee-specific cached data. Device preferences (theme, language) are
   /// intentionally not touched.
   void Function()? onSessionCleared;
+  Future<void> Function()? onBeforeSessionCleared;
 
   EmployeeAuthProvider({required EmployeeAuthRepository repository})
       : _repository = repository {
@@ -343,7 +344,8 @@ class EmployeeAuthProvider extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _state = _state.copyWith(
-        status: _state.user != null ? AuthStatus.authenticated : AuthStatus.error,
+        status:
+            _state.user != null ? AuthStatus.authenticated : AuthStatus.error,
         errorMessage: e.toString().replaceFirst('Exception: ', ''),
       );
       notifyListeners();
@@ -497,6 +499,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
   Future<void> signOut() async {
     _countdownTimer?.cancel();
     _canUseOtpFallback = false;
+    await onBeforeSessionCleared?.call();
     await _repository.signOut();
     _state = const AuthState();
     onSessionCleared?.call();
@@ -506,6 +509,7 @@ class EmployeeAuthProvider extends ChangeNotifier {
 
   Future<void> deleteAccount() async {
     _countdownTimer?.cancel();
+    await onBeforeSessionCleared?.call();
     await _repository.deleteAccount();
     _state = const AuthState();
     onSessionCleared?.call();

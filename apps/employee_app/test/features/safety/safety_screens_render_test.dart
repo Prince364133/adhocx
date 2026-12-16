@@ -3,6 +3,7 @@ import 'package:adhocx_employee/features/safety_support/safety_support.dart';
 import 'package:adhocx_employee/repositories/http_employee_rider_repository.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/services/employee_api_client.dart';
+import 'package:adhocx_employee/shared/components/buttons/employee_primary_button.dart';
 import 'package:adhocx_employee/shared/illustrations/safety_illustrations.dart';
 import 'package:adhocx_employee/state/employee_data_provider.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
@@ -177,6 +178,49 @@ void main() {
     });
   }
 
+  for (final dark in [false, true]) {
+    testWidgets(
+        'SOS confirmation uses readable colors in '
+        '${dark ? 'dark' : 'light'} mode', (tester) async {
+      await _pump(tester, const SosAlertConfirmedScreen(), dark: dark);
+      final primaryText =
+          dark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+
+      expect(scaffold.backgroundColor,
+          dark ? AppColors.bgDark : AppColors.employeeBackground);
+      expect(
+        tester.widget<Text>(find.text('SOS Alert Sent')).style?.color,
+        primaryText,
+      );
+      expect(
+        tester.widget<Text>(find.text('Live Assistance')).style?.color,
+        primaryText,
+      );
+      expect(
+        tester.widget<Text>(find.text('Alert Received')).style?.color,
+        primaryText,
+      );
+      expect(
+        tester
+            .widget<EmployeePrimaryButton>(
+              find.byType(EmployeePrimaryButton),
+            )
+            .backgroundColor,
+        dark ? AppColors.primaryLight : AppColors.employeeHeader,
+      );
+      expect(
+        tester.getCenter(find.text('Alert Received')).dy,
+        lessThan(tester.view.physicalSize.height * 0.75),
+      );
+      expect(
+        tester.getBottomRight(find.byType(EmployeePrimaryButton)).dy,
+        lessThan(tester.view.physicalSize.height),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('SOS screen keeps hold action and cancel without the slider',
       (tester) async {
     await _pump(tester, const SosActivateScreen());
@@ -228,7 +272,8 @@ void main() {
     expect(find.textContaining('Call Safety Helpline'), findsOneWidget);
   });
 
-  testWidgets('incident submit validates empty description and accepts valid text',
+  testWidgets(
+      'incident submit validates empty description and accepts valid text',
       (tester) async {
     await _pump(tester, const ReportIncidentScreen());
     final submitButton = find.widgetWithText(OutlinedButton, 'Submit report');
