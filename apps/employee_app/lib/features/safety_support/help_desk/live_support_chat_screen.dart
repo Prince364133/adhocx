@@ -358,13 +358,13 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
             Container(
               width: 36,
               height: 36,
-              decoration: const BoxDecoration(
-                color: AppColors.employeeTint,
+              decoration: BoxDecoration(
+                color: p.brandContainer,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.support_agent_rounded,
-                color: AppColors.employeeHeader,
+                color: p.accent,
                 size: 20,
               ),
             ),
@@ -398,8 +398,8 @@ class _LiveSupportChatScreenState extends State<LiveSupportChatScreen>
         actions: ticketDetailsAction,
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.employeeHeader),
+          ? Center(
+              child: CircularProgressIndicator(color: p.accent),
             )
           : SafeArea(
               top: false,
@@ -495,6 +495,7 @@ class _ConnectionBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
@@ -528,7 +529,7 @@ class _ConnectionBanner extends StatelessWidget {
             onPressed: onRetry,
             child: Text(
               'Retry',
-              style: AppTypography.caption(color: AppColors.employeeHeader),
+              style: AppTypography.caption(color: p.accent),
             ),
           ),
         ],
@@ -601,14 +602,13 @@ class _ChatMessageBubble extends StatelessWidget {
                 color: failed
                     ? AppColors.errorContainer
                     : isUser
-                        ? AppColors.employeeHeader
+                        ? p.accent
                         : p.surface,
                 border: isUser && !failed
                     ? null
                     : Border.all(
-                        color: failed
-                            ? AppColors.error.withAlpha(70)
-                            : AppColors.employeeBorder,
+                        color:
+                            failed ? AppColors.error.withAlpha(70) : p.border,
                       ),
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(AppRadius.xl),
@@ -651,8 +651,7 @@ class _ChatMessageBubble extends StatelessWidget {
                   ),
                 ] else ...[
                   if (message['time'] == 'Sending…')
-                    const Icon(Icons.schedule_rounded,
-                        size: 12, color: AppColors.employeeHeader),
+                    Icon(Icons.schedule_rounded, size: 12, color: p.accent),
                   if (message['time'] == 'Sending…')
                     const SizedBox(width: AppSpacing.xs),
                   Text(
@@ -694,7 +693,7 @@ class _MessageComposer extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: p.surface,
-        border: const Border(top: BorderSide(color: AppColors.employeeBorder)),
+        border: Border(top: BorderSide(color: p.border)),
       ),
       child: SafeArea(
         top: false,
@@ -712,7 +711,7 @@ class _MessageComposer extends StatelessWidget {
                 textCapitalization: TextCapitalization.sentences,
                 onSubmitted: (_) => onSend(),
                 style: AppTypography.small(color: p.textPrimary),
-                cursorColor: AppColors.employeeHeader,
+                cursorColor: p.accent,
                 decoration: InputDecoration(
                   hintText: 'Write a message...',
                   hintStyle: AppTypography.caption(color: p.textSecondary),
@@ -724,13 +723,12 @@ class _MessageComposer extends StatelessWidget {
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: AppRadius.borderLg,
-                    borderSide:
-                        const BorderSide(color: AppColors.employeeBorder),
+                    borderSide: BorderSide(color: p.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: AppRadius.borderLg,
-                    borderSide: const BorderSide(
-                      color: AppColors.employeeHeader,
+                    borderSide: BorderSide(
+                      color: p.accent,
                     ),
                   ),
                 ),
@@ -788,7 +786,7 @@ class _ClosedTicketActions extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: p.surface,
-        border: const Border(top: BorderSide(color: AppColors.employeeBorder)),
+        border: Border(top: BorderSide(color: p.border)),
       ),
       child: SafeArea(
         top: false,
@@ -808,7 +806,7 @@ class _ClosedTicketActions extends StatelessWidget {
                   child: Text(
                     'View resolution',
                     style: AppTypography.caption(
-                      color: AppColors.employeeHeader,
+                      color: p.accent,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

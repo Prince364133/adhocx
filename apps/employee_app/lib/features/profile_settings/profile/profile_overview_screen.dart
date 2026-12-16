@@ -140,6 +140,7 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen> {
                           subtitle: '$emergencyCount contacts added',
                           onTap: () =>
                               context.push(AppRoutes.manageEmergencyContacts),
+                          showDivider: false,
                         ),
                       ],
                     ),
@@ -215,6 +216,7 @@ class _EmployeeIdentityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EmployeePalette.of(context);
     final themeProvider = context.watch<ThemeProvider?>();
     final isDark = themeProvider?.themeMode == ThemeMode.dark ||
         (themeProvider?.themeMode != ThemeMode.light &&
@@ -231,11 +233,11 @@ class _EmployeeIdentityCard extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 25,
-            backgroundColor: AppColors.employeeTint,
+            backgroundColor: palette.brandContainer,
             child: Text(
               initials.isEmpty ? ' ' : initials,
               style: AppTypography.bodyMedium(
-                color: AppColors.employeeHeader,
+                color: palette.accent,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -271,13 +273,13 @@ class _EmployeeIdentityCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.employeeTint,
+                      color: palette.brandContainer,
                       borderRadius: AppRadius.borderPill,
                     ),
                     child: Text(
                       'Emp ID: $employeeId',
                       style: AppTypography.micro(
-                        color: AppColors.employeeHeader,
+                        color: palette.accent,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -296,8 +298,8 @@ class _EmployeeIdentityCard extends StatelessWidget {
                 isDark ? ThemeMode.light : ThemeMode.dark,
               ),
               style: IconButton.styleFrom(
-                backgroundColor: AppColors.employeeTint,
-                foregroundColor: AppColors.employeeHeader,
+                backgroundColor: palette.brandContainer,
+                foregroundColor: palette.accent,
                 fixedSize: const Size(38, 38),
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
@@ -358,7 +360,7 @@ class _ProfileDetailsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.surface,
         borderRadius: AppRadius.borderXxl,
-        border: Border.all(color: AppColors.employeeBorder),
+        border: Border.all(color: palette.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,11 +368,10 @@ class _ProfileDetailsCard extends StatelessWidget {
           for (var index = 0; index < details.length; index++) ...[
             _ProfileInfoRow(label: details[index].$1, value: details[index].$2),
             if (index < details.length - 1)
-              const Divider(height: 1, color: AppColors.employeeBorder),
+              Divider(height: 1, color: palette.border),
           ],
           if (address.isNotEmpty) ...[
-            if (details.isNotEmpty)
-              const Divider(height: 1, color: AppColors.employeeBorder),
+            if (details.isNotEmpty) Divider(height: 1, color: palette.border),
             _ProfileInfoRow(label: 'Registered address', value: address),
           ],
           if (address.isNotEmpty)
@@ -393,13 +394,17 @@ class _ProfileDetailsCard extends StatelessWidget {
                   OutlinedButton(
                     onPressed: onRequestAddressChange,
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.employeeHeader,
-                      side: const BorderSide(color: AppColors.employeeHeader),
+                      foregroundColor: palette.accent,
+                      backgroundColor: palette.brandContainer,
+                      side: BorderSide(color: palette.accent),
                       shape: RoundedRectangleBorder(
                         borderRadius: AppRadius.borderMd,
                       ),
                     ),
-                    child: const Text('Request change'),
+                    child: Text(
+                      'Request change',
+                      style: AppTypography.button(color: palette.accent),
+                    ),
                   ),
                 ],
               ),
@@ -447,11 +452,12 @@ class _ProfileActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EmployeePalette.of(context);
     return Container(
       decoration: BoxDecoration(
         color: EmployeePalette.of(context).surface,
         borderRadius: AppRadius.borderXxl,
-        border: Border.all(color: AppColors.employeeBorder),
+        border: Border.all(color: palette.border),
       ),
       child: Column(children: children),
     );
@@ -481,7 +487,7 @@ class _ProfileActionRow extends StatelessWidget {
         Material(
           color: Colors.transparent,
           child: ListTile(
-            leading: Icon(icon, color: AppColors.employeeHeader),
+            leading: Icon(icon, color: palette.accent),
             title: Text(
               title,
               style: AppTypography.small(color: palette.textPrimary),
@@ -503,8 +509,7 @@ class _ProfileActionRow extends StatelessWidget {
             ),
           ),
         ),
-        if (showDivider)
-          const Divider(height: 1, color: AppColors.employeeBorder),
+        if (showDivider) Divider(height: 1, color: palette.border),
       ],
     );
   }

@@ -112,7 +112,9 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
     final authProvider = _watchAuthProvider(context);
     final features = _watchFeatureProvider(context);
 
-    final isLoading = !_initialized && (dataProvider?.loadingNextTrip ?? false);
+    final isLoading = !_initialized &&
+        dataProvider?.nextTrip == null &&
+        (dataProvider?.loadingNextTrip ?? false);
     if (isLoading) {
       return const EmployeeLoadingScaffold(
         skeletonLayout: SkeletonLayout.home,
@@ -134,7 +136,8 @@ class _HomeUpcomingTripViewState extends State<HomeUpcomingTripView> {
     final startOfToday = DateTime(today.year, today.month, today.day);
     final scheduleList =
         dataProvider?.scheduleItems ?? const <Map<String, dynamic>>[];
-    final todayNoShowTrip = scheduleList.cast<Map<String, dynamic>?>().firstWhere(
+    final todayNoShowTrip =
+        scheduleList.cast<Map<String, dynamic>?>().firstWhere(
       (trip) {
         if (trip == null) return false;
         final date = DateTime.tryParse(trip['date']?.toString() ?? '');
@@ -448,14 +451,14 @@ class _ActiveTripContent extends StatelessWidget {
                     : isDrop
                         ? 'Logout trip'
                         : 'Login trip');
-    final otp = (trip['boardingOtp'] ?? tracking?['boardingOtp'])?.toString() ?? '';
+    final otp =
+        (trip['boardingOtp'] ?? tracking?['boardingOtp'])?.toString() ?? '';
     final driverSource = trip['driver'] ?? tracking?['driver'];
     final driver =
         driverSource is Map ? Map<String, dynamic>.from(driverSource) : null;
     final vehicleSource = trip['vehicle'] ?? tracking?['vehicle'];
-    final vehicle = vehicleSource is Map
-        ? Map<String, dynamic>.from(vehicleSource)
-        : null;
+    final vehicle =
+        vehicleSource is Map ? Map<String, dynamic>.from(vehicleSource) : null;
     final driverPhone =
         driver?['phoneNumber']?.toString() ?? driver?['phone']?.toString();
 
@@ -464,7 +467,7 @@ class _ActiveTripContent extends StatelessWidget {
       children: [
         AppCard(
           padding: EdgeInsets.zero,
-          borderColor: AppColors.employeeBorder,
+          borderColor: p.border,
           borderRadius: AppRadius.borderXxl,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,7 +488,7 @@ class _ActiveTripContent extends StatelessWidget {
                     Text(
                       heading,
                       style: AppTypography.h2(
-                        color: AppColors.employeeHeader,
+                        color: p.accent,
                         fontSize: 22,
                       ),
                     ),
@@ -514,7 +517,7 @@ class _ActiveTripContent extends StatelessWidget {
                     if (pickupAddress.isNotEmpty)
                       _RoutePointRow(
                         icon: Icons.trip_origin_rounded,
-                        color: AppColors.employeeHeader,
+                        color: p.accent,
                         label: isDrop ? 'Office' : 'Pickup',
                         address: pickupAddress,
                       ),
@@ -542,7 +545,7 @@ class _ActiveTripContent extends StatelessWidget {
                           vertical: AppSpacing.sm + 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.employeeTint,
+                          color: p.brandContainer,
                           borderRadius: AppRadius.borderMd,
                         ),
                         child: Row(
@@ -558,7 +561,7 @@ class _ActiveTripContent extends StatelessWidget {
                             Text(
                               'PIN $otp',
                               style: AppTypography.h4(
-                                color: AppColors.employeeHeader,
+                                color: p.accent,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -651,7 +654,8 @@ class _LiveWaitCountdownBannerState extends State<_LiveWaitCountdownBanner> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_rounded, size: 16, color: AppColors.warningText),
+          const Icon(Icons.timer_rounded,
+              size: 16, color: AppColors.warningText),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
@@ -830,16 +834,16 @@ class _DriverContactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     return AppCard(
-      borderColor: AppColors.employeeBorder,
+      borderColor: p.border,
       borderRadius: AppRadius.borderXxl,
       child: Row(
         children: [
-          const CircleAvatar(
+          CircleAvatar(
             radius: 24,
-            backgroundColor: AppColors.employeeTint,
+            backgroundColor: p.brandContainer,
             child: Icon(
               Icons.person_rounded,
-              color: AppColors.employeeHeader,
+              color: p.accent,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -876,16 +880,19 @@ class _DriverContactCard extends StatelessWidget {
               tooltip: 'Call driver',
               onPressed: onCall,
               padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(
+                backgroundColor: p.isDark
+                    ? AppColors.successDarkContainer
+                    : AppColors.successContainer,
+                foregroundColor:
+                    p.isDark ? AppColors.accentGreenLight : AppColors.success,
+                shape: const CircleBorder(),
+              ),
               constraints: const BoxConstraints.tightFor(
                 width: 48,
                 height: 48,
               ),
-              icon: Image.asset(
-                'assets/images/driver_call_icon.png',
-                width: 40,
-                height: 40,
-                semanticLabel: 'Call driver',
-              ),
+              icon: const Icon(Icons.call_rounded, size: 22),
             ),
           ],
         ],
@@ -939,7 +946,7 @@ class _NoTripsTodayCard extends StatelessWidget {
     final p = EmployeePalette.of(context);
     return AppCard(
       padding: const EdgeInsets.fromLTRB(20, 64, 20, 20),
-      borderColor: AppColors.employeeBorder,
+      borderColor: p.border,
       borderRadius: BorderRadius.circular(20),
       backgroundColor: p.surface,
       child: Column(

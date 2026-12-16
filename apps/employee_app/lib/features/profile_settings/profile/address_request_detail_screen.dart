@@ -11,6 +11,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../theme/employee_palette.dart';
 
 class AddressRequestDetailScreen extends StatefulWidget {
   final Map<String, dynamic> request;
@@ -96,6 +97,7 @@ class _AddressRequestDetailScreenState
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     final isApproved = _status == 'APPROVED';
     final isRejected = _status == 'REJECTED';
     final decisionDate = widget.request['decisionDate']?.toString() ?? '';
@@ -129,7 +131,7 @@ class _AddressRequestDetailScreenState
             : 'Pending approval';
 
     return Scaffold(
-      backgroundColor: AppColors.employeeBackground,
+      backgroundColor: p.background,
       appBar: const EmployeeBrandedAppBar(title: 'Address request'),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -139,7 +141,7 @@ class _AddressRequestDetailScreenState
             children: [
               FeatureSectionCard(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                borderColor: AppColors.employeeBorder,
+                borderColor: p.border,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -149,7 +151,7 @@ class _AddressRequestDetailScreenState
                           child: Text(
                             'Request: $requestDate',
                             style: AppTypography.bodyMedium(
-                              color: AppColors.textPrimaryLight,
+                              color: p.textPrimary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -201,7 +203,7 @@ class _AddressRequestDetailScreenState
                       Text(
                         'Decision date: $decisionDate',
                         style: AppTypography.caption(
-                          color: AppColors.textSecondaryLight,
+                          color: p.textSecondary,
                         ),
                       ),
                     ],
@@ -210,7 +212,7 @@ class _AddressRequestDetailScreenState
                       Text(
                         'Reviewed by $reviewerName',
                         style: AppTypography.caption(
-                          color: AppColors.textSecondaryLight,
+                          color: p.textSecondary,
                         ),
                       ),
                     ],
@@ -222,7 +224,7 @@ class _AddressRequestDetailScreenState
               const SizedBox(height: AppSpacing.md),
               FeatureSectionCard(
                 padding: const EdgeInsets.all(AppSpacing.md),
-                borderColor: AppColors.employeeBorder,
+                borderColor: p.border,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -319,12 +321,13 @@ class _AddressRequestDetailScreenState
   }
 
   Widget _buildMapPreview() {
+    final p = EmployeePalette.of(context);
     if (_loadingMap) {
-      return const SizedBox(
+      return SizedBox(
         height: 184,
         child: Center(
           child: CircularProgressIndicator(
-            color: AppColors.employeeHeader,
+            color: p.accent,
             strokeWidth: 2,
           ),
         ),
@@ -336,22 +339,22 @@ class _AddressRequestDetailScreenState
         height: 184,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: AppColors.slate100,
+          color: p.neutralSubtle,
           borderRadius: AppRadius.borderLg,
-          border: Border.all(color: AppColors.employeeBorder),
+          border: Border.all(color: p.border),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.location_off_outlined,
-              color: AppColors.slate500,
+              color: p.textMuted,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
               _mapError ?? 'Map preview unavailable for this address',
               textAlign: TextAlign.center,
-              style: AppTypography.caption(color: AppColors.textSecondaryLight),
+              style: AppTypography.caption(color: p.textSecondary),
             ),
           ],
         ),
@@ -374,23 +377,26 @@ class _AddressRequestDetailScreenState
     );
   }
 
-  Widget _addressBlock(String label, String address) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTypography.caption(
-              color: AppColors.textSecondaryLight,
-              fontWeight: FontWeight.w600,
-            ),
+  Widget _addressBlock(String label, String address) {
+    final p = EmployeePalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTypography.caption(
+            color: p.textSecondary,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            address.isNotEmpty ? address : 'Address details unavailable.',
-            style: AppTypography.small(
-              color: AppColors.textPrimaryLight,
-            ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          address.isNotEmpty ? address : 'Address details unavailable.',
+          style: AppTypography.small(
+            color: p.textPrimary,
           ),
-        ],
-      );
+        ),
+      ],
+    );
+  }
 }

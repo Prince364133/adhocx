@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/services/device_contact_pick.dart';
 import 'package:adhocx_employee/shared/services/device_contacts.dart';
-import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
@@ -169,7 +168,7 @@ class _DeviceContactPickerScreenState
           prefixIcon: const Icon(Icons.search_rounded, size: 20),
           isDense: true,
           filled: true,
-          fillColor: Colors.white,
+          fillColor: palette.surface,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm + 2,
@@ -184,7 +183,7 @@ class _DeviceContactPickerScreenState
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: AppRadius.borderMd,
-            borderSide: const BorderSide(color: AppColors.employeeHeader),
+            borderSide: BorderSide(color: palette.accent),
           ),
         ),
       );
@@ -240,9 +239,7 @@ class _DeviceContactPickerScreenState
                       selected == null
                           ? Icons.radio_button_unchecked_rounded
                           : Icons.check_circle_rounded,
-                      color: selected == null
-                          ? palette.border
-                          : AppColors.employeeHeader,
+                      color: selected == null ? palette.border : palette.accent,
                       size: 22,
                     ),
                 ],
@@ -295,12 +292,11 @@ class _DeviceContactPickerScreenState
             vertical: AppSpacing.xs + 2,
           ),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.employeeBackground : Colors.white,
+            color: isSelected ? palette.brandContainer : palette.surface,
             borderRadius: AppRadius.borderMd,
             border: Border.all(
-              color: isSelected
-                  ? AppColors.employeeHeader
-                  : palette.border.withAlpha(180),
+              color:
+                  isSelected ? palette.accent : palette.border.withAlpha(180),
             ),
           ),
           child: Row(
@@ -309,8 +305,7 @@ class _DeviceContactPickerScreenState
                 isSelected
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_unchecked_rounded,
-                color:
-                    isSelected ? AppColors.employeeHeader : palette.textMuted,
+                color: isSelected ? palette.accent : palette.textMuted,
                 size: 18,
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -337,39 +332,42 @@ class _DeviceContactPickerScreenState
     );
   }
 
-  Widget _addedBadge() => Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.employeeTint,
-          borderRadius: AppRadius.borderPill,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.check_rounded,
-              size: 13,
-              color: AppColors.employeeHeader,
+  Widget _addedBadge() {
+    final palette = EmployeePalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: palette.brandContainer,
+        borderRadius: AppRadius.borderPill,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.check_rounded,
+            size: 13,
+            color: palette.accent,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            'Added',
+            style: AppTypography.caption(
+              color: palette.accent,
+              fontWeight: FontWeight.w600,
             ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              'Added',
-              style: AppTypography.caption(
-                color: AppColors.employeeHeader,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildBody(EmployeePalette palette) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.employeeHeader),
+      return Center(
+        child: CircularProgressIndicator(color: palette.accent),
       );
     }
     if (_error != null) {
@@ -379,9 +377,9 @@ class _DeviceContactPickerScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.contacts_outlined,
-                color: AppColors.employeeHeader,
+                color: palette.accent,
                 size: 40,
               ),
               const SizedBox(height: AppSpacing.md),
@@ -418,7 +416,7 @@ class _DeviceContactPickerScreenState
       children: [
         FeatureSectionCard(
           padding: EdgeInsets.zero,
-          borderColor: AppColors.employeeBorder,
+          borderColor: palette.border,
           child: Column(
             children: [
               for (var index = 0; index < _filtered.length; index++) ...[
@@ -441,7 +439,7 @@ class _DeviceContactPickerScreenState
   Widget build(BuildContext context) {
     final palette = EmployeePalette.of(context);
     return Scaffold(
-      backgroundColor: AppColors.employeeBackground,
+      backgroundColor: palette.background,
       appBar: const EmployeeBrandedAppBar(title: 'Select contacts'),
       body: SafeArea(
         child: Column(
@@ -477,7 +475,7 @@ class _DeviceContactPickerScreenState
                         child: Text(
                           'Clear selection',
                           style: AppTypography.caption(
-                            color: AppColors.employeeHeader,
+                            color: palette.accent,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -509,7 +507,7 @@ class _DeviceContactPickerScreenState
                       child: Text(
                         'Add manually instead',
                         style: AppTypography.caption(
-                          color: AppColors.employeeHeader,
+                          color: palette.accent,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

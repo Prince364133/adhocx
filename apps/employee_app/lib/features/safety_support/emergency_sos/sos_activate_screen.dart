@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
@@ -25,12 +26,21 @@ class SosActivateScreen extends StatefulWidget {
 }
 
 class _SosActivateScreenState extends State<SosActivateScreen> {
-  Timer? _holdTimer;
+  final Map<int, AudioPlayer> _countdownPlayers = {
+    1: AudioPlayer(),
+    2: AudioPlayer(),
+    3: AudioPlayer(),
+  };
+  final AudioPlayer _alertPlayer = AudioPlayer();
+  Timer? _countdownTimer;
+  Timer? _completionTimer;
+  int _countdown = 0;
   bool _holding = false;
   bool _sent = false;
   bool _sending = false;
   String? _dispatchError;
   String? _helplinePhone;
+  Future<void>? _dataPreparation;
 
   /// Display text for the organization safety helpline in messages.
   String get _helplineLabel =>
@@ -41,27 +51,64 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadHelpline());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _dataPreparation = _prepareSosData();
+    });
+    unawaited(_prepareAudio());
   }
 
-  Future<void> _loadHelpline() async {
+  Future<void> _prepareAudio() async {
+    try {
+      await Future.wait([
+        for (final entry in _countdownPlayers.entries)
+          entry.value.setSource(
+            AssetSource('audio/count-${entry.key}.wav'),
+          ),
+        _alertPlayer.setSource(AssetSource('audio/alert.wav')),
+      ]);
+    } catch (_) {
+      // Visual countdown remains available when audio playback is unavailable.
+    }
+  }
+
+  Future<void> _prepareSosData() async {
     final data = maybeEmployeeData(context);
     if (data == null) return;
     try {
-      await data.loadSafetyContacts();
+      await Future.wait([
+        data.loadSafetyContacts(),
+        data.loadNextTrip(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _helplinePhone = data.primarySafetyContact?['phone']?.toString();
+      });
     } catch (_) {
-      // Cached contacts (if any) are still used below.
+      // Cached safety data remains available when prefetching fails.
     }
-    if (!mounted) return;
-    setState(() {
-      _helplinePhone = data.primarySafetyContact?['phone']?.toString();
-    });
   }
 
   @override
   void dispose() {
-    _holdTimer?.cancel();
+    _countdownTimer?.cancel();
+    _completionTimer?.cancel();
+    unawaited(_disposeAudio());
     super.dispose();
+  }
+
+  Future<void> _stopAudio() async {
+    await Future.wait([
+      for (final player in _countdownPlayers.values) player.stop(),
+      _alertPlayer.stop(),
+    ]);
+  }
+
+  Future<void> _disposeAudio() async {
+    await _stopAudio();
+    await Future.wait([
+      for (final player in _countdownPlayers.values) player.dispose(),
+      _alertPlayer.dispose(),
+    ]);
   }
 
   void _showFailureDialog(String message) {
@@ -102,7 +149,6 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
   Future<void> _send() async {
     if (_sent || _sending) return;
     _sent = true;
-    _holdTimer?.cancel();
     if (mounted) {
       setState(() {
         _holding = false;
@@ -120,10 +166,10 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
     }
 
     try {
-      await data.loadSafetyContacts();
+      await _dataPreparation;
       _helplinePhone =
           data.primarySafetyContact?['phone']?.toString() ?? _helplinePhone;
-      final next = await data.loadNextTrip();
+      final next = data.nextTrip;
       final routeId = next?['routeId']?.toString() ?? data.activeRouteId;
       if (routeId == null || routeId.isEmpty) {
         _showFailureDialog(
@@ -177,14 +223,51 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
   }
 
   void _startHold() {
-    setState(() => _holding = true);
-    _holdTimer?.cancel();
-    _holdTimer = Timer(SosActivateScreen.holdDuration, _send);
+    if (_holding || _sending || _sent) return;
+    setState(() {
+      _holding = true;
+      _countdown = 1;
+    });
+    _countdownTimer?.cancel();
+    _completionTimer?.cancel();
+    _playCountdown(1);
+    _countdownTimer = Timer(const Duration(seconds: 1), () {
+      if (!_holding || !mounted) return;
+      setState(() => _countdown = 2);
+      _playCountdown(2);
+      _countdownTimer = Timer(const Duration(seconds: 1), () {
+        if (!_holding || !mounted) return;
+        setState(() => _countdown = 3);
+        _playCountdown(3);
+        _completionTimer = Timer(const Duration(seconds: 1), () {
+          if (!_holding || !mounted) return;
+          _playAlert();
+          unawaited(_send());
+        });
+      });
+    });
   }
 
   void _endHold() {
-    _holdTimer?.cancel();
-    if (mounted) setState(() => _holding = false);
+    _countdownTimer?.cancel();
+    _completionTimer?.cancel();
+    unawaited(_stopAudio());
+    if (mounted) {
+      setState(() {
+        _holding = false;
+        _countdown = 0;
+      });
+    }
+  }
+
+  void _playCountdown(int count) {
+    final player = _countdownPlayers[count];
+    if (player == null) return;
+    unawaited(player.resume().catchError((_) => null));
+  }
+
+  void _playAlert() {
+    unawaited(_alertPlayer.resume().catchError((_) => null));
   }
 
   @override
@@ -296,7 +379,9 @@ class _SosActivateScreenState extends State<SosActivateScreen> {
                       _sending
                           ? 'Sending emergency SOS alert…'
                           : (_holding
-                              ? 'Keep holding…'
+                              ? (_countdown > 0
+                                  ? '$_countdown'
+                                  : 'Keep holding…')
                               : 'Press and hold for 3 seconds\nto send an emergency alert.'),
                       textAlign: TextAlign.center,
                       style: AppTypography.bodyLarge(

@@ -81,8 +81,8 @@ class _RequestDetailsTrackingScreenState
       return Scaffold(
         backgroundColor: p.background,
         appBar: const HelpSupportAppBar(title: 'Ticket details'),
-        body: const Center(
-          child: CircularProgressIndicator(color: AppColors.employeeHeader),
+        body: Center(
+          child: CircularProgressIndicator(color: p.accent),
         ),
       );
     }
@@ -228,8 +228,8 @@ class _RequestDetailsTrackingScreenState
                       style: AppTypography.caption(color: p.textSecondary),
                     ),
                   ],
-                  const Divider(
-                    color: AppColors.employeeBorder,
+                  Divider(
+                    color: p.border,
                     height: AppSpacing.xxl,
                   ),
                   Row(
@@ -334,8 +334,8 @@ class _RequestDetailsTrackingScreenState
                     ],
                     if (attachments.isNotEmpty) ...[
                       if (description.isNotEmpty)
-                        const Divider(
-                          color: AppColors.employeeBorder,
+                        Divider(
+                          color: p.border,
                           height: AppSpacing.xxl,
                         ),
                       Text(
@@ -574,20 +574,20 @@ class _AttachmentItem extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: AppRadius.borderLg,
-        border: Border.all(color: AppColors.employeeBorder),
+        border: Border.all(color: p.border),
       ),
       child: Row(
         children: [
           Container(
             width: 40,
             height: 40,
-            decoration: const BoxDecoration(
-              color: AppColors.employeeTint,
+            decoration: BoxDecoration(
+              color: p.brandContainer,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.insert_drive_file_rounded,
-              color: AppColors.employeeHeader,
+              color: p.accent,
               size: 19,
             ),
           ),

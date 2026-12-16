@@ -208,20 +208,20 @@ class PickupPointDetailsScreen extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(AppSpacing.md + 2),
                     decoration: BoxDecoration(
-                      color: AppColors.infoContainer,
+                      color: p.infoContainer,
                       borderRadius: AppRadius.borderLg,
-                      border: Border.all(color: AppColors.info.withAlpha(77)),
+                      border: Border.all(color: p.info.withAlpha(77)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_outline_rounded,
-                            color: AppColors.infoText, size: 20),
+                        Icon(Icons.info_outline_rounded,
+                            color: p.infoText, size: 20),
                         const SizedBox(width: AppSpacing.sm + 2),
                         Expanded(
                           child: Text(
                             'Be at the pickup point 5 minutes before scheduled arrival.',
                             style: AppTypography.small(
-                              color: AppColors.infoText,
+                              color: p.infoText,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

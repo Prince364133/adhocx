@@ -13,6 +13,7 @@ describe('CorporateAddressRequestService (Task 2 address-change workflow)', () =
   let db: any;
   let audit: any;
   let geocoder: any;
+  let notifications: any;
 
   const employee = {
     id: 'emp-1',
@@ -84,11 +85,13 @@ describe('CorporateAddressRequestService (Task 2 address-change workflow)', () =
       geocode: jest.fn(),
       reverseGeocode: jest.fn(),
     };
+    notifications = { sendPushToUser: jest.fn().mockResolvedValue(undefined) };
     service = new CorporateAddressRequestService(
       db,
       audit,
       new H3Service(),
       geocoder,
+      notifications,
     );
   });
 
@@ -253,6 +256,17 @@ describe('CorporateAddressRequestService (Task 2 address-change workflow)', () =
       });
       expect(result.status).toBe('APPROVED');
       expect(result.decidedById).toBe('mgr-1');
+      expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+        'user-emp-1',
+        expect.objectContaining({
+          actionUrl: '/address-requests?requestId=req-1',
+          data: {
+            kind: 'address-request',
+            requestId: 'req-1',
+            status: 'APPROVED',
+          },
+        }),
+      );
     });
 
     it('rejects a second decision on an already-decided request', async () => {
@@ -326,6 +340,17 @@ describe('CorporateAddressRequestService (Task 2 address-change workflow)', () =
       expect(db.corporateEmployeeLocation.create).not.toHaveBeenCalled();
       expect(result.status).toBe('REJECTED');
       expect(result.rejectionReason).toBe('Address could not be verified');
+      expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+        'user-emp-1',
+        expect.objectContaining({
+          actionUrl: '/address-requests?requestId=req-1',
+          data: {
+            kind: 'address-request',
+            requestId: 'req-1',
+            status: 'REJECTED',
+          },
+        }),
+      );
     });
   });
 

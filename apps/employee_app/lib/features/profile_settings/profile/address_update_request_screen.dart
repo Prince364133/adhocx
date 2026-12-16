@@ -499,68 +499,78 @@ class _AddressUpdateRequestScreenState
         ],
       );
 
-  Widget _fieldLabel(String label, {bool required = false}) => RichText(
-        text: TextSpan(
-          style: AppTypography.caption(
-            color: AppColors.textPrimaryLight,
-            fontWeight: FontWeight.w600,
-          ),
-          children: [
-            TextSpan(text: label),
-            if (required)
-              const TextSpan(
-                text: ' *',
-                style: TextStyle(color: AppColors.error),
-              ),
-          ],
+  Widget _fieldLabel(String label, {bool required = false}) {
+    final p = EmployeePalette.of(context);
+    return RichText(
+      text: TextSpan(
+        style: AppTypography.caption(
+          color: p.textPrimary,
+          fontWeight: FontWeight.w600,
         ),
-      );
-
-  InputDecoration _inputDecoration({String? hintText}) => InputDecoration(
-        hintText: hintText,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm + 2,
-        ),
-        counterText: '',
-        enabledBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderMd,
-          borderSide: const BorderSide(color: AppColors.employeeBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderMd,
-          borderSide: const BorderSide(
-            color: AppColors.employeeHeader,
-            width: 1.5,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderMd,
-          borderSide: const BorderSide(color: AppColors.error),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderMd,
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
-        ),
-      );
-
-  Widget _sectionTitle(IconData icon, String title) => Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.employeeHeader),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            title,
-            style: AppTypography.bodyMedium(
-              color: AppColors.textPrimaryLight,
-              fontWeight: FontWeight.w700,
+          TextSpan(text: label),
+          if (required)
+            const TextSpan(
+              text: ' *',
+              style: TextStyle(color: AppColors.error),
             ),
-          ),
         ],
-      );
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({String? hintText}) {
+    final p = EmployeePalette.of(context);
+    return InputDecoration(
+      hintText: hintText,
+      filled: true,
+      fillColor: p.surface,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm + 2,
+      ),
+      counterText: '',
+      enabledBorder: OutlineInputBorder(
+        borderRadius: AppRadius.borderMd,
+        borderSide: BorderSide(color: p.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: AppRadius.borderMd,
+        borderSide: BorderSide(
+          color: p.accent,
+          width: 1.5,
+        ),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: AppRadius.borderMd,
+        borderSide: const BorderSide(color: AppColors.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: AppRadius.borderMd,
+        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(IconData icon, String title) {
+    final p = EmployeePalette.of(context);
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: p.accent),
+        const SizedBox(width: AppSpacing.sm),
+        Text(
+          title,
+          style: AppTypography.bodyMedium(
+            color: p.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _reasonOption(String reason) {
+    final p = EmployeePalette.of(context);
     final selected = _selectedReason == reason;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -576,12 +586,10 @@ class _AddressUpdateRequestScreenState
               vertical: AppSpacing.sm + 2,
             ),
             decoration: BoxDecoration(
-              color: selected ? AppColors.employeeTint : Colors.white,
+              color: selected ? p.brandContainer : p.surface,
               borderRadius: AppRadius.borderMd,
               border: Border.all(
-                color: selected
-                    ? AppColors.employeeHeader
-                    : AppColors.employeeBorder,
+                color: selected ? p.accent : p.border,
               ),
             ),
             child: Row(
@@ -591,16 +599,14 @@ class _AddressUpdateRequestScreenState
                       ? Icons.radio_button_checked_rounded
                       : Icons.radio_button_unchecked_rounded,
                   size: 20,
-                  color: selected
-                      ? AppColors.employeeHeader
-                      : AppColors.textSecondaryLight,
+                  color: selected ? p.accent : p.textSecondary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     reason,
                     style: AppTypography.small(
-                      color: AppColors.textPrimaryLight,
+                      color: p.textPrimary,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
@@ -625,7 +631,7 @@ class _AddressUpdateRequestScreenState
     final registeredAddress = _summary['registeredAddress']?.toString().trim();
 
     return Scaffold(
-      backgroundColor: AppColors.employeeBackground,
+      backgroundColor: p.background,
       appBar: const EmployeeBrandedAppBar(title: 'Address change request'),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -637,7 +643,7 @@ class _AddressUpdateRequestScreenState
               children: [
                 FeatureSectionCard(
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  borderColor: AppColors.employeeBorder,
+                  borderColor: p.border,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -666,7 +672,7 @@ class _AddressUpdateRequestScreenState
                 ],
                 FeatureSectionCard(
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  borderColor: AppColors.employeeBorder,
+                  borderColor: p.border,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -699,7 +705,7 @@ class _AddressUpdateRequestScreenState
                             label: Text(
                               _locating ? 'Locating…' : 'Use my location',
                               style: AppTypography.caption(
-                                color: AppColors.employeeHeader,
+                                color: p.accent,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -714,9 +720,9 @@ class _AddressUpdateRequestScreenState
                         decoration: _inputDecoration(
                           hintText: 'Search for a street, area, or city',
                         ).copyWith(
-                          prefixIcon: const Icon(
+                          prefixIcon: Icon(
                             Icons.search_rounded,
-                            color: AppColors.employeeHeader,
+                            color: p.accent,
                           ),
                           suffixIcon: IconButton(
                             tooltip: 'Search location',
@@ -868,7 +874,7 @@ class _AddressUpdateRequestScreenState
                 const SizedBox(height: AppSpacing.lg),
                 FeatureSectionCard(
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  borderColor: AppColors.employeeBorder,
+                  borderColor: p.border,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

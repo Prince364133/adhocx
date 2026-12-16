@@ -6,14 +6,16 @@ import '../../../shared/components/components.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../theme/employee_palette.dart';
 
 class AddressRequestSuccessScreen extends StatelessWidget {
   const AddressRequestSuccessScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Scaffold(
-      backgroundColor: AppColors.employeeBackground,
+      backgroundColor: p.background,
       appBar: const EmployeeBrandedAppBar(title: 'Address change request'),
       body: SafeArea(
         child: Center(
@@ -21,7 +23,7 @@ class AddressRequestSuccessScreen extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.pageHorizontal),
             child: FeatureSectionCard(
               padding: const EdgeInsets.all(AppSpacing.xl),
-              borderColor: AppColors.employeeBorder,
+              borderColor: p.border,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -43,7 +45,7 @@ class AddressRequestSuccessScreen extends StatelessWidget {
                     'Request submitted',
                     textAlign: TextAlign.center,
                     style: AppTypography.h3(
-                      color: AppColors.textPrimaryLight,
+                      color: p.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -52,7 +54,7 @@ class AddressRequestSuccessScreen extends StatelessWidget {
                     'Your address change request has been sent to your manager for review. Your current address will remain active until it is approved.',
                     textAlign: TextAlign.center,
                     style: AppTypography.bodyMedium(
-                      color: AppColors.textSecondaryLight,
+                      color: p.textSecondary,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xl),

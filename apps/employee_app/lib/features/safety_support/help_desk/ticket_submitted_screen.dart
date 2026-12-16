@@ -71,13 +71,13 @@ class TicketSubmittedScreen extends StatelessWidget {
                           vertical: AppSpacing.xs + 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.employeeTint,
+                          color: p.brandContainer,
                           borderRadius: AppRadius.borderPill,
                         ),
                         child: Text(
                           ticketRef,
                           style: AppTypography.small(
-                            color: AppColors.employeeHeader,
+                            color: p.accent,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -103,7 +103,7 @@ class TicketSubmittedScreen extends StatelessWidget {
                       child: Text(
                         'Back to Help & Support',
                         style: AppTypography.small(
-                          color: AppColors.employeeHeader,
+                          color: p.accent,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

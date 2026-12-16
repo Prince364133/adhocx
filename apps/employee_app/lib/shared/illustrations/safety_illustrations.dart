@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 /// Vector illustrations and badges for Batch 07 (Safety, SOS & Helpdesk)
 
@@ -9,18 +10,18 @@ class SafetyCenterShieldBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.primarySubtle.withValues(alpha: 0.4),
+        color: p.brandContainer.withValues(alpha: 0.4),
         shape: BoxShape.circle,
         border: Border.all(
             color: AppColors.primary.withValues(alpha: 0.3), width: 2),
       ),
       child: const Center(
-        child:
-            Icon(Icons.shield_rounded, size: 44, color: AppColors.primary),
+        child: Icon(Icons.shield_rounded, size: 44, color: AppColors.primary),
       ),
     );
   }
@@ -126,18 +127,19 @@ class LostPropertyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 100,
       height: 90,
       decoration: BoxDecoration(
-        color: AppColors.primarySubtle,
+        color: p.brandContainer,
         borderRadius: BorderRadius.circular(22),
       ),
-      child: const Center(
+      child: Center(
         child: Icon(
           Icons.backpack_rounded,
           size: 52,
-          color: AppColors.primary,
+          color: p.accent,
         ),
       ),
     );
@@ -152,19 +154,20 @@ class TicketStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color bg = AppColors.slate100;
-    Color fg = AppColors.textSecondaryLight;
+    final p = EmployeePalette.of(context);
+    Color bg = p.neutralSubtle;
+    Color fg = p.textSecondary;
 
     final lower = status.toLowerCase();
     if (lower.contains('resolved') || lower.contains('closed')) {
-      bg = AppColors.successContainer;
-      fg = AppColors.success;
+      bg = p.statusSuccessContainer;
+      fg = p.statusSuccessText;
     } else if (lower.contains('progress') || lower.contains('review')) {
-      bg = AppColors.warningContainer;
-      fg = AppColors.warning;
+      bg = p.statusWarningContainer;
+      fg = p.statusWarningText;
     } else if (lower.contains('open')) {
-      bg = AppColors.primarySubtle.withValues(alpha: 0.5);
-      fg = AppColors.primaryHover;
+      bg = p.brandContainer;
+      fg = p.accent;
     }
 
     return Container(

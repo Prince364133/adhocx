@@ -268,21 +268,22 @@ class _NotificationPreferencesScreenState
   }
 
   Widget _feedbackFor(String key) {
+    final p = EmployeePalette.of(context);
     if (_saving.contains(key)) {
       return Row(
         children: [
-          const SizedBox(
+          SizedBox(
             width: 14,
             height: 14,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: AppColors.employeeHeader,
+              color: p.accent,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Text(
             'Saving…',
-            style: AppTypography.caption(color: AppColors.employeeHeader),
+            style: AppTypography.caption(color: p.accent),
           ),
         ],
       );
@@ -341,7 +342,7 @@ class _NotificationPreferencesScreenState
         isSaving || _updated.contains(key) || _errors.containsKey(key);
 
     return Container(
-      color: alwaysOn ? AppColors.employeeBackground : null,
+      color: alwaysOn ? p.background : null,
       child: Column(
         children: [
           Padding(
@@ -378,22 +379,22 @@ class _NotificationPreferencesScreenState
                       vertical: AppSpacing.xs,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.employeeTint,
+                      color: p.brandContainer,
                       borderRadius: AppRadius.borderPill,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.lock_rounded,
                           size: 13,
-                          color: AppColors.employeeHeader,
+                          color: p.accent,
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         Text(
                           'Always on',
                           style: AppTypography.caption(
-                            color: AppColors.employeeHeader,
+                            color: p.accent,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -409,9 +410,9 @@ class _NotificationPreferencesScreenState
                       onChanged: isSaving
                           ? null
                           : (nextValue) => _updatePreference(key, nextValue),
-                      activeTrackColor: AppColors.employeeHeader,
+                      activeTrackColor: p.accent,
                       activeThumbColor: Colors.white,
-                      inactiveTrackColor: AppColors.employeeBorder,
+                      inactiveTrackColor: p.border,
                       inactiveThumbColor: Colors.white,
                     ),
                   ),
@@ -479,9 +480,10 @@ class _NotificationPreferencesScreenState
   }
 
   Widget _loadingCard(Color color) {
+    final p = EmployeePalette.of(context);
     return FeatureSectionCard(
       padding: EdgeInsets.zero,
-      borderColor: AppColors.employeeBorder,
+      borderColor: p.border,
       borderRadius: AppRadius.borderXxl,
       borderWidth: 1,
       child: Column(
@@ -489,8 +491,7 @@ class _NotificationPreferencesScreenState
           return Column(
             children: [
               _skeletonRow(index, color),
-              if (index != 4)
-                const Divider(height: 1, color: AppColors.employeeBorder),
+              if (index != 4) Divider(height: 1, color: p.border),
             ],
           );
         }),
@@ -499,14 +500,15 @@ class _NotificationPreferencesScreenState
   }
 
   Widget _preferenceCard() {
-    Widget divider() => const Divider(
+    final p = EmployeePalette.of(context);
+    Widget divider() => Divider(
           height: 1,
-          color: AppColors.employeeBorder,
+          color: p.border,
         );
 
     return FeatureSectionCard(
       padding: EdgeInsets.zero,
-      borderColor: AppColors.employeeBorder,
+      borderColor: p.border,
       borderRadius: AppRadius.borderXxl,
       borderWidth: 1,
       child: Column(
@@ -552,6 +554,7 @@ class _NotificationPreferencesScreenState
   }
 
   Widget _deviceNotificationsBanner() {
+    final p = EmployeePalette.of(context);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -602,9 +605,9 @@ class _NotificationPreferencesScreenState
               icon: const Icon(Icons.settings_rounded, size: 16),
               label: const Text('Open settings'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.employeeHeader,
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: AppColors.employeeBorder),
+                foregroundColor: p.accent,
+                backgroundColor: EmployeePalette.of(context).surface,
+                side: BorderSide(color: p.border),
                 visualDensity: VisualDensity.compact,
               ),
             ),
@@ -685,13 +688,14 @@ class _LoadErrorNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColors.infoContainer,
+        color: p.infoContainer,
         borderRadius: AppRadius.borderLg,
       ),
       child: Row(
@@ -699,7 +703,7 @@ class _LoadErrorNotice extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: AppTypography.caption(color: AppColors.infoText),
+              style: AppTypography.caption(color: p.infoText),
             ),
           ),
           TextButton(onPressed: onRetry, child: const Text('Retry')),

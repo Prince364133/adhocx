@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../theme/employee_palette.dart';
 
 class EmployeeUnderlineFilter extends StatelessWidget {
   final List<String> options;
@@ -18,11 +18,12 @@ class EmployeeUnderlineFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       height: 45,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: AppColors.employeeBorder)),
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border(bottom: BorderSide(color: p.border)),
       ),
       child: Padding(
         padding:
@@ -44,8 +45,8 @@ class EmployeeUnderlineFilter extends StatelessWidget {
                               options[index],
                               style: AppTypography.body(
                                 color: selectedIndex == index
-                                    ? AppColors.employeeHeader
-                                    : AppColors.textSecondaryLight,
+                                    ? p.accent
+                                    : p.textSecondary,
                                 fontWeight: selectedIndex == index
                                     ? FontWeight.w600
                                     : FontWeight.w400,
@@ -56,7 +57,7 @@ class EmployeeUnderlineFilter extends StatelessWidget {
                         Container(
                           height: 2,
                           color: selectedIndex == index
-                              ? AppColors.employeeHeader
+                              ? p.accent
                               : Colors.transparent,
                         ),
                       ],

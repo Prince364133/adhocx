@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 /// Clean, scalable vector illustrations crafted for the AdhocX Employee App.
 /// Matches the Batch 01 visual mockup exactly without requiring external assets.
@@ -12,6 +13,7 @@ class WelcomeIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       height: height,
       width: double.infinity,
@@ -20,9 +22,9 @@ class WelcomeIllustration extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            AppColors.infoContainer,
-            AppColors.infoContainer.withValues(alpha: 0.8),
-            Colors.white,
+            p.brandContainer,
+            p.brandContainer.withValues(alpha: 0.8),
+            p.surface,
           ],
         ),
         borderRadius: BorderRadius.circular(20),
@@ -39,7 +41,7 @@ class WelcomeIllustration extends StatelessWidget {
               height: 90,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.infoContainer.withValues(alpha: 0.4),
+                color: p.brandContainer.withValues(alpha: 0.4),
               ),
             ),
           ),
@@ -51,7 +53,7 @@ class WelcomeIllustration extends StatelessWidget {
               height: 110,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.infoContainer.withValues(alpha: 0.4),
+                color: p.brandContainer.withValues(alpha: 0.4),
               ),
             ),
           ),
@@ -62,17 +64,15 @@ class WelcomeIllustration extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                _buildBuilding(38, 90, AppColors.infoContainer),
+                _buildBuilding(38, 90, p.neutralLow),
                 const SizedBox(width: 4),
-                _buildBuilding(50, 120, AppColors.accentBlue,
-                    hasWindows: true),
+                _buildBuilding(50, 120, p.neutralMid, hasWindows: true),
                 const SizedBox(width: 4),
-                _buildBuilding(54, 135, AppColors.accentBlue,
-                    hasWindows: true),
+                _buildBuilding(54, 135, p.neutralStrong, hasWindows: true),
                 const SizedBox(width: 4),
-                _buildBuilding(44, 105, AppColors.accentBlue),
+                _buildBuilding(44, 105, p.neutralMid),
                 const SizedBox(width: 4),
-                _buildBuilding(34, 75, AppColors.infoContainer),
+                _buildBuilding(34, 75, p.neutralLow),
               ],
             ),
           ),
@@ -84,7 +84,7 @@ class WelcomeIllustration extends StatelessWidget {
             child: Container(
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.slate300,
+                color: p.neutralMid,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -95,9 +95,9 @@ class WelcomeIllustration extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: p.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.infoContainer, width: 1.5),
+                border: Border.all(color: p.border, width: 1.5),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.primary.withValues(alpha: 0.12),
@@ -217,14 +217,15 @@ class CompanySsoBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 88,
       height: 88,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.infoContainer, AppColors.infoContainer],
+          colors: [p.brandContainer, p.brandContainer],
         ),
         shape: BoxShape.circle,
         boxShadow: [
@@ -235,11 +236,11 @@ class CompanySsoBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: const Center(
+      child: Center(
         child: Icon(
           Icons.apartment_rounded,
           size: 44,
-          color: AppColors.primary,
+          color: p.accent,
         ),
       ),
     );
@@ -351,34 +352,37 @@ class VerifiedAccountBadge extends StatelessWidget {
 /// 5. Permission Badges (Screens 8 & 9)
 class PermissionBadge extends StatelessWidget {
   final IconData icon;
-  final Color iconColor;
-  final Color backgroundColor;
+  final Color? iconColor;
+  final Color? backgroundColor;
 
   const PermissionBadge({
     super.key,
     required this.icon,
-    this.iconColor = AppColors.primary,
-    this.backgroundColor = AppColors.primarySubtle,
+    this.iconColor,
+    this.backgroundColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    final resolvedIconColor = iconColor ?? p.accent;
+    final resolvedBackgroundColor = backgroundColor ?? p.brandContainer;
     return Container(
       width: 90,
       height: 90,
       decoration: BoxDecoration(
-        color: backgroundColor,
+        color: resolvedBackgroundColor,
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: iconColor.withValues(alpha: 0.16),
+            color: resolvedIconColor.withValues(alpha: 0.16),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Center(
-        child: Icon(icon, size: 44, color: iconColor),
+        child: Icon(icon, size: 44, color: resolvedIconColor),
       ),
     );
   }
@@ -390,13 +394,14 @@ class CalendarScheduleIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 170,
       height: 150,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: p.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderLight, width: 1.5),
+        border: Border.all(color: p.border, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.12),
@@ -459,9 +464,7 @@ class CalendarScheduleIllustration extends StatelessWidget {
                 final isSelected = index == 7;
                 return Container(
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.brandOrange
-                        : AppColors.slate100,
+                    color: isSelected ? AppColors.brandOrange : p.neutralSubtle,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Center(
@@ -471,8 +474,7 @@ class CalendarScheduleIllustration extends StatelessWidget {
                         fontSize: 10,
                         fontWeight:
                             isSelected ? FontWeight.w800 : FontWeight.w500,
-                        color:
-                            isSelected ? Colors.white : AppColors.textSecondaryLight,
+                        color: isSelected ? Colors.white : p.textSecondary,
                       ),
                     ),
                   ),
@@ -490,7 +492,7 @@ class CalendarScheduleIllustration extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.brandOrange,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 3),
+                border: Border.all(color: p.surface, width: 3),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.brandOrange.withValues(alpha: 0.35),
@@ -518,13 +520,14 @@ class RouteMapIllustration extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 170,
       height: 150,
       decoration: BoxDecoration(
-        color: AppColors.slate50,
+        color: p.surfaceElevated,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderLight, width: 1.5),
+        border: Border.all(color: p.border, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: AppColors.primary.withValues(alpha: 0.12),
@@ -538,7 +541,10 @@ class RouteMapIllustration extends StatelessWidget {
           // Map road lines
           Positioned.fill(
             child: CustomPaint(
-              painter: _MapRoutePainter(),
+              painter: _MapRoutePainter(
+                roadColor: p.neutralLow,
+                routeColor: p.accent,
+              ),
             ),
           ),
           // Start point
@@ -551,7 +557,7 @@ class RouteMapIllustration extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.primary,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2.5),
+                border: Border.all(color: p.surface, width: 2.5),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.primary.withValues(alpha: 0.35),
@@ -618,16 +624,24 @@ class RouteMapIllustration extends StatelessWidget {
 }
 
 class _MapRoutePainter extends CustomPainter {
+  const _MapRoutePainter({
+    required this.roadColor,
+    required this.routeColor,
+  });
+
+  final Color roadColor;
+  final Color routeColor;
+
   @override
   void paint(Canvas canvas, Size size) {
     final roadPaint = Paint()
-      ..color = AppColors.slate200
+      ..color = roadColor
       ..strokeWidth = 12
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
     final routePaint = Paint()
-      ..color = AppColors.primary
+      ..color = routeColor
       ..strokeWidth = 4
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -644,7 +658,9 @@ class _MapRoutePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _MapRoutePainter oldDelegate) =>
+      roadColor != oldDelegate.roadColor ||
+      routeColor != oldDelegate.routeColor;
 }
 
 /// 8. SOS Shield Illustration (Onboarding 3/3)

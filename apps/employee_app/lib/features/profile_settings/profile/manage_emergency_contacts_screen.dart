@@ -314,14 +314,15 @@ class _ManageEmergencyContactsScreenState
   }
 
   Widget _emptyStateCard({required bool permissionDenied}) {
-    final iconColor =
-        permissionDenied ? AppColors.warningText : AppColors.employeeHeader;
-    final iconBackground =
-        permissionDenied ? AppColors.warningContainer : AppColors.employeeTint;
+    final palette = EmployeePalette.of(context);
+    final iconColor = permissionDenied ? AppColors.warningText : palette.accent;
+    final iconBackground = permissionDenied
+        ? palette.statusWarningContainer
+        : palette.brandContainer;
     return FeatureSectionCard(
       padding: const EdgeInsets.all(AppSpacing.xl),
       borderRadius: AppRadius.borderLg,
-      borderColor: AppColors.employeeBorder,
+      borderColor: palette.border,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -341,7 +342,7 @@ class _ManageEmergencyContactsScreenState
             )
           else
             Image.asset(
-              'assets/images/emergency_contacts_3d.jpeg',
+              'assets/images/emergency_contacts_3d.png',
               width: 92,
               height: 68,
               fit: BoxFit.contain,
@@ -354,7 +355,7 @@ class _ManageEmergencyContactsScreenState
                 : 'Add someone you trust',
             textAlign: TextAlign.center,
             style: AppTypography.bodyMedium(
-              color: AppColors.textPrimaryLight,
+              color: palette.textPrimary,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -365,7 +366,7 @@ class _ManageEmergencyContactsScreenState
                 : 'When you activate SOS, these contacts receive an SMS with your tracking link and available trip details.',
             textAlign: TextAlign.center,
             style: AppTypography.small(
-              color: AppColors.textSecondaryLight,
+              color: palette.textSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -475,9 +476,9 @@ class _ManageEmergencyContactsScreenState
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.shield_rounded,
-                    color: AppColors.employeeHeader,
+                    color: palette.accent,
                     size: 17,
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -494,7 +495,7 @@ class _ManageEmergencyContactsScreenState
               const SizedBox(height: AppSpacing.md),
               FeatureSectionCard(
                 padding: EdgeInsets.zero,
-                borderColor: AppColors.employeeBorder,
+                borderColor: palette.border,
                 child: Column(
                   children: [
                     for (var index = 0; index < _contacts.length; index++) ...[
@@ -550,9 +551,9 @@ class _ManageEmergencyContactsScreenState
                               onPressed: _mutating
                                   ? null
                                   : () => _editContact(_contacts[index]),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.edit_rounded,
-                                color: AppColors.employeeHeader,
+                                color: palette.accent,
                                 size: 19,
                               ),
                             ),
@@ -588,14 +589,15 @@ class _ManageEmergencyContactsScreenState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EmployeePalette.of(context);
     return Scaffold(
-      backgroundColor: AppColors.employeeBackground,
+      backgroundColor: palette.background,
       appBar: const EmployeeBrandedAppBar(title: 'Emergency contacts'),
       body: SafeArea(
         child: _isLoading
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(
-                  color: AppColors.employeeHeader,
+                  color: palette.accent,
                 ),
               )
             : _loadError != null
@@ -609,7 +611,7 @@ class _ManageEmergencyContactsScreenState
                             _loadError!,
                             textAlign: TextAlign.center,
                             style: AppTypography.body(
-                              color: AppColors.textSecondaryLight,
+                              color: palette.textSecondary,
                             ),
                           ),
                           const SizedBox(height: AppSpacing.md),
@@ -634,8 +636,9 @@ class EmergencyContactAccessScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = EmployeePalette.of(context);
     return Scaffold(
-      backgroundColor: AppColors.employeeBackground,
+      backgroundColor: palette.background,
       appBar: const EmployeeBrandedAppBar(title: 'Emergency contacts'),
       body: SafeArea(
         child: LayoutBuilder(
@@ -652,20 +655,20 @@ class EmergencyContactAccessScreen extends StatelessWidget {
                   child: FeatureSectionCard(
                     padding: const EdgeInsets.all(AppSpacing.xl),
                     borderRadius: AppRadius.borderLg,
-                    borderColor: AppColors.employeeBorder,
+                    borderColor: palette.border,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
                           width: 56,
                           height: 56,
-                          decoration: const BoxDecoration(
-                            color: AppColors.employeeTint,
+                          decoration: BoxDecoration(
+                            color: palette.brandContainer,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.contact_page_rounded,
-                            color: AppColors.employeeHeader,
+                            color: palette.accent,
                             size: 24,
                           ),
                         ),
@@ -674,7 +677,7 @@ class EmergencyContactAccessScreen extends StatelessWidget {
                           'Access phone contacts',
                           textAlign: TextAlign.center,
                           style: AppTypography.bodyMedium(
-                            color: AppColors.textPrimaryLight,
+                            color: palette.textPrimary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -683,7 +686,7 @@ class EmergencyContactAccessScreen extends StatelessWidget {
                           'Select trusted people from your phone to receive SOS alerts.',
                           textAlign: TextAlign.center,
                           style: AppTypography.small(
-                            color: AppColors.textSecondaryLight,
+                            color: palette.textSecondary,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -845,54 +848,60 @@ class _EmergencyContactFormScreenState
     }
   }
 
-  Widget _fieldLabel(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-        child: RichText(
-          text: TextSpan(
-            style: AppTypography.caption(
-              color: AppColors.textPrimaryLight,
-              fontWeight: FontWeight.w500,
+  Widget _fieldLabel(String text) {
+    final palette = EmployeePalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: RichText(
+        text: TextSpan(
+          style: AppTypography.caption(
+            color: palette.textPrimary,
+            fontWeight: FontWeight.w500,
+          ),
+          children: [
+            TextSpan(text: text),
+            const TextSpan(
+              text: ' *',
+              style: TextStyle(color: AppColors.error),
             ),
-            children: [
-              TextSpan(text: text),
-              const TextSpan(
-                text: ' *',
-                style: TextStyle(color: AppColors.error),
-              ),
-            ],
-          ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 
-  InputDecoration _inputDecoration({String? hintText}) => InputDecoration(
-        hintText: hintText,
-        filled: true,
-        fillColor: Colors.white,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.md,
+  InputDecoration _inputDecoration({String? hintText}) {
+    final palette = EmployeePalette.of(context);
+    return InputDecoration(
+      hintText: hintText,
+      filled: true,
+      fillColor: EmployeePalette.of(context).surface,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: AppRadius.borderMd,
+        borderSide: BorderSide(color: palette.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: AppRadius.borderMd,
+        borderSide: BorderSide(
+          color: palette.accent,
+          width: 1.5,
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderMd,
-          borderSide: const BorderSide(color: AppColors.employeeBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderMd,
-          borderSide: const BorderSide(
-            color: AppColors.employeeHeader,
-            width: 1.5,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderMd,
-          borderSide: const BorderSide(color: AppColors.error),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderMd,
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
-        ),
-      );
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: AppRadius.borderMd,
+        borderSide: const BorderSide(color: AppColors.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: AppRadius.borderMd,
+        borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+      ),
+    );
+  }
 
   Widget _nameField() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -911,55 +920,59 @@ class _EmergencyContactFormScreenState
         ],
       );
 
-  Widget _phoneField() => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _fieldLabel('Mobile number'),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: Colors.white,
+  Widget _phoneField() {
+    final palette = EmployeePalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel('Mobile number'),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: AppRadius.borderMd,
+                border: Border.all(color: palette.border),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _countryCode,
                   borderRadius: AppRadius.borderMd,
-                  border: Border.all(color: AppColors.employeeBorder),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _countryCode,
-                    borderRadius: AppRadius.borderMd,
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                    items: [
-                      for (final code in _countryCodes)
-                        DropdownMenuItem(value: code, child: Text(code)),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) setState(() => _countryCode = value);
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: TextFormField(
-                  controller: _phoneController,
-                  validator: _validatePhone,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.done,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9 ()-]')),
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                  items: [
+                    for (final code in _countryCodes)
+                      DropdownMenuItem(value: code, child: Text(code)),
                   ],
-                  decoration: _inputDecoration(hintText: 'Mobile number'),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _countryCode = value);
+                  },
                 ),
               ),
-            ],
-          ),
-        ],
-      );
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: TextFormField(
+                controller: _phoneController,
+                validator: _validatePhone,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9 ()-]')),
+                ],
+                decoration: _inputDecoration(hintText: 'Mobile number'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget _relationshipChip(String value) {
+    final palette = EmployeePalette.of(context);
     final selected = _relationship == value;
     return InkWell(
       borderRadius: AppRadius.borderPill,
@@ -972,24 +985,23 @@ class _EmergencyContactFormScreenState
           vertical: AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: selected ? AppColors.employeeHeader : Colors.white,
+          color: selected ? palette.accent : palette.surface,
           borderRadius: AppRadius.borderPill,
           border: Border.all(
-            color:
-                selected ? AppColors.employeeHeader : AppColors.employeeBorder,
+            color: selected ? palette.accent : palette.border,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ...[
-              const Icon(Icons.check_rounded, color: Colors.white, size: 15),
+              Icon(Icons.check_rounded, color: palette.surface, size: 15),
               const SizedBox(width: AppSpacing.xs),
             ],
             Text(
               value,
               style: AppTypography.caption(
-                color: selected ? Colors.white : AppColors.textPrimaryLight,
+                color: selected ? palette.surface : palette.textPrimary,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
@@ -1000,12 +1012,13 @@ class _EmergencyContactFormScreenState
   }
 
   Widget _importReviewHeader() {
+    final palette = EmployeePalette.of(context);
     final contacts = widget.args.importedContacts;
     if (contacts.isEmpty) return const SizedBox.shrink();
     final index = widget.args.importedIndex;
     return FeatureSectionCard(
       padding: const EdgeInsets.all(AppSpacing.sm + 2),
-      borderColor: AppColors.employeeBorder,
+      borderColor: palette.border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1015,14 +1028,14 @@ class _EmergencyContactFormScreenState
                 child: Text(
                   'Reviewing ${index + 1} of ${contacts.length} selected contacts',
                   style: AppTypography.caption(
-                    color: AppColors.textSecondaryLight,
+                    color: palette.textSecondary,
                   ),
                 ),
               ),
               Text(
                 'Imported',
                 style: AppTypography.caption(
-                  color: AppColors.employeeHeader,
+                  color: palette.accent,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1041,14 +1054,14 @@ class _EmergencyContactFormScreenState
                   ),
                   decoration: BoxDecoration(
                     color: i == index
-                        ? AppColors.employeeTint
-                        : AppColors.softLavender,
+                        ? palette.brandContainer
+                        : palette.neutralSubtle,
                     borderRadius: AppRadius.borderMd,
                   ),
                   child: Text(
                     contacts[i].name,
                     style: AppTypography.caption(
-                      color: AppColors.employeeHeader,
+                      color: palette.accent,
                       fontWeight:
                           i == index ? FontWeight.w600 : FontWeight.w400,
                     ),
@@ -1081,7 +1094,7 @@ class _EmergencyContactFormScreenState
           ],
           FeatureSectionCard(
             padding: const EdgeInsets.all(AppSpacing.md),
-            borderColor: AppColors.employeeBorder,
+            borderColor: palette.border,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1092,7 +1105,7 @@ class _EmergencyContactFormScreenState
                 Text(
                   'Relationship (optional)',
                   style: AppTypography.caption(
-                    color: AppColors.textPrimaryLight,
+                    color: palette.textPrimary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1112,9 +1125,9 @@ class _EmergencyContactFormScreenState
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.sms_rounded,
-                        color: AppColors.employeeHeader,
+                        color: palette.accent,
                         size: 15,
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -1183,6 +1196,7 @@ class _EmergencyContactFormScreenState
   }
 
   Widget _buildBottomSheet(BuildContext context) {
+    final palette = EmployeePalette.of(context);
     final title = _isEditing
         ? 'Edit emergency contact'
         : _isImported
@@ -1199,7 +1213,7 @@ class _EmergencyContactFormScreenState
           maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
         child: Material(
-          color: Colors.white,
+          color: palette.surface,
           clipBehavior: Clip.antiAlias,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -1212,7 +1226,7 @@ class _EmergencyContactFormScreenState
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.borderLight,
+                  color: palette.border,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
@@ -1229,7 +1243,7 @@ class _EmergencyContactFormScreenState
                       child: Text(
                         title,
                         style: AppTypography.h4(
-                          color: AppColors.textPrimaryLight,
+                          color: palette.textPrimary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -1253,11 +1267,12 @@ class _EmergencyContactFormScreenState
 
   @override
   Widget build(BuildContext context) {
+    final palette = EmployeePalette.of(context);
     if (widget.asBottomSheet) return _buildBottomSheet(context);
 
     final isEditing = _isEditing;
     return Scaffold(
-      backgroundColor: AppColors.employeeBackground,
+      backgroundColor: palette.background,
       appBar: EmployeeBrandedAppBar(
         title: isEditing ? 'Edit emergency contact' : 'Add emergency contact',
       ),

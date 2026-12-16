@@ -3,6 +3,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../theme/employee_palette.dart';
 import '../feedback/employee_entrance.dart';
 
 /// Brand hero card for the next pickup/drop (Home, Active Trip).
@@ -44,6 +45,7 @@ class EmployeeHeroTripCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     const onBrand = Colors.white;
     final onBrandMuted = Colors.white.withAlpha(217);
 
@@ -160,8 +162,11 @@ class EmployeeHeroTripCard extends StatelessWidget {
                             child: ElevatedButton(
                               onPressed: onPrimaryAction,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: AppColors.primaryHover,
+                                backgroundColor:
+                                    p.isDark ? AppColors.primary : Colors.white,
+                                foregroundColor: p.isDark
+                                    ? Colors.white
+                                    : AppColors.primaryHover,
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: AppSpacing.sm,

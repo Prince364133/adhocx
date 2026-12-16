@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 /// Vector illustrations for Batch 03 (Schedule & Calendar)
 
@@ -9,16 +10,17 @@ class PaperPlaneSubmittedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.successContainer,
+        color: p.statusSuccessContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.accentGreenLight, width: 2),
+        border: Border.all(color: p.statusSuccessText, width: 2),
       ),
-      child: const Center(
-        child: Icon(Icons.send_rounded, size: 38, color: AppColors.success),
+      child: Center(
+        child: Icon(Icons.send_rounded, size: 38, color: p.statusSuccessText),
       ),
     );
   }
@@ -30,22 +32,23 @@ class CalendarNoTripsBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 110,
       height: 100,
       decoration: BoxDecoration(
-        color: AppColors.slate100,
+        color: p.neutralSubtle,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderLight, width: 1.5),
+        border: Border.all(color: p.border, width: 1.5),
       ),
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          const Icon(
+          Icon(
             Icons.calendar_month_rounded,
             size: 54,
-            color: AppColors.primarySubtle,
+            color: p.accent,
           ),
           Positioned(
             bottom: -8,
@@ -55,7 +58,7 @@ class CalendarNoTripsBadge extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.error,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2.5),
+                border: Border.all(color: p.surface, width: 2.5),
               ),
               child: const Icon(
                 Icons.close_rounded,
@@ -76,15 +79,20 @@ class PendingClockBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 56,
       height: 56,
-      decoration: const BoxDecoration(
-        color: AppColors.warningContainer,
+      decoration: BoxDecoration(
+        color: p.statusWarningContainer,
         shape: BoxShape.circle,
       ),
-      child: const Center(
-        child: Icon(Icons.access_time_filled_rounded, size: 30, color: AppColors.warning),
+      child: Center(
+        child: Icon(
+          Icons.access_time_filled_rounded,
+          size: 30,
+          color: p.statusWarningText,
+        ),
       ),
     );
   }
@@ -96,16 +104,21 @@ class RequestApprovedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.successContainer,
+        color: p.statusSuccessContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.accentGreenLight, width: 2),
+        border: Border.all(color: p.statusSuccessText, width: 2),
       ),
-      child: const Center(
-        child: Icon(Icons.check_rounded, size: 44, color: AppColors.success),
+      child: Center(
+        child: Icon(
+          Icons.check_rounded,
+          size: 44,
+          color: p.statusSuccessText,
+        ),
       ),
     );
   }
@@ -117,19 +130,22 @@ class RequestRejectedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Container(
       width: 80,
       height: 80,
       decoration: BoxDecoration(
-        color: AppColors.errorContainer,
+        color: p.statusErrorContainer,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.errorContainer, width: 2),
+        border: Border.all(color: p.statusErrorText, width: 2),
       ),
-      child: const Center(
-        child: Icon(Icons.close_rounded, size: 44, color: AppColors.error),
+      child: Center(
+        child: Icon(
+          Icons.close_rounded,
+          size: 44,
+          color: p.statusErrorText,
+        ),
       ),
     );
   }
 }
-
-

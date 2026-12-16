@@ -8,7 +8,7 @@ class AppTheme {
   // Core brand colors mapped from AppColors
   static const Color primary = AppColors.primary;
   static const Color primaryDark = AppColors.primaryDark;
-  static const Color primaryContainer = AppColors.primarySubtle;
+  static const Color primaryContainer = AppColors.darkBrandContainer;
 
   static const Color success = AppColors.success;
   static const Color successContainer = AppColors.successDarkContainer;
@@ -17,7 +17,7 @@ class AppTheme {
   static const Color errorContainer = AppColors.errorContainer;
 
   static const Color warning = AppColors.warning;
-  static const Color info = AppColors.info;
+  static const Color info = AppColors.darkInfoText;
 
   // ── Dark surfaces ────────────────────────────────────────────────────────
   static const Color backgroundDark = AppColors.bgDark;
@@ -51,13 +51,13 @@ class AppTheme {
         useMaterial3: true,
         brightness: Brightness.dark,
         colorScheme: const ColorScheme.dark(
-          primary: AppColors.employeeHeader,
+          primary: AppColors.darkBrandAccent,
           onPrimary: Colors.white,
           primaryContainer: primaryContainer,
-          onPrimaryContainer: AppColors.primaryLight,
+          onPrimaryContainer: AppColors.darkBrandAccent,
           secondary: success,
           onSecondary: Colors.white,
-          secondaryContainer: successContainer,
+          secondaryContainer: AppColors.darkSuccessContainer,
           onSecondaryContainer: AppColors.accentGreen,
           surface: surfaceDark,
           onSurface: textPrimary,
@@ -65,14 +65,14 @@ class AppTheme {
           onSurfaceVariant: textSecondary,
           error: error,
           onError: textPrimary,
-          errorContainer: errorContainer,
-          onErrorContainer: AppColors.errorContainer,
+          errorContainer: AppColors.darkErrorContainer,
+          onErrorContainer: AppColors.darkErrorText,
           outline: borderDark,
           outlineVariant: AppColors.borderSubtleDark,
           inverseSurface: AppColors.gray200,
           onInverseSurface: backgroundDark,
-          tertiary: info,
-          onTertiary: Colors.white,
+          tertiary: AppColors.gray400,
+          onTertiary: AppColors.gray900,
         ),
         scaffoldBackgroundColor: backgroundDark,
         textTheme: GoogleFonts.interTextTheme(
@@ -152,7 +152,10 @@ class AppTheme {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: primary, width: 1.5),
+            borderSide: const BorderSide(
+              color: AppColors.darkBrandAccent,
+              width: 1.5,
+            ),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
@@ -171,7 +174,7 @@ class AppTheme {
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.employeeHeader,
+            backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             elevation: 0,
             shape:
@@ -192,7 +195,7 @@ class AppTheme {
         ),
         chipTheme: ChipThemeData(
           backgroundColor: surfaceVariantDark,
-          selectedColor: primary,
+          selectedColor: AppColors.primary,
           labelStyle: const TextStyle(color: textSecondary, fontSize: 13),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
@@ -215,11 +218,13 @@ class AppTheme {
         ),
         switchTheme: SwitchThemeData(
           thumbColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? primary : textMuted,
+            (s) => s.contains(WidgetState.selected)
+                ? AppColors.darkBrandAccent
+                : textMuted,
           ),
           trackColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected)
-                ? primary.withAlpha(100)
+                ? AppColors.darkBrandAccent.withAlpha(100)
                 : surfaceVariantDark,
           ),
         ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
-import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
 import 'package:adhocx_employee/theme/employee_palette.dart';
@@ -72,9 +71,9 @@ class RaiseSupportTicketScreen extends StatelessWidget {
                       onTap: () => context.push(_categories[index].route),
                     ),
                     if (index != _categories.length - 1)
-                      const Divider(
+                      Divider(
                         height: 1,
-                        color: AppColors.employeeBorder,
+                        color: p.border,
                       ),
                   ],
                 ],
@@ -117,13 +116,13 @@ class _SupportCategoryTile extends StatelessWidget {
               Container(
                 width: 44,
                 height: 44,
-                decoration: const BoxDecoration(
-                  color: AppColors.employeeTint,
+                decoration: BoxDecoration(
+                  color: p.brandContainer,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   category.icon,
-                  color: AppColors.employeeHeader,
+                  color: p.accent,
                   size: 19,
                 ),
               ),
