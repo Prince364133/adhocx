@@ -37,6 +37,7 @@ import {
   CutoffOverride,
   evaluateCutoff,
   resolveCancelCutoffHours,
+  resolveEmployeeCancelCutoffHours,
   resolveTenantRoutingPolicyRow,
   formatIst,
   isValidShiftDate,
@@ -229,6 +230,16 @@ export class CorporateTripExecutionService {
       include: {
         tenant: true,
         office: true,
+        driver: {
+          select: { fullName: true, phone: true },
+        },
+        vehicle: {
+          select: {
+            model: true,
+            registrationNumber: true,
+            vehicleType: true,
+          },
+        },
         stops: { orderBy: { stopSequence: 'asc' } },
       },
     });
@@ -315,6 +326,10 @@ export class CorporateTripExecutionService {
             dwellSeconds: waitSeconds,
             arrivalTime,
             driverId: route.driverId,
+            driverName: route.driver?.fullName ?? null,
+            vehicleModel: route.vehicle?.model ?? null,
+            vehicleNumber: route.vehicle?.registrationNumber ?? null,
+            vehicleType: route.vehicle?.vehicleType ?? null,
           },
         });
       }
@@ -835,11 +850,10 @@ export class CorporateTripExecutionService {
   }
 
   /**
-   * Employee cancel / shift-reschedule with the 9-hour cutoff, followed by automatic route re-planning.
+   * Employee cancellation with at least 12 hours' notice, or rescheduling under tenant policy.
    *
-   * Cutoff: allowed until exactly 9h before the employee's pickup (planned stop ETA for LOGIN,
-   * office departure for LOGOUT, shift wall-clock if not yet routed), evaluated in Asia/Kolkata.
-   * e.g. 07:00 IST pickup -> last allowed modification 22:00 IST the previous evening.
+   * Both cutoffs use the employee's pickup (planned stop ETA for LOGIN, office departure for LOGOUT,
+   * shift wall-clock if not yet routed), evaluated in Asia/Kolkata.
    * `options.override` (admin/company only, never taken from the employee request body) bypasses it.
    *
    * Re-planning (CorporateReplanningService): stop removed from the old route (PLANNED routes are
@@ -911,17 +925,22 @@ export class CorporateTripExecutionService {
     }
 
     const { pickupAt, source } = resolvePickupTime(req);
-    const cutoffHours = await resolveCancelCutoffHours(this.db as any, req.tenantId, now);
+    const cutoffHours =
+      dto.action === 'CANCEL'
+        ? await resolveEmployeeCancelCutoffHours(this.db as any, req.tenantId, now)
+        : await resolveCancelCutoffHours(this.db as any, req.tenantId, now);
     const cutoff = evaluateCutoff(pickupAt, source, now, override, cutoffHours);
     if (!cutoff.allowed) {
+      const actionLabel =
+        dto.action === 'CANCEL' ? 'Cancellation' : 'Rescheduling';
       throw new BadRequestException(
-        `Modification locked: Rescheduling and cancellations must be submitted at least ${cutoffHours} hours prior to scheduled shift pickup ` +
+        `Modification locked: ${actionLabel} must be submitted at least ${cutoffHours} hours prior to scheduled shift pickup ` +
           `(pickup ${formatIst(pickupAt)}, cutoff ${formatIst(cutoff.cutoffAt)}; only ${cutoff.hoursUntilPickup.toFixed(1)}h remaining).`,
       );
     }
     if (cutoff.overridden) {
       this.logger.warn(
-        `Request ${requestId}: 9h cutoff overridden by ${override!.actorUserId} (${override!.reason})`,
+        `Request ${requestId}: ${cutoffHours}h cutoff overridden by ${override!.actorUserId} (${override!.reason})`,
       );
       await this.audit.log({
         userId: override!.actorUserId,

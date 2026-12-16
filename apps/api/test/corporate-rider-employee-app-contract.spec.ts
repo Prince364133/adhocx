@@ -2,8 +2,8 @@ import { CorporateRiderService } from '../src/domains/corporate/rider/corporate-
 
 /**
  * Contract fixes the employee app (apps/employee) depends on:
- *  1. /corporate/me/schedule exposes the SAME cutoff the reschedule/cancel endpoint enforces
- *     (pickup anchor, tenant policy, IST) as pickupAt / cancelCutoffAt / canModify.
+ *  1. /corporate/me/schedule exposes the 12-hour cancellation cutoff and tenant reschedule cutoff
+ *     against the actual pickup time in IST.
  *  2. /corporate/me/trips/:id/tracking reads the GPS key the ingest pipeline actually writes and
  *     reports LIVE / STALE / OFFLINE by device time (never fresh when the timestamp is missing).
  *  3. No fabricated vehicle details; NO_SHOW reason is returned in trip history.
@@ -68,42 +68,47 @@ describe('Corporate rider API: employee app contract', () => {
       ...over,
     });
 
-    it('anchors the cutoff on the planned pickup (07:00 IST -> 01:00 IST same day under 6h rule)', async () => {
-      jest.useFakeTimers().setSystemTime(new Date('2026-11-05T00:59:00+05:30'));
+    it('allows cancellation at least 12 hours before the planned pickup', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-04T18:59:00+05:30'));
       db.corporateTransportRequest.findMany.mockResolvedValue([request()]);
 
       const res = await service.getRiderSchedule('user-1');
       const item = res.schedule[0];
 
       expect(item.pickupAt).toBe(new Date('2026-11-05T07:00:00+05:30').toISOString());
-      expect(item.cancelCutoffAt).toBe(new Date('2026-11-05T01:00:00+05:30').toISOString());
-      expect(item.cutoffHours).toBe(6);
+      expect(item.cancelCutoffAt).toBe(new Date('2026-11-04T19:00:00+05:30').toISOString());
+      expect(item.cutoffHours).toBe(12);
+      expect(item.rescheduleCutoffHours).toBe(6);
       expect(item.canModify).toBe(true);
       expect(item.canCancel).toBe(true);
       expect(item.canReschedule).toBe(true);
     });
 
-    it('locks one minute after the cutoff even though the shift (08:00) is still > 6 h away', async () => {
-      // Old behaviour compared against the 08:00 shift time and wrongly allowed this.
-      jest.useFakeTimers().setSystemTime(new Date('2026-11-05T01:01:00+05:30'));
+    it('locks cancellation after 12 hours while retaining the tenant reschedule window', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-04T19:01:00+05:30'));
       db.corporateTransportRequest.findMany.mockResolvedValue([request()]);
 
       const item = (await service.getRiderSchedule('user-1')).schedule[0];
 
-      expect(item.canModify).toBe(false);
+      expect(item.canModify).toBe(true);
       expect(item.canCancel).toBe(false);
+      expect(item.canReschedule).toBe(true);
     });
 
-    it('applies the tenant policy cutoff hours', async () => {
+    it('keeps tenant reschedule cutoff while applying the 12-hour cancellation minimum', async () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-11-04T21:59:00+05:30'));
       db.corporateTenantPolicy.findFirst.mockResolvedValue({ cancelCutoffHours: 9 });
       db.corporateTransportRequest.findMany.mockResolvedValue([request()]);
 
       const item = (await service.getRiderSchedule('user-1')).schedule[0];
 
-      expect(item.cutoffHours).toBe(9);
-      expect(item.cancelCutoffAt).toBe(new Date('2026-11-04T22:00:00+05:30').toISOString());
+      expect(item.cutoffHours).toBe(12);
+      expect(item.cancelCutoffAt).toBe(new Date('2026-11-04T19:00:00+05:30').toISOString());
+      expect(item.rescheduleCutoffHours).toBe(9);
+      expect(item.rescheduleCutoffAt).toBe(new Date('2026-11-04T22:00:00+05:30').toISOString());
       expect(item.canModify).toBe(true);
+      expect(item.canCancel).toBe(false);
+      expect(item.canReschedule).toBe(true);
     });
 
     it('never allows modifying a request that is already in progress', async () => {

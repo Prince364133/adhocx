@@ -4,6 +4,7 @@ import {
   evaluateCutoff,
   istWallClockToUtc,
   resolveCancelCutoffHours,
+  resolveEmployeeCancelCutoffHours,
 } from '../src/domains/corporate/replanning/cutoff-policy';
 import { CorporateReplanningService } from '../src/domains/corporate/replanning/corporate-replanning.service';
 import { CorporateTripExecutionService } from '../src/domains/corporate/execution/corporate-trip-execution.service';
@@ -88,6 +89,19 @@ describe('WS-F policy-driven cancel cutoff', () => {
     expect(await resolveCancelCutoffHours(db as any, TENANT, new Date('2026-12-02T00:00:00Z'))).toBe(12);
   });
 
+  it('enforces a 12 h minimum for employee cancellation while preserving stricter tenant policy', async () => {
+    const db = new FakeDb();
+    expect(await resolveEmployeeCancelCutoffHours(undefined, TENANT)).toBe(12);
+    policyRow(db, 6);
+    expect(
+      await resolveEmployeeCancelCutoffHours(db as any, TENANT, new Date('2026-11-09T00:00:00Z')),
+    ).toBe(12);
+    policyRow(db, 18, new Date('2026-11-09T00:00:00Z'), 2);
+    expect(
+      await resolveEmployeeCancelCutoffHours(db as any, TENANT, new Date('2026-11-10T00:00:00Z')),
+    ).toBe(18);
+  });
+
   it('a 6 h default allows 7 h before pickup and locks inside 5 h; a 9 h override locks at 7 h', () => {
     const pickup = istWallClockToUtc('2026-11-10', '07:00'); // 01:30Z
     const sevenHoursBefore = new Date(pickup.getTime() - 7 * 3600_000);
@@ -98,7 +112,7 @@ describe('WS-F policy-driven cancel cutoff', () => {
     expect(evaluateCutoff(pickup, 'SHIFT_TIME', sevenHoursBefore, null, 9)).toMatchObject({ allowed: false, cutoffHours: 9 });
   });
 
-  it('trip execution cancel/reschedule applies the 6 h default and tenant policy override end-to-end', async () => {
+  it('trip execution enforces a 12 h cancellation minimum and preserves tenant reschedule policy', async () => {
     const db = new FakeDb();
     seedTenant(db);
     seedRequests(db, 1, '2026-11-10', '07:00', 'LOGIN');
@@ -107,19 +121,27 @@ describe('WS-F policy-driven cancel cutoff', () => {
     const svc = new CorporateTripExecutionService(db as any, {} as any, {} as any, fakeAudit() as any);
     const fiveHoursBefore = new Date(istWallClockToUtc('2026-11-10', '07:00').getTime() - 5 * 3600_000);
     const sevenHoursBefore = new Date(istWallClockToUtc('2026-11-10', '07:00').getTime() - 7 * 3600_000);
+    const twelveHoursBefore = new Date(istWallClockToUtc('2026-11-10', '07:00').getTime() - 12 * 3600_000);
 
     await expect(
       svc.handleRescheduleOrCancel(reqId, { employeeId, action: 'CANCEL' } as any, { now: fiveHoursBefore }),
-    ).rejects.toThrow(/at least 6 hours/);
+    ).rejects.toThrow(/at least 12 hours/);
     policyRow(db, 9);
     await expect(
       svc.handleRescheduleOrCancel(reqId, { employeeId, action: 'CANCEL' } as any, { now: sevenHoursBefore }),
+    ).rejects.toThrow(/at least 12 hours/);
+    await expect(
+      svc.handleRescheduleOrCancel(
+        reqId,
+        { employeeId, action: 'RESCHEDULE', newShiftTime: '08:00' } as any,
+        { now: sevenHoursBefore },
+      ),
     ).rejects.toThrow(/at least 9 hours/);
     policyRow(db, 6, new Date('2026-11-09T00:00:00Z'), 2);
     const res = await svc.handleRescheduleOrCancel(
       reqId,
       { employeeId, action: 'CANCEL' } as any,
-      { now: sevenHoursBefore },
+      { now: twelveHoursBefore },
     );
     expect(res.status).toBe('CANCELLED');
   });

@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 import 'package:sizer/sizer.dart';
 import 'routes/app_routes.dart';
 import 'services/connectivity_service.dart';
+import 'services/employee_push_notification_service.dart';
 import 'shared/components/feedback/network_offline_overlay.dart';
 import 'shared/components/feedback/employee_no_page_transitions.dart';
 import 'state/employee_auth_provider.dart';
+import 'state/employee_data_provider.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_provider.dart';
 import 'widgets/notification_realtime_listener.dart';
@@ -50,6 +52,9 @@ class _EmployeeAppState extends State<EmployeeApp> {
       builder: (context, orientation, deviceType) {
         return NotificationRealtimeListener(
           scaffoldMessengerKey: _messengerKey,
+          pushNotificationService:
+              context.read<EmployeePushNotificationService>(),
+          onOpenTrip: _openTripFromNotification,
           child: MaterialApp.router(
             scaffoldMessengerKey: _messengerKey,
             title: 'AdhocX Employee',
@@ -84,6 +89,28 @@ class _EmployeeAppState extends State<EmployeeApp> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _openTripFromNotification(
+    Map<String, dynamic> payload,
+  ) async {
+    final data = context.read<EmployeeDataProvider>();
+    final trip = await data.loadNextTrip(force: true);
+    if (!mounted) return;
+    if (trip?['hasActiveTrip'] != true) {
+      _messengerKey.currentState?.showSnackBar(
+        const SnackBar(content: Text('Active trip details are unavailable.')),
+      );
+      return;
+    }
+
+    final direction = (trip?['direction'] ?? '').toString().toUpperCase();
+    _router.go(
+      direction == 'LOGOUT' || direction == 'DROP'
+          ? AppRoutes.shiftDetailsOvernight
+          : AppRoutes.shiftDetailsLogin,
+      extra: trip,
     );
   }
 }

@@ -32,7 +32,7 @@ import { H3Service } from '../src/modules/locations/h3.service';
  * Backed by a stateful in-memory Prisma + Redis harness sharing live state across all 12
  * numbered simulations from company onboarding through OTP auth, route planning/commit,
  * manual route/stop CRUD, employee lifecycle & session revocation, commuter live tracking
- * with co-passenger privacy masking, 9-hour cancel cutoff, support ticket workflow, and
+ * with co-passenger privacy masking, 12-hour cancel cutoff, support ticket workflow, and
  * zero-mock telemetry verification.
  */
 describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
@@ -1248,7 +1248,7 @@ describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
   // SIMULATION 4: Ops Commits Route Plan & Auto-Registers Employee Accounts
   // ===========================================================================
   it('Simulation 4 — Ops Commits Route Plan & Auto-Registers Employee Accounts Outside $transaction', async () => {
-    const shiftDate = futureDateStr(2); // 2 days from now (inside 7-day schedule window, outside 9h cutoff)
+    const shiftDate = futureDateStr(2); // 2 days from now (inside 7-day schedule window, outside 12h cutoff)
     employeeUserCreationTxDepths.length = 0;
 
     const commitRes = await plannerService.commitPlanToDatabase({
@@ -1781,7 +1781,7 @@ describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
   // ===========================================================================
   // SIMULATION 9: Employee Profile Update (PATCH /corporate/me) & Stop Cancel Cutoff
   // ===========================================================================
-  it('Simulation 9 — Employee Profile Update (Even Without Prior Location Row) & 9-Hour Stop Cancel Cutoff', async () => {
+  it('Simulation 9 — Employee Profile Update (Even Without Prior Location Row) & 12-Hour Stop Cancel Cutoff', async () => {
     // Remove Employee 2's existing location rows to test creating a location row from scratch
     await db.corporateEmployeeLocation.deleteMany({ where: { employeeId: ctx.emp2Id } });
 
@@ -1794,8 +1794,8 @@ describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
     expect(updatedProfile.defaultPickupLocation?.addressText).toBe('Kondapur Tech Enclave, Hyderabad');
     expect(store.users.get(ctx.emp2UserId!).fullName).toBe('Rohan Mehta Updated');
 
-    // 1. Cancel inside 9-hour cutoff MUST be blocked
-    const nearPickupTime = new Date(Date.now() + 2 * 3600_000); // 2 hours from now (< 9h cutoff)
+    // 1. Cancel inside 12-hour cutoff MUST be blocked
+    const nearPickupTime = new Date(Date.now() + 2 * 3600_000); // 2 hours from now (< 12h cutoff)
     const nearRoute = await db.corporateRoute.create({
       data: {
         tenantId: ctx.tenantId,
@@ -1834,7 +1834,7 @@ describe('Corporate ETS Backend Full-Lifecycle E2E — 12 Simulations', () => {
     // Clean up near-term test route
     await plannerService.deleteRoute(nearRoute.id);
 
-    // 2. Cancel outside 9-hour cutoff succeeds and decrements assignedPassengerCount
+    // 2. Cancel outside 12-hour cutoff succeeds and decrements assignedPassengerCount
     expect(store.routes.get(ctx.committedRouteId!).assignedPassengerCount).toBe(2);
     const cancelRes = await riderService.cancelRiderStop(
       ctx.emp2UserId!,

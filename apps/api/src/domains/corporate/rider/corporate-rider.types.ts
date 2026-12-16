@@ -50,18 +50,22 @@ export interface RiderScheduleItem {
   pickupAddress: string;
   officeAddress: string;
   vehicleCategory?: string | null;
-  canCancel: boolean; // same as canModify
-  canReschedule: boolean; // same as canModify
+  canCancel: boolean; // requires at least 12 hours' notice and a modifiable trip status
+  canReschedule: boolean; // follows the tenant's configured modification cutoff
   /**
-   * Pickup instant the cutoff is anchored on (same rule the reschedule/cancel endpoint enforces:
-   * LOGIN stop planned ETA, LOGOUT route departure, else the IST shift wall-clock).
+   * Pickup instant the cutoff is anchored on: LOGIN stop planned ETA, LOGOUT route departure,
+   * otherwise the IST shift wall-clock.
    */
   pickupAt: string;
-  /** Last instant a cancel / reschedule is accepted (pickupAt - cutoffHours). */
+  /** Last instant employee cancellation is accepted (pickupAt - cutoffHours). */
   cancelCutoffAt: string;
-  /** Tenant policy cutoff (default 9 h). */
+  /** Employee cancellation cutoff, at least 12 hours and possibly stricter by tenant policy. */
   cutoffHours: number;
-  /** True iff now <= cancelCutoffAt and the request is not in a terminal state. */
+  /** Last instant rescheduling is accepted under the tenant policy. */
+  rescheduleCutoffAt?: string;
+  /** Tenant's configured reschedule cutoff. */
+  rescheduleCutoffHours?: number;
+  /** True iff cancellation or rescheduling is currently allowed. */
   canModify: boolean;
   pickupPoint?: { latitude: number; longitude: number } | null;
   dropoffPoint?: { latitude: number; longitude: number } | null;
@@ -168,7 +172,12 @@ export type RiderNextTripResponse =
       boardingOtp: string;
       pickupLocation: { latitude: number; longitude: number; addressText: string };
       officeDestination: { id: string; name: string; addressText: string };
-      driver: { id: string; name: string; phone: string | null } | null;
+      driver: {
+        id: string;
+        name: string;
+        phone: string | null;
+        photoUrl?: string | null;
+      } | null;
       vehicle: { id: string; registrationNumber: string; model: string; vehicleType: string } | null;
       routeStops?: Array<{
         stopId: string;

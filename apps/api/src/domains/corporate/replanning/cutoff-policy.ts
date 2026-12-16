@@ -1,5 +1,6 @@
 /**
- * 6-hour modification cutoff policy for Corporate ETS cancel / reschedule / route-toggle requests.
+ * Tenant-configured cutoff for Corporate ETS rescheduling and route-toggle requests.
+ * Employee cancellations apply a separate 12-hour minimum.
  *
  * All shift wall-clock times (`HH:mm`) are interpreted in Asia/Kolkata (IST, UTC+05:30, no DST),
  * independent of the server's TZ. `scheduledDate` / `shiftDate` columns are Postgres `DATE`s that
@@ -13,6 +14,8 @@ export const CORPORATE_TIMEZONE = 'Asia/Kolkata';
 export const IST_OFFSET_MINUTES = 330;
 /** Platform default; a tenant may override it in its CorporateTenantPolicy (cancelCutoffHours). */
 export const RESCHEDULE_CUTOFF_HOURS = 6;
+/** Employee cancellations require at least this much notice; stricter tenant policies still apply. */
+export const EMPLOYEE_CANCEL_MINIMUM_CUTOFF_HOURS = 12;
 
 /** Minimal read surface for the tenant policy (Prisma client or a transaction client). */
 export interface TenantCutoffPolicyReader {
@@ -22,8 +25,9 @@ export interface TenantCutoffPolicyReader {
 }
 
 /**
- * Cancel / reschedule cutoff (hours before pickup) of a tenant at `at`: the cancelCutoffHours of
- * the latest CorporateTenantPolicy version with effectiveFrom <= at, else RESCHEDULE_CUTOFF_HOURS (6).
+ * Tenant-configured modification cutoff (hours before pickup): the cancelCutoffHours of the
+ * latest CorporateTenantPolicy version with effectiveFrom <= at, else RESCHEDULE_CUTOFF_HOURS (6).
+ * Employee cancellations should use resolveEmployeeCancelCutoffHours for the 12-hour minimum.
  */
 export async function resolveCancelCutoffHours(
   db: TenantCutoffPolicyReader | null | undefined,
@@ -43,6 +47,17 @@ export async function resolveCancelCutoffHours(
   } catch (_) {
     return RESCHEDULE_CUTOFF_HOURS;
   }
+}
+
+export async function resolveEmployeeCancelCutoffHours(
+  db: TenantCutoffPolicyReader | null | undefined,
+  tenantId: string | null | undefined,
+  at: Date = new Date(),
+): Promise<number> {
+  return Math.max(
+    EMPLOYEE_CANCEL_MINIMUM_CUTOFF_HOURS,
+    await resolveCancelCutoffHours(db, tenantId, at),
+  );
 }
 
 export type PickupTimeSource = 'STOP_PLANNED_ETA' | 'ROUTE_DEPARTURE' | 'SHIFT_TIME';

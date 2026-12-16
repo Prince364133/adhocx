@@ -17,7 +17,7 @@ function istShiftIn(hours: number): { scheduledDate: Date; shiftTime: string } {
   };
 }
 
-describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 9h Reschedule', () => {
+describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 12h Cancellation', () => {
   let executionService: CorporateTripExecutionService;
 
   const mockRedisClient = {
@@ -472,8 +472,8 @@ describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 9h Reschedule', 
     });
   });
 
-  describe('9-Hour Shift Reschedule & Cancellation Cutoff Rule', () => {
-    it('should allow cancellation when submitted > 9 hours before scheduled shift', async () => {
+  describe('12-Hour Cancellation Cutoff Rule', () => {
+    it('should allow cancellation when submitted more than 12 hours before pickup', async () => {
       // Scheduled 24 hours from now
       const future = istShiftIn(24);
 
@@ -494,6 +494,41 @@ describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 9h Reschedule', 
         action: 'CANCEL',
       });
 
+      expect(result.status).toBe('CANCELLED');
+    });
+
+    it('blocks cancellation one minute inside the 12-hour window and allows the exact boundary', async () => {
+      const future = istShiftIn(12);
+      const pickupDate = future.scheduledDate.toISOString().slice(0, 10);
+      const pickupAt = new Date(
+        `${pickupDate}T${future.shiftTime}:00+05:30`,
+      );
+      mockDb.corporateTransportRequest.findUnique.mockResolvedValue({
+        id: 'req-cutoff-boundary',
+        employeeId: 'emp-cust-1',
+        ...future,
+        status: 'APPROVED',
+      });
+      mockDb.corporateTransportRequest.update.mockResolvedValue({
+        id: 'req-cutoff-boundary',
+        status: 'CANCELLED',
+      });
+
+      await expect(
+        executionService.handleRescheduleOrCancel(
+          'req-cutoff-boundary',
+          { employeeId: 'emp-cust-1', action: 'CANCEL' },
+          {
+            now: new Date(pickupAt.getTime() - (12 * 60 - 1) * 60_000),
+          },
+        ),
+      ).rejects.toThrow(/Cancellation must be submitted at least 12 hours/);
+
+      const result = await executionService.handleRescheduleOrCancel(
+        'req-cutoff-boundary',
+        { employeeId: 'emp-cust-1', action: 'CANCEL' },
+        { now: new Date(pickupAt.getTime() - 12 * 60 * 60_000) },
+      );
       expect(result.status).toBe('CANCELLED');
     });
 
@@ -593,7 +628,7 @@ describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 9h Reschedule', 
       expect(lastData.modificationReason).toBeNull();
     });
 
-    it('should reject reschedule or cancellation when submitted < 6 hours before scheduled shift', async () => {
+    it('should reject cancellation when submitted inside 12 hours before scheduled pickup', async () => {
       // Scheduled only 4 hours from now
       const nearFutureDate = new Date(Date.now() + 4 * 60 * 60 * 1000);
 
@@ -610,7 +645,7 @@ describe('Corporate Trip Execution, 5-Min Timer, OTP Boarding & 9h Reschedule', 
           employeeId: 'emp-cust-1',
           action: 'CANCEL',
         }),
-      ).rejects.toThrow(/Modification locked: Rescheduling and cancellations must be submitted at least 6 hours/);
+      ).rejects.toThrow(/Modification locked: Cancellation must be submitted at least 12 hours/);
     });
   });
 });

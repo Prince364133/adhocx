@@ -352,13 +352,153 @@ class TripHeadline extends StatelessWidget {
   }
 }
 
+String? firstDriverPhotoUrl(Iterable<Object?> driverSources) {
+  for (final source in driverSources) {
+    if (source is! Map) continue;
+    final value =
+        (source['photoUrl'] ?? source['profilePhotoUrl'])?.toString().trim();
+    if (value != null && value.isNotEmpty) return value;
+  }
+  return null;
+}
+
+class DriverPhotoAvatar extends StatelessWidget {
+  final String? photoUrl;
+  final double radius;
+
+  const DriverPhotoAvatar({
+    super.key,
+    required this.photoUrl,
+    this.radius = 24,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
+    final url = photoUrl?.trim();
+    final fallback = Icon(
+      Icons.person_rounded,
+      color: p.accent,
+      size: radius * 1.15,
+    );
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: p.accentTint,
+      child: url == null || url.isEmpty
+          ? fallback
+          : ClipOval(
+              child: Image.network(
+                url,
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => fallback,
+              ),
+            ),
+    );
+  }
+}
+
+Future<void> showDriverDetailsDialog(
+  BuildContext context, {
+  required String name,
+  String? photoUrl,
+  String? phone,
+  String? vehicleModel,
+  String? vehicleNumber,
+  String? vehicleType,
+  String? vehicleColor,
+}) {
+  final vehicleDetails = <(String, String)>[
+    if (vehicleModel?.trim().isNotEmpty == true)
+      ('Vehicle', vehicleModel!.trim()),
+    if (vehicleNumber?.trim().isNotEmpty == true)
+      ('Registration', vehicleNumber!.trim()),
+    if (vehicleType?.trim().isNotEmpty == true) ('Type', vehicleType!.trim()),
+    if (vehicleColor?.trim().isNotEmpty == true)
+      ('Colour', vehicleColor!.trim()),
+  ];
+
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      final p = EmployeePalette.of(dialogContext);
+      return AlertDialog(
+        title: const Text('Driver details'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DriverPhotoAvatar(photoUrl: photoUrl, radius: 40),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                name,
+                textAlign: TextAlign.center,
+                style: AppTypography.h4(
+                  color: p.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (photoUrl?.trim().isNotEmpty != true) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Profile photo not available',
+                  style: AppTypography.caption(color: p.textSecondary),
+                ),
+              ],
+              for (final detail in vehicleDetails) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Text(
+                      '${detail.$1}: ',
+                      style: AppTypography.caption(
+                        color: p.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        detail.$2,
+                        style: AppTypography.caption(color: p.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          if (phone?.trim().isNotEmpty == true)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                unawaited(launchDriverCall(context, phone));
+              },
+              icon: const Icon(Icons.call_rounded),
+              label: const Text('Call driver'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 /// Compact driver row: avatar, name, rating, optional plate, and a call action.
 class TripDriverRow extends StatelessWidget {
   final String name;
   final String? rating;
   final String? vehicleNumber;
   final String? phone;
+  final String? photoUrl;
   final double avatarRadius;
+  final VoidCallback? onTap;
 
   const TripDriverRow({
     super.key,
@@ -366,7 +506,9 @@ class TripDriverRow extends StatelessWidget {
     required this.rating,
     this.vehicleNumber,
     this.phone,
+    this.photoUrl,
     this.avatarRadius = 24,
+    this.onTap,
   });
 
   @override
@@ -375,13 +517,12 @@ class TripDriverRow extends StatelessWidget {
 
     return AppCard(
       width: double.infinity,
+      onTap: onTap,
       child: Row(
         children: [
-          CircleAvatar(
+          DriverPhotoAvatar(
+            photoUrl: photoUrl,
             radius: avatarRadius,
-            backgroundColor: p.accentTint,
-            child:
-                Icon(Icons.person, color: p.accent, size: avatarRadius * 1.15),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -449,6 +590,8 @@ class TripDriverRow extends StatelessWidget {
               iconColor: p.accent,
               onPressed: () => launchDriverCall(context, phone),
             ),
+          if (onTap != null)
+            Icon(Icons.chevron_right_rounded, color: p.textSecondary),
         ],
       ),
     );

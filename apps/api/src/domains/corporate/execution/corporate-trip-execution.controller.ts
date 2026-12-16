@@ -327,7 +327,7 @@ export class CorporateTripExecutionController {
   @CorporateResource('request', 'id')
   @ApiOperation({
     summary:
-      'Employee reschedules shift or cancels transport request. Strictly enforces the 9-hour cutoff rule',
+      'Employee cancellation requires at least 12 hours notice; rescheduling follows tenant cutoff policy',
   })
   @ApiBody({
     schema: {
@@ -366,7 +366,7 @@ export class CorporateTripExecutionController {
   @CorporateResource('request', 'id')
   @ApiOperation({
     summary:
-      'Corporate admin cancels/reschedules on behalf of an employee, explicitly overriding the 9-hour cutoff (audited)',
+      'Corporate admin cancels/reschedules on behalf of an employee with an audited cutoff override',
   })
   @ApiBody({
     schema: {

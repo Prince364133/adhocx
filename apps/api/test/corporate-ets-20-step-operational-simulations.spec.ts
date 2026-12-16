@@ -34,7 +34,7 @@ import { attachSortedSets } from './helpers/fake-sorted-sets';
  * 15. Passenger No-Show Timeout & Corporate Attendance Alert
  * 16. Office Drop & Shift Arrival Buffer Compliance
  * 17. Evening Logout Reverse Dispatch (15m Office Staging Buffer)
- * 18. 9-Hour Advance Cancellation Cutoff Rule
+ * 18. 12-Hour Advance Cancellation Cutoff Rule
  * 19. Shift Reschedule Dynamic Route Rebalancing & Safety Confirmation
  * 20. Dual Financial Ledger Billing (5%/18% GST Corporate Bill & 1% TDS Driver Payout)
  */
@@ -831,22 +831,22 @@ describe('Corporate Managed ETS: 20-Step Comprehensive Operational Simulations',
     expect(requiredCabArrival.toISOString()).toBe('2026-11-03T17:45:00.000Z');
   });
 
-  // STEP 18: 9-Hour Advance Cancellation Cutoff Rule
-  it('Step 18: Enforces 9-hour advance cancellation cutoff rule (>=9h permitted, <9h blocked)', async () => {
+  // STEP 18: 12-Hour Advance Cancellation Cutoff Rule
+  it('Step 18: Enforces 12-hour advance cancellation cutoff rule (>=12h permitted, <12h blocked)', async () => {
     const reqFuture = { id: 'req-cut-future', ...istShiftIn(14), status: 'APPROVED', employeeId: 'emp-1' };
     const reqNear = { id: 'req-cut-near', ...istShiftIn(3), status: 'APPROVED', employeeId: 'emp-1' };
 
     simDb.requests.set(reqFuture.id, reqFuture);
     simDb.requests.set(reqNear.id, reqNear);
 
-    // Permitted: 14h > 9h
+    // Permitted: 14h > 12h
     const cancelRes = await executionService.handleRescheduleOrCancel('req-cut-future', {
       employeeId: 'emp-1',
       action: 'CANCEL',
     });
     expect(cancelRes.status).toBe('CANCELLED');
 
-    // Blocked: 3h < 9h
+    // Blocked: 3h < 12h
     await expect(
       executionService.handleRescheduleOrCancel('req-cut-near', {
         employeeId: 'emp-1',

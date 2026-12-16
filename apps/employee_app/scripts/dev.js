@@ -14,6 +14,8 @@ console.log('⚡ Initializing AdhocX Employee Mobile App with Instant Hot Reload
 
 let sseClients = [];
 let activeFlutterChild = null;
+let fallbackBuildProcess = null;
+let fallbackBuildQueued = false;
 
 function startLiveReloadServer() {
   try {
@@ -370,7 +372,53 @@ function startAppServer() {
     console.log(`======================================================`);
   });
 
-  startWatcher();
+  if (flutterCmd) {
+    startFlutterWatcher(() => {
+      rebuildFallbackWeb();
+    });
+  } else {
+    startWatcher();
+  }
+}
+
+function rebuildFallbackWeb() {
+  if (!flutterCmd) {
+    broadcastReload();
+    return;
+  }
+  if (fallbackBuildProcess) {
+    fallbackBuildQueued = true;
+    return;
+  }
+
+  console.log('\n🔄 [Auto-Watcher] Rebuilding Flutter web preview...');
+  const isWindows = process.platform === 'win32';
+  const buildProcess = spawn(
+    isWindows ? 'cmd.exe' : flutterCmd,
+    isWindows ? ['/c', flutterCmd, 'build', 'web'] : ['build', 'web'],
+    { cwd: APP_DIR, stdio: 'inherit' },
+  );
+  fallbackBuildProcess = buildProcess;
+  let finished = false;
+  const finishBuild = (code, error) => {
+    if (finished) return;
+    finished = true;
+    fallbackBuildProcess = null;
+    if (error) {
+      console.error('[Auto-Watcher] Flutter web rebuild failed:', error.message);
+    } else if (code === 0) {
+      console.log('[Auto-Watcher] Flutter web preview rebuilt.');
+      broadcastReload();
+    } else {
+      console.error(`[Auto-Watcher] Flutter web rebuild exited with code ${code}.`);
+    }
+    if (fallbackBuildQueued) {
+      fallbackBuildQueued = false;
+      rebuildFallbackWeb();
+    }
+  };
+  buildProcess.on('error', (err) => finishBuild(null, err));
+  buildProcess.on('exit', (code) => finishBuild(code));
 }
 
 function startWatcher() {
