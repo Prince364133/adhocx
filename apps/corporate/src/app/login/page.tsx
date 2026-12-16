@@ -11,6 +11,7 @@ import {
   Loader2,
   AlertCircle,
   ArrowRight,
+  User,
 } from 'lucide-react';
 import { decodeToken, isPortalRole, setSession } from '../../lib/auth/session';
 import { authApi } from '../../lib/api/corporate';
@@ -18,6 +19,7 @@ import type { AuthUser } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { ThemeToggle } from '../../components/common/Theme/ThemeToggle';
 import { PageLoadingSkeleton } from '@adhocx/ui/page-loading';
+import styles from './Login.module.css';
 
 function LoginContent() {
   const router = useRouter();
@@ -136,205 +138,99 @@ function LoginContent() {
 
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        backgroundColor: 'var(--bg-canvas, #F8FAFC)',
-        background:
-          'radial-gradient(ellipse 90% 70% at 50% 0%, var(--brand-primary-subtle), var(--bg-canvas, #F8FAFC))',
-        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        position: 'relative',
-        overflow: 'hidden',
-        boxSizing: 'border-box',
-      }}
-    >
-      {/* Top Floating Theme Toggle */}
-      <div style={{ position: 'absolute', top: 16, right: 20, zIndex: 50 }}>
-        <ThemeToggle />
-      </div>
+    <main className={styles.split}>
+      {/* ── Left: corporate transportation illustration ── */}
+      <section className={styles.visualPanel} aria-hidden="true">
+        <Image
+          src="/adhocx_Corporate-commute-illustration.jpeg"
+          alt=""
+          fill
+          unoptimized
+          priority
+          className={styles.visualImage}
+        />
+        <div className={styles.visualCurve} />
+        <div className={styles.visualOverlay} />
 
-      {/* Decorative ambient background accents */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          top: '-100px',
-          right: '-80px',
-          width: '380px',
-          height: '380px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(var(--brand-primary-rgb), 0.18) 0%, rgba(0,0,0,0) 70%)',
-          pointerEvents: 'none',
-          filter: 'blur(45px)',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          bottom: '-100px',
-          left: '-60px',
-          width: '360px',
-          height: '360px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(var(--login-glow-rgb), 0.15) 0%, rgba(0,0,0,0) 70%)',
-          pointerEvents: 'none',
-          filter: 'blur(45px)',
-        }}
-      />
+        {/* Logo at top-left */}
+        <Image
+          src="/adhocx_logo.svg"
+          alt="Adhoc Corporate"
+          width={760}
+          height={253}
+          priority
+          className={styles.visualLogoTop}
+        />
 
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '430px',
-          backgroundColor: 'var(--bg-surface, #FFFFFF)',
-          borderRadius: '16px',
-          border: '1px solid var(--border-subtle, #E2E8F0)',
-          boxShadow: 'var(--shadow-elevated, 0 20px 40px -15px rgba(0, 0, 0, 0.25))',
-          padding: '1.75rem 2rem',
-          position: 'relative',
-          zIndex: 10,
-          boxSizing: 'border-box',
-        }}
-      >
-        {/* Header & Brand Logo */}
-        <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
-          <Image
-            src="/adhocx_logo.png"
-            alt="AdhocX"
-            width={760}
-            height={253}
-            unoptimized
-            style={{ display: 'block', width: '160px', height: 'auto', margin: '0 auto 0.75rem', objectFit: 'contain' }}
-          />
+        {/* Brand text overlay at bottom-left */}
+        <div className={styles.visualBrand}>
+          <h2 className={styles.visualHeading}>Simplifying the way your workforce moves.</h2>
+          <p className={styles.visualDescription}>Manage employee commutes, track trips and simplify corporate transportation — all in one place.</p>
+        </div>
+      </section>
 
-          <div
-            style={{
-              fontSize: '1.38rem',
-              fontWeight: 800,
-              letterSpacing: '-0.025em',
-              color: 'var(--text-primary, #0F172A)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '2px',
-              lineHeight: 1.2,
-            }}
-          >
-            Corporate Portal
-          </div>
-
-          <p
-            style={{
-              fontSize: '0.78rem',
-              color: 'var(--text-muted, #64748B)',
-              marginTop: '0.25rem',
-              fontWeight: 500,
-              lineHeight: 1.35,
-            }}
-          >
-            Enterprise Commute Management & Fleet Governance
-          </p>
+      {/* ── Right: login form panel ── */}
+      <section className={styles.formPanel} aria-label="Corporate Portal sign in">
+        <div className={styles.themeToggle}>
+          <ThemeToggle />
         </div>
 
-        {/* Error Alert Box */}
-        {errorMessage && (
-          <div
-            role="alert"
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '0.55rem',
-              padding: '0.65rem 0.8rem',
-              borderRadius: '8px',
-              backgroundColor: 'var(--color-danger-bg)',
-              border: '1px solid var(--color-danger-border)',
-              color: 'var(--color-danger, #DC2626)',
-              fontSize: '0.78rem',
-              lineHeight: 1.4,
-              marginBottom: '1rem',
-              boxSizing: 'border-box',
-            }}
-          >
-            <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
-            <div style={{ fontWeight: 500, flex: 1 }}>{errorMessage}</div>
+        <div className={styles.card}>
+          {/* Brand */}
+          <div className={styles.brand}>
+            <h1 className={styles.heading}>Welcome back</h1>
+            <p className={styles.subheading}>Sign in to manage your employee transportation.</p>
           </div>
-        )}
 
-        {/* Credentials Form (Password Mode) */}
-          <form onSubmit={handlePasswordSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          {/* Error Alert Box */}
+          {errorMessage && (
+            <div role="alert" className={styles.errorAlert}>
+              <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div style={{ fontWeight: 500, flex: 1 }}>{errorMessage}</div>
+            </div>
+          )}
+
+          {/* Credentials Form */}
+          <form onSubmit={handlePasswordSubmit} className={styles.form}>
             {/* Corporate Email or Mobile Input */}
-            <div style={{ width: '100%', boxSizing: 'border-box' }}>
+            <div className={styles.field}>
               <label
                 htmlFor="corporate-identifier-password"
-                style={{
-                  display: 'block',
-                  fontSize: '0.77rem',
-                  fontWeight: 700,
-                  color: 'var(--text-secondary, #334155)',
-                  marginBottom: '0.35rem',
-                }}
+                className={styles.label}
               >
-                Corporate Email or Mobile Number
+                Corporate email or mobile number
               </label>
-              <input
-                id="corporate-identifier-password"
-                type="text"
-                autoComplete="username"
-                value={loginIdentifier}
-                onChange={(e) => {
-                  setLoginIdentifier(e.target.value);
-                  setErrorMessage(null);
-                }}
-                placeholder="admin@company.com or 9876543210"
-                required
-                disabled={isLoading}
-                style={{
-                  width: '100%',
-                  height: 38,
-                  padding: '0 0.85rem',
-                  borderRadius: '8px',
-                  border: '1.5px solid var(--border-strong, #CBD5E1)',
-                  backgroundColor: 'var(--bg-input, #FFFFFF)',
-                  color: 'var(--text-primary, #0F172A)',
-                  fontSize: '0.84rem',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
+              <div className={styles.emailWrap}>
+                <div className={styles.emailIcon}>
+                  <User size={15} />
+                </div>
+                <input
+                  id="corporate-identifier-password"
+                  type="text"
+                  autoComplete="username"
+                  value={loginIdentifier}
+                  onChange={(e) => {
+                    setLoginIdentifier(e.target.value);
+                    setErrorMessage(null);
+                  }}
+                  placeholder="name@company.com"
+                  required
+                  disabled={isLoading}
+                  className={`${styles.input} ${styles.emailInput}`}
+                />
+              </div>
             </div>
 
             {/* Password with Eye Visibility Toggle */}
-            <div style={{ width: '100%', boxSizing: 'border-box' }}>
+            <div className={styles.field}>
               <label
                 htmlFor="corporate-password"
-                style={{
-                  display: 'block',
-                  fontSize: '0.77rem',
-                  fontWeight: 700,
-                  color: 'var(--text-secondary, #334155)',
-                  marginBottom: '0.35rem',
-                }}
+                className={styles.label}
               >
                 Password
               </label>
-              <div style={{ position: 'relative', width: '100%', boxSizing: 'border-box' }}>
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: '0.85rem',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-muted, #94A3B8)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    pointerEvents: 'none',
-                  }}
-                >
+              <div className={styles.passwordWrap}>
+                <div className={styles.passwordIcon}>
                   <Lock size={15} />
                 </div>
                 <input
@@ -346,18 +242,7 @@ function LoginContent() {
                   placeholder="••••••••••••"
                   required
                   disabled={isLoading}
-                  style={{
-                    width: '100%',
-                    height: 38,
-                    padding: '0 2.3rem 0 2.4rem',
-                    borderRadius: '8px',
-                    border: '1.5px solid var(--border-strong, #CBD5E1)',
-                    backgroundColor: 'var(--bg-input, #FFFFFF)',
-                    color: 'var(--text-primary, #0F172A)',
-                    fontSize: '0.84rem',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
+                  className={`${styles.input} ${styles.passwordInput}`}
                 />
                 <button
                   type="button"
@@ -365,20 +250,7 @@ function LoginContent() {
                   onClick={() => setShowPassword(!showPassword)}
                   tabIndex={-1}
                   title={showPassword ? 'Hide password' : 'Show password'}
-                  style={{
-                    position: 'absolute',
-                    right: '0.65rem',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-muted, #94A3B8)',
-                    cursor: 'pointer',
-                    padding: '0.2rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+                  className={styles.passwordToggle}
                 >
                   {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -390,26 +262,7 @@ function LoginContent() {
               type="submit"
               id="corporate-login-submit-btn"
               disabled={isLoading}
-              style={{
-                marginTop: '0.25rem',
-                width: '100%',
-                height: 40,
-                backgroundColor: 'var(--brand-action)',
-                backgroundImage: 'linear-gradient(135deg, var(--brand-action) 0%, var(--brand-action-hover) 100%)',
-                color: '#FFFFFF',
-                border: 'none',
-                borderRadius: '8px',
-                fontSize: '0.88rem',
-                fontWeight: 700,
-                cursor: isLoading ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.45rem',
-                boxShadow: '0 4px 12px rgba(var(--brand-primary-rgb), 0.3)',
-                opacity: isLoading ? 0.8 : 1,
-                boxSizing: 'border-box',
-              }}
+              className={styles.submitButton}
             >
               {isLoading ? (
                 <>
@@ -418,30 +271,20 @@ function LoginContent() {
                 </>
               ) : (
                 <>
-                  <span>Login</span>
+                  <span>Log in</span>
                   <ArrowRight size={16} />
                 </>
               )}
             </button>
           </form>
 
-        {/* Security & Compliance Notice */}
-        <div
-          style={{
-            marginTop: '1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.4rem',
-            fontSize: '0.7rem',
-            color: 'var(--text-muted, #64748B)',
-            fontWeight: 600,
-          }}
-        >
-          <ShieldCheck size={14} color="var(--color-success)" />
-          <span>Encrypted with Corporate Multi-Tenant Isolation</span>
+          {/* Security & Compliance Notice */}
+          <div className={styles.secureNote}>
+            <ShieldCheck size={14} />
+            <span>Secure access to your corporate workspace.</span>
+          </div>
         </div>
-      </div>
+      </section>
     </main>
   );
 }

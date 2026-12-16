@@ -20,14 +20,13 @@ import { managerRequestsApi, noShowReactivationApi } from '../../../lib/api/corp
 import type { CorporateManagerRequest, NoShowReactivationRequest } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';
 
-type RequestCategory = 'ALL' | 'ADDRESS_CHANGE' | 'ID_UNBLOCK' | 'NO_SHOW_REACTIVATION';
+type RequestCategory = 'ALL' | 'ADDRESS_CHANGE' | 'NO_SHOW_REACTIVATION';
 type RequestStatus = 'ALL' | CorporateManagerRequest['status'] | NoShowReactivationRequest['status'];
 type Decision = 'APPROVE' | 'REJECT';
 
 const CATEGORIES: Array<{ id: RequestCategory; label: string }> = [
   { id: 'ALL', label: 'All Requests' },
   { id: 'ADDRESS_CHANGE', label: 'Address Change' },
-  { id: 'ID_UNBLOCK', label: 'ID Unblock' },
   { id: 'NO_SHOW_REACTIVATION', label: 'No-Show Reactivation' },
 ];
 
@@ -52,7 +51,6 @@ const LABEL_STYLE: React.CSSProperties = {
 
 function requestTypeLabel(type: string) {
   if (type === 'ADDRESS_CHANGE') return 'Address Change';
-  if (type === 'ID_UNBLOCK') return 'ID Unblock';
   if (type === 'MANUAL_TRIP') return 'Manual Trip';
   if (type === 'NO_SHOW_REACTIVATION') return 'No-Show Reactivation';
   return type;
@@ -140,7 +138,7 @@ export default function ManagerUpdatesApprovalsPage() {
   }, [loadRequests]);
 
   const supportedRequests = useMemo(
-    () => requests.filter((request) => request.type === 'ADDRESS_CHANGE' || request.type === 'ID_UNBLOCK'),
+    () => requests.filter((request) => request.type === 'ADDRESS_CHANGE'),
     [requests],
   );
 

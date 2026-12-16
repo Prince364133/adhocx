@@ -1,0 +1,107 @@
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const root = path.resolve(__dirname, '..');
+
+function run(command, args, env, shell = false) {
+  const result = spawnSync(command, args, {
+    cwd: root,
+    env,
+    shell,
+    stdio: 'inherit',
+  });
+  if (result.error) throw result.error;
+  return result.status ?? 1;
+}
+
+function runChecked(command, args, env, shell = false) {
+  const status = run(command, args, env, shell);
+  if (status !== 0) process.exit(status);
+}
+
+function runPnpm(args, env) {
+  runChecked(
+    process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
+    args,
+    env,
+    process.platform === 'win32',
+  );
+}
+
+function generatePrismaClient(env) {
+  const command = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+  const args = ['--filter', '@adhocx/api', 'exec', 'prisma', 'generate'];
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const status = run(command, args, env, process.platform === 'win32');
+    if (status === 0) return;
+    if (attempt < 3) {
+      console.warn('Prisma Client generation failed; retrying for a transient Windows file lock.');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+    } else {
+      process.exit(status);
+    }
+  }
+}
+
+function prepare() {
+  runChecked(process.execPath, ['scripts/ensure-deps.js'], process.env);
+
+  const dotenv = require(require.resolve('dotenv', {
+    paths: [path.join(root, 'apps', 'api')],
+  }));
+  const envFile = path.join(root, '.env');
+  const fileEnv = fs.existsSync(envFile) ? dotenv.parse(fs.readFileSync(envFile)) : {};
+  const env = { ...fileEnv, ...process.env };
+
+  const postgresPassword = env.POSTGRES_PASSWORD || env.DB_PASSWORD;
+  if (!postgresPassword) {
+    throw new Error('Set POSTGRES_PASSWORD or DB_PASSWORD in the repository-root .env for local Compose.');
+  }
+
+  const postgresUser = env.POSTGRES_USER || env.DB_USER || 'adhocx_user';
+  const postgresDatabase = env.POSTGRES_DB || env.DB_NAME || 'adhocx';
+  const postgresPort = env.DB_PORT || '5432';
+  const redisPort = env.REDIS_PORT || '6379';
+
+  env.DATABASE_URL =
+    `postgresql://${encodeURIComponent(postgresUser)}:${encodeURIComponent(postgresPassword)}` +
+    `@127.0.0.1:${encodeURIComponent(postgresPort)}/${encodeURIComponent(postgresDatabase)}?schema=public`;
+  env.REDIS_URL = `redis://127.0.0.1:${encodeURIComponent(redisPort)}`;
+  env.REDIS_HOST = '127.0.0.1';
+  env.REDIS_PORT = redisPort;
+  env.REDIS_TLS = 'false';
+
+  runChecked('docker', ['compose', 'up', '-d', '--wait', 'postgres', 'redis'], env);
+  runPnpm(['--filter', '@adhocx/contracts', 'run', 'build'], env);
+  runPnpm(['--filter', '@adhocx/domain-core', 'run', 'build'], env);
+  generatePrismaClient(env);
+  runPnpm(['--filter', '@adhocx/api', 'exec', 'prisma', 'db', 'push'], env);
+  return env;
+}
+
+const mode = process.argv[2] || 'workspace';
+if (mode === 'prepare') {
+  prepare();
+} else if (mode === 'api') {
+  runPnpm(['--filter', '@adhocx/api', 'run', 'dev'], prepare());
+} else if (mode === 'workspace') {
+  runPnpm(
+    [
+      'exec',
+      'turbo',
+      'run',
+      'dev',
+      '--filter=./apps/*',
+      '--filter=@adhocx/contracts',
+      '--filter=@adhocx/domain-core',
+      '--continue=always',
+      '--concurrency=12',
+      '--log-prefix=task',
+      '--log-order=stream',
+    ],
+    prepare(),
+  );
+} else {
+  throw new Error(`Unknown development mode: ${mode}`);
+}

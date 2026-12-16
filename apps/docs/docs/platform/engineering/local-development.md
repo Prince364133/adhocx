@@ -30,6 +30,8 @@ The root predevelopment script prepares:
 - Shared contracts
 - Shared domain-core package
 - Prisma generated client
+- PostgreSQL and Redis (started and health-checked by Compose)
+- Local Prisma schema
 
 ```bash
 pnpm run predev:all
@@ -41,7 +43,7 @@ with `pnpm-lock.yaml` and performs a frozen install when needed.
 ## Start Infrastructure
 
 ```bash
-docker compose up -d postgres redis
+docker compose up -d --wait postgres redis
 docker compose ps
 ```
 
@@ -63,8 +65,10 @@ Default development ports:
 ## Start the Workspace
 
 ```bash
-pnpm run dev:all
+pnpm dev
 ```
+
+This prepares the local dependencies and database schema before starting the development tasks. To start only the API, use `pnpm run dev:api`; it runs the same preparation first.
 
 Individual commands:
 
@@ -79,8 +83,9 @@ pnpm run dev:mobile
 pnpm run dev:employee
 ```
 
-The root `dev` scripts run the predevelopment preparation step before
-workspace startup.
+The root `dev` script explicitly runs predevelopment preparation before
+workspace startup. Compose starts only PostgreSQL and Redis, not production-mode
+API/Admin containers.
 
 ## API Configuration
 

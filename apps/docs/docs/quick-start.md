@@ -118,10 +118,10 @@ Third-party features such as payment, SMS/OTP delivery, email, maps, and object 
 
 ## 4. Start PostgreSQL and Redis
 
-The root `docker-compose.yml` defines PostgreSQL with PostGIS and Redis. Start only those dependencies for local development:
+The root `docker-compose.yml` defines PostgreSQL with PostGIS and Redis. Root `pnpm dev` starts and waits for these dependencies automatically. Docker Desktop (or another Docker Engine) must already be running. To start only the dependencies when running apps individually:
 
 ```powershell
-docker compose up -d postgres redis
+docker compose up -d --wait postgres redis
 docker compose ps
 ```
 
@@ -131,7 +131,7 @@ The Compose file also defines API and Admin containers with production-mode sett
 
 ## 5. Prepare the database schema
 
-After Docker reports PostgreSQL healthy and `DATABASE_URL` points to it, push the current Prisma schema to this disposable local database:
+Root `pnpm dev` also generates Prisma Client and synchronizes the schema before launching apps. For a manual setup, after PostgreSQL is healthy and `DATABASE_URL` points to it, run:
 
 ```powershell
 pnpm --filter @adhocx/api exec prisma db push
@@ -139,13 +139,15 @@ pnpm --filter @adhocx/api exec prisma db push
 
 This synchronizes the schema without applying the migration history. It is a local-development shortcut only: do not run it against staging or production. The API workspace also provides a migration verification script, but there is no general-purpose seed command in the root setup. A specialized distance-pricing seed script is not a substitute for complete application seed data.
 
-## 6. Run each application
+## 6. Run the workspace or individual applications
 
 The Node.js dependencies are installed once at the workspace root. Flutter apps need their Dart dependencies fetched separately. Start each application in its own terminal from the repository root unless the command below explicitly changes directory.
 
+Run `pnpm dev` from the repository root to prepare shared packages, start PostgreSQL and Redis, synchronize the local Prisma schema, and launch the workspace applications. This starts only PostgreSQL and Redis from Compose; the API and frontends run in development mode through Turbo.
+
 | Application | Directory | Install command | Development command | Port / URL |
 |---|---|---|---|---|
-| API | `apps/api` | Root `pnpm install`, then `pnpm run predev:all` | `pnpm run dev:api` | `http://localhost:7001`; health: `/api/v1/health`; Swagger: `/docs` |
+| API | `apps/api` | Root `pnpm install` | `pnpm run dev:api` (or root `pnpm dev`) | `http://localhost:7001`; health: `/api/v1/health`; Swagger: `/docs` |
 | Admin | `apps/admin` | Root `pnpm install` | `pnpm run dev:admin` | `http://localhost:7002` |
 | Ops | `apps/ops` | Root `pnpm install` | `pnpm run dev:ops` | `http://localhost:7004` |
 | Corporate | `apps/corporate` | Root `pnpm install` | `pnpm run dev:corporate` | `http://localhost:7006` |
@@ -288,33 +290,22 @@ Select the emulator/device shown by `flutter devices` if Flutter asks. For a web
 
 ## 7. Run the complete workspace
 
-Start infrastructure and prepare dependencies first:
+Start Docker Desktop, then start the workspace:
 
 ```powershell
-docker compose up -d postgres redis
-pnpm install --frozen-lockfile
-pnpm run predev:all
-pnpm --filter @adhocx/api exec prisma db push
+pnpm dev
 ```
 
-Then start all workspace dev scripts together:
-
-```powershell
-pnpm run dev:all
-```
-
-This root command starts available `dev` scripts under `apps/*` and `packages/*` in parallel. Keep this terminal open. Flutter and local environment requirements still apply; start only the applications needed if a target platform or SDK is not installed.
+This root command prepares dependencies, starts PostgreSQL and Redis, synchronizes Prisma schema, and starts the configured app dev tasks. Keep this terminal open. Flutter and local environment requirements still apply; start only the applications needed if a target platform or SDK is not installed.
 
 For more control, use one terminal per app and run the commands from the previous table. The practical dependency order is: PostgreSQL/Redis → workspace preparation and local schema → API → API clients (Admin, Ops, Corporate, Flutter) and independent sites (Marketing, Docs). Frontends should not be used for API-backed workflows until the API health check succeeds.
 
 | Order | Application / service | Command | Expected result |
 |---:|---|---|---|
-| 1 | PostgreSQL + Redis | `docker compose up -d postgres redis` | Both local infrastructure containers start |
-| 2 | Shared packages + Prisma client | `pnpm run predev:all` | Contracts, domain-core, and Prisma client are prepared |
-| 3 | Local schema | `pnpm --filter @adhocx/api exec prisma db push` | Prisma schema is synchronized to the local database |
-| 4 | API | `pnpm run dev:api` | API listens on port `7001` |
-| 5 | Web clients / Flutter | The matching `pnpm run dev:*` command | Each app appears on its documented local port |
-| 6 | Marketing + Docs | `pnpm run dev:marketing` / `pnpm run dev:docs` | Marketing and documentation sites are available |
+| 1 | Docker Engine | Start Docker Desktop | Docker is available to Compose |
+| 2 | Workspace | `pnpm dev` | Dependencies/schema are prepared and dev tasks start |
+| 3 | API | `http://localhost:7001/api/v1/health` | API health endpoint responds |
+| 4 | Web clients | Check the documented local ports | Available development servers respond |
 
 ```mermaid
 flowchart LR
@@ -376,6 +367,7 @@ There is no verified, general-purpose local seed or default user account. Theref
 | Flutter command is missing | Flutter SDK is not installed or not on `PATH` | `flutter --version`; `flutter doctor` | Install Flutter stable and add its `bin` directory to `PATH`; Flutter web launchers cannot run the actual app without it |
 | Android build cannot find Java or SDK | JDK 17 / Android SDK is missing or not configured | `java -version`; `flutter doctor -v` | Install JDK 17, Android Studio, and required SDK/platform tools |
 | API cannot connect to PostgreSQL | Container is stopped, credentials differ from the initialized volume, or `DATABASE_URL` is wrong | `docker compose ps`; `docker compose logs --tail=80 postgres`; inspect local `DATABASE_URL` without sharing it | Start PostgreSQL, then align the local database URL with the existing Compose volume's user/database |
+| `pnpm dev` cannot start infrastructure | Docker Engine is stopped, required Compose credentials are missing, or a local port is occupied | Start Docker Desktop; check `docker compose ps`; inspect local `.env` without sharing it | Start Docker Engine and use matching local settings; keep existing volumes |
 | API cannot connect to Redis | Redis container is stopped or `REDIS_URL` points elsewhere | `docker compose ps`; `docker compose logs --tail=80 redis` | Start Redis and use `redis://localhost:6379` unless you deliberately changed its host port |
 | Port already in use | Another process is listening on an app's port | PowerShell: `Get-NetTCPConnection -LocalPort 7001 -State Listen` (replace `7001` with the affected port) | Stop the process you recognize or configure an unused port where the app supports it |
 | Browser says API unavailable / CORS error | API is stopped or frontend override points to a different origin | Open `http://localhost:7001/api/v1/health`; inspect the browser Network panel | Start API and use `http://localhost:7001/api/v1`; local origins are allowed in API development mode |
