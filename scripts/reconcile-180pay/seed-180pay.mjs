@@ -490,35 +490,57 @@ async function applyBundle(bundle, force) {
     await prisma.$transaction(
       async (tx) => {
         if (anchor && force) {
-          console.log('--force enabled: removing only previously seeded 180Pay records...');
-          // Decrement totalTrips by previously seeded trip count per driver
-          const prevTrips = await tx.trip.groupBy({
-            by: ['driverId'],
-            where: { id: { in: tables.trips.map((t) => t.id) } },
-            _count: { _all: true },
+          console.log('--force enabled: removing ALL previously seeded 180Pay records...');
+          const vendorIds = (tables.vendorsCreate || []).map((v) => v.id);
+          const prevReqs = await tx.requirement.findMany({
+            where: { OR: [{ batchId: { startsWith: '180_bat_' } }, { vendorId: { in: vendorIds } }] },
+            select: { id: true },
           });
-          for (const g of prevTrips) {
+          const prevReqIds = prevReqs.map((r) => r.id);
+          const prevSetts = await tx.settlement.findMany({
+            where: { transactionRef: { startsWith: '180UTR' } },
+            select: { id: true },
+          });
+          const prevSettIds = prevSetts.map((s) => s.id);
+          const prevTripsRows = await tx.trip.findMany({
+            where: { OR: [{ vendorId: { in: vendorIds } }, { requirementId: { in: prevReqIds } }] },
+            select: { id: true, driverId: true },
+          });
+          const prevTripIds = prevTripsRows.map((t) => t.id);
+
+          // Decrement totalTrips by previously seeded trip count per driver
+          const prevCountByDriver = new Map();
+          for (const t of prevTripsRows) {
+            prevCountByDriver.set(t.driverId, (prevCountByDriver.get(t.driverId) || 0) + 1);
+          }
+          for (const [driverId, count] of prevCountByDriver) {
             await tx.driver.update({
-              where: { id: g.driverId },
-              data: { totalTrips: { decrement: g._count._all } },
+              where: { id: driverId },
+              data: { totalTrips: { decrement: count } },
             });
           }
 
-          await tx.ledgerEntry.deleteMany({ where: { id: { in: tables.ledgerEntries.map((x) => x.id) } } });
-          await tx.settlement.deleteMany({ where: { id: { in: tables.settlements.map((x) => x.id) } } });
-          await tx.refund.deleteMany({ where: { id: { in: tables.refunds.map((x) => x.id) } } });
-          await tx.payment.deleteMany({ where: { id: { in: tables.payments.map((x) => x.id) } } });
-          await tx.review.deleteMany({ where: { id: { in: tables.reviews.map((x) => x.id) } } });
-          await tx.tripEvent.deleteMany({ where: { id: { in: tables.tripEvents.map((x) => x.id) } } });
-          await tx.tripPricingSnapshot.deleteMany({
-            where: { id: { in: tables.tripPricingSnapshots.map((x) => x.id) } },
+          await tx.ledgerEntry.deleteMany({
+            where: {
+              OR: [
+                { referenceId: { in: [...prevReqIds, ...prevTripIds, ...prevSettIds] } },
+                { referenceId: { startsWith: '180_topup_' } },
+                { accountId: { in: vendorIds } },
+              ],
+            },
           });
-          await tx.trip.deleteMany({ where: { id: { in: tables.trips.map((x) => x.id) } } });
-          await tx.assignment.deleteMany({ where: { id: { in: tables.assignments.map((x) => x.id) } } });
-          await tx.offer.deleteMany({ where: { id: { in: tables.offers.map((x) => x.id) } } });
-          await tx.dispatchWave.deleteMany({ where: { id: { in: tables.dispatchWaves.map((x) => x.id) } } });
-          await tx.tripQuote.deleteMany({ where: { id: { in: tables.tripQuotes.map((x) => x.id) } } });
-          await tx.requirement.deleteMany({ where: { id: { in: tables.requirements.map((x) => x.id) } } });
+          await tx.settlement.deleteMany({ where: { id: { in: prevSettIds } } });
+          await tx.refund.deleteMany({ where: { requirementId: { in: prevReqIds } } });
+          await tx.payment.deleteMany({ where: { requirementId: { in: prevReqIds } } });
+          await tx.review.deleteMany({ where: { tripId: { in: prevTripIds } } });
+          await tx.tripEvent.deleteMany({ where: { tripId: { in: prevTripIds } } });
+          await tx.tripPricingSnapshot.deleteMany({ where: { tripId: { in: prevTripIds } } });
+          await tx.trip.deleteMany({ where: { id: { in: prevTripIds } } });
+          await tx.assignment.deleteMany({ where: { requirementId: { in: prevReqIds } } });
+          await tx.offer.deleteMany({ where: { requirementId: { in: prevReqIds } } });
+          await tx.dispatchWave.deleteMany({ where: { requirementId: { in: prevReqIds } } });
+          await tx.tripQuote.deleteMany({ where: { requirementId: { in: prevReqIds } } });
+          await tx.requirement.deleteMany({ where: { id: { in: prevReqIds } } });
         }
 
         // 1. Seed Vendor Users + Vendors (VSS Mobility & Kumar Mobility) + Sai Santosh User + Driver + Vehicle

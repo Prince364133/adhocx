@@ -870,17 +870,8 @@ function main() {
 
         reqSeq++;
         const first = groupTrips[0];
-        const isPartial =
-          groupSize >= 6 || (groupSize >= 4 && detHashInt(`partial:${reqSeq}`, 3) === 0);
-        let unfulfilledSlots = 0;
-        let reqStatus = 'COMPLETED';
-        if (isPartial) {
-          if (groupSize >= 15) unfulfilledSlots = 5; // 20 requested / 15 fulfilled!
-          else if (groupSize >= 10) unfulfilledSlots = 2; // 12 requested / 10 fulfilled!
-          else if (groupSize >= 8) unfulfilledSlots = 2; // 10 requested / 8 fulfilled!
-          else unfulfilledSlots = 1 + (reqSeq % 2);
-          reqStatus = reqSeq % 4 === 0 ? 'CANCELLED' : 'PARTIALLY_FULFILLED';
-        }
+        const unfulfilledSlots = 0;
+        const reqStatus = 'COMPLETED';
 
         // Reporting time aligned near groupTrips median start while respecting every driver's settlement.createdAt!
         // Since each trip in groupTrips already has its own non-overlapping window on slip.date,
@@ -935,73 +926,8 @@ function main() {
     }
   }
 
-  // 5. Add standalone NO_DRIVER_AVAILABLE and CANCELLED (0-trip) requirements across all 10 dates
-  // so total unfulfilled/cancelled demand lands cleanly inside 18%–22% of requested vehicle slots.
-  const fulfilledSlotsTotal = requirementsSpec.reduce((s, r) => s + r.assignedQuantity, 0);
-  const partialUnfulfilledTotal = requirementsSpec.reduce(
-    (s, r) => s + (r.quantity - r.assignedQuantity),
-    0,
-  );
-  // Target 20% overall unfulfilled rate: unfulfilled / (fulfilled + unfulfilled) = 0.20 => unfulfilled = 0.25 * fulfilled
-  const targetUnfulfilledTotal = Math.round(fulfilledSlotsTotal * 0.25);
-  let neededStandaloneSlots = Math.max(20, targetUnfulfilledTotal - partialUnfulfilledTotal);
-
-  const batchList = [...slipsData.expectedBatches];
-  // Weight standalone unfulfilled requirements roughly proportionally to batch size across all 10 dates
-  const totalBatchCount = batchList.reduce((s, b) => s + b.count, 0);
-  let allocatedStandalone = 0;
-
-  for (let bIdx = 0; bIdx < batchList.length; bIdx++) {
-    const batch = batchList[bIdx];
-    const isLast = bIdx === batchList.length - 1;
-    let slotsForDay = isLast
-      ? Math.max(2, neededStandaloneSlots - allocatedStandalone)
-      : Math.max(2, Math.round((batch.count / totalBatchCount) * neededStandaloneSlots));
-    allocatedStandalone += slotsForDay;
-
-    let subIdx = 0;
-    while (slotsForDay > 0) {
-      subIdx++;
-      reqSeq++;
-      const qty = slotsForDay >= 5 ? Math.min(slotsForDay, 3 + (subIdx % 4)) : slotsForDay;
-      slotsForDay -= qty;
-
-      const useVss = subIdx % 3 !== 0; // ~67% VSS Mobility, ~33% Kumar Mobility
-      const vendor = useVss ? VENDORS.VSS_MOBILITY : VENDORS.KUMAR_MOBILITY;
-      const isSuv = subIdx % 3 === 1;
-      const vehicleType = isSuv ? 'SUV' : 'SEDAN';
-      const slabs = isSuv ? suvSlabs : sedanSlabs;
-      const planId = isSuv ? SUV_PLAN_ID : SEDAN_PLAN_ID;
-      const slabIndex = 1 + ((bIdx + subIdx) % 6); // realistic 10-40km corridor bookings
-      const slab = slabs[slabIndex];
-      const route = ROUTES_BY_SLAB[slabIndex][subIdx % ROUTES_BY_SLAB[slabIndex].length];
-      const hour = batch.date === '2026-11-26' ? 0 : 6 + ((subIdx * 3 + bIdx) % 13);
-      const min = batch.date === '2026-11-26' ? 50 + subIdx : 15;
-      const reportingTime = istToDate(
-        batch.date,
-        `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}:00`,
-      );
-      const status = (bIdx + subIdx) % 3 === 0 ? 'CANCELLED' : 'NO_DRIVER_AVAILABLE';
-
-      requirementsSpec.push({
-        seq: reqSeq,
-        vendor,
-        date: batch.date,
-        batchId: batch.batchId,
-        vehicleType,
-        planId,
-        planVersion: '1',
-        slab,
-        slabIndex,
-        route,
-        quantity: qty,
-        assignedQuantity: 0,
-        status,
-        reportingTime,
-        trips: [],
-      });
-    }
-  }
+  // 5. Option B: 100% Completed demand only (0 cancelled / 0 partially fulfilled / 0 unfulfilled slots)
+  // Standalone NO_DRIVER_AVAILABLE / CANCELLED requirements intentionally omitted.
 
   // 5b. Solve exact per-trip platform spread (₹25 increments) so SUM(grossSpreadPaise) === 8,055,000 (₹80,550.00 net profit)
   const TARGET_SPREAD_UNITS = 80550 / 25; // 3,222 units of ₹25 = ₹80,550.00
