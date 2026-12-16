@@ -418,7 +418,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Arjun Reddy').first);
+    final driverNameFinder = find.text('Arjun Reddy').first;
+    await tester.ensureVisible(driverNameFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(driverNameFinder);
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);

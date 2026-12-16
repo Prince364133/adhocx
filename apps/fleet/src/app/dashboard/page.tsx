@@ -10,12 +10,8 @@ import type {
 } from '@adhocx/contracts';
 import {
   Activity,
-  BarChart3,
   Car,
-  Check,
   Clock,
-  Copy,
-  Filter,
   LifeBuoy,
   TrendingUp,
   Users,
@@ -23,7 +19,6 @@ import {
   X,
 } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
-import { getStoredFleetUser } from '../../lib/auth/session';
 import { DashboardSkeleton } from '../../components/common/Skeletons';
 import { FleetFilterBar } from '../../components/common/FleetFilterBar';
 import { EmptyState, ErrorState, SideDrawer, StatusBadge } from '../../components/common/StatePrimitives';
@@ -47,23 +42,6 @@ const INITIAL_FILTERS: DashboardFilterState = {
   toDate: '',
   search: '',
 };
-
-const DRIVER_STATUS_OPTIONS = [
-  { value: 'ALL', label: 'All Driver Statuses' },
-  { value: 'AVAILABLE', label: 'Available' },
-  { value: 'BUSY', label: 'On Trip (Busy)' },
-  { value: 'OFFLINE', label: 'Offline' },
-];
-
-const TRIP_STATUS_OPTIONS = [
-  { value: 'ALL', label: 'All Trips / Rides' },
-  { value: 'ASSIGNED', label: 'Assigned' },
-  { value: 'ARRIVED', label: 'Arrived' },
-  { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'COMPLETED', label: 'Completed' },
-  { value: 'CANCELLED', label: 'Cancelled' },
-  { value: 'NO_SHOW', label: 'No Show' },
-];
 
 const PERIOD_LABELS: Record<TimePeriodPreset, string> = {
   DEFAULT: 'Last 30 Days',
@@ -143,8 +121,6 @@ function buildSmoothLinePath(pts: Array<{ x: number; y: number }>, minY: number,
 }
 
 export default function FleetDashboardPage() {
-  const storedUser = getStoredFleetUser();
-
   const [appliedFilters, setAppliedFilters] = useState<DashboardFilterState>(INITIAL_FILTERS);
   const [draftFilters, setDraftFilters] = useState<DashboardFilterState>(INITIAL_FILTERS);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
@@ -158,7 +134,6 @@ export default function FleetDashboardPage() {
   const [lastHour, setLastHour] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const loadDashboard = useCallback(async (filters: DashboardFilterState, silent = false) => {
     if (!silent) setLoading(true);
@@ -215,23 +190,6 @@ export default function FleetDashboardPage() {
     return () => window.removeEventListener('fleet:dashboard-refresh', onHeaderRefresh);
   }, [appliedFilters, loadDashboard]);
 
-  const handleCopyCode = async () => {
-    const code = data?.fleetCode || storedUser?.fleetCode;
-    if (!code) return;
-    try {
-      await navigator.clipboard.writeText(code);
-    } catch {
-      // Clipboard API fallback ignored in restricted environments
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const openFilterDrawer = () => {
-    setDraftFilters(appliedFilters);
-    setFilterDrawerOpen(true);
-  };
-
   const handleApplyFilters = (e: React.FormEvent) => {
     e.preventDefault();
     setAppliedFilters(draftFilters);
@@ -257,26 +215,6 @@ export default function FleetDashboardPage() {
   if (error) {
     return <ErrorState message={error} onRetry={() => void loadDashboard(appliedFilters)} />;
   }
-
-  const rawSeries = data?.activitySeries || [];
-  const series = rawSeries.map((pt) => {
-    if (appliedFilters.status === 'COMPLETED') return { ...pt, displayCount: pt.completed };
-    if (appliedFilters.status === 'CANCELLED') return { ...pt, displayCount: pt.cancelled };
-    if (appliedFilters.status !== 'ALL') {
-      return {
-        ...pt,
-        displayCount: Math.max(0, pt.trips - pt.completed - pt.cancelled),
-      };
-    }
-    return { ...pt, displayCount: pt.trips };
-  });
-  const maxTrips = Math.max(1, ...series.map((s) => s.displayCount));
-
-  const totalBreakdown = Math.max(
-    1,
-    (data?.statusBreakdown || []).reduce((sum, item) => sum + item.count, 0),
-  );
-  const activeFleetCode = data?.fleetCode || storedUser?.fleetCode || '—';
 
   const searchLower = appliedFilters.search.trim().toLowerCase();
   const filteredActivity = (data?.recentActivity || []).filter((ev) => {
@@ -464,13 +402,6 @@ export default function FleetDashboardPage() {
           >
             Clear all
           </button>
-        </div>
-      )}
-
-      {copied && (
-        <div role="status" aria-live="polite" className="fleet-toast">
-          <Check size={14} color="var(--color-success)" />
-          <span>Fleet Code copied</span>
         </div>
       )}
 

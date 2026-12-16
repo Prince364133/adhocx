@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FleetTripListItemDto } from '@adhocx/contracts';
-import { Download, Route, Search } from 'lucide-react';
+import { Download, Route } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { FleetFilterBar } from '../../components/common/FleetFilterBar';
 import { TablePageSkeleton } from '../../components/common/Skeletons';

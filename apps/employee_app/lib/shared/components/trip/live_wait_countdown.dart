@@ -75,7 +75,7 @@ class _LiveWaitCountdownState extends State<LiveWaitCountdown> {
     final secs = (_remainingSeconds % 60).toString().padLeft(2, '0');
     return Container(
       width: widget.compact ? null : double.infinity,
-      constraints: widget.compact ? const BoxConstraints(maxWidth: 172) : null,
+      constraints: widget.compact ? const BoxConstraints(maxWidth: 210) : null,
       padding: EdgeInsets.symmetric(
         horizontal: widget.compact ? AppSpacing.sm : AppSpacing.md,
         vertical: widget.compact ? AppSpacing.xs : AppSpacing.sm,
@@ -85,6 +85,7 @@ class _LiveWaitCountdownState extends State<LiveWaitCountdown> {
         borderRadius: AppRadius.borderMd,
       ),
       child: Row(
+        mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
           const Icon(
             Icons.timer_rounded,
@@ -93,15 +94,17 @@ class _LiveWaitCountdownState extends State<LiveWaitCountdown> {
           ),
           SizedBox(width: widget.compact ? AppSpacing.xs : AppSpacing.sm),
           if (widget.compact)
-            Text(
-              _remainingSeconds > 0
-                  ? 'Waiting Time: $mins:$secs'
-                  : 'Wait expired: 00:00',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.caption(
-                color: AppColors.warningText,
-                fontWeight: FontWeight.w700,
+            Flexible(
+              child: Text(
+                _remainingSeconds > 0
+                    ? 'Waiting Time: $mins:$secs'
+                    : 'Wait expired: 00:00',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption(
+                  color: AppColors.warningText,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             )
           else

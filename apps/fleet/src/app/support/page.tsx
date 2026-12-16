@@ -6,7 +6,7 @@ import type {
   FleetSupportTicketDetailDto,
   FleetSupportTicketDto,
 } from '@adhocx/contracts';
-import { LifeBuoy, Paperclip, Plus, Search, Send, X } from 'lucide-react';
+import { LifeBuoy, Paperclip, Plus, Send, X } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { FleetFilterBar } from '../../components/common/FleetFilterBar';
 import { DrawerSkeleton, TablePageSkeleton } from '../../components/common/Skeletons';

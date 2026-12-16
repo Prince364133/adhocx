@@ -16,8 +16,6 @@ import {
   Building2,
   Check,
   FileText,
-  Layers,
-  MapPin,
   Pencil,
   Plus,
   Shield,

@@ -263,15 +263,14 @@ export class StorageService {
           extendedRequestId: typeof metadata.extendedRequestId === 'string' ? metadata.extendedRequestId : undefined,
           bucket: this.bucketName,
         })}`);
-        const isProduction =
-          (this.configService?.get<string>('NODE_ENV') || process.env.NODE_ENV) === 'production';
-        if (isProduction) {
+        const nodeEnv = this.configService?.get<string>('NODE_ENV') || process.env.NODE_ENV;
+        if (nodeEnv !== 'development') {
           throw new ServiceUnavailableException(
             'Image upload is temporarily unavailable. Your ticket was not submitted; please try again later.',
           );
         }
         this.logger.warn(
-          `Falling back to local disk storage for ${safeFilename} because R2 upload failed in non-production environment.`,
+          `Falling back to local disk storage for ${safeFilename} because R2 upload failed in development environment.`,
         );
       }
     }

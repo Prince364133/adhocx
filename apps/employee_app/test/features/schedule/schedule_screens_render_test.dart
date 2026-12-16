@@ -247,6 +247,8 @@ void main() {
       isNull,
     );
 
+    await tester.ensureVisible(cancelButton);
+    await tester.pumpAndSettle();
     await tester.tap(cancelButton);
     await tester.pumpAndSettle();
 

@@ -141,6 +141,7 @@ API behavior is traced in the [service/API matrix](./service-api-matrix.md).
 | `myNoShows` | `/no-shows` | Monthly / threshold no-show history and reactivation request |
 | `noShowReactivationRequests` | `/no-shows/reactivation-requests` | No-show reactivation request submission and history |
 | `addressRequestStatus` | `/profile/address-request` | Address change request status timeline |
+| `addressRequestDetail` | `/profile/address-request/detail` | Address change request detail view |
 | `addressRequestSuccess` | `/profile/address-request/success` | Address change request submission confirmation |
 | `addressUpdateForm` | `/profile/address-update-form` | Address change request submission form |
 | `manualTripRequest` | `/requests/manual-trip` | Manual trip request submission and history |
