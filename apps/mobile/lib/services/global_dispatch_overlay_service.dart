@@ -52,6 +52,7 @@ class GlobalDispatchOverlayService {
 
   bool _isBubbleActive = false;
   StreamSubscription? _overlayActionSub;
+  _OverlayLifecycleObserver? _appResumeObserver;
   Map<String, dynamic>? _lastActiveTrip;
   List<Map<String, dynamic>> _lastOffers = [];
 
@@ -355,6 +356,7 @@ class GlobalDispatchOverlayService {
       }
       _isBubbleActive = true;
       _listenToOverlayActions();
+      _ensureAppResumeObserver();
 
       // Proactively sync driver metadata & current theme to overlay
       try {
@@ -382,12 +384,43 @@ class GlobalDispatchOverlayService {
     }
   }
 
+  void _ensureAppResumeObserver() {
+    if (_appResumeObserver != null) return;
+    _appResumeObserver = _OverlayLifecycleObserver(
+      onStateChanged: (state) async {
+        if (state == AppLifecycleState.resumed) {
+          await collapseBottomSheetIfOpen();
+        }
+      },
+    );
+    WidgetsBinding.instance.addObserver(_appResumeObserver!);
+  }
+
+  /// Automatically slides down the overlay bottom sheet back to the compact
+  /// floating ball whenever the driver opens or returns to the main app.
+  Future<void> collapseBottomSheetIfOpen() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final isActive = await FlutterOverlayWindow.isActive()
+          .timeout(const Duration(milliseconds: 300), onTimeout: () => false);
+      if (isActive) {
+        await FlutterOverlayWindow.shareData(jsonEncode({
+          'type': 'APP_OPENED_COLLAPSE_SHEET',
+        }));
+      }
+    } catch (_) {}
+  }
+
   /// Closes and destroys the Android Assistive Floating Bubble (when driver goes OFFLINE).
   Future<void> stopAssistiveBubble() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       _overlayActionSub?.cancel();
       _overlayActionSub = null;
+      if (_appResumeObserver != null) {
+        WidgetsBinding.instance.removeObserver(_appResumeObserver!);
+        _appResumeObserver = null;
+      }
       _isBubbleActive = false;
       final isActive = await FlutterOverlayWindow.isActive()
           .timeout(const Duration(seconds: 2), onTimeout: () => false);

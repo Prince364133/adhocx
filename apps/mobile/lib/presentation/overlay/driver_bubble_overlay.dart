@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,7 +55,9 @@ class _OverlayColors {
 
 /// Floating Assistive Ball & Live Bottom Sheet for AdhocX Drivers.
 class DriverAssistiveBubbleOverlay extends StatefulWidget {
-  const DriverAssistiveBubbleOverlay({super.key});
+  final Stream<dynamic>? overlayStream;
+
+  const DriverAssistiveBubbleOverlay({super.key, this.overlayStream});
 
   static const Set<String> _terminalOverlayTypes = {
     'DISMISS_OFFER',
@@ -104,6 +107,8 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
   double _dragOffsetY = 0.0;
   bool _isOfferActive = false;
   bool _isClosingOffer = false;
+  int _savedBallX = 0;
+  int _savedBallY = 150;
 
   // Dynamic Driver Metadata & Theme (defaults to clean light theme to match app)
   String _driverName = '';
@@ -119,9 +124,12 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
   late AnimationController _pulseController;
   late AnimationController _sheetAnimController;
   late Animation<double> _sheetSlideAnim;
+  late AnimationController _dragSnapController;
+  Animation<double>? _dragSnapAnim;
 
   StreamSubscription? _overlaySub;
   AudioPlayer? _overlayAudioPlayer;
+  Timer? _bottomPinVerifyTimer;
 
   int get _currentSheetHeight => _isLockedUp ? sheetHeightExpanded : sheetHeightDefault;
 
@@ -147,8 +155,14 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
       reverseCurve: Curves.easeInCubic,
     );
 
+    _dragSnapController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+    );
+
     // 3. Listen to real-time events and state updates from the Main AdhocX App
-    _overlaySub = FlutterOverlayWindow.overlayListener.listen(_handleMainAppMessage);
+    final stream = widget.overlayStream ?? FlutterOverlayWindow.overlayListener;
+    _overlaySub = stream.listen(_handleMainAppMessage);
 
     // 4. Read cached driver name and theme preference from SharedPreferences
     _loadCachedPreferences();
@@ -156,8 +170,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
     // 5. Initial positioning: Start as compact ball on the side (150dp from bottom)
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
-        await _updateOverlayPosition(0, 150);
-        await FlutterOverlayWindow.resizeOverlay(bubbleWidth, bubbleHeight, true);
+        await _restoreBallWindow();
         _sendToMainApp({'action': 'REQUEST_STATE_SYNC'});
       } catch (e) {
         debugPrint('⚠️ [Overlay] Post-frame initialization notice: $e');
@@ -218,6 +231,119 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
     }
   }
 
+  /// Captures the floating ball's current dp coordinates before expanding so
+  /// minimizing the bottom sheet returns the ball to where the driver left it.
+  Future<void> _captureBallPosition() async {
+    try {
+      final pos = await _foregroundChannel
+          .invokeMethod<dynamic>('getOverlayWindowPosDp')
+          .timeout(const Duration(milliseconds: 150));
+      if (pos is Map) {
+        final x = (pos['x'] as num?)?.round();
+        final y = (pos['y'] as num?)?.round();
+        if (x != null) _savedBallX = x.clamp(0, 420);
+        if (y != null) _savedBallY = y.clamp(24, 520);
+        return;
+      }
+    } catch (_) {}
+    try {
+      final pos = await FlutterOverlayWindow.getOverlayPosition()
+          .timeout(const Duration(milliseconds: 150));
+      _savedBallX = pos.x.round().clamp(0, 420);
+      _savedBallY = pos.y.round().clamp(24, 520);
+    } catch (_) {}
+  }
+
+  /// Pins the overlay window flush to the bottom edge with Gravity.BOTTOM and
+  /// cancels any pending tray animation from OverlayService so it can never float.
+  Future<void> _pinBottomSheetWindow(int heightDp) async {
+    _bottomPinVerifyTimer?.cancel();
+    bool pinnedNatively = false;
+    try {
+      final res = await _foregroundChannel
+          .invokeMethod<bool>('pinOverlayToBottom', {
+            'widthDp': -1,
+            'heightDp': heightDp,
+            'enableDrag': false,
+          })
+          .timeout(const Duration(milliseconds: 300));
+      pinnedNatively = res == true;
+    } catch (_) {}
+
+    if (!pinnedNatively) {
+      await _updateOverlayPosition(0, 0);
+      await FlutterOverlayWindow.resizeOverlay(
+        WindowSize.matchParent,
+        heightDp,
+        false,
+      );
+      await _updateOverlayPosition(0, 0);
+    }
+
+    // Re-verify bottom gravity attachment after any queued platform layout pass.
+    _bottomPinVerifyTimer = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted || (!_isBottomSheetOpen && !_isOfferActive)) return;
+      unawaited(_ensureBottomPinned(heightDp));
+    });
+  }
+
+  Future<void> _ensureBottomPinned(int heightDp) async {
+    try {
+      final res = await _foregroundChannel
+          .invokeMethod<bool>('pinOverlayToBottom', {
+            'widthDp': -1,
+            'heightDp': heightDp,
+            'enableDrag': false,
+          })
+          .timeout(const Duration(milliseconds: 250));
+      if (res == true) return;
+    } catch (_) {}
+    await _updateOverlayPosition(0, 0);
+  }
+
+  /// Restores the compact draggable floating assistive ball.
+  Future<bool> _restoreBallWindow() async {
+    _bottomPinVerifyTimer?.cancel();
+    try {
+      final res = await _foregroundChannel
+          .invokeMethod<bool>('restoreOverlayBall', {
+            'widthDp': bubbleWidth,
+            'heightDp': bubbleHeight,
+            'xDp': _savedBallX,
+            'yDp': _savedBallY,
+          })
+          .timeout(const Duration(milliseconds: 350));
+      if (res == true) return true;
+    } catch (_) {}
+
+    try {
+      await _updateOverlayPosition(_savedBallX, _savedBallY)
+          .timeout(const Duration(milliseconds: 350));
+      final resized = await FlutterOverlayWindow.resizeOverlay(
+        bubbleWidth,
+        bubbleHeight,
+        true,
+      ).timeout(const Duration(milliseconds: 500));
+      return resized == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _animateDragOffsetTo(double target) {
+    _dragSnapController.stop();
+    final start = _dragOffsetY;
+    _dragSnapAnim = Tween<double>(begin: start, end: target).animate(
+      CurvedAnimation(parent: _dragSnapController, curve: Curves.easeOutCubic),
+    )..addListener(() {
+        if (!mounted) return;
+        setState(() {
+          _dragOffsetY = _dragSnapAnim?.value ?? target;
+        });
+      });
+    _dragSnapController.forward(from: 0.0);
+  }
+
   void _handleMainAppMessage(dynamic data) {
     if (data == null) return;
     try {
@@ -275,6 +401,10 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
         setState(() {
           _availableOffers = rawList.map((o) => Map<String, dynamic>.from(o as Map)).toList();
         });
+      } else if (type == 'APP_OPENED_COLLAPSE_SHEET') {
+        if (_isBottomSheetOpen && !_isOfferActive) {
+          unawaited(_closeBottomSheet());
+        }
       }
     } catch (e) {
       debugPrint('⚠️ [Overlay] Error parsing incoming message: $e');
@@ -332,9 +462,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
 
     // 1. Expand overlay to full-width Bottom Sheet attached flush to the base (x:0, y:0)
     try {
-      await _updateOverlayPosition(0, 0);
-      await FlutterOverlayWindow.resizeOverlay(WindowSize.matchParent, _currentSheetHeight, false);
-      await _updateOverlayPosition(0, 0);
+      await _pinBottomSheetWindow(_currentSheetHeight);
       _sheetAnimController.forward(from: 0.0);
     } catch (_) {}
 
@@ -404,15 +532,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
 
     // 2. Immediately collapse the full-width bottom sheet window back to the compact draggable ball.
     // Fail-safe: if resizeOverlay fails or times out, stop OverlayService so it can NEVER lock the screen.
-    var collapsed = false;
-    try {
-      await _updateOverlayPosition(0, 150).timeout(const Duration(milliseconds: 350));
-      final resized = await FlutterOverlayWindow.resizeOverlay(bubbleWidth, bubbleHeight, true)
-          .timeout(const Duration(milliseconds: 500));
-      collapsed = resized == true;
-    } catch (e) {
-      debugPrint('⚠️ [Overlay] Error collapsing offer window: $e');
-    }
+    final collapsed = await _restoreBallWindow();
 
     if (!collapsed) {
       try {
@@ -462,6 +582,9 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
   }
 
   Future<void> _bringAppToFront({String? acceptedOfferId}) async {
+    if (_isBottomSheetOpen && !_isOfferActive) {
+      unawaited(_closeBottomSheet());
+    }
     var launched = false;
 
     // 1. Primary path: Native MainActivity foreground channel (works even when backgrounded)
@@ -498,6 +621,8 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
     _isTransitioning = true;
     HapticFeedback.lightImpact();
 
+    await _captureBallPosition();
+
     // 1. Smoothly fade out the assistive ball
     if (mounted) {
       setState(() => _isBallVisible = false);
@@ -505,14 +630,8 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
     await Future.delayed(const Duration(milliseconds: 90));
 
     try {
-      // 2. Pin to base (x: 0, y: 0) and expand overlay to full width and sheet height
-      await _updateOverlayPosition(0, 0);
-      await FlutterOverlayWindow.resizeOverlay(
-        WindowSize.matchParent,
-        _currentSheetHeight,
-        false,
-      );
-      await _updateOverlayPosition(0, 0);
+      // 2. Pin to base (Gravity.BOTTOM, x: 0, y: 0) and expand overlay to full width and sheet height
+      await _pinBottomSheetWindow(_currentSheetHeight);
 
       // 3. Switch to bottom sheet view and trigger smooth slide-up animation
       if (mounted) {
@@ -538,20 +657,39 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
   }
 
   /// Collapses Bottom Sheet smoothly back to the draggable Assistive Ball
-  Future<void> _closeBottomSheet() async {
+  Future<void> _closeBottomSheet({bool fromDrag = false}) async {
     if (_isTransitioning || !_isBottomSheetOpen) return;
     _isTransitioning = true;
+    _bottomPinVerifyTimer?.cancel();
+    _dragSnapController.stop();
     HapticFeedback.lightImpact();
 
     try {
-      // 1. Smoothly slide the bottom sheet down off-screen
+      // 1. Smoothly slide the bottom sheet down off-screen with gravity acceleration
       try {
-        await _sheetAnimController.reverse();
+        if (fromDrag && _dragOffsetY > 0) {
+          final sheetH = _currentSheetHeight.toDouble();
+          final currentVisualOffset =
+              (1.0 - _sheetAnimController.value) * sheetH + _dragOffsetY;
+          final normalizedProgress = (1.0 - (currentVisualOffset / sheetH)).clamp(0.0, 1.0);
+          _sheetAnimController.value = normalizedProgress;
+          if (mounted) {
+            setState(() => _dragOffsetY = 0.0);
+          } else {
+            _dragOffsetY = 0.0;
+          }
+          await _sheetAnimController.animateTo(
+            0.0,
+            duration: Duration(milliseconds: (220 * normalizedProgress).round().clamp(90, 220)),
+            curve: Curves.easeInCubic,
+          );
+        } else {
+          await _sheetAnimController.reverse();
+        }
       } catch (_) {}
 
-      // 2. Return to draggable bubble on the side edge (150dp from bottom)
-      await _updateOverlayPosition(0, 150);
-      await FlutterOverlayWindow.resizeOverlay(bubbleWidth, bubbleHeight, true);
+      // 2. Return to draggable bubble on the side edge
+      await _restoreBallWindow();
 
       // 3. Switch back to ball and smoothly fade it in
       if (mounted) {
@@ -636,9 +774,11 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
 
   @override
   void dispose() {
+    _bottomPinVerifyTimer?.cancel();
     _overlaySub?.cancel();
     _pulseController.dispose();
     _sheetAnimController.dispose();
+    _dragSnapController.dispose();
     try {
       Vibration.cancel();
     } catch (_) {}
@@ -773,13 +913,17 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
   // ===========================================================================
   Widget _buildLiveBottomSheet(_OverlayColors colors) {
     final hasActiveTrip = _activeTripData != null;
+    final availableHeight = MediaQuery.of(context).size.height;
+    final effectiveHeight = availableHeight > 0
+        ? math.min(_currentSheetHeight.toDouble(), availableHeight)
+        : _currentSheetHeight.toDouble();
 
     return Align(
       alignment: Alignment.bottomCenter,
       child: AnimatedBuilder(
         animation: _sheetSlideAnim,
         builder: (context, child) {
-          final slideOffset = (1.0 - _sheetSlideAnim.value) * _currentSheetHeight;
+          final slideOffset = (1.0 - _sheetSlideAnim.value) * effectiveHeight;
           final interactiveOffset = _dragOffsetY > 0 ? _dragOffsetY : 0.0;
           return Transform.translate(
             offset: Offset(0, slideOffset + interactiveOffset),
@@ -788,7 +932,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
         },
         child: Container(
           width: double.infinity,
-          height: _currentSheetHeight.toDouble(),
+          height: effectiveHeight,
           decoration: BoxDecoration(
             color: colors.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -811,145 +955,158 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
             bottom: true,
             child: Column(
               children: [
-                // Top Drag Handle (Interactive Drag Up to Lock, Drag Down to Close)
+                // Top Drag Handle + Header Row (Drag down anywhere on top area to slide down)
                 GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                  behavior: HitTestBehavior.translucent,
+                  onVerticalDragStart: (_) {
+                    _dragSnapController.stop();
+                  },
                   onVerticalDragUpdate: (details) {
+                    final dy = details.delta.dy;
                     setState(() {
-                      _dragOffsetY += details.delta.dy;
+                      final next = _dragOffsetY + (dy < 0 && _isLockedUp ? dy * 0.25 : dy);
+                      _dragOffsetY = next.clamp(-90.0, effectiveHeight);
                     });
                   },
                   onVerticalDragEnd: (details) async {
                     final velocity = details.primaryVelocity ?? 0.0;
-                    if (_dragOffsetY > 70 || velocity > 250) {
-                      // Dragged down -> if locked up, drop to default; if default, close!
+                    if (_isLockedUp && (_dragOffsetY > 180 || velocity > 900)) {
+                      // Strong fling or deep drag down from expanded -> slide all the way down
+                      await _closeBottomSheet(fromDrag: true);
+                    } else if (_dragOffsetY > 65 || velocity > 250) {
+                      // Dragged down -> if locked up, drop to default; if default, slide down & close!
                       if (_isLockedUp) {
                         HapticFeedback.selectionClick();
                         setState(() {
                           _isLockedUp = false;
-                          _dragOffsetY = 0.0;
                         });
-                        await FlutterOverlayWindow.resizeOverlay(
-                            WindowSize.matchParent, sheetHeightDefault, false);
-                        await _updateOverlayPosition(0, 0);
+                        _animateDragOffsetTo(0.0);
+                        await _pinBottomSheetWindow(sheetHeightDefault);
                       } else {
-                        _closeBottomSheet();
+                        await _closeBottomSheet(fromDrag: true);
                       }
-                    } else if (_dragOffsetY < -50 || velocity < -250) {
+                    } else if (_dragOffsetY < -45 || velocity < -250) {
                       // Dragged up -> lock up expanded!
                       if (!_isLockedUp) {
                         HapticFeedback.mediumImpact();
                         setState(() {
                           _isLockedUp = true;
-                          _dragOffsetY = 0.0;
                         });
-                        await FlutterOverlayWindow.resizeOverlay(
-                            WindowSize.matchParent, sheetHeightExpanded, false);
-                        await _updateOverlayPosition(0, 0);
+                        _animateDragOffsetTo(0.0);
+                        await _pinBottomSheetWindow(sheetHeightExpanded);
                       } else {
-                        setState(() => _dragOffsetY = 0.0);
+                        _animateDragOffsetTo(0.0);
                       }
                     } else {
-                      // Snap back to current state
-                      setState(() => _dragOffsetY = 0.0);
+                      // Gravity spring back to bottom anchor
+                      _animateDragOffsetTo(0.0);
                     }
                   },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    alignment: Alignment.center,
-                    child: Container(
-                      width: 44,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: colors.handle,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Header Row: Brand Icon, Online Pip, Driver Name, Open In App & Controls
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  onVerticalDragCancel: () {
+                    if (_dragOffsetY != 0.0) {
+                      _animateDragOffsetTo(0.0);
+                    }
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Driver Info (Tap opens main app)
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _bringAppToFront,
-                          child: Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: Image.asset(
-                                  'assets/images/adhocx_icon.png',
-                                  width: 24,
-                                  height: 24,
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // Online Indicator Dot
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: hasActiveTrip ? colors.activeTripSky : colors.onlineGreen,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: (hasActiveTrip
-                                              ? colors.activeTripSky
-                                              : colors.onlineGreen)
-                                          .withValues(alpha: 0.6),
-                                      blurRadius: 5,
-                                      spreadRadius: 1.5,
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        alignment: Alignment.center,
+                        child: Container(
+                          width: 44,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: colors.handle,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                      ),
+                      // Header Row: Brand Icon, Online Pip, Driver Name, Open In App & Controls
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            // Driver Info (Tap opens main app)
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: _bringAppToFront,
+                                child: Row(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Image.asset(
+                                        'assets/images/adhocx_icon.png',
+                                        width: 24,
+                                        height: 24,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    // Online Indicator Dot
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: hasActiveTrip ? colors.activeTripSky : colors.onlineGreen,
+                                        shape: BoxShape.circle,
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: (hasActiveTrip
+                                                    ? colors.activeTripSky
+                                                    : colors.onlineGreen)
+                                                .withValues(alpha: 0.6),
+                                            blurRadius: 5,
+                                            spreadRadius: 1.5,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    // Driver Name
+                                    Flexible(
+                                      child: Text(
+                                        _driverName.isNotEmpty
+                                            ? _driverName
+                                            : (hasActiveTrip ? 'Active Trip' : 'Online'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: colors.textPrimary,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 0.2,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              // Driver Name
-                              Flexible(
-                                child: Text(
-                                  _driverName.isNotEmpty
-                                      ? _driverName
-                                      : (hasActiveTrip ? 'Active Trip' : 'Online'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: colors.textPrimary,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.2,
-                                  ),
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Open App in Foreground
+                                IconButton(
+                                  tooltip: 'Open AdhocX App',
+                                  icon: Icon(Icons.open_in_new_rounded,
+                                      color: colors.textSecondary, size: 20),
+                                  onPressed: _bringAppToFront,
                                 ),
-                              ),
-                            ],
-                          ),
+                                // Minimize to Floating Ball
+                                IconButton(
+                                  tooltip: 'Minimize to Ball',
+                                  icon: Icon(Icons.keyboard_arrow_down_rounded,
+                                      color: colors.textSecondary, size: 26),
+                                  onPressed: _closeBottomSheet,
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Open App in Foreground
-                          IconButton(
-                            tooltip: 'Open AdhocX App',
-                            icon: Icon(Icons.open_in_new_rounded,
-                                color: colors.textSecondary, size: 20),
-                            onPressed: _bringAppToFront,
-                          ),
-                          // Minimize to Floating Ball
-                          IconButton(
-                            tooltip: 'Minimize to Ball',
-                            icon: Icon(Icons.keyboard_arrow_down_rounded,
-                                color: colors.textSecondary, size: 26),
-                            onPressed: _closeBottomSheet,
-                          ),
-                        ],
                       ),
                     ],
                   ),
@@ -1316,6 +1473,7 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
         behavior: HitTestBehavior.translucent,
         onVerticalDragUpdate: (details) {
           if (details.delta.dy > 0 || _dragOffsetY > 0) {
+            _dragSnapController.stop();
             setState(() {
               _dragOffsetY = (_dragOffsetY + details.delta.dy).clamp(0.0, 420.0);
             });
@@ -1327,12 +1485,12 @@ class _DriverAssistiveBubbleOverlayState extends State<DriverAssistiveBubbleOver
             HapticFeedback.lightImpact();
             unawaited(_finishOverlayOffer('dismissed'));
           } else if (_dragOffsetY != 0.0) {
-            setState(() => _dragOffsetY = 0.0);
+            _animateDragOffsetTo(0.0);
           }
         },
         onVerticalDragCancel: () {
           if (_dragOffsetY != 0.0) {
-            setState(() => _dragOffsetY = 0.0);
+            _animateDragOffsetTo(0.0);
           }
         },
         child: AnimatedBuilder(

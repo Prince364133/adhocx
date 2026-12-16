@@ -10,6 +10,7 @@ import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/offer_dedup_store.dart';
 import '../../core/utils/name_utils.dart';
 import '../../core/utils/app_toast.dart';
+import '../../core/utils/trust_score_utils.dart';
 import '../../core/networking/api_client.dart';
 import '../../shared/widgets/app_cancellation_dialog.dart';
 import '../../utils/geofence_utils.dart';
@@ -62,8 +63,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   double _pendingPayoutBalance = 0.0;
   double _todayEarnings = 0.0;
   int _todayTripsCount = 0;
-  double _trustScore = 100.0;
-  String _trustTier = 'Platinum';
+  DriverTrustScoreDisplay _trustDisplay = DriverTrustScoreDisplay.fromResolved(
+    score: 100.0,
+    tier: 'PLATINUM',
+    isRookieProtected: false,
+  );
   Map<String, dynamic>? _liveOffer;
   Map<String, dynamic>? _liveTrip;
   List<Map<String, dynamic>> _allTrips = [];
@@ -265,6 +269,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         DriverService.instance.getOffers(forceRefresh: forceFetch).catchError((_) => []),
         Future.value([]),
         DriverService.instance.getTrips(limit: 50, forceRefresh: forceFetch).catchError((_) => []),
+        DriverService.instance.getTrustScore(forceRefresh: forceFetch).catchError((_) => null),
       ]);
 
       final pRaw = results[0];
@@ -272,6 +277,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
       final wRaw = results[1];
       final wallet = wRaw is Map<String, dynamic> ? (wRaw['data'] is Map<String, dynamic> ? wRaw['data'] as Map<String, dynamic> : wRaw) : null;
+
+      final trustRaw = results[5];
 
       final oRaw = results[2];
       final rawOffers = oRaw is List ? oRaw : (oRaw is Map && oRaw['data'] is List ? oRaw['data'] as List<dynamic> : []);
@@ -293,20 +300,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
       if (mounted) {
         setState(() {
+          if (trustRaw != null || profile != null) {
+            _trustDisplay = DriverTrustScoreDisplay.fromResponses(
+              trustScoreResponse: trustRaw,
+              profile: profile,
+            );
+          }
+
           if (profile != null) {
             final user = profile['user'] as Map<String, dynamic>?;
             final rawName = profile['fullName'] as String? ?? user?['name'] as String? ?? user?['fullName'] as String? ?? AuthService.instance.currentUser?.fullName;
             _driverName = !isPlaceholderName(rawName) ? rawName! : 'Partner';
-            final num? scoreNum = profile['trustScore'] as num? ?? profile['trust_score'] as num? ?? profile['currentScore'] as num?;
-            final rawScore = scoreNum?.toDouble() ?? 100.0;
-            _trustScore = rawScore;
-            _trustTier = rawScore >= 90
-                ? 'Platinum'
-                : rawScore >= 80
-                    ? 'Gold'
-                    : rawScore >= 70
-                        ? 'Silver'
-                        : 'Bronze';
 
             final avail = profile['availabilityStatus'] as String? ?? 'OFFLINE';
             unawaited(OfferDedupStore.setDriverOnlineCached(avail == 'AVAILABLE'));
@@ -887,96 +891,114 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.tr('Welcome back,'),
-                              style: AppTypography.caption(
-                                color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                              ).copyWith(fontSize: 11),
-                            ),
-                            Text(
-                              (_driverName.toLowerCase() == 'driver' || _driverName.toLowerCase() == 'partner') ? context.tr(_driverName) : _driverName,
-                              style: AppTypography.body(
-                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildStatusPill(isDark),
-                                GestureDetector(
-                                  onTap: () => context.push(AppRoutes.driverScoreScreen),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-                                      ),
-                                      borderRadius: BorderRadius.circular(AppRadius.full),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(0xFF6366F1).withValues(alpha: 0.35),
-                                          blurRadius: 4,
-                                          offset: const Offset(0, 1),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.shield, size: 11, color: Colors.white),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${context.tr('Trust Score')}: ${_trustScore.toStringAsFixed(0)}/100 • $_trustTier',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 2),
-                                        const Icon(Icons.chevron_right, size: 12, color: Colors.white70),
-                                      ],
-                                    ),
+                                Text(
+                                  context.tr('Welcome back,'),
+                                  style: AppTypography.caption(
+                                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                  ).copyWith(fontSize: 11),
+                                ),
+                                Text(
+                                  (_driverName.toLowerCase() == 'driver' || _driverName.toLowerCase() == 'partner') ? context.tr(_driverName) : _driverName,
+                                  style: AppTypography.body(
+                                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                    fontWeight: FontWeight.bold,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => context.push(AppRoutes.notificationsFeedScreen),
-                        icon: Icon(
-                          Icons.notifications_none_rounded,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        ),
-                      ),
-                      Semantics(
-                        button: true,
-                        label: context.tr('Profile'),
-                        child: GestureDetector(
-                          onTap: () => context.push(AppRoutes.profileScreen),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: AppProfileAvatar(
-                              radius: 18,
-                              name: _driverName,
-                              isDark: isDark,
+                          ),
+                          IconButton(
+                            onPressed: () => context.push(AppRoutes.notificationsFeedScreen),
+                            icon: Icon(
+                              Icons.notifications_none_rounded,
+                              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
                             ),
                           ),
-                        ),
+                          Semantics(
+                            button: true,
+                            label: context.tr('Profile'),
+                            child: GestureDetector(
+                              onTap: () => context.push(AppRoutes.profileScreen),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: AppProfileAvatar(
+                                  radius: 18,
+                                  name: _driverName,
+                                  isDark: isDark,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _buildStatusPill(isDark),
+                          GestureDetector(
+                            onTap: () async {
+                              await context.push(AppRoutes.driverScoreScreen);
+                              if (mounted) {
+                                unawaited(_loadLiveDriverData(silent: true, force: false));
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: _trustDisplay.pillGradient,
+                                ),
+                                borderRadius: BorderRadius.circular(AppRadius.full),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _trustDisplay.accentColor.withValues(alpha: 0.35),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _trustDisplay.isRookieProtected ? Icons.verified : Icons.shield,
+                                    size: 11,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      '${context.tr('Trust Score')}: ${_trustDisplay.formattedScore}/100 • ${_trustDisplay.badgeLabel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  const Icon(Icons.chevron_right, size: 12, color: Colors.white70),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

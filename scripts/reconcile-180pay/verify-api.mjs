@@ -23,9 +23,9 @@ dotenv.config({ path: path.join(REPO_ROOT, '.env') });
 
 const BASE_URL = 'https://api.adhocx.com/api/v1';
 const OUTPUT_PATH =
-  'C:\\Users\\saavi\\.gemini\\antigravity\\brain\\0c87598c-4ae7-4c89-be94-bdbe481b1b5c\\scratch\\api_get_verification.json';
+  'C:\\Users\\saavi\\.gemini\\antigravity\\brain\\0c87598c-5124-40e9-b073-3f7abf10fb44\\scratch\\api_get_verification.json';
 const BUNDLE_PATH =
-  'C:\\Users\\saavi\\.gemini\\antigravity\\brain\\0c87598c-4ae7-4c89-be94-bdbe481b1b5c\\scratch\\seed_bundle.json';
+  'C:\\Users\\saavi\\.gemini\\antigravity\\brain\\0c87598c-5124-40e9-b073-3f7abf10fb44\\scratch\\seed_bundle.json';
 
 const EST_VENDOR_ID = '87105a15-9a79-4f3a-84e2-e6c6a60f079a';
 const SIM_VENDOR_ID = 'f5f5b786-d955-41a6-a7a8-772b1052bfee';

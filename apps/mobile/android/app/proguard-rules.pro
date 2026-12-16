@@ -8,8 +8,21 @@
 # optimization, and obfuscation across those libraries and causes Google Play
 # Console "DEX code optimisation is below threshold (<25%)" warnings.
 
-# Keep only the exact OverlayService class name resolved via Class.forName in MainActivity.kt
+# Keep only the exact OverlayService class name and fields resolved via reflection in MainActivity.kt
 -keep class flutter.overlay.window.flutter_overlay_window.OverlayService
+-keepclassmembers class flutter.overlay.window.flutter_overlay_window.OverlayService {
+    private static flutter.overlay.window.flutter_overlay_window.OverlayService instance;
+    private android.view.WindowManager windowManager;
+    private io.flutter.embedding.android.FlutterView flutterView;
+    private android.os.Handler mAnimationHandler;
+    private int lastYPosition;
+    private java.util.Timer mTrayAnimationTimer;
+    private flutter.overlay.window.flutter_overlay_window.OverlayService$TrayAnimationTimerTask mTrayTimerTask;
+}
+-keep class flutter.overlay.window.flutter_overlay_window.WindowSetup {
+    static int gravity;
+    static boolean enableDrag;
+}
 
 # Ensure WebView @JavascriptInterface callbacks (used by Razorpay Checkout) stay intact
 -keepclassmembers class * {
@@ -29,4 +42,4 @@
 -dontwarn org.openjsse.**
 
 
-
+

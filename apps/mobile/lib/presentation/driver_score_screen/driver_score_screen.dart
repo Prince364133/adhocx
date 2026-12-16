@@ -5,6 +5,7 @@ import '../../shared/theme/app_typography.dart';
 import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_radius.dart';
 import '../../services/driver_service.dart';
+import '../../core/utils/trust_score_utils.dart';
 
 class DriverScoreScreen extends StatefulWidget {
   const DriverScoreScreen({super.key});
@@ -229,31 +230,13 @@ class _DriverScoreScreenState extends State<DriverScoreScreen> with SingleTicker
 
   // ── Hero Animated Score Card ───────────────────────────────────────────────
   Widget _buildHeroScoreCard(bool isDark, String tier, bool isRookie) {
-    Color tierColor;
-    String tierLabel;
-
-    if (isRookie) {
-      tierColor = AppColors.accentGreen;
-      tierLabel = 'ROOKIE DRIVER (PROTECTED)';
-    } else {
-      switch (tier) {
-        case 'PLATINUM':
-          tierColor = const Color(0xFF818CF8); // Indigo / Platinum
-          tierLabel = 'PLATINUM DRIVER';
-          break;
-        case 'GOLD':
-          tierColor = const Color(0xFFF59E0B); // Amber / Gold
-          tierLabel = 'GOLD DRIVER';
-          break;
-        case 'SILVER':
-          tierColor = const Color(0xFF94A3B8); // Slate / Silver
-          tierLabel = 'SILVER DRIVER';
-          break;
-        default:
-          tierColor = const Color(0xFFD97706);
-          tierLabel = 'PROBATION RECOVERY';
-      }
-    }
+    final display = DriverTrustScoreDisplay.fromResolved(
+      score: _scoreAnimation.value,
+      tier: tier,
+      isRookieProtected: isRookie,
+    );
+    final Color tierColor = display.accentColor;
+    final String tierLabel = display.badgeLabel;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
