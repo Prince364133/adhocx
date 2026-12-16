@@ -1434,7 +1434,7 @@ export class CorporateTenantService {
         where,
         skip,
         take: limit,
-        orderBy: { fullName: 'asc' },
+        orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
         include: {
           office: { select: { id: true, name: true, code: true } },
           locations: { where: { isDefault: true }, take: 1 },

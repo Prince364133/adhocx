@@ -5,27 +5,29 @@ import { RedisService } from '../../../redis/redis.service';
 import { RESCHEDULE_CUTOFF_HOURS, isValidShiftTime } from '../replanning/cutoff-policy';
 import { calculateTierMaxSeats } from '../../../modules/pricing/pricing.service';
 
+export type TenantRoutingPreference = 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
+
 /** Operating policy of a corporate tenant at a point in time (CP-ROS-03, CP-ADM-03). */
 export interface CorporateTenantPolicyValues {
   cancelCutoffHours: number;
-  maxRideMinutes: number;
   defaultVehicleCategory: string;
   defaultCapacity: number;
   officeRadiusKm: number;
   maxRouteDistanceKm: number;
   maxDetourRatio: number;
-  routingPreference: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
+  maxRideMinutes: number;
+  routingPreference: TenantRoutingPreference;
   avoidTolls: boolean;
   avoidHighways: boolean;
   escalationLeadMinutes: number;
   officeArrivalBufferMinutes: number;
+  nightShiftStart: string;
+  nightShiftEnd: string;
   stopDwellMinutes: number;
   approachLeadMinutes: number;
   dispatchWindowMinutes: number;
   dispatchRetryIntervalMinutes: number;
   searchRadiusKm: number;
-  nightShiftStart: string;
-  nightShiftEnd: string;
 }
 
 export interface EffectiveTenantPolicy extends CorporateTenantPolicyValues {
@@ -41,32 +43,46 @@ export type CreateTenantPolicyInput = Partial<CorporateTenantPolicyValues> & { e
 /** Platform defaults. They match the constants the planner, replanner, and 30m+30m dispatch lifecycle use. */
 export const DEFAULT_TENANT_POLICY: Readonly<CorporateTenantPolicyValues> = Object.freeze({
   cancelCutoffHours: RESCHEDULE_CUTOFF_HOURS,
-  maxRideMinutes: 120,
   defaultVehicleCategory: 'ALL',
   defaultCapacity: 6,
   officeRadiusKm: 50,
   maxRouteDistanceKm: 50,
   maxDetourRatio: 1.45,
+  maxRideMinutes: 120,
   routingPreference: 'TRAFFIC_UNAWARE',
   avoidTolls: true,
   avoidHighways: false,
   escalationLeadMinutes: 30,
   officeArrivalBufferMinutes: 10,
-  stopDwellMinutes: 10,
+  nightShiftStart: '20:00',
+  nightShiftEnd: '06:00',
+  stopDwellMinutes: 3,
   approachLeadMinutes: 30,
   dispatchWindowMinutes: 30,
   dispatchRetryIntervalMinutes: 5,
   searchRadiusKm: 10,
-  nightShiftStart: '20:00',
-  nightShiftEnd: '06:00',
 });
 
-const INT_RANGES: Record<string, [number, number]> = {
+type IntegerPolicyKey =
+  | 'cancelCutoffHours'
+  | 'defaultCapacity'
+  | 'officeRadiusKm'
+  | 'maxRouteDistanceKm'
+  | 'maxRideMinutes'
+  | 'escalationLeadMinutes'
+  | 'officeArrivalBufferMinutes'
+  | 'stopDwellMinutes'
+  | 'approachLeadMinutes'
+  | 'dispatchWindowMinutes'
+  | 'dispatchRetryIntervalMinutes'
+  | 'searchRadiusKm';
+
+const INT_RANGES: Record<IntegerPolicyKey, [number, number]> = {
   cancelCutoffHours: [0, 72],
-  maxRideMinutes: [15, 240],
   defaultCapacity: [1, 12],
   officeRadiusKm: [1, 50],
   maxRouteDistanceKm: [1, 50],
+  maxRideMinutes: [15, 240],
   escalationLeadMinutes: [0, 240],
   officeArrivalBufferMinutes: [0, 120],
   stopDwellMinutes: [1, 10],
@@ -135,24 +151,24 @@ export class CorporateTenantPolicyService {
       effectiveFrom: row.effectiveFrom,
       source: 'TENANT_POLICY',
       cancelCutoffHours: row.cancelCutoffHours,
-      maxRideMinutes: row.maxRideMinutes,
       defaultVehicleCategory,
       defaultCapacity: effectiveCapacity,
       officeRadiusKm: row.officeRadiusKm ?? DEFAULT_TENANT_POLICY.officeRadiusKm,
       maxRouteDistanceKm: row.maxRouteDistanceKm ?? DEFAULT_TENANT_POLICY.maxRouteDistanceKm,
       maxDetourRatio: row.maxDetourRatio ?? DEFAULT_TENANT_POLICY.maxDetourRatio,
+      maxRideMinutes: row.maxRideMinutes ?? DEFAULT_TENANT_POLICY.maxRideMinutes,
       routingPreference: row.routingPreference ?? DEFAULT_TENANT_POLICY.routingPreference,
       avoidTolls: row.avoidTolls ?? DEFAULT_TENANT_POLICY.avoidTolls,
       avoidHighways: row.avoidHighways ?? DEFAULT_TENANT_POLICY.avoidHighways,
       escalationLeadMinutes: row.escalationLeadMinutes,
       officeArrivalBufferMinutes: row.officeArrivalBufferMinutes,
+      nightShiftStart: row.nightShiftStart ?? DEFAULT_TENANT_POLICY.nightShiftStart,
+      nightShiftEnd: row.nightShiftEnd ?? DEFAULT_TENANT_POLICY.nightShiftEnd,
       stopDwellMinutes: row.stopDwellMinutes ?? DEFAULT_TENANT_POLICY.stopDwellMinutes,
       approachLeadMinutes: row.approachLeadMinutes ?? DEFAULT_TENANT_POLICY.approachLeadMinutes,
       dispatchWindowMinutes: row.dispatchWindowMinutes ?? DEFAULT_TENANT_POLICY.dispatchWindowMinutes,
       dispatchRetryIntervalMinutes: row.dispatchRetryIntervalMinutes ?? DEFAULT_TENANT_POLICY.dispatchRetryIntervalMinutes,
       searchRadiusKm: row.searchRadiusKm ?? DEFAULT_TENANT_POLICY.searchRadiusKm,
-      nightShiftStart: row.nightShiftStart,
-      nightShiftEnd: row.nightShiftEnd,
     };
   }
 
@@ -234,9 +250,9 @@ export class CorporateTenantPolicyService {
         this.logger.log(`Tenant ${tenantId} policy v${created.version} effective ${effectiveFrom.toISOString()}`);
         if (effectiveFrom.getTime() <= now.getTime()) {
           const routingPrefsChanged =
-            values.routingPreference !== base.routingPreference ||
             values.avoidTolls !== base.avoidTolls ||
-            values.avoidHighways !== base.avoidHighways;
+            values.avoidHighways !== base.avoidHighways ||
+            values.routingPreference !== base.routingPreference;
           await this.syncPendingRoutesDwell(tenantId, values.stopDwellMinutes, routingPrefsChanged);
         }
         return created;
@@ -377,31 +393,38 @@ export class CorporateTenantPolicyService {
 
 /** Shared validation for every policy write (versioned updates and company onboarding). */
 export function validateTenantPolicyValues(v: Partial<CorporateTenantPolicyValues>): CorporateTenantPolicyValues {
-  const out: any = { ...DEFAULT_TENANT_POLICY, ...v };
-  for (const [key, [min, max]] of Object.entries(INT_RANGES)) {
+  const out = { ...DEFAULT_TENANT_POLICY, ...v };
+  for (const key of Object.keys(INT_RANGES) as IntegerPolicyKey[]) {
+    const [min, max] = INT_RANGES[key];
     const n = Number(out[key]);
     if (!Number.isInteger(n) || n < min || n > max) {
       throw new BadRequestException(`${key} must be an integer between ${min} and ${max}`);
     }
     out[key] = n;
   }
-  const detourRatio = Number(out.maxDetourRatio);
-  if (!Number.isFinite(detourRatio) || detourRatio < 1 || detourRatio > 2.5) {
-    throw new BadRequestException('maxDetourRatio must be a number between 1 and 2.5');
-  }
-  out.maxDetourRatio = detourRatio;
   out.defaultVehicleCategory = String(out.defaultVehicleCategory).trim().toUpperCase();
   if (!out.defaultVehicleCategory) {
     throw new BadRequestException('defaultVehicleCategory must not be empty');
   }
-  for (const key of ['nightShiftStart', 'nightShiftEnd']) {
-    if (!isValidShiftTime(out[key])) throw new BadRequestException(`${key} must be HH:mm`);
+  for (const key of ['avoidTolls', 'avoidHighways'] as const) {
+    if (typeof out[key] !== 'boolean') throw new BadRequestException(`${key} must be a boolean`);
   }
-  if (!['TRAFFIC_UNAWARE', 'TRAFFIC_AWARE', 'TRAFFIC_AWARE_OPTIMAL'].includes(out.routingPreference)) {
+  if (!Number.isFinite(out.maxDetourRatio) || out.maxDetourRatio < 1 || out.maxDetourRatio > 2.5) {
+    throw new BadRequestException('maxDetourRatio must be a number between 1 and 2.5');
+  }
+  out.maxDetourRatio = Number(out.maxDetourRatio.toFixed(2));
+  if (
+    out.routingPreference !== 'TRAFFIC_UNAWARE' &&
+    out.routingPreference !== 'TRAFFIC_AWARE' &&
+    out.routingPreference !== 'TRAFFIC_AWARE_OPTIMAL'
+  ) {
     throw new BadRequestException('routingPreference is not supported');
   }
-  for (const key of ['avoidTolls', 'avoidHighways']) {
-    if (typeof out[key] !== 'boolean') throw new BadRequestException(`${key} must be a boolean`);
+  for (const key of ['nightShiftStart', 'nightShiftEnd'] as const) {
+    if (!isValidShiftTime(out[key])) throw new BadRequestException(`${key} must be a valid HH:mm time`);
+  }
+  if (out.nightShiftStart === out.nightShiftEnd) {
+    throw new BadRequestException('nightShiftStart and nightShiftEnd must be different');
   }
   return out;
 }

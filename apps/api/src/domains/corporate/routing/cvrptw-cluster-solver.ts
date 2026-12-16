@@ -37,7 +37,7 @@ export interface SolverConfig {
   bufferMinutes: number; // default 15
   pickupWaitMinutes: number; // standard/max 10
   cabCapacity: number; // maximum passengers per cab, default 6
-  officeRadiusKm: number; // default 50
+  officeRadiusKm: number;
   maxTripKm?: number; // default 50
   maxDetourRatio?: number;
   maxRideMinutes?: number;
@@ -378,12 +378,12 @@ export async function solveCabRoute(
   const targetArrival = new Date(config.loginTime.getTime() - config.bufferMinutes * 60_000);
   const earliestDeparture = new Date(config.loginTime.getTime() - 12 * 3600_000);
   const initialDeparture = new Date(Math.max(targetArrival.getTime() - 2 * 3600_000, earliestDeparture.getTime()));
-  const pickupWaitMinutes = Math.min(Math.max(Number(config.pickupWaitMinutes) || 10, 1), 10);
+  const pickupWaitMinutes = Math.min(Math.max(Number(config.pickupWaitMinutes) || 3, 1), 10);
   const stopDwellSeconds = Math.round(pickupWaitMinutes * 60);
   const dwellSeconds = group.length * stopDwellSeconds;
 
   const options: RouteRequestOptions = {
-    routingPreference: config.routingPreference || 'TRAFFIC_UNAWARE',
+    routingPreference: config.routingPreference ?? 'TRAFFIC_UNAWARE',
     avoidTolls: config.avoidTolls,
     avoidHighways: config.avoidHighways,
   };
@@ -439,7 +439,6 @@ export async function solveCabRoute(
       const refined = new Date(
         Math.max(targetArrival.getTime() - (route.durationSeconds + dwellSeconds) * 1000, earliestDeparture.getTime()),
       );
-
       if (Math.abs(refined.getTime() - departure.getTime()) > 60_000) {
         departure = refined;
         route = await routesAdapter.computeRoute(
@@ -519,7 +518,7 @@ export async function solveCabRoute(
 
     const meetsDeadline = arrival.getTime() <= config.loginTime.getTime();
     const meetsBuffer = arrival.getTime() <= targetArrival.getTime();
-    const maxRideMin = Number(config.maxRideMinutes);
+    const maxRideMin = config.maxRideMinutes ?? 120;
     const totalRideMinutes = (arrival.getTime() - departure.getTime()) / 60_000;
     const exceedsMaxRide = Number.isFinite(maxRideMin) && maxRideMin > 0 && totalRideMinutes > maxRideMin;
     const detours = calculatePassengerDetours(people, officeCoord, 'LOGIN');
@@ -685,11 +684,11 @@ export async function solveLogoutCabRoute(
   pricingConfig: PricingConfig = DEFAULT_PRICING_CONFIG,
   fleetUsed: Record<string, number> = {},
 ): Promise<SolverCalculatedRoute> {
-  const pickupWaitMinutes = Math.min(Math.max(Number(config.pickupWaitMinutes) || 5, 1), 10);
+  const pickupWaitMinutes = Math.min(Math.max(Number(config.pickupWaitMinutes) || 3, 1), 10);
   const dropDwellSeconds = Math.round(pickupWaitMinutes * 60);
   const departure = new Date(config.loginTime.getTime());
   const options: RouteRequestOptions = {
-    routingPreference: config.routingPreference || 'TRAFFIC_UNAWARE',
+    routingPreference: config.routingPreference ?? 'TRAFFIC_UNAWARE',
     avoidTolls: config.avoidTolls,
     avoidHighways: config.avoidHighways,
   };
@@ -787,7 +786,7 @@ export async function solveLogoutCabRoute(
     }
 
     const arrival = clock;
-    const maxRideMin = Number(config.maxRideMinutes);
+    const maxRideMin = config.maxRideMinutes ?? 120;
     const totalRideMinutes = (arrival.getTime() - departure.getTime()) / 60_000;
     const exceedsMaxRide = Number.isFinite(maxRideMin) && maxRideMin > 0 && totalRideMinutes > maxRideMin;
     const detours = calculatePassengerDetours(people, officeCoord, 'LOGOUT');

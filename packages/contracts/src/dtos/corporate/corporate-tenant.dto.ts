@@ -43,13 +43,9 @@ export interface OnboardCorporateAdminInputDto {
 
 export interface OnboardCorporatePolicyInputDto {
   cancelCutoffHours?: number;
-  maxRideMinutes?: number;
   defaultVehicleCategory?: string;
   defaultCapacity?: number;
-  officeRadiusKm?: number;
   maxRouteDistanceKm?: number;
-  maxDetourRatio?: number;
-  routingPreference?: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
   avoidTolls?: boolean;
   avoidHighways?: boolean;
   escalationLeadMinutes?: number;
@@ -59,8 +55,6 @@ export interface OnboardCorporatePolicyInputDto {
   dispatchWindowMinutes?: number;
   dispatchRetryIntervalMinutes?: number;
   searchRadiusKm?: number;
-  nightShiftStart?: string;
-  nightShiftEnd?: string;
 }
 
 export interface OnboardCorporateShiftInputDto {

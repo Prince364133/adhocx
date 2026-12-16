@@ -1,6 +1,11 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
-import { isWithinNightShiftWindow, istWallClockToUtc, resolveTenantRoutingPolicyRow } from '../replanning/cutoff-policy';
+import {
+  isValidShiftTime,
+  isWithinNightShiftWindow,
+  istWallClockToUtc,
+  resolveTenantRoutingPolicyRow,
+} from '../replanning/cutoff-policy';
 import { AuditService } from '../../../modules/audit/audit.service';
 import {
   RouteOptimizationOptions,
@@ -21,7 +26,7 @@ import { CorporateNoShowService } from '../no-shows/corporate-no-show.service';
 export class RouteSolverService {
   private readonly logger = new Logger(RouteSolverService.name);
 
-  private readonly DEFAULT_STOP_DWELL_MINUTES = 5;
+  private readonly DEFAULT_STOP_DWELL_MINUTES = 3;
   private readonly OFFICE_ARRIVAL_BUFFER_MINUTES = 10; // Arrive 10m before shift login
   private readonly DEFAULT_MAX_RIDE_MINUTES = 120; // Max in-cab time per employee
   private readonly LOGOUT_REPORTING_BUFFER_MINUTES = 15; // Cab at office 15m before logout
@@ -81,9 +86,10 @@ export class RouteSolverService {
       (typeof policy?.officeArrivalBufferMinutes === 'number'
         ? policy.officeArrivalBufferMinutes
         : this.OFFICE_ARRIVAL_BUFFER_MINUTES);
+    const policyMaxRideMinutes = Number(policy?.maxRideMinutes);
     const maxRideTimeMinutes =
       options.maxRideTimeMinutes ??
-      (typeof policy?.maxRideMinutes === 'number' ? policy.maxRideMinutes : this.DEFAULT_MAX_RIDE_MINUTES);
+      (Number.isInteger(policyMaxRideMinutes) ? policyMaxRideMinutes : this.DEFAULT_MAX_RIDE_MINUTES);
     const logoutReportingBufferMinutes =
       options.logoutReportingBufferMinutes ?? this.LOGOUT_REPORTING_BUFFER_MINUTES;
     const stopDwellMinutes =
@@ -94,11 +100,22 @@ export class RouteSolverService {
     if (!Number.isInteger(stopDwellMinutes) || stopDwellMinutes < 1 || stopDwellMinutes > 10) {
       throw new BadRequestException('stopDwellMinutes must be an integer between 1 and 10');
     }
-    const nightShiftStart = options.nightShiftStart ?? (typeof policy?.nightShiftStart === 'string' ? policy.nightShiftStart : '20:00');
-    const nightShiftEnd = options.nightShiftEnd ?? (typeof policy?.nightShiftEnd === 'string' ? policy.nightShiftEnd : '06:00');
+    if (!Number.isInteger(maxRideTimeMinutes) || maxRideTimeMinutes < 15 || maxRideTimeMinutes > 240) {
+      throw new BadRequestException('maxRideTimeMinutes must be an integer between 15 and 240');
+    }
+    const nightShiftStart = options.nightShiftStart ?? policy?.nightShiftStart ?? '20:00';
+    const nightShiftEnd = options.nightShiftEnd ?? policy?.nightShiftEnd ?? '06:00';
+    if (!isValidShiftTime(nightShiftStart) || !isValidShiftTime(nightShiftEnd) || nightShiftStart === nightShiftEnd) {
+      throw new BadRequestException('Night-shift times must be valid and different HH:mm values');
+    }
+    const policyRoutingPreference = policy?.routingPreference;
     const routingPreference =
       options.routingPreference ??
-      (policy?.routingPreference as RouteOptimizationOptions['routingPreference'] | undefined);
+      (policyRoutingPreference === 'TRAFFIC_UNAWARE' ||
+      policyRoutingPreference === 'TRAFFIC_AWARE' ||
+      policyRoutingPreference === 'TRAFFIC_AWARE_OPTIMAL'
+        ? policyRoutingPreference
+        : 'TRAFFIC_UNAWARE');
     const avoidTolls =
       options.avoidTolls ?? (typeof policy?.avoidTolls === 'boolean' ? policy.avoidTolls : undefined);
     const avoidHighways =
@@ -257,9 +274,10 @@ export class RouteSolverService {
         routingPreference,
         avoidTolls,
         avoidHighways,
+        nightShiftStart,
+        nightShiftEnd,
       },
       stopDwellMinutes * 60,
-      { nightShiftStart, nightShiftEnd },
     );
     if (plan.warnings.length > 0) {
       this.logger.warn(`Route plan warnings (${plan.warnings.length}): ${plan.warnings.slice(0, 5).join(' | ')}`);
@@ -451,9 +469,10 @@ export class RouteSolverService {
       routingPreference?: RouteOptimizationOptions['routingPreference'];
       avoidTolls?: boolean;
       avoidHighways?: boolean;
+      nightShiftStart?: string;
+      nightShiftEnd?: string;
     },
     stopDwellSeconds: number,
-    nightWindow?: { nightShiftStart?: string; nightShiftEnd?: string },
   ): Promise<{ routes: OptimizedRouteResult[]; plan: PlanResult }> {
     const isLogin = direction === 'LOGIN';
     const passengers: PlannerPassenger[] = requests.map((req) => ({
@@ -467,6 +486,11 @@ export class RouteSolverService {
 
     // Shift times are IST wall-clock, independent of the server's timezone (servers run in UTC).
     const anchorTime = istWallClockToUtc(shiftDate, shiftTime);
+    const {
+      nightShiftStart = '20:00',
+      nightShiftEnd = '06:00',
+      ...routeOptions
+    } = routingOptions;
 
     const plan = await this.planner.plan({
       direction,
@@ -478,8 +502,11 @@ export class RouteSolverService {
       officeBufferMinutes,
       logoutReportingBufferMinutes,
       maxRideTimeSeconds: maxRideTimeMinutes * 60,
-      nightShift: isWithinNightShiftWindow(shiftTime, nightWindow?.nightShiftStart, nightWindow?.nightShiftEnd),
-      routingOptions,
+      nightShift: isWithinNightShiftWindow(shiftTime, nightShiftStart, nightShiftEnd),
+      routingOptions: {
+        ...routeOptions,
+        routingPreference: routeOptions.routingPreference ?? 'TRAFFIC_UNAWARE',
+      },
     });
 
     const routes = plan.routes.map((r, rIdx) => {

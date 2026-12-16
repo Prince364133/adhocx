@@ -70,7 +70,6 @@ export interface OptimizeGroupsOptions {
   direction?: 'LOGIN' | 'LOGOUT';
   isNightShift?: boolean;
   hasEscort?: boolean;
-  maxDetourRatio?: number;
 }
 
 export interface PassengerDetourDetail {
@@ -826,7 +825,7 @@ export function optimizeGroups<T extends CorridorableEmployee>(
 
     const orderedRaws = ordered.map((e) => e.raw);
     const detours = calculatePassengerDetours(orderedRaws, office, direction);
-    if (!hasAcceptablePickupDetours(orderedRaws, office, direction, options.maxDetourRatio)) {
+    if (!hasAcceptablePickupDetours(orderedRaws, office, direction, 1.45)) {
       return fail(ordered, distanceKm);
     }
 

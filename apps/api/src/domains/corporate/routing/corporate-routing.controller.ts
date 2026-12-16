@@ -244,16 +244,6 @@ export class CorporateRoutingController {
         throw new BadRequestException('vehicleCategory must not be empty');
       }
     }
-    const routingPreference =
-      body.routingPreference !== undefined && body.routingPreference !== null && body.routingPreference !== ''
-        ? body.routingPreference
-        : undefined;
-    if (
-      routingPreference !== undefined &&
-      !['TRAFFIC_UNAWARE', 'TRAFFIC_AWARE', 'TRAFFIC_AWARE_OPTIMAL'].includes(routingPreference)
-    ) {
-      throw new BadRequestException('routingPreference is not supported');
-    }
     return {
       tenantId: body.tenantId,
       officeId: body.officeId,
@@ -267,11 +257,13 @@ export class CorporateRoutingController {
       maxTripKm: num('maxTripKm', body.maxTripKm),
       maxDetourRatio: num('maxDetourRatio', body.maxDetourRatio),
       maxRideMinutes: num('maxRideMinutes', body.maxRideMinutes),
+      routingPreference: body.routingPreference,
+      nightShiftStart: body.nightShiftStart,
+      nightShiftEnd: body.nightShiftEnd,
       bufferMinutes: num('bufferMinutes', body.bufferMinutes),
       pickupWaitMinutes: num('pickupWaitMinutes', body.pickupWaitMinutes),
       cabCapacity: num('cabCapacity', body.cabCapacity),
       vehicleCategory: vehicleCategory as PlannerVehicleCategory | undefined,
-      routingPreference,
       avoidTolls: boolOptional('avoidTolls', body.avoidTolls),
       avoidHighways: boolOptional('avoidHighways', body.avoidHighways),
       pricingConfig,

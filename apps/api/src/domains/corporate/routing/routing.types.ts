@@ -1,4 +1,5 @@
 export type VehicleCategory = string;
+export type RoutingPreference = 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
 
 export interface RouteOptimizationOptions {
   tenantId: string;
@@ -12,17 +13,15 @@ export interface RouteOptimizationOptions {
   vehicleCategory?: VehicleCategory;
   maxCapacity?: number;
   officeBufferMinutes?: number; // defaults to 10 minutes prior to shift login
-  maxRideTimeMinutes?: number; // max in-cab time per employee, defaults to 120
   logoutReportingBufferMinutes?: number; // LOGOUT: cab at office this long before logout, defaults to 15
+  maxRideTimeMinutes?: number;
   stopDwellMinutes?: number; // employee pickup/drop dwell, 1-10 minutes
-  routingPreference?: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
-  avoidTolls?: boolean;
-  avoidHighways?: boolean;
-  officeRadiusKm?: number;
-  maxRouteDistanceKm?: number;
-  maxDetourRatio?: number;
   nightShiftStart?: string;
   nightShiftEnd?: string;
+  routingPreference?: RoutingPreference;
+  avoidTolls?: boolean;
+  avoidHighways?: boolean;
+  maxRouteDistanceKm?: number;
 }
 
 export interface OptimizedStopResult {

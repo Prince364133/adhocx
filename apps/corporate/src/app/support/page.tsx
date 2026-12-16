@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
 import {
   Activity,
   AlertCircle,
@@ -31,7 +32,7 @@ import { employeeApi, supportApi } from '../../lib/api/corporate';
 import type { CorporateTicketMessage, Employee, SupportTicket } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
-import styles from './SupportTicketModal.module.css';
+import styles from './SupportPage.module.css';
 
 const BATCH_SIZE = 20;
 
@@ -231,7 +232,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function SupportOverviewPage() {
-  const { tenantId, user } = useSession();
+  const { tenantId, user, status: sessionStatus } = useSession();
   const isEmployee = String(user?.role ?? '').toUpperCase() === 'EMPLOYEE';
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -257,6 +258,9 @@ export default function SupportOverviewPage() {
   const [employeeId, setEmployeeId] = useState('');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [employeeLoadError, setEmployeeLoadError] = useState('');
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+  const [employeeLoadAttempt, setEmployeeLoadAttempt] = useState(0);
+  const [employeeLookupRequested, setEmployeeLookupRequested] = useState(false);
   const [description, setDescription] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState('');
@@ -283,7 +287,6 @@ export default function SupportOverviewPage() {
   }, []);
 
   const buildListFilters = useCallback(() => ({
-    employeeTickets: 'exclude',
     status: statusFilter || undefined,
     priority: priorityFilter || undefined,
     category: categoryFilter || undefined,
@@ -294,12 +297,22 @@ export default function SupportOverviewPage() {
 
   const loadTickets = useCallback(async (preserveLoaded = false) => {
     const requestId = ++requestSequence.current;
+    if (sessionStatus === 'loading') return;
+    if (sessionStatus !== 'ready' || !tenantId) {
+      setTickets([]);
+      loadedCountRef.current = 0;
+      setHasMore(false);
+      setLoadError('Sign in with a corporate account to view your support tickets.');
+      setLoading(false);
+      return;
+    }
+
     const limit = preserveLoaded ? Math.max(BATCH_SIZE, loadedCountRef.current) : BATCH_SIZE;
     if (!preserveLoaded) setLoading(true);
     setLoadError('');
     setLoadMoreError('');
     try {
-      const data = await supportApi.list(undefined, {
+      const data = await supportApi.list(tenantId, {
         ...buildListFilters(),
         limit,
         offset: 0,
@@ -317,7 +330,7 @@ export default function SupportOverviewPage() {
     } finally {
       if (requestId === requestSequence.current && !preserveLoaded) setLoading(false);
     }
-  }, [buildListFilters]);
+  }, [buildListFilters, sessionStatus, tenantId]);
 
   const loadMoreTickets = useCallback(async () => {
     if (loading || loadingMore || !hasMore) return;
@@ -383,9 +396,10 @@ export default function SupportOverviewPage() {
   }, [showCreate, saving]);
 
   useEffect(() => {
-    if (!showCreate || !tenantId || isEmployee) return;
+    if (!showCreate || !employeeLookupRequested || !tenantId || isEmployee) return;
     let active = true;
     setEmployeeLoadError('');
+    setEmployeesLoading(true);
     void employeeApi
       .list(tenantId, { isActive: 'true', limit: 100 })
       .then((res) => {
@@ -397,11 +411,14 @@ export default function SupportOverviewPage() {
         if (!active) return;
         setEmployees([]);
         setEmployeeLoadError(error instanceof Error ? error.message : 'Unable to load employees.');
+      })
+      .finally(() => {
+        if (active) setEmployeesLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [showCreate, tenantId, isEmployee]);
+  }, [showCreate, tenantId, isEmployee, employeeLoadAttempt, employeeLookupRequested]);
 
   useEffect(() => {
     if (!showCreate) {
@@ -411,6 +428,10 @@ export default function SupportOverviewPage() {
       setFiles([]);
       setFileError('');
       setSubmitError('');
+      setEmployees([]);
+      setEmployeeLoadError('');
+      setEmployeesLoading(false);
+      setEmployeeLookupRequested(false);
     }
   }, [showCreate]);
 
@@ -560,23 +581,38 @@ export default function SupportOverviewPage() {
     setSelectedMessages([]);
   };
 
-  const activeFilters = [statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo].filter(Boolean).length;
+  const activeFilters = [statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, search.trim()].filter(Boolean).length;
   const selectedTimeline = selected ? buildTicketTimeline(selected, selectedMessages) : [];
+  const ticketSummary = useMemo(() => tickets.reduce((summary, ticket) => {
+    summary.total += 1;
+    if (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') summary.resolved += 1;
+    else if (['ASSIGNED', 'IN_PROGRESS', 'WAITING_FOR_CORPORATE'].includes(ticket.status)) summary.inProgress += 1;
+    else summary.open += 1;
+    return summary;
+  }, { total: 0, open: 0, inProgress: 0, resolved: 0 }), [tickets]);
 
   return (
-    <div style={{ maxWidth: 1440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 25, letterSpacing: '-0.03em', color: 'var(--text-primary)', fontWeight: 700 }}>Support</h1>
-          <p style={{ margin: '6px 0 0', color: 'var(--text-muted)', fontSize: 13 }}>Raise a request and track updates from your support team.</p>
+    <main className={styles.page}>
+      <header className={styles.pageHeader}>
+        <div className={styles.pageIntro}>
+          <div className={styles.pageEyebrow}>TRANSPORTATION <span>/</span> SUPPORT</div>
+          <div className={styles.pageTitleRow}>
+            <span className={styles.pageIcon}><LifeBuoy size={20} /></span>
+            <h1>Support</h1>
+          </div>
+          <p>Raise a request and track updates from your support team.</p>
         </div>
-        <button type="button" onClick={() => { setCreateClosing(false); setShowCreate(true); }} style={{
-          display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 15px',
-          border: 0, borderRadius: 8, background: 'var(--support-accent-variant-3)', color: '#fff', fontSize: 13, fontWeight: 650, cursor: 'pointer',
-        }}>
+        <button type="button" onClick={() => { setCreateClosing(false); setShowCreate(true); }} className={styles.raiseButton}>
           <Plus size={16} /> Raise a Ticket
         </button>
       </header>
+
+      <section className={styles.summaryGrid} aria-label="Support ticket summary">
+        <MetricCard label="Loaded Tickets" value={ticketSummary.total} loading={loading} icon={<Ticket size={18} />} highlightColor="var(--brand-primary)" />
+        <MetricCard label="Open" value={ticketSummary.open} loading={loading} icon={<AlertCircle size={18} />} highlightColor="var(--color-warning)" />
+        <MetricCard label="In Progress" value={ticketSummary.inProgress} loading={loading} icon={<Clock size={18} />} highlightColor="var(--color-blue-text, #0284C7)" />
+        <MetricCard label="Resolved" value={ticketSummary.resolved} loading={loading} icon={<CheckCircle2 size={18} />} highlightColor="var(--color-success)" />
+      </section>
 
       {notice && (
         <div role="status" style={{
@@ -589,19 +625,24 @@ export default function SupportOverviewPage() {
         </div>
       )}
 
-      <section style={{ border: '1px solid var(--border-color)', borderRadius: 10, background: 'var(--bg-surface)', overflow: 'hidden' }}>
-        <div style={{ padding: 16, borderBottom: '1px solid var(--border-color)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 13 }}>
-            <div><h2 style={{ margin: 0, color: 'var(--text-primary)', fontSize: 15, fontWeight: 700 }}>Your tickets</h2><p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: 12 }}>Responses and operational updates are synchronized automatically.</p></div>
-            {activeFilters > 0 && <button type="button" onClick={clearFilters} style={{ border: 0, background: 'none', color: 'var(--support-accent-variant-3)', fontSize: 12, fontWeight: 650, cursor: 'pointer' }}>Clear filters ({activeFilters})</button>}
+      <section className={styles.ticketPanel} aria-labelledby="support-tickets-heading">
+        <div className={styles.ticketPanelHeader}>
+          <div className={styles.panelTitle}>
+            <div className={styles.panelTitleIcon}><Ticket size={17} /></div>
+            <div>
+              <h2 id="support-tickets-heading">Your tickets</h2>
+              <p>Responses and operational updates are synchronized automatically.</p>
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 9 }}>
-            <div style={{ position: 'relative' }}><Search size={15} style={{ position: 'absolute', top: 12, left: 10, color: 'var(--text-muted)' }} /><input aria-label="Search tickets" placeholder="Search ticket number or title" value={search} onChange={(event) => setSearch(event.target.value)} style={{ ...controlStyle, paddingLeft: 32 }} /></div>
-            <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} style={controlStyle}><option value="">All statuses</option>{STATUSES.map((status) => <option key={status} value={status}>{pretty(status)}</option>)}</select>
-            <select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} style={controlStyle}><option value="">All priorities</option>{PRIORITIES.map((value) => <option key={value} value={value}>{pretty(value)}</option>)}</select>
-            <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} style={controlStyle}><option value="">All categories</option>{CATEGORIES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select>
-            <label style={{ ...controlStyle, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px' }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>From</span>
+          <div className={styles.panelCount}>{loading ? 'Loading…' : `${filtered.length} ${filtered.length === 1 ? 'ticket' : 'tickets'}`}</div>
+        </div>
+        <div className={styles.filters}>
+          <div className={styles.searchBox}><Search size={15} aria-hidden="true" /><input aria-label="Search tickets" placeholder="Search ticket number or title" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} style={controlStyle}><option value="">All statuses</option>{STATUSES.map((status) => <option key={status} value={status}>{pretty(status)}</option>)}</select>
+          <select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} style={controlStyle}><option value="">All priorities</option>{PRIORITIES.map((value) => <option key={value} value={value}>{pretty(value)}</option>)}</select>
+          <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} style={controlStyle}><option value="">All categories</option>{CATEGORIES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select>
+          <label className={styles.dateFilter}>
+              <span>From</span>
               <input
                 aria-label="Created from"
                 type="date"
@@ -609,9 +650,9 @@ export default function SupportOverviewPage() {
                 onChange={(event) => setDateFrom(event.target.value)}
                 style={{ border: 0, background: 'transparent', color: 'var(--text-primary)', fontSize: 13, outline: 'none', width: '100%', minWidth: 0 }}
               />
-            </label>
-            <label style={{ ...controlStyle, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px' }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>To</span>
+          </label>
+          <label className={styles.dateFilter}>
+              <span>To</span>
               <input
                 aria-label="Created to"
                 type="date"
@@ -619,8 +660,8 @@ export default function SupportOverviewPage() {
                 onChange={(event) => setDateTo(event.target.value)}
                 style={{ border: 0, background: 'transparent', color: 'var(--text-primary)', fontSize: 13, outline: 'none', width: '100%', minWidth: 0 }}
               />
-            </label>
-          </div>
+          </label>
+          {activeFilters > 0 && <button type="button" onClick={clearFilters} className={styles.clearFilters}>Clear filters ({activeFilters})</button>}
         </div>
 
         {loadError ? (
@@ -632,14 +673,23 @@ export default function SupportOverviewPage() {
             <ContentLoadingSkeleton kind="table" count={6} label="Loading support tickets…" />
           </div>
         ) : filtered.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-muted)' }}>
-            <LifeBuoy size={24} style={{ color: 'var(--support-accent-variant-6)' }} />
-            <p style={{ color: 'var(--text-primary)', fontWeight: 650, margin: '10px 0 4px' }}>{tickets.length ? 'No tickets match your filters' : 'No tickets yet'}</p>
-            <p style={{ margin: 0, fontSize: 13 }}>{tickets.length ? 'Try adjusting the filters or clear them to see all tickets.' : 'Raise a ticket and your support team will follow up here.'}</p>
+          <div className={styles.emptyState}>
+            <span className={styles.emptyStateIcon}><LifeBuoy size={22} /></span>
+            <h3>{activeFilters > 0 ? 'No tickets match your filters' : 'No tickets yet'}</h3>
+            <p>{activeFilters > 0
+              ? 'Try adjusting your search or filters to find a ticket.'
+              : 'Create a support request and your team will follow up here.'}</p>
+            {activeFilters > 0 ? (
+              <button type="button" onClick={clearFilters} className={styles.emptyStateButton}>Clear filters</button>
+            ) : (
+              <button type="button" onClick={() => { setCreateClosing(false); setShowCreate(true); }} className={styles.emptyStateButton}>
+                <Plus size={15} /> Raise your first ticket
+              </button>
+            )}
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+          <div className={styles.tableWrap}>
+            <table className={styles.ticketTable}>
               <colgroup>
                 <col style={{ width: 105 }} />
                 <col />
@@ -704,7 +754,44 @@ export default function SupportOverviewPage() {
             </header>
             <form onSubmit={submitTicket} className={styles.form}>
               <div className={styles.formBody}>
-                {!isEmployee && <label className={styles.field}><span style={labelStyle}>Affected employee <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional for company-wide issues)</span></span><select value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} className={styles.control}><option value="">Company-wide ticket (not tied to an employee)</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.fullName} · {employee.employeeCode}</option>)}</select>{employeeLoadError && <p role="alert" className={styles.validation}>{employeeLoadError}</p>}</label>}
+                {!isEmployee && (
+                  <div className={styles.field}>
+                    <label htmlFor="affected-employee" style={labelStyle}>
+                      Affected employee <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(optional for company-wide issues)</span>
+                    </label>
+                    <select
+                      id="affected-employee"
+                      value={employeeId}
+                      onFocus={() => setEmployeeLookupRequested(true)}
+                      onChange={(event) => setEmployeeId(event.target.value)}
+                      className={styles.control}
+                    >
+                      <option value="">Company-wide ticket (not tied to an employee)</option>
+                      {employeesLoading && <option value="" disabled>Loading employees…</option>}
+                      {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.fullName} · {employee.employeeCode}</option>)}
+                    </select>
+                    {employeeLoadError ? (
+                      <div role="alert" className={styles.employeeLookupNotice}>
+                        <span>Employee options could not be loaded. Retry, or leave this blank for a company-wide ticket.</span>
+                        <div className={styles.employeeLookupActions}>
+                          <button
+                            type="button"
+                            disabled={employeesLoading}
+                            onClick={() => setEmployeeLoadAttempt((attempt) => attempt + 1)}
+                          >
+                            {employeesLoading ? 'Retrying…' : 'Retry'}
+                          </button>
+                          <details>
+                            <summary>Error details</summary>
+                            <p>{employeeLoadError}</p>
+                          </details>
+                        </div>
+                      </div>
+                    ) : employeeLookupRequested && !employeesLoading && employees.length === 0 ? (
+                      <p className={styles.employeeEmptyHint}>No active employees found. Leave blank for a company-wide ticket.</p>
+                    ) : null}
+                  </div>
+                )}
                 <label className={styles.field}><span style={labelStyle}>Ticket title <b className={styles.required}>*</b></span><input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Briefly describe the issue" className={styles.control} /><span className={styles.counter}>{title.length}/200</span></label>
                 <label className={styles.field}><span style={labelStyle}>Description <b className={styles.required}>*</b></span><textarea required maxLength={10000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Add relevant details so our team can help you faster." className={`${styles.control} ${styles.description}`} /><span className={styles.counter}>{description.length}/10,000</span></label>
                 <div className={styles.attachments}>
@@ -841,7 +928,7 @@ export default function SupportOverviewPage() {
           </section>
         </div>
       )}
-    </div>
+    </main>
   );
 }
 

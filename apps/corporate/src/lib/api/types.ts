@@ -103,13 +103,9 @@ export interface CorporateRoutePolicy {
   effectiveFrom: string | null;
   source: 'TENANT_POLICY' | 'DEFAULT';
   cancelCutoffHours: number;
-  maxRideMinutes: number;
   defaultVehicleCategory: string;
   defaultCapacity: number;
-  officeRadiusKm: number;
   maxRouteDistanceKm: number;
-  maxDetourRatio: number;
-  routingPreference: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL';
   avoidTolls: boolean;
   avoidHighways: boolean;
   escalationLeadMinutes: number;
@@ -119,8 +115,6 @@ export interface CorporateRoutePolicy {
   dispatchWindowMinutes: number;
   dispatchRetryIntervalMinutes: number;
   searchRadiusKm: number;
-  nightShiftStart: string;
-  nightShiftEnd: string;
 }
 
 export type CreateCorporateRoutePolicyInput = Partial<

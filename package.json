@@ -5,9 +5,9 @@
   "description": "AdhocX B2B Cab Sourcing & Fulfillment Marketplace",
   "packageManager": "pnpm@10.17.1",
   "scripts": {
-    "dev": "turbo run dev --filter=./apps/* --filter=@adhocx/contracts --filter=@adhocx/domain-core --continue=always --concurrency=12 --log-prefix=task --log-order=stream",
+    "dev": "node scripts/dev.js workspace",
     "dev:all": "pnpm --recursive --parallel --if-present run dev",
-    "dev:api": "pnpm --filter @adhocx/api run dev",
+    "dev:api": "node scripts/dev.js api",
     "dev:admin": "pnpm --filter @adhocx/admin run dev",
     "dev:ops": "pnpm --filter @adhocx/ops run dev",
     "dev:corporate": "pnpm --filter @adhocx/corporate run dev",
@@ -31,9 +31,9 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
-    "predev": "node scripts/ensure-deps.js && pnpm --filter @adhocx/contracts run build && pnpm --filter @adhocx/domain-core run build && pnpm --filter @adhocx/api exec prisma generate",
+    "predev": "node scripts/dev.js prepare",
     "predev:all": "pnpm run predev",
-    "predev:api": "node scripts/ensure-deps.js && pnpm --filter @adhocx/contracts run build && pnpm --filter @adhocx/domain-core run build && pnpm --filter @adhocx/api exec prisma generate"
+    "predev:api": "node scripts/dev.js prepare"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

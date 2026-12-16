@@ -9,34 +9,22 @@ import { useSession } from '../../../lib/auth/SessionContext';
 type RoutingForm = {
   defaultVehicleCategory: string;
   defaultCapacity: string;
-  officeRadiusKm: string;
   maxRouteDistanceKm: string;
-  maxDetourRatio: string;
-  maxRideMinutes: string;
   officeArrivalBufferMinutes: string;
   stopDwellMinutes: string;
-  routingPreference: CorporateRoutePolicy['routingPreference'];
   avoidTolls: boolean;
   avoidHighways: boolean;
-  nightShiftStart: string;
-  nightShiftEnd: string;
 };
 
 const numericFields: Array<keyof Pick<
   RoutingForm,
   | 'defaultCapacity'
-  | 'officeRadiusKm'
   | 'maxRouteDistanceKm'
-  | 'maxDetourRatio'
-  | 'maxRideMinutes'
   | 'officeArrivalBufferMinutes'
   | 'stopDwellMinutes'
 >> = [
   'defaultCapacity',
-  'officeRadiusKm',
   'maxRouteDistanceKm',
-  'maxDetourRatio',
-  'maxRideMinutes',
   'officeArrivalBufferMinutes',
   'stopDwellMinutes',
 ];
@@ -45,17 +33,11 @@ function toForm(policy: CorporateRoutePolicy): RoutingForm {
   return {
     defaultVehicleCategory: policy.defaultVehicleCategory,
     defaultCapacity: String(policy.defaultCapacity),
-    officeRadiusKm: String(policy.officeRadiusKm),
     maxRouteDistanceKm: String(policy.maxRouteDistanceKm),
-    maxDetourRatio: String(policy.maxDetourRatio),
-    maxRideMinutes: String(policy.maxRideMinutes),
     officeArrivalBufferMinutes: String(policy.officeArrivalBufferMinutes),
-    stopDwellMinutes: String(policy.stopDwellMinutes),
-    routingPreference: policy.routingPreference,
+    stopDwellMinutes: '3',
     avoidTolls: policy.avoidTolls,
     avoidHighways: policy.avoidHighways,
-    nightShiftStart: policy.nightShiftStart,
-    nightShiftEnd: policy.nightShiftEnd,
   };
 }
 
@@ -120,17 +102,11 @@ export default function RoutePlanningSettingsPage() {
       const updated = await tenantApi.createRoutePolicyVersion(tenantId, {
         defaultVehicleCategory: form.defaultVehicleCategory,
         defaultCapacity: Number(form.defaultCapacity),
-        officeRadiusKm: Number(form.officeRadiusKm),
         maxRouteDistanceKm: Number(form.maxRouteDistanceKm),
-        maxDetourRatio: Number(form.maxDetourRatio),
-        maxRideMinutes: Number(form.maxRideMinutes),
         officeArrivalBufferMinutes: Number(form.officeArrivalBufferMinutes),
         stopDwellMinutes: Number(form.stopDwellMinutes),
-        routingPreference: form.routingPreference,
         avoidTolls: form.avoidTolls,
         avoidHighways: form.avoidHighways,
-        nightShiftStart: form.nightShiftStart,
-        nightShiftEnd: form.nightShiftEnd,
       });
       setPolicy(updated);
       setForm(toForm(updated));
@@ -198,31 +174,15 @@ export default function RoutePlanningSettingsPage() {
                 max={categoryCapacity}
                 disabled={!canEdit || saving}
               />
-              <NumberInput label="Maximum pickup radius from office (km)" value={form.officeRadiusKm} onChange={(value) => update('officeRadiusKm', value)} min={1} max={50} disabled={!canEdit || saving} />
               <NumberInput label="Maximum route distance (km)" value={form.maxRouteDistanceKm} onChange={(value) => update('maxRouteDistanceKm', value)} min={1} max={50} disabled={!canEdit || saving} />
-              <NumberInput label="Maximum detour ratio" value={form.maxDetourRatio} onChange={(value) => update('maxDetourRatio', value)} min={1} max={2.5} step={0.05} disabled={!canEdit || saving} />
-              <NumberInput label="Maximum ride duration (minutes)" value={form.maxRideMinutes} onChange={(value) => update('maxRideMinutes', value)} min={15} max={240} disabled={!canEdit || saving} />
             </div>
           </section>
 
           <section>
             <h2 style={{ margin: '0 0 14px', fontSize: 15 }}>Routing preferences</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-              <label style={labelStyle}>
-                Optimization mode
-                <select
-                  value={form.routingPreference}
-                  onChange={(event) => update('routingPreference', event.target.value as RoutingForm['routingPreference'])}
-                  disabled={!canEdit || saving}
-                  style={inputStyle}
-                >
-                  <option value="TRAFFIC_UNAWARE">Distance and time estimates</option>
-                  <option value="TRAFFIC_AWARE">Traffic aware</option>
-                  <option value="TRAFFIC_AWARE_OPTIMAL">Traffic aware, optimized</option>
-                </select>
-              </label>
               <NumberInput label="Office arrival buffer (minutes)" value={form.officeArrivalBufferMinutes} onChange={(value) => update('officeArrivalBufferMinutes', value)} min={0} max={120} disabled={!canEdit || saving} />
-              <NumberInput label="Dwell time per stop (minutes)" value={form.stopDwellMinutes} onChange={(value) => update('stopDwellMinutes', value)} min={1} max={10} disabled={!canEdit || saving} />
+              <NumberInput label="Dwell time per stop (minutes)" value={form.stopDwellMinutes} onChange={(value) => update('stopDwellMinutes', value)} min={3} max={5} disabled={!canEdit || saving} />
               <label style={checkboxLabelStyle}>
                 <input type="checkbox" checked={form.avoidTolls} onChange={(event) => update('avoidTolls', event.target.checked)} disabled={!canEdit || saving} />
                 Avoid toll roads
@@ -230,20 +190,6 @@ export default function RoutePlanningSettingsPage() {
               <label style={checkboxLabelStyle}>
                 <input type="checkbox" checked={form.avoidHighways} onChange={(event) => update('avoidHighways', event.target.checked)} disabled={!canEdit || saving} />
                 Avoid highways
-              </label>
-            </div>
-          </section>
-
-          <section>
-            <h2 style={{ margin: '0 0 14px', fontSize: 15 }}>Night shift window</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-              <label style={labelStyle}>
-                Starts at
-                <input type="time" value={form.nightShiftStart} onChange={(event) => update('nightShiftStart', event.target.value)} disabled={!canEdit || saving} style={inputStyle} />
-              </label>
-              <label style={labelStyle}>
-                Ends at
-                <input type="time" value={form.nightShiftEnd} onChange={(event) => update('nightShiftEnd', event.target.value)} disabled={!canEdit || saving} style={inputStyle} />
               </label>
             </div>
           </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState, useEffect, useMemo, useCallback } from "react";
+import React, { Suspense, useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Headphones,
@@ -17,7 +17,7 @@ import {
   RotateCcw,
   UserCheck,
 } from "lucide-react";
-import { adminApi } from "../../lib/api/client";
+import { adminApi, apiClient, getApiBaseUrl } from "../../lib/api/client";
 import {
   SupportTicketItem,
   CorporateSupportTicket,
@@ -106,6 +106,7 @@ function SupportPageContent() {
   const [corpSearchQuery, setCorpSearchQuery] = useState("");
   const [selectedCorpTicket, setSelectedCorpTicket] =
     useState<CorporateSupportTicket | null>(null);
+  const lastCorpLoadErrorRef = useRef<string | null>(null);
 
   // Corporate message thread & activity/attachment telemetry
   const [corpMessages, setCorpMessages] = useState<CorporateTicketMessage[]>(
@@ -143,30 +144,35 @@ function SupportPageContent() {
   // ---------------------------------------------------------------------------
   // Corporate ETS Handlers
   // ---------------------------------------------------------------------------
-  const loadCorpTickets = useCallback(async (status?: string) => {
-    setCorpLoading(true);
-    try {
-      const data = await adminApi
-        .listCorporateSupportTickets({
-          status:
-            status && status !== "ALL"
-              ? (status as CorporateTicketStatus)
-              : undefined,
-          limit: 100,
-        });
-      setCorpTickets(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setAlert({
-        type: "error",
-        message:
+  const loadCorpTickets = useCallback(
+    async (status?: string, background = false) => {
+      if (!background) setCorpLoading(true);
+      try {
+        const data = await adminApi
+          .listCorporateSupportTickets({
+            status:
+              status && status !== "ALL"
+                ? (status as CorporateTicketStatus)
+                : undefined,
+            limit: 100,
+          });
+        setCorpTickets(Array.isArray(data) ? data : []);
+        lastCorpLoadErrorRef.current = null;
+      } catch (err) {
+        const message =
           err instanceof Error
             ? err.message
-            : "Failed to load corporate support tickets.",
-      });
-    } finally {
-      setCorpLoading(false);
-    }
-  }, []);
+            : "Failed to load corporate support tickets.";
+        if (lastCorpLoadErrorRef.current !== message) {
+          setAlert({ type: "error", message });
+          lastCorpLoadErrorRef.current = message;
+        }
+      } finally {
+        if (!background) setCorpLoading(false);
+      }
+    },
+    [],
+  );
 
   const loadCorpMessages = useCallback(async (ticketId: string) => {
     setCorpMessagesLoading(true);
@@ -194,6 +200,87 @@ function SupportPageContent() {
       loadOnDemandTickets(onDemandActiveTab);
     }
   }, [activeDesk, corpActiveTab, onDemandActiveTab, loadCorpTickets]);
+
+  useEffect(() => {
+    if (activeDesk !== "CORPORATE_ETS") return;
+
+    let cancelled = false;
+    let retryAttempts = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let source: EventSource | null = null;
+
+    function scheduleRetry() {
+      if (cancelled || retryAttempts >= 6) return;
+      const delay = Math.min(1000 * 2 ** retryAttempts, 15_000);
+      retryAttempts += 1;
+      retryTimer = setTimeout(() => void connect(), delay);
+    }
+
+    async function connect() {
+      if (cancelled) return;
+      try {
+        const { ticket } = await apiClient<{ ticket: string }>(
+          "/corporate/trips/live-stream-tickets",
+          { method: "POST", body: {}, allowForbidden: true },
+        );
+        if (cancelled) return;
+
+        source = new EventSource(
+          `${getApiBaseUrl()}/notifications/events?channel=${encodeURIComponent("admin:support")}&ticket=${encodeURIComponent(ticket)}`,
+        );
+        source.onopen = () => {
+          retryAttempts = 0;
+        };
+        source.onmessage = (event) => {
+          try {
+            const message = JSON.parse(event.data);
+            if (typeof message.event !== "string" || !message.event.startsWith("CORPORATE_TICKET_")) return;
+            if (message.event === "CORPORATE_TICKET_CREATED") {
+              const ticketNumber = message.payload?.ticketNumber;
+              setAlert({
+                type: "success",
+                message: ticketNumber
+                  ? `New corporate support ticket ${ticketNumber} received.`
+                  : "A new corporate support ticket was received.",
+              });
+            }
+            void loadCorpTickets(corpActiveTab, true);
+          } catch (error) {
+            console.error("Could not process a corporate support event.", error);
+          }
+        };
+        source.onerror = () => {
+          source?.close();
+          source = null;
+          scheduleRetry();
+        };
+      } catch (error) {
+        if (!cancelled) {
+          console.warn("Corporate support live updates are unavailable; polling continues.", error);
+          scheduleRetry();
+        }
+      }
+    }
+
+    void connect();
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        void loadCorpTickets(corpActiveTab, true);
+      }
+    }, 15_000);
+    const handleVisibility = () => {
+      if (!document.hidden) void loadCorpTickets(corpActiveTab, true);
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      clearInterval(interval);
+      source?.close();
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [activeDesk, corpActiveTab, loadCorpTickets]);
 
   const handleSelectCorpTicket = (ticket: CorporateSupportTicket) => {
     setSelectedCorpTicket(ticket);

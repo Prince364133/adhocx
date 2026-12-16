@@ -112,10 +112,20 @@ export default function ShiftManagementPage() {
     try {
       const [shiftTemplates, employeePage] = await Promise.all([
         schedulingApi.shiftTemplates(tenantId),
-        employeeApi.list(tenantId, { limit: 1000 }),
+        employeeApi.list(tenantId, { limit: 100 }),
       ]);
+      const employeeItems = [...(employeePage.items ?? [])];
+      const totalPages = employeePage.pagination?.totalPages ?? 1;
+      if (totalPages > 1) {
+        const rest = await Promise.all(
+          Array.from({ length: totalPages - 1 }, (_, i) =>
+            employeeApi.list(tenantId, { limit: 100, page: i + 2 }),
+          ),
+        );
+        for (const page of rest) employeeItems.push(...(page.items ?? []));
+      }
       setShifts(shiftTemplates);
-      setEmployees(employeePage.items ?? []);
+      setEmployees(employeeItems);
     } catch (err) {
       console.error('Failed to load shift templates:', err);
       setError('Unable to load tenant shift templates. Please try again.');

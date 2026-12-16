@@ -21,6 +21,7 @@ import {
 } from './cost-optimizer';
 import { getPhoneVariants, normalizeIndianPhone } from '../../../common/utils/uniqueness.util';
 import {
+  isValidShiftTime,
   isWithinNightShiftWindow,
   istWallClockToUtc,
   resolveTenantRoutingPolicyRow,
@@ -90,11 +91,11 @@ export function validatePlanRouteConstraints(options: PlanRoutesFromFileOptions)
   };
   validateRange('officeRadiusKm', options.officeRadiusKm, 1, MAX_PLANNER_DISTANCE_KM);
   validateRange('maxTripKm', options.maxTripKm, 1, MAX_PLANNER_DISTANCE_KM);
-  validateRange('maxDetourRatio', options.maxDetourRatio, 1, 2.5);
-  validateRange('maxRideMinutes', options.maxRideMinutes, 15, 240, true);
   validateRange('pickupWaitMinutes', options.pickupWaitMinutes, 1, 10, true);
   validateRange('bufferMinutes', options.bufferMinutes, 0, 30, true);
   validateRange('cabCapacity', options.cabCapacity, 1, Number.MAX_SAFE_INTEGER, true);
+  validateRange('maxDetourRatio', options.maxDetourRatio, 1, 2.5);
+  validateRange('maxRideMinutes', options.maxRideMinutes, 15, 240, true);
   if (options.vehicleCategory !== undefined && !options.vehicleCategory.trim()) {
     throw new BadRequestException('vehicleCategory must not be empty');
   }
@@ -103,6 +104,21 @@ export function validatePlanRouteConstraints(options: PlanRoutesFromFileOptions)
     !['TRAFFIC_UNAWARE', 'TRAFFIC_AWARE', 'TRAFFIC_AWARE_OPTIMAL'].includes(options.routingPreference)
   ) {
     throw new BadRequestException('routingPreference is not supported');
+  }
+  for (const [name, value] of [
+    ['nightShiftStart', options.nightShiftStart],
+    ['nightShiftEnd', options.nightShiftEnd],
+  ] as const) {
+    if (value !== undefined && !isValidShiftTime(value)) {
+      throw new BadRequestException(`${name} must be a valid HH:mm time`);
+    }
+  }
+  if (
+    options.nightShiftStart !== undefined &&
+    options.nightShiftEnd !== undefined &&
+    options.nightShiftStart === options.nightShiftEnd
+  ) {
+    throw new BadRequestException('nightShiftStart and nightShiftEnd must be different');
   }
 }
 
@@ -142,19 +158,19 @@ export interface PlanRoutesFromFileOptions {
   direction?: 'LOGIN' | 'LOGOUT';
   loginTime?: string | Date; // Legacy shared deadline; new rosters should provide arrival date/time per row.
   logoutTime?: string | Date;
+  nightShiftStart?: string;
+  nightShiftEnd?: string;
   officeRadiusKm?: number; // default 50
   maxTripKm?: number; // default 50
   maxDetourRatio?: number;
   maxRideMinutes?: number;
+  routingPreference?: RouteRequestOptions['routingPreference'];
   bufferMinutes?: number; // default 15
   pickupWaitMinutes?: number; // standard/max 10
   cabCapacity?: number; // maximum passengers per cab, default 6
   vehicleCategory?: PlannerVehicleCategory;
-  routingPreference?: RouteRequestOptions['routingPreference'];
   avoidTolls?: boolean;
   avoidHighways?: boolean;
-  nightShiftStart?: string;
-  nightShiftEnd?: string;
   pricingConfig?: PricingConfig;
 }
 
@@ -345,7 +361,7 @@ export class CorporateRoutePlannerService {
 
     const activeRows = rawRows;
 
-    let policyDwellMinutes = 10;
+    let policyDwellMinutes = 3;
     let policyCapacity: number | undefined;
     let policyBufferMinutes: number | undefined;
     let policyOfficeRadiusKm: number | undefined;
@@ -412,13 +428,27 @@ export class CorporateRoutePlannerService {
         if (latestPolicy?.maxRouteDistanceKm != null) policyMaxRouteDistanceKm = Number(latestPolicy.maxRouteDistanceKm);
         if (latestPolicy?.maxDetourRatio != null) policyMaxDetourRatio = Number(latestPolicy.maxDetourRatio);
         if (latestPolicy?.maxRideMinutes != null) policyMaxRideMinutes = Number(latestPolicy.maxRideMinutes);
-        if (latestPolicy?.routingPreference != null) {
-          policyRoutingPreference = latestPolicy.routingPreference as RouteRequestOptions['routingPreference'];
+        if (
+          latestPolicy?.routingPreference === 'TRAFFIC_UNAWARE' ||
+          latestPolicy?.routingPreference === 'TRAFFIC_AWARE' ||
+          latestPolicy?.routingPreference === 'TRAFFIC_AWARE_OPTIMAL'
+        ) {
+          policyRoutingPreference = latestPolicy.routingPreference;
         }
         if (latestPolicy?.avoidTolls != null) policyAvoidTolls = Boolean(latestPolicy.avoidTolls);
         if (latestPolicy?.avoidHighways != null) policyAvoidHighways = Boolean(latestPolicy.avoidHighways);
-        if (typeof latestPolicy?.nightShiftStart === 'string') policyNightShiftStart = latestPolicy.nightShiftStart;
-        if (typeof latestPolicy?.nightShiftEnd === 'string') policyNightShiftEnd = latestPolicy.nightShiftEnd;
+        if (latestPolicy?.nightShiftStart != null) {
+          if (!isValidShiftTime(latestPolicy.nightShiftStart)) {
+            throw new InternalServerErrorException('Stored tenant policy has an invalid nightShiftStart');
+          }
+          policyNightShiftStart = latestPolicy.nightShiftStart;
+        }
+        if (latestPolicy?.nightShiftEnd != null) {
+          if (!isValidShiftTime(latestPolicy.nightShiftEnd)) {
+            throw new InternalServerErrorException('Stored tenant policy has an invalid nightShiftEnd');
+          }
+          policyNightShiftEnd = latestPolicy.nightShiftEnd;
+        }
       } catch (error) {
         if (error instanceof BadRequestException) throw error;
         throw new InternalServerErrorException('Unable to load tenant route policy for roster planning');
@@ -471,6 +501,9 @@ export class CorporateRoutePlannerService {
 
     const officeRadiusKm = options.officeRadiusKm ?? policyOfficeRadiusKm ?? 50;
     const maxTripKm = options.maxTripKm ?? policyMaxRouteDistanceKm ?? 50;
+    const maxDetourRatio = options.maxDetourRatio ?? policyMaxDetourRatio ?? 1.45;
+    const maxRideMinutes = options.maxRideMinutes ?? policyMaxRideMinutes ?? 120;
+    const routingPreference = options.routingPreference ?? policyRoutingPreference ?? 'TRAFFIC_UNAWARE';
     const maxCategoryCapacity = Math.max(...selectedCategories.map((category) => category.maxSeats));
     const policyBoundedCapacity = policyCapacity
       ? Math.min(maxCategoryCapacity, policyCapacity)
@@ -480,13 +513,12 @@ export class CorporateRoutePlannerService {
       throw new BadRequestException(`cabCapacity cannot exceed the selected vehicle category capacity of ${maxCategoryCapacity}`);
     }
     const configuredBufferMinutes = options.bufferMinutes ?? policyBufferMinutes ?? 15;
-    const configuredMaxRideMinutes = options.maxRideMinutes ?? policyMaxRideMinutes ?? 120;
     validatePlanRouteConstraints({
       ...options,
       officeRadiusKm,
       maxTripKm,
-      maxDetourRatio: options.maxDetourRatio ?? policyMaxDetourRatio ?? 1.45,
-      maxRideMinutes: configuredMaxRideMinutes,
+      maxDetourRatio,
+      maxRideMinutes,
       bufferMinutes: configuredBufferMinutes,
       cabCapacity,
     });
@@ -505,23 +537,20 @@ export class CorporateRoutePlannerService {
       }),
     };
 
-    const resolvedWaitMinutes = Math.min(
-      options.pickupWaitMinutes ?? policyDwellMinutes,
-      10,
-    );
+    const resolvedWaitMinutes = options.pickupWaitMinutes ?? policyDwellMinutes;
     validatePlanRouteConstraints({ ...options, pickupWaitMinutes: resolvedWaitMinutes });
 
     const config: Omit<SolverConfig, 'loginTime'> = {
       logoutTime: options.logoutTime ? this.parseArrivalDateTime(options.logoutTime) : undefined,
       officeRadiusKm,
       maxTripKm,
-      maxDetourRatio: options.maxDetourRatio ?? policyMaxDetourRatio ?? 1.45,
-      maxRideMinutes: configuredMaxRideMinutes,
+      maxDetourRatio,
+      maxRideMinutes,
       // Explicit request value, else the company's office-arrival buffer, else 15 min.
       bufferMinutes: configuredBufferMinutes,
       pickupWaitMinutes: resolvedWaitMinutes,
       cabCapacity,
-      routingPreference: options.routingPreference ?? policyRoutingPreference ?? 'TRAFFIC_UNAWARE',
+      routingPreference,
       avoidTolls: options.avoidTolls ?? policyAvoidTolls ?? true,
       avoidHighways: options.avoidHighways ?? policyAvoidHighways ?? false,
       pricingConfig,
@@ -740,6 +769,7 @@ export class CorporateRoutePlannerService {
               direction: routeDirection,
               isNightShift: group.isNightShift,
               loginTime: group.loginTime,
+              maxDetourRatio: config.maxDetourRatio,
             },
             this.routesAdapter,
             pricingConfig,
@@ -1047,7 +1077,7 @@ export class CorporateRoutePlannerService {
     }
 
     // Policy: dwell + capacity for the configured category.
-    let defaultDwellSeconds = (dto.stopDwellMinutes ?? 10) * 60;
+    let defaultDwellSeconds = (dto.stopDwellMinutes ?? 3) * 60;
     let policyCapacity: number | undefined;
     if (typeof (this.db as any)?.corporateTenantPolicy?.findFirst === 'function') {
       const policy: any = await this.db.corporateTenantPolicy.findFirst({
