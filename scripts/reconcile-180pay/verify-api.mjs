@@ -27,8 +27,8 @@ const OUTPUT_PATH =
 const BUNDLE_PATH =
   'C:\\Users\\saavi\\.gemini\\antigravity\\brain\\0c87598c-5124-40e9-b073-3f7abf10fb44\\scratch\\seed_bundle.json';
 
-const EST_VENDOR_ID = '87105a15-9a79-4f3a-84e2-e6c6a60f079a';
-const SIM_VENDOR_ID = 'f5f5b786-d955-41a6-a7a8-772b1052bfee';
+const VSS_VENDOR_ID = '18000001-0000-4000-8000-000000000002';
+const KUMAR_VENDOR_ID = '18000002-0000-4000-8000-000000000002';
 const SAI_DRIVER_ID = '9221f9fc-0000-4000-8000-000000000001';
 
 const BATCH_DATES = [
@@ -249,15 +249,15 @@ async function main() {
     keys: report.endpoints.businessDashboard.topLevelKeys,
   });
 
-  // 5. Financial Daily (10 dates x Global, Estemperaneo, Simplicion)
-  console.log('5. Checking GET /admin/reports/financial-daily across 10 dates (Global, Estemperaneo, Simplicion)...');
+  // 5. Financial Daily (10 dates x Global, VSS Mobility, Kumar Mobility)
+  console.log('5. Checking GET /admin/reports/financial-daily across 10 dates (Global, VSS Mobility, Kumar Mobility)...');
   const dailyRows = [];
   let globalExpSum = 0;
   let globalGrossSum = 0;
-  let estExpSum = 0;
-  let simExpSum = 0;
-  let estGrossSum = 0;
-  let simGrossSum = 0;
+  let vssExpSum = 0;
+  let kumarExpSum = 0;
+  let vssGrossSum = 0;
+  let kumarGrossSum = 0;
   let allDailyHttp200 = true;
   let allExpExactMatch = true;
   let allVendorAdditiveMatch = true;
@@ -265,52 +265,54 @@ async function main() {
   for (let i = 0; i < BATCH_DATES.length; i++) {
     const d = BATCH_DATES[i];
     const expectedExp = EXPECTED_DAILY_EXPENDITURE[i];
-    const [gRes, eRes, sRes] = await Promise.all([
+    const [gRes, vRes, kRes] = await Promise.all([
       apiFetch(`/admin/reports/financial-daily?date=${d}`, { token }),
       apiFetch(
-        `/admin/reports/financial-daily?date=${d}&companyId=VENDOR:${EST_VENDOR_ID}&companyType=VENDOR`,
+        `/admin/reports/financial-daily?date=${d}&companyId=VENDOR:${VSS_VENDOR_ID}&companyType=VENDOR`,
         { token },
       ),
       apiFetch(
-        `/admin/reports/financial-daily?date=${d}&companyId=VENDOR:${SIM_VENDOR_ID}&companyType=VENDOR`,
+        `/admin/reports/financial-daily?date=${d}&companyId=VENDOR:${KUMAR_VENDOR_ID}&companyType=VENDOR`,
         { token },
       ),
     ]);
 
-    if (gRes.status !== 200 || eRes.status !== 200 || sRes.status !== 200) {
+    if (gRes.status !== 200 || vRes.status !== 200 || kRes.status !== 200) {
       allDailyHttp200 = false;
     }
 
     const gExp = Number(gRes.data?.expenditure ?? NaN);
-    const eExp = Number(eRes.data?.expenditure ?? NaN);
-    const sExp = Number(sRes.data?.expenditure ?? NaN);
+    const vExp = Number(vRes.data?.expenditure ?? NaN);
+    const kExp = Number(kRes.data?.expenditure ?? NaN);
     const gGross = Number(gRes.data?.grossBookingValue ?? NaN);
-    const eGross = Number(eRes.data?.grossBookingValue ?? NaN);
-    const sGross = Number(sRes.data?.grossBookingValue ?? NaN);
+    const vGross = Number(vRes.data?.grossBookingValue ?? NaN);
+    const kGross = Number(kRes.data?.grossBookingValue ?? NaN);
 
     const expMatchesExpected = gExp === expectedExp;
-    const vendorSumEqualsGlobal = round2(eExp + sExp) === round2(gExp);
+    const vendorSumEqualsGlobal = round2(vExp + kExp) === round2(gExp);
     if (!expMatchesExpected) allExpExactMatch = false;
     if (!vendorSumEqualsGlobal) allVendorAdditiveMatch = false;
 
     globalExpSum = round2(globalExpSum + (Number.isFinite(gExp) ? gExp : 0));
     globalGrossSum = round2(globalGrossSum + (Number.isFinite(gGross) ? gGross : 0));
-    estExpSum = round2(estExpSum + (Number.isFinite(eExp) ? eExp : 0));
-    simExpSum = round2(simExpSum + (Number.isFinite(sExp) ? sExp : 0));
-    estGrossSum = round2(estGrossSum + (Number.isFinite(eGross) ? eGross : 0));
-    simGrossSum = round2(simGrossSum + (Number.isFinite(sGross) ? sGross : 0));
+    vssExpSum = round2(vssExpSum + (Number.isFinite(vExp) ? vExp : 0));
+    kumarExpSum = round2(kumarExpSum + (Number.isFinite(kExp) ? kExp : 0));
+    vssGrossSum = round2(vssGrossSum + (Number.isFinite(vGross) ? vGross : 0));
+    kumarGrossSum = round2(kumarGrossSum + (Number.isFinite(kGross) ? kGross : 0));
 
     dailyRows.push({
       date: d,
       expectedExpenditure: expectedExp,
       global: { status: gRes.status, ...gRes.data },
-      estemperaneo: { status: eRes.status, ...eRes.data },
-      simplicion: { status: sRes.status, ...sRes.data },
+      vssMobility: { status: vRes.status, ...vRes.data },
+      kumarMobility: { status: kRes.status, ...kRes.data },
       expMatchesExpected,
-      vendorExpSum: round2(eExp + sExp),
+      vendorExpSum: round2(vExp + kExp),
       vendorSumEqualsGlobal,
     });
   }
+
+  const globalProfitSum = round2(globalGrossSum - globalExpSum);
 
   report.endpoints.financialDaily = {
     datesTested: BATCH_DATES.length,
@@ -318,10 +320,11 @@ async function main() {
     allHttp200: allDailyHttp200,
     globalExpenditureSum: globalExpSum,
     globalGrossBookingValueSum: globalGrossSum,
-    estemperaneoExpenditureSum: estExpSum,
-    estemperaneoGrossBookingValueSum: estGrossSum,
-    simplicionExpenditureSum: simExpSum,
-    simplicionGrossBookingValueSum: simGrossSum,
+    globalNetProfitSum: globalProfitSum,
+    vssMobilityExpenditureSum: vssExpSum,
+    vssMobilityGrossBookingValueSum: vssGrossSum,
+    kumarMobilityExpenditureSum: kumarExpSum,
+    kumarMobilityGrossBookingValueSum: kumarGrossSum,
     allExpExactMatch,
     allVendorAdditiveMatch,
     dailyRows,
@@ -334,22 +337,27 @@ async function main() {
     actualSeries: dailyRows.map((r) => r.global.expenditure),
     expectedSeries: EXPECTED_DAILY_EXPENDITURE,
   });
-  recordCheck('GET /admin/reports/financial-daily Estemperaneo + Simplicion === Global every day', allVendorAdditiveMatch, {
+  recordCheck('GET /admin/reports/financial-daily gross revenue === 845450 & net profit === 80550', globalGrossSum === 845450 && globalProfitSum === 80550, {
+    globalGrossSum,
+    globalExpSum,
+    globalProfitSum,
+  });
+  recordCheck('GET /admin/reports/financial-daily VSS Mobility + Kumar Mobility === Global every day', allVendorAdditiveMatch, {
     mismatches: dailyRows.filter((r) => !r.vendorSumEqualsGlobal).map((r) => ({
       date: r.date,
-      est: r.estemperaneo.expenditure,
-      sim: r.simplicion.expenditure,
+      vss: r.vssMobility.expenditure,
+      kumar: r.kumarMobility.expenditure,
       global: r.global.expenditure,
     })),
   });
 
   // 6. Vendors Intelligence & Fulfillment (fetched before settlement trip sampling so we know vendor driver IDs from live API)
-  console.log('6. Checking Estemperaneo & Simplicion intelligence & fulfillment...');
-  const [estIntel, estFul, simIntel, simFul] = await Promise.all([
-    apiFetch(`/admin/vendors/${EST_VENDOR_ID}/intelligence`, { token }),
-    apiFetch(`/admin/vendors/${EST_VENDOR_ID}/fulfillment`, { token }),
-    apiFetch(`/admin/vendors/${SIM_VENDOR_ID}/intelligence`, { token }),
-    apiFetch(`/admin/vendors/${SIM_VENDOR_ID}/fulfillment`, { token }),
+  console.log('6. Checking VSS Mobility & Kumar Mobility intelligence & fulfillment...');
+  const [vssIntel, vssFul, kumarIntel, kumarFul] = await Promise.all([
+    apiFetch(`/admin/vendors/${VSS_VENDOR_ID}/intelligence`, { token }),
+    apiFetch(`/admin/vendors/${VSS_VENDOR_ID}/fulfillment`, { token }),
+    apiFetch(`/admin/vendors/${KUMAR_VENDOR_ID}/intelligence`, { token }),
+    apiFetch(`/admin/vendors/${KUMAR_VENDOR_ID}/fulfillment`, { token }),
   ]);
 
   const extractVendorDriverIds = (fulData) => {
@@ -361,44 +369,44 @@ async function main() {
     }
     return ids;
   };
-  const estDriverIds = extractVendorDriverIds(estFul.data);
-  const simDriverIds = extractVendorDriverIds(simFul.data);
+  const vssDriverIds = extractVendorDriverIds(vssFul.data);
+  const kumarDriverIds = extractVendorDriverIds(kumarFul.data);
 
   report.endpoints.vendors = {
-    estemperaneo: {
+    vssMobility: {
       intelligence: {
-        status: estIntel.status,
-        elapsedMs: estIntel.elapsedMs,
-        data: sanitizeValue(estIntel.data),
+        status: vssIntel.status,
+        elapsedMs: vssIntel.elapsedMs,
+        data: sanitizeValue(vssIntel.data),
       },
       fulfillment: {
-        status: estFul.status,
-        elapsedMs: estFul.elapsedMs,
-        summary: sanitizeValue(estFul.data?.summary ?? null),
-        requirementsCount: Array.isArray(estFul.data?.requirements) ? estFul.data.requirements.length : null,
-        uniqueDriverCount: estDriverIds.size,
+        status: vssFul.status,
+        elapsedMs: vssFul.elapsedMs,
+        summary: sanitizeValue(vssFul.data?.summary ?? null),
+        requirementsCount: Array.isArray(vssFul.data?.requirements) ? vssFul.data.requirements.length : null,
+        uniqueDriverCount: vssDriverIds.size,
       },
     },
-    simplicion: {
+    kumarMobility: {
       intelligence: {
-        status: simIntel.status,
-        elapsedMs: simIntel.elapsedMs,
-        data: sanitizeValue(simIntel.data),
+        status: kumarIntel.status,
+        elapsedMs: kumarIntel.elapsedMs,
+        data: sanitizeValue(kumarIntel.data),
       },
       fulfillment: {
-        status: simFul.status,
-        elapsedMs: simFul.elapsedMs,
-        summary: sanitizeValue(simFul.data?.summary ?? null),
-        requirementsCount: Array.isArray(simFul.data?.requirements) ? simFul.data.requirements.length : null,
-        uniqueDriverCount: simDriverIds.size,
+        status: kumarFul.status,
+        elapsedMs: kumarFul.elapsedMs,
+        summary: sanitizeValue(kumarFul.data?.summary ?? null),
+        requirementsCount: Array.isArray(kumarFul.data?.requirements) ? kumarFul.data.requirements.length : null,
+        uniqueDriverCount: kumarDriverIds.size,
       },
     },
   };
   for (const [name, res] of [
-    ['Estemperaneo intelligence', estIntel],
-    ['Estemperaneo fulfillment', estFul],
-    ['Simplicion intelligence', simIntel],
-    ['Simplicion fulfillment', simFul],
+    ['VSS Mobility intelligence', vssIntel],
+    ['VSS Mobility fulfillment', vssFul],
+    ['Kumar Mobility intelligence', kumarIntel],
+    ['Kumar Mobility fulfillment', kumarFul],
   ]) {
     recordCheck(`GET ${name} HTTP 200`, res.status === 200, { status: res.status });
   }
@@ -420,7 +428,7 @@ async function main() {
     list.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
   }
 
-  // Pick 1 Estemperaneo settlement, 1 Simplicion settlement, 1 Sai Santosh settlement
+  // Pick 1 VSS Mobility settlement, 1 Kumar Mobility settlement, 1 Sai Santosh settlement
   // Prefer a driver with 1 settlement (or earliest settlement) so completedAt <= createdAt matches exact settlement amount
   const pickForVendor = (vendorDriverSet, vendorId) => {
     const candidates = pay180Setts.filter(
@@ -432,15 +440,15 @@ async function main() {
     return first ? settsByDriver.get(first.driverId)[0] : null;
   };
 
-  const estSample = pickForVendor(estDriverIds, EST_VENDOR_ID);
-  const simSample = pickForVendor(simDriverIds, SIM_VENDOR_ID);
+  const vssSample = pickForVendor(vssDriverIds, VSS_VENDOR_ID);
+  const kumarSample = pickForVendor(kumarDriverIds, KUMAR_VENDOR_ID);
   const saiSetts = settsByDriver.get(SAI_DRIVER_ID) || [];
   const saiSample = saiSetts[0] || null;
 
   const settlementTripTests = [];
   for (const [label, s] of [
-    ['Estemperaneo', estSample],
-    ['Simplicion', simSample],
+    ['VSS Mobility', vssSample],
+    ['Kumar Mobility', kumarSample],
     ['Sai Santosh', saiSample],
   ]) {
     if (!s) {
@@ -756,10 +764,11 @@ async function main() {
     financialDailySummary: {
       globalExpenditureSum: report.endpoints.financialDaily.globalExpenditureSum,
       globalGrossBookingValueSum: report.endpoints.financialDaily.globalGrossBookingValueSum,
-      estemperaneoExpenditureSum: report.endpoints.financialDaily.estemperaneoExpenditureSum,
-      estemperaneoGrossBookingValueSum: report.endpoints.financialDaily.estemperaneoGrossBookingValueSum,
-      simplicionExpenditureSum: report.endpoints.financialDaily.simplicionExpenditureSum,
-      simplicionGrossBookingValueSum: report.endpoints.financialDaily.simplicionGrossBookingValueSum,
+      globalNetProfitSum: report.endpoints.financialDaily.globalNetProfitSum,
+      vssMobilityExpenditureSum: report.endpoints.financialDaily.vssMobilityExpenditureSum,
+      vssMobilityGrossBookingValueSum: report.endpoints.financialDaily.vssMobilityGrossBookingValueSum,
+      kumarMobilityExpenditureSum: report.endpoints.financialDaily.kumarMobilityExpenditureSum,
+      kumarMobilityGrossBookingValueSum: report.endpoints.financialDaily.kumarMobilityGrossBookingValueSum,
       allExpExactMatch: report.endpoints.financialDaily.allExpExactMatch,
       allVendorAdditiveMatch: report.endpoints.financialDaily.allVendorAdditiveMatch,
       rows: report.endpoints.financialDaily.dailyRows.map((r) => ({
@@ -767,32 +776,32 @@ async function main() {
         globalExp: r.global.expenditure,
         globalGross: r.global.grossBookingValue,
         globalPayoutCnt: r.global.settledPayoutCount,
-        estExp: r.estemperaneo.expenditure,
-        estGross: r.estemperaneo.grossBookingValue,
-        simExp: r.simplicion.expenditure,
-        simGross: r.simplicion.grossBookingValue,
+        vssExp: r.vssMobility.expenditure,
+        vssGross: r.vssMobility.grossBookingValue,
+        kumarExp: r.kumarMobility.expenditure,
+        kumarGross: r.kumarMobility.grossBookingValue,
         sumMatch: r.vendorSumEqualsGlobal,
       })),
     },
     settlements: report.endpoints.settlements,
     vendors: {
-      estemperaneo: {
-        intelStatus: report.endpoints.vendors.estemperaneo.intelligence.status,
-        vendor: report.endpoints.vendors.estemperaneo.intelligence.data?.vendor,
-        cadence: report.endpoints.vendors.estemperaneo.intelligence.data?.cadence,
-        fulStatus: report.endpoints.vendors.estemperaneo.fulfillment.status,
-        fulSummary: report.endpoints.vendors.estemperaneo.fulfillment.summary,
-        fulReqCount: report.endpoints.vendors.estemperaneo.fulfillment.requirementsCount,
-        fulDriverCount: report.endpoints.vendors.estemperaneo.fulfillment.uniqueDriverCount,
+      vssMobility: {
+        intelStatus: report.endpoints.vendors.vssMobility.intelligence.status,
+        vendor: report.endpoints.vendors.vssMobility.intelligence.data?.vendor,
+        cadence: report.endpoints.vendors.vssMobility.intelligence.data?.cadence,
+        fulStatus: report.endpoints.vendors.vssMobility.fulfillment.status,
+        fulSummary: report.endpoints.vendors.vssMobility.fulfillment.summary,
+        fulReqCount: report.endpoints.vendors.vssMobility.fulfillment.requirementsCount,
+        fulDriverCount: report.endpoints.vendors.vssMobility.fulfillment.uniqueDriverCount,
       },
-      simplicion: {
-        intelStatus: report.endpoints.vendors.simplicion.intelligence.status,
-        vendor: report.endpoints.vendors.simplicion.intelligence.data?.vendor,
-        cadence: report.endpoints.vendors.simplicion.intelligence.data?.cadence,
-        fulStatus: report.endpoints.vendors.simplicion.fulfillment.status,
-        fulSummary: report.endpoints.vendors.simplicion.fulfillment.summary,
-        fulReqCount: report.endpoints.vendors.simplicion.fulfillment.requirementsCount,
-        fulDriverCount: report.endpoints.vendors.simplicion.fulfillment.uniqueDriverCount,
+      kumarMobility: {
+        intelStatus: report.endpoints.vendors.kumarMobility.intelligence.status,
+        vendor: report.endpoints.vendors.kumarMobility.intelligence.data?.vendor,
+        cadence: report.endpoints.vendors.kumarMobility.intelligence.data?.cadence,
+        fulStatus: report.endpoints.vendors.kumarMobility.fulfillment.status,
+        fulSummary: report.endpoints.vendors.kumarMobility.fulfillment.summary,
+        fulReqCount: report.endpoints.vendors.kumarMobility.fulfillment.requirementsCount,
+        fulDriverCount: report.endpoints.vendors.kumarMobility.fulfillment.uniqueDriverCount,
       },
     },
     drivers: {

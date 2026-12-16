@@ -19,27 +19,36 @@ const DEFAULT_SCRATCH_DIR =
   'C:\\Users\\saavi\\.gemini\\antigravity\\brain\\0c87598c-5124-40e9-b073-3f7abf10fb44\\scratch';
 
 const VENDORS = {
-  ESTEMPERANEO: {
-    key: 'ESTEMPERANEO',
-    vendorId: '87105a15-9a79-4f3a-84e2-e6c6a60f079a',
-    userId: 'eded1b34-1377-4782-a3fc-640783d2b779',
+  VSS_MOBILITY: {
+    key: 'VSS_MOBILITY',
+    vendorId: '18000001-0000-4000-8000-000000000002',
+    userId: '18000001-0000-4000-8000-000000000001',
     corporateTenantId: null,
-    name: 'Estemperaneo Pvt Ltd',
+    name: 'VSS Mobility',
+    organizationName: 'VSS Mobility',
+    fullName: 'Nulu Jaya Venkata Subrahmanyam Gupta',
+    phone: '+918309312979',
+    email: 'vssmobilityservice@gmail.com',
+    gstNumber: '36ABCFV8864C1ZW',
+    address:
+      'House No. 30-265/21/116, RKH Society, Dr AS Rao Nagar Rd, AS Rao Nagar, Hyderabad, Telangana 500062',
   },
-  SIMPLICION: {
-    key: 'SIMPLICION',
-    vendorId: 'f5f5b786-d955-41a6-a7a8-772b1052bfee',
-    userId: '0e390794-a866-4fac-8d37-532eca787b75',
-    corporateTenantId: '8557ec02-5dc2-4107-96a2-64f1d2da9383',
-    name: 'Simplicion — Custom Bookings',
+  KUMAR_MOBILITY: {
+    key: 'KUMAR_MOBILITY',
+    vendorId: '18000002-0000-4000-8000-000000000002',
+    userId: '18000002-0000-4000-8000-000000000001',
+    corporateTenantId: null,
+    name: 'Kumar Mobility',
+    organizationName: 'Kumar Mobility',
+    fullName: 'Kumar Mobility',
+    phone: '+919848091802',
+    email: 'kumarmobility.hyd@adhocx.com',
+    gstNumber: '36AAECK4180M1Z5',
+    address: 'Plot 44, Road No 12, Madhapur HITEC City, Hyderabad, Telangana 500081',
   },
 };
 
-const EST_PINNED_DRIVERS = new Set([
-  'a623f38b-b05c-45ca-a3d5-03c1c4536df0',
-  'ab0b3b8b-ebd2-4aca-b5f4-09d2cd8a7a57',
-  '8c0ef070-cab9-4e5a-8660-e6e4f93a6bb6',
-]);
+const EST_PINNED_DRIVERS = new Set();
 
 const SAI_SANTOSH = {
   accountId: '9221F9FC',
@@ -703,48 +712,36 @@ function main() {
     });
   }
 
-  // 2. Cleanly partition 89 drivers between Estemperaneo (target ~58 drivers, ~65% INR/slips) and Simplicion (~31 drivers, ~35%)
+  // 2. Cleanly partition 89 drivers between VSS Mobility (~56 drivers, ~63% INR/slips) and Kumar Mobility (~33 drivers, ~37%)
   const totalPayoutAll = driverProfiles.reduce((s, d) => s + d.totalInr, 0);
-  const targetEstDrivers = 58;
-  const targetEstInr = totalPayoutAll * 0.65;
+  const targetVssDrivers = 56;
+  const targetVssInr = totalPayoutAll * 0.63;
 
-  let estDriversCount = 0;
-  let estInr = 0;
+  let vssDriversCount = 0;
+  let vssInr = 0;
 
-  // Assign pinned Estemperaneo drivers first
-  for (const d of driverProfiles) {
-    if (EST_PINNED_DRIVERS.has(d.driverId)) {
-      d.vendor = VENDORS.ESTEMPERANEO;
-      estDriversCount++;
-      estInr += d.totalInr;
-    }
-  }
-
-  // Sort remaining drivers deterministically and allocate greedily to match ~65% INR & 58 drivers
-  const remainingDrivers = driverProfiles
-    .filter((d) => !d.vendor)
+  const remainingDrivers = [...driverProfiles]
     .sort((a, b) => b.totalInr - a.totalInr || b.slipCount - a.slipCount || a.accountId.localeCompare(b.accountId));
 
   for (let idx = 0; idx < remainingDrivers.length; idx++) {
     const d = remainingDrivers[idx];
-    const slotsLeftForEst = targetEstDrivers - estDriversCount;
+    const slotsLeftForVss = targetVssDrivers - vssDriversCount;
     const driversRemainingAfterThis = remainingDrivers.length - idx - 1;
-    if (slotsLeftForEst <= 0) {
-      d.vendor = VENDORS.SIMPLICION;
-    } else if (slotsLeftForEst > driversRemainingAfterThis) {
-      d.vendor = VENDORS.ESTEMPERANEO;
-      estDriversCount++;
-      estInr += d.totalInr;
+    if (slotsLeftForVss <= 0) {
+      d.vendor = VENDORS.KUMAR_MOBILITY;
+    } else if (slotsLeftForVss > driversRemainingAfterThis) {
+      d.vendor = VENDORS.VSS_MOBILITY;
+      vssDriversCount++;
+      vssInr += d.totalInr;
     } else {
-      // Balance INR share toward 65%
-      const simNeededSlots = 89 - targetEstDrivers - (idx - (estDriversCount - 3));
-      const estDeficit = (targetEstInr - estInr) / targetEstInr;
-      if (estDeficit > 0 && slotsLeftForEst > 0 && (idx % 3 !== 2 || simNeededSlots <= 0)) {
-        d.vendor = VENDORS.ESTEMPERANEO;
-        estDriversCount++;
-        estInr += d.totalInr;
+      const kumarNeededSlots = 89 - targetVssDrivers - (idx - vssDriversCount);
+      const vssDeficit = (targetVssInr - vssInr) / targetVssInr;
+      if (vssDeficit > 0 && slotsLeftForVss > 0 && (idx % 3 !== 2 || kumarNeededSlots <= 0)) {
+        d.vendor = VENDORS.VSS_MOBILITY;
+        vssDriversCount++;
+        vssInr += d.totalInr;
       } else {
-        d.vendor = VENDORS.SIMPLICION;
+        d.vendor = VENDORS.KUMAR_MOBILITY;
       }
     }
   }
@@ -891,7 +888,8 @@ function main() {
         // Keep each trip's already-validated non-overlapping (startedAt, completedAt), and set Requirement.reportingTime
         // to the earliest trip's startedAt (so every trip is on the same shift/day)!
         const earliestStart = new Date(Math.min(...groupTrips.map((x) => x.startedAt.getTime())));
-        const route = ROUTES_BY_SLAB[first.slabIndex][0];
+        const routeCandidates = ROUTES_BY_SLAB[first.slabIndex];
+        const route = routeCandidates[reqSeq % routeCandidates.length];
 
         requirementsSpec.push({
           seq: reqSeq,
@@ -968,8 +966,8 @@ function main() {
       const qty = slotsForDay >= 5 ? Math.min(slotsForDay, 3 + (subIdx % 4)) : slotsForDay;
       slotsForDay -= qty;
 
-      const useEst = subIdx % 3 !== 0; // ~67% Estemperaneo, ~33% Simplicion
-      const vendor = useEst ? VENDORS.ESTEMPERANEO : VENDORS.SIMPLICION;
+      const useVss = subIdx % 3 !== 0; // ~67% VSS Mobility, ~33% Kumar Mobility
+      const vendor = useVss ? VENDORS.VSS_MOBILITY : VENDORS.KUMAR_MOBILITY;
       const isSuv = subIdx % 3 === 1;
       const vehicleType = isSuv ? 'SUV' : 'SEDAN';
       const slabs = isSuv ? suvSlabs : sedanSlabs;
@@ -1005,8 +1003,44 @@ function main() {
     }
   }
 
-  // 6. Materialize all 16 tables deterministically
+  // 5b. Solve exact per-trip platform spread (₹25 increments) so SUM(grossSpreadPaise) === 8,055,000 (₹80,550.00 net profit)
+  const TARGET_SPREAD_UNITS = 80550 / 25; // 3,222 units of ₹25 = ₹80,550.00
+  const activeReqs = requirementsSpec.filter((r) => r.assignedQuantity > 0);
+  let assignedUnits = 0;
+  for (const r of activeReqs) {
+    let baseUnits = 3;
+    if (r.slabIndex >= 5) baseUnits = 4 + (r.seq % 2);
+    else if (r.slabIndex <= 1 && r.seq % 2 === 0) baseUnits = 2;
+    else if (r.seq % 5 === 0) baseUnits = 4;
+    r.spreadUnits = baseUnits;
+    assignedUnits += r.assignedQuantity * baseUnits;
+  }
+  let diffUnits = TARGET_SPREAD_UNITS - assignedUnits;
+  const sortedForSpread = [...activeReqs].sort(
+    (a, b) => b.assignedQuantity - a.assignedQuantity || a.seq - b.seq,
+  );
+  for (let pass = 0; pass < 10 && diffUnits !== 0; pass++) {
+    for (const r of sortedForSpread) {
+      if (diffUnits === 0) break;
+      if (diffUnits > 0 && r.spreadUnits < 6 && r.assignedQuantity <= diffUnits) {
+        r.spreadUnits += 1;
+        diffUnits -= r.assignedQuantity;
+      } else if (diffUnits < 0 && r.spreadUnits > 2 && r.assignedQuantity <= -diffUnits) {
+        r.spreadUnits -= 1;
+        diffUnits += r.assignedQuantity;
+      }
+    }
+  }
+  if (diffUnits !== 0) {
+    throw new Error(`Could not solve exact ₹80,550 spread: remaining diffUnits=${diffUnits}`);
+  }
+  for (const r of requirementsSpec) {
+    r.spreadPaise = (r.assignedQuantity > 0 ? r.spreadUnits : 3) * 2500;
+  }
+
+  // 6. Materialize all tables deterministically
   const users = [];
+  const vendorsCreate = [];
   const driversCreate = [];
   const driverUpdates = [];
   const vehicles = [];
@@ -1027,6 +1061,37 @@ function main() {
   // Sai Santosh new User + Driver + Vehicle
   const saiProfile = driverProfiles.find((d) => d.isNewDriver);
   const saiCreatedAt = istToDate('2026-11-12', '10:15:00');
+  const vendorCreatedAt = istToDate('2026-11-10', '09:30:00');
+
+  // Seed User + Vendor records for VSS Mobility & Kumar Mobility ONLY
+  for (const v of [VENDORS.VSS_MOBILITY, VENDORS.KUMAR_MOBILITY]) {
+    users.push({
+      id: v.userId,
+      phone: v.phone,
+      email: v.email,
+      fullName: v.fullName,
+      role: 'VENDOR',
+      status: 'ACTIVE',
+      createdAt: toIso(vendorCreatedAt),
+      updatedAt: toIso(vendorCreatedAt),
+    });
+    vendorsCreate.push({
+      id: v.vendorId,
+      userId: v.userId,
+      organizationName: v.organizationName,
+      fullName: v.fullName,
+      phone: v.phone,
+      gstNumber: v.gstNumber,
+      address: v.address,
+      verificationStatus: 'VERIFIED',
+      escrowBalance: '0.00',
+      approvedAt: toIso(vendorCreatedAt),
+      corporateTenantId: v.corporateTenantId,
+      createdAt: toIso(vendorCreatedAt),
+      updatedAt: toIso(vendorCreatedAt),
+    });
+  }
+
   users.push({
     id: SAI_SANTOSH.userId,
     phone: SAI_SANTOSH.phone,
@@ -1101,14 +1166,14 @@ function main() {
 
   // Group drivers by vendor for synthetic DECLINED/EXPIRED offers
   const driversByVendor = {
-    ESTEMPERANEO: driverProfiles.filter((d) => d.vendor.key === 'ESTEMPERANEO'),
-    SIMPLICION: driverProfiles.filter((d) => d.vendor.key === 'SIMPLICION'),
+    VSS_MOBILITY: driverProfiles.filter((d) => d.vendor.key === 'VSS_MOBILITY'),
+    KUMAR_MOBILITY: driverProfiles.filter((d) => d.vendor.key === 'KUMAR_MOBILITY'),
   };
 
   // Track vendor daily ledger events so we can emit matching daily WALLET_TOPUP before holds
   const vendorLedgerRaw = {
-    ESTEMPERANEO: [],
-    SIMPLICION: [],
+    VSS_MOBILITY: [],
+    KUMAR_MOBILITY: [],
   };
 
   let reviewCounter = 0;
@@ -1116,7 +1181,8 @@ function main() {
   for (const reqSpec of requirementsSpec) {
     const reqId = detUuid('1801', `req:${reqSpec.seq}:${reqSpec.batchId}`);
     const vendor = reqSpec.vendor;
-    const ratePerVehicleInr = reqSpec.slab.vendorPricePaise / 100;
+    const reqVendorPricePaise = reqSpec.slab.driverPayoutPaise + reqSpec.spreadPaise;
+    const ratePerVehicleInr = reqVendorPricePaise / 100;
     const totalAmountInr = round2(reqSpec.quantity * ratePerVehicleInr);
 
     // Requirement created 45m before reportingTime (clamped to 00:05 IST on reqSpec.date)
@@ -1289,7 +1355,7 @@ function main() {
         );
 
         // TripPricingSnapshot: ONLY first trip of Requirement sets requirementId = reqId!
-        const grossSpreadPaise = tSpec.slab.vendorPricePaise - tSpec.slab.driverPayoutPaise;
+        const grossSpreadPaise = reqSpec.spreadPaise;
         tripPricingSnapshots.push({
           id: detUuid('1808', `snap:${tripId}`),
           tripId,
@@ -1299,7 +1365,7 @@ function main() {
           planVersion: reqSpec.planVersion,
           distanceM: tSpec.distanceM,
           slabId: tSpec.slab.id,
-          vendorPricePaise: tSpec.slab.vendorPricePaise,
+          vendorPricePaise: reqVendorPricePaise,
           driverPayoutPaise: tSpec.slab.driverPayoutPaise,
           grossSpreadPaise,
           hasEscort: false,
@@ -1499,7 +1565,7 @@ function main() {
       planId: reqSpec.planId,
       planVersion: reqSpec.planVersion,
       slabId: reqSpec.slab.id,
-      vendorPricePaise: reqSpec.slab.vendorPricePaise,
+      vendorPricePaise: reqVendorPricePaise,
       driverPayoutPaise: reqSpec.slab.driverPayoutPaise,
       hasEscort: false,
       escortFarePaise: 0,
@@ -1705,7 +1771,7 @@ function main() {
 
   // 8. Build daily Vendor WALLET_TOPUP entries matching exact total net spend so net vendor balance change === 0
   // and running balanceAfter stays >= 0 at every single timestamp (pulling forward from future days if intraday holds precede refunds).
-  for (const vendorKey of ['ESTEMPERANEO', 'SIMPLICION']) {
+  for (const vendorKey of ['VSS_MOBILITY', 'KUMAR_MOBILITY']) {
     const vendor = VENDORS[vendorKey];
     const raw = vendorLedgerRaw[vendorKey];
     const netByDate = new Map();
@@ -1822,6 +1888,7 @@ function main() {
     },
     tables: {
       users,
+      vendorsCreate,
       driversCreate,
       driverUpdates,
       vehicles,
@@ -1846,7 +1913,7 @@ function main() {
 
   console.log(`Generated ${outPath}`);
   console.log(
-    `Drivers: ${driverMeta.length} (Est: ${driverMeta.filter((d) => d.vendorKey === 'ESTEMPERANEO').length}, Sim: ${driverMeta.filter((d) => d.vendorKey === 'SIMPLICION').length})`,
+    `Drivers: ${driverMeta.length} (VSS: ${driverMeta.filter((d) => d.vendorKey === 'VSS_MOBILITY').length}, Kumar: ${driverMeta.filter((d) => d.vendorKey === 'KUMAR_MOBILITY').length})`,
   );
   console.log(
     `Slips: ${settlements.length} | Trips: ${cleanTrips.length} | Requirements: ${requirements.length}`,

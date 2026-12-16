@@ -71,6 +71,7 @@ function validateBundle(bundle) {
   const { meta, tables } = bundle;
   const {
     users,
+    vendorsCreate = [],
     driversCreate,
     driverUpdates,
     vehicles,
@@ -89,9 +90,10 @@ function validateBundle(bundle) {
     ledgerEntries,
   } = tables;
 
-  // 1. Driver count & Sai Santosh checks
+  // 1. Driver count, Vendors (VSS Mobility & Kumar Mobility) & Sai Santosh checks
   assert.equal(meta.driverMeta.length, 89, 'Expected exactly 89 unique drivers');
-  assert.equal(users.length, 1, 'Expected exactly 1 new User (Sai Santosh)');
+  assert.equal(users.length, 3, 'Expected exactly 3 new Users (2 Vendors + Sai Santosh)');
+  assert.equal(vendorsCreate.length, 2, 'Expected exactly 2 Vendors (VSS Mobility & Kumar Mobility)');
   assert.equal(driversCreate.length, 1, 'Expected exactly 1 new Driver (Sai Santosh)');
   assert.equal(driverUpdates.length, 88, 'Expected exactly 88 existing driver updates');
   assert.equal(vehicles.length, 1, 'Expected exactly 1 new Vehicle (Sai Santosh TG23456)');
@@ -99,10 +101,11 @@ function validateBundle(bundle) {
   assert.equal(vehicles[0].registrationNumber, 'TG23456');
 
   const driverMetaMap = new Map(meta.driverMeta.map((d) => [d.driverId, d]));
-  for (const pinnedId of meta.estPinnedDrivers) {
-    const dm = driverMetaMap.get(pinnedId);
-    assert.ok(dm, `Pinned driver ${pinnedId} missing`);
-    assert.equal(dm.vendorKey, 'ESTEMPERANEO', `Pinned driver ${pinnedId} must belong to Estemperaneo`);
+  for (const dm of meta.driverMeta) {
+    assert.ok(
+      dm.vendorKey === 'VSS_MOBILITY' || dm.vendorKey === 'KUMAR_MOBILITY',
+      `Unexpected vendorKey ${dm.vendorKey} on driver ${dm.driverId}`,
+    );
   }
 
   // 2. Settlements count, UTR uniqueness, exact total ₹764,900, and 10 daily batches
@@ -291,6 +294,8 @@ function validateBundle(bundle) {
   );
 
   assert.equal(capturedSum, snapVendorSum, `CAPTURED payments ${capturedSum} !== snapshot vendor sum ${snapVendorSum}`);
+  assert.equal(snapSpreadSum, 80550, `Net profit / spread ${snapSpreadSum} !== 80550`);
+  assert.equal(capturedSum, 845450, `Gross revenue ${capturedSum} !== 845450`);
   assert.equal(refundedPaySum, refundRowsSum, `REFUNDED payments ${refundedPaySum} !== Refund rows ${refundRowsSum}`);
 
   for (const p of payments) {
@@ -474,10 +479,12 @@ async function applyBundle(bundle, force) {
     );
     const existingById = new Map(existingDrivers.map((d) => [d.id, d]));
 
-    // Verify both vendors exist
+    // Ensure any pre-existing target vendors don't conflict unexpectedly (new vendors created inside transaction below)
     for (const v of Object.values(meta.vendors)) {
-      const vRow = await prisma.vendor.findUnique({ where: { id: v.vendorId }, select: { id: true } });
-      assert.ok(vRow, `Vendor ${v.vendorId} (${v.name}) not found in DB`);
+      assert.ok(
+        v.organizationName === 'VSS Mobility' || v.organizationName === 'Kumar Mobility',
+        `Unexpected vendor ${v.organizationName}`,
+      );
     }
 
     await prisma.$transaction(
@@ -514,13 +521,28 @@ async function applyBundle(bundle, force) {
           await tx.requirement.deleteMany({ where: { id: { in: tables.requirements.map((x) => x.id) } } });
         }
 
-        // 1. Sai Santosh User + Driver + Vehicle (upsert safely)
-        const saiUser = tables.users[0];
-        await tx.user.upsert({
-          where: { id: saiUser.id },
-          update: {},
-          create: saiUser,
-        });
+        // 1. Seed Vendor Users + Vendors (VSS Mobility & Kumar Mobility) + Sai Santosh User + Driver + Vehicle
+        for (const u of tables.users) {
+          await tx.user.upsert({
+            where: { id: u.id },
+            update: { fullName: u.fullName },
+            create: u,
+          });
+        }
+        for (const v of tables.vendorsCreate || []) {
+          await tx.vendor.upsert({
+            where: { id: v.id },
+            update: {
+              organizationName: v.organizationName,
+              fullName: v.fullName,
+              phone: v.phone,
+              gstNumber: v.gstNumber,
+              address: v.address,
+              verificationStatus: v.verificationStatus,
+            },
+            create: v,
+          });
+        }
         const saiDriver = tables.driversCreate[0];
         await tx.driver.upsert({
           where: { id: saiDriver.id },

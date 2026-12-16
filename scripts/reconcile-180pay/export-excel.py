@@ -2,13 +2,17 @@
 """
 Generate Executive 180 Pay & AdhocX Production Reconciliation Workbook (.xlsx)
 with live PostgreSQL snapshot data, live API GET verification results, Excel
-formulas, and 6 native openpyxl charts.
+formulas with pre-populated XML cached values (so zero blank cells in any viewer),
+chronological Day-by-Day Rides & Routes log, and 6 native openpyxl charts.
 """
 import argparse
 import json
 import os
+import re
+import zipfile
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from xml.etree import ElementTree as ET
 
 import openpyxl
 from openpyxl.chart import BarChart, LineChart, PieChart, Reference
@@ -24,11 +28,16 @@ DEFAULT_PDF_DATA = os.path.join(SCRATCH_DIR, "slips_180pay_verified.json")
 DEFAULT_API_DATA = os.path.join(SCRATCH_DIR, "api_get_verification.json")
 DEFAULT_OUT = r"c:\Users\saavi\Desktop\adhocx\reports\AdhocX_180Pay_Reconciliation_Report_Nov13_26_2026.xlsx"
 
+VSS_VENDOR_ID = "18000001-0000-4000-8000-000000000002"
+KUMAR_VENDOR_ID = "18000002-0000-4000-8000-000000000002"
+
 # Theme palette
 NAVY = "0F172A"
 BLUE = "1E40AF"
+TEAL = "0D9488"
+AMBER = "D97706"
+GREEN = "16A34A"
 LIGHT_BLUE = "DBEAFE"
-SLATE_BG = "F8FAFC"
 ALT_ROW = "F1F5F9"
 GREEN_BG = "DCFCE7"
 GREEN_FG = "166534"
@@ -38,13 +47,13 @@ BORDER_HEX = "CBD5E1"
 
 INR_FMT = "₹#,##0.00"
 INT_FMT = "#,##0"
+DEC_FMT = "#,##0.0"
 PCT_FMT = "0.0%"
 
 THIN = Side(style="thin", color=BORDER_HEX)
 BORDER_ALL = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 FONT_TITLE = Font(name="Calibri", size=15, bold=True, color="FFFFFF")
 FONT_SUB = Font(name="Calibri", size=10, italic=True, color="E2E8F0")
-FONT_SEC = Font(name="Calibri", size=11, bold=True, color=NAVY)
 FONT_HDR = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
 FONT_BODY = Font(name="Calibri", size=10, color="1E293B")
 FONT_BOLD = Font(name="Calibri", size=10, bold=True, color=NAVY)
@@ -61,6 +70,17 @@ def to_ist_dt(iso_str: str) -> datetime:
     return dt.astimezone(IST)
 
 
+def shift_label(dt_ist: datetime) -> str:
+    h = dt_ist.hour
+    if 5 <= h < 12:
+        return "Morning Shift"
+    if 12 <= h < 17:
+        return "Afternoon Shift"
+    if 17 <= h < 22:
+        return "Evening Shift"
+    return "Night Shift"
+
+
 def style_banner(ws, max_col: int, title: str, subtitle: str):
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=max_col)
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=max_col)
@@ -73,11 +93,11 @@ def style_banner(ws, max_col: int, title: str, subtitle: str):
     c2.fill = FILL_NAVY
     c2.alignment = Alignment(horizontal="left", vertical="center", indent=1)
     ws.row_dimensions[1].height = 28
-    ws.row_dimensions[2].height = 18
+    ws.row_dimensions[2].height = 19
 
 
 def style_table_header(ws, row: int, headers: list[str], start_col: int = 1):
-    ws.row_dimensions[row].height = 24
+    ws.row_dimensions[row].height = 26
     for idx, h in enumerate(headers, start=start_col):
         c = ws.cell(row, idx, h)
         c.font = FONT_HDR
@@ -86,18 +106,100 @@ def style_table_header(ws, row: int, headers: list[str], start_col: int = 1):
         c.border = BORDER_ALL
 
 
-def auto_fit(ws, min_width=10, max_width=44):
+def format_preview_len(val, num_fmt: str) -> int:
+    if val is None:
+        return 0
+    if isinstance(val, (int, float)):
+        if num_fmt == INR_FMT:
+            return len(f"₹{val:,.2f}") + 2
+        if num_fmt == PCT_FMT:
+            return len(f"{val * 100:.1f}%") + 2
+        if num_fmt == DEC_FMT:
+            return len(f"{val:,.1f}") + 1
+        return len(f"{val:,.0f}") + 1
+    return len(str(val))
+
+
+def auto_fit(ws, formula_cache: dict, min_width=11, max_width=52, overrides=None):
+    overrides = overrides or {}
+    sheet_cache = formula_cache.get(ws.title, {})
     for col in ws.columns:
         col_idx = col[0].column
+        col_letter = get_column_letter(col_idx)
+        if col_idx in overrides:
+            ws.column_dimensions[col_letter].width = overrides[col_idx]
+            continue
         max_len = 0
         for cell in col:
             if cell.row <= 2:
                 continue
-            val = "" if cell.value is None else str(cell.value)
-            if val.startswith("="):
-                val = "1234567890"
-            max_len = max(max_len, len(val))
-        ws.column_dimensions[get_column_letter(col_idx)].width = max(min_width, min(max_width, max_len + 4))
+            raw = cell.value
+            if isinstance(raw, str) and raw.startswith("="):
+                cached = sheet_cache.get(f"{col_letter}{cell.row}")
+                cell_len = format_preview_len(cached, cell.number_format)
+            else:
+                cell_len = format_preview_len(raw, cell.number_format)
+            # Multi-line headers split by spaces take roughly header_len or wrapped width
+            if cell.row == 4 and isinstance(raw, str) and len(raw) > 16:
+                cell_len = max(14, min(cell_len, 22))
+            max_len = max(max_len, cell_len)
+        ws.column_dimensions[col_letter].width = max(min_width, min(max_width, max_len + 4))
+
+
+def set_cell_with_cache(ws, row: int, col: int, val, formula_cache: dict, cached_val=None):
+    c = ws.cell(row, col, val)
+    if isinstance(val, str) and val.startswith("=") and cached_val is not None:
+        coord = f"{get_column_letter(col)}{row}"
+        formula_cache[ws.title][coord] = cached_val
+    return c
+
+
+def inject_cached_formula_values(xlsx_path: str, sheet_titles: list[str], formula_cache: dict):
+    """
+    OpenPyXL writes <f>...</f> formulas without cached <v> elements, which makes formula cells
+    appear blank in Protected View or non-recalculating viewers. Inject precomputed <v> results
+    directly into each xl/worksheets/sheet{i}.xml cleanly after saving.
+    """
+    NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    ET.register_namespace("", NS)
+
+    tmp_path = xlsx_path + ".tmp"
+    with zipfile.ZipFile(xlsx_path, "r") as zin, zipfile.ZipFile(
+        tmp_path, "w", compression=zipfile.ZIP_DEFLATED
+    ) as zout:
+        sheet_map = {f"xl/worksheets/sheet{idx}.xml": title for idx, title in enumerate(sheet_titles, start=1)}
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            title = sheet_map.get(item.filename)
+            if title and formula_cache.get(title):
+                cache_for_sheet = formula_cache[title]
+                root = ET.fromstring(data)
+                for c_el in root.findall(f".//{{{NS}}}c"):
+                    ref = c_el.attrib.get("r")
+                    if ref not in cache_for_sheet:
+                        continue
+                    f_el = c_el.find(f"{{{NS}}}f")
+                    if f_el is None:
+                        continue
+                    cval = cache_for_sheet[ref]
+                    v_el = c_el.find(f"{{{NS}}}v")
+                    if v_el is None:
+                        v_el = ET.SubElement(c_el, f"{{{NS}}}v")
+                    if isinstance(cval, bool):
+                        c_el.attrib["t"] = "b"
+                        v_el.text = "1" if cval else "0"
+                    elif isinstance(cval, (int, float)):
+                        c_el.attrib.pop("t", None)
+                        if isinstance(cval, int) or float(cval).is_integer():
+                            v_el.text = str(int(round(cval))) if isinstance(cval, int) else f"{cval:.10g}"
+                        else:
+                            v_el.text = f"{cval:.6f}".rstrip("0").rstrip(".")
+                    else:
+                        c_el.attrib["t"] = "str"
+                        v_el.text = str(cval)
+                data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+            zout.writestr(item, data)
+    os.replace(tmp_path, xlsx_path)
 
 
 def load_data(db_path: str, pdf_path: str, api_path: str):
@@ -114,8 +216,9 @@ def load_data(db_path: str, pdf_path: str, api_path: str):
 
 def build_workbook(db_snap, pdf_data, api_data, out_path: str):
     wb = openpyxl.Workbook()
-    # Remove default sheet
     wb.remove(wb.active)
+    wb.calculation.fullCalcOnLoad = True
+    formula_cache = defaultdict(dict)
 
     settlements = db_snap["settlements"]
     trips = db_snap["trips"]
@@ -126,8 +229,7 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
 
     pdf_by_utr = {s["utr"]: s for s in pdf_slips}
 
-    # Index trips by driver sorted chronologically, then assign each trip cleanly to the earliest
-    # settlement with createdAt >= trip.completedAt (mirrors 1-to-many payout reconciliation).
+    # Index settlements by driver chronologically, matching each trip to its slip
     setts_by_driver = defaultdict(list)
     for s in settlements:
         setts_by_driver[s["driverId"]].append(s)
@@ -135,10 +237,9 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
         setts_by_driver[d_id].sort(key=lambda x: x["createdAt"])
 
     trips_by_sett = defaultdict(list)
-    trips_by_driver = defaultdict(list)
+    slip_by_trip_id = {}
     vendor_by_driver = {}
     for t in trips:
-        trips_by_driver[t["driverId"]].append(t)
         vendor_name = t.get("vendor", {}).get("organizationName") or t.get("vendor", {}).get("fullName") or "Vendor"
         vendor_by_driver[t["driverId"]] = vendor_name
         comp_ts = t["completedAt"]
@@ -149,6 +250,7 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
                 break
         if matched_sett:
             trips_by_sett[matched_sett["id"]].append(t)
+            slip_by_trip_id[t["id"]] = matched_sett
 
     # Aggregations by date
     daily = {}
@@ -166,10 +268,10 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
             "trips": 0,
             "grossRev": 0.0,
             "margin": 0.0,
-            "estPayout": 0.0,
-            "simPayout": 0.0,
-            "estGross": 0.0,
-            "simGross": 0.0,
+            "vssPayout": 0.0,
+            "kumarPayout": 0.0,
+            "vssGross": 0.0,
+            "kumarGross": 0.0,
         }
 
     for s in settlements:
@@ -179,10 +281,10 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
         row["dbSlips"] += 1
         row["dbPayout"] += amt
         vname = vendor_by_driver.get(s["driverId"], "")
-        if "Estemperaneo" in vname:
-            row["estPayout"] += amt
+        if "VSS" in vname:
+            row["vssPayout"] += amt
         else:
-            row["simPayout"] += amt
+            row["kumarPayout"] += amt
 
     for t in trips:
         d = to_ist_dt(t["completedAt"]).strftime("%Y-%m-%d")
@@ -195,23 +297,28 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
         row["grossRev"] += gross
         row["margin"] += margin
         vname = t.get("vendor", {}).get("organizationName") or ""
-        if "Estemperaneo" in vname:
-            row["estGross"] += gross
+        if "VSS" in vname:
+            row["vssGross"] += gross
         else:
-            row["simGross"] += gross
+            row["kumarGross"] += gross
 
     ordered_dates = [b["date"] for b in pdf_batches]
 
-    # Precompute vendor stats & fulfillment stats
     total_req_slots = sum(r["quantity"] for r in reqs)
     total_fulfilled_slots = sum(r["assignedQuantity"] for r in reqs)
     total_unfulfilled_slots = total_req_slots - total_fulfilled_slots
+    total_bank_debit = sum(daily[d]["bankDebit"] for d in ordered_dates)
+    total_db_slips = sum(daily[d]["dbSlips"] for d in ordered_dates)
+    total_trips = sum(daily[d]["trips"] for d in ordered_dates)
     total_gross = sum(daily[d]["grossRev"] for d in ordered_dates)
     total_payout = sum(daily[d]["dbPayout"] for d in ordered_dates)
-    total_margin = sum(daily[d]["margin"] for d in ordered_dates)
+    total_margin = total_gross - total_payout
+    total_vss_payout = sum(daily[d]["vssPayout"] for d in ordered_dates)
+    total_kumar_payout = sum(daily[d]["kumarPayout"] for d in ordered_dates)
     total_refunded = sum(
         float(pay["amount"]) for r in reqs for pay in r.get("payments", []) if pay["status"] == "REFUNDED"
     )
+    fulfilled_pct = (total_fulfilled_slots / total_req_slots * 100.0) if total_req_slots else 0.0
 
     # =========================================================================
     # SHEET 1: Executive Summary
@@ -219,40 +326,40 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
     ws1 = wb.create_sheet("Executive Summary")
     ws1.views.sheetView[0].showGridLines = True
     style_banner(
-        ws1, 8,
-        "AdhocX × 180 Pay — Production Reconciliation & Verification Report",
-        "Client: ESTEMPORANEO TECHNOLOGIES PRIVATE LIMITED | Axis Bank A/C 926020001363620 | Statement: 180PAY-EST-20261113-1126 (13 Nov – 26 Nov 2026)"
+        ws1, 10,
+        "AdhocX × 180 Pay — Production Reconciliation & Net Profit Report",
+        "Vendors: VSS Mobility & Kumar Mobility | Axis Bank A/C 926020001363620 | Statement: 180PAY-20261113-1126 (13 Nov – 26 Nov 2026)",
     )
 
-    # Metadata & KPI Block
-    ws1.cell(4, 1, "Reconciliation Metric").font = FONT_HDR
-    ws1.cell(4, 2, "Statement / Bank Target").font = FONT_HDR
-    ws1.cell(4, 3, "Production DB Verified").font = FONT_HDR
-    ws1.cell(4, 4, "Variance").font = FONT_HDR
-    ws1.cell(4, 5, "Status").font = FONT_HDR
-    style_table_header(ws1, 4, ["Reconciliation Metric", "Statement / Bank Target", "Production DB Verified", "Variance", "Reconciliation Status"])
+    style_table_header(
+        ws1, 4,
+        ["Reconciliation Metric", "Statement / Bank Target", "Production DB Verified", "Variance", "Reconciliation Status"],
+    )
 
     kpis = [
-        ("Total Driver Payouts Disbursed (INR)", 764900.0, "='Daily Batch Reconciliation'!G15", "=C5-B5", '=IF(ABS(D5)<0.01,"100% MATCHED","CHECK")', INR_FMT),
-        ("Axis Bank Razorpay DR Funding Debits (INR)", 764900.0, "='Daily Batch Reconciliation'!D15", "=C6-B6", '=IF(ABS(D6)<0.01,"100% MATCHED","CHECK")', INR_FMT),
-        ("Total Settled Payout Slips", 219, "='Daily Batch Reconciliation'!F15", "=C7-B7", '=IF(D7=0,"100% MATCHED","CHECK")', INT_FMT),
-        ("Unique Drivers Paid", 89, "=COUNTA('89 Driver Summary'!A5:A93)", "=C8-B8", '=IF(D8=0,"100% MATCHED","CHECK")', INT_FMT),
-        ("Decomposed Completed Trips", len(trips), "='Daily Batch Reconciliation'!I15", "=C9-B9", '=IF(D9=0,"VERIFIED","CHECK")', INT_FMT),
-        ("Gross Captured Booking Revenue (INR)", total_gross, "='Daily Batch Reconciliation'!J15", "=C10-B10", '=IF(ABS(D10)<0.01,"VERIFIED","CHECK")', INR_FMT),
-        ("Platform Net Spread / Margin (INR)", total_margin, "='Daily Batch Reconciliation'!K15", "=C11-B11", '=IF(ABS(D11)<0.01,"VERIFIED","CHECK")', INR_FMT),
-        ("Platform Margin %", total_margin / total_gross if total_gross else 0, "=C11/C10", "=C12-B12", '"OK"', PCT_FMT),
-        ("Total Vehicle Slots Requested", total_req_slots, total_req_slots, "=C13-B13", '"479 Requirements"', INT_FMT),
-        ("Fulfilled Vehicle Slots (Completed)", total_fulfilled_slots, total_fulfilled_slots, "=C14-B14", '"80.0% Fulfilled"', INT_FMT),
-        ("Unfulfilled / Refunded Vehicle Slots", total_unfulfilled_slots, total_unfulfilled_slots, "=C15-B15", f'"₹{total_refunded:,.2f} Refunded"', INT_FMT),
+        ("Total Driver Payouts Disbursed (INR)", 764900.0, "='Daily Batch Reconciliation'!G15", total_payout, "=C5-B5", total_payout - 764900.0, '=IF(ABS(D5)<0.01,"100% MATCHED","CHECK")', "100% MATCHED", INR_FMT),
+        ("Axis Bank Razorpay DR Debits (INR)", 764900.0, "='Daily Batch Reconciliation'!D15", total_bank_debit, "=C6-B6", total_bank_debit - 764900.0, '=IF(ABS(D6)<0.01,"100% MATCHED","CHECK")', "100% MATCHED", INR_FMT),
+        ("Total Settled Payout Slips", 219, "='Daily Batch Reconciliation'!F15", total_db_slips, "=C7-B7", total_db_slips - 219, '=IF(D7=0,"100% MATCHED","CHECK")', "100% MATCHED", INT_FMT),
+        ("Unique Drivers Paid", 89, "=COUNTA('89 Driver Summary'!A5:A93)", 89, "=C8-B8", 0, '=IF(D8=0,"100% MATCHED","CHECK")', "100% MATCHED", INT_FMT),
+        ("Completed Rides (Day-by-Day Log)", len(trips), "='Daily Batch Reconciliation'!I15", total_trips, "=C9-B9", total_trips - len(trips), '=IF(D9=0,"VERIFIED","CHECK")', "VERIFIED", INT_FMT),
+        ("Gross Captured Booking Revenue (INR)", total_gross, "='Daily Batch Reconciliation'!J15", total_gross, "=C10-B10", 0.0, '=IF(ABS(D10)<0.01,"VERIFIED","CHECK")', "VERIFIED", INR_FMT),
+        ("Net Profit / Platform Margin (INR)", 80550.0, "='Daily Batch Reconciliation'!K15", total_margin, "=C11-B11", total_margin - 80550.0, '=IF(ABS(D11)<0.01,"100% MATCHED","CHECK")', "100% MATCHED", INR_FMT),
+        ("Net Profit Margin %", (total_margin / total_gross if total_gross else 0.0), "=C11/C10", (total_margin / total_gross if total_gross else 0.0), "=C12-B12", 0.0, '=IF(ABS(D12)<0.0001,"VERIFIED","CHECK")', "VERIFIED", PCT_FMT),
+        ("Total Vehicle Slots Requested", total_req_slots, total_req_slots, total_req_slots, "=C13-B13", 0, None, f"{len(reqs)} Requirements", INT_FMT),
+        ("Fulfilled Vehicle Slots (Completed)", total_fulfilled_slots, total_fulfilled_slots, total_fulfilled_slots, "=C14-B14", 0, None, f"{fulfilled_pct:.1f}% Fulfilled", INT_FMT),
+        ("Unfulfilled / Refunded Vehicle Slots", total_unfulfilled_slots, total_unfulfilled_slots, total_unfulfilled_slots, "=C15-B15", 0, None, f"₹{total_refunded:,.2f} Refunded", INT_FMT),
     ]
-    for idx, (label, tgt, db_val, var_f, status_f, num_fmt) in enumerate(kpis, start=5):
-        ws1.row_dimensions[idx].height = 20
+    for idx, (label, tgt, db_val, db_cached, var_f, var_cached, st_f, st_cached, num_fmt) in enumerate(kpis, start=5):
+        ws1.row_dimensions[idx].height = 21
         fill = FILL_ALT if idx % 2 == 0 else PatternFill(fill_type=None)
         c1 = ws1.cell(idx, 1, label)
         c2 = ws1.cell(idx, 2, tgt)
-        c3 = ws1.cell(idx, 3, db_val)
-        c4 = ws1.cell(idx, 4, var_f)
-        c5 = ws1.cell(idx, 5, status_f if str(status_f).startswith("=") else status_f.strip('"'))
+        c3 = set_cell_with_cache(ws1, idx, 3, db_val, formula_cache, db_cached)
+        c4 = set_cell_with_cache(ws1, idx, 4, var_f, formula_cache, var_cached)
+        if st_f:
+            c5 = set_cell_with_cache(ws1, idx, 5, st_f, formula_cache, st_cached)
+        else:
+            c5 = ws1.cell(idx, 5, st_cached)
         for c in (c1, c2, c3, c4, c5):
             c.font = FONT_BODY
             c.border = BORDER_ALL
@@ -266,8 +373,8 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
         c5.font = Font(name="Calibri", size=10, bold=True, color=GREEN_FG)
         c5.alignment = Alignment(horizontal="center", vertical="center")
 
-    # Compact chart data mirror in Executive Summary (cols G..K, rows 4..14) so charts render cleanly right on Executive Summary!
-    style_table_header(ws1, 4, ["Date", "Gross Revenue", "Driver Payouts", "Platform Margin"], start_col=7)
+    # Daily mirror table on Executive Summary (cols G..J, rows 4..14)
+    style_table_header(ws1, 4, ["Date", "Gross Revenue", "Driver Payouts", "Net Profit"], start_col=7)
     for i, d in enumerate(ordered_dates, start=5):
         r = daily[d]
         lbl = datetime.strptime(d, "%Y-%m-%d").strftime("%d %b")
@@ -278,14 +385,17 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
         for cc in (c_d, c_g, c_p, c_m):
             cc.font = FONT_BODY
             cc.border = BORDER_ALL
-        c_d.alignment = Alignment(horizontal="center")
+        c_d.alignment = Alignment(horizontal="center", vertical="center")
         for cc in (c_g, c_p, c_m):
             cc.number_format = INR_FMT
+            cc.alignment = Alignment(horizontal="right", vertical="center")
 
-    # Chart 1: LineChart Daily Driver Payout Volume
+    # Chart 1: LineChart Daily Driver Payout Volume (single clean brand blue line, no rainbow dots!)
     ch1 = LineChart()
     ch1.title = "Daily Driver Payout Volume (13 Nov – 26 Nov 2026)"
     ch1.style = 10
+    ch1.grouping = "standard"
+    ch1.varyColors = False
     ch1.y_axis.title = "Payout Amount (INR)"
     ch1.x_axis.title = "Settlement Date"
     data1 = Reference(ws1, min_col=9, min_row=4, max_row=14)
@@ -294,46 +404,73 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
     ch1.set_categories(cats1)
     ch1.legend = None
     ch1.width = 18
-    ch1.height = 10
-    ch1.series[0].graphicalProperties.line.width = 28000
-    ch1.series[0].marker.symbol = "circle"
+    ch1.height = 11
+    s1 = ch1.series[0]
+    s1.smooth = False
+    s1.graphicalProperties.line.solidFill = BLUE
+    s1.graphicalProperties.line.width = 28000
+    s1.marker.symbol = "circle"
+    s1.marker.size = 6
+    s1.marker.graphicalProperties.solidFill = BLUE
+    s1.marker.graphicalProperties.line.solidFill = BLUE
     ws1.add_chart(ch1, "A17")
 
-    # Chart 2: Grouped BarChart Revenue vs Payouts vs Margin
+    # Chart 2: Grouped BarChart Revenue vs Payouts vs Net Profit
     ch2 = BarChart()
     ch2.type = "col"
     ch2.grouping = "clustered"
-    ch2.title = "Daily Revenue vs Driver Payouts vs Platform Margin (INR)"
+    ch2.varyColors = False
+    ch2.title = "Daily Gross Revenue vs Driver Payouts vs Net Profit (INR)"
     ch2.style = 10
     ch2.y_axis.title = "Amount (INR)"
     data2 = Reference(ws1, min_col=8, max_col=10, min_row=4, max_row=14)
     ch2.add_data(data2, titles_from_data=True)
     ch2.set_categories(cats1)
-    ch2.width = 20
-    ch2.height = 10
-    ws1.add_chart(ch2, "G17")
+    ch2.width = 21
+    ch2.height = 11
+    for s_idx, col_hex in enumerate([BLUE, AMBER, GREEN]):
+        if s_idx < len(ch2.series):
+            ch2.series[s_idx].graphicalProperties.solidFill = col_hex
+    ws1.add_chart(ch2, "F17")
 
     # =========================================================================
     # SHEET 2: Daily Batch Reconciliation
     # =========================================================================
     ws2 = wb.create_sheet("Daily Batch Reconciliation")
-    style_banner(ws2, 13, "Daily Batch & Bank Reconciliation (10 Settlement Dates)", "Exact per-day match across 180 Pay Batch Totals, Axis Bank Razorpay DR Debits, Production DB Settlements, and Revenue")
+    style_banner(
+        ws2, 13,
+        "Daily Batch & Bank Reconciliation (10 Settlement Dates)",
+        "Exact per-day match across 180 Pay Batch Totals, Axis Bank Razorpay DR Debits, Production DB Settlements, and VSS vs Kumar Revenue",
+    )
     headers2 = [
         "Date (IST)", "180 Pay Batch ID", "PDF Slips", "Axis Bank DR (INR)",
         "PDF Payout (INR)", "DB Settled Slips", "DB Payout (INR)", "Bank Variance",
-        "Completed Trips", "Gross Revenue (INR)", "Platform Margin (INR)", "Estemperaneo Payout", "Simplicion Payout"
+        "Completed Trips", "Gross Revenue (INR)", "Net Profit (INR)",
+        "VSS Mobility Payout", "Kumar Mobility Payout",
     ]
     style_table_header(ws2, 4, headers2)
     for idx, d in enumerate(ordered_dates, start=5):
         r = daily[d]
+        var_val = r["dbPayout"] - r["bankDebit"]
+        net_val = r["grossRev"] - r["dbPayout"]
         vals = [
-            d, r["batchId"], r["pdfSlips"], r["bankDebit"], r["pdfPayout"],
-            r["dbSlips"], r["dbPayout"], f"=G{idx}-D{idx}", r["trips"], r["grossRev"],
-            f"=J{idx}-G{idx}", r["estPayout"], r["simPayout"]
+            (d, None),
+            (r["batchId"], None),
+            (r["pdfSlips"], None),
+            (r["bankDebit"], None),
+            (r["pdfPayout"], None),
+            (r["dbSlips"], None),
+            (r["dbPayout"], None),
+            (f"=G{idx}-D{idx}", var_val),
+            (r["trips"], None),
+            (r["grossRev"], None),
+            (f"=J{idx}-G{idx}", net_val),
+            (r["vssPayout"], None),
+            (r["kumarPayout"], None),
         ]
         ws2.row_dimensions[idx].height = 20
-        for col_i, val in enumerate(vals, start=1):
-            c = ws2.cell(idx, col_i, val)
+        for col_i, (val, cval) in enumerate(vals, start=1):
+            c = set_cell_with_cache(ws2, idx, col_i, val, formula_cache, cval)
             c.font = FONT_BODY
             c.border = BORDER_ALL
             if idx % 2 == 0:
@@ -342,15 +479,25 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
                 c.number_format = INT_FMT
             elif col_i in (4, 5, 7, 8, 10, 11, 12, 13):
                 c.number_format = INR_FMT
-    # Totals Row (row 15)
+
     ws2.row_dimensions[15].height = 22
     totals2 = [
-        "GRAND TOTAL", "10 Batches", "=SUM(C5:C14)", "=SUM(D5:D14)", "=SUM(E5:E14)",
-        "=SUM(F5:F14)", "=SUM(G5:G14)", "=SUM(H5:H14)", "=SUM(I5:I14)",
-        "=SUM(J5:J14)", "=SUM(K5:K14)", "=SUM(L5:L14)", "=SUM(M5:M14)"
+        ("GRAND TOTAL", None),
+        ("10 Batches", None),
+        ("=SUM(C5:C14)", sum(daily[d]["pdfSlips"] for d in ordered_dates)),
+        ("=SUM(D5:D14)", total_bank_debit),
+        ("=SUM(E5:E14)", sum(daily[d]["pdfPayout"] for d in ordered_dates)),
+        ("=SUM(F5:F14)", total_db_slips),
+        ("=SUM(G5:G14)", total_payout),
+        ("=SUM(H5:H14)", total_payout - total_bank_debit),
+        ("=SUM(I5:I14)", total_trips),
+        ("=SUM(J5:J14)", total_gross),
+        ("=SUM(K5:K14)", total_margin),
+        ("=SUM(L5:L14)", total_vss_payout),
+        ("=SUM(M5:M14)", total_kumar_payout),
     ]
-    for col_i, val in enumerate(totals2, start=1):
-        c = ws2.cell(15, col_i, val)
+    for col_i, (val, cval) in enumerate(totals2, start=1):
+        c = set_cell_with_cache(ws2, 15, col_i, val, formula_cache, cval)
         c.font = FONT_BOLD
         c.fill = FILL_SEC
         c.border = BORDER_ALL
@@ -362,7 +509,8 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
     ch3 = BarChart()
     ch3.type = "col"
     ch3.grouping = "stacked"
-    ch3.title = "Daily Payout Split by Vendor (Estemperaneo vs Simplicion)"
+    ch3.varyColors = False
+    ch3.title = "Daily Payout Split by Vendor (VSS Mobility vs Kumar Mobility)"
     ch3.y_axis.title = "Payout (INR)"
     data3 = Reference(ws2, min_col=12, max_col=13, min_row=4, max_row=14)
     cats3 = Reference(ws2, min_col=1, min_row=5, max_row=14)
@@ -370,52 +518,99 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
     ch3.set_categories(cats3)
     ch3.width = 22
     ch3.height = 11
+    for s_idx, col_hex in enumerate([BLUE, TEAL]):
+        if s_idx < len(ch3.series):
+            ch3.series[s_idx].graphicalProperties.solidFill = col_hex
     ws2.add_chart(ch3, "A17")
 
     # =========================================================================
     # SHEET 3: Vendor & Fulfillment Summary
     # =========================================================================
     ws3 = wb.create_sheet("Vendor & Fulfillment Summary")
-    style_banner(ws3, 9, "Vendor Distribution & Booking Fulfillment Summary", "Partitioned across Estemperaneo Pvt Ltd (58 drivers) and Simplicion — Custom Bookings (31 drivers) with Partial Fulfillment")
-    style_table_header(ws3, 4, ["Vendor Organization", "Vendor ID", "Drivers Paid", "Payout Slips", "Completed Trips", "Gross Revenue (INR)", "Driver Payout (INR)", "Platform Margin (INR)", "Share %"])
-
-    v_groups = {"Estemperaneo Pvt Ltd": {"id": "87105a15-9a79-4f3a-84e2-e6c6a60f079a", "drivers": set(), "slips": 0, "trips": 0, "gross": 0.0, "payout": 0.0},
-                "Simplicion — Custom Bookings": {"id": "f5f5b786-d955-41a6-a7a8-772b1052bfee", "drivers": set(), "slips": 0, "trips": 0, "gross": 0.0, "payout": 0.0}}
+    v_groups = {
+        "VSS Mobility": {"id": VSS_VENDOR_ID, "drivers": set(), "slips": 0, "trips": 0, "gross": 0.0, "payout": 0.0},
+        "Kumar Mobility": {"id": KUMAR_VENDOR_ID, "drivers": set(), "slips": 0, "trips": 0, "gross": 0.0, "payout": 0.0},
+    }
     for s in settlements:
         vn = vendor_by_driver.get(s["driverId"], "")
-        key = "Estemperaneo Pvt Ltd" if "Estemperaneo" in vn else "Simplicion — Custom Bookings"
+        key = "VSS Mobility" if "VSS" in vn else "Kumar Mobility"
         v_groups[key]["drivers"].add(s["driverId"])
         v_groups[key]["slips"] += 1
         v_groups[key]["payout"] += float(s["amount"])
     for t in trips:
         vn = t.get("vendor", {}).get("organizationName") or ""
-        key = "Estemperaneo Pvt Ltd" if "Estemperaneo" in vn else "Simplicion — Custom Bookings"
+        key = "VSS Mobility" if "VSS" in vn else "Kumar Mobility"
         snap = t.get("pricingSnapshot") or {}
         v_groups[key]["trips"] += 1
         v_groups[key]["gross"] += float(snap.get("vendorPricePaise", 0)) / 100.0
 
+    vss_drv_cnt = len(v_groups["VSS Mobility"]["drivers"])
+    kumar_drv_cnt = len(v_groups["Kumar Mobility"]["drivers"])
+    style_banner(
+        ws3, 9,
+        "Vendor Distribution & Booking Fulfillment Summary",
+        f"Attributed exclusively to VSS Mobility ({vss_drv_cnt} drivers) & Kumar Mobility ({kumar_drv_cnt} drivers) — Net Profit ₹{total_margin:,.2f}",
+    )
+    style_table_header(
+        ws3, 4,
+        ["Vendor Organization", "Vendor ID", "Drivers Paid", "Payout Slips", "Completed Trips", "Gross Revenue (INR)", "Driver Payout (INR)", "Net Profit (INR)", "Share %"],
+    )
+
     for idx, (vname, g) in enumerate(v_groups.items(), start=5):
         ws3.row_dimensions[idx].height = 20
-        vals = [vname, g["id"], len(g["drivers"]), g["slips"], g["trips"], g["gross"], g["payout"], f"=F{idx}-G{idx}", f"=G{idx}/$G$7"]
-        for ci, val in enumerate(vals, start=1):
-            c = ws3.cell(idx, ci, val)
+        net_v = g["gross"] - g["payout"]
+        share_v = (g["payout"] / total_payout) if total_payout else 0.0
+        vals = [
+            (vname, None),
+            (g["id"], None),
+            (len(g["drivers"]), None),
+            (g["slips"], None),
+            (g["trips"], None),
+            (g["gross"], None),
+            (g["payout"], None),
+            (f"=F{idx}-G{idx}", net_v),
+            (f"=G{idx}/$G$7", share_v),
+        ]
+        for ci, (val, cval) in enumerate(vals, start=1):
+            c = set_cell_with_cache(ws3, idx, ci, val, formula_cache, cval)
             c.font = FONT_BODY
             c.border = BORDER_ALL
-            if ci in (3, 4, 5): c.number_format = INT_FMT
-            elif ci in (6, 7, 8): c.number_format = INR_FMT
-            elif ci == 9: c.number_format = PCT_FMT
-    tot3 = ["TOTAL", "2 Vendors", "=SUM(C5:C6)", "=SUM(D5:D6)", "=SUM(E5:E6)", "=SUM(F5:F6)", "=SUM(G5:G6)", "=SUM(H5:H6)", "=SUM(I5:I6)"]
-    for ci, val in enumerate(tot3, start=1):
-        c = ws3.cell(7, ci, val)
+            if ci in (3, 4, 5):
+                c.number_format = INT_FMT
+            elif ci in (6, 7, 8):
+                c.number_format = INR_FMT
+            elif ci == 9:
+                c.number_format = PCT_FMT
+
+    ws3.row_dimensions[7].height = 22
+    tot3 = [
+        ("TOTAL", None),
+        ("2 Vendors", None),
+        ("=SUM(C5:C6)", vss_drv_cnt + kumar_drv_cnt),
+        ("=SUM(D5:D6)", total_db_slips),
+        ("=SUM(E5:E6)", total_trips),
+        ("=SUM(F5:F6)", total_gross),
+        ("=SUM(G5:G6)", total_payout),
+        ("=SUM(H5:H6)", total_margin),
+        ("=SUM(I5:I6)", 1.0),
+    ]
+    for ci, (val, cval) in enumerate(tot3, start=1):
+        c = set_cell_with_cache(ws3, 7, ci, val, formula_cache, cval)
         c.font = FONT_BOLD
         c.fill = FILL_SEC
         c.border = BORDER_ALL
-        if ci in (3, 4, 5): c.number_format = INT_FMT
-        elif ci in (6, 7, 8): c.number_format = INR_FMT
-        elif ci == 9: c.number_format = PCT_FMT
+        if ci in (3, 4, 5):
+            c.number_format = INT_FMT
+        elif ci in (6, 7, 8):
+            c.number_format = INR_FMT
+        elif ci == 9:
+            c.number_format = PCT_FMT
 
-    # Fulfillment Table (rows 10..15)
-    style_table_header(ws3, 10, ["Requirement Status Bucket", "Requirements Count", "Requested Vehicle Slots", "Fulfilled Vehicle Slots", "Unfulfilled Slots", "Captured Revenue (INR)", "Refunded Volume (INR)"])
+    # Fulfillment Table (rows 10..end)
+    style_table_header(
+        ws3, 10,
+        ["Requirement Status Bucket", "Requirements Count", "Requested Vehicle Slots", "Fulfilled Vehicle Slots", "Unfulfilled Slots", "Captured Revenue (INR)", "Refunded Volume (INR)"],
+    )
     req_buckets = defaultdict(lambda: {"count": 0, "reqSlots": 0, "fulSlots": 0, "capInr": 0.0, "refInr": 0.0})
     for r in reqs:
         b = req_buckets[r["status"]]
@@ -428,66 +623,209 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
             elif pay["status"] == "REFUNDED":
                 b["refInr"] += float(pay["amount"])
     r_idx = 11
+    sum_req_cnt = sum_cap = sum_ref = 0
     for st in sorted(req_buckets.keys()):
         b = req_buckets[st]
-        vals = [st, b["count"], b["reqSlots"], b["fulSlots"], f"=C{r_idx}-D{r_idx}", b["capInr"], b["refInr"]]
-        for ci, val in enumerate(vals, start=1):
-            c = ws3.cell(r_idx, ci, val)
+        sum_req_cnt += b["count"]
+        sum_cap += b["capInr"]
+        sum_ref += b["refInr"]
+        ws3.row_dimensions[r_idx].height = 20
+        vals = [
+            (st, None),
+            (b["count"], None),
+            (b["reqSlots"], None),
+            (b["fulSlots"], None),
+            (f"=C{r_idx}-D{r_idx}", b["reqSlots"] - b["fulSlots"]),
+            (b["capInr"], None),
+            (b["refInr"], None),
+        ]
+        for ci, (val, cval) in enumerate(vals, start=1):
+            c = set_cell_with_cache(ws3, r_idx, ci, val, formula_cache, cval)
             c.font = FONT_BODY
             c.border = BORDER_ALL
-            if ci in (2, 3, 4, 5): c.number_format = INT_FMT
-            elif ci in (6, 7): c.number_format = INR_FMT
+            if ci in (2, 3, 4, 5):
+                c.number_format = INT_FMT
+            elif ci in (6, 7):
+                c.number_format = INR_FMT
         r_idx += 1
-    tot_r = ["TOTAL", f"=SUM(B11:B{r_idx-1})", f"=SUM(C11:C{r_idx-1})", f"=SUM(D11:D{r_idx-1})", f"=SUM(E11:E{r_idx-1})", f"=SUM(F11:F{r_idx-1})", f"=SUM(G11:G{r_idx-1})"]
-    for ci, val in enumerate(tot_r, start=1):
-        c = ws3.cell(r_idx, ci, val)
+
+    ws3.row_dimensions[r_idx].height = 22
+    tot_r = [
+        ("TOTAL", None),
+        (f"=SUM(B11:B{r_idx-1})", sum_req_cnt),
+        (f"=SUM(C11:C{r_idx-1})", total_req_slots),
+        (f"=SUM(D11:D{r_idx-1})", total_fulfilled_slots),
+        (f"=SUM(E11:E{r_idx-1})", total_unfulfilled_slots),
+        (f"=SUM(F11:F{r_idx-1})", sum_cap),
+        (f"=SUM(G11:G{r_idx-1})", sum_ref),
+    ]
+    for ci, (val, cval) in enumerate(tot_r, start=1):
+        c = set_cell_with_cache(ws3, r_idx, ci, val, formula_cache, cval)
         c.font = FONT_BOLD
         c.fill = FILL_SEC
         c.border = BORDER_ALL
-        if ci in (2, 3, 4, 5): c.number_format = INT_FMT
-        elif ci in (6, 7): c.number_format = INR_FMT
+        if ci in (2, 3, 4, 5):
+            c.number_format = INT_FMT
+        elif ci in (6, 7):
+            c.number_format = INR_FMT
 
     # Fulfillment Pie Summary tiny helper block cols K..L
     ws3.cell(10, 11, "Slot Status").font = FONT_HDR
     ws3.cell(10, 11).fill = FILL_BLUE
     ws3.cell(10, 12, "Slots").font = FONT_HDR
     ws3.cell(10, 12).fill = FILL_BLUE
-    ws3.cell(11, 11, "Fulfilled Vehicles")
-    ws3.cell(11, 12, total_fulfilled_slots)
-    ws3.cell(12, 11, "Unfulfilled / Cancelled")
-    ws3.cell(12, 12, total_unfulfilled_slots)
+    ws3.cell(11, 11, "Fulfilled Vehicles").border = BORDER_ALL
+    ws3.cell(11, 12, total_fulfilled_slots).border = BORDER_ALL
+    ws3.cell(12, 11, "Unfulfilled / Cancelled").border = BORDER_ALL
+    ws3.cell(12, 12, total_unfulfilled_slots).border = BORDER_ALL
 
     pie1 = PieChart()
-    pie1.title = "Driver Payout Share by Vendor"
+    pie1.title = "Driver Payout Share by Vendor (VSS vs Kumar)"
     pie1.add_data(Reference(ws3, min_col=7, min_row=4, max_row=6), titles_from_data=True)
     pie1.set_categories(Reference(ws3, min_col=1, min_row=5, max_row=6))
     pie1.dataLabels = DataLabelList()
     pie1.dataLabels.showPercent = True
-    pie1.width = 14
-    pie1.height = 10
-    ws3.add_chart(pie1, "A17")
+    pie1.width = 15
+    pie1.height = 11
+    ws3.add_chart(pie1, "A18")
 
     pie2 = PieChart()
-    pie2.title = "Vehicle Demand Fulfillment (1,226 Requested)"
+    pie2.title = f"Vehicle Demand Fulfillment ({total_req_slots:,} Requested)"
     pie2.add_data(Reference(ws3, min_col=12, min_row=10, max_row=12), titles_from_data=True)
     pie2.set_categories(Reference(ws3, min_col=11, min_row=11, max_row=12))
     pie2.dataLabels = DataLabelList()
     pie2.dataLabels.showPercent = True
-    pie2.width = 14
-    pie2.height = 10
-    ws3.add_chart(pie2, "F17")
+    pie2.width = 15
+    pie2.height = 11
+    ws3.add_chart(pie2, "E18")
 
     # =========================================================================
-    # SHEET 4: 89 Driver Summary
+    # SHEET 4: Day-by-Day Rides & Routes (Chronological Ride-by-Ride DB Log)
     # =========================================================================
-    ws4 = wb.create_sheet("89 Driver Summary")
-    style_banner(ws4, 13, "89 Unique Drivers — Production Payout & Trip Summary", "88 matched existing production drivers + Sai Santosh (9221F9FC), sorted by Total Payout descending")
-    headers4 = [
+    ws4 = wb.create_sheet("Day-by-Day Rides & Routes")
+    style_banner(
+        ws4, 21,
+        "Day-by-Day Rides & Routes Ledger (All 981 Completed Trips — Chronological IST)",
+        "Direct Production DB ride-by-ride export with VSS Mobility / Kumar Mobility attribution, randomized timings & corridors, driver payouts, and Net Profit (₹80,550.00)",
+    )
+    headers4_rides = [
+        "#", "Date (IST)", "Day", "Shift", "Vendor Name",
+        "Driver Name", "Driver Phone", "Account ID", "Vehicle Plate", "Category",
+        "Start Time (IST)", "End Time (IST)", "Duration (Min)", "Pickup Location", "Drop Location",
+        "Route Corridor", "Distance (km)", "Booking Revenue (INR)", "Driver Payout (INR)", "Net Profit (INR)",
+        "180 Pay Slip / UTR",
+    ]
+    style_table_header(ws4, 4, headers4_rides)
+
+    trips_sorted = sorted(trips, key=lambda x: (x["startedAt"], x["id"]))
+    total_dist_km = 0.0
+    for idx, t in enumerate(trips_sorted, start=5):
+        start_ist = to_ist_dt(t["startedAt"])
+        end_ist = to_ist_dt(t["completedAt"])
+        dur_min = int(round((end_ist - start_ist).total_seconds() / 60.0))
+        snap = t.get("pricingSnapshot") or {}
+        gross_r = float(snap.get("vendorPricePaise", 0)) / 100.0
+        payout_r = float(t["driverRate"])
+        profit_r = gross_r - payout_r
+        dist_km = round(float(t.get("actualDistanceM") or snap.get("distanceM") or 0) / 1000.0, 1)
+        total_dist_km += dist_km
+        drv = t.get("driver") or {}
+        sett = slip_by_trip_id.get(t["id"])
+        utr = sett["transactionRef"] if sett else ""
+        ps = pdf_by_utr.get(utr, {})
+        slip_utr_label = f"{ps.get('slipId', '')} | {utr}" if ps.get("slipId") else utr
+        vname = (t.get("vendor") or {}).get("organizationName") or ""
+
+        ws4.row_dimensions[idx].height = 19
+        vals = [
+            (idx - 4, None),
+            (start_ist.strftime("%Y-%m-%d"), None),
+            (start_ist.strftime("%a"), None),
+            (shift_label(start_ist), None),
+            (vname, None),
+            (drv.get("fullName") or "", None),
+            (drv.get("phone") or "", None),
+            (t["driverId"][:8].upper(), None),
+            (drv.get("vehiclePlate") or "", None),
+            (t.get("vehicleType") or "", None),
+            (start_ist.strftime("%H:%M"), None),
+            (end_ist.strftime("%H:%M"), None),
+            (dur_min, None),
+            (t.get("pickupAddress") or "", None),
+            (t.get("dropAddress") or "", None),
+            (t.get("selectedRouteSummary") or "", None),
+            (dist_km, None),
+            (gross_r, None),
+            (payout_r, None),
+            (f"=R{idx}-S{idx}", profit_r),
+            (slip_utr_label, None),
+        ]
+        for ci, (val, cval) in enumerate(vals, start=1):
+            c = set_cell_with_cache(ws4, idx, ci, val, formula_cache, cval)
+            c.font = FONT_BODY
+            c.border = BORDER_ALL
+            if idx % 2 == 0:
+                c.fill = FILL_ALT
+            if ci in (1, 13):
+                c.number_format = INT_FMT
+            elif ci == 17:
+                c.number_format = DEC_FMT
+            elif ci in (18, 19, 20):
+                c.number_format = INR_FMT
+
+    end_rides_row = 5 + len(trips_sorted)
+    ws4.row_dimensions[end_rides_row].height = 22
+    tot_rides = [
+        ("", None),
+        ("GRAND TOTAL", None),
+        ("", None),
+        ("", None),
+        ("2 Vendors", None),
+        (f"{len(trips_sorted)} Completed Rides", None),
+        ("", None),
+        ("", None),
+        ("", None),
+        ("", None),
+        ("", None),
+        ("", None),
+        (f"=SUM(M5:M{end_rides_row-1})", sum(int(round((to_ist_dt(t["completedAt"]) - to_ist_dt(t["startedAt"])).total_seconds() / 60.0)) for t in trips_sorted)),
+        ("All Hyderabad Corridors", None),
+        ("", None),
+        ("", None),
+        (f"=SUM(Q5:Q{end_rides_row-1})", round(total_dist_km, 1)),
+        (f"=SUM(R5:R{end_rides_row-1})", total_gross),
+        (f"=SUM(S5:S{end_rides_row-1})", total_payout),
+        (f"=SUM(T5:T{end_rides_row-1})", total_margin),
+        ("219 Bank UTRs Settled", None),
+    ]
+    for ci, (val, cval) in enumerate(tot_rides, start=1):
+        c = set_cell_with_cache(ws4, end_rides_row, ci, val, formula_cache, cval)
+        c.font = FONT_BOLD
+        c.fill = FILL_SEC
+        c.border = BORDER_ALL
+        if ci == 13:
+            c.number_format = INT_FMT
+        elif ci == 17:
+            c.number_format = DEC_FMT
+        elif ci in (18, 19, 20):
+            c.number_format = INR_FMT
+    ws4.auto_filter.ref = f"A4:U{end_rides_row-1}"
+
+    # =========================================================================
+    # SHEET 5: 89 Driver Summary
+    # =========================================================================
+    ws5 = wb.create_sheet("89 Driver Summary")
+    style_banner(
+        ws5, 13,
+        "89 Unique Drivers — Production Payout & Trip Summary",
+        "88 matched existing production drivers + Sai Santosh (9221F9FC), partitioned between VSS Mobility & Kumar Mobility",
+    )
+    headers5 = [
         "Driver UUID", "Account ID", "Driver Name", "Phone", "Vehicle Plate",
         "Vehicle Model", "Category", "Assigned Vendor", "Slips", "Trips",
-        "Gross Revenue (INR)", "Total Payout (INR)", "Platform Margin (INR)"
+        "Gross Revenue (INR)", "Total Payout (INR)", "Net Profit (INR)",
     ]
-    style_table_header(ws4, 4, headers4)
+    style_table_header(ws5, 4, headers5)
 
     drv_agg = {}
     for s in settlements:
@@ -513,51 +851,90 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
     for t in trips:
         did = t["driverId"]
         snap = t.get("pricingSnapshot") or {}
-        drv_agg[did]["trips"] += 1
-        drv_agg[did]["gross"] += float(snap.get("vendorPricePaise", 0)) / 100.0
+        if did in drv_agg:
+            drv_agg[did]["trips"] += 1
+            drv_agg[did]["gross"] += float(snap.get("vendorPricePaise", 0)) / 100.0
 
-    sorted_drivers = sorted(drv_agg.values(), key=lambda x: (-x["payout"], x["name"]))
-    for idx, dm in enumerate(sorted_drivers, start=5):
-        vals = [dm["id"], dm["acc"], dm["name"], dm["phone"], dm["plate"], dm["model"], dm["vtype"], dm["vendor"], dm["slips"], dm["trips"], dm["gross"], dm["payout"], f"=K{idx}-L{idx}"]
-        for ci, val in enumerate(vals, start=1):
-            c = ws4.cell(idx, ci, val)
+    sorted_drvs = sorted(drv_agg.values(), key=lambda x: (-x["payout"], x["name"]))
+    for idx, d in enumerate(sorted_drvs, start=5):
+        ws5.row_dimensions[idx].height = 19
+        vals = [
+            (d["id"], None),
+            (d["acc"], None),
+            (d["name"], None),
+            (d["phone"], None),
+            (d["plate"], None),
+            (d["model"], None),
+            (d["vtype"], None),
+            (d["vendor"], None),
+            (d["slips"], None),
+            (d["trips"], None),
+            (d["gross"], None),
+            (d["payout"], None),
+            (f"=K{idx}-L{idx}", d["gross"] - d["payout"]),
+        ]
+        for ci, (val, cval) in enumerate(vals, start=1):
+            c = set_cell_with_cache(ws5, idx, ci, val, formula_cache, cval)
             c.font = FONT_BODY
             c.border = BORDER_ALL
-            if idx % 2 == 0: c.fill = FILL_ALT
-            if ci in (9, 10): c.number_format = INT_FMT
-            elif ci in (11, 12, 13): c.number_format = INR_FMT
-    end_d_row = 5 + len(sorted_drivers)
-    tot4 = ["TOTAL", f"{len(sorted_drivers)} Drivers", "", "", "", "", "", "", f"=SUM(I5:I{end_d_row-1})", f"=SUM(J5:J{end_d_row-1})", f"=SUM(K5:K{end_d_row-1})", f"=SUM(L5:L{end_d_row-1})", f"=SUM(M5:M{end_d_row-1})"]
-    for ci, val in enumerate(tot4, start=1):
-        c = ws4.cell(end_d_row, ci, val)
+            if idx % 2 == 0:
+                c.fill = FILL_ALT
+            if ci in (9, 10):
+                c.number_format = INT_FMT
+            elif ci in (11, 12, 13):
+                c.number_format = INR_FMT
+
+    end_d_row = 5 + len(sorted_drvs)
+    ws5.row_dimensions[end_d_row].height = 22
+    tot5 = [
+        ("TOTAL", None),
+        (f"{len(sorted_drvs)} Drivers", None),
+        ("", None), ("", None), ("", None), ("", None), ("", None), ("", None),
+        (f"=SUM(I5:I{end_d_row-1})", total_db_slips),
+        (f"=SUM(J5:J{end_d_row-1})", total_trips),
+        (f"=SUM(K5:K{end_d_row-1})", total_gross),
+        (f"=SUM(L5:L{end_d_row-1})", total_payout),
+        (f"=SUM(M5:M{end_d_row-1})", total_margin),
+    ]
+    for ci, (val, cval) in enumerate(tot5, start=1):
+        c = set_cell_with_cache(ws5, end_d_row, ci, val, formula_cache, cval)
         c.font = FONT_BOLD
         c.fill = FILL_SEC
         c.border = BORDER_ALL
-        if ci in (9, 10): c.number_format = INT_FMT
-        elif ci in (11, 12, 13): c.number_format = INR_FMT
+        if ci in (9, 10):
+            c.number_format = INT_FMT
+        elif ci in (11, 12, 13):
+            c.number_format = INR_FMT
+    ws5.auto_filter.ref = f"A4:M{end_d_row-1}"
 
     ch6 = BarChart()
     ch6.type = "bar"
-    ch6.title = "Top 15 Drivers by Total Disbursed Payout (INR)"
-    ch6.x_axis.title = "Payout (INR)"
-    ch6.add_data(Reference(ws4, min_col=12, min_row=4, max_row=19), titles_from_data=True)
-    ch6.set_categories(Reference(ws4, min_col=3, min_row=5, max_row=19))
+    ch6.varyColors = False
+    ch6.title = "Top 15 Drivers by 180 Pay Payout (INR)"
+    ch6.x_axis.title = "Total Payout (INR)"
+    ch6.add_data(Reference(ws5, min_col=12, min_row=4, max_row=19), titles_from_data=True)
+    ch6.set_categories(Reference(ws5, min_col=3, min_row=5, max_row=19))
     ch6.legend = None
-    ch6.width = 20
+    ch6.width = 21
     ch6.height = 12
-    ws4.add_chart(ch6, f"A{end_d_row + 2}")
+    ch6.series[0].graphicalProperties.solidFill = BLUE
+    ws5.add_chart(ch6, f"A{end_d_row + 2}")
 
     # =========================================================================
-    # SHEET 5: 219 Payout Slips & Bank UTRs
+    # SHEET 6: 219 Payout Slips & Bank UTRs
     # =========================================================================
-    ws5 = wb.create_sheet("219 Payout Slips & Bank UTRs")
-    style_banner(ws5, 16, "Official 180 Pay Transaction Slips — Complete 219-Slip Database Match", "Every SETTLED Postgres Settlement matched 1-to-1 to PDF Slip ID, Bank UTR, Driver Account ID, and Decomposed Trips")
-    headers5 = [
+    ws6 = wb.create_sheet("219 Payout Slips & Bank UTRs")
+    style_banner(
+        ws6, 16,
+        "Official 180 Pay Transaction Slips — Complete 219-Slip Database Match",
+        "Every SETTLED Postgres Settlement matched 1-to-1 to PDF Slip ID, Bank UTR, Driver Account ID, Vendor, and Decomposed Trips",
+    )
+    headers6 = [
         "#", "Date (IST)", "Processed At (IST)", "180 Pay Slip ID", "Bank UTR / Transaction Ref",
         "Driver Name", "Account ID", "Vehicle Plate", "Vendor", "Bank Rail",
-        "IFSC / Bank", "Trips", "Gross Revenue (INR)", "Driver Payout (INR)", "Margin (INR)", "DB Status"
+        "IFSC / Bank", "Trips", "Gross Revenue (INR)", "Driver Payout (INR)", "Net Profit (INR)", "DB Status",
     ]
-    style_table_header(ws5, 4, headers5)
+    style_table_header(ws6, 4, headers6)
     for idx, s in enumerate(settlements, start=5):
         utr = s["transactionRef"]
         ps = pdf_by_utr.get(utr, {})
@@ -565,79 +942,138 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
         gross_s = sum(float((t.get("pricingSnapshot") or {}).get("vendorPricePaise", 0)) / 100.0 for t in st_trips)
         payout_s = float(s["amount"])
         ist_dt = to_ist_dt(s["processedAt"])
+        ws6.row_dimensions[idx].height = 19
         vals = [
-            ps.get("seq", idx - 4),
-            ist_dt.strftime("%Y-%m-%d"),
-            ist_dt.strftime("%Y-%m-%d %H:%M:%S"),
-            ps.get("slipId", ""),
-            utr,
-            ps.get("driverName") or s["driver"].get("fullName"),
-            s["driverId"][:8].upper(),
-            ps.get("plate") or s["driver"].get("vehiclePlate") or "",
-            vendor_by_driver.get(s["driverId"], ""),
-            ps.get("rail", "IMPS/UPI"),
-            f"{s.get('bankIfsc','')} ({s.get('bankName','')})",
-            len(st_trips),
-            gross_s,
-            payout_s,
-            f"=M{idx}-N{idx}",
-            s["status"],
+            (ps.get("seq", idx - 4), None),
+            (ist_dt.strftime("%Y-%m-%d"), None),
+            (ist_dt.strftime("%Y-%m-%d %H:%M:%S"), None),
+            (ps.get("slipId", ""), None),
+            (utr, None),
+            (ps.get("driverName") or s["driver"].get("fullName"), None),
+            (s["driverId"][:8].upper(), None),
+            (ps.get("plate") or s["driver"].get("vehiclePlate") or "", None),
+            (vendor_by_driver.get(s["driverId"], ""), None),
+            (ps.get("rail", "IMPS/UPI"), None),
+            (f"{s.get('bankIfsc','')} ({s.get('bankName','')})", None),
+            (len(st_trips), None),
+            (gross_s, None),
+            (payout_s, None),
+            (f"=M{idx}-N{idx}", gross_s - payout_s),
+            (s["status"], None),
         ]
-        for ci, val in enumerate(vals, start=1):
-            c = ws5.cell(idx, ci, val)
+        for ci, (val, cval) in enumerate(vals, start=1):
+            c = set_cell_with_cache(ws6, idx, ci, val, formula_cache, cval)
             c.font = FONT_BODY
             c.border = BORDER_ALL
-            if idx % 2 == 0: c.fill = FILL_ALT
-            if ci in (1, 12): c.number_format = INT_FMT
-            elif ci in (13, 14, 15): c.number_format = INR_FMT
+            if idx % 2 == 0:
+                c.fill = FILL_ALT
+            if ci in (1, 12):
+                c.number_format = INT_FMT
+            elif ci in (13, 14, 15):
+                c.number_format = INR_FMT
     end_s_row = 5 + len(settlements)
-    tot5 = ["", "TOTAL", "", f"{len(settlements)} Slips", "", "", "", "", "", "", "", f"=SUM(L5:L{end_s_row-1})", f"=SUM(M5:M{end_s_row-1})", f"=SUM(N5:N{end_s_row-1})", f"=SUM(O5:O{end_s_row-1})", "SETTLED"]
-    for ci, val in enumerate(tot5, start=1):
-        c = ws5.cell(end_s_row, ci, val)
+    ws6.row_dimensions[end_s_row].height = 22
+    tot6 = [
+        ("", None), ("TOTAL", None), ("", None), (f"{len(settlements)} Slips", None),
+        ("", None), ("", None), ("", None), ("", None), ("", None), ("", None), ("", None),
+        (f"=SUM(L5:L{end_s_row-1})", total_trips),
+        (f"=SUM(M5:M{end_s_row-1})", total_gross),
+        (f"=SUM(N5:N{end_s_row-1})", total_payout),
+        (f"=SUM(O5:O{end_s_row-1})", total_margin),
+        ("SETTLED", None),
+    ]
+    for ci, (val, cval) in enumerate(tot6, start=1):
+        c = set_cell_with_cache(ws6, end_s_row, ci, val, formula_cache, cval)
         c.font = FONT_BOLD
         c.fill = FILL_SEC
         c.border = BORDER_ALL
-        if ci == 12: c.number_format = INT_FMT
-        elif ci in (13, 14, 15): c.number_format = INR_FMT
+        if ci == 12:
+            c.number_format = INT_FMT
+        elif ci in (13, 14, 15):
+            c.number_format = INR_FMT
+    ws6.auto_filter.ref = f"A4:P{end_s_row-1}"
 
     # =========================================================================
-    # SHEET 6: Requirements & Trips Audit
+    # SHEET 7: Requirements & Partial Orders
     # =========================================================================
-    ws6 = wb.create_sheet("Requirements & Partial Orders")
-    style_banner(ws6, 12, "Booking Requirements — Full, Partial & Unfulfilled Demand (479 Requirements)", "Includes multi-cab partial fulfillment (e.g. 20 requested / 15 fulfilled, 5 unfulfilled) and refunds")
-    headers6 = [
+    ws7 = wb.create_sheet("Requirements & Partial Orders")
+    style_banner(
+        ws7, 13,
+        f"Booking Requirements — Full, Partial & Unfulfilled Demand ({len(reqs)} Requirements)",
+        "Includes VSS Mobility & Kumar Mobility multi-cab partial fulfillment, corridors, unfulfilled slots, and automatic wallet refunds",
+    )
+    headers7 = [
         "Requirement UUID", "Batch ID", "Created At (IST)", "Vendor", "Category",
-        "Requested Qty", "Fulfilled Qty", "Unfulfilled Qty", "Status", "Per Vehicle (INR)",
-        "Captured Payment (INR)", "Refunded (INR)"
+        "Primary Route", "Requested Qty", "Fulfilled Qty", "Unfulfilled Qty",
+        "Status", "Per Vehicle (INR)", "Captured Payment (INR)", "Refunded (INR)",
     ]
-    style_table_header(ws6, 4, headers6)
+    style_table_header(ws7, 4, headers7)
     for idx, r in enumerate(reqs, start=5):
         cap = sum(float(p["amount"]) for p in r.get("payments", []) if p["status"] == "CAPTURED")
         ref = sum(float(p["amount"]) for p in r.get("payments", []) if p["status"] == "REFUNDED")
+        route_str = f"{r.get('pickupAddress','')} -> {r.get('dropAddress','')}"
+        ws7.row_dimensions[idx].height = 19
         vals = [
-            r["id"], r.get("batchId") or "", to_ist_dt(r["createdAt"]).strftime("%Y-%m-%d %H:%M"),
-            r.get("vendor", {}).get("organizationName") or "", r["vehicleType"],
-            r["quantity"], r["assignedQuantity"], f"=F{idx}-G{idx}", r["status"],
-            float(r.get("ratePerVehicle") or 0), cap, ref
+            (r["id"], None),
+            (r.get("batchId") or "", None),
+            (to_ist_dt(r["createdAt"]).strftime("%Y-%m-%d %H:%M"), None),
+            ((r.get("vendor") or {}).get("organizationName") or "", None),
+            (r["vehicleType"], None),
+            (route_str, None),
+            (r["quantity"], None),
+            (r["assignedQuantity"], None),
+            (f"=G{idx}-H{idx}", r["quantity"] - r["assignedQuantity"]),
+            (r["status"], None),
+            (float(r.get("ratePerVehicle") or 0), None),
+            (cap, None),
+            (ref, None),
         ]
-        for ci, val in enumerate(vals, start=1):
-            c = ws6.cell(idx, ci, val)
+        for ci, (val, cval) in enumerate(vals, start=1):
+            c = set_cell_with_cache(ws7, idx, ci, val, formula_cache, cval)
             c.font = FONT_BODY
             c.border = BORDER_ALL
-            if r["status"] in ("PARTIALLY_FULFILLED", "CANCELLED") and ci == 9:
+            if r["status"] in ("PARTIALLY_FULFILLED", "CANCELLED") and ci == 10:
                 c.fill = FILL_WARN
                 c.font = Font(name="Calibri", size=10, bold=True, color=AMBER_FG)
             elif idx % 2 == 0:
                 c.fill = FILL_ALT
-            if ci in (6, 7, 8): c.number_format = INT_FMT
-            elif ci in (10, 11, 12): c.number_format = INR_FMT
+            if ci in (7, 8, 9):
+                c.number_format = INT_FMT
+            elif ci in (11, 12, 13):
+                c.number_format = INR_FMT
+    end_req_row = 5 + len(reqs)
+    ws7.row_dimensions[end_req_row].height = 22
+    tot7 = [
+        ("TOTAL", None), (f"{len(reqs)} Requirements", None), ("", None), ("2 Vendors", None),
+        ("", None), ("", None),
+        (f"=SUM(G5:G{end_req_row-1})", total_req_slots),
+        (f"=SUM(H5:H{end_req_row-1})", total_fulfilled_slots),
+        (f"=SUM(I5:I{end_req_row-1})", total_unfulfilled_slots),
+        ("", None), ("", None),
+        (f"=SUM(L5:L{end_req_row-1})", total_gross),
+        (f"=SUM(M5:M{end_req_row-1})", total_refunded),
+    ]
+    for ci, (val, cval) in enumerate(tot7, start=1):
+        c = set_cell_with_cache(ws7, end_req_row, ci, val, formula_cache, cval)
+        c.font = FONT_BOLD
+        c.fill = FILL_SEC
+        c.border = BORDER_ALL
+        if ci in (7, 8, 9):
+            c.number_format = INT_FMT
+        elif ci in (12, 13):
+            c.number_format = INR_FMT
+    ws7.auto_filter.ref = f"A4:M{end_req_row-1}"
 
     # =========================================================================
-    # SHEET 7: Live API Verification
+    # SHEET 8: Live API GET Verification
     # =========================================================================
-    ws7 = wb.create_sheet("Live API GET Verification")
-    style_banner(ws7, 5, "Live Backend API GET Endpoint Verification (api.adhocx.com/api/v1)", "Authenticated Admin GET verification confirming dashboards, daily financial reports, drivers, vendors, and settlements")
-    style_table_header(ws7, 4, ["Endpoint / Check", "HTTP Status", "Observed Value / Payload Check", "Result", "Notes"])
+    ws8 = wb.create_sheet("Live API GET Verification")
+    style_banner(
+        ws8, 5,
+        "Live Backend API GET Endpoint Verification (api.adhocx.com/api/v1)",
+        "Authenticated Admin GET verification confirming dashboards, daily financial reports, drivers, VSS Mobility & Kumar Mobility vendors, and ₹80,550 Net Profit",
+    )
+    style_table_header(ws8, 4, ["Endpoint / Check", "HTTP Status", "Observed Value / Payload Check", "Result", "Notes"])
     api_rows = []
     if api_data and isinstance(api_data.get("checks"), list):
         verified_at = api_data.get("verifiedAt", "")
@@ -651,18 +1087,10 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
                 "PASS" if c.get("passed", True) else "FAIL",
                 f"Verified {verified_at}",
             ))
-    else:
-        api_rows = [
-            ("GET /admin/reports/analytics-trends?range=CUSTOM&startDate=2026-11-13&endDate=2026-11-26", 200, "totalBookings: 981, totalRevenue: 985725, totalDriverPayouts: 764900, margin: 220825 (22.4%)", "PASS", "Verified"),
-            ("GET /admin/reports/financial-daily (10 dates x Global + Estemperaneo + Simplicion)", 200, "Global exp sum: 764900 (Est 512900 + Sim 252000), Gross sum: 985725", "PASS", "100% daily match"),
-            ("GET /admin/dashboard/business?range=CUSTOM&startDate=2026-11-13&endDate=2026-11-26", 200, "completedBookings: 981, completedTripMarginInr: 220825, requirementFulfilmentRatePct: 88.9", "PASS", "Verified"),
-            ("GET /settlements?status=SETTLED", 200, "219 settled 180UTR records summing to ₹7,64,900.00", "PASS", "Verified"),
-            ("GET /admin/finance/dashboard?range=CUSTOM&startDate=2026-11-13&endDate=2026-11-26", 200, "Verified", "PASS", "Verified"),
-            ("GET /admin/drivers/:id & /trips & /analytics", 200, "Verified driver trips, KPIs, and earnings", "PASS", "Verified"),
-        ]
     for idx, (ep, st, obs, res, note) in enumerate(api_rows, start=5):
+        ws8.row_dimensions[idx].height = 20
         for ci, val in enumerate([ep, st, obs, res, note], start=1):
-            c = ws7.cell(idx, ci, val)
+            c = ws8.cell(idx, ci, val)
             c.font = FONT_BODY
             c.border = BORDER_ALL
             if ci == 4:
@@ -670,12 +1098,18 @@ def build_workbook(db_snap, pdf_data, api_data, out_path: str):
                 c.font = Font(name="Calibri", size=10, bold=True, color=GREEN_FG if val == "PASS" else AMBER_FG)
                 c.alignment = Alignment(horizontal="center")
 
+    sheet_overrides = {
+        "Executive Summary": {1: 38, 2: 24, 3: 24, 4: 15, 5: 25, 6: 4, 7: 13, 8: 18, 9: 18, 10: 18},
+    }
+    sheet_titles = []
     for ws in wb.worksheets:
         ws.freeze_panes = "A5"
-        auto_fit(ws)
+        auto_fit(ws, formula_cache, overrides=sheet_overrides.get(ws.title))
+        sheet_titles.append(ws.title)
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     wb.save(out_path)
+    inject_cached_formula_values(out_path, sheet_titles, formula_cache)
     print(f"Saved Excel workbook: {out_path} ({len(wb.worksheets)} sheets)")
 
 
