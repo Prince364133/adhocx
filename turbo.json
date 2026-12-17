@@ -9,6 +9,7 @@
     "TEMP",
     "TMP"
   ],
+  "concurrency": "auto",
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

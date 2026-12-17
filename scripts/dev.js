@@ -126,7 +126,7 @@ if (mode === 'prepare') {
       '--filter=@adhocx/contracts',
       '--filter=@adhocx/domain-core',
       '--continue=always',
-      '--concurrency=12',
+      '--concurrency=14',
       '--log-prefix=task',
       '--log-order=stream',
     ],
