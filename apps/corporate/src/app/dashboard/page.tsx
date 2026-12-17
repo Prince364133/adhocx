@@ -21,6 +21,7 @@ import {
   routesApi,
   safetyApi,
   schedulingApi,
+  supportApi,
   tenantApi,
 } from '../../lib/api/corporate';
 import {
@@ -73,6 +74,12 @@ interface OverviewPayload {
   latestSosRouteDetail: RouteDetail | null;
   shiftTemplates: ShiftTemplate[];
   customBookings: CustomBookingListItem[];
+  supportSummary: {
+    total: number;
+    open: number;
+    inProgress: number;
+    resolved: number;
+  } | null;
 }
 
 function getErrorMessage(error: unknown): string {
@@ -203,6 +210,7 @@ export default function CompanyOverviewPage() {
           alerts,
           shiftTemplates,
           customBookings,
+          supportSummary,
         ] = await Promise.all([
           analyticsApi.dashboard({ tenantId, ...appliedRange }),
           analyticsApi.tripsReport({ tenantId, ...appliedRange }),
@@ -218,6 +226,7 @@ export default function CompanyOverviewPage() {
           safetyApi.alerts(tenantId).catch(() => [] as SosAlert[]),
           schedulingApi.shiftTemplates(tenantId).catch(() => [] as ShiftTemplate[]),
           fetchCustomBookingsForRange(canReadBookings),
+          supportApi.summary().catch(() => null),
         ]);
 
         if (report.truncated) {
@@ -262,6 +271,7 @@ export default function CompanyOverviewPage() {
           latestSosRouteDetail,
           shiftTemplates,
           customBookings,
+          supportSummary,
         });
         hasLoadedOnceRef.current = true;
         setError(null);
@@ -472,6 +482,70 @@ export default function CompanyOverviewPage() {
           loading={loading}
         />
       </div>
+
+      {/* Row 2b: Support snapshot */}
+      <section className={styles.card} aria-label="Support summary">
+        <div className={styles.cardHeader}>
+          <div>
+            <h2 className={styles.cardTitle}>Support</h2>
+            <p className={styles.cardSubtitle}>
+              Employee tickets, SOS alerts and emergency requests in one place.
+            </p>
+          </div>
+          <Link
+            href="/support"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              fontSize: 13,
+              fontWeight: 700,
+              color: 'var(--brand-primary)',
+              textDecoration: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            View All <ChevronRight size={15} />
+          </Link>
+        </div>
+
+        {loading ? (
+          <div style={{ marginTop: 14 }}>
+            <ContentLoadingSkeleton kind="chart" height={72} label="Loading support summary…" />
+          </div>
+        ) : (
+          <div className={styles.safetyStatsGrid} style={{ marginTop: 14 }}>
+            <div className={styles.safetyStatBox}>
+              <span className={styles.safetyStatLabel}>Open tickets</span>
+              <span className={styles.safetyStatValue}>
+                {(payload?.supportSummary?.open ?? 0).toLocaleString()}
+              </span>
+            </div>
+            <div className={styles.safetyStatBox}>
+              <span className={styles.safetyStatLabel}>In progress</span>
+              <span className={styles.safetyStatValue}>
+                {(payload?.supportSummary?.inProgress ?? 0).toLocaleString()}
+              </span>
+            </div>
+            <div className={styles.safetyStatBox}>
+              <span className={styles.safetyStatLabel}>Active SOS alerts</span>
+              <span
+                className={`${styles.safetyStatValue} ${
+                  activeSosCount > 0 ? styles.safetyStatValueDanger : ''
+                }`}
+              >
+                {activeSosCount.toLocaleString()}
+              </span>
+            </div>
+            <div className={styles.safetyStatBox}>
+              <span className={styles.safetyStatLabel}>Resolved</span>
+              <span className={styles.safetyStatValue}>
+                {(payload?.supportSummary?.resolved ?? 0).toLocaleString()}
+              </span>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Row 3: Trip Activity + Trip Status Breakdown */}
       <div className={styles.twoColGrid}>

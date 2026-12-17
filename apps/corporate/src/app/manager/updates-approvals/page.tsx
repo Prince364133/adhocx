@@ -120,12 +120,14 @@ export default function ManagerUpdatesApprovalsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [managerRequests, noShowRequests] = await Promise.all([
+      const [managerRequests, pendingNoShows, approvedNoShows, rejectedNoShows] = await Promise.all([
         managerRequestsApi.list(tenantId),
         noShowReactivationApi.list('PENDING'),
+        noShowReactivationApi.list('APPROVED'),
+        noShowReactivationApi.list('REJECTED'),
       ]);
       setRequests(managerRequests);
-      setNoShowRequests(noShowRequests);
+      setNoShowRequests([...pendingNoShows, ...approvedNoShows, ...rejectedNoShows]);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to load employee requests.');
     } finally {
@@ -137,10 +139,7 @@ export default function ManagerUpdatesApprovalsPage() {
     void loadRequests();
   }, [loadRequests]);
 
-  const supportedRequests = useMemo(
-    () => requests.filter((request) => request.type === 'ADDRESS_CHANGE'),
-    [requests],
-  );
+  const supportedRequests = useMemo(() => requests, [requests]);
 
   // Convert no-show requests to a unified format
   const unifiedNoShowRequests = useMemo(() => {
@@ -176,24 +175,32 @@ export default function ManagerUpdatesApprovalsPage() {
 
   const visibleRequests = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return allRequests.filter((request) => {
-      if (category !== 'ALL' && request.type !== category) return false;
-      if (statusFilter !== 'ALL' && request.status !== statusFilter) return false;
-      const submittedDate = request.createdAt.slice(0, 10);
-      if (submittedFrom && submittedDate < submittedFrom) return false;
-      if (submittedTo && submittedDate > submittedTo) return false;
-      if (
-        query &&
-        ![
-          request.id,
-          request.employee.fullName,
-          request.employee.employeeCode,
-        ].some((value) => value.toLowerCase().includes(query))
-      ) {
-        return false;
-      }
-      return true;
-    });
+    const statusRank = (status: string) =>
+      status === 'PENDING' || status === 'PROCESSING' ? 0 : status === 'APPROVED' ? 1 : status === 'REJECTED' ? 2 : 3;
+    return allRequests
+      .filter((request) => {
+        if (category !== 'ALL' && request.type !== category) return false;
+        if (statusFilter !== 'ALL' && request.status !== statusFilter) return false;
+        const submittedDate = request.createdAt.slice(0, 10);
+        if (submittedFrom && submittedDate < submittedFrom) return false;
+        if (submittedTo && submittedDate > submittedTo) return false;
+        if (
+          query &&
+          ![
+            request.id,
+            request.employee.fullName,
+            request.employee.employeeCode,
+          ].some((value) => value.toLowerCase().includes(query))
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const rankDiff = statusRank(a.status) - statusRank(b.status);
+        if (rankDiff !== 0) return rankDiff;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
   }, [category, search, statusFilter, submittedFrom, submittedTo, allRequests]);
 
   const selectedRequest = requests.find((request) => request.id === selectedRequestId) ?? null;

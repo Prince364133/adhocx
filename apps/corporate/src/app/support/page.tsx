@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { MetricCard } from '../../components/common/Cards/MetricCard';
 import {
@@ -19,6 +20,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  ShieldAlert,
   Ticket,
   Timer,
   UserCheck,
@@ -28,8 +30,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
-import { employeeApi, supportApi } from '../../lib/api/corporate';
-import type { CorporateTicketMessage, Employee, SupportTicket } from '../../lib/api/types';
+import { employeeApi, safetyApi, supportApi } from '../../lib/api/corporate';
+import type { CorporateTicketMessage, Employee, SosAlert, SupportTicket } from '../../lib/api/types';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
 import styles from './SupportPage.module.css';
@@ -235,6 +237,8 @@ export default function SupportOverviewPage() {
   const { tenantId, user, status: sessionStatus } = useSession();
   const isEmployee = String(user?.role ?? '').toUpperCase() === 'EMPLOYEE';
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [sosAlerts, setSosAlerts] = useState<SosAlert[]>([]);
+  const [sosLoading, setSosLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -369,11 +373,36 @@ export default function SupportOverviewPage() {
     },
   });
 
+  const loadSafetyAlerts = useCallback(async (preserveLoaded = false) => {
+    if (isEmployee || sessionStatus !== 'ready' || !tenantId) {
+      setSosAlerts([]);
+      setSosLoading(false);
+      return;
+    }
+    if (!preserveLoaded) setSosLoading(true);
+    try {
+      const alerts = await safetyApi.alerts(tenantId);
+      setSosAlerts(
+        (Array.isArray(alerts) ? alerts : []).slice().sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        ),
+      );
+    } catch {
+      setSosAlerts([]);
+    } finally {
+      if (!preserveLoaded) setSosLoading(false);
+    }
+  }, [isEmployee, sessionStatus, tenantId]);
+
   useEffect(() => {
     void loadTickets();
-    const timer = window.setInterval(() => void loadTickets(true), 30000);
+    void loadSafetyAlerts();
+    const timer = window.setInterval(() => {
+      void loadTickets(true);
+      void loadSafetyAlerts(true);
+    }, 30000);
     return () => window.clearInterval(timer);
-  }, [loadTickets]);
+  }, [loadTickets, loadSafetyAlerts]);
 
   useEffect(() => {
     const urls = files.map((file) => URL.createObjectURL(file));
@@ -581,6 +610,31 @@ export default function SupportOverviewPage() {
     setSelectedMessages([]);
   };
 
+  // Notification deep link: ?ticket=<id> opens the ticket drawer, fetching the
+  // ticket directly when it is not in the currently loaded page of results.
+  const deepLinkHandledRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkHandledRef.current || loading) return;
+    const ticketParam = new URLSearchParams(window.location.search).get('ticket');
+    if (!ticketParam) {
+      deepLinkHandledRef.current = true;
+      return;
+    }
+    deepLinkHandledRef.current = true;
+    const fromList = tickets.find((ticket) => ticket.id === ticketParam);
+    if (fromList) {
+      void openTicket(fromList);
+      return;
+    }
+    void supportApi
+      .get(ticketParam)
+      .then((detail) => openTicket(detail))
+      .catch(() =>
+        setNotice({ kind: 'error', message: 'The linked support ticket could not be opened.' }),
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, tickets]);
+
   const activeFilters = [statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, search.trim()].filter(Boolean).length;
   const selectedTimeline = selected ? buildTicketTimeline(selected, selectedMessages) : [];
   const ticketSummary = useMemo(() => tickets.reduce((summary, ticket) => {
@@ -623,6 +677,88 @@ export default function SupportOverviewPage() {
           <span>{notice.message}</span>
           <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss notification" style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }}><X size={15} /></button>
         </div>
+      )}
+
+      {!isEmployee && (
+        <section className={styles.ticketPanel} aria-labelledby="sos-alerts-heading">
+          <div className={styles.ticketPanelHeader}>
+            <div className={styles.panelTitle}>
+              <div className={styles.panelTitleIcon} style={{ background: '#fef2f2', color: '#DC2626' }}><ShieldAlert size={17} /></div>
+              <div>
+                <h2 id="sos-alerts-heading">SOS &amp; emergency alerts</h2>
+                <p>Panic alerts and emergencies reported across your employee routes.</p>
+              </div>
+            </div>
+            <div className={styles.panelCount}>{sosLoading ? 'Loading…' : `${sosAlerts.length} ${sosAlerts.length === 1 ? 'alert' : 'alerts'}`}</div>
+          </div>
+
+          {sosLoading ? (
+            <div style={{ padding: 20 }}>
+              <ContentLoadingSkeleton kind="table" count={3} label="Loading SOS alerts…" />
+            </div>
+          ) : sosAlerts.length === 0 ? (
+            <div className={styles.emptyState}>
+              <span className={styles.emptyStateIcon} style={{ background: '#edf8f1', color: '#237548' }}><ShieldAlert size={22} /></span>
+              <h3>No SOS alerts</h3>
+              <p>No panic or emergency alerts have been reported for your routes.</p>
+            </div>
+          ) : (
+            <div className={styles.tableWrap}>
+              <table className={styles.ticketTable} style={{ minWidth: 760 }}>
+                <thead>
+                  <tr style={{ background: 'var(--bg-surface-muted)', color: 'var(--text-muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.04em' }}>
+                    {['Alert', 'Raised By', 'Route / Trip', 'Status', 'Reported', ''].map((head) => (
+                      <th key={head} style={{ padding: '11px 12px', fontWeight: 650, whiteSpace: 'nowrap', textAlign: 'center' }}>{head}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sosAlerts.slice(0, 10).map((alert) => {
+                    const route = alert.route;
+                    const routeLabel = route
+                      ? [
+                          route.direction ? pretty(route.direction) : null,
+                          route.shiftDate ? route.shiftDate.slice(0, 10) : null,
+                          route.shiftTime,
+                          route.office?.name,
+                        ].filter(Boolean).join(' · ')
+                      : '—';
+                    return (
+                      <tr key={alert.id} style={{ borderTop: '1px solid var(--border-color)' }}>
+                        <td style={{ padding: '12px', color: 'var(--support-accent-variant-3)', fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>
+                          SOS-{alert.id.slice(0, 8).toUpperCase()}
+                        </td>
+                        <td style={{ padding: '12px', fontSize: 13, color: 'var(--text-primary)' }}>
+                          {alert.triggeredByRole ? pretty(alert.triggeredByRole) : '—'}
+                          {route?.driver?.fullName ? <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{route.driver.fullName}</div> : null}
+                        </td>
+                        <td style={{ padding: '12px', fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{routeLabel}</td>
+                        <td style={{ padding: '12px', textAlign: 'center' }}><StatusBadge status={alert.status} /></td>
+                        <td style={{ padding: '12px', fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap', textAlign: 'center' }}>{formatDate(alert.createdAt)}</td>
+                        <td style={{ padding: '12px', textAlign: 'center' }}>
+                          <Link
+                            href={`/safety/${alert.id}?id=${alert.id}`}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-surface)', color: 'var(--support-accent-variant-3)', fontSize: 12, fontWeight: 650, textDecoration: 'none', whiteSpace: 'nowrap' }}
+                          >
+                            <Eye size={13} /> View
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {!sosLoading && sosAlerts.length > 0 && (
+            <div style={{ padding: '10px 14px', borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'flex-end' }}>
+              <Link href="/safety" style={{ fontSize: 12, fontWeight: 650, color: 'var(--support-accent-variant-3)', textDecoration: 'none' }}>
+                Open Safety Center →
+              </Link>
+            </div>
+          )}
+        </section>
       )}
 
       <section className={styles.ticketPanel} aria-labelledby="support-tickets-heading">

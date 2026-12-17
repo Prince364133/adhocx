@@ -9,11 +9,10 @@ import {
   Pencil,
   Search,
   Trash2,
-  UserCheck,
   Users,
 } from 'lucide-react';
 import { TableSkeletonRows } from '../../../components/common/Tables/TableSkeletonRows';
-import type { AttendanceRow, CorporateUser, ShiftTemplate } from '../../../lib/api/types';
+import type { AttendanceRow, CorporateUser } from '../../../lib/api/types';
 import { computeRideHealth, type EmployeeDirectoryRecord } from '../employeeMetrics';
 import styles from '../EmployeeDirectory.module.css';
 
@@ -21,8 +20,6 @@ export type EmployeeQuickChip = 'ALL' | 'NEEDS_ATTENTION' | 'NO_MANAGER' | 'ACTI
 
 interface EmployeeTableProps {
   employees: EmployeeDirectoryRecord[];
-  totalCount: number;
-  page: number;
   pageSize: number;
   loading: boolean;
   loadError: string | null;
@@ -31,19 +28,15 @@ interface EmployeeTableProps {
   shiftNamesByEmployee: Map<string, string[]>;
   shiftLoading: boolean;
   shiftLoadError: string | null;
-  shiftTemplates: ShiftTemplate[];
   managers: CorporateUser[];
   managerAccess: boolean;
   canWrite: boolean;
-  canAssignManager: boolean;
   searchInput: string;
   areaFilter: string;
   genderFilter: string;
   quickChip: EmployeeQuickChip;
   areaOptions: string[];
   selectedIds: Set<string>;
-  bulkManagerId: string;
-  bulkShiftId: string;
   bulkProcessing: boolean;
   onSearchChange: (value: string) => void;
   onAreaChange: (value: string) => void;
@@ -52,14 +45,8 @@ interface EmployeeTableProps {
   onClearFilters: () => void;
   onToggleSelect: (id: string) => void;
   onToggleSelectAllOnPage: () => void;
-  onClearSelection: () => void;
-  onBulkManagerIdChange: (id: string) => void;
-  onBulkShiftIdChange: (id: string) => void;
-  onBulkAssignManager: () => void;
-  onBulkChangeShift: () => void;
-  onExportSelected: () => void;
   onBulkAction: (action: 'delete' | 'activate' | 'deactivate') => void;
-  onPageChange: (nextPage: number) => void;
+  onExportSelected: () => void;
   onRowClick: (employee: EmployeeDirectoryRecord) => void;
   onEditClick: (employee: EmployeeDirectoryRecord) => void;
   onDeleteClick: (employee: EmployeeDirectoryRecord) => void;
@@ -83,8 +70,6 @@ function formatGender(gender?: string | null): string {
 
 export function EmployeeTable({
   employees,
-  totalCount,
-  page,
   pageSize,
   loading,
   loadError,
@@ -93,19 +78,15 @@ export function EmployeeTable({
   shiftNamesByEmployee,
   shiftLoading,
   shiftLoadError,
-  shiftTemplates,
   managers,
   managerAccess,
   canWrite,
-  canAssignManager,
   searchInput,
   areaFilter,
   genderFilter,
   quickChip,
   areaOptions,
   selectedIds,
-  bulkManagerId,
-  bulkShiftId,
   bulkProcessing,
   onSearchChange,
   onAreaChange,
@@ -114,14 +95,8 @@ export function EmployeeTable({
   onClearFilters,
   onToggleSelect,
   onToggleSelectAllOnPage,
-  onClearSelection,
-  onBulkManagerIdChange,
-  onBulkShiftIdChange,
-  onBulkAssignManager,
-  onBulkChangeShift,
-  onExportSelected,
   onBulkAction,
-  onPageChange,
+  onExportSelected,
   onRowClick,
   onEditClick,
   onDeleteClick,
@@ -130,13 +105,13 @@ export function EmployeeTable({
   const filtersActive = Boolean(
     searchInput.trim() || areaFilter || genderFilter || quickChip !== 'ALL',
   );
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const startRow = totalCount === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const endRow = Math.min(totalCount, safePage * pageSize);
 
   const allOnPageSelected =
     employees.length > 0 && employees.every((employee) => selectedIds.has(employee.id));
+
+  const selectedRows = employees.filter((employee) => selectedIds.has(employee.id));
+  const allSelectedActive =
+    selectedRows.length > 0 && selectedRows.every((employee) => employee.status === 'Active');
 
   const showActionsCol = !managerAccess && canWrite;
   const totalColumns =
@@ -152,7 +127,7 @@ export function EmployeeTable({
 
   return (
     <section className={styles.directory} aria-label="Employee records">
-      {/* Search & Select Filters */}
+      {/* Search */}
       <div className={styles.toolbar}>
         <label className={styles.searchBox}>
           <Search size={16} aria-hidden="true" />
@@ -164,6 +139,21 @@ export function EmployeeTable({
             placeholder="Search name, ID, email or phone…"
           />
         </label>
+      </div>
+
+      {/* Quick Chips & Filters */}
+      <div className={styles.chipRow} role="group" aria-label="Quick filters">
+        {chips.map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            aria-pressed={quickChip === chip.key}
+            onClick={() => onChipChange(chip.key)}
+            className={`${styles.filterChip} ${quickChip === chip.key ? styles.filterChipActive : ''}`}
+          >
+            {chip.label}
+          </button>
+        ))}
 
         <div className={styles.filterSelect}>
           <select
@@ -202,97 +192,12 @@ export function EmployeeTable({
         )}
       </div>
 
-      {/* Quick Chips */}
-      <div className={styles.chipRow} role="group" aria-label="Quick filters">
-        {chips.map((chip) => (
-          <button
-            key={chip.key}
-            type="button"
-            aria-pressed={quickChip === chip.key}
-            onClick={() => onChipChange(chip.key)}
-            className={`${styles.filterChip} ${quickChip === chip.key ? styles.filterChipActive : ''}`}
-          >
-            {chip.label}
-          </button>
-        ))}
-      </div>
-
       {/* Bulk Action Bar */}
       {selectedIds.size > 0 && (
         <div className={styles.bulkBar}>
           <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
             {selectedIds.size} employee{selectedIds.size > 1 ? 's' : ''} selected
           </span>
-
-          {canAssignManager && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <select
-                aria-label="Bulk select manager"
-                value={bulkManagerId}
-                onChange={(event) => onBulkManagerIdChange(event.target.value)}
-                disabled={bulkProcessing}
-                style={{
-                  height: 34,
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 6,
-                  padding: '0 8px',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: 12,
-                }}
-              >
-                <option value="">Select manager…</option>
-                {managers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName || m.email || m.id}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={onBulkAssignManager}
-                disabled={bulkProcessing || !bulkManagerId}
-              >
-                <UserCheck size={14} /> Assign manager
-              </button>
-            </div>
-          )}
-
-          {canWrite && !managerAccess && shiftTemplates.length > 0 && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <select
-                aria-label="Bulk select shift"
-                value={bulkShiftId}
-                onChange={(event) => onBulkShiftIdChange(event.target.value)}
-                disabled={bulkProcessing}
-                style={{
-                  height: 34,
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 6,
-                  padding: '0 8px',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: 12,
-                }}
-              >
-                <option value="">Select shift…</option>
-                {shiftTemplates.map((shift) => (
-                  <option key={shift.id} value={shift.id}>
-                    {shift.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={onBulkChangeShift}
-                disabled={bulkProcessing || !bulkShiftId}
-              >
-                Change shift
-              </button>
-            </div>
-          )}
 
           <button
             type="button"
@@ -308,18 +213,11 @@ export function EmployeeTable({
               <button
                 type="button"
                 className={styles.secondaryButton}
-                onClick={() => onBulkAction('activate')}
+                onClick={() => onBulkAction(allSelectedActive ? 'deactivate' : 'activate')}
                 disabled={bulkProcessing}
               >
-                <Check size={14} /> Activate
-              </button>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                onClick={() => onBulkAction('deactivate')}
-                disabled={bulkProcessing}
-              >
-                <Users size={14} /> Deactivate
+                {allSelectedActive ? <Users size={14} /> : <Check size={14} />}
+                {allSelectedActive ? 'Deactivate' : 'Activate'}
               </button>
               <button
                 type="button"
@@ -331,15 +229,6 @@ export function EmployeeTable({
               </button>
             </>
           )}
-
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={onClearSelection}
-            disabled={bulkProcessing}
-          >
-            Clear selection
-          </button>
         </div>
       )}
 
@@ -556,37 +445,6 @@ export function EmployeeTable({
           </tbody>
         </table>
       </div>
-
-      {/* Server-side / Paginated Footer */}
-      {!loading && !loadError && totalCount > 0 && (
-        <div className={styles.pagination}>
-          <span className={styles.showing}>
-            Showing {startRow.toLocaleString()}–{endRow.toLocaleString()} of {totalCount.toLocaleString()}
-          </span>
-
-          <div className={styles.paginationControls}>
-            <button
-              type="button"
-              className={styles.pageButton}
-              disabled={safePage <= 1}
-              onClick={() => onPageChange(safePage - 1)}
-            >
-              Previous
-            </button>
-            <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', padding: '0 4px' }}>
-              Page {safePage} of {totalPages}
-            </span>
-            <button
-              type="button"
-              className={styles.pageButton}
-              disabled={safePage >= totalPages}
-              onClick={() => onPageChange(safePage + 1)}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      )}
     </section>
   );
 }
