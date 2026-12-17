@@ -454,6 +454,7 @@ export default function DriversPage() {
   async function handleOpenDetails(
     driver: DriverListItem,
     rangeOverride?: { startDate?: string; endDate?: string },
+    options?: { keepDocsDrawerOpen?: boolean },
   ) {
     const activeRange = rangeOverride !== undefined ? rangeOverride : dateRange;
     try {
@@ -476,7 +477,12 @@ export default function DriversPage() {
           ? detail.kycDocuments
           : [];
 
-      if (kycDocsArray.length > 0) {
+      if (Array.isArray(detail.documents) && detail.documents.length > 0) {
+        docs = detail.documents.map((doc: any) => ({
+          ...doc,
+          fileUrl: resolveDocumentUrl(doc.fileUrl || doc.url),
+        }));
+      } else if (kycDocsArray.length > 0) {
         docs = kycDocsArray.map((doc: any, idx: number) => ({
           id: doc.id || `${detail.id}_doc_${idx}`,
           documentType: doc.type || doc.documentType || "DOCUMENT",
@@ -487,14 +493,6 @@ export default function DriversPage() {
           fileUrl: resolveDocumentUrl(doc.url || doc.fileUrl),
           verified: detail.verificationStatus === "VERIFIED",
           createdAt: doc.uploadedAt || detail.updatedAt || detail.createdAt,
-        }));
-      } else if (
-        Array.isArray(detail.documents) &&
-        detail.documents.length > 0
-      ) {
-        docs = detail.documents.map((doc: any) => ({
-          ...doc,
-          fileUrl: resolveDocumentUrl(doc.fileUrl || doc.url),
         }));
       } else {
         docs = [
@@ -660,7 +658,9 @@ export default function DriversPage() {
       setReason("");
       setActionType(null);
       setIsEditModalOpen(false);
-      setIsDocsDrawerOpen(false);
+      if (!options?.keepDocsDrawerOpen) {
+        setIsDocsDrawerOpen(false);
+      }
     } catch {
       setAlert({
         type: "error",
@@ -2020,7 +2020,11 @@ export default function DriversPage() {
           isOpen={isDocsDrawerOpen}
           onClose={() => setIsDocsDrawerOpen(false)}
           driver={selectedDriver}
-          onDocumentUpdated={() => handleOpenDetails(selectedDriver)}
+          onDocumentUpdated={() =>
+            handleOpenDetails(selectedDriver, undefined, {
+              keepDocsDrawerOpen: true,
+            })
+          }
         />
 
         {deleteConfirmDialog}

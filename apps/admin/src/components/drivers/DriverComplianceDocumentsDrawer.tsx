@@ -55,14 +55,32 @@ const SUPPORTED_DOCUMENT_SLOTS: DocumentSlotDefinition[] = [
   {
     key: "RC_BACK",
     documentType: "RC_BACK",
-    title: "Commercial Vehicle Permit / RC (Back)",
-    aliases: ["RC_BACK", "PERMIT"],
+    title: "Commercial Permit / RC (Back)",
+    aliases: ["RC_BACK"],
+  },
+  {
+    key: "COMMERCIAL_PERMIT",
+    documentType: "COMMERCIAL_PERMIT",
+    title: "Commercial / State Permit",
+    aliases: ["COMMERCIAL_PERMIT", "PERMIT"],
   },
   {
     key: "INSURANCE",
     documentType: "INSURANCE",
     title: "Vehicle Insurance",
     aliases: ["INSURANCE", "VEHICLE_INSURANCE"],
+  },
+  {
+    key: "FITNESS_CERTIFICATE",
+    documentType: "FITNESS_CERTIFICATE",
+    title: "Fitness Certificate (FC)",
+    aliases: ["FITNESS_CERTIFICATE", "FITNESS_CERT", "FC"],
+  },
+  {
+    key: "PUC",
+    documentType: "PUC",
+    title: "Pollution Under Control (PUC)",
+    aliases: ["PUC"],
   },
   {
     key: "VEHICLE_PHOTO",
@@ -87,6 +105,18 @@ const SUPPORTED_DOCUMENT_SLOTS: DocumentSlotDefinition[] = [
     documentType: "PAN_CARD",
     title: "PAN Card",
     aliases: ["PAN_CARD", "PAN"],
+  },
+  {
+    key: "CANCELLED_CHEQUE",
+    documentType: "CANCELLED_CHEQUE",
+    title: "Cancelled Cheque / Bank Passbook",
+    aliases: ["CANCELLED_CHEQUE", "BANK_PASSBOOK", "BANK_PROOF"],
+  },
+  {
+    key: "POLICE_VERIFICATION",
+    documentType: "POLICE_VERIFICATION",
+    title: "Police Verification Certificate",
+    aliases: ["POLICE_VERIFICATION"],
   },
 ];
 
