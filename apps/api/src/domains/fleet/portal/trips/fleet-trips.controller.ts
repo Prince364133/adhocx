@@ -1,13 +1,17 @@
 import {
   Controller,
   Get,
+  Post,
   Optional,
   Param,
   ParseUUIDPipe,
   Query,
   Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FleetTripsQueryDto } from '@adhocx/contracts';
@@ -15,6 +19,7 @@ import { FleetAuthGuard } from '../guards/fleet-auth.guard';
 import { FleetRolesGuard } from '../guards/fleet-roles.guard';
 import { CurrentFleetUser, FleetRequestContext } from '../guards/fleet.decorators';
 import { FleetTripsService } from './fleet-trips.service';
+import { FleetTripsImportService } from './fleet-trips-import.service';
 import { FleetExcelExportService } from '../export/fleet-excel-export.service';
 
 @ApiTags('Fleet Portal Trips')
@@ -24,6 +29,7 @@ import { FleetExcelExportService } from '../export/fleet-excel-export.service';
 export class FleetTripsController {
   constructor(
     private readonly tripsService: FleetTripsService,
+    private readonly tripsImportService: FleetTripsImportService,
     @Optional() private readonly excelExport?: FleetExcelExportService,
   ) {}
 
@@ -40,6 +46,27 @@ export class FleetTripsController {
       'Content-Disposition': `attachment; filename="fleet-trips-${new Date().toISOString().slice(0, 10)}.xlsx"`,
     });
     res.send(buffer);
+  }
+
+  @Get('import-template.xlsx')
+  @ApiOperation({ summary: 'Download the fleet historical trip import template' })
+  async downloadTripImportTemplate(@Res() res: Response) {
+    const buffer = await this.tripsImportService.createImportTemplate();
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': 'attachment; filename="fleet-trip-import-template.xlsx"',
+    });
+    res.send(buffer);
+  }
+
+  @Post('import.xlsx')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
+  @ApiOperation({ summary: 'Import historical completed or cancelled fleet trips from Excel' })
+  async importTripsExcel(
+    @CurrentFleetUser() user: FleetRequestContext,
+    @UploadedFile() file: { buffer: Buffer; size: number } | undefined,
+  ) {
+    return this.tripsImportService.importWorkbook(user.fleetId, file);
   }
 
   @Get()

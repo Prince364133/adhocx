@@ -2349,6 +2349,7 @@ export interface FleetListItem {
   name: string;
   code: string;
   ownerName: string;
+  profilePhotoUrl?: string | null;
   phone: string;
   email: string | null;
   status: "ACTIVE" | "INACTIVE";

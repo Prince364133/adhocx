@@ -10,6 +10,7 @@ import {
   IsString,
   Min,
   MinLength,
+  IsUrl,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
@@ -55,6 +56,11 @@ export class CreateFleetDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsNotEmpty({ message: 'Fleet profile photo is required' })
+  @IsString()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  profilePhotoUrl!: string;
 
   @IsOptional()
   @IsString()

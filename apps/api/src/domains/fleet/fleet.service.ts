@@ -124,6 +124,7 @@ export class FleetService {
       address: f.address,
       gstin: f.gstin,
       notes: f.notes,
+      profilePhotoUrl: f.profilePhotoUrl,
       kycDocuments: f.kycDocuments,
       totalDrivers: f._count.drivers,
       createdAt: f.createdAt,
@@ -280,6 +281,9 @@ export class FleetService {
    * Registers a new fleet with validation and automatic Fleet Code assignment.
    */
   public async createFleet(dto: CreateFleetDto, adminId?: string) {
+    if (!dto.profilePhotoUrl?.trim()) {
+      throw new BadRequestException('Fleet profile photo is required.');
+    }
     let code = dto.code ? dto.code.trim().toUpperCase() : '';
     if (code) {
       const existing = await this.db.fleet.findUnique({
@@ -307,6 +311,7 @@ export class FleetService {
       address: dto.address ? dto.address.trim() : null,
       gstin: dto.gstin ? dto.gstin.trim().toUpperCase() : null,
       notes: dto.notes ? dto.notes.trim() : null,
+      profilePhotoUrl: dto.profilePhotoUrl.trim(),
       status: 'ACTIVE' as const,
     };
 

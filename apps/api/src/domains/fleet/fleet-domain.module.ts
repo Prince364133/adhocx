@@ -31,6 +31,7 @@ import { FleetSupportController } from './portal/support/fleet-support.controlle
 import { FleetSupportService } from './portal/support/fleet-support.service';
 import { FleetTripsController } from './portal/trips/fleet-trips.controller';
 import { FleetTripsService } from './portal/trips/fleet-trips.service';
+import { FleetTripsImportService } from './portal/trips/fleet-trips-import.service';
 import { FleetExcelExportService } from './portal/export/fleet-excel-export.service';
 
 /**
@@ -69,6 +70,7 @@ import { FleetExcelExportService } from './portal/export/fleet-excel-export.serv
     FleetSupportService,
     FleetNotificationsService,
     FleetTripsService,
+    FleetTripsImportService,
     FleetExcelExportService,
   ],
   exports: [
@@ -85,6 +87,7 @@ import { FleetExcelExportService } from './portal/export/fleet-excel-export.serv
     FleetSupportService,
     FleetNotificationsService,
     FleetTripsService,
+    FleetTripsImportService,
     FleetExcelExportService,
     DriversModule,
     VehiclesModule,

@@ -21,6 +21,7 @@ export class FleetAuthUserDto {
   phone!: string;
   role!: FleetAdminRole;
   permissions!: string[];
+  profilePhotoUrl?: string;
 }
 
 export class FleetAuthResponseDto {

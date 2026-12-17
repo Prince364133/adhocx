@@ -2814,9 +2814,10 @@ model Fleet {
   status        FleetStatus     @default(ACTIVE)
   city          String?         @db.VarChar(80)
   address       String?
-  gstin         String?         @db.VarChar(30)
-  notes         String?
-  kycDocuments  Json?           @map("kyc_documents")
+  gstin           String?         @db.VarChar(30)
+  notes           String?
+  profilePhotoUrl String?         @map("profile_photo_url")
+  kycDocuments    Json?           @map("kyc_documents")
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
 

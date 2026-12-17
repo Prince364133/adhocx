@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Truck,
@@ -100,6 +100,8 @@ export default function FleetListPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const [showPortalPassword, setShowPortalPassword] = useState(false);
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
+  const profilePhotoInputRef = useRef<HTMLInputElement>(null);
   const [createForm, setCreateForm] = useState({
     name: "",
     code: "",
@@ -223,6 +225,18 @@ export default function FleetListPage() {
       setFeedback({ type: "error", message: "Please fill in all required fields (Fleet Name, Owner Name, Phone)." });
       return;
     }
+    if (!profilePhotoFile) {
+      setFeedback({ type: "error", message: "A fleet profile photo is required." });
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(profilePhotoFile.type)) {
+      setFeedback({ type: "error", message: "Upload a JPG, PNG, or WebP fleet profile photo." });
+      return;
+    }
+    if (profilePhotoFile.size > 2 * 1024 * 1024) {
+      setFeedback({ type: "error", message: "Fleet profile photo must be 2 MB or smaller." });
+      return;
+    }
     const pwd = createForm.portalPassword.trim();
     if (pwd && pwd.length < 8) {
       setFeedback({ type: "error", message: "Fleet Portal password must be at least 8 characters." });
@@ -234,6 +248,7 @@ export default function FleetListPage() {
     }
     setCreateSubmitting(true);
     try {
+      const photo = await adminApi.uploadAdminMedia(profilePhotoFile, "fleet_profile_photo");
       const created = await adminApi.createFleet({
         name: createForm.name.trim(),
         code: createForm.code.trim() || undefined,
@@ -245,9 +260,12 @@ export default function FleetListPage() {
         gstin: createForm.gstin.trim() || undefined,
         notes: createForm.notes.trim() || undefined,
         portalPassword: pwd || undefined,
+        profilePhotoUrl: photo.url,
       });
       setShowCreateModal(false);
       setShowPortalPassword(false);
+      setProfilePhotoFile(null);
+      if (profilePhotoInputRef.current) profilePhotoInputRef.current.value = "";
       setCreateForm({
         name: "",
         code: "",
@@ -1362,6 +1380,32 @@ export default function FleetListPage() {
                 fontSize: "13.5px",
               }}
             />
+          </div>
+
+          <div>
+            <label htmlFor="fleet-profile-photo" style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+              Fleet Profile Photo / Logo <span style={{ color: "red" }}>*</span>
+            </label>
+            <input
+              ref={profilePhotoInputRef}
+              id="fleet-profile-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              required
+              onChange={(event) => setProfilePhotoFile(event.target.files?.[0] || null)}
+              style={{
+                width: "100%",
+                padding: "8px 12px",
+                borderRadius: "6px",
+                border: "1px solid var(--border-subtle)",
+                backgroundColor: "var(--bg-surface)",
+                color: "var(--text-primary)",
+                fontSize: "13px",
+              }}
+            />
+            <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginTop: "4px" }}>
+              JPG, PNG, or WebP; maximum 2 MB.
+            </div>
           </div>
 
           <div>

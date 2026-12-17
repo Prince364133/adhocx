@@ -22,6 +22,7 @@ import type {
   FleetSupportTicketDetailDto,
   FleetSupportTicketDto,
   FleetTripDetailDto,
+  FleetTripImportResultDto,
   FleetTripListItemDto,
   PresignFleetSupportAttachmentDto,
   ReassignFleetVehicleDto,
@@ -242,6 +243,35 @@ export const fleetApi = {
     a.download = `fleet-trips-${new Date().toISOString().slice(0, 10)}.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
+  },
+  downloadTripImportTemplate: async () => {
+    const token = getFleetToken();
+    const res = await fetch(`${getFleetApiBaseUrl()}/trips/import-template.xlsx`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Unable to download the trip import template.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'fleet-trip-import-template.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+  importTripsExcel: async (file: File) => {
+    const token = getFleetToken();
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(`${getFleetApiBaseUrl()}/trips/import.xlsx`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.message || 'Unable to import trips from this workbook.');
+    }
+    return res.json() as Promise<FleetTripImportResultDto>;
   },
   reassignVehicle: (driverId: string, dto: ReassignFleetVehicleDto) =>
     fleetRequest<{ id: string; fullName: string; vehiclePlate: string }>(`/drivers/${driverId}/vehicle`, {

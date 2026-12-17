@@ -12,6 +12,7 @@ import {
   FleetLoginDto,
 } from '@adhocx/contracts';
 import { verifyPassword } from '../../../../common/utils/password.util';
+import { StorageService } from '../../../../common/storage/storage.service';
 import { resolveJwtSecret } from '../../../../config/auth.config';
 import { DatabaseService } from '../../../../database/database.service';
 import { FleetRequestContext } from '../guards/fleet.decorators';
@@ -22,6 +23,7 @@ export class FleetAuthService {
     private readonly db: DatabaseService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly storage: StorageService,
   ) {}
 
   async login(dto: FleetLoginDto): Promise<FleetAuthResponseDto> {
@@ -90,6 +92,7 @@ export class FleetAuthService {
       fleetId: user.fleetId,
       fleetName: user.fleet.name,
       fleetCode: user.fleet.code,
+      profilePhotoUrl: (await this.storage.getDocumentAccessUrl(user.fleet.profilePhotoUrl)) || undefined,
       fullName: user.fullName,
       email: user.email || undefined,
       phone: user.phone,
@@ -120,6 +123,7 @@ export class FleetAuthService {
       fleetId: user.fleetId,
       fleetName: user.fleet.name,
       fleetCode: user.fleet.code,
+      profilePhotoUrl: (await this.storage.getDocumentAccessUrl(user.fleet.profilePhotoUrl)) || undefined,
       fullName: user.fullName,
       email: user.email || undefined,
       phone: user.phone,
