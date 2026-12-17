@@ -1,9 +1,8 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import EnterpriseLeadForm from '../components/EnterpriseLeadForm';
 
-const pageTitle = "Employee Transport Service in Hyderabad | AdhocX";
-const pageDescription = "Explore AdhocX corporate commute solutions in Hyderabad: employee shift pickups, night safety, executive cabs and verified yellow-plate commercial fleets.";
+const pageTitle = "AdhocX Services | Transport, Fleet & Driver Solutions";
+const pageDescription = "AdhocX coordinates corporate employee transportation across Hyderabad — shift planning, fleet partnerships and driver operations, supported by technology.";
 const canonicalUrl = "https://www.adhocx.com/services";
 
 const breadcrumbList = [
@@ -47,8 +46,8 @@ const jsonLd = [
     "@context": "https://schema.org",
     "@type": "Service",
     "@id": "https://www.adhocx.com/services#service",
-    "name": "AdhocX Corporate Employee Transportation Services in Hyderabad",
-    "serviceType": "Corporate Employee Commute Management",
+    "name": "AdhocX Corporate Mobility Services",
+    "serviceType": "Corporate Ground Transportation Platform",
     "provider": {
       "@type": "Organization",
       "@id": "https://www.adhocx.com/#organization",
@@ -82,47 +81,35 @@ const jsonLd = [
       {
         "@type": "Place",
         "name": "Kondapur"
-      },
-      {
-        "@type": "Place",
-        "name": "Pocharam"
       }
     ],
     "description": pageDescription,
     "hasOfferCatalog": {
       "@type": "OfferCatalog",
-      "name": "Corporate Ground Transportation Portfolio",
+      "name": "AdhocX Service Portfolio",
       "itemListElement": [
         {
           "@type": "Offer",
           "itemOffered": {
             "@type": "Service",
-            "name": "Scheduled Shift Pickups & Drops",
-            "description": "Automated fulfillment of approved corporate rosters for morning logins, evening logouts, and overnight shifts with clustered routing."
+            "name": "Employee Transport",
+            "description": "Corporate employee transportation with shift planning, compatible pickup grouping and coordinated trips for companies in Hyderabad."
           }
         },
         {
           "@type": "Offer",
           "itemOffered": {
             "@type": "Service",
-            "name": "Women's Night Safety & Escort Governance",
-            "description": "Telangana Transport and Cyberabad Security Council (SCSC) compliant night safety protocols, safe routing, and security guard escort integration."
+            "name": "Fleet Management",
+            "description": "Fleet-owner partnership with driver and vehicle management, trip visibility and earnings information."
           }
         },
         {
           "@type": "Offer",
           "itemOffered": {
             "@type": "Service",
-            "name": "Executive Travel & RGIA Airport Transfers",
-            "description": "On-demand executive spot cabs and pre-booked airport transfers with flight tracking and premium commercial vehicles."
-          }
-        },
-        {
-          "@type": "Offer",
-          "itemOffered": {
-            "@type": "Service",
-            "name": "Verified Commercial Yellow-Plate Fleet",
-            "description": "Strictly 100% yellow-board 4-seater sedans and 6/7-seater MUVs with calibrated speed governors and digitized document audits."
+            "name": "Drivers",
+            "description": "Driver partner network offering scheduled corporate trips to commercial cab owners and drivers in Hyderabad."
           }
         }
       ]
@@ -139,7 +126,7 @@ const jsonLd = [
   ogDescription={pageDescription}
   ogType="website"
   ogImage="https://www.adhocx.com/images/hero-corporate-commute.jpg"
-  ogImageAlt="AdhocX Verified Commercial Cab Fleet and Employee Transportation in Hyderabad"
+  ogImageAlt="AdhocX Corporate Mobility Services Platform"
   activeNav="services"
   breadcrumbs={breadcrumbList}
   jsonLd={jsonLd}
@@ -154,24 +141,20 @@ const jsonLd = [
         <div class="services-hero-content">
           <!-- Main H1 Headline -->
           <h1 class="services-hero-h1">
-            <span class="services-h1-line">Complete Employee Transportation.</span>
-            <span class="services-h1-line gradient-text">Automated from Roster to Ride.</span>
+            <span class="services-h1-line">One Platform.</span>
+            <span class="services-h1-line gradient-text">Three Core Services.</span>
           </h1>
 
           <!-- Descriptive Lead Paragraph -->
           <p class="services-hero-desc">
-            Replace fragmented WhatsApp groups, unvetted middleman brokers, and disputed paper duty slips. <span class="brand-inline">Adhoc<span class="brand-accent">X</span></span> contracts directly with enterprises to deliver safe, predictable employee commutes across Hyderabad's premier technology corridors.
+            AdhocX provides coordinated corporate transportation services supported by technology — for companies, fleet owners, and drivers across Hyderabad and Telangana. Explore our three service categories below.
           </p>
 
           <!-- Primary CTAs -->
           <div class="services-hero-ctas">
-            <a href="#request-proposal" class="btn-cta-primary" id="btn-hero-quote">
-              <span>Request Corporate Mobility Proposal</span>
-              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
-            </a>
-            <a href="#core-services" class="btn-cta-secondary" id="btn-hero-explore">
-              <span>Explore Service Modules</span>
-              <span class="btn-arrow btn-arrow-down" aria-hidden="true">&darr;</span>
+            <a href="#services-grid" class="btn-cta-primary" id="btn-hero-explore">
+              <span>Explore Services</span>
+              <span class="btn-arrow" aria-hidden="true">&darr;</span>
             </a>
           </div>
 
@@ -181,33 +164,32 @@ const jsonLd = [
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
-              <span>Direct Enterprise Agreement</span>
+              <span>Hyderabad &amp; Telangana</span>
             </span>
             <span class="micro-trust-dot" aria-hidden="true">&bull;</span>
             <span class="micro-trust-item">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
-              <span>Zero Broker Markups</span>
+              <span>Commercial Vehicle Fleet</span>
             </span>
             <span class="micro-trust-dot" aria-hidden="true">&bull;</span>
             <span class="micro-trust-item">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
-              <span>Same-Day Rate Card Turnaround</span>
+              <span>Driver Settlements</span>
             </span>
           </div>
         </div>
 
-        <!-- Hero Visual Column: Vehicle Photography + Transportation Tracking Dashboard HUD -->
+        <!-- Hero Visual Column: Simplified Platform Overview -->
         <div class="services-hero-visual">
           <div class="hero-image-card">
-            <!-- Realistic Corporate Commercial Vehicle Photograph -->
             <div class="hero-image-wrapper">
               <img
                 src="/images/hero-corporate-commute.jpg"
-                alt="AdhocX White Commercial Sedan with Yellow Number Plate Stationed at HITEC City Hyderabad Tech Park"
+                alt="AdhocX Corporate Mobility Platform Overview"
                 width="1200"
                 height="670"
                 class="hero-main-photo"
@@ -218,39 +200,48 @@ const jsonLd = [
               <div class="hero-image-gradient-overlay" aria-hidden="true"></div>
             </div>
 
-            <!-- Transportation Tracking Dashboard HUD -->
-            <div class="hero-tracking-hud" role="region" aria-label="Live Fleet Telemetry Dashboard HUD">
+            <!-- Platform Overview HUD -->
+            <div class="hero-tracking-hud" role="region" aria-label="Platform Services Overview">
               <div class="hud-top-bar">
                 <div class="hud-status-indicator">
                   <span class="hud-live-ping" aria-hidden="true"></span>
-                  <span class="hud-status-text">COMMAND CENTER ACTIVE</span>
+                  <span class="hud-status-text">PLATFORM ACTIVE</span>
                 </div>
-                <span class="hud-corridor-tag">
-                  <span class="hud-corridor-ping" aria-hidden="true"></span>
-                  <span>HITEC CITY &bull; GACHIBOWLI</span>
-                </span>
+                <div class="hud-corridor-tags">
+                  <span class="hud-corridor-tag">
+                    <span class="hud-corridor-ping" aria-hidden="true"></span>
+                    <span>ETS SOFTWARE</span>
+                  </span>
+                  <span class="hud-corridor-tag">
+                    <span class="hud-corridor-ping" aria-hidden="true"></span>
+                    <span>FLEET MANAGEMENT</span>
+                  </span>
+                  <span class="hud-corridor-tag">
+                    <span class="hud-corridor-ping" aria-hidden="true"></span>
+                    <span>DRIVERS</span>
+                  </span>
+                </div>
               </div>
 
               <div class="hud-details-grid">
                 <div class="hud-stat-cell">
-                  <span class="hud-stat-label">Active Vehicle Class</span>
-                  <strong class="hud-stat-value">Commercial White Dzire</strong>
-                  <span class="hud-stat-sub"><span class="badge-plate">TS 09 UB 4821</span> &bull; Yellow-Plate</span>
+                  <span class="hud-stat-label">Service 01</span>
+                  <strong class="hud-stat-value">Employee Transport</strong>
+                  <span class="hud-stat-sub">Corporate Commutes</span>
                 </div>
                 <div class="hud-stat-cell">
-                  <span class="hud-stat-label">Shift Commuter Load</span>
-                  <strong class="hud-stat-value">4 / 4 Commuters</strong>
-                  <span class="hud-stat-sub text-success-sm">&check; OTP Boarding Verified</span>
+                  <span class="hud-stat-label">Service 02</span>
+                  <strong class="hud-stat-value">Fleet Management</strong>
+                  <span class="hud-stat-sub">Owner Operations</span>
                 </div>
                 <div class="hud-stat-cell">
-                  <span class="hud-stat-label">Spatial Geofence</span>
-                  <strong class="hud-stat-value">Corridor Enforced</strong>
-                  <span class="hud-stat-sub">0 Route Deviation</span>
+                  <span class="hud-stat-label">Service 03</span>
+                  <strong class="hud-stat-value">Drivers</strong>
+                  <span class="hud-stat-sub">Partner Network</span>
                 </div>
                 <div class="hud-stat-cell">
-                  <span class="hud-stat-label">3-Way Reconciliation</span>
-                  <strong class="hud-stat-value">Automated Audit</strong>
-                  <span class="hud-stat-sub text-purple-sm">Roster = GPS = GST Invoice</span>
+                  <span class="hud-stat-label">Coverage</span>
+                  <strong class="hud-stat-value">Hyderabad &amp; Telangana</strong>
                 </div>
               </div>
             </div>
@@ -261,777 +252,289 @@ const jsonLd = [
   </section>
 
   <!-- =========================================================================
-       2. FOUR TRUST INDICATORS BAR
+       2. SERVICES GRID — THREE DEDICATED SERVICE CARDS
        ========================================================================= -->
-  <section class="trust-indicators-bar" aria-label="AdhocX Core Commitments and Fleet Standards">
-    <div class="container">
-      <div class="trust-indicators-grid">
-        <!-- Trust Indicator 1 -->
-        <div class="trust-card trust-card-purple">
-          <div class="trust-card-body">
-            <div class="trust-card-top">
-              <div class="trust-icon-box" aria-hidden="true">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="7" width="20" height="14" rx="2"></rect>
-                  <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                </svg>
-              </div>
-              <h2 class="trust-title">100% Commercial</h2>
-              <span class="trust-badge">01 &bull; FLEET</span>
-            </div>
-            <div class="trust-content">
-              <p class="trust-desc">Yellow-Board Fleet Only (Dzire, Ertiga, Innova).</p>
-            </div>
-          </div>
-          <div class="trust-card-footer">
-            <span class="trust-footer-dot" aria-hidden="true"></span>
-            <span>Zero White-Plate Cabs</span>
-          </div>
-        </div>
-
-        <!-- Trust Indicator 2 -->
-        <div class="trust-card trust-card-green">
-          <div class="trust-card-body">
-            <div class="trust-card-top">
-              <div class="trust-icon-box" aria-hidden="true">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="16" y1="13" x2="8" y2="13"></line>
-                  <line x1="16" y1="17" x2="8" y2="17"></line>
-                  <polyline points="10 9 9 9 8 9"></polyline>
-                </svg>
-              </div>
-              <h2 class="trust-title">Direct Contract</h2>
-              <span class="trust-badge">02 &bull; DIRECT</span>
-            </div>
-            <div class="trust-content">
-              <p class="trust-desc">No Third-Party Broker Intermediaries.</p>
-            </div>
-          </div>
-          <div class="trust-card-footer">
-            <span class="trust-footer-dot" aria-hidden="true"></span>
-            <span>0% Broker Commission</span>
-          </div>
-        </div>
-
-        <!-- Trust Indicator 3 -->
-        <div class="trust-card trust-card-orange">
-          <div class="trust-card-body">
-            <div class="trust-card-top">
-              <div class="trust-icon-box" aria-hidden="true">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="12" y1="6" x2="12" y2="12"></line>
-                  <line x1="12" y1="12" x2="16" y2="14"></line>
-                </svg>
-              </div>
-              <h2 class="trust-title">24/7 Command Center</h2>
-              <span class="trust-badge">03 &bull; DISPATCH</span>
-            </div>
-            <div class="trust-content">
-              <p class="trust-desc">Live Telemetry, SOS &amp; Rapid Dispatch Support.</p>
-            </div>
-          </div>
-          <div class="trust-card-footer">
-            <span class="trust-footer-dot" aria-hidden="true"></span>
-            <span>&lt; 90s Spot Response</span>
-          </div>
-        </div>
-
-        <!-- Trust Indicator 4 -->
-        <div class="trust-card trust-card-indigo">
-          <div class="trust-card-body">
-            <div class="trust-card-top">
-              <div class="trust-icon-box" aria-hidden="true">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </div>
-              <h2 class="trust-title">3-Way Audit</h2>
-              <span class="trust-badge">04 &bull; BILLING</span>
-            </div>
-            <div class="trust-content">
-              <p class="trust-desc">Roster vs. GPS Geofence vs. GST Invoice.</p>
-            </div>
-          </div>
-          <div class="trust-card-footer">
-            <span class="trust-footer-dot" aria-hidden="true"></span>
-            <span>SAP &amp; ERP Ready</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================================
-       3. CORE MOBILITY SERVICES (Alternating Image & Text Layouts)
-       ========================================================================= -->
-  <section class="section-padding core-services-section" id="core-services">
+  <section class="section-padding services-grid-section" id="services-grid">
     <div class="container">
       <!-- Section Header -->
       <div class="section-intro">
-        <span class="section-eyebrow">CORE MOBILITY SERVICES</span>
+        <span class="section-eyebrow">OUR SERVICES</span>
         <h2 class="section-title">
-          Engineered for Corporate Scale &amp; <span class="title-accent">Commuter Peace of Mind.</span>
+          Three Platforms. <span class="title-accent">One Unified Mobility Stack.</span>
         </h2>
         <p class="section-subtitle">
-          From high-volume daily shift pickups to executive travel, AdhocX provides unified corporate ground transport under one service agreement.
+          AdhocX works with companies, fleet owners and drivers to coordinate employee transportation across Hyderabad — bringing trip planning, fleet operations and driver activity into one connected process.
         </p>
       </div>
 
-      <!-- Alternating Services Stack -->
-      <div class="services-stack">
-        <!-- SERVICE 01: SCHEDULED SHIFT PICKUPS & DROPS -->
-        <article class="service-item-row service-item-purple" id="shift-commute">
-          <div class="service-content-col">
-            <div class="service-badge-row">
-              <span class="service-pill-badge">SERVICE 01</span>
-              <span class="badge-text-sub">ROSTER AUTOMATION</span>
-            </div>
-            <h3 class="service-h3">
-              Scheduled Shift Pickups &amp; Drops
-            </h3>
-            <p class="service-paragraph">
-              Automated fulfillment of approved corporate rosters for morning logins, evening logouts, and overnight shifts. Clustered routing groups employees logically to minimize commute durations.
-            </p>
-            <div class="service-features-list">
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">Doorstep &amp; nodal stop optimization with 5-minute dwell buffers.</span>
-              </div>
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">Dynamic OTP/QR boarding verification prevents passenger mix-ups.</span>
-              </div>
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">Corporate cutoff policy enforcement for orderly roster changes.</span>
-              </div>
-            </div>
-            <div class="service-action-wrap">
-              <a href="#request-proposal" class="service-btn-primary" id="btn-cta-shift">
-                <span>Request Shift Commute Proposal</span>
-                <span class="btn-arrow" aria-hidden="true">&rarr;</span>
-              </a>
-              <a href="/ets" class="service-btn-secondary">
-                <span>Explore ETS Software</span>
-              </a>
-            </div>
+      <!-- Services Grid -->
+      <div class="services-grid">
+        <!-- SERVICE 01: EMPLOYEE TRANSPORT -->
+        <article class="service-card service-card-purple">
+          <div class="service-card-media">
+            <img
+              src="/images/service-shift-commute.jpg"
+              alt="Employees boarding coordinated shift transportation arranged by AdhocX"
+              width="800"
+              height="450"
+              loading="lazy"
+              decoding="async"
+            />
           </div>
-
-          <div class="service-visual-col">
-            <div class="service-image-card">
-              <img
-                src="/images/service-shift-commute.jpg"
-                alt="AdhocX Corporate employees boarding yellow-board commercial cab outside HITEC City campus"
-                width="1200"
-                height="670"
-                class="service-img"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
+          <div class="service-card-header">
+            <span class="service-card-number">01</span>
+            <span class="service-card-badge">FOR COMPANIES</span>
           </div>
-        </article>
-
-        <!-- SERVICE 02: WOMEN'S NIGHT SAFETY & ESCORT GOVERNANCE (Reversed Layout) -->
-        <article class="service-item-row service-item-reversed service-item-green" id="night-safety">
-          <div class="service-content-col">
-            <div class="service-badge-row">
-              <span class="service-pill-badge service-pill-green">SERVICE 02</span>
-              <span class="badge-alert-pill">SAFETY ASSURED</span>
-            </div>
-            <h3 class="service-h3">
-              Women's Night Safety &amp; Escort Governance
-            </h3>
-            <p class="service-paragraph">
-              Comprehensive night safety protocols designed in strict compliance with Telangana Department of Transport and Cyberabad Security Council (SCSC) guidelines for corporate night shifts.
-            </p>
-            <div class="service-features-list">
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">First-pickup and last-drop female safety routing protocols.</span>
-              </div>
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">Mandatory verified security guard escort integration where mandated.</span>
-              </div>
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">In-app safe-reach confirmation and continuous GPS corridor tracking.</span>
-              </div>
-            </div>
-            <div class="service-action-wrap">
-              <a href="#request-proposal" class="service-btn-primary" id="btn-cta-safety">
-                <span>Request Night Safety Plan</span>
-                <span class="btn-arrow" aria-hidden="true">&rarr;</span>
-              </a>
-              <a href="/safety" class="service-btn-secondary">
-                <span>Duty of Care &amp; Escort Protocols</span>
-              </a>
-            </div>
-          </div>
-
-          <div class="service-visual-col">
-            <div class="service-image-card">
-              <img
-                src="/images/service-night-safety.jpg"
-                alt="AdhocX Reassuring night corporate transportation environment with safe commercial cabs"
-                width="1200"
-                height="800"
-                class="service-img"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-          </div>
-        </article>
-
-        <!-- SERVICE 03: EXECUTIVE TRAVEL & RGIA AIRPORT TRANSFERS -->
-        <article class="service-item-row service-item-orange" id="executive-airport">
-          <div class="service-content-col">
-            <div class="service-badge-row">
-              <span class="service-pill-badge service-pill-orange">SERVICE 03</span>
-              <span class="badge-text-sub">EXECUTIVE MOBILITY</span>
-            </div>
-            <h3 class="service-h3">
-              Executive Travel &amp; RGIA Airport Transfers
-            </h3>
-            <p class="service-paragraph">
-              On-demand executive spot cabs and pre-booked airport transfers for senior management, visiting client delegations, and corporate board members across Hyderabad.
-            </p>
-            <div class="service-features-list">
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">Top-tier fleet: Innova Crysta, Hycross, Ertiga &amp; executive sedans.</span>
-              </div>
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">Flight tracking integration ensures drivers are stationed on time.</span>
-              </div>
-              <div class="service-feature-item">
-                <span class="feature-check" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
-                </span>
-                <span class="feature-text">Masked virtual calling protects corporate executive contact privacy.</span>
-              </div>
-            </div>
-            <div class="service-action-wrap">
-              <a href="#request-proposal" class="service-btn-primary" id="btn-cta-exec">
-                <span>Request Executive Fleet Proposal</span>
-                <span class="btn-arrow" aria-hidden="true">&rarr;</span>
-              </a>
-              <a href="/pricing" class="service-btn-secondary">
-                <span>View Rate Cards</span>
-              </a>
-            </div>
-          </div>
-
-          <div class="service-visual-col">
-            <div class="service-image-card">
-              <img
-                src="/images/service-company-to-home.jpg"
-                alt="AdhocX Commercial Innova Yellow-Plate Cab Safely Dropping a Corporate Employee from Tech Park Office to Home in Hyderabad"
-                width="1200"
-                height="670"
-                class="service-img"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================================
-       4. VERIFIED COMMERCIAL FLEET (Strictly Yellow-Plate)
-       ========================================================================= -->
-  <section class="section-padding fleet-section" id="fleet-categories">
-    <div class="container">
-      <!-- Section Header -->
-      <div class="section-intro">
-        <span class="section-eyebrow">VERIFIED COMMERCIAL FLEET</span>
-        <h2 class="section-title">
-          Strictly Commercial <span class="title-accent">Yellow-Plate Vehicles.</span>
-        </h2>
-        <p class="section-subtitle">
-          AdhocX enforces a 100% yellow-plate commercial fleet mandate. We never dispatch private white-plate cars or uninspected vehicles.
-        </p>
-      </div>
-
-      <!-- Fleet Overview Hero Banner -->
-      <div class="fleet-overview-card">
-        <div class="fleet-overview-img-wrap">
-          <img
-            src="/corporate-cab-fleet.jpg"
-            alt="AdhocX Verified Commercial 4-Seater and 7-Seater Cab Fleet in Hyderabad"
-            width="1376"
-            height="768"
-            class="fleet-overview-img"
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
-        <div class="fleet-overview-copy">
-          <div class="fleet-badge-row">
-            <span class="badge-plate-large">100% COMMERCIAL MANDATE</span>
-            <span class="fleet-reg-note">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-              <span>RTO Commercial Permits Only</span>
-            </span>
-          </div>
-          <h3 class="fleet-overview-title">Enterprise Commercial Cab Fleet in Hyderabad</h3>
-          <p class="fleet-overview-desc">
-            Serving HITEC City, Gachibowli, Financial District, Kondapur, and Pocharam. Every car operates under valid commercial contracts with digital compliance records maintained in the AdhocX enterprise repository. Explore our <a href="/vendors" class="fleet-inline-link">vendor partner sourcing</a> or discover <a href="/drivers" class="fleet-inline-link">driver network opportunities</a>.
+          <h3 class="service-card-title">Employee Transport</h3>
+          <p class="service-card-desc">
+            End-to-end corporate employee transportation — shift planning, grouping employees with compatible pickups into routes, and coordinating vehicles and drivers for planned trips.
           </p>
-          <div class="fleet-quick-metrics">
-            <div class="quick-metric-item">
-              <strong style="color: var(--marketing-text-5728b2, #5728B2);">80 km/h</strong>
-              <span>Speed Governor</span>
-            </div>
-            <div class="quick-metric-item">
-              <strong style="color: var(--marketing-text-0f172a, #0F172A);">AIS-140</strong>
-              <span>Live GPS Telemetry</span>
-            </div>
-            <div class="quick-metric-item">
-              <strong style="color: var(--marketing-text-16a34a, #16A34A);">100% Digital</strong>
-              <span>Pre-Dispatch Audit</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- FLEET CATEGORY 1: 4-SEATER COMMERCIAL SEDANS -->
-      <div class="fleet-category-block" id="sedan-fleet">
-        <div class="fleet-cat-header">
-          <div>
-            <div class="cat-pill">FLEET CLASS 01</div>
-            <h3 class="fleet-cat-h3">4-Seater Commercial Sedans</h3>
-            <p class="fleet-cat-desc">
-              Maruti Suzuki Dzire, Toyota Etios, Tata Tigor EV. Clean interiors, AC, calibrated speed governors, and GPS tracking.
-            </p>
-          </div>
-          <span class="badge badge-primary">Daily Commute & Point-to-Point</span>
-        </div>
-
-        <div class="vehicle-cards-grid">
-          <!-- Maruti Suzuki Dzire -->
-          <div class="vehicle-card">
-            <div class="vehicle-img-wrap">
-              <img
-                src="/images/fleet/fleet-dzire.jpg"
-                alt="Maruti Suzuki Dzire Commercial Fleet Sedan in Hyderabad"
-                width="800"
-                height="520"
-                class="vehicle-img"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="vehicle-tag">Maruti Suzuki</span>
-            </div>
-            <div class="vehicle-card-body">
-              <h4 class="vehicle-name">Maruti Suzuki Dzire</h4>
-              <div class="vehicle-specs">
-                <span class="spec-chip">4 Commuters + 1 Driver</span>
-                <span class="spec-chip">Commercial Yellow Plate</span>
-                <span class="spec-chip">Speed Governor 80 km/h</span>
-                <span class="spec-chip">High Mileage Efficiency</span>
-              </div>
-              <p class="vehicle-note">Hyderabad's benchmark corporate commute sedan. Dual airbags, calibrated AC, and spacious boot space for office shifts.</p>
-            </div>
-          </div>
-
-          <!-- Toyota Etios -->
-          <div class="vehicle-card">
-            <div class="vehicle-img-wrap">
-              <img
-                src="/images/fleet/fleet-etios.jpg"
-                alt="Toyota Etios Commercial Sedan for Corporate Ground Mobility"
-                width="800"
-                height="520"
-                class="vehicle-img"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="vehicle-tag">Toyota</span>
-            </div>
-            <div class="vehicle-card-body">
-              <h4 class="vehicle-name">Toyota Etios</h4>
-              <div class="vehicle-specs">
-                <span class="spec-chip">4 Commuters + 1 Driver</span>
-                <span class="spec-chip">Commercial Yellow Plate</span>
-                <span class="spec-chip">Extra Rear Legroom</span>
-                <span class="spec-chip">592L Trunk Capacity</span>
-              </div>
-              <p class="vehicle-note">Renowned Japanese durability with superior passenger cabin comfort and smooth highway suspension for long corridor transits.</p>
-            </div>
-          </div>
-
-          <!-- Tata Tigor EV -->
-          <div class="vehicle-card">
-            <div class="vehicle-img-wrap">
-              <img
-                src="/images/fleet/fleet-tigor-ev.jpg"
-                alt="Tata Tigor EV Zero-Emission Corporate Electric Sedan"
-                width="800"
-                height="520"
-                class="vehicle-img"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="vehicle-tag">Tata Motors</span>
-            </div>
-            <div class="vehicle-card-body">
-              <h4 class="vehicle-name">Tata Tigor EV</h4>
-              <div class="vehicle-specs">
-                <span class="spec-chip">4 Commuters + 1 Driver</span>
-                <span class="spec-chip">100% Electric (ESG Green)</span>
-                <span class="spec-chip">Commercial Plate</span>
-                <span class="spec-chip">Zero Carbon Tailpipe</span>
-              </div>
-              <p class="vehicle-note">Empowers enterprises to hit corporate sustainability and Scope-3 carbon reduction targets across daily employee commutes.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- FLEET CATEGORY 2: 6 & 7-SEATER COMMERCIAL MUVs -->
-      <div class="fleet-category-block" id="muv-fleet">
-        <div class="fleet-cat-header">
-          <div>
-            <div class="cat-pill">FLEET CLASS 02</div>
-            <h3 class="fleet-cat-h3">6 & 7-Seater Commercial MUVs</h3>
-            <p class="fleet-cat-desc">
-              Maruti Ertiga, XL6, Kia Carens, Toyota Innova Crysta. Ideal for high-efficiency nodal routes and grouped team shifts.
-            </p>
-          </div>
-          <span class="badge badge-primary">High-Efficiency Nodal Shifts</span>
-        </div>
-
-        <div class="vehicle-cards-grid vehicle-grid-4">
-          <!-- Maruti Ertiga -->
-          <div class="vehicle-card">
-            <div class="vehicle-img-wrap">
-              <img
-                src="/images/fleet/fleet-ertiga.jpg"
-                alt="Maruti Suzuki Ertiga Commercial 6 and 7-Seater MUV"
-                width="800"
-                height="520"
-                class="vehicle-img"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="vehicle-tag">Maruti Suzuki</span>
-            </div>
-            <div class="vehicle-card-body">
-              <h4 class="vehicle-name">Maruti Suzuki Ertiga</h4>
-              <div class="vehicle-specs">
-                <span class="spec-chip">6–7 Commuters</span>
-                <span class="spec-chip">Commercial Yellow Plate</span>
-                <span class="spec-chip">Dual Roof AC Vents</span>
-              </div>
-              <p class="vehicle-note">The core workhorse for corporate shift clustering. Balances high seat occupancy with smooth passenger ingress and egress.</p>
-            </div>
-          </div>
-
-          <!-- Maruti XL6 -->
-          <div class="vehicle-card">
-            <div class="vehicle-img-wrap">
-              <img
-                src="/images/fleet/fleet-xl6.jpg"
-                alt="Maruti Suzuki XL6 Premium Commercial 6-Seater with Captain Seats"
-                width="800"
-                height="520"
-                class="vehicle-img"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="vehicle-tag">Maruti Suzuki</span>
-            </div>
-            <div class="vehicle-card-body">
-              <h4 class="vehicle-name">Maruti Suzuki XL6</h4>
-              <div class="vehicle-specs">
-                <span class="spec-chip">6 Commuters</span>
-                <span class="spec-chip">Middle-Row Captain Seats</span>
-                <span class="spec-chip">Yellow-Board Fleet</span>
-              </div>
-              <p class="vehicle-note">Premium 6-passenger layout featuring individual armrests and extra shoulder room for managerial commuters.</p>
-            </div>
-          </div>
-
-          <!-- Kia Carens -->
-          <div class="vehicle-card">
-            <div class="vehicle-img-wrap">
-              <img
-                src="/images/fleet/fleet-carens.jpg"
-                alt="Kia Carens Modern Enterprise Commercial 7-Seater MUV"
-                width="800"
-                height="520"
-                class="vehicle-img"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="vehicle-tag">Kia</span>
-            </div>
-            <div class="vehicle-card-body">
-              <h4 class="vehicle-name">Kia Carens</h4>
-              <div class="vehicle-specs">
-                <span class="spec-chip">6–7 Commuters</span>
-                <span class="spec-chip">Commercial Yellow Plate</span>
-                <span class="spec-chip">Air Purifier Cabin</span>
-              </div>
-              <p class="vehicle-note">Modern aerodynamic silhouette with one-touch electric tumble seating and dedicated row-level air circulation.</p>
-            </div>
-          </div>
-
-          <!-- Toyota Innova Crysta -->
-          <div class="vehicle-card vehicle-card-featured">
-            <div class="vehicle-img-wrap">
-              <img
-                src="/images/fleet/fleet-innova-crysta.jpg"
-                alt="Toyota Innova Crysta Premium Commercial Executive 7-Seater"
-                width="800"
-                height="520"
-                class="vehicle-img"
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="vehicle-tag tag-featured">Executive Gold Standard</span>
-            </div>
-            <div class="vehicle-card-body">
-              <h4 class="vehicle-name">Toyota Innova Crysta</h4>
-              <div class="vehicle-specs">
-                <span class="spec-chip">7 Commuters</span>
-                <span class="spec-chip">Executive Class</span>
-                <span class="spec-chip">Commercial Yellow Plate</span>
-              </div>
-              <p class="vehicle-note">The premier enterprise executive transport and RGIA airport cab choice. Unmatched road presence, high comfort, and prestige.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- FLEET CATEGORY 3: COMPLIANCE & DOCUMENT AUDITS -->
-      <div class="fleet-category-block" id="compliance-audits">
-        <div class="fleet-cat-header">
-          <div>
-            <div class="cat-pill">GOVERNANCE & TRUST</div>
-            <h3 class="fleet-cat-h3">Compliance & Document Audits</h3>
-            <p class="fleet-cat-desc">
-              Every vehicle RC, commercial fitness certificate, passenger liability insurance, and driver police verification is verified digitally before dispatch.
-            </p>
-          </div>
-          <span class="badge badge-success-outline">100% Automated Pre-Dispatch Check</span>
-        </div>
-
-        <div class="compliance-cards-grid">
-          <!-- Audit 1: Commercial Registration (RC) -->
-          <div class="audit-card audit-card-purple">
-            <div class="audit-card-head">
-              <div class="audit-card-icon icon-purple" aria-hidden="true">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                  <line x1="7" y1="8" x2="17" y2="8"></line>
-                  <line x1="7" y1="12" x2="13" y2="12"></line>
-                  <line x1="7" y1="16" x2="11" y2="16"></line>
-                </svg>
-              </div>
-              <h4 class="audit-title">Commercial RC & Yellow Plate Verification</h4>
-              <span class="audit-index-pill tag-purple">Audit 01</span>
-            </div>
-            <p class="audit-desc">
-              Mandatory Form 23 commercial registration verification. Every vehicle in the AdhocX network possesses active taxi permits; white-plate private cars are strictly blocked by software.
-            </p>
-            <div class="audit-status-tag">
-              <span class="status-check-circle" aria-hidden="true">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </span>
-              <span>100% Yellow-Plate Enforced</span>
-            </div>
-          </div>
-
-          <!-- Audit 2: Commercial Fitness Certificate & Speed Governors -->
-          <div class="audit-card audit-card-blue">
-            <div class="audit-card-head">
-              <div class="audit-card-icon icon-blue" aria-hidden="true">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <polyline points="12 6 12 12 14 14"></polyline>
-                </svg>
-              </div>
-              <h4 class="audit-title">RTO Fitness & Calibrated Speed Governors</h4>
-              <span class="audit-index-pill tag-blue">Audit 02</span>
-            </div>
-            <p class="audit-desc">
-              Rigorous annual RTO fitness certificate tracking. Speed limiters are electronically calibrated to 80 km/h in strict compliance with Central Motor Vehicles Rules (CMVR).
-            </p>
-            <div class="audit-status-tag">
-              <span class="status-check-circle" aria-hidden="true">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </span>
-              <span>80 km/h Calibrated & Verified</span>
-            </div>
-          </div>
-
-          <!-- Audit 3: Passenger Liability Insurance -->
-          <div class="audit-card audit-card-orange">
-            <div class="audit-card-head">
-              <div class="audit-card-icon icon-orange" aria-hidden="true">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                </svg>
-              </div>
-              <h4 class="audit-title">Commercial Passenger Liability Insurance</h4>
-              <span class="audit-index-pill tag-orange">Audit 03</span>
-            </div>
-            <p class="audit-desc">
-              Comprehensive commercial insurance with active passenger liability coverage across every seat. Policy validity is continuously monitored with automated expiration dispatch cutoffs.
-            </p>
-            <div class="audit-status-tag">
-              <span class="status-check-circle" aria-hidden="true">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </span>
-              <span>Full Passenger Liability Active</span>
-            </div>
-          </div>
-
-          <!-- Audit 4: Driver Police Verification & ID Badge -->
-          <div class="audit-card audit-card-green">
-            <div class="audit-card-head">
-              <div class="audit-card-icon icon-green" aria-hidden="true">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                  <circle cx="12" cy="7" r="4"></circle>
-                </svg>
-              </div>
-              <h4 class="audit-title">Driver Police Verification & Badge Audits</h4>
-              <span class="audit-index-pill tag-green">Audit 04</span>
-            </div>
-            <p class="audit-desc">
-              Telangana Police verification certificate, commercial public service vehicle (PSV) driver badge, and multi-factor KYC checks before any driver receives corporate trip assignments.
-            </p>
-            <div class="audit-status-tag">
-              <span class="status-check-circle" aria-hidden="true">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              </span>
-              <span>Police Verified & Badged</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================================
-       5. CORPORATE PROPOSAL FORM SECTION (Clean 2-Column Desktop Layout)
-       ========================================================================= -->
-  <section class="section-padding proposal-section" id="request-proposal">
-    <div class="container">
-      <div class="proposal-layout-grid">
-        <!-- Left Column: Corporate Proposal Introduction & Supporting Info -->
-        <div class="proposal-intro-col">
-          <h2 class="proposal-heading">
-            Request Custom Corporate Quotation & Proposal.
-          </h2>
-
-          <p class="proposal-desc">
-            Tailored B2B contract pricing for 4-seater and 7-seater yellow-plate commercial fleets across Hyderabad tech corridors.
-          </p>
-
-          <!-- Key Enterprise Value Checklist -->
-          <div class="proposal-value-list">
-            <div class="proposal-value-item">
-              <div class="val-icon-box">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5728B2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <ul class="service-card-features">
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
-              </div>
-              <div>
-                <strong>Direct Enterprise Agreement:</strong>
-                <p>Zero third-party broker markups. Direct bilateral Master Services Agreement (MSA) with AdhocX.</p>
-              </div>
-            </div>
+              </span>
+              <span>Shift and schedule-based transportation planning</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Compatible pickup locations grouped into shared routes</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Driver assignment and trip coordination</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Employee trip information and notifications</span>
+            </li>
+          </ul>
+          <a href="/ets" class="service-card-link">
+            <span>Explore Employee Transport</span>
+            <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+        </article>
 
+        <!-- SERVICE 02: FLEET MANAGEMENT -->
+        <article class="service-card service-card-orange">
+          <div class="service-card-media">
+            <img
+              src="/images/fleet/fleet-ertiga.jpg"
+              alt="Commercial fleet vehicle managed by an AdhocX fleet partner"
+              width="800"
+              height="450"
+              loading="lazy"
+              decoding="async"
+            />
           </div>
+          <div class="service-card-header">
+            <span class="service-card-number">02</span>
+            <span class="service-card-badge">FOR FLEET OWNERS</span>
+          </div>
+          <h3 class="service-card-title">Fleet Management</h3>
+          <p class="service-card-desc">
+            Multi-car fleet operations, driver assignment, and active/completed trip oversight — giving fleet owners full visibility while keeping driver screens focused on execution.
+          </p>
+          <ul class="service-card-features">
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Multi-car fleet onboarding & driver assignment</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Active trip oversight & completed ride logs</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Earnings visibility with protected driver view</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Automated payouts & weekly settlements</span>
+            </li>
+          </ul>
+          <a href="/services/fleet" class="service-card-link">
+            <span>Explore Fleet Management</span>
+            <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+        </article>
+
+        <!-- SERVICE 03: DRIVERS -->
+        <article class="service-card service-card-green">
+          <div class="service-card-media">
+            <img
+              src="/images/drivers/hero-driver-partner.jpg"
+              alt="Commercial driver partner with AdhocX driving scheduled corporate trips"
+              width="800"
+              height="450"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div class="service-card-header">
+            <span class="service-card-number">03</span>
+            <span class="service-card-badge">FOR DRIVERS</span>
+          </div>
+          <h3 class="service-card-title">Drivers</h3>
+          <p class="service-card-desc">
+            A driver partner network connecting commercial cab owners and drivers with scheduled corporate trips across Hyderabad, with trip details managed through the driver app.
+          </p>
+          <ul class="service-card-features">
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Scheduled corporate routes instead of street roaming</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Assigned trip information, pickup details and trip activity</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Commercial vehicle and document requirements explained</span>
+            </li>
+            <li>
+              <span class="feature-check" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Driver app for availability and trip operations</span>
+            </li>
+          </ul>
+          <a href="/drivers" class="service-card-link">
+            <span>Explore Driver Opportunities</span>
+            <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       3. HOW IT WORKS — UNIFIED PLATFORM FLOW
+       ========================================================================= -->
+  <section class="section-padding platform-flow-section">
+    <div class="container">
+      <div class="section-intro">
+        <span class="section-eyebrow">HOW IT WORKS</span>
+        <h2 class="section-title">
+          One Dispatch Engine. <span class="title-accent">Three Connected Experiences.</span>
+        </h2>
+        <p class="section-subtitle">
+          Corporate transportation requirements are coordinated with fleet partners and drivers, while employees and drivers receive the trip information relevant to them.
+        </p>
+      </div>
+
+      <div class="platform-flow-grid">
+        <div class="flow-step">
+          <div class="flow-step-number">01</div>
+          <h3 class="flow-step-title">Company shares transportation requirements</h3>
+          <p class="flow-step-desc">
+            The company provides employee and shift information, and transportation needs are organized around them.
+          </p>
         </div>
 
-        <!-- Right Column: Enquiry Form Component -->
-        <div class="proposal-form-col">
-          <EnterpriseLeadForm client:visible defaultPurpose="Enterprise Commute / ETS RFP Proposal" />
+        <div class="flow-step">
+          <div class="flow-step-number">02</div>
+          <h3 class="flow-step-title">Routes, vehicles and drivers are coordinated</h3>
+          <p class="flow-step-desc">
+            Employees with compatible pickups and schedules can be grouped into routes, with vehicles and drivers coordinated for the planned trips.
+          </p>
+        </div>
+
+        <div class="flow-step">
+          <div class="flow-step-number">03</div>
+          <h3 class="flow-step-title">Trips are managed with clear information</h3>
+          <p class="flow-step-desc">
+            Employees and assigned drivers receive relevant pickup and trip details, while AdhocX coordinates transportation operations and trip management.
+          </p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Contextual Internal Navigation Strip -->
-  <section class="resources-strip">
+  <!-- =========================================================================
+       4. HOW ADHOCX CONNECTS EVERYONE
+       ========================================================================= -->
+  <section class="section-padding rel-section">
     <div class="container">
-      <p class="resources-strip-label">
-        Explore complementary corporate mobility resources
-      </p>
-      <nav class="resources-pill-row" aria-label="Complementary corporate mobility resources">
-        <a href="/ets" class="resource-nav-pill">
-          <span>Employee Transport Software (ETS)</span>
-          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
-        </a>
-        <a href="/safety" class="resource-nav-pill">
-          <span>Safety & Escort Compliance</span>
-          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
-        </a>
-        <a href="/pricing" class="resource-nav-pill">
-          <span>Corporate Pricing & Rate Cards</span>
-          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
-        </a>
-        <a href="/industries" class="resource-nav-pill">
-          <span>Industries We Serve</span>
-          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
-        </a>
-        <a href="/faq" class="resource-nav-pill">
-          <span>Corporate Commute FAQ</span>
-          <span class="resource-pill-arrow" aria-hidden="true">&rarr;</span>
-        </a>
-      </nav>
+      <div class="section-intro">
+        <span class="section-eyebrow">HOW ADHOCX WORKS</span>
+        <h2 class="section-title">
+          One Service. <span class="title-accent">Four Connected Roles.</span>
+        </h2>
+        <p class="section-subtitle">
+          AdhocX sits between corporate transportation requirements and the fleets and drivers that fulfil them — keeping everyone informed with the right information.
+        </p>
+      </div>
+
+      <ol class="rel-flow" aria-label="How AdhocX connects companies, fleet partners, drivers and employees">
+        <li class="rel-node">
+          <span class="rel-node-tag">Companies</span>
+          <h3 class="rel-node-title">Share transportation needs</h3>
+          <p class="rel-node-desc">Employee details, shifts and pickup requirements are provided to plan employee commutes.</p>
+        </li>
+        <li class="rel-node rel-node--hub">
+          <span class="rel-node-tag">AdhocX</span>
+          <h3 class="rel-node-title">Coordinates the service</h3>
+          <p class="rel-node-desc">Routes, vehicles and drivers are organised, and trip operations are managed.</p>
+        </li>
+        <li class="rel-node">
+          <span class="rel-node-tag">Fleet Partners &amp; Drivers</span>
+          <h3 class="rel-node-title">Deliver the trips</h3>
+          <p class="rel-node-desc">Fleet owners manage vehicles and drivers; drivers receive assigned trip information.</p>
+        </li>
+        <li class="rel-node">
+          <span class="rel-node-tag">Employees</span>
+          <h3 class="rel-node-title">Travel with clarity</h3>
+          <p class="rel-node-desc">Employees receive pickup and trip details for transportation arranged by their company.</p>
+        </li>
+      </ol>
     </div>
   </section>
+
 </BaseLayout>
 
 <style>
@@ -1046,7 +549,7 @@ const jsonLd = [
   }
 
   /* Eyebrows & Badges */
-  .eyebrow-pill {
+  .section-eyebrow {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -1066,39 +569,30 @@ const jsonLd = [
     word-break: break-word;
   }
 
-  .eyebrow-warm {
-    background: var(--marketing-bg-fff7ed, #FFF7ED);
-    color: var(--marketing-text-c2410c, #C2410C);
-    border-color: rgba(194, 65, 12, 0.2);
+  .section-title {
+    font-size: clamp(2rem, 3.8vw, 2.75rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--color-text-primary, #0F172A);
+    line-height: 1.2;
+    margin-bottom: 1rem;
   }
 
-  .eyebrow-purple {
-    background: var(--marketing-bg-f3e8ff, #F3E8FF);
+  .title-accent {
     color: var(--marketing-text-5728b2, #5728B2);
-    border-color: rgba(87, 40, 178, 0.25);
   }
 
-  .live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #FF5F09;
-    box-shadow: 0 0 0 2px rgba(255, 95, 9, 0.35);
-    animation: pulse-ring 2s infinite ease-in-out;
+  .section-subtitle {
+    font-size: 1rem;
+    color: var(--color-text-secondary, #475569);
+    line-height: 1.6;
+    max-width: 44rem;
   }
 
-  .live-dot-sm {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #10B981;
-    display: inline-block;
-  }
-
-  @keyframes pulse-ring {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 95, 9, 0.7); }
-    70% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(255, 95, 9, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 95, 9, 0); }
+  .section-intro {
+    text-align: center;
+    max-width: 44rem;
+    margin: 0 auto 2.5rem;
   }
 
   /* 1. HERO SECTION */
@@ -1177,13 +671,16 @@ const jsonLd = [
     box-shadow: 0 6px 14px -3px rgba(234, 88, 12, 0.34);
     transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease;
     white-space: nowrap;
-    flex-shrink: 0;
   }
 
-  .btn-cta-primary .btn-arrow,
-  .btn-cta-secondary .btn-arrow {
-    display: inline-block;
-    transition: transform 0.2s ease;
+  .btn-cta-primary:hover {
+    background: #C2410C;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 20px -5px rgba(234, 88, 12, 0.4);
+  }
+
+  .btn-cta-primary:active {
+    transform: translateY(0);
   }
 
   .btn-cta-secondary {
@@ -1192,105 +689,73 @@ const jsonLd = [
     justify-content: center;
     gap: 0.45rem;
     min-height: 50px;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    color: var(--marketing-text-0f172a, #0F172A);
-    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
+    background: transparent;
+    color: var(--marketing-text-5728b2, #5728B2);
     font-weight: 600;
     font-size: clamp(0.84rem, 1.05vw, 0.9375rem);
     padding: 0.82rem 1.35rem;
     border-radius: 9999px;
+    border: 2px solid var(--marketing-text-5728b2, #5728B2);
     text-decoration: none;
     cursor: pointer;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    transition: all 0.2s ease;
     white-space: nowrap;
-    flex-shrink: 0;
   }
 
-  @media (hover: hover) {
-    .btn-cta-primary:hover {
-      background: #F97316;
-      color: #FFFFFF;
-      transform: translateY(-2px);
-      box-shadow: 0 12px 26px rgba(249, 115, 22, 0.4);
-    }
-
-    .btn-cta-primary:hover .btn-arrow {
-      transform: translateX(3px);
-    }
-
-    .btn-cta-secondary:hover {
-      background: var(--marketing-bg-faf5ff, #FAF5FF);
-      color: var(--marketing-text-5728b2, #5728B2);
-      border-color: #5728B2;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(87, 40, 178, 0.14);
-    }
-
-    .btn-cta-secondary:hover .btn-arrow-down {
-      transform: translateY(2px);
-    }
+  .btn-cta-secondary:hover {
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
+    border-color: var(--marketing-text-5728b2, #5728B2);
   }
 
-  .btn-cta-primary:active,
-  .btn-cta-secondary:active {
-    transform: scale(0.97);
+  .btn-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  .btn-arrow-down {
+    transform: rotate(90deg);
   }
 
   .hero-micro-trust {
     display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
     align-items: center;
-    gap: 0.55rem;
-    font-size: 0.84rem;
-    font-weight: 500;
-    color: var(--marketing-text-334155, #334155);
-    line-height: 1.4;
-    max-width: 100%;
-    overflow: visible;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.8125rem;
+    color: var(--marketing-text-475569, #475569);
   }
 
   .micro-trust-item {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-    flex-shrink: 0;
+    gap: 0.375rem;
   }
 
   .micro-trust-dot {
-    display: none;
+    color: var(--color-border, #E2E8F0);
+    font-size: 0.75rem;
   }
 
-  .hero-micro-trust svg {
-    flex-shrink: 0;
-  }
-
-  /* Hero Visual Card */
+  /* Hero Visual */
   .services-hero-visual {
-    width: 100%;
-    max-width: 540px;
-    margin-left: auto;
+    position: relative;
   }
 
   .hero-image-card {
     position: relative;
-    border-radius: 1.25rem;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    box-shadow:
-      0 22px 48px -12px rgba(15, 23, 42, 0.12),
-      0 4px 16px rgba(87, 40, 178, 0.06);
+    border-radius: 16px;
     overflow: hidden;
+    box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.15);
   }
 
   .hero-image-wrapper {
     position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    background: var(--marketing-bg-f1f5f9, #F1F5F9);
+    aspect-ratio: 16 / 10;
   }
 
   .hero-main-photo {
@@ -1303,1880 +768,488 @@ const jsonLd = [
   .hero-image-gradient-overlay {
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0) 60%, rgba(15, 23, 42, 0.2) 100%);
+    background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.4) 100%);
     pointer-events: none;
   }
 
-  /* Transportation Tracking Dashboard HUD */
   .hero-tracking-hud {
-    background: linear-gradient(180deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-faf8ff, #FAF8FF) 100%);
-    color: var(--marketing-text-0f172a, #0F172A);
-    padding: 1.15rem 1.25rem 1.25rem;
-    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-bottom-left-radius: 1.25rem;
-    border-bottom-right-radius: 1.25rem;
+    position: absolute;
+    bottom: 1rem;
+    left: 1rem;
+    right: 1rem;
+    background: rgba(11, 17, 32, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 1rem;
+    color: #FFFFFF;
   }
 
   .hud-top-bar {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-bottom: 0.9rem;
-    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    padding-bottom: 0.75rem;
   }
 
   .hud-status-indicator {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    font-size: 0.725rem;
-    font-weight: 800;
+    gap: 0.375rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
     letter-spacing: 0.05em;
-    color: var(--marketing-text-c2410c, #C2410C);
-    background: var(--marketing-bg-fff7ed, #FFF7ED);
-    border: 1px solid var(--marketing-border-fed7aa, #FED7AA);
-    padding: 4px 11px;
-    border-radius: 9999px;
+    text-transform: uppercase;
   }
 
-  .hud-live-ping,
-  .hud-corridor-ping {
-    position: relative;
-    display: inline-block;
-    width: 8px;
-    height: 8px;
+  .hud-live-ping {
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
-    background: #EA580C;
-    flex-shrink: 0;
-    animation: hudCorePulse 1.8s ease-in-out infinite;
-  }
-
-  .hud-live-ping::after,
-  .hud-corridor-ping::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: rgba(234, 88, 12, 0.55);
-    animation: hudPingRing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-
-  .hud-corridor-ping {
     background: #16A34A;
+    animation: pulse-ring 2s infinite ease-in-out;
   }
 
-  .hud-corridor-ping::after {
-    background: rgba(22, 163, 74, 0.55);
-  }
-
-  @keyframes hudPingRing {
-    0% {
-      transform: scale(1);
-      opacity: 0.85;
-    }
-    75%, 100% {
-      transform: scale(2.4);
-      opacity: 0;
-    }
-  }
-
-  @keyframes hudCorePulse {
-    0%, 100% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.15);
-    }
+  .hud-corridor-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 
   .hud-corridor-tag {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--marketing-text-5728b2, #5728B2);
-    background: var(--marketing-bg-f3e8ff, #F3E8FF);
-    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    gap: 4px;
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
     padding: 4px 11px;
     border-radius: var(--radius-pill, 9999px);
-    letter-spacing: 0.04em;
+    background: rgba(255, 255, 255, 0.1);
+    white-space: nowrap;
+  }
+
+  .hud-corridor-ping {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #FF5F09;
   }
 
   .hud-details-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
     gap: 0.75rem;
   }
 
   .hud-stat-cell {
     display: flex;
     flex-direction: column;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 0.85rem;
-    padding: 0.72rem 0.88rem;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-  }
-
-  .hud-stat-cell:hover {
-    border-color: var(--marketing-border-ddd6fe, #DDD6FE);
-    box-shadow: 0 6px 14px -4px rgba(87, 40, 178, 0.12);
-    transform: translateY(-1px);
+    gap: 0.25rem;
   }
 
   .hud-stat-label {
-    font-size: 0.675rem;
+    font-size: 0.625rem;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--marketing-text-64748b, #64748B);
-    margin-bottom: 3px;
-    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.6);
   }
 
   .hud-stat-value {
-    font-size: 0.96rem;
-    font-weight: 800;
-    color: var(--marketing-text-0f172a, #0F172A);
-    line-height: 1.25;
-    letter-spacing: -0.015em;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #FFFFFF;
   }
 
   .hud-stat-sub {
-    font-size: 0.74rem;
-    color: var(--marketing-text-475569, #475569);
-    font-weight: 500;
-    margin-top: 4px;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 6px;
-  }
-
-  .badge-plate {
-    background: var(--marketing-bg-fef08a, #FEF08A);
-    color: var(--marketing-text-713f12, #713F12);
-    font-weight: 800;
-    font-size: 0.675rem;
-    padding: 1.5px 6px;
-    border-radius: 5px;
-    border: 1px solid #EAB308;
-    letter-spacing: 0.04em;
-  }
-
-  .text-success-sm {
-    color: var(--marketing-text-15803d, #15803D) !important;
-    font-weight: 600;
-  }
-
-  .text-purple-sm {
-    color: var(--marketing-text-5728b2, #5728B2) !important;
-    font-weight: 600;
-  }
-
-  /* 2. TRUST INDICATORS BAR */
-  .trust-indicators-bar {
-    background: linear-gradient(180deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-f8fafc, #F8FAFC) 100%);
-    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    padding: 1.5rem 0 2.25rem;
-  }
-
-  .trust-indicators-bar .container {
-    max-width: 1400px;
-  }
-
-  .trust-indicators-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.35rem;
-    align-items: stretch;
-  }
-
-  .trust-card {
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 1.15rem;
-    padding: 1.45rem 1.3rem 1.15rem;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 18px;
-    box-shadow:
-      0 8px 24px -6px rgba(15, 23, 42, 0.06),
-      0 2px 6px rgba(15, 23, 42, 0.02);
-    transition:
-      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 0.25s ease,
-      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .trust-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3.5px;
-    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 100%);
-    transition: height 0.22s ease, filter 0.22s ease;
-  }
-
-  .trust-card-green::before {
-    background: linear-gradient(90deg, #16A34A 0%, #22C55E 100%);
-  }
-
-  .trust-card-orange::before {
-    background: linear-gradient(90deg, #EA580C 0%, #F97316 100%);
-  }
-
-  .trust-card-indigo::before {
-    background: linear-gradient(90deg, #4338CA 0%, #6366F1 100%);
-  }
-
-  .trust-card:hover {
-    transform: translateY(-5px);
-    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
-    box-shadow:
-      0 18px 34px -10px rgba(87, 40, 178, 0.18),
-      0 4px 12px rgba(87, 40, 178, 0.06);
-  }
-
-  .trust-card-green:hover {
-    border-color: var(--marketing-border-86efac, #86EFAC);
-    box-shadow:
-      0 18px 34px -10px rgba(22, 163, 74, 0.18),
-      0 4px 12px rgba(22, 163, 74, 0.06);
-  }
-
-  .trust-card-orange:hover {
-    border-color: var(--marketing-border-fdba74, #FDBA74);
-    box-shadow:
-      0 18px 34px -10px rgba(234, 88, 12, 0.18),
-      0 4px 12px rgba(234, 88, 12, 0.06);
-  }
-
-  .trust-card-indigo:hover {
-    border-color: var(--marketing-border-a5b4fc, #A5B4FC);
-    box-shadow:
-      0 18px 34px -10px rgba(67, 56, 202, 0.18),
-      0 4px 12px rgba(67, 56, 202, 0.06);
-  }
-
-  .trust-card:hover::before {
-    height: 4.5px;
-    filter: brightness(1.06);
-  }
-
-  .trust-card-body {
-    display: flex;
-    flex-direction: column;
-    gap: 0.95rem;
-  }
-
-  .trust-card-top {
-    display: flex;
-    align-items: center;
-    gap: 0.72rem;
-    margin-bottom: 0;
-  }
-
-  .trust-icon-box {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: var(--marketing-bg-f3e8ff, #F3E8FF);
-    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
-    color: var(--marketing-text-5728b2, #5728B2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
-  }
-
-  .trust-card:hover .trust-icon-box {
-    transform: scale(1.08) rotate(-3deg);
-    box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.12);
-  }
-
-  .trust-card-green .trust-icon-box {
-    background: var(--marketing-bg-dcfce7, #DCFCE7);
-    border-color: var(--marketing-border-bbf7d0, #BBF7D0);
-    color: var(--marketing-text-15803d, #15803D);
-  }
-
-  .trust-card-orange .trust-icon-box {
-    background: var(--marketing-bg-fff7ed, #FFF7ED);
-    border-color: var(--marketing-border-fed7aa, #FED7AA);
-    color: var(--marketing-text-ea580c, #EA580C);
-  }
-
-  .trust-card-indigo .trust-icon-box {
-    background: var(--marketing-bg-eef2ff, #EEF2FF);
-    border-color: var(--marketing-border-c7d2fe, #C7D2FE);
-    color: var(--marketing-text-4338ca, #4338CA);
-  }
-
-  .trust-badge {
-    align-self: flex-start;
-    flex-shrink: 0;
-    font-size: 0.6rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--marketing-text-5728b2, #5728B2);
-    background: var(--marketing-bg-faf5ff, #FAF5FF);
-    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
-    padding: 0.2rem 0.48rem;
-    border-radius: 9999px;
-    white-space: nowrap;
-  }
-
-  .trust-card-green .trust-badge {
-    color: var(--marketing-text-15803d, #15803D);
-    background: var(--marketing-bg-f0fdf4, #F0FDF4);
-    border-color: var(--marketing-border-bbf7d0, #BBF7D0);
-  }
-
-  .trust-card-orange .trust-badge {
-    color: var(--marketing-text-c2410c, #C2410C);
-    background: var(--marketing-bg-fff7ed, #FFF7ED);
-    border-color: var(--marketing-border-fed7aa, #FED7AA);
-  }
-
-  .trust-card-indigo .trust-badge {
-    color: var(--marketing-text-3730a3, #3730A3);
-    background: var(--marketing-bg-eef2ff, #EEF2FF);
-    border-color: var(--marketing-border-c7d2fe, #C7D2FE);
-  }
-
-  .trust-content {
-    min-width: 0;
-  }
-
-  .trust-title {
-    flex: 1;
-    min-width: 0;
-    font-size: 1.04rem;
-    font-weight: 800;
-    color: var(--marketing-text-0f172a, #0F172A);
-    margin: 0;
-    line-height: 1.24;
-    letter-spacing: -0.015em;
-  }
-
-  .trust-desc {
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: var(--marketing-text-475569, #475569);
-    line-height: 1.55;
-    margin: 0;
-  }
-
-  .trust-card-footer {
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-size: 0.76rem;
-    font-weight: 700;
-    color: var(--marketing-text-1e293b, #1E293B);
-  }
-
-  .trust-footer-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #5728B2;
-    flex-shrink: 0;
-    transition: box-shadow 0.25s ease, transform 0.25s ease;
-  }
-
-  .trust-card:hover .trust-footer-dot {
-    transform: scale(1.15);
-    box-shadow: 0 0 0 4px rgba(87, 40, 178, 0.16);
-  }
-
-  .trust-card-green:hover .trust-footer-dot {
-    box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18);
-  }
-
-  .trust-card-orange:hover .trust-footer-dot {
-    box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.18);
-  }
-
-  .trust-card-indigo:hover .trust-footer-dot {
-    box-shadow: 0 0 0 4px rgba(67, 56, 202, 0.18);
-  }
-
-  .trust-card-green .trust-footer-dot {
-    background: #16A34A;
-  }
-
-  .trust-card-orange .trust-footer-dot {
-    background: #EA580C;
-  }
-
-  .trust-card-indigo .trust-footer-dot {
-    background: #4338CA;
-  }
-
-  /* 3. CORE MOBILITY SERVICES */
-  .core-services-section {
-    background: var(--marketing-bg-f8fafc, #F8FAFC);
-    padding: clamp(2.75rem, 4.8vw, 4.25rem) 0;
-  }
-
-  .section-intro {
-    text-align: center;
-    max-width: 48rem;
-    margin: 0 auto clamp(1.85rem, 3.5vw, 2.75rem);
-  }
-
-  .section-eyebrow {
-    display: inline-block;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--marketing-text-5728b2, #5728B2);
-    margin-bottom: 0.65rem;
-  }
-
-  .section-title {
-    font-size: clamp(1.85rem, 3.1vw, 2.65rem);
-    font-weight: 850;
-    color: var(--marketing-text-0f172a, #0F172A);
-    letter-spacing: -0.028em;
-    line-height: 1.18;
-    margin-bottom: 0.9rem;
-    text-wrap: balance;
-  }
-
-  .title-accent {
-    color: var(--marketing-text-5728b2, #5728B2);
-  }
-
-  .section-subtitle {
-    font-size: clamp(0.975rem, 1.2vw, 1.075rem);
-    color: var(--marketing-text-475569, #475569);
-    line-height: 1.65;
-    max-width: 42rem;
-    margin: 0 auto;
-    text-align: center;
-  }
-
-  .services-stack {
-    display: flex;
-    flex-direction: column;
-    gap: clamp(1.5rem, 3vw, 2.35rem);
-  }
-
-  .service-item-row {
-    position: relative;
-    overflow: hidden;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 22px;
-    padding: clamp(1.65rem, 3vw, 2.5rem);
-    box-shadow:
-      0 12px 32px -10px rgba(15, 23, 42, 0.08),
-      0 2px 6px rgba(15, 23, 42, 0.03);
-    display: grid;
-    grid-template-columns: 1.08fr 0.92fr;
-    gap: clamp(1.75rem, 3.5vw, 3rem);
-    align-items: center;
-    transition:
-      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 0.25s ease;
-  }
-
-  .service-item-row::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3.5px;
-    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 100%);
-  }
-
-  .service-item-green::before {
-    background: linear-gradient(90deg, #16A34A 0%, #22C55E 100%);
-  }
-
-  .service-item-orange::before {
-    background: linear-gradient(90deg, #EA580C 0%, #F97316 100%);
-  }
-
-  .service-item-row:hover {
-    transform: translateY(-3px);
-    border-color: var(--marketing-border-ddd6fe, #DDD6FE);
-    box-shadow:
-      0 20px 44px -12px rgba(87, 40, 178, 0.14),
-      0 4px 12px rgba(15, 23, 42, 0.04);
-  }
-
-  .service-item-reversed {
-    grid-template-columns: 0.92fr 1.08fr;
-  }
-
-  .service-item-reversed .service-content-col {
-    order: 2;
-  }
-
-  .service-item-reversed .service-visual-col {
-    order: 1;
-  }
-
-  .service-badge-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 0.85rem;
-  }
-
-  .service-pill-badge {
-    font-size: 0.7rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--marketing-text-5728b2, #5728B2);
-    background: var(--marketing-bg-f3e8ff, #F3E8FF);
-    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
-    padding: 0.28rem 0.75rem;
-    border-radius: 9999px;
-  }
-
-  .service-pill-green {
-    color: var(--marketing-text-15803d, #15803D);
-    background: var(--marketing-bg-dcfce7, #DCFCE7);
-    border-color: var(--marketing-border-bbf7d0, #BBF7D0);
-  }
-
-  .service-pill-orange {
-    color: var(--marketing-text-c2410c, #C2410C);
-    background: var(--marketing-bg-fff7ed, #FFF7ED);
-    border-color: var(--marketing-border-fed7aa, #FED7AA);
-  }
-
-  .badge-text-sub {
-    font-size: 0.725rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--marketing-text-64748b, #64748B);
-    text-transform: uppercase;
-  }
-
-  .badge-alert-pill {
-    background: var(--marketing-bg-f0fdf4, #F0FDF4);
-    color: var(--marketing-text-15803d, #15803D);
-    border: 1px solid var(--marketing-border-bbf7d0, #BBF7D0);
     font-size: 0.6875rem;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  /* 2. SERVICES GRID */
+  .services-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+
+  .service-card {
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--color-border, #E2E8F0);
+    border-radius: 16px;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .service-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.1);
+  }
+
+  .service-card-purple {
+    border-top: 3px solid var(--marketing-text-5728b2, #5728B2);
+  }
+
+  .service-card-orange {
+    border-top: 3px solid #FF5F09;
+  }
+
+  .service-card-green {
+    border-top: 3px solid #16A34A;
+  }
+
+  .service-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .service-card-number {
+    font-size: 2rem;
     font-weight: 800;
-    padding: 0.24rem 0.7rem;
-    border-radius: 9999px;
+    color: var(--color-border, #E2E8F0);
+    line-height: 1;
+  }
+
+  .service-card-badge {
+    font-size: 0.6875rem;
+    font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    color: var(--color-text-secondary, #475569);
   }
 
-  .service-h3 {
-    font-size: clamp(1.38rem, 2.15vw, 1.8rem);
-    font-weight: 800;
-    color: var(--marketing-text-0f172a, #0F172A);
-    line-height: 1.24;
-    letter-spacing: -0.02em;
-    margin-bottom: 0.8rem;
+  .service-card-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-text-primary, #0F172A);
+    margin-bottom: 0.75rem;
   }
 
-  .service-paragraph {
-    font-size: 0.95rem;
-    line-height: 1.65;
-    color: var(--marketing-text-475569, #475569);
+  .service-card-desc {
+    font-size: 0.9375rem;
+    color: var(--color-text-secondary, #475569);
+    line-height: 1.6;
     margin-bottom: 1.25rem;
+    flex-grow: 1;
   }
 
-  .service-features-list {
+  .service-card-features {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem 0;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
-    padding-top: 1.15rem;
-    margin-bottom: 1.65rem;
+    gap: 0.625rem;
   }
 
-  .service-feature-item {
+  .service-card-features li {
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
-  }
-
-  .feature-check {
-    width: 24px;
-    height: 24px;
-    border-radius: 9999px;
-    background: var(--marketing-bg-f3e8ff, #F3E8FF);
-    color: var(--marketing-text-5728b2, #5728B2);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-
-  .service-item-green .feature-check {
-    background: var(--marketing-bg-dcfce7, #DCFCE7);
-    color: var(--marketing-text-15803d, #15803D);
-  }
-
-  .service-item-orange .feature-check {
-    background: var(--marketing-bg-fff7ed, #FFF7ED);
-    color: var(--marketing-text-ea580c, #EA580C);
-  }
-
-  .feature-text {
-    font-size: 0.9rem;
-    font-weight: 500;
-    color: var(--marketing-text-334155, #334155);
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary, #475569);
     line-height: 1.5;
   }
 
-  .service-action-wrap {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-
-  .service-btn-primary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    min-height: 46px;
-    padding: 0.74rem 1.45rem;
-    border-radius: 9999px;
-    background: #EA580C;
-    color: #FFFFFF;
-    font-size: 0.8875rem;
-    font-weight: 600;
-    text-decoration: none;
-    border: none;
-    box-shadow: 0 6px 14px -3px rgba(234, 88, 12, 0.34);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease;
-    white-space: nowrap;
-  }
-
-  .service-btn-primary .btn-arrow {
-    display: inline-block;
-    transition: transform 0.2s ease;
-  }
-
-  .service-btn-secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 46px;
-    padding: 0.74rem 1.35rem;
-    border-radius: 9999px;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    color: var(--marketing-text-0f172a, #0F172A);
-    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
-    font-size: 0.8875rem;
-    font-weight: 600;
-    text-decoration: none;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-    white-space: nowrap;
-  }
-
-  @media (hover: hover) {
-    .service-btn-primary:hover {
-      background: #F97316;
-      color: #FFFFFF;
-      transform: translateY(-2px);
-      box-shadow: 0 10px 22px rgba(249, 115, 22, 0.38);
-    }
-
-    .service-btn-primary:hover .btn-arrow {
-      transform: translateX(3px);
-    }
-
-    .service-btn-secondary:hover {
-      background: var(--marketing-bg-faf5ff, #FAF5FF);
-      color: var(--marketing-text-5728b2, #5728B2);
-      border-color: #5728B2;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 18px rgba(87, 40, 178, 0.12);
-    }
-  }
-
-  .service-btn-primary:active,
-  .service-btn-secondary:active {
-    transform: scale(0.97);
-  }
-
-  .service-image-card {
-    position: relative;
-    border-radius: 16px;
-    overflow: hidden;
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    box-shadow: 0 14px 32px -8px rgba(15, 23, 42, 0.12);
-    aspect-ratio: 16 / 10;
-    background: var(--marketing-bg-e2e8f0, #E2E8F0);
-  }
-
-  .service-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .service-image-overlay-pill {
-    position: absolute;
-    bottom: 16px;
-    left: 16px;
-    background: rgba(15, 23, 42, 0.85);
-    backdrop-filter: blur(8px);
-    color: #FFFFFF;
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 6px 14px;
-    border-radius: 9999px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-  }
-
-  .safety-pill {
-    background: rgba(87, 40, 178, 0.9);
-    border-color: rgba(255, 255, 255, 0.3);
-  }
-
-  /* 4. VERIFIED COMMERCIAL FLEET */
-  .fleet-section {
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    padding: clamp(2.75rem, 4.8vw, 4.25rem) 0;
-  }
-
-  .fleet-overview-card {
-    position: relative;
-    background: linear-gradient(180deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-faf8ff, #FAF8FF) 100%);
-    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 22px;
-    padding: clamp(1.25rem, 2.5vw, 1.85rem);
-    overflow: hidden;
-    display: grid;
-    grid-template-columns: 1.04fr 0.96fr;
-    gap: clamp(1.5rem, 3vw, 2.5rem);
-    align-items: center;
-    margin-bottom: 3rem;
-    box-shadow:
-      0 16px 36px -12px rgba(15, 23, 42, 0.08),
-      0 2px 6px rgba(15, 23, 42, 0.03);
-    transition: border-color 0.25s ease, box-shadow 0.25s ease;
-  }
-
-  .fleet-overview-card:hover {
-    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
-    box-shadow:
-      0 22px 44px -14px rgba(87, 40, 178, 0.12),
-      0 4px 12px rgba(15, 23, 42, 0.04);
-  }
-
-  .fleet-overview-img-wrap {
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    background: var(--marketing-bg-f1f5f9, #F1F5F9);
-    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.12);
-  }
-
-  .fleet-overview-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .fleet-overview-copy {
-    min-width: 0;
-    padding: 0.25rem 0.25rem 0.25rem 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-  }
-
-  .badge-plate-large {
-    background: var(--marketing-bg-fef9c3, #FEF9C3);
-    color: var(--marketing-text-854d0e, #854D0E);
-    font-weight: 800;
-    font-size: 0.72rem;
-    padding: 0.28rem 0.75rem;
-    border-radius: 9999px;
-    border: 1px solid #EAB308;
-    letter-spacing: 0.05em;
-    white-space: nowrap;
-  }
-
-  .fleet-badge-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 1rem;
-  }
-
-  .fleet-reg-note {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--marketing-text-15803d, #15803D);
-    background: var(--marketing-bg-f0fdf4, #F0FDF4);
-    border: 1px solid var(--marketing-border-dcfce7, #DCFCE7);
-    padding: 0.26rem 0.7rem;
-    border-radius: 9999px;
-    white-space: nowrap;
-  }
-
-  .fleet-overview-title {
-    font-size: clamp(1.38rem, 2.1vw, 1.8rem);
-    font-weight: 800;
-    color: var(--marketing-text-0f172a, #0F172A);
-    margin-bottom: 0.75rem;
-    line-height: 1.24;
-    letter-spacing: -0.02em;
-  }
-
-  .fleet-overview-desc {
-    font-size: 0.9375rem;
-    line-height: 1.65;
-    color: var(--marketing-text-475569, #475569);
-    margin-bottom: 1.4rem;
-  }
-
-  .fleet-inline-link {
-    color: var(--marketing-text-5728b2, #5728B2);
-    font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    text-decoration-color: rgba(87, 40, 178, 0.35);
-    transition: text-decoration-color 0.15s ease, color 0.15s ease;
-  }
-
-  .fleet-inline-link:hover {
-    color: var(--marketing-text-431e8e, #431E8E);
-    text-decoration-color: #431E8E;
-  }
-
-  .fleet-quick-metrics {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-    width: 100%;
-    min-width: 0;
-    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    padding-top: 1.2rem;
-  }
-
-  .quick-metric-item {
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 12px;
-    padding: 0.72rem 0.8rem;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-  }
-
-  .quick-metric-item strong {
-    display: block;
-    font-size: 1.08rem;
-    font-weight: 800;
-    line-height: 1.25;
-    margin-bottom: 2px;
-    letter-spacing: -0.015em;
-  }
-
-  .quick-metric-item span {
-    display: block;
-    font-size: 0.73rem;
-    color: var(--marketing-text-475569, #475569);
-    font-weight: 600;
-    line-height: 1.35;
-  }
-
-  /* Fleet Category Blocks */
-  .fleet-category-block {
-    margin-bottom: clamp(2.5rem, 4.5vw, 3.75rem);
-  }
-
-  .fleet-cat-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 1.75rem;
-    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    padding-bottom: 1.15rem;
-    flex-wrap: wrap;
-    gap: 1rem 1.5rem;
-  }
-
-  .fleet-cat-header .badge {
-    padding: 0.42rem 0.95rem;
-    font-size: 0.78rem;
-    font-weight: 700;
-    border-radius: 9999px;
-    background: var(--marketing-bg-faf5ff, #FAF5FF);
-    color: var(--marketing-text-5728b2, #5728B2);
-    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
-    white-space: nowrap;
+  .feature-check {
     flex-shrink: 0;
-  }
-
-  .fleet-cat-header .badge.badge-success-outline {
-    background: var(--marketing-bg-f0fdf4, #F0FDF4);
-    color: var(--marketing-text-15803d, #15803D);
-    border-color: var(--marketing-border-bbf7d0, #BBF7D0);
-  }
-
-  .cat-pill {
-    display: inline-block;
-    font-size: 0.6875rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: var(--marketing-text-5728b2, #5728B2);
-    background: var(--marketing-bg-f3e8ff, #F3E8FF);
-    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
-    padding: 0.24rem 0.7rem;
-    border-radius: 9999px;
-    text-transform: uppercase;
-    margin-bottom: 0.55rem;
-  }
-
-  .fleet-cat-h3 {
-    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
-    font-weight: 800;
-    color: var(--marketing-text-0f172a, #0F172A);
-    letter-spacing: -0.02em;
-    margin-bottom: 0.4rem;
-  }
-
-  .fleet-cat-desc {
-    font-size: 0.9375rem;
-    color: var(--marketing-text-475569, #475569);
-    max-width: 650px;
-    line-height: 1.55;
-    margin: 0;
-  }
-
-  /* Vehicle Cards Grid */
-  .vehicle-cards-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.5rem;
-    align-items: stretch;
-  }
-
-  .vehicle-grid-4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.25rem;
-  }
-
-  .vehicle-card {
-    min-width: 0;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 20px;
-    overflow: hidden;
-    box-shadow:
-      0 8px 24px -6px rgba(15, 23, 42, 0.06),
-      0 2px 6px rgba(15, 23, 42, 0.02);
-    display: flex;
-    flex-direction: column;
-    transition:
-      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 0.22s ease;
-  }
-
-  .vehicle-card:hover {
-    transform: translateY(-4px);
-    box-shadow:
-      0 18px 36px -10px rgba(87, 40, 178, 0.14),
-      0 4px 12px rgba(15, 23, 42, 0.04);
-    border-color: var(--marketing-border-ddd6fe, #DDD6FE);
-  }
-
-  .vehicle-card-featured {
-    border: 1.5px solid var(--marketing-border-c4b5fd, #C4B5FD);
-    box-shadow:
-      0 12px 28px -8px rgba(87, 40, 178, 0.12),
-      0 2px 6px rgba(15, 23, 42, 0.03);
-    position: relative;
-  }
-
-  .vehicle-img-wrap {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    background: var(--marketing-bg-f1f5f9, #F1F5F9);
-    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    overflow: hidden;
-  }
-
-  .vehicle-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .vehicle-card:hover .vehicle-img {
-    transform: scale(1.025);
-  }
-
-  .vehicle-tag {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    background: rgba(15, 23, 42, 0.76);
-    backdrop-filter: blur(8px);
-    color: #FFFFFF;
-    font-size: 0.7rem;
-    font-weight: 700;
-    padding: 0.26rem 0.72rem;
-    border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    letter-spacing: 0.03em;
-  }
-
-  .tag-featured {
-    background: linear-gradient(135deg, #5728B2 0%, #7C3AED 100%);
-    border-color: rgba(255, 255, 255, 0.28);
-  }
-
-  .vehicle-card-body {
-    min-width: 0;
-    padding: 1.2rem 1.3rem 1.35rem;
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-  }
-
-  .vehicle-name {
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: var(--marketing-text-0f172a, #0F172A);
-    letter-spacing: -0.015em;
-    margin: 0 0 0.7rem 0;
-  }
-
-  .vehicle-specs {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 0.45rem;
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-x;
-    margin-bottom: 0.95rem;
-    padding-bottom: 0.15rem;
-  }
-
-  .vehicle-specs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .spec-chip {
-    display: inline-flex;
-    align-items: center;
-    flex: 0 0 auto;
-    white-space: nowrap;
-    font-size: 0.72rem;
-    font-weight: 600;
-    background: var(--marketing-bg-f8fafc, #F8FAFC);
-    color: var(--marketing-text-334155, #334155);
-    padding: 0.28rem 0.75rem;
-    border-radius: 9999px;
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    line-height: 1.35;
-  }
-
-  .spec-chip:first-child {
-    background: var(--marketing-bg-faf5ff, #FAF5FF);
-    color: var(--marketing-text-5728b2, #5728B2);
-    border-color: var(--marketing-border-e9d5ff, #E9D5FF);
-    font-weight: 700;
-  }
-
-  .vehicle-note {
-    font-size: 0.825rem;
-    line-height: 1.55;
-    color: var(--marketing-text-475569, #475569);
-    margin: auto 0 0 0;
-    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
-    padding-top: 0.85rem;
-  }
-
-  /* Compliance & Document Audits Grid */
-  .compliance-cards-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.35rem;
-  }
-
-  .audit-card {
-    position: relative;
-    overflow: hidden;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 20px;
-    padding: 1.55rem 1.35rem 1.35rem;
-    display: flex;
-    flex-direction: column;
-    box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.08);
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 0.25s ease,
-      box-shadow 0.25s ease;
-  }
-
-  .audit-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3.5px;
-    background: #5728B2;
-  }
-
-  .audit-card-blue::before {
-    background: #2563EB;
-  }
-
-  .audit-card-orange::before {
-    background: #EA580C;
-  }
-
-  .audit-card-green::before {
-    background: #16A34A;
-  }
-
-  .audit-card:hover {
-    transform: translateY(-4px);
-    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
-    box-shadow: 0 18px 34px -12px rgba(87, 40, 178, 0.15);
-  }
-
-  .audit-card-head {
-    display: flex;
-    align-items: center;
-    gap: 0.72rem;
-    margin-bottom: 0.85rem;
-  }
-
-  .audit-card-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
+    width: 18px;
+    height: 18px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .audit-card-icon.icon-purple {
-    background: var(--marketing-bg-ede9fe, #EDE9FE);
-    color: var(--marketing-text-5728b2, #5728B2);
-  }
-
-  .audit-card-icon.icon-blue {
-    background: var(--marketing-bg-dbeafe, #DBEAFE);
-    color: var(--marketing-text-1d4ed8, #1D4ED8);
-  }
-
-  .audit-card-icon.icon-orange {
-    background: var(--marketing-bg-ffedd5, #FFEDD5);
-    color: var(--marketing-text-c2410c, #C2410C);
-  }
-
-  .audit-card-icon.icon-green {
-    background: var(--marketing-bg-dcfce7, #DCFCE7);
-    color: var(--marketing-text-15803d, #15803D);
-  }
-
-  .audit-index-pill {
-    align-self: flex-start;
-    flex-shrink: 0;
-    font-size: 0.62rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 0.2rem 0.5rem;
-    border-radius: 9999px;
-    white-space: nowrap;
-  }
-
-  .audit-index-pill.tag-purple {
-    color: var(--marketing-text-5728b2, #5728B2);
-    background: var(--marketing-bg-f3e8ff, #F3E8FF);
-  }
-
-  .audit-index-pill.tag-blue {
-    color: var(--marketing-text-1d4ed8, #1D4ED8);
-    background: var(--marketing-bg-dbeafe, #DBEAFE);
-  }
-
-  .audit-index-pill.tag-orange {
-    color: var(--marketing-text-c2410c, #C2410C);
-    background: var(--marketing-bg-ffedd5, #FFEDD5);
-  }
-
-  .audit-index-pill.tag-green {
-    color: var(--marketing-text-15803d, #15803D);
-    background: var(--marketing-bg-dcfce7, #DCFCE7);
-  }
-
-  .audit-title {
-    flex: 1;
-    min-width: 0;
-    font-size: 0.98rem;
-    font-weight: 800;
-    color: var(--marketing-text-0f172a, #0F172A);
-    margin: 0;
-    line-height: 1.28;
-  }
-
-  .audit-desc {
-    font-size: 0.84rem;
-    color: var(--marketing-text-475569, #475569);
-    line-height: 1.56;
-    margin: 0 0 1.15rem;
-    flex-grow: 1;
-  }
-
-  .audit-status-tag {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: auto;
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: var(--marketing-text-15803d, #15803D);
-    border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
-    padding-top: 0.75rem;
-  }
-
-  .status-check-circle {
-    width: 17px;
-    height: 17px;
     border-radius: 50%;
-    background: var(--marketing-bg-dcfce7, #DCFCE7);
-    color: var(--marketing-text-15803d, #15803D);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .badge-success-outline {
-    background: var(--marketing-bg-dcfce7, #DCFCE7);
-    color: var(--marketing-text-15803d, #15803D);
-    font-weight: 700;
-    font-size: 0.75rem;
-    border: 1px solid var(--marketing-border-86efac, #86EFAC);
-  }
-
-  /* 5. CORPORATE PROPOSAL SECTION */
-  .proposal-section {
-    background: var(--marketing-bg-f1f5f9, #F1F5F9);
-    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-  }
-
-  .proposal-layout-grid {
-    display: grid;
-    grid-template-columns: 1.05fr 1.15fr;
-    gap: clamp(2rem, 5vw, 4rem);
-    align-items: flex-start;
-  }
-
-  .proposal-intro-col {
-    padding-right: clamp(0.5rem, 2vw, 1.5rem);
-  }
-
-  .proposal-heading {
-    font-size: clamp(1.85rem, 3.2vw, 2.5rem);
-    font-weight: 850;
-    color: var(--marketing-text-0f172a, #0F172A);
-    letter-spacing: -0.025em;
-    line-height: 1.2;
-    margin-bottom: 1rem;
-  }
-
-  .proposal-desc {
-    font-size: 1.05rem;
-    line-height: 1.6;
-    color: var(--marketing-text-475569, #475569);
-    margin-bottom: 2rem;
-  }
-
-  .proposal-value-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-    margin-bottom: 0;
-  }
-
-  .proposal-value-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 1rem;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    padding: 1rem 1.25rem;
-    border-radius: 12px;
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-  }
-
-  .val-icon-box {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
     background: var(--marketing-bg-ece6fe, #ECE6FE);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+    color: var(--marketing-text-5728b2, #5728B2);
     margin-top: 2px;
   }
 
-  .proposal-value-item strong {
-    display: block;
+  .service-card-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
     font-size: 0.9375rem;
-    color: var(--marketing-text-0f172a, #0F172A);
-    margin-bottom: 2px;
+    color: var(--marketing-text-5728b2, #5728B2);
+    text-decoration: none;
+    transition: color 0.2s ease;
   }
 
-  .proposal-value-item p {
-    font-size: 0.8125rem;
-    color: var(--marketing-text-475569, #475569);
-    line-height: 1.45;
+  .service-card-link:hover {
+    color: var(--marketing-text-ff5f09, #FF5F09);
+  }
+
+  /* Service card media */
+  .service-card-media {
+    margin: -2rem -2rem 1.25rem;
+    border-radius: 13px 13px 0 0;
+    overflow: hidden;
+    border-bottom: 1px solid var(--color-border, #E2E8F0);
+  }
+
+  .service-card-media img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    display: block;
+  }
+
+  @media (max-width: 1024px) {
+    .service-card-media img {
+      height: 180px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .service-card-media img {
+      height: 160px;
+    }
+  }
+
+  /* Relationship flow */
+  .rel-section {
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+  }
+
+  .rel-flow {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    counter-reset: rel-step;
+  }
+
+  .rel-node {
+    position: relative;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--color-border, #E2E8F0);
+    border-radius: 14px;
+    padding: 1.35rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .rel-node--hub {
+    border-color: var(--marketing-text-5728b2, #5728B2);
+    box-shadow: 0 10px 24px -14px rgba(87, 40, 178, 0.4);
+  }
+
+  .rel-node-tag {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--marketing-text-5728b2, #5728B2);
+  }
+
+  .rel-node--hub .rel-node-tag {
+    color: var(--marketing-text-ff5f09, #FF5F09);
+  }
+
+  .rel-node-title {
+    font-size: 1rem;
+    font-weight: 750;
+    color: var(--color-text-primary, #0F172A);
     margin: 0;
   }
 
-
-  /* =========================================================================
-     RESPONSIVE BREAKPOINTS (Desktop, Tablet, Mobile)
-     ========================================================================= */
-
-  /* Tablet (<= 1024px) */
-  @media (max-width: 1024px) {
-    .services-hero-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2.5rem;
-    }
-
-    .services-hero-content {
-      max-width: min(720px, 100%);
-      width: 100%;
-      min-width: 0;
-    }
-
-    .services-hero-visual {
-      min-width: 0;
-      max-width: min(540px, 100%);
-      width: 100%;
-      margin: 0 auto;
-    }
-
-    .services-hero-h1 {
-      font-size: clamp(1.7rem, 4.1vw, 2.55rem);
-    }
-
-    .trust-indicators-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1.25rem;
-    }
-
-    .fleet-overview-card {
-      grid-template-columns: minmax(0, 1fr);
-      padding: 1.25rem;
-      gap: 1.25rem;
-    }
-
-    .fleet-overview-img-wrap {
-      border-radius: 14px;
-    }
-
-    .fleet-overview-copy {
-      padding: 0;
-      min-width: 0;
-    }
-
-    .vehicle-cards-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .vehicle-grid-4 {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .compliance-cards-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .proposal-layout-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2.5rem;
-    }
-
-    .proposal-intro-col,
-    .proposal-form-col {
-      padding-right: 0;
-      min-width: 0;
-    }
+  .rel-node-desc {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary, #475569);
+    line-height: 1.55;
+    margin: 0;
   }
 
-  /* Mobile (<= 768px) */
-  @media (max-width: 768px) {
-    .services-hero {
-      padding: 1.65rem 0 1.75rem;
-    }
+  .rel-node:not(:last-child)::after {
+    content: "\2192";
+    position: absolute;
+    right: -0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--marketing-text-5728b2, #5728B2);
+    font-size: 1.3rem;
+    font-weight: 700;
+    z-index: 2;
+  }
 
+  /* 3. PLATFORM FLOW */
+  .platform-flow-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+
+  .flow-step {
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--color-border, #E2E8F0);
+    border-radius: 12px;
+    padding: 1.5rem;
+  }
+
+  .flow-step-number {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--marketing-text-5728b2, #5728B2);
+    margin-bottom: 0.75rem;
+  }
+
+  .flow-step-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-text-primary, #0F172A);
+    margin-bottom: 0.5rem;
+  }
+
+  .flow-step-desc {
+    font-size: 0.875rem;
+    color: var(--color-text-secondary, #475569);
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  /* 4. CTA BANNER */
+  .cta-banner-section {
+    padding: clamp(3rem, 6vw, 5.5rem) 0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+  }
+
+  .cta-banner {
+    background: linear-gradient(135deg, var(--marketing-text-5728b2, #5728B2) 0%, var(--marketing-text-7c3aed, #7C3AED) 100%);
+    border-radius: 20px;
+    padding: clamp(2rem, 4vw, 3rem);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .cta-banner-content {
+    flex: 1;
+    min-width: 280px;
+  }
+
+  .cta-banner-title {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 800;
+    color: #FFFFFF;
+    margin-bottom: 0.75rem;
+  }
+
+  .cta-banner-desc {
+    font-size: 1rem;
+    color: rgba(255, 255, 255, 0.9);
+    line-height: 1.6;
+    margin: 0;
+  }
+
+  .cta-banner-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .cta-banner .btn-cta-primary {
+    background: #FFFFFF;
+    color: var(--marketing-text-5728b2, #5728B2);
+  }
+
+  .cta-banner .btn-cta-primary:hover {
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
+  }
+
+  .cta-banner .btn-cta-secondary {
+    background: transparent;
+    color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+
+  .cta-banner .btn-cta-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+
+  /* Responsive */
+  @media (max-width: 960px) {
     .services-hero-grid {
-      gap: 1.5rem;
+      grid-template-columns: 1fr;
     }
 
-    .services-hero-content {
-      padding-top: 0;
-      min-width: 0;
-      max-width: 100%;
-    }
-
-    .services-hero-h1 {
-      font-size: clamp(1.06rem, 4.85vw, 1.85rem);
-    }
-
-    .hero-micro-trust {
-      width: 100%;
-      max-width: 100%;
-      font-size: 0.7rem;
-      gap: 0.5rem;
-      padding-bottom: 0;
-      overflow: visible;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-
-    .micro-trust-item {
-      gap: 3px;
-    }
-
-    .hero-micro-trust svg {
-      width: 12px;
-      height: 12px;
-    }
-
-    .trust-indicators-bar {
-      padding: 1.25rem 0;
-    }
-
-    .service-item-row,
-    .service-item-reversed {
-      grid-template-columns: minmax(0, 1fr);
-      padding: 1.35rem 1.15rem;
-      gap: 1.35rem;
-    }
-
-    .service-content-col,
-    .service-visual-col {
-      min-width: 0;
-    }
-
-    .service-item-reversed .service-content-col {
-      order: 1;
-    }
-
-    .service-item-reversed .service-visual-col {
-      order: 2;
-    }
-
-    .service-action-wrap {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .service-btn-primary,
-    .service-btn-secondary {
-      width: 100%;
-    }
-
-    .trust-indicators-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 0.55rem !important;
-    }
-
-    .trust-card {
-      min-height: 190px;
-      gap: 0.65rem !important;
-      padding: 0.9rem 0.8rem 0.8rem !important;
-      border-radius: 14px !important;
-      transition: none !important;
-    }
-
-    .trust-card::before,
-    .trust-icon-box,
-    .trust-footer-dot {
-      transition: none !important;
-    }
-
-    .trust-card:hover,
-    .trust-card-green:hover,
-    .trust-card-orange:hover,
-    .trust-card-indigo:hover {
-      transform: none !important;
-      border-color: var(--marketing-border-e2e8f0, #E2E8F0) !important;
-      box-shadow:
-        0 8px 24px -6px rgba(15, 23, 42, 0.06),
-        0 2px 6px rgba(15, 23, 42, 0.02) !important;
-    }
-
-    .trust-card:hover::before {
-      height: 3.5px !important;
-      filter: none !important;
-    }
-
-    .trust-card:hover .trust-icon-box {
-      transform: none !important;
-      box-shadow: none !important;
-    }
-
-    .trust-card:hover .trust-footer-dot {
-      transform: none !important;
-      box-shadow: none !important;
-    }
-
-    .trust-card-body {
-      gap: 0.5rem;
-    }
-
-    .trust-card-top {
-      display: grid;
-      grid-template-columns: 32px minmax(0, 1fr);
-      align-items: center;
-      column-gap: 0.5rem;
-      row-gap: 0.45rem;
-    }
-
-    .trust-icon-box {
-      width: 32px;
-      height: 32px;
-      border-radius: 9px;
-    }
-
-    .trust-icon-box svg {
-      width: 17px;
-      height: 17px;
-    }
-
-    .trust-badge {
-      grid-column: 2;
-      font-size: 0.54rem;
-      padding: 0.16rem 0.4rem;
-    }
-
-    .trust-title {
-      min-width: 0;
-      font-size: 0.82rem !important;
-      font-weight: 800 !important;
-      color: var(--marketing-text-0f172a, #0F172A) !important;
-      line-height: 1.2 !important;
-      margin: 0 !important;
-    }
-
-    .trust-desc {
-      font-size: 0.74rem !important;
-      line-height: 1.38 !important;
-      color: var(--marketing-text-475569, #475569) !important;
-    }
-
-    .trust-card-footer {
-      padding-top: 0.5rem;
-      font-size: 0.68rem;
-      line-height: 1.3;
-    }
-
-    .fleet-cat-header {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.85rem;
-    }
-
-    .vehicle-cards-grid,
-    .vehicle-grid-4 {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .compliance-cards-grid {
+    .services-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.72rem;
     }
 
-    .audit-card {
-      min-width: 0;
-      padding: 0.95rem 0.78rem 0.85rem;
-      border-radius: 15px;
-      transition: none !important;
+    .platform-flow-grid {
+      grid-template-columns: 1fr;
     }
 
-    .audit-card:hover {
-      transform: none !important;
-      border-color: var(--marketing-border-e2e8f0, #E2E8F0) !important;
-      box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.08) !important;
+    .rel-flow {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .audit-card-head {
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: 0.48rem;
-      row-gap: 0.38rem;
-      margin-bottom: 0.55rem;
-    }
-
-    .audit-card-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      margin-bottom: 0;
-    }
-
-    .audit-card-icon svg {
-      width: 17px;
-      height: 17px;
-    }
-
-    .audit-index-pill {
-      margin-left: calc(34px + 0.48rem);
-      font-size: 0.56rem;
-      padding: 0.16rem 0.44rem;
-    }
-
-    .audit-title {
-      flex: 1 1 calc(100% - 44px);
-      min-width: 0;
-      font-size: 0.8rem;
-      line-height: 1.24;
-      margin: 0;
-    }
-
-    .audit-desc {
-      font-size: 0.72rem;
-      line-height: 1.44;
-      margin-bottom: 0.75rem;
-    }
-
-    .audit-status-tag {
-      font-size: 0.66rem;
-      line-height: 1.25;
-      gap: 5px;
-      padding-top: 0.55rem;
-    }
-
-    .status-check-circle {
-      width: 15px;
-      height: 15px;
-      flex-shrink: 0;
-    }
-
-    .fleet-quick-metrics {
-      display: flex;
-      flex-direction: row;
-      flex-wrap: nowrap;
-      align-items: stretch;
-      gap: 0.65rem;
-      width: 100%;
-      max-width: 100%;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-x;
-      padding-bottom: 0.25rem;
-    }
-
-    .fleet-quick-metrics::-webkit-scrollbar {
+    .rel-node:nth-child(2)::after {
       display: none;
     }
 
-    .quick-metric-item {
-      flex: 0 0 auto;
-      min-width: 148px;
-      padding: 0.68rem 0.9rem;
-      text-align: center;
-      white-space: nowrap;
+    .rel-node:nth-child(1)::after,
+    .rel-node:nth-child(3)::after {
+      content: "\2193";
+      right: auto;
+      left: 50%;
+      top: auto;
+      bottom: -1.4rem;
+      transform: translateX(-50%);
     }
 
     .hud-details-grid {
-      grid-template-columns: repeat(2, 1fr) !important;
-      gap: 0.65rem !important;
+      grid-template-columns: repeat(2, 1fr);
     }
+  }
 
-    .services-hero-ctas {
-      flex-direction: row;
-      flex-wrap: wrap;
-      gap: 0.65rem;
+  @media (max-width: 640px) {
+    .services-grid {
+      grid-template-columns: 1fr;
     }
   }
 
   @media (max-width: 560px) {
-    .services-hero-ctas {
-      flex-direction: column !important;
-      width: 100% !important;
-      gap: 0.75rem !important;
-      align-items: stretch !important;
+    .rel-flow {
+      grid-template-columns: 1fr;
     }
 
-    .btn-cta-primary,
-    .btn-cta-secondary,
-    .services-hero-ctas .btn {
-      width: 100% !important;
-      max-width: 100% !important;
-      white-space: normal !important;
-      padding: 0.82rem 1rem !important;
-      font-size: clamp(0.84rem, 3.6vw, 0.94rem) !important;
-      box-sizing: border-box !important;
-      text-align: center !important;
-      justify-content: center !important;
-      min-height: 48px !important;
+    .rel-node::after {
+      display: none;
     }
-  }
-
-  /* Mobile Small (<= 375px) */
-  @media (max-width: 375px) {
-    .service-h3 {
-      font-size: 1.3rem;
-    }
-
-    .eyebrow-pill {
-      font-size: 0.6875rem;
-      padding: 4px 12px;
-    }
-  }
-
-  /* Contextual Internal Navigation Strip */
-  .resources-strip {
-    padding: clamp(2.1rem, 4vw, 3rem) 0;
-    background: linear-gradient(180deg, var(--marketing-bg-f8fafc, #F8FAFC) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
-    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-  }
-
-  .resources-strip-label {
-    text-align: center;
-    color: var(--marketing-text-475569, #475569);
-    font-size: 0.92rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    margin: 0 auto 1.15rem;
-  }
-
-  .resources-pill-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-  }
-
-  .resource-nav-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.56rem 1.05rem;
-    border-radius: 9999px;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-cbd5e1, #CBD5E1);
-    color: var(--marketing-text-0f172a, #0F172A);
-    font-size: 0.84rem;
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 0.2s ease,
-      background-color 0.2s ease,
-      color 0.2s ease,
-      box-shadow 0.2s ease;
-  }
-
-  .resource-pill-arrow {
-    color: var(--marketing-text-5728b2, #5728B2);
-    font-weight: 700;
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .resource-nav-pill:hover {
-    transform: translateY(-2px);
-    background: var(--marketing-bg-faf5ff, #FAF5FF);
-    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
-    color: var(--marketing-text-5728b2, #5728B2);
-    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.18);
-  }
-
-  .resource-nav-pill:hover .resource-pill-arrow {
-    transform: translateX(3px);
   }
 
   @media (max-width: 768px) {
-    .resources-pill-row {
-      justify-content: flex-start;
-      flex-wrap: nowrap;
-      gap: 0.5rem;
-      width: 100%;
-      max-width: 100%;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-x;
-      padding: 0.15rem 0 0.25rem;
+    .services-hero-ctas {
+      flex-direction: column;
+      align-items: stretch;
     }
 
-    .resources-pill-row::-webkit-scrollbar {
-      display: none;
-    }
-
-    .resource-nav-pill {
-      flex: 0 0 auto;
-      padding: 0.52rem 0.92rem;
-      font-size: 0.8rem;
-      white-space: nowrap;
+    .cta-banner {
+      flex-direction: column;
       text-align: center;
     }
-  }
 
-  @media (max-width: 480px) {
-    .services-h1-line {
-      white-space: normal;
-      text-wrap: balance;
+    .cta-banner-actions {
+      justify-content: center;
     }
   }
 </style>

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
 
 // Comprehensive Schema.org JSON-LD for Driver Partner Mobile Application & Network
 const jsonLd = {
@@ -65,7 +66,7 @@ const breadcrumbs = [
   description="Join the AdhocX driver network in Hyderabad: onboard yellow-plate commercial cars, get scheduled corporate trips and direct bank settlements."
   canonical="https://www.adhocx.com/driver-app"
   ogTitle="AdhocX Driver Partner Program | Commercial Cab Owners Hyderabad"
-  ogDescription="Onboard eligible yellow-plate commercial vehicles directly with AdhocX. Pre-scheduled corporate shift rosters, 100% direct bank settlements, and 24-hr activation."
+  ogDescription="Onboard eligible yellow-plate commercial vehicles directly with AdhocX. Pre-scheduled corporate shift rosters, direct bank settlements, and digital document verification."
   ogImage="https://www.adhocx.com/images/drivers/hero-driver-partner.jpg"
   ogImageAlt="AdhocX Driver Partner Program for Commercial Yellow-Plate Cab Owners in Hyderabad"
   activeNav="driver-app"
@@ -77,7 +78,6 @@ const breadcrumbs = [
        "Drive with Dignity. Pre-Scheduled Corporate Routes & Direct Bank Settlements."
        ========================================================================= -->
   <section class="drv-hero-section" id="hero">
-    <div class="drv-hero-bg-grid"></div>
     <div class="container drv-hero-container">
       <div class="drv-hero-grid">
         <!-- Left Hero Column: Copy & CTAs -->
@@ -85,17 +85,17 @@ const breadcrumbs = [
           <!-- Eyebrow Badge -->
           <div class="drv-eyebrow-badge">
             <span class="drv-pulse-dot"></span>
-            <span>Driver Partner Network &bull; Commercial Yellow-Plate Chauffeurs</span>
+            <span>AdhocX Driver Application &bull; Android</span>
           </div>
 
           <!-- Main H1 Title -->
           <h1 class="drv-hero-h1">
-            Drive with Dignity.
+            The AdhocX Driver App for Corporate Trips.
           </h1>
 
           <!-- Supporting Headline -->
           <h2 class="drv-hero-subhead">
-            Pre-Scheduled Corporate Routes &amp; Direct Bank Settlements.
+            Assigned Routes, Navigation, Boarding Verification &amp; Settlements.
           </h2>
 
           <!-- Description -->
@@ -150,32 +150,7 @@ const breadcrumbs = [
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
               </span>
-              <span>24 Business-Hour Activation</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Hero Column: Driver & Vehicle Photography Card -->
-        <div class="drv-hero-visual-wrapper">
-          <div class="drv-hero-image-card">
-            <div class="drv-hero-media">
-              <img 
-                src="/images/drivers/hero-driver-partner.jpg" 
-                alt="Professional commercial yellow-plate cab driver in Hyderabad with vehicle"
-                class="drv-hero-photo"
-                width="1200"
-                height="800"
-                loading="eager"
-                decoding="async"
-                fetchpriority="high"
-              />
-            </div>
-            <div class="drv-hero-card-meta">
-              <span class="drv-meta-status">
-                <span class="drv-meta-dot" aria-hidden="true"></span>
-                Direct Bank Settlements
-              </span>
-              <span class="drv-meta-pill">Hyderabad Corridors</span>
+              <span>Digital Document Verification</span>
             </div>
           </div>
         </div>
@@ -201,21 +176,16 @@ const breadcrumbs = [
         </p>
       </div>
 
-      <!-- 3 Eligibility Cards -->
+      <!-- 2 Eligibility Cards -->
       <div class="drv-eligibility-grid">
-        <!-- Card 1: 4-Seater Sedans -->
+        <!-- Card 1: Compact Sedan -->
         <div class="drv-eligibility-card drv-card-sedan">
           <div class="drv-card-head">
             <div class="drv-card-top-icon box-purple">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <rect x="2" y="7" width="20" height="12" rx="2"></rect>
-                <circle cx="7" cy="19" r="2"></circle>
-                <circle cx="17" cy="19" r="2"></circle>
-                <line x1="2" y1="12" x2="22" y2="12"></line>
-              </svg>
+              <Icon name="car" size={24} color="currentColor" />
             </div>
             <div class="drv-card-title-group">
-              <h3 class="drv-card-h3">Eligible 4-Seater Sedans</h3>
+              <h3 class="drv-card-h3">Compact Sedan</h3>
               <span class="drv-card-badge">Yellow-Plate T/TR Board</span>
             </div>
           </div>
@@ -223,88 +193,50 @@ const breadcrumbs = [
             Maruti Dzire, Toyota Etios, Hyundai Aura, Tata Tigor EV (Yellow-Plate T/TR registration).
           </p>
           <ul class="drv-card-specs">
-            <li><span class="drv-spec-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>AC Sedan with commercial yellow registration</span></li>
-            <li><span class="drv-spec-check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Clean, sanitized interiors &amp; working seatbelts</span></li>
+            <li><span class="drv-spec-check"><Icon name="check" size={12} color="#16A34A" /></span><span>AC Sedan with commercial yellow registration</span></li>
+            <li><span class="drv-spec-check"><Icon name="check" size={12} color="#16A34A" /></span><span>Clean, sanitized interiors &amp; working seatbelts</span></li>
           </ul>
         </div>
 
-        <!-- Card 2: 6/7-Seater MUVs & SUVs -->
-        <div class="drv-eligibility-card drv-card-muv">
+        <!-- Card 2: 6–7 Seater SUV -->
+        <div class="drv-eligibility-card drv-card-suv">
           <div class="drv-card-head">
             <div class="drv-card-top-icon box-orange">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3 3 0 0 0 2 12v4c0 .6.4 1 1 1h2"></path>
-                <circle cx="7" cy="17" r="2"></circle>
-                <circle cx="17" cy="17" r="2"></circle>
-              </svg>
+              <Icon name="car" size={24} color="currentColor" />
             </div>
             <div class="drv-card-title-group">
-              <h3 class="drv-card-h3">
-                Eligible 6/7-Seater MUVs
-                <span class="drv-card-h3-row">
-                  <span>&amp; SUVs</span>
-                  <span class="drv-card-badge badge-orange">Yellow Board MUVs</span>
-                </span>
-              </h3>
+              <h3 class="drv-card-h3">6–7 Seater SUV</h3>
+              <span class="drv-card-badge badge-orange">Yellow Board SUVs</span>
             </div>
           </div>
           <p class="drv-card-p">
             Maruti Ertiga, XL6, Kia Carens, Toyota Innova Crysta (Commercial yellow board).
           </p>
           <ul class="drv-card-specs">
-            <li><span class="drv-spec-check check-orange"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>High-capacity employee shift rosters</span></li>
-            <li><span class="drv-spec-check check-orange"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Executive airport and client delegation mobility</span></li>
-          </ul>
-        </div>
-
-        <!-- Card 3: Direct Contract Model -->
-        <div class="drv-eligibility-card drv-card-contract">
-          <div class="drv-card-head">
-            <div class="drv-card-top-icon box-green">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <line x1="12" y1="1" x2="12" y2="23"></line>
-                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-              </svg>
-            </div>
-            <div class="drv-card-title-group">
-              <h3 class="drv-card-h3">Direct Contract Model</h3>
-              <span class="drv-card-badge badge-green">Direct Bank Transfer</span>
-            </div>
-          </div>
-          <p class="drv-card-p">
-            You contract directly with AdhocX. Payouts are made straight to your verified bank account without intermediary cuts.
-          </p>
-          <ul class="drv-card-specs">
-            <li><span class="drv-spec-check check-green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Agreed driver payout shown before accepting</span></li>
-            <li><span class="drv-spec-check check-green"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Automated electronic bank transfers with UTR proofs</span></li>
+            <li><span class="drv-spec-check check-orange"><Icon name="check" size={12} color="#D97706" /></span><span>High-capacity employee shift rosters</span></li>
+            <li><span class="drv-spec-check check-orange"><Icon name="check" size={12} color="#D97706" /></span><span>Executive airport and client delegation mobility</span></li>
           </ul>
         </div>
       </div>
 
-      <!-- Prominent Fleet Image Showcase -->
-      <div class="drv-fleet-showcase-box">
-        <div class="drv-fleet-img-wrap">
-          <img
-            src="/corporate-cab-fleet.jpg"
-            alt="AdhocX Commercial 4-Seater and 7-Seater Fleet for Verified Drivers"
-            width="1376"
-            height="768"
-            class="drv-fleet-img"
-            loading="lazy"
-          />
-        </div>
-        <div class="drv-fleet-caption">
-          <div class="drv-fleet-caption-main">
-            <span class="drv-fleet-live-dot" aria-hidden="true"></span>
-            <span class="drv-fleet-caption-title">Verified Commercial Fleet</span>
-            <span class="drv-fleet-caption-sep" aria-hidden="true">&bull;</span>
-            <span class="drv-fleet-caption-corridors">HITEC City, Gachibowli &amp; Financial District Corridors</span>
+      <!-- Direct Contract Model -->
+      <div class="drv-eligibility-card drv-card-contract" style="max-width: 48rem; margin: 2rem auto 0;">
+        <div class="drv-card-head">
+          <div class="drv-card-top-icon box-green">
+            <Icon name="bank-note" size={24} color="currentColor" />
           </div>
-          <div class="drv-fleet-badges">
-            <span class="drv-fleet-tag tag-amber">T/TR Yellow-Plate Only</span>
-            <span class="drv-fleet-tag tag-purple">4 &amp; 7 Seater Ready</span>
+          <div class="drv-card-title-group">
+            <h3 class="drv-card-h3">Direct Contract Model</h3>
+            <span class="drv-card-badge badge-green">Direct Bank Transfer</span>
           </div>
         </div>
+        <p class="drv-card-p">
+          You contract directly with AdhocX. Payouts are made straight to your verified bank account.
+        </p>
+        <ul class="drv-card-specs">
+          <li><span class="drv-spec-check check-green"><Icon name="check" size={12} color="#16A34A" /></span><span>Agreed driver payout shown before accepting</span></li>
+          <li><span class="drv-spec-check check-green"><Icon name="check" size={12} color="#16A34A" /></span><span>Bank transfers with payment references you can verify</span></li>
+        </ul>
       </div>
     </div>
   </section>
@@ -323,7 +255,7 @@ const breadcrumbs = [
         </div>
         <h2 class="drv-section-h2">Everything You Need to Manage Your Shifts</h2>
         <p class="drv-section-desc">
-          Built for operational ease, quick boarding verification, and zero payment disputes.
+          Built for operational ease, quick boarding verification, and clear trip and payment records.
         </p>
       </div>
 
@@ -344,14 +276,14 @@ const breadcrumbs = [
             <span class="drv-tech-step">01</span>
           </div>
           <p class="drv-tech-p">
-            Upload your commercial driving license, vehicle RC, RTA fitness, insurance, and bank account details directly through the app. Digital review and activation within 24 business hours.
+            Upload your commercial driving license, vehicle RC, RTA fitness, insurance, and bank account details directly through the app. Our verification desk reviews documents digitally before activation.
           </p>
           <div class="drv-tech-footer">
             <span class="drv-tech-status">
               <span class="drv-tech-dot" aria-hidden="true"></span>
               <span>Onboarding</span>
             </span>
-            <span class="drv-tech-badge">24h Digital Activation</span>
+            <span class="drv-tech-badge">Digital Activation</span>
           </div>
         </div>
 
@@ -427,7 +359,7 @@ const breadcrumbs = [
             <span class="drv-tech-step">04</span>
           </div>
           <p class="drv-tech-p">
-            Earnings are generated automatically upon trip completion. Review submitted, approved, and paid payouts with bank confirmation references in your in-app ledger.
+            Trip earnings are recorded on completion. Review submitted, approved, and paid payouts with bank payment references in your in-app ledger.
           </p>
           <div class="drv-tech-footer">
             <span class="drv-tech-status">
@@ -448,7 +380,7 @@ const breadcrumbs = [
                 <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
               </svg>
             </div>
-            <h3 class="drv-tech-title">24/7 Dispatch Desk Assistance</h3>
+            <h3 class="drv-tech-title">Dispatch Desk Assistance</h3>
             <span class="drv-tech-step">05</span>
           </div>
           <p class="drv-tech-p">
@@ -532,16 +464,11 @@ const breadcrumbs = [
           <!-- Doc 2 -->
           <div class="drv-doc-card">
             <div class="drv-doc-icon-wrap">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <rect x="2" y="7" width="20" height="12" rx="2"></rect>
-                <circle cx="7" cy="19" r="2"></circle>
-                <circle cx="17" cy="19" r="2"></circle>
-                <line x1="2" y1="12" x2="22" y2="12"></line>
-              </svg>
+              <Icon name="car" size={20} color="currentColor" />
             </div>
             <div class="drv-doc-info">
               <h3 class="drv-doc-title">Vehicle Registration Certificate (RC)</h3>
-              <p class="drv-doc-desc">Commercial Yellow-Plate (T/TR registration) 4-seater or 7-seater.</p>
+              <p class="drv-doc-desc">Commercial Yellow-Plate (T/TR registration) Sedan or SUV.</p>
             </div>
           </div>
 
@@ -607,7 +534,7 @@ const breadcrumbs = [
         <div class="drv-onboard-action-card">
           <div class="drv-onboard-action-content">
             <div class="drv-action-left">
-              <div class="drv-badge-green">24 Business Hours Activation</div>
+              <div class="drv-badge-green">Digital Document Verification</div>
               <h3 class="drv-action-h3">Upload Photos in App — No Physical Office Visit Needed</h3>
               <p class="drv-action-p">Our verification desk reviews documents digitally so you can start taking pre-scheduled corporate routes promptly.</p>
             </div>
@@ -659,7 +586,7 @@ const breadcrumbs = [
                 <span class="drv-conv-check" aria-hidden="true">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </span>
-                <span>Direct corporate contracts with no broker intermediaries</span>
+                <span>Direct corporate contracts with AdhocX</span>
               </div>
               <div class="drv-conv-feat">
                 <span class="drv-conv-check" aria-hidden="true">
@@ -671,7 +598,7 @@ const breadcrumbs = [
                 <span class="drv-conv-check" aria-hidden="true">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </span>
-                <span>Automated bank payouts with complete ledger transparency</span>
+                <span>Bank payouts tracked in your in-app ledger</span>
               </div>
             </div>
 
@@ -699,69 +626,51 @@ const breadcrumbs = [
             </div>
           </div>
 
-          <!-- Right: Mobile Driver App Showcase Interface -->
+          <!-- Right: What the Driver App Covers -->
           <div class="drv-conversion-mockup">
-            <div class="drv-phone-frame">
-              <!-- Top App Status Bar -->
-              <div class="drv-phone-topbar">
-                <span class="drv-online-badge">
-                  <span class="drv-online-dot"></span>
-                  <span>ONLINE &bull; ADHOCX DRIVER</span>
-                </span>
-                <span class="drv-phone-network">4G LTE</span>
+            <div class="drv-app-summary-card" role="list" aria-label="Key driver app capabilities">
+              <div class="drv-app-summary-head">
+                <span class="drv-app-summary-title">Inside the Driver App</span>
+                <span class="drv-app-summary-sub">Everything a driver needs during a shift</span>
               </div>
-
-              <!-- Driver Route Offer Card in App -->
-              <div class="drv-app-route-offer">
-                <div class="drv-offer-header">
-                  <span class="drv-offer-type">CORPORATE SHIFT DROP</span>
-                  <span class="drv-offer-time">22:00 Graveyard</span>
-                </div>
-                <div class="drv-offer-dest">
-                  <div class="drv-stop-dot green"></div>
-                  <div>
-                    <div class="drv-stop-lbl">PICKUP CAMPUS</div>
-                    <strong>HITEC City Cyber Towers, Gate 3</strong>
-                  </div>
-                </div>
-                <div class="drv-offer-dest">
-                  <div class="drv-stop-dot red"></div>
-                  <div>
-                    <div class="drv-stop-lbl">DROP CORRIDOR</div>
-                    <strong>Kondapur &bull; Miyapur (3 Ordered Stops)</strong>
-                  </div>
-                </div>
-                <!-- SCSC Protocol Tag -->
-                <div class="drv-app-scsc-tag">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                  <span>SCSC Safe-Drop Sequence Active &bull; Security Escort Assigned</span>
-                </div>
-              </div>
-
-              <!-- Quick Boarding Scanner Interface -->
-              <div class="drv-app-scanner-sim">
-                <div class="drv-scan-title">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                  <span>Pass Verification: Enter 4-Digit OTP or Scan QR</span>
-                </div>
-                <div class="drv-otp-display">
-                  <span class="otp-box">&bull;</span>
-                  <span class="otp-box">&bull;</span>
-                  <span class="otp-box">&bull;</span>
-                  <span class="otp-box">&bull;</span>
-                </div>
-              </div>
-
-              <!-- Bank Settlement Ledger Row -->
-              <div class="drv-app-ledger-sim">
-                <div class="drv-ledger-left">
-                  <span class="drv-ledger-title">Last Completed Trip</span>
-                  <span class="drv-ledger-ref">Ref: UTR-98241088214 (Bank Transfer)</span>
-                </div>
-                <div class="drv-ledger-right">
-                  <span class="drv-payout-badge">Settled</span>
-                </div>
-              </div>
+              <ul class="drv-app-summary-list">
+                <li role="listitem">
+                  <span class="drv-app-summary-check" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  <span><strong>Route offers</strong> — pickup zone, scheduled time, stops and agreed payout before you accept</span>
+                </li>
+                <li role="listitem">
+                  <span class="drv-app-summary-check" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  <span><strong>Turn-by-turn navigation</strong> to each ordered pickup stop</span>
+                </li>
+                <li role="listitem">
+                  <span class="drv-app-summary-check" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  <span><strong>Boarding verification</strong> — passenger OTP or QR code at pickup</span>
+                </li>
+                <li role="listitem">
+                  <span class="drv-app-summary-check" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  <span><strong>Trip status &amp; completion</strong> — assigned, ongoing and completed records</span>
+                </li>
+                <li role="listitem">
+                  <span class="drv-app-summary-check" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  <span><strong>Payout ledger</strong> — submitted, approved and paid settlements with bank references</span>
+                </li>
+                <li role="listitem">
+                  <span class="drv-app-summary-check" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  <span><strong>Compliance alerts</strong> — licence, insurance and fitness expiry reminders</span>
+                </li>
+              </ul>
             </div>
           </div>
         </div>
@@ -785,7 +694,7 @@ const breadcrumbs = [
           <span class="drv-resource-arrow" aria-hidden="true">&rarr;</span>
         </a>
         <a href="/blogs/commercial-4-seater-and-7-seater-driver-economics" class="drv-resource-pill">
-          <span>Driver Economics Breakdown</span>
+          <span>Sedan &amp; SUV Economics Breakdown</span>
           <span class="drv-resource-arrow" aria-hidden="true">&rarr;</span>
         </a>
         <a href="/faq" class="drv-resource-pill">
@@ -832,17 +741,6 @@ const breadcrumbs = [
     border-bottom: 1px solid var(--color-border, #E2E8F0);
   }
 
-  .drv-hero-bg-grid {
-    position: absolute;
-    inset: 0;
-    background-size: 32px 32px;
-    background-image: 
-      linear-gradient(to right, rgba(87, 40, 178, 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(87, 40, 178, 0.04) 1px, transparent 1px);
-    pointer-events: none;
-    z-index: 1;
-  }
-
   .drv-hero-container {
     position: relative;
     z-index: 2;
@@ -851,9 +749,9 @@ const breadcrumbs = [
 
   .drv-hero-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: clamp(1.75rem, 3.2vw, 3.25rem);
-    align-items: center;
+    align-items: start;
   }
 
   .drv-eyebrow-badge {
@@ -1031,83 +929,6 @@ const breadcrumbs = [
     flex-shrink: 0;
   }
 
-  /* ---- HERO VISUAL (RIGHT COLUMN) ---- */
-  .drv-hero-visual-wrapper {
-    position: relative;
-    width: 100%;
-    max-width: 560px;
-    margin-left: auto;
-  }
-
-  .drv-hero-image-card {
-    position: relative;
-    padding: 8px;
-    border-radius: 22px;
-    overflow: hidden;
-    box-shadow:
-      0 24px 48px -12px rgba(15, 23, 42, 0.14),
-      0 4px 16px -4px rgba(87, 40, 178, 0.08);
-    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-  }
-
-  .drv-hero-media {
-    border-radius: 15px;
-    overflow: hidden;
-    aspect-ratio: 16 / 10;
-  }
-
-  .drv-hero-photo {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .drv-hero-card-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.72rem 0.65rem 0.35rem;
-    flex-wrap: wrap;
-  }
-
-  .drv-meta-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--marketing-text-0f172a, #0F172A);
-  }
-
-  .drv-meta-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #16A34A;
-    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
-    flex-shrink: 0;
-  }
-
-  .drv-meta-pill {
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: var(--marketing-text-5728b2, #5728B2);
-    background: var(--marketing-bg-faf5ff, #FAF5FF);
-    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
-    padding: 0.24rem 0.72rem;
-    border-radius: 9999px;
-  }
-
-  .drv-hero-image-overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.05) 0%, rgba(15, 23, 42, 0.55) 100%);
-    pointer-events: none;
-  }
-
   /* Floating Smartphone Offer Card in Hero */
   .drv-float-route-card {
     position: absolute;
@@ -1249,7 +1070,7 @@ const breadcrumbs = [
 
   .drv-eligibility-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1.5rem;
     margin-bottom: 3rem;
   }
@@ -1287,11 +1108,11 @@ const breadcrumbs = [
     transition: opacity 0.25s ease;
   }
 
-  .drv-card-muv {
+  .drv-card-suv {
     background: linear-gradient(180deg, rgba(234, 88, 12, 0.028) 0%, var(--marketing-bg-ffffff, #FFFFFF) 36%);
   }
 
-  .drv-card-muv::before {
+  .drv-card-suv::before {
     background: linear-gradient(90deg, #EA580C 0%, #FB923C 100%);
   }
 
@@ -1311,7 +1132,7 @@ const breadcrumbs = [
       border-color: var(--marketing-border-c4b5fd, #C4B5FD);
     }
 
-    .drv-card-muv:hover {
+    .drv-card-suv:hover {
       border-color: var(--marketing-border-fdba74, #FDBA74);
       box-shadow: 0 20px 38px -10px rgba(234, 88, 12, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
     }
@@ -1480,117 +1301,6 @@ const breadcrumbs = [
     background: var(--marketing-bg-dcfce7, #DCFCE7);
     border-color: var(--marketing-border-bbf7d0, #BBF7D0);
     color: var(--marketing-text-15803d, #15803D);
-  }
-
-  /* Fleet Showcase Image Banner */
-  .drv-fleet-showcase-box {
-    margin-top: 1.75rem;
-    padding: 10px;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    border-radius: 24px;
-    box-shadow:
-      0 24px 48px -14px rgba(15, 23, 42, 0.12),
-      0 4px 16px -4px rgba(87, 40, 178, 0.06);
-  }
-
-  .drv-fleet-img-wrap {
-    position: relative;
-    border-radius: 16px;
-    overflow: hidden;
-    background: var(--marketing-bg-f8fafc, #F8FAFC);
-  }
-
-  .drv-fleet-img {
-    width: 100%;
-    height: auto;
-    display: block;
-    object-fit: cover;
-    aspect-ratio: 16 / 7.5;
-  }
-
-  .drv-fleet-caption {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.85rem 1.25rem;
-    flex-wrap: wrap;
-    padding: 0.9rem 0.75rem 0.45rem;
-  }
-
-  .drv-fleet-caption-main {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    font-size: 0.86rem;
-    color: var(--marketing-text-0f172a, #0F172A);
-  }
-
-  .drv-fleet-live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #16A34A;
-    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
-    flex-shrink: 0;
-  }
-
-  .drv-fleet-caption-title {
-    font-weight: 800;
-    color: var(--marketing-text-0f172a, #0F172A);
-  }
-
-  .drv-fleet-caption-sep {
-    color: #94A3B8;
-  }
-
-  .drv-fleet-caption-corridors {
-    font-weight: 500;
-    color: var(--marketing-text-475569, #475569);
-  }
-
-  .drv-fleet-badges {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-
-  .drv-fleet-tag {
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 0.28rem 0.72rem;
-    border-radius: 9999px;
-    line-height: 1.2;
-  }
-
-  .drv-fleet-tag.tag-amber {
-    background: var(--marketing-bg-fef3c7, #FEF3C7);
-    color: var(--marketing-text-92400e, #92400E);
-    border: 1px solid var(--marketing-border-fde68a, #FDE68A);
-  }
-
-  .drv-fleet-tag.tag-purple {
-    background: var(--marketing-bg-faf5ff, #FAF5FF);
-    color: var(--marketing-text-5728b2, #5728B2);
-    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
-  }
-
-  @media (max-width: 640px) {
-    .drv-fleet-showcase-box {
-      padding: 8px;
-      border-radius: 18px;
-    }
-    .drv-fleet-img-wrap {
-      border-radius: 12px;
-    }
-    .drv-fleet-img {
-      aspect-ratio: 16 / 10;
-    }
-    .drv-fleet-caption {
-      padding: 0.75rem 0.4rem 0.3rem;
-    }
   }
 
   /* ---- TECHNOLOGY SECTION (6 FEATURES) ---- */
@@ -2313,19 +2023,6 @@ const breadcrumbs = [
     letter-spacing: 0.03em;
   }
 
-  .drv-app-scsc-tag {
-    margin-top: 0.55rem;
-    background: var(--marketing-bg-f3e8ff, #F3E8FF);
-    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
-    color: var(--marketing-text-5728b2, #5728B2);
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 0.38rem 0.55rem;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
 
   .drv-app-scanner-sim {
     background: var(--marketing-bg-f8fafc, #F8FAFC);
@@ -2423,13 +2120,6 @@ const breadcrumbs = [
     .drv-conversion-mockup {
       min-width: 0;
       max-width: 100%;
-    }
-
-    .drv-hero-visual-wrapper {
-      min-width: 0;
-      max-width: min(520px, 100%);
-      width: 100%;
-      margin: 1.5rem auto 0;
     }
 
     .drv-conversion-mockup {
@@ -2669,5 +2359,74 @@ const breadcrumbs = [
       white-space: nowrap;
       text-align: center;
     }
+  }
+
+  /* ---- In-app capability summary card (replaces phone mockup) ---- */
+  .drv-app-summary-card {
+    width: 100%;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    border-radius: 1.25rem;
+    padding: clamp(1.4rem, 2.4vw, 2rem);
+    box-shadow: 0 18px 44px -18px rgba(15, 23, 42, 0.18);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .drv-app-summary-head {
+    margin-bottom: 1.1rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+  }
+
+  .drv-app-summary-title {
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--marketing-text-0f172a, #0F172A);
+  }
+
+  .drv-app-summary-sub {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--marketing-text-64748b, #64748B);
+    margin-top: 0.2rem;
+  }
+
+  .drv-app-summary-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .drv-app-summary-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    color: var(--marketing-text-334155, #334155);
+  }
+
+  .drv-app-summary-list strong {
+    color: var(--marketing-text-0f172a, #0F172A);
+  }
+
+  .drv-app-summary-check {
+    flex: 0 0 auto;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    background: var(--marketing-bg-f0fdf4, #F0FDF4);
+    color: var(--marketing-text-15803d, #15803D);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.1rem;
   }
 </style>

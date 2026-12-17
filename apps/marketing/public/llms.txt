@@ -1,41 +1,39 @@
 # AdhocX
 
-> AdhocX is a B2B corporate ground-transport platform based in Hyderabad, India. It combines employee transport software (ETS) with a network of verified commercial yellow-plate 4-seater and 7-seater cabs, so companies can run shift commutes, night-shift transport for women employees, executive and airport transfers, and monthly corporate cab rental with GPS tracking and consolidated GST billing.
+> AdhocX is a B2B corporate ground-transport platform based in Hyderabad, India. It coordinates planned employee transportation for companies — shift commutes, executive and airport transfers, and monthly corporate cab arrangements — supported by a network of document-verified commercial drivers and fleet partners, with trip visibility through a corporate dashboard and employee and driver apps.
 
 AdhocX is operated by Estemporaneo Technologies Private Limited.
 Headquarters: Level 4, Cyber Gateway, HITEC City, Madhapur, Hyderabad, Telangana 500081, India.
 Primary service area: Hyderabad IT corridors (HITEC City, Knowledge City, Mindspace, Gachibowli, Financial District, Kondapur, Madhapur, Nanakramguda, Uppal, Pocharam) and Telangana state.
 Website: https://www.adhocx.com
-Contact: +91-7893545818 | support@adhocx.com | enterprise@adhocx.com
+Contact: +91-7893545818 | support@adhocx.com
 
 For the complete technical specification, system architecture, and entity documentation, see [llms-full.txt](https://www.adhocx.com/llms-full.txt).
 
 ## Core Platform & Services
-- [Employee Transport Services](https://www.adhocx.com/services): Shift pickups and drops, late-night safety, executive transit, and airport transfers for enterprise staff in Hyderabad.
-- [Employee Transport Software (ETS)](https://www.adhocx.com/ets): Automated H3 spatial routing and Redis GEO, multi-tenant corporate client portal, employee app, driver app, live GPS tracking, dynamic OTP boarding, and 3-way match billing.
-- [Corporate Cab Sourcing & Fleet Rental](https://www.adhocx.com/vendors): Verified 4-seater sedans (Maruti Dzire) and 6/7-seater MUVs (Maruti Ertiga, Toyota Innova Crysta) with strict SLA-backed fulfillment.
-- [Industries Served](https://www.adhocx.com/industries): IT & Tech Parks, BPO & GCC 24/7 night shifts, BFSI, Healthcare & Hospital shift transit.
-- [Pricing & Rate Cards](https://www.adhocx.com/pricing): Predictable corporate contracts, fixed kilometer and shift package rate cards, zero surge multipliers, and transparent indexation.
-- [Safety & Duty of Care](https://www.adhocx.com/safety): Mandatory night escort protocols (8 PM–6 AM), first-pickup/last-drop protection, sub-15s GPS telemetry, Dial 100/112 emergency integration, and 100% yellow-plate verified fleets.
+- [Employee Transport Services](https://www.adhocx.com/services): Shift pickups and drops, executive transit, and airport transfers for company employees in Hyderabad.
+- [Employee Transport Software (ETS)](https://www.adhocx.com/ets): Corporate client portal for uploading employee details and creating routes, employee app, driver app, trip coordination, and operational support.
+- [Corporate Cab Sourcing & Fleet](https://www.adhocx.com/services/fleet): Document-verified commercial vehicles and fleet partners coordinated for corporate employee transportation.
+- [Safety & Support](https://www.adhocx.com/safety): Driver and vehicle verification, trip information shared with employees, in-app emergency SOS, escalation through the operations team, and shared responsibilities for safer commutes.
 
 ## Applications
-- [Corporate Client Portal](https://portal.adhocx.com): Web dashboard for HR and transport desks to ingest rosters (Darwinbox, Workday, SAP, CSV), monitor live trip feeds, manage exceptions, and download GST invoices.
-- [Employee Mobile App](https://www.adhocx.com/employee-app): Native iOS and Android application with real-time cab tracking, pickup ETAs, dynamic geofenced OTP boarding, and emergency panic SOS.
-- [Driver Partner App](https://www.adhocx.com/driver-app): Native driver app featuring digital trip manifests, turn-by-turn routing, geofenced OTP validation, and automated double-entry instant bank payout ledger.
-- [Driver Community & Network](https://www.adhocx.com/drivers): Driver partner registration, compliance requirements, 1-hour bank payouts, and ₹2,000 milestone bonus structure.
+- [Corporate Client Portal](https://portal.adhocx.com): Web dashboard for company teams to upload employee details, shifts and pickup locations, create and manage routes, and review trip activity.
+- [Employee Mobile App](https://www.adhocx.com/employee-app): Employee app provisioned through the employer for assigned trip information, pickup times and locations, driver and vehicle details where supported, trip notifications, and in-app support features.
+- [Driver Partner App](https://www.adhocx.com/driver-app): Driver app (Android, Google Play) for registration and onboarding, online/offline availability, assigned trips with pickup and route information, notifications, and trip records.
+- [Driver Community & Network](https://www.adhocx.com/drivers): How drivers can work with AdhocX on corporate employee routes — eligibility, onboarding, trip operations and settlement information.
 
 ## Knowledge Base, Research & Guides
 - [Corporate Mobility Insights & Blog](https://www.adhocx.com/blogs): Technical guides, operational benchmarks, and regulatory compliance reports for enterprise transport desks.
-  - [Automated Employee Transport Routing & Nodal Guide](https://www.adhocx.com/blogs/automated-employee-transport-routing-nodal-optimization-guide): H3 hexagonal clustering, Redis GEO, nodal pickups, and 60-min commute caps.
-  - [Corporate Transport vs Public Cabs & Taxi Brokers](https://www.adhocx.com/blogs/corporate-employee-transport-vs-aggregators-and-brokers): MSAs, zero surge pricing, yellow-plate legality, and 3-way match GST audits.
-  - [Women Employee Night Shift Cab Safety & Telangana Rules](https://www.adhocx.com/blogs/women-employee-night-shift-commute-safety-telangana-regulations): Section 23 Telangana Shops Act, Cyberabad SCSC guidelines, mandatory escorts, and DPDP Act 2023 compliance.
-  - [Algorithmic Direct Dispatch Cost Optimization](https://www.adhocx.com/blogs/how-algorithmic-direct-dispatch-cuts-enterprise-cab-costs): Eliminating middleman broker markups.
-  - [Commercial Driver Economics](https://www.adhocx.com/blogs/commercial-4-seater-and-7-seater-driver-economics): 4-seater sedans vs 7-seater MUVs operating costs.
-  - [The 1-Hour Bank Refund SLA](https://www.adhocx.com/blogs/1-hour-bank-refund-sla-in-corporate-mobility): Instant escrow ledger credits and contractual bank refund SLAs.
+  - [Automated Employee Transport Routing & Nodal Guide](https://www.adhocx.com/blogs/automated-employee-transport-routing-nodal-optimization-guide): Route planning, pickup grouping and commute-time considerations for corporate shifts.
+  - [Corporate Transport vs Public Cabs & Taxi Operators](https://www.adhocx.com/blogs/corporate-employee-transport-vs-aggregators-and-operators): Managed corporate transport, fixed commercial arrangements and GST-compliant billing.
+  - [Women Employee Night Shift Cab Safety & Telangana Rules](https://www.adhocx.com/blogs/women-employee-night-shift-commute-safety-telangana-regulations): Night-shift commute safety considerations and corporate responsibilities in Telangana.
+  - [Algorithmic Direct Dispatch Cost Optimization](https://www.adhocx.com/blogs/how-algorithmic-direct-dispatch-cuts-enterprise-cab-costs): Reducing middleman coordination costs in corporate transport.
+  - [Commercial Driver Economics](https://www.adhocx.com/blogs/commercial-4-seater-and-7-seater-driver-economics): Working with commercial 4-seater and 7-seater vehicles on corporate routes.
+  - [Corporate Mobility Refunds & Recourse](https://www.adhocx.com/blogs/1-hour-bank-refund-sla-in-corporate-mobility): How unserved trips and cancellations are handled under corporate arrangements.
   - [Hyderabad Tech Park Transit Compliance](https://www.adhocx.com/blogs/hyderabad-tech-park-employee-transit-compliance): Yellow-board statutory regulations under Telangana Motor Vehicles Act.
 - [Frequently Asked Questions (FAQ)](https://www.adhocx.com/faq): Comprehensive answers across HR mobility, transport operations, finance, driver partnerships, and regulatory compliance.
-- [About AdhocX](https://www.adhocx.com/about): Company background, mission, leadership, and operational footprint in Hyderabad.
-- [Contact Enterprise Desk](https://www.adhocx.com/contact): RFP submissions, platform demonstration scheduling, and corporate account management.
+- [About AdhocX](https://www.adhocx.com/about): What AdhocX does, how employee transportation is coordinated, and the company's operating footprint in Hyderabad.
+- [Contact AdhocX](https://www.adhocx.com/contact): Corporate enquiry form, driver page link, and verified contact details.
 
 ## Governance & Policies
 - [Terms of Service](https://www.adhocx.com/terms): Enterprise service level agreements, cancellation rules, commercial terms, and compliance mandates.

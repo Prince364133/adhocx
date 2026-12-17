@@ -1,13 +1,14 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
 
 const jsonLd = [
   {
     "@context": "https://schema.org",
     "@type": "AboutPage",
-    "name": "About AdhocX | Corporate Mobility Infrastructure & Employee Transport Hyderabad",
+    "name": "About AdhocX | Corporate Employee Transportation Hyderabad",
     "url": "https://www.adhocx.com/about",
-    "description": "Discover AdhocX, the enterprise mobility platform by Estemporaneo Technologies Private Limited, delivering transparent employee transportation infrastructure across Hyderabad.",
+    "description": "AdhocX coordinates corporate employee transportation in Hyderabad through operational teams, verified drivers and fleet partners, and supporting technology.",
     "mainEntity": {
       "@type": "Organization",
       "name": "Estemporaneo Technologies Private Limited",
@@ -38,10 +39,10 @@ const jsonLd = [
     "image": "https://www.adhocx.com/images/hero-corporate-commute.jpg",
     "url": "https://www.adhocx.com/about",
     "telephone": "+91-7893545818",
-    "priceRange": "$$",
+    "priceRange": "₹₹",
     "address": {
       "@type": "PostalAddress",
-      "streetAddress": "Level 4, Cyber Gateway, HITEC City, Madhapur",
+      "streetAddress": "Level 4, Cyber Gateway, HITECH City, Madhapur",
       "addressLocality": "Hyderabad",
       "addressRegion": "Telangana",
       "postalCode": "500081",
@@ -51,20 +52,6 @@ const jsonLd = [
       "@type": "GeoCoordinates",
       "latitude": 17.4474,
       "longitude": 78.3762
-    },
-    "openingHoursSpecification": {
-      "@type": "OpeningHoursSpecification",
-      "dayOfWeek": [
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-        "Sunday"
-      ],
-      "opens": "00:00",
-      "closes": "23:59"
     }
   },
   {
@@ -89,8 +76,8 @@ const jsonLd = [
 ---
 
 <BaseLayout
-  title="About AdhocX | Employee Transport Infrastructure"
-  description="AdhocX is an enterprise mobility platform delivering transparent employee transportation infrastructure for companies across Hyderabad."
+  title="About AdhocX | Corporate Employee Transportation"
+  description="AdhocX coordinates corporate employee transportation in Hyderabad through operational teams, verified drivers and fleet partners, and supporting technology."
   canonical="https://www.adhocx.com/about"
   activeNav="company"
   jsonLd={jsonLd}
@@ -105,43 +92,33 @@ const jsonLd = [
       <div class="about-hero-content">
         <div class="about-hero-badge">
           <span class="badge-dot" aria-hidden="true"></span>
-          <span>Enterprise Mobility Infrastructure &bull; Hyderabad</span>
+          <span>Corporate Employee Transportation &bull; Hyderabad</span>
         </div>
 
         <!-- H1 Title -->
         <h1 class="about-hero-h1">
-          Building India's Most Transparent <br />
-          <span class="h1-accent">Corporate Mobility Infrastructure.</span>
+          Employee transportation, <br />
+          <span class="h1-accent">planned and managed with care.</span>
         </h1>
 
         <!-- Subtitle Description -->
         <p class="about-hero-desc">
-          Estemporaneo Technologies Private Limited (<span class="about-brand-inline">Adhoc<strong>X</strong></span>) is replacing fragmented cab vendor cartels and manual spreadsheets with an algorithmic, audit-grade enterprise transport operating system built specifically for high-growth tech corridors.
+          <span class="about-brand-inline">Adhoc<strong>X</strong></span> is the employee transportation service from Estemporaneo Technologies Private Limited. We coordinate corporate commutes through operational teams, verified commercial drivers, fleet partners and supporting technology.
         </p>
 
         <!-- CTA Action Buttons -->
         <div class="about-hero-actions">
-          <a href="/contact" class="btn-orange-primary" id="btn-hero-briefing">
-            <span>Schedule Executive Briefing</span>
-            <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-              <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-          </a>
-          <a href="/ets" class="btn-outline-pill" id="btn-hero-ets">
-            <span>Explore ETS Platform</span>
-          </a>
         </div>
 
         <!-- Trust Bullets -->
-        <div class="about-hero-trust-bullets" role="list" aria-label="Enterprise platform highlights">
+        <div class="about-hero-trust-bullets" role="list" aria-label="Service highlights">
           <div class="about-trust-bullet-item" role="listitem">
             <span class="about-check-icon" aria-hidden="true">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </span>
-            <span>100% Commercial Yellow-Plate</span>
+            <span>Commercial Yellow-Plate Fleet</span>
           </div>
           <div class="about-trust-bullet-item" role="listitem">
             <span class="about-check-icon" aria-hidden="true">
@@ -149,7 +126,7 @@ const jsonLd = [
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </span>
-            <span>H3 Spatial &amp; Redis GEO Routing</span>
+            <span>Corporate Dashboard &amp; Apps</span>
           </div>
           <div class="about-trust-bullet-item" role="listitem">
             <span class="about-check-icon" aria-hidden="true">
@@ -157,7 +134,7 @@ const jsonLd = [
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </span>
-            <span>Zero Surge Guarantee</span>
+            <span>Operating in Hyderabad &amp; Telangana</span>
           </div>
         </div>
       </div>
@@ -168,7 +145,7 @@ const jsonLd = [
           <div class="about-hero-media">
             <img
               src="/images/about-hero-infrastructure.jpg"
-              alt="Elevated view of HITEC City glass tech towers and an organized fleet of white commercial yellow-plate corporate cabs and Innova MPVs"
+              alt="Corporate employee transport vehicle on a Hyderabad technology corridor"
               class="about-hero-img"
               width="1400"
               height="788"
@@ -180,9 +157,9 @@ const jsonLd = [
           <div class="about-hero-card-meta">
             <span class="about-meta-status">
               <span class="about-meta-dot" aria-hidden="true"></span>
-              HITEC City Governance Active
+              AdhocX Operations &bull; Hyderabad
             </span>
-            <span class="about-meta-pill">H3 Routing &bull; Yellow-Plate</span>
+            <span class="about-meta-pill">Corporate Employee Transport</span>
           </div>
         </div>
       </div>
@@ -191,28 +168,28 @@ const jsonLd = [
 
   <!-- =========================================================================
        SECTION 3: STRUCTURAL INDUSTRY SHIFT
-       Legacy Vendor Broker Model vs The AdhocX Standard
+       Legacy Vendor Model vs The AdhocX Standard
        ========================================================================= -->
   <section class="about-shift-section" id="industry-shift">
     <div class="container">
       <div class="about-section-header about-shift-header">
         <span class="about-section-eyebrow about-shift-eyebrow">Structural Industry Shift</span>
-        <h2 class="about-section-h2">Why Legacy Corporate Transport Fails Enterprise Procurement</h2>
+        <h2 class="about-section-h2">Why Companies Choose a Managed Transport Partner</h2>
         <p class="about-section-desc">
-          For decades, Indian corporate employee transportation has been held hostage by multi-layered vendor cartels, unverified subcontracting, and opaque trip billing. We re-engineered the entire operational model from first principles.
+          Coordinating employee commutes through multiple vendors and manual processes creates gaps in accountability. AdhocX was built to make corporate employee transportation a managed service instead.
         </p>
       </div>
 
       <div class="about-shift-grid">
-        <!-- Column 1: The Legacy Vendor Broker Model -->
+        <!-- Column 1: The Legacy Vendor Model -->
         <div class="about-legacy-card">
           <div class="about-card-top-indicator">
             <div class="about-card-identity">
               <div class="indicator-icon-legacy" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                <Icon name="x" size={18} color="currentColor" strokeWidth={2.5} />
               </div>
               <div>
-                <div class="indicator-title">The Legacy Vendor Broker Model</div>
+                <div class="indicator-title">The Legacy Vendor Model</div>
                 <div class="indicator-sub">Fragmented Cartels &amp; Manual Spreadsheets</div>
               </div>
             </div>
@@ -222,27 +199,27 @@ const jsonLd = [
           <ul class="about-shift-list">
             <li class="about-shift-item shift-item-neg">
               <span class="shift-badge-neg" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                <Icon name="x" size={12} color="currentColor" strokeWidth={2.75} />
               </span>
-              <span><strong>Multi-tiered Subcontracting:</strong> Primary vendors sublet demand to secondary and tertiary middlemen, diluting accountability and inflating costs by 20&ndash;35%.</span>
+              <span><strong>Fragmented Coordination:</strong> Splitting transport across multiple vendors makes it hard to know who is responsible when a trip goes wrong.</span>
             </li>
             <li class="about-shift-item shift-item-neg">
               <span class="shift-badge-neg" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                <Icon name="x" size={12} color="currentColor" strokeWidth={2.75} />
               </span>
-              <span><strong>Falsified Logsheets &amp; Ghost Kilometers:</strong> Manual trip sheets and disconnected GPS devices result in inaccurate billing and unverified employee drops.</span>
+              <span><strong>Manual Trip Records:</strong> Paper logsheets and disconnected tracking make it difficult to verify pickups, drops and billing accurately.</span>
             </li>
             <li class="about-shift-item shift-item-neg">
               <span class="shift-badge-neg" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                <Icon name="x" size={12} color="currentColor" strokeWidth={2.75} />
               </span>
-              <span><strong>Severe Driver Attrition:</strong> Middlemen delay driver payouts by 45&ndash;90 days, creating sudden no-shows and shift disruptions for campus operations.</span>
+              <span><strong>Unpredictable Driver Availability:</strong> Without a managed driver network, last-minute cancellations and no-shows disrupt employee shifts.</span>
             </li>
             <li class="about-shift-item shift-item-neg">
               <span class="shift-badge-neg" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                <Icon name="x" size={12} color="currentColor" strokeWidth={2.75} />
               </span>
-              <span><strong>Compliance Blindspots:</strong> Private vehicles (white plates) and expired fitness certificates slip past manual campus security gate checks.</span>
+              <span><strong>Compliance Gaps:</strong> Private vehicles and expired documents can slip through informal arrangements, creating risk for the company.</span>
             </li>
           </ul>
         </div>
@@ -252,7 +229,7 @@ const jsonLd = [
           <div class="about-card-top-indicator">
             <div class="about-card-identity">
               <div class="indicator-icon-adhocx" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <Icon name="check" size={18} color="currentColor" strokeWidth={2.5} />
               </div>
               <div>
                 <div class="indicator-title"><span class="brand-inline">Adhoc<span class="brand-accent">X</span></span> Direct Architecture</div>
@@ -265,27 +242,27 @@ const jsonLd = [
           <ul class="about-shift-list">
             <li class="about-shift-item shift-item-pos">
               <span class="shift-badge-pos" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <Icon name="check" size={12} color="currentColor" strokeWidth={2.75} />
               </span>
-              <span><strong>Direct Corporate Contract:</strong> Enterprise clients contract directly with <span class="brand-inline">Adhoc<span class="brand-accent">X</span></span>, without vendor intermediaries or sub-leasing.</span>
+              <span><strong>Direct Corporate Contract:</strong> Companies contract directly with <span class="brand-inline">Adhoc<span class="brand-accent">X</span></span> for employee transportation.</span>
             </li>
             <li class="about-shift-item shift-item-pos">
               <span class="shift-badge-pos" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <Icon name="check" size={12} color="currentColor" strokeWidth={2.75} />
               </span>
-              <span><strong>Automated 3-Way Match Billing:</strong> Every billable kilometer is verified against approved roster requests, actual geofenced GPS telemetry, and contracted rate cards.</span>
+              <span><strong>Trip Visibility in the Dashboard:</strong> Company teams upload employee details, create routes and review trip activity through the corporate portal.</span>
             </li>
             <li class="about-shift-item shift-item-pos">
               <span class="shift-badge-pos" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <Icon name="check" size={12} color="currentColor" strokeWidth={2.75} />
               </span>
-              <span><strong>Direct Bank Payouts to Drivers:</strong> Independent cab-owning drivers receive automated weekly bank transfers with zero platform deduction on corporate routes.</span>
+              <span><strong>Bank Settlements for Drivers:</strong> Drivers receive settlements for completed trips through verified bank accounts, with records visible in the driver app.</span>
             </li>
             <li class="about-shift-item shift-item-pos">
               <span class="shift-badge-pos" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <Icon name="check" size={12} color="currentColor" strokeWidth={2.75} />
               </span>
-              <span><strong>100% Commercial RTA Verification:</strong> Every cab is independently verified for commercial yellow-board registration, active passenger insurance, and driver TR badges.</span>
+              <span><strong>Document-Verified Commercial Fleet:</strong> Drivers and vehicles are checked for commercial documents — licence, yellow-plate RC, insurance and fitness — before joining trips.</span>
             </li>
           </ul>
         </div>
@@ -313,7 +290,7 @@ const jsonLd = [
         </p>
         
         <p class="about-governance-description">
-          Our corporate headquarters and regional safety command center are located in the heart of Hyderabad's technology belt at HITEC City. Our engineering and operations teams combine hierarchical spatial algorithms (Uber H3 & Redis GEO) with real-world fleet command to guarantee passenger safety and predictable transport economics.
+          Our team is based in Hyderabad's technology corridor. We combine an operations team, a network of commercial drivers and fleet partners, and supporting technology to deliver planned employee transportation for companies.
         </p>
 
         <!-- Highlighted Registered Office Address Card -->
@@ -322,18 +299,15 @@ const jsonLd = [
           <div class="office-card-name">Estemporaneo Technologies Private Limited</div>
           <div class="office-card-address">
             Level 4, Cyber Gateway, HITEC City, Madhapur,<br />
-            Hyderabad, Telangana &mdash; 500081, India.
+            Hyderabad, Telangana — 500081, India.
           </div>
         </div>
 
-        <!-- 2 Corporate Action Buttons -->
+        <!-- Corporate Action Button -->
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
           <a href="/safety" class="btn-orange-primary" id="btn-gov-safety">
             <span>Review Safety Protocols</span>
             <span aria-hidden="true">&rarr;</span>
-          </a>
-          <a href="/pricing" class="btn-outline-pill" id="btn-gov-pricing">
-            Commercial Rate Cards
           </a>
         </div>
       </div>
@@ -342,8 +316,8 @@ const jsonLd = [
       <div>
         <div class="about-governance-visual-frame">
           <img
-            src="/images/service-shift-commute.jpg"
-            alt="Estemporaneo Technologies Private Limited Corporate Office and Fleet Hub in Cyber Gateway HITEC City Hyderabad"
+            src="/images/about-corporate-office.png"
+            alt="Modern corporate office campus of Estemporaneo Technologies Private Limited in Hyderabad"
             class="about-governance-img"
             width="500"
             height="420"
@@ -356,108 +330,146 @@ const jsonLd = [
 
 
   <!-- =========================================================================
-       SECTION 5: TECHNOLOGY & GOVERNANCE PILLARS
-       Duty of Care, H3 Spatial Routing, Zero Surge Billing, Full Audit Trails
+       SECTION 5: HOW ADHOX WORKS
+       Corporate requirements to managed employee transportation
        ========================================================================= -->
-  <section class="about-pillars-section" id="pillars">
+  <section class="about-pillars-section" id="how-it-works">
     <div class="container">
       <div class="about-section-header">
-        <span class="about-section-eyebrow about-pillars-eyebrow">Enterprise Technology</span>
-        <h2 class="about-section-h2">Architected for Governance, Safety and Speed</h2>
+        <span class="about-section-eyebrow about-pillars-eyebrow">How AdhocX Works</span>
+        <h2 class="about-section-h2">From Company Requirements to Managed Commutes</h2>
         <p class="about-section-desc">
-          Four purpose-built technology and operational pillars engineered to eliminate risk and give enterprise mobility leaders total command over their daily commute programs.
+          Employee transportation is a coordination process. Here is how AdhocX delivers it, step by step.
         </p>
       </div>
 
       <div class="about-pillars-grid">
-        <!-- Pillar 1: Duty of Care -->
+        <!-- Step 1 -->
         <div class="about-pillar-card">
           <div class="about-pillar-head">
             <div class="about-pillar-icon-box icon-purple" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+              </svg>
+            </div>
+            <h3 class="about-pillar-title">Corporate Requirements</h3>
+            <span class="about-pillar-tag tag-purple">Step 01</span>
+          </div>
+          <p class="about-pillar-desc">
+            A company shares its employee transportation needs — workforce size, shifts, pickup points and corridors.
+          </p>
+          <div class="about-pillar-meta meta-purple">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            Company Briefing
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="about-pillar-card">
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-blue" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </div>
+            <h3 class="about-pillar-title">Employee &amp; Shift Information</h3>
+            <span class="about-pillar-tag tag-blue">Step 02</span>
+          </div>
+          <p class="about-pillar-desc">
+            Company teams upload employee details, pickup locations and shift schedules into the corporate dashboard.
+          </p>
+          <div class="about-pillar-meta meta-blue">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            Corporate Dashboard
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="about-pillar-card">
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-orange" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+              </svg>
+            </div>
+            <h3 class="about-pillar-title">Route Coordination</h3>
+            <span class="about-pillar-tag tag-orange">Step 03</span>
+          </div>
+          <p class="about-pillar-desc">
+            Routes are created for planned trips, grouping employees with compatible pickup locations and schedules.
+          </p>
+          <div class="about-pillar-meta meta-orange">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            Planned Routes
+          </div>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="about-pillar-card">
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-purple" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"></path>
+                <circle cx="7" cy="17" r="2"></circle>
+                <path d="M9 17h6"></path>
+                <circle cx="17" cy="17" r="2"></circle>
+              </svg>
+            </div>
+            <h3 class="about-pillar-title">Driver &amp; Vehicle Assignment</h3>
+            <span class="about-pillar-tag tag-purple">Step 04</span>
+          </div>
+          <p class="about-pillar-desc">
+            AdhocX coordinates document-verified commercial drivers and vehicles from its partner network to cover the planned routes.
+          </p>
+          <div class="about-pillar-meta meta-purple">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            Verified Partners
+          </div>
+        </div>
+
+        <!-- Step 5 -->
+        <div class="about-pillar-card">
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-blue" aria-hidden="true">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+            </div>
+            <h3 class="about-pillar-title">Employee Transportation</h3>
+            <span class="about-pillar-tag tag-blue">Step 05</span>
+          </div>
+          <p class="about-pillar-desc">
+            Employees travel on assigned trips and receive pickup times, locations and trip details through the employee app.
+          </p>
+          <div class="about-pillar-meta meta-blue">
+            <span class="about-pillar-dot" aria-hidden="true"></span>
+            Employee App
+          </div>
+        </div>
+
+        <!-- Step 6 -->
+        <div class="about-pillar-card">
+          <div class="about-pillar-head">
+            <div class="about-pillar-icon-box icon-green" aria-hidden="true">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                 <polyline points="9 12 11 14 15 10"></polyline>
               </svg>
             </div>
-            <h3 class="about-pillar-title">Duty of Care</h3>
-            <span class="about-pillar-tag tag-purple">Pillar 01</span>
+            <h3 class="about-pillar-title">Operational Monitoring</h3>
+            <span class="about-pillar-tag tag-green">Step 06</span>
           </div>
           <p class="about-pillar-desc">
-            Mandatory women employee night escort protocols between 8:00 PM and 6:00 AM, sub-15s SOS dispatch, and direct police integration.
-          </p>
-          <div class="about-pillar-meta meta-purple">
-            <span class="about-pillar-dot" aria-hidden="true"></span>
-            Sub-15s SOS Dispatch
-          </div>
-        </div>
-
-        <!-- Pillar 2: H3 Spatial Routing -->
-        <div class="about-pillar-card">
-          <div class="about-pillar-head">
-            <div class="about-pillar-icon-box icon-blue" aria-hidden="true">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
-                <line x1="8" y1="2" x2="8" y2="18"></line>
-                <line x1="16" y1="6" x2="16" y2="22"></line>
-              </svg>
-            </div>
-            <h3 class="about-pillar-title">H3 Spatial Routing</h3>
-            <span class="about-pillar-tag tag-blue">Pillar 02</span>
-          </div>
-          <p class="about-pillar-desc">
-            High-density employee clustering algorithm optimizing travel durations to under 60 minutes and cutting empty deadhead kilometers.
-          </p>
-          <div class="about-pillar-meta meta-blue">
-            <span class="about-pillar-dot" aria-hidden="true"></span>
-            Under 60 Min Routing
-          </div>
-        </div>
-
-        <!-- Pillar 3: Zero Surge Billing -->
-        <div class="about-pillar-card">
-          <div class="about-pillar-head">
-            <div class="about-pillar-icon-box icon-orange" aria-hidden="true">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                <line x1="6" y1="8" x2="6" y2="8"></line>
-                <line x1="10" y1="8" x2="18" y2="8"></line>
-                <line x1="6" y1="12" x2="6" y2="12"></line>
-                <line x1="10" y1="12" x2="18" y2="12"></line>
-              </svg>
-            </div>
-            <h3 class="about-pillar-title">Zero Surge Billing</h3>
-            <span class="about-pillar-tag tag-orange">Pillar 03</span>
-          </div>
-          <p class="about-pillar-desc">
-            Fixed commercial contract rate cards with transparent fuel indexation. No sudden surge pricing during rain or peak shifts.
-          </p>
-          <div class="about-pillar-meta meta-orange">
-            <span class="about-pillar-dot" aria-hidden="true"></span>
-            Fixed Contract Rate Cards
-          </div>
-        </div>
-
-        <!-- Pillar 4: Full Audit Trails -->
-        <div class="about-pillar-card">
-          <div class="about-pillar-head">
-            <div class="about-pillar-icon-box icon-green" aria-hidden="true">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-                <polyline points="10 9 9 9 8 9"></polyline>
-              </svg>
-            </div>
-            <h3 class="about-pillar-title">Full Audit Trails</h3>
-            <span class="about-pillar-tag tag-green">Pillar 04</span>
-          </div>
-          <p class="about-pillar-desc">
-            Immutable event logging with UTC timestamps, user identity, and audited GPS coordinates for external statutory and internal finance audits.
+            AdhocX operations teams coordinate trips day to day and remain available through the dedicated company representative for issues and urgent requests.
           </p>
           <div class="about-pillar-meta meta-green">
             <span class="about-pillar-dot" aria-hidden="true"></span>
-            UTC + GPS Audit Logs
+            Ongoing Support
           </div>
         </div>
       </div>
@@ -475,12 +487,12 @@ const jsonLd = [
         <span class="about-section-eyebrow about-corridors-eyebrow">Regional Operational Footprint</span>
         <h2 class="about-section-h2">Active Across Hyderabad's Premier Technology Corridors</h2>
         <p class="about-section-desc">
-          Our commercial fleet network and dedicated dispatch centers provide round-the-clock employee transit across all major IT, BFSI, and SEZ campuses in Telangana.
+          AdhocX currently operates in Hyderabad and Telangana, serving companies across the city's major technology corridors.
         </p>
       </div>
 
       <div class="about-corridors-grid">
-        <!-- Location 1: HITEC City & Madhapur -->
+        <!-- Location 1: HITECH City & Madhapur -->
         <div class="about-corridor-card">
           <div class="about-corridor-head">
             <span class="about-corridor-icon icon-purple" aria-hidden="true">
@@ -496,7 +508,7 @@ const jsonLd = [
           </div>
           <div class="about-corridor-badge">
             <span class="dot-pulse" aria-hidden="true"></span>
-            <span>24/7 Primary Command Hub</span>
+            <span>Primary Service Corridor</span>
           </div>
         </div>
 
@@ -516,7 +528,7 @@ const jsonLd = [
           </div>
           <div class="about-corridor-badge">
             <span class="dot-pulse" aria-hidden="true"></span>
-            <span>Driver Onboarding Center</span>
+            <span>Active Service Area</span>
           </div>
         </div>
 
@@ -536,27 +548,7 @@ const jsonLd = [
           </div>
           <div class="about-corridor-badge">
             <span class="dot-pulse" aria-hidden="true"></span>
-            <span>Shift Nodal Transit</span>
-          </div>
-        </div>
-
-        <!-- Location 4: Uppal & Pocharam Hubs -->
-        <div class="about-corridor-card">
-          <div class="about-corridor-head">
-            <span class="about-corridor-icon icon-green" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            </span>
-            <span class="about-corridor-zone zone-green">Zone 04</span>
-          </div>
-          <div class="about-corridor-body">
-            <h3 class="about-corridor-title">Uppal &amp; Pocharam Hubs</h3>
-            <p class="about-corridor-desc">
-              East corridor long-haul transit connecting peripheral campuses to central Hyderabad residential clusters.
-            </p>
-          </div>
-          <div class="about-corridor-badge">
-            <span class="dot-pulse" aria-hidden="true"></span>
-            <span>Long-Haul Nodal Fleet</span>
+            <span>Planned Shift Routes</span>
           </div>
         </div>
       </div>
@@ -572,13 +564,13 @@ const jsonLd = [
     <div class="container about-conversion-container">
       <div class="about-conversion-eyebrow">
         <span class="about-conversion-dot" aria-hidden="true"></span>
-        <span>Enterprise Fleet Consultation</span>
+        <span>Employee Transport Consultation</span>
       </div>
       <h2 class="about-conversion-h2">
-        Ready to Modernize Your Enterprise Fleet Program?
+        Plan Employee Transportation For Your Company
       </h2>
       <p class="about-conversion-desc">
-        Join forward-thinking enterprise mobility leaders across Hyderabad. Book a confidential 30-minute programme review and receive custom corporate rate cards for your campus.
+        Join companies across Hyderabad that manage employee transportation with AdhocX. Talk to our team about your campus commute requirements.
       </p>
       <div class="about-conversion-actions">
         <a href="/contact" class="btn-orange-primary btn-large" id="btn-cta-consultation">

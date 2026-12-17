@@ -212,7 +212,6 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
 >
   <article class="article-container">
     <header class="article-header">
-      <div class="article-hero-bg-grid" aria-hidden="true"></div>
       <div class="container article-header-inner">
         <div class="article-hero-grid">
           <div class="article-hero-copy">
@@ -358,7 +357,7 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
         <div class="article-cta-actions">
           <a href="/services" class="article-cta-pill" data-cta-pill>
             <Icon name="file-text" size={15} />
-            <span>Corporate Commute Services</span>
+            <span>All Services Overview</span>
           </a>
           <a href="/ets" class="article-cta-pill" data-cta-pill>
             <Icon name="sparkles" size={15} />
@@ -367,10 +366,6 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
           <a href="/safety" class="article-cta-pill" data-cta-pill>
             <Icon name="shield-check" size={15} />
             <span>Safety &amp; Night Escort</span>
-          </a>
-          <a href="/vendors" class="article-cta-pill" data-cta-pill>
-            <Icon name="building" size={15} />
-            <span>Cab Sourcing</span>
           </a>
           <a href="/drivers" class="article-cta-pill" data-cta-pill>
             <Icon name="car" size={15} />
@@ -443,16 +438,6 @@ const otherArticles = Object.values(ARTICLES_CONTENT).filter(a => a.slug !== art
     margin-bottom: clamp(1.35rem, 2.5vw, 1.85rem);
     background: linear-gradient(180deg, var(--marketing-bg-f8f5ff, #F8F5FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
     border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-  }
-  .article-hero-bg-grid {
-    position: absolute;
-    inset: 0;
-    background-size: 32px 32px;
-    background-image:
-      linear-gradient(to right, rgba(87, 40, 178, 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(87, 40, 178, 0.04) 1px, transparent 1px);
-    pointer-events: none;
-    z-index: 1;
   }
   .article-header-inner {
     position: relative;

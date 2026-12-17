@@ -23,7 +23,7 @@ const jsonLd = [
         "name": "What vehicle categories are eligible to drive with AdhocX in Hyderabad?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "AdhocX exclusively accepts commercial yellow-plate vehicles: 4-seater sedans (Maruti Dzire, Toyota Etios, Hyundai Aura) and 6/7-seater MUVs/SUVs (Maruti Ertiga, XL6, Toyota Innova Crysta) with valid commercial taxi permits and RTO fitness."
+          "text": "AdhocX exclusively accepts commercial yellow-plate vehicles: 4-seater sedans (Maruti Dzire, Toyota Etios, Hyundai Aura) and 6/7-seater SUVs (Maruti Ertiga, XL6, Toyota Innova Crysta) with valid commercial taxi permits and RTO fitness."
         }
       },
       {
@@ -31,15 +31,15 @@ const jsonLd = [
         "name": "How often are driver earnings paid out?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Drivers receive automated bank settlements regularly, along with an on-demand instant withdrawal feature that transfers earnings to your bank account or UPI ID directly."
+          "text": "Drivers receive automated bank settlements, and can request withdrawals to their bank account or UPI ID through the driver app."
         }
       },
       {
         "@type": "Question",
-        "name": "What insurance coverage does AdhocX provide while on duty?",
+        "name": "What insurance is required to drive with AdhocX?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Every active commercial driver on an AdhocX booking is covered by complimentary group accidental insurance for complete peace of mind."
+          "text": "Drivers must hold valid commercial passenger insurance for their vehicle. Insurance documents are verified during the AdhocX onboarding process."
         }
       }
     ]
@@ -54,17 +54,17 @@ const driverFaqs: FaqItem[] = [
   },
   {
     question: "What documents are required to register as a commercial driver?",
-    highlight: "1) Commercial Driving License, 2) Yellow-Plate Vehicle RC (4 or 7 Seater), 3) Commercial Passenger Insurance, 4) Valid RTO Fitness Certificate, 5) Aadhaar Card, 6) Bank Account / UPI ID.",
-    answer: "White-plate private cars are strictly prohibited under Indian Motor Vehicles Regulations. All documents can be photographed and uploaded directly in the driver app for rapid digital verification within 24 hours."
+    highlight: "1) Commercial Driving License, 2) Yellow-Plate Vehicle RC (Sedan or SUV), 3) Commercial Passenger Insurance, 4) Valid RTO Fitness Certificate, 5) Aadhaar Card, 6) Bank Account / UPI ID.",
+    answer: "White-plate private cars are strictly prohibited under Indian Motor Vehicles Regulations. All documents can be photographed and uploaded directly in the driver app for verification during onboarding."
   },
   {
     question: "How fast do I receive my trip earnings into my bank account?",
-    highlight: "Standard payouts occur automatically every Monday morning. Additionally, you can request on-demand instant payouts anytime, transferring funds directly to your bank swiftly.",
-    answer: "AdhocX uses direct IMPS and UPI banking rails. You never have to wait weeks or submit manual vouchers to collect your hard-earned corporate transport earnings."
+    highlight: "Drivers receive automated bank settlements and can request withdrawals to their bank account or UPI ID through the driver app.",
+    answer: "AdhocX settles trip earnings to your registered bank account, and you can track your earnings and settlement records in the driver app."
   },
   {
     question: "Are there pre-scheduled corporate routes available instead of street roaming?",
-    highlight: "Yes. Corporate clients in HITEC City, Gachibowli, and Financial District pre-book employee pickup and drop shifts in advance with guaranteed fixed contract tariffs.",
+    highlight: "Yes. Corporate clients in HITEC City, Gachibowli, and the Financial District pre-book employee pickup and drop shifts in advance at agreed corporate tariffs.",
     answer: "This eliminates dry runs, dead mileage, and the anxiety of waiting at taxi stands. You can organize your daily driving schedule around steady, pre-assigned corporate shifts."
   }
 ];
@@ -72,7 +72,7 @@ const driverFaqs: FaqItem[] = [
 
 <BaseLayout
   title="Cab Driver Partner Jobs in Hyderabad | AdhocX"
-  description="Join Hyderabad's B2B commercial cab network for 4 and 7 seater yellow-plate cars: scheduled corporate routes, bank payouts and clear settlements."
+  description="Join Hyderabad's B2B commercial cab network for sedans and SUVs (yellow-plate): scheduled corporate routes, bank payouts and clear settlements."
   canonical="https://www.adhocx.com/drivers"
   activeNav="drivers"
   jsonLd={jsonLd}
@@ -96,12 +96,12 @@ const driverFaqs: FaqItem[] = [
           </h1>
 
           <p class="drv-page-desc">
-            <strong style="color: var(--marketing-text-5728b2, #5728B2);">Adhoc<span style="color: var(--marketing-text-ff5f09, #FF5F09);">X</span></strong> Driver Network connects commercial yellow-plate taxi drivers with pre-scheduled corporate shift transport, executive airport runs, and enterprise spot bookings across Hyderabad. Enjoy direct bank payouts, transparent settlements, and steady corporate duties.
+            <strong style="color: var(--marketing-text-5728b2, #5728B2);">Adhoc<span style="color: var(--marketing-text-ff5f09, #FF5F09);">X</span></strong> Driver Network connects commercial yellow-plate taxi drivers with pre-scheduled corporate shift transport and enterprise bookings across Hyderabad. Enjoy direct bank payouts, transparent settlements, and steady corporate duties.
           </p>
 
           <div class="drv-page-actions">
             <a href="#onboarding" class="drv-btn-cta-primary">
-              <span>Document Checklist &amp; Onboarding</span>
+              <span>Begin Driver Onboarding</span>
               <span class="drv-btn-arrow" aria-hidden="true">&rarr;</span>
             </a>
             <a href="https://play.google.com/store/apps/details?id=com.adhocx.app" target="_blank" rel="noopener noreferrer" class="drv-btn-cta-secondary">
@@ -117,15 +117,15 @@ const driverFaqs: FaqItem[] = [
               <div class="drv-page-metric-lbl">Confirmed Routes</div>
             </div>
             <div class="drv-page-metric">
-              <div class="drv-page-metric-val">Direct Bank</div>
-              <div class="drv-page-metric-lbl">Fast Payout Rails</div>
+              <div class="drv-page-metric-val">Bank &amp; UPI</div>
+              <div class="drv-page-metric-lbl">Settlement Options</div>
             </div>
             <div class="drv-page-metric">
               <div class="drv-page-metric-val">Transparent</div>
               <div class="drv-page-metric-lbl">Direct Settlements</div>
             </div>
             <div class="drv-page-metric">
-              <div class="drv-page-metric-val">4 &amp; 7 Seater</div>
+              <div class="drv-page-metric-val">Sedans &amp; SUVs</div>
               <div class="drv-page-metric-lbl">Exclusive Yellow-Plate</div>
             </div>
           </div>
@@ -158,7 +158,7 @@ const driverFaqs: FaqItem[] = [
         <span class="drv-sec-pill">Commercial Driver Welfare</span>
         <h2 class="drv-sec-h2">Why Hyderabad Commercial Drivers Choose <strong style="color: var(--marketing-text-5728b2, #5728B2);">Adhoc<span style="color: var(--marketing-text-ff5f09, #FF5F09);">X</span></strong></h2>
         <p class="drv-sec-desc">
-          Built with dignity, steady earnings, and full financial transparency for commercial 4 &amp; 7 seater chauffeurs.
+          Built with dignity, predictable corporate duties, and clear settlements for commercial sedan and SUV chauffeurs.
         </p>
       </div>
 
@@ -182,10 +182,10 @@ const driverFaqs: FaqItem[] = [
               <Icon name="bank-note" size={20} color="#15803D" />
             </div>
             <h3 class="drv-benefit-title">Direct Bank Payouts</h3>
-            <span class="drv-benefit-tag drv-btag--green">IMPS / UPI Rail</span>
+            <span class="drv-benefit-tag drv-btag--green">Bank / UPI</span>
           </div>
           <p class="drv-benefit-text">
-            Automatic regular settlement, or trigger instant on-demand cashouts directly to your bank account or UPI.
+            Automated settlements to your bank account, with withdrawals available through the driver app.
           </p>
         </article>
 
@@ -194,11 +194,11 @@ const driverFaqs: FaqItem[] = [
             <div class="drv-benefit-icon drv-bicon--blue">
               <Icon name="shield-check" size={20} color="#1D4ED8" />
             </div>
-            <h3 class="drv-benefit-title">Comprehensive Accidental Cover</h3>
-            <span class="drv-benefit-tag drv-btag--blue">On-Duty Cover</span>
+            <h3 class="drv-benefit-title">Document &amp; Compliance Support</h3>
+            <span class="drv-benefit-tag drv-btag--blue">Verified Onboarding</span>
           </div>
           <p class="drv-benefit-text">
-            Every active AdhocX commercial driver receives complimentary group accidental insurance coverage while on duty for complete peace of mind.
+            Our team verifies your commercial documents — driving licence, RC, insurance and fitness certificates — before you start receiving trips.
           </p>
         </article>
 
@@ -207,11 +207,11 @@ const driverFaqs: FaqItem[] = [
             <div class="drv-benefit-icon drv-bicon--amber">
               <Icon name="phone" size={20} color="#B45309" />
             </div>
-            <h3 class="drv-benefit-title">24/7 Dedicated Driver Helpline</h3>
+            <h3 class="drv-benefit-title">Dedicated Driver Helpline</h3>
             <span class="drv-benefit-tag drv-btag--amber">Telugu / Hindi / Eng</span>
           </div>
           <p class="drv-benefit-text">
-            Real human operations support in Telugu, Hindi, and English ready to assist with route issues, toll disputes, or emergencies anytime.
+            Real human operations support in Telugu, Hindi, and English ready to assist with route issues, toll disputes, or emergencies.
           </p>
         </article>
       </div>
@@ -223,9 +223,9 @@ const driverFaqs: FaqItem[] = [
     <div class="container">
       <div class="drv-sec-header">
         <span class="drv-sec-pill">Rapid Verification</span>
-        <h2 class="drv-sec-h2">Get Verified in 4 Quick Steps (Under 24 Hours)</h2>
+        <h2 class="drv-sec-h2">Get Verified in 4 Quick Steps</h2>
         <p class="drv-sec-desc">
-          Our digital document verification gets you on the road and earning corporate tariffs immediately.
+          Our digital document verification gets you onboarded for corporate trips with AdhocX.
         </p>
       </div>
 
@@ -255,11 +255,11 @@ const driverFaqs: FaqItem[] = [
         <article class="drv-step-card" data-animate>
           <div class="drv-step-top">
             <span class="drv-step-num">Step 03</span>
-            <span class="drv-step-tag">&lt; 24h Audit</span>
+            <span class="drv-step-tag">Digital Audit</span>
           </div>
-          <h3 class="drv-step-title">Digital Fast Audit</h3>
+          <h3 class="drv-step-title">Document Verification</h3>
           <p class="drv-step-desc">
-            Our compliance desk verifies your background and permits digitally within 24 hours.
+            Our compliance desk verifies your background and permits before you go live.
           </p>
         </article>
 
@@ -308,7 +308,7 @@ const driverFaqs: FaqItem[] = [
             </span>
             <div>
               <strong>Yellow-Board Registration (RC)</strong>
-              <div class="text-caption">4-seater sedan or 6/7-seater MUV/SUV</div>
+              <div class="text-caption">4-seater sedan or 6/7-seater SUV</div>
             </div>
           </div>
           <div class="checklist-item">
@@ -357,14 +357,12 @@ const driverFaqs: FaqItem[] = [
     items={driverFaqs}
     title="Frequently Asked Driver Questions"
     badge="Driver Partner Help Desk"
-    description="Clear answers on trip schedules, regular and instant payouts, direct bank settlements, and corporate trip allocations."
+    description="Clear answers on trip schedules, settlements, direct bank transfers, and corporate trip allocations."
     id="driver-faqs"
   />
 
   <!-- Final Driver CTA Section -->
   <section class="drv-page-cta-section">
-    <div class="drv-page-cta-grid-bg" aria-hidden="true"></div>
-    <div class="drv-page-cta-glow" aria-hidden="true"></div>
     <div class="container">
       <div class="drv-page-cta-card">
         <span class="drv-page-pill drv-cta-eyebrow">
@@ -372,7 +370,7 @@ const driverFaqs: FaqItem[] = [
           Driver Partner Onboarding
         </span>
         <h2 class="drv-page-cta-h2">
-          Ready to Earn with Dignity &amp; <span class="drv-cta-accent">Guaranteed Trips?</span>
+          Ready to Drive with <span class="drv-cta-accent">AdhocX?</span>
         </h2>
         <p class="drv-page-cta-desc">
           Download the <strong style="color: var(--marketing-text-5728b2, #5728B2);">Adhoc<span style="color: var(--marketing-text-ff5f09, #FF5F09);">X</span></strong> Driver app now on Google Play, upload your commercial documents, and start receiving confirmed corporate trips.
@@ -388,10 +386,10 @@ const driverFaqs: FaqItem[] = [
             <span>Document Checklist</span>
           </a>
         </div>
-        <div class="drv-cta-highlights" aria-label="Driver network guarantees">
-          <span>&#10003; Direct IMPS / UPI Payouts</span>
+        <div class="drv-cta-highlights" aria-label="Driver network highlights">
+          <span>&#10003; Bank &amp; UPI Settlements</span>
           <span>&#10003; Confirmed Corporate Routes</span>
-          <span>&#10003; 24-Hour Digital Audit</span>
+          <span>&#10003; Digital Document Verification</span>
         </div>
       </div>
     </div>
@@ -407,7 +405,7 @@ const driverFaqs: FaqItem[] = [
         <div class="drv-page-nav-pills">
           <a href="/driver-app" class="drv-page-nav-pill">Driver Mobile App Architecture <span aria-hidden="true">&rarr;</span></a>
           <a href="/safety" class="drv-page-nav-pill">Driver &amp; Passenger Safety Standards <span aria-hidden="true">&rarr;</span></a>
-          <a href="/blogs/commercial-4-seater-and-7-seater-driver-economics" class="drv-page-nav-pill">4-Seater vs 7-Seater Economics Guide <span aria-hidden="true">&rarr;</span></a>
+          <a href="/blogs/commercial-4-seater-and-7-seater-driver-economics" class="drv-page-nav-pill">Sedan vs SUV Economics Guide <span aria-hidden="true">&rarr;</span></a>
           <a href="/faq" class="drv-page-nav-pill">Driver Partner FAQ <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
@@ -1056,32 +1054,6 @@ const driverFaqs: FaqItem[] = [
     border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
   }
 
-  .drv-page-cta-grid-bg {
-    position: absolute;
-    inset: 0;
-    background-size: 32px 32px;
-    background-image:
-      linear-gradient(to right, rgba(87, 40, 178, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(87, 40, 178, 0.045) 1px, transparent 1px);
-    -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000000 35%, transparent 90%);
-    mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000000 35%, transparent 90%);
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .drv-page-cta-glow {
-    position: absolute;
-    top: -90px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(760px, 95vw);
-    height: 280px;
-    border-radius: 9999px;
-    background: radial-gradient(circle, rgba(124, 58, 237, 0.12) 0%, rgba(234, 88, 12, 0.05) 55%, transparent 74%);
-    pointer-events: none;
-    z-index: 0;
-  }
-
   .drv-page-cta-card {
     position: relative;
     z-index: 1;
@@ -1381,7 +1353,7 @@ const driverFaqs: FaqItem[] = [
 
   :global(.drv-calc-tabs) {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
 
@@ -1389,41 +1361,42 @@ const driverFaqs: FaqItem[] = [
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.72rem;
-    padding: 0.78rem 0.75rem;
+    gap: 0.85rem;
+    padding: 0.95rem 1rem;
     border-radius: 12px;
-    border: 1.5px solid transparent;
-    background: transparent;
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    background: var(--marketing-bg-ffffff, #FFFFFF);
     cursor: pointer;
     text-align: left;
-    transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
     min-width: 0;
   }
 
   :global(.drv-calc-tab:hover:not(.is-active)) {
-    background: var(--marketing-bg-rgba-ffffff-70, rgba(255, 255, 255, 0.7));
-    border-color: var(--marketing-border-e2e8f0, #E2E8F0);
+    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
   }
 
   :global(.drv-calc-tab.is-active) {
     background: var(--marketing-bg-ffffff, #FFFFFF);
     border-color: #5728B2;
-    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.2);
+    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.18);
   }
 
   :global(.drv-calc-tab-icon) {
-    width: 38px;
-    height: 38px;
+    width: 42px;
+    height: 42px;
     border-radius: 10px;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    background: var(--marketing-bg-f5f3ff, #F5F3FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    transition: background 0.18s ease, border-color 0.18s ease;
   }
 
-  :global(.drv-calc-tab-icon.is-active) {
+  :global(.drv-calc-tab.is-active .drv-calc-tab-icon) {
     background: var(--marketing-bg-f5f3ff, #F5F3FF);
     border-color: var(--marketing-border-ddd6fe, #DDD6FE);
   }
@@ -1432,11 +1405,12 @@ const driverFaqs: FaqItem[] = [
     display: flex;
     flex-direction: column;
     min-width: 0;
+    flex: 1;
   }
 
   :global(.drv-calc-tab-name) {
     font-weight: 800;
-    font-size: clamp(0.78rem, 1.5vw, 0.94rem);
+    font-size: clamp(0.82rem, 1.5vw, 1rem);
     color: var(--marketing-text-1e293b, #1E293B);
     line-height: 1.25;
     white-space: nowrap;
@@ -1449,7 +1423,7 @@ const driverFaqs: FaqItem[] = [
   }
 
   :global(.drv-calc-tab-cat) {
-    font-size: clamp(0.64rem, 1.2vw, 0.74rem);
+    font-size: clamp(0.66rem, 1.2vw, 0.76rem);
     color: var(--marketing-text-64748b, #64748B);
     font-weight: 600;
     white-space: nowrap;
@@ -1461,18 +1435,17 @@ const driverFaqs: FaqItem[] = [
     background: var(--marketing-bg-ffffff, #FFFFFF);
     border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 18px;
-    padding: clamp(1rem, 2.8vw, 1.5rem);
+    padding: clamp(1.15rem, 2.8vw, 1.65rem);
     margin-bottom: 1.2rem;
   }
 
   :global(.drv-calc-head) {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.85rem;
-    padding-bottom: 0.9rem;
-    margin-bottom: 0.95rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding-bottom: 0.85rem;
+    margin-bottom: 0.85rem;
     border-bottom: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
   }
 
@@ -1487,7 +1460,6 @@ const driverFaqs: FaqItem[] = [
     font-weight: 800;
     padding: 0.2rem 0.62rem;
     border-radius: 9999px;
-    margin-bottom: 0.45rem;
     text-transform: uppercase;
     letter-spacing: 0.045em;
   }
@@ -1501,34 +1473,28 @@ const driverFaqs: FaqItem[] = [
 
   :global(.drv-calc-detail-title) {
     margin: 0;
-    font-size: clamp(1.08rem, 2vw, 1.28rem);
+    font-size: clamp(1.12rem, 2.2vw, 1.35rem);
     font-weight: 850;
     color: var(--marketing-text-0f172a, #0F172A);
     letter-spacing: -0.015em;
+    line-height: 1.2;
   }
 
   :global(.drv-calc-model-chips) {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  :global(.drv-calc-model-chips::-webkit-scrollbar) {
-    display: none;
   }
 
   :global(.drv-calc-model-chip) {
-    font-size: clamp(0.68rem, 2.6vw, 0.74rem);
+    font-size: clamp(0.7rem, 2.4vw, 0.78rem);
     font-weight: 650;
     color: var(--marketing-text-334155, #334155);
     background: var(--marketing-bg-f8fafc, #F8FAFC);
     border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    padding: 0.24rem 0.6rem;
+    padding: 0.28rem 0.7rem;
     border-radius: 9999px;
     white-space: nowrap;
     flex-shrink: 0;
@@ -1538,11 +1504,11 @@ const driverFaqs: FaqItem[] = [
     background: var(--marketing-bg-f8fafc, #F8FAFC);
     border-left: 3px solid #5728B2;
     border-radius: 0 10px 10px 0;
-    padding: 0.72rem 0.9rem;
-    font-size: 0.9rem;
+    padding: 0.8rem 0.95rem;
+    font-size: 0.88rem;
     color: var(--marketing-text-334155, #334155);
     line-height: 1.55;
-    margin: 0 0 1.05rem;
+    margin: 0 0 1.15rem;
   }
 
   :global(.drv-calc-duties strong) {
@@ -1552,26 +1518,26 @@ const driverFaqs: FaqItem[] = [
   :global(.drv-calc-features) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem;
-    margin-bottom: 1.15rem;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
   }
 
   :global(.drv-calc-feature-item) {
     display: flex;
     align-items: flex-start;
-    gap: 0.58rem;
-    background: var(--marketing-bg-fafafe, #FAFAFE);
-    border: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
+    gap: 0.65rem;
+    background: var(--marketing-bg-fafafa, #FAFAFA);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 12px;
-    padding: 0.72rem 0.8rem;
-    font-size: 0.855rem;
+    padding: 0.8rem 0.9rem;
+    font-size: 0.86rem;
     color: var(--marketing-text-334155, #334155);
-    line-height: 1.45;
+    line-height: 1.5;
   }
 
   :global(.drv-calc-feat-check) {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     border-radius: 9999px;
     background: var(--marketing-bg-f0fdf4, #F0FDF4);
     border: 1px solid var(--marketing-border-bbf7d0, #BBF7D0);
@@ -1585,20 +1551,24 @@ const driverFaqs: FaqItem[] = [
   :global(.drv-calc-specs) {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.65rem;
+    gap: 0.75rem;
     border-top: 1px solid var(--marketing-border-f1f5f9, #F1F5F9);
-    padding-top: 0.95rem;
+    padding-top: 1rem;
   }
 
   :global(.drv-calc-spec-card) {
     background: var(--marketing-bg-f8fafc, #F8FAFC);
     border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
     border-radius: 12px;
-    padding: 0.68rem 0.78rem;
+    padding: 0.85rem 0.9rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
   }
 
   :global(.drv-calc-spec-lbl) {
-    font-size: 0.65rem;
+    font-size: 0.62rem;
     color: var(--marketing-text-64748b, #64748B);
     text-transform: uppercase;
     font-weight: 750;
@@ -1606,10 +1576,9 @@ const driverFaqs: FaqItem[] = [
   }
 
   :global(.drv-calc-spec-val) {
-    font-size: 0.86rem;
+    font-size: 0.88rem;
     font-weight: 800;
     color: var(--marketing-text-0f172a, #0F172A);
-    margin-top: 0.22rem;
   }
 
   :global(.drv-calc-download) {
@@ -1696,22 +1665,22 @@ const driverFaqs: FaqItem[] = [
       flex-direction: column;
       justify-content: flex-start;
       text-align: center;
-      padding: 0.56rem 0.25rem;
-      gap: 0.34rem;
+      padding: 0.6rem 0.5rem;
+      gap: 0.4rem;
       width: 100%;
       max-width: 100%;
       overflow: hidden;
     }
 
     :global(.drv-calc-tab-icon) {
-      width: 30px;
-      height: 30px;
+      width: 36px;
+      height: 36px;
       border-radius: 8px;
     }
 
     :global(.drv-calc-tab-icon svg) {
-      width: 18px;
-      height: 18px;
+      width: 20px;
+      height: 20px;
     }
 
     :global(.drv-calc-tab-copy) {
@@ -1726,8 +1695,8 @@ const driverFaqs: FaqItem[] = [
       white-space: normal;
       word-break: break-word;
       text-align: center;
-      font-size: clamp(0.68rem, 2.9vw, 0.82rem);
-      line-height: 1.2;
+      font-size: clamp(0.7rem, 2.8vw, 0.84rem);
+      line-height: 1.25;
     }
 
     :global(.drv-calc-tab-cat) {
@@ -1735,14 +1704,50 @@ const driverFaqs: FaqItem[] = [
       white-space: normal;
       word-break: break-word;
       text-align: center;
-      font-size: clamp(0.56rem, 2.3vw, 0.66rem);
-      line-height: 1.2;
+      font-size: clamp(0.6rem, 2.2vw, 0.7rem);
+      line-height: 1.25;
       margin-top: 2px;
+    }
+
+    :global(.drv-calc-head) {
+      align-items: center;
+      text-align: center;
+    }
+
+    :global(.drv-calc-model-chips) {
+      justify-content: center;
+    }
+
+    :global(.drv-calc-duties) {
+      padding: 0.7rem 0.85rem;
+      font-size: 0.84rem;
+    }
+
+    :global(.drv-calc-features) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.65rem;
+    }
+
+    :global(.drv-calc-feature-item) {
+      padding: 0.7rem 0.8rem;
+      font-size: 0.82rem;
     }
 
     :global(.drv-calc-specs) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.5rem;
+      gap: 0.6rem;
+    }
+
+    :global(.drv-calc-spec-card) {
+      padding: 0.75rem 0.8rem;
+    }
+
+    :global(.drv-calc-spec-lbl) {
+      font-size: 0.6rem;
+    }
+
+    :global(.drv-calc-spec-val) {
+      font-size: 0.84rem;
     }
 
     :global(.drv-calc-dl-btn) {
@@ -1752,24 +1757,35 @@ const driverFaqs: FaqItem[] = [
 
   @media (max-width: 640px) {
     :global(.drv-calc-features) {
-      display: flex;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-      scroll-snap-type: x proximity;
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.6rem;
-      padding-bottom: 0.25rem;
-    }
-
-    :global(.drv-calc-features::-webkit-scrollbar) {
-      display: none;
     }
 
     :global(.drv-calc-feature-item) {
-      flex: 0 0 78%;
-      max-width: 245px;
-      scroll-snap-align: start;
+      padding: 0.7rem 0.8rem;
+      font-size: 0.8rem;
+    }
+
+    :global(.drv-calc-specs) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    :global(.drv-calc-spec-card) {
+      padding: 0.7rem 0.7rem;
+    }
+
+    :global(.drv-calc-spec-lbl) {
+      font-size: 0.58rem;
+    }
+
+    :global(.drv-calc-spec-val) {
+      font-size: 0.8rem;
+    }
+
+    :global(.drv-calc-duties) {
+      font-size: 0.8rem;
+      padding: 0.65rem 0.8rem;
     }
   }
 </style>

@@ -155,7 +155,7 @@ export class TelemetryStreamHub implements OnModuleDestroy {
     channel: string,
     ctx: TelemetryStreamContext = {},
     keyOf: (fix: T) => string | undefined,
-    _fixFilter?: (fix: T) => boolean,
+    fixFilter?: (fix: T) => boolean,
   ): Observable<MessageEvent> {
     const release = this.acquireSlot(ctx.userId);
     return new Observable<MessageEvent>((subscriber) => {
@@ -164,11 +164,12 @@ export class TelemetryStreamHub implements OnModuleDestroy {
         const t = f as { recordedAt?: unknown; updatedAt?: unknown };
         return Number(t?.recordedAt ?? t?.updatedAt) || 0;
       };
+      const filter = fixFilter as ((fix: T) => boolean) | undefined;
       const detach = this.attach(channel, (fix) => {
         const f = fix as unknown as T;
         const key = keyOf(f);
         if (!key) return;
-        if (fixFilter && !fixFilter(fix)) return;
+        if (filter && !filter(fix)) return;
         const prev = pending.get(key);
         if (prev && tsOf(prev) > tsOf(f)) return;
         pending.set(key, f);

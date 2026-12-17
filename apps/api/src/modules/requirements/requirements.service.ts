@@ -765,7 +765,6 @@ export class RequirementsService {
           attemptNumber: o.attemptNumber ?? 1,
           status: o.status,
           source: (o.source as OfferSource | undefined) ?? undefined,
-          waveNumber: o.waveNumber ?? undefined,
           createdAt: o.createdAt.toISOString(),
           expiresAt: o.expiresAt.toISOString(),
           respondedAt: o.respondedAt ? o.respondedAt.toISOString() : undefined,

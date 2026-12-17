@@ -5,9 +5,9 @@ import EnterpriseLeadForm from '../components/EnterpriseLeadForm';
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "ContactPage",
-  "name": "Contact AdhocX — Enterprise Transport Command Center",
+  "name": "Contact AdhocX — Employee Transportation Enquiries",
   "url": "https://www.adhocx.com/contact",
-  "description": "Connect with the AdhocX enterprise team. Book a 30-minute corporate mobility demo, access our 24/7 Hyderabad safety command hotline, or visit our HITEC City headquarters.",
+  "description": "Contact AdhocX for corporate employee transportation enquiries in Hyderabad. Companies can send an enquiry through the form; drivers can visit the driver page.",
   "mainEntity": {
     "@type": "LocalBusiness",
     "name": "AdhocX Technologies (Estemporaneo Technologies Private Limited)",
@@ -20,15 +20,14 @@ const jsonLd = {
       "addressCountry": "IN"
     },
     "telephone": "+91-7893545818",
-    "email": "support@adhocx.com",
-    "openingHours": "Mo-Su 00:00-24:00"
+    "email": "support@adhocx.com"
   }
 };
 ---
 
 <BaseLayout
-  title="Contact AdhocX | Corporate Cab Consultation Hyderabad"
-  description="Talk to the AdhocX enterprise team. Book a mobility consultation, reach our 24/7 Hyderabad safety command center or visit our HITEC City office."
+  title="Contact AdhocX | Employee Transport Enquiries"
+  description="Get in touch with AdhocX for corporate employee transportation in Hyderabad. Send an enquiry or find the right contact path for your needs."
   canonical="https://www.adhocx.com/contact"
   activeNav="company"
   breadcrumbs={[
@@ -43,19 +42,19 @@ const jsonLd = {
       <div class="contact-hero-inner">
         <span class="contact-hero-pill">
           <span class="contact-hero-dot" aria-hidden="true"></span>
-          <span>24/7 Enterprise Command Center &bull; HITEC City, Hyderabad</span>
+          <span>Employee Transportation &bull; Hyderabad &amp; Telangana</span>
         </span>
         <h1 class="contact-hero-title">
-          <span class="contact-hero-line">Let's Discuss Your</span>
-          <span class="contact-hero-line contact-hero-accent">Campus Mobility Strategy.</span>
+          <span class="contact-hero-line">Get in touch</span>
+          <span class="contact-hero-line contact-hero-accent">with AdhocX.</span>
         </h1>
         <p class="contact-hero-subtitle">
-          Whether you are managing daily shift transport for 200 engineers in Gachibowli or procuring executive airport transfers across Telangana, our enterprise logistics desk responds with verified rate cards and SLA guarantees.
+          Companies can send an employee transportation enquiry using the form. Drivers interested in joining can visit the driver page, and employees on company-arranged transport can reach support through their company's designated AdhocX representative.
         </p>
 
         <div class="contact-hero-actions">
           <a href="#contact-form-card" class="contact-cta-primary">
-            <span>Request Rate Card &amp; Demo</span>
+            <span>Send an Enquiry</span>
             <svg class="contact-cta-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="5" y1="12" x2="19" y2="12"></line>
               <polyline points="12 5 19 12 12 19"></polyline>
@@ -65,26 +64,22 @@ const jsonLd = {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
             </svg>
-            <span>24/7 Hotline: +91 78935 45818</span>
+            <span>Call +91 78935 45818</span>
           </a>
         </div>
 
-        <div class="contact-hero-trust" role="list" aria-label="Enterprise desk response SLAs">
+        <div class="contact-hero-trust" role="list" aria-label="Contact options">
           <div class="contact-trust-pill" role="listitem">
             <span class="contact-trust-check" aria-hidden="true">&#10003;</span>
-            <span>Pilot Proposal &lt; 30 Min</span>
+            <span>Corporate Enquiries</span>
           </div>
           <div class="contact-trust-pill" role="listitem">
             <span class="contact-trust-check" aria-hidden="true">&#10003;</span>
-            <span>RFP Desk &lt; 4 Hours</span>
+            <span>Driver Onboarding</span>
           </div>
           <div class="contact-trust-pill" role="listitem">
             <span class="contact-trust-check" aria-hidden="true">&#10003;</span>
-            <span>SOS Hotline &lt; 15s</span>
-          </div>
-          <div class="contact-trust-pill" role="listitem">
-            <span class="contact-trust-check" aria-hidden="true">&#10003;</span>
-            <span>Billing Desk &lt; 2 Hours</span>
+            <span>Employee Support</span>
           </div>
         </div>
       </div>
@@ -96,19 +91,19 @@ const jsonLd = {
     <div class="container">
       <div class="contact-hub-grid">
 
-        <!-- Left: Corporate Hub Info, Phone, Email & SLAs -->
+        <!-- Left: Contact Paths & Verified Details -->
         <div class="contact-hub-left">
-          <span class="contact-section-pill">Direct Contact Channels</span>
+          <span class="contact-section-pill">Contact Paths</span>
           <h2 class="contact-hub-title">
-            Enterprise Logistics &amp; Safety Desks
+            Reach the Right AdhocX Team
           </h2>
           <p class="contact-hub-desc">
-            Enterprise transport managers and facility directors receive dedicated account managers with direct lines to our 24/7 operations room.
+            Depending on what you need, use the enquiry form, the driver page, or your company's designated AdhocX representative.
           </p>
 
           <!-- Contact Cards -->
           <div class="contact-desks-list">
-            <!-- Card 1: Enterprise RFP -->
+            <!-- Card 1: Corporate Enquiries -->
             <article class="contact-desk-card contact-desk-card--purple">
               <div class="contact-desk-top">
                 <div class="contact-desk-title-row">
@@ -120,107 +115,111 @@ const jsonLd = {
                       <line x1="16" y1="17" x2="8" y2="17"></line>
                     </svg>
                   </span>
-                  <h3 class="contact-desk-name">Enterprise RFP &amp; Pilot Inquiries</h3>
+                  <h3 class="contact-desk-name">Corporate Enquiries</h3>
                 </div>
-                <span class="contact-sla-chip contact-sla-chip--purple">SLA &lt; 4 Hours</span>
+                <span class="contact-sla-chip contact-sla-chip--purple">Companies</span>
               </div>
               <p class="contact-desk-copy">
-                For formal bids, custom route audits, and campus transport agreements.
+                For companies interested in employee transportation for their workforce in Hyderabad.
               </p>
               <div class="contact-desk-actions">
-                <a href="mailto:enterprise@adhocx.com" class="contact-link-pill">
+                <a href="#contact-form-card" class="contact-link-pill">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect width="20" height="16" x="2" y="4" rx="2"></rect>
                     <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
                   </svg>
-                  <span>enterprise@adhocx.com</span>
+                  <span>Use the enquiry form</span>
                 </a>
               </div>
             </article>
 
-            <!-- Card 2: 24/7 Safety Command Center -->
+            <!-- Card 2: Driver Enquiries -->
             <article class="contact-desk-card contact-desk-card--rose">
               <div class="contact-desk-top">
                 <div class="contact-desk-title-row">
                   <span class="contact-desk-icon" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                      <path d="m9 12 2 2 4-4"></path>
+                      <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"></path>
+                      <circle cx="7" cy="17" r="2"></circle>
+                      <path d="M9 17h6"></path>
+                      <circle cx="17" cy="17" r="2"></circle>
                     </svg>
                   </span>
-                  <h3 class="contact-desk-name">24/7 Safety &amp; SOS Hotline</h3>
+                  <h3 class="contact-desk-name">Driver Enquiries</h3>
                 </div>
-                <span class="contact-sla-chip contact-sla-chip--rose">Instant / Sub-15s</span>
+                <span class="contact-sla-chip contact-sla-chip--rose">Drivers</span>
               </div>
               <p class="contact-desk-copy">
-                Real-time incident response, SOS escalation, and late-night escort check-ins.
+                For people interested in driving with AdhocX on corporate employee routes.
               </p>
               <div class="contact-desk-actions">
-                <a href="tel:+917893545818" class="contact-phone-pill">
+                <a href="/drivers" class="contact-phone-pill">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                    <path d="M5 12h14"></path>
+                    <path d="m12 5 7 7-7 7"></path>
                   </svg>
-                  <span>+91 78935 45818</span>
-                </a>
-                <a href="mailto:safety@adhocx.com" class="contact-link-pill">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect width="20" height="16" x="2" y="4" rx="2"></rect>
-                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                  </svg>
-                  <span>safety@adhocx.com</span>
+                  <span>Visit the Driver Page</span>
                 </a>
               </div>
             </article>
 
-            <!-- Card 3: Billing & Finance -->
+            <!-- Card 3: Employee Support -->
             <article class="contact-desk-card contact-desk-card--emerald">
               <div class="contact-desk-top">
                 <div class="contact-desk-title-row">
                   <span class="contact-desk-icon" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                      <rect width="20" height="14" x="2" y="5" rx="2"></rect>
-                      <line x1="2" y1="10" x2="22" y2="10"></line>
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                     </svg>
                   </span>
-                  <h3 class="contact-desk-name">Billing, Tax Invoices &amp; Ledger Desk</h3>
+                  <h3 class="contact-desk-name">Employee Support</h3>
                 </div>
-                <span class="contact-sla-chip contact-sla-chip--emerald">SLA &lt; 2 Hours</span>
+                <span class="contact-sla-chip contact-sla-chip--emerald">Employees</span>
               </div>
               <p class="contact-desk-copy">
-                Automated 3-way reconciliation, GST e-invoices, and corporate refund requests.
+                Employees on company-arranged transport should contact their company's designated AdhocX representative, or use the in-app support features during a trip.
               </p>
               <div class="contact-desk-actions">
-                <a href="mailto:billing@adhocx.com" class="contact-link-pill">
+                <a href="mailto:support@adhocx.com" class="contact-link-pill">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect width="20" height="16" x="2" y="4" rx="2"></rect>
                     <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
                   </svg>
-                  <span>billing@adhocx.com</span>
+                  <span>support@adhocx.com</span>
                 </a>
               </div>
             </article>
           </div>
 
-          <!-- Physical Locations -->
+          <!-- Verified Contact Details -->
           <div class="contact-offices-wrap">
-            <h3 class="contact-offices-heading">Hyderabad Regional Offices</h3>
+            <h3 class="contact-offices-heading">Contact Details</h3>
             <div class="contact-offices-grid">
               <div class="contact-office-item">
                 <div class="contact-office-title">
                   <span class="contact-office-dot" aria-hidden="true"></span>
-                  <span>Headquarters &amp; Command</span>
+                  <span>Phone</span>
                 </div>
                 <p class="contact-office-addr">
-                  Level 4, Cyber Gateway, HITEC City, Madhapur, Hyderabad, Telangana 500081
+                  <a href="tel:+917893545818">+91 78935 45818</a>
                 </p>
               </div>
               <div class="contact-office-item">
                 <div class="contact-office-title">
                   <span class="contact-office-dot" aria-hidden="true"></span>
-                  <span>Driver Verification Hub</span>
+                  <span>Email</span>
                 </div>
                 <p class="contact-office-addr">
-                  ISB Road, Gachibowli, Hyderabad, Telangana 500032
+                  <a href="mailto:support@adhocx.com">support@adhocx.com</a>
+                </p>
+              </div>
+              <div class="contact-office-item">
+                <div class="contact-office-title">
+                  <span class="contact-office-dot" aria-hidden="true"></span>
+                  <span>Registered Office</span>
+                </div>
+                <p class="contact-office-addr">
+                  Level 4, Cyber Gateway, HITEC City, Madhapur, Hyderabad, Telangana 500081
                 </p>
               </div>
             </div>
@@ -230,66 +229,13 @@ const jsonLd = {
         <!-- Right: Interactive Consultation Form -->
         <div id="contact-form-card" class="contact-form-wrap">
           <EnterpriseLeadForm
-            badgeText="Pilot Proposal < 30 Min"
-            title="Request Corporate Rate Card & Demo"
-            subtitle="Share your campus transit requirements. A senior mobility specialist will review your routes and present a pilot proposal within 30 minutes."
+            badgeText="Corporate Enquiry"
+            title="Send Us Your Transportation Requirements"
+            subtitle="Tell us about your company's shifts, pickup locations and transportation needs, and our team will explain how AdhocX can support you."
             client:idle
           />
         </div>
 
-      </div>
-    </div>
-  </section>
-
-  <!-- Enterprise SLA Commitment Strip -->
-  <section class="contact-sla-section" id="support-slas">
-    <div class="container">
-      <div class="contact-sla-head">
-        <span class="contact-hero-pill contact-sla-eyebrow">Contracted Performance</span>
-        <h2 class="contact-sla-title">
-          Our Contracted Enterprise Support SLAs
-        </h2>
-        <p class="contact-sla-subtitle">
-          We hold ourselves to rigorous, financially-backed performance targets specified in every Master Service Agreement.
-        </p>
-      </div>
-
-      <div class="contact-sla-grid">
-        <article class="contact-sla-card contact-sla-card--rose">
-          <span class="contact-sla-chip contact-sla-chip--rose">Emergency SOS</span>
-          <div class="contact-sla-value">&lt; 15 Sec</div>
-          <h3 class="contact-sla-name">SOS Dispatch Pickup</h3>
-          <p class="contact-sla-desc">
-            Immediate human command response with automated telemetry forwarding.
-          </p>
-        </article>
-
-        <article class="contact-sla-card contact-sla-card--amber">
-          <span class="contact-sla-chip contact-sla-chip--amber">Fleet Continuity</span>
-          <div class="contact-sla-value">&lt; 15 Min</div>
-          <h3 class="contact-sla-name">Route Reassignment</h3>
-          <p class="contact-sla-desc">
-            Immediate backup cab dispatch in the event of mechanical breakdown.
-          </p>
-        </article>
-
-        <article class="contact-sla-card contact-sla-card--emerald">
-          <span class="contact-sla-chip contact-sla-chip--emerald">Ledger Refund</span>
-          <div class="contact-sla-value">1 Hour</div>
-          <h3 class="contact-sla-name">Refund Processing SLA</h3>
-          <p class="contact-sla-desc">
-            Prompt ledger credit or bank transfer instructions for verified unserved rides.
-          </p>
-        </article>
-
-        <article class="contact-sla-card contact-sla-card--purple">
-          <span class="contact-sla-chip contact-sla-chip--purple">Cloud SLA</span>
-          <div class="contact-sla-value">99.8%</div>
-          <h3 class="contact-sla-name">API Platform Uptime</h3>
-          <p class="contact-sla-desc">
-            Enterprise cloud SLA with automated multi-zone failover and data redundancy.
-          </p>
-        </article>
       </div>
     </div>
   </section>
@@ -301,10 +247,10 @@ const jsonLd = {
         Looking for specific corporate mobility documentation or service details?
       </p>
       <nav class="contact-quicknav-row" aria-label="Related mobility resources">
-        <a href="/services" class="contact-quicknav-pill">Explore Employee Transport Services &rarr;</a>
-        <a href="/ets" class="contact-quicknav-pill">Discover ETS Software Architecture &rarr;</a>
-        <a href="/safety" class="contact-quicknav-pill">Review Night Escort Safety &rarr;</a>
-        <a href="/faq" class="contact-quicknav-pill">Browse Enterprise FAQs &rarr;</a>
+        <a href="/services" class="contact-quicknav-pill">Explore All Services &rarr;</a>
+        <a href="/ets" class="contact-quicknav-pill">Learn About Employee Transport &rarr;</a>
+        <a href="/safety" class="contact-quicknav-pill">Review Safety &amp; Support &rarr;</a>
+        <a href="/faq" class="contact-quicknav-pill">Browse Frequently Asked Questions &rarr;</a>
       </nav>
     </div>
   </section>
@@ -482,137 +428,6 @@ const jsonLd = {
     font-size: 0.67rem;
     font-weight: 800;
     flex-shrink: 0;
-  }
-
-  .contact-sla-section {
-    background: linear-gradient(180deg, var(--marketing-bg-f8fafc, #F8FAFC) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
-    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    padding: clamp(2.5rem, 4.5vw, 3.75rem) 0;
-  }
-
-  .contact-sla-head {
-    max-width: 720px;
-    margin: 0 auto clamp(1.75rem, 3.5vw, 2.35rem);
-    text-align: center;
-  }
-
-  .contact-sla-eyebrow {
-    margin-bottom: 0.75rem;
-    padding: 0.34rem 0.85rem;
-    font-size: 0.73rem;
-  }
-
-  .contact-sla-title {
-    font-size: clamp(1.5rem, 2.6vw, 2.05rem);
-    font-weight: 850;
-    line-height: 1.2;
-    letter-spacing: -0.02em;
-    color: var(--marketing-text-0f172a, #0F172A);
-    margin: 0 0 0.55rem;
-  }
-
-  .contact-sla-subtitle {
-    font-size: 0.95rem;
-    line-height: 1.6;
-    color: var(--marketing-text-475569, #475569);
-    margin: 0 auto;
-    max-width: 620px;
-    text-align: center;
-  }
-
-  .contact-sla-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.1rem;
-  }
-
-  .contact-sla-card {
-    position: relative;
-    overflow: hidden;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    padding: 1.45rem 1.2rem 1.35rem;
-    border-radius: 18px;
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    box-shadow: 0 10px 26px -18px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.03);
-  }
-
-  .contact-sla-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3.5px;
-  }
-
-  .contact-sla-card--rose::before { background: linear-gradient(90deg, #BE123C 0%, #F43F5E 100%); }
-  .contact-sla-card--amber::before { background: linear-gradient(90deg, #D97706 0%, #F59E0B 100%); }
-  .contact-sla-card--emerald::before { background: linear-gradient(90deg, #059669 0%, #10B981 100%); }
-  .contact-sla-card--purple::before { background: linear-gradient(90deg, #5B21B6 0%, #7C3AED 100%); }
-
-  .contact-sla-chip--amber {
-    background: var(--marketing-bg-fffbeb, #FFFBEB);
-    border: 1px solid var(--marketing-border-fde68a, #FDE68A);
-    color: var(--marketing-text-b45309, #B45309);
-  }
-
-  .contact-sla-card .contact-sla-chip {
-    margin-bottom: 0.75rem;
-  }
-
-  .contact-sla-value {
-    font-size: clamp(1.55rem, 2.3vw, 1.95rem);
-    font-weight: 850;
-    letter-spacing: -0.025em;
-    line-height: 1.15;
-    margin-bottom: 0.35rem;
-  }
-
-  .contact-sla-card--rose .contact-sla-value { color: var(--marketing-text-be123c, #BE123C); }
-  .contact-sla-card--amber .contact-sla-value { color: var(--marketing-text-c2410c, #C2410C); }
-  .contact-sla-card--emerald .contact-sla-value { color: var(--marketing-text-047857, #047857); }
-  .contact-sla-card--purple .contact-sla-value { color: var(--marketing-text-5b21b6, #5B21B6); }
-
-  .contact-sla-name {
-    font-weight: 750;
-    font-size: 0.96rem;
-    color: var(--marketing-text-0f172a, #0F172A);
-    margin: 0 0 0.4rem;
-  }
-
-  .contact-sla-desc {
-    font-size: 0.83rem;
-    color: var(--marketing-text-475569, #475569);
-    line-height: 1.5;
-    margin: 0;
-  }
-
-  @media (max-width: 900px) {
-    .contact-sla-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.85rem;
-    }
-
-    .contact-sla-card {
-      padding: 1.15rem 0.85rem;
-    }
-
-    .contact-sla-value {
-      font-size: 1.4rem;
-    }
-
-    .contact-sla-name {
-      font-size: 0.86rem;
-    }
-
-    .contact-sla-desc {
-      font-size: 0.76rem;
-      line-height: 1.4;
-    }
   }
 
   @media (max-width: 640px) {

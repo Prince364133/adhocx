@@ -4,32 +4,30 @@ import Icon from '../components/Icon.astro';
 
 const jsonLd = {
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "AdhocX Employee Transport Software (ETS)",
-  "operatingSystem": "Web, Android, iOS",
-  "applicationCategory": "BusinessApplication",
-  "offers": {
-    "@type": "Offer",
-    "price": "0",
-    "priceCurrency": "INR"
-  },
-  "publisher": {
+  "@type": "Service",
+  "name": "AdhocX Employee Transport Service",
+  "serviceType": "Corporate Employee Transportation",
+  "areaServed": [
+    { "@type": "City", "name": "Hyderabad" },
+    { "@type": "AdministrativeArea", "name": "Telangana" }
+  ],
+  "provider": {
     "@type": "Organization",
     "name": "Estemporaneo Technologies Private Limited",
     "url": "https://www.adhocx.com"
   },
-  "description": "Enterprise Employee Transport Software featuring automated H3 route planning, Redis GEO clustering, Corporate Client Portal, Employee Mobile App, and Driver Mobile App for Hyderabad tech corridors."
+  "description": "End-to-end corporate employee transportation service in Hyderabad and Telangana — shift planning, employee pickup coordination, driver assignment and trip management supported by technology."
 };
 ---
 
 <BaseLayout
-  title="Employee Transport Software (ETS) for Enterprises | AdhocX"
-  description="AdhocX ETS is employee transportation software with automated route planning, a corporate client portal, an employee app and a driver app."
+  title="Employee Transport Service for Companies | AdhocX"
+  description="AdhocX coordinates corporate employee transportation in Hyderabad — shift planning, pickups, driver coordination and trip management supported by technology."
   canonical="https://www.adhocx.com/ets"
-  activeNav="platform"
+  activeNav="services"
   breadcrumbs={[
     { name: 'Home', url: '/' },
-    { name: 'Employee Transport Software', url: '/ets' }
+    { name: 'Employee Transport', url: '/ets' }
   ]}
   jsonLd={jsonLd}
 >
@@ -37,88 +35,127 @@ const jsonLd = {
   <section class="page-hero-section ets-hero-section">
     <div class="container">
       <div class="ets-hero-inner">
+        <span class="ets-hero-pill ets-section-pill">
+          <span class="ets-pill-dot" aria-hidden="true"></span>
+          Corporate Employee Transportation &bull; Hyderabad &amp; Telangana
+        </span>
         <h1 class="ets-hero-title">
-          <span class="ets-h1-line">The Complete Enterprise Employee</span>
-          <span class="ets-h1-line ets-h1-purple">Transportation Operating System.</span>
+          <span class="ets-h1-line">Corporate employee transportation,</span>
+          <span class="ets-h1-line ets-h1-purple">coordinated shift by shift.</span>
         </h1>
         <p class="ets-hero-subtitle">
-          Automate your entire shift transport cycle&mdash;from HR roster ingestion and algorithmic H3 and Redis GEO route planning to live GPS employee tracking, OTP boarding verification, and 3-way match billing.
+          AdhocX plans and manages employee commutes for companies across Hyderabad — companies upload employee details and create routes in the corporate dashboard, while AdhocX coordinates vehicles and drivers, supported by technology.
         </p>
         <div class="ets-hero-actions">
           <a href="/contact" class="ets-btn-primary">
-            <span>Schedule Platform Demo</span>
+            <span>Discuss Employee Transportation</span>
             <span class="ets-btn-arrow" aria-hidden="true">&rarr;</span>
           </a>
-          <a href="#architecture" class="ets-btn-secondary">
-            <span>System Architecture</span>
+          <a href="#how-it-works" class="ets-btn-secondary">
+            <span>See how it works</span>
             <span class="ets-btn-arrow ets-btn-arrow-down" aria-hidden="true">&darr;</span>
           </a>
         </div>
-        <div class="ets-hero-trust" aria-label="Core ETS guarantees">
+        <div class="ets-hero-trust" aria-label="Employee transport service highlights">
           <span class="ets-trust-item">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
-            <span>H3 Spatial &amp; Redis GEO Route Planning</span>
+            <span>Shift-based transportation planning</span>
           </span>
           <span class="ets-trust-item">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
-            <span>OTP / QR Verified Employee Boarding</span>
+            <span>Employee pickup &amp; trip notifications</span>
           </span>
           <span class="ets-trust-item">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
-            <span>Automated 3-Way Match Billing</span>
+            <span>Corporate portal trip visibility</span>
           </span>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Technical Performance Badges -->
-  <section class="ets-kpi-section" aria-label="Platform performance benchmarks">
+  <!-- How the Employee Transport Service Works -->
+  <section id="how-it-works" class="ets-pillars-section">
     <div class="container">
-      <div class="ets-kpi-grid">
-        <div class="ets-kpi-card ets-kpi-purple">
-          <span class="ets-kpi-kicker"><span class="ets-kpi-dot" aria-hidden="true"></span>API Speed</span>
-          <div class="ets-kpi-value">&lt; 500 ms</div>
-          <div class="ets-kpi-label">API Read p95 Latency</div>
+      <div class="ets-platforms-header">
+        <span class="ets-hero-pill ets-section-pill">
+          <span class="ets-pill-dot" aria-hidden="true"></span>
+          How the service works
+        </span>
+        <h2 class="ets-platforms-h2">
+          From Employee Details to Coordinated Trips
+        </h2>
+        <p class="ets-platforms-desc">
+          Corporate employee transportation is a coordination process. Here is how AdhocX delivers it for companies in Hyderabad.
+        </p>
+      </div>
+
+      <div class="ets-steps-grid">
+        <div class="ets-step-card" data-step="1">
+          <span class="ets-step-num" aria-hidden="true">01</span>
+          <h3 class="ets-arch-card-title">Company partners with AdhocX</h3>
+          <p class="ets-arch-card-desc">
+            The company partners with AdhocX and gets access to the corporate dashboard for managing employee transportation.
+          </p>
         </div>
-        <div class="ets-kpi-card ets-kpi-blue">
-          <span class="ets-kpi-kicker"><span class="ets-kpi-dot" aria-hidden="true"></span>Telemetry</span>
-          <div class="ets-kpi-value">15&ndash;30 Sec</div>
-          <div class="ets-kpi-label">GPS Telemetry Freshness</div>
+        <div class="ets-step-card" data-step="2">
+          <span class="ets-step-num" aria-hidden="true">02</span>
+          <h3 class="ets-arch-card-title">Employee details and shifts are uploaded</h3>
+          <p class="ets-arch-card-desc">
+            Company teams upload employee details, pickup locations and shift schedules in the corporate dashboard.
+          </p>
         </div>
-        <div class="ets-kpi-card ets-kpi-green">
-          <span class="ets-kpi-kicker"><span class="ets-kpi-dot" aria-hidden="true"></span>Reliability</span>
-          <div class="ets-kpi-value">99.8%</div>
-          <div class="ets-kpi-label">On-Time Shift Arrival</div>
+        <div class="ets-step-card" data-step="3">
+          <span class="ets-step-num" aria-hidden="true">03</span>
+          <h3 class="ets-arch-card-title">Routes are created in the dashboard</h3>
+          <p class="ets-arch-card-desc">
+            Company teams create routes directly in the corporate dashboard, grouping employees with compatible pickups and schedules for planned trips.
+          </p>
         </div>
-        <div class="ets-kpi-card ets-kpi-amber">
-          <span class="ets-kpi-kicker"><span class="ets-kpi-dot" aria-hidden="true"></span>Verification</span>
-          <div class="ets-kpi-value">100% Digital</div>
-          <div class="ets-kpi-label">OTP / QR Boarding Handshake</div>
+        <div class="ets-step-card" data-step="4">
+          <span class="ets-step-num" aria-hidden="true">04</span>
+          <h3 class="ets-arch-card-title">Vehicles and drivers are assigned to routes</h3>
+          <p class="ets-arch-card-desc">
+            Suitable vehicles and drivers are coordinated for employee shifts and planned routes. AdhocX works with both fleet drivers and individual ad hoc drivers to support trip assignments.
+          </p>
+        </div>
+        <div class="ets-step-card" data-step="5">
+          <span class="ets-step-num" aria-hidden="true">05</span>
+          <h3 class="ets-arch-card-title">Trip information reaches employees and drivers</h3>
+          <p class="ets-arch-card-desc">
+            Employees and assigned drivers receive the relevant pickup and trip information they need for the journey.
+          </p>
+        </div>
+        <div class="ets-step-card" data-step="6">
+          <span class="ets-step-num" aria-hidden="true">06</span>
+          <h3 class="ets-arch-card-title">AdhocX manages trip operations</h3>
+          <p class="ets-arch-card-desc">
+            AdhocX coordinates transportation operations and trip management, keeping company teams informed.
+          </p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- The 3 Interconnected Pillars -->
+  <!-- Technology That Supports the Service -->
   <section class="ets-pillars-section">
     <div class="container">
       <div class="ets-platforms-header">
         <span class="ets-hero-pill ets-section-pill">
           <span class="ets-pill-dot" aria-hidden="true"></span>
-          Unified Fleet Stack
+          Technology that supports the service
         </span>
         <h2 class="ets-platforms-h2">
-          Three Synchronized Platforms. One Cohesive Experience.
+          Tools for Companies, Employees and Drivers
         </h2>
         <p class="ets-platforms-desc">
-          <strong style="color: var(--marketing-text-5728b2, #5728B2);">Adhoc<span style="color: var(--marketing-text-ff5f09, #FF5F09);">X</span></strong> ETS coordinates corporate transport managers, commuting employees, and commercial drivers in real time through dedicated native interfaces.
+          AdhocX is a transportation service supported by technology. The corporate portal, employee app and driver app give each audience access to the trip and operational information relevant to their role.
         </p>
       </div>
 
@@ -129,74 +166,74 @@ const jsonLd = {
           <div class="ets-pillar-content">
             <span class="ets-pillar-badge ets-badge--purple">
               <span class="ets-pillar-dot" aria-hidden="true"></span>
-              Pillar 1: Command Console
+              For Company Teams
             </span>
             <h3 class="ets-pillar-heading">
-              Corporate Client Portal
+              Corporate Portal
             </h3>
             <p class="ets-pillar-copy">
-              Designed for HR Directors, Facilities Managers, and Transport Desks to oversee demand, configure shift rules, and review financial ledgers with granular role-based access control.
+              Helps company teams manage employee transportation, review trip activity and access trip information for their workforce.
             </p>
             <ul class="ets-check-list">
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-5728b2, #5728B2)" />
                 </span>
-                <span><strong>Multi-Office Tenant Management:</strong> Configure multiple campuses (HITEC City, Gachibowli, Pocharam), departments, and cost centers.</span>
+                <span><strong>Employee &amp; Shift Information:</strong> Upload employee details, pickup locations and shift schedules in the corporate dashboard.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-5728b2, #5728B2)" />
                 </span>
-                <span><strong>Bulk Roster Ingestion:</strong> Drag-and-drop XLSX/CSV rosters with instant dry-run geocoding validation, conflict checks, and version history.</span>
+                <span><strong>Route &amp; Trip Oversight:</strong> Review planned routes and trip activity for employees travelling across shifts.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-5728b2, #5728B2)" />
                 </span>
-                <span><strong>Live Route Oversight:</strong> Real-time corridor telemetry, GPS freshness watchdog, unauthorized route deviation alerts, and delay tracking.</span>
+                <span><strong>Trip Information Access:</strong> Keep relevant trip details accessible for your transportation and facilities teams.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-5728b2, #5728B2)" />
                 </span>
-                <span><strong>Automated 3-Way Reconciliation:</strong> Instant cross-validation of approved rosters against GPS telemetry and contracted rate cards.</span>
+                <span><strong>Operational Support:</strong> Work with the AdhocX team on transportation requirements and day-to-day coordination.</span>
               </li>
             </ul>
           </div>
           <div class="ets-pillar-modules-box">
             <div class="ets-pillar-modules-head">
-              <span class="ets-pillar-modules-title">Portal Modules &amp; Workflows</span>
-              <span class="ets-modules-status"><span class="ets-status-pulse" aria-hidden="true"></span>Active Stack</span>
+              <span class="ets-pillar-modules-title">Portal Areas</span>
+              <span class="ets-modules-status"><span class="ets-status-pulse" aria-hidden="true"></span>Company Access</span>
             </div>
             <div class="ets-pillar-modules-grid">
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">01</span>
-                  <span class="ets-pillar-module-title">Tenant Setup &amp; RBAC</span>
+                  <span class="ets-pillar-module-title">Employee &amp; Shift Setup</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--purple">SSO / MFA Enabled</span>
+                <span class="ets-pillar-module-badge ets-badge--purple">Company Data</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">02</span>
-                  <span class="ets-pillar-module-title">Roster Ingestion Engine</span>
+                  <span class="ets-pillar-module-title">Route &amp; Trip Planning</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--amber">Dry-Run Validator</span>
+                <span class="ets-pillar-module-badge ets-badge--amber">Shift Based</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">03</span>
-                  <span class="ets-pillar-module-title">Live Route Oversight</span>
+                  <span class="ets-pillar-module-title">Trip Activity Review</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--blue">H3 &amp; GPS Telemetry</span>
+                <span class="ets-pillar-module-badge ets-badge--blue">Live Updates</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">04</span>
-                  <span class="ets-pillar-module-title">Safety &amp; SLA Center</span>
+                  <span class="ets-pillar-module-title">Support &amp; Coordination</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--green">24/7 Command Sync</span>
+                <span class="ets-pillar-module-badge ets-badge--green">AdhocX Desk</span>
               </div>
             </div>
           </div>
@@ -207,38 +244,38 @@ const jsonLd = {
           <div class="ets-pillar-content">
             <span class="ets-pillar-badge ets-badge--blue">
               <span class="ets-pillar-dot" aria-hidden="true"></span>
-              Pillar 2: Passenger Experience
+              For Employees
             </span>
             <h3 class="ets-pillar-heading">
-              Employee Mobile App
+              Employee App
             </h3>
             <p class="ets-pillar-copy">
-              Commuting employees enjoy absolute peace of mind with schedule visibility, live vehicle positioning, transparent driver credentials, and one-tap emergency escalation.
+              Helps employees access information about transportation arranged by their company, including relevant pickup and trip details.
             </p>
             <ul class="ets-check-list ets-check-list--blue">
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-1d4ed8, #1D4ED8)" />
                 </span>
-                <span><strong>Shift Calendar &amp; Next Trip Card:</strong> Clear pickup location, estimated boarding time, driver photo, and verified commercial plate number.</span>
+                <span><strong>Trip Details:</strong> View information about transportation arranged by your company, including pickup details.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-1d4ed8, #1D4ED8)" />
                 </span>
-                <span><strong>Real-Time Live Map &amp; Telemetry:</strong> Vehicle location displayed with explicit GPS age freshness, eliminating deceptive simulated locations.</span>
+                <span><strong>Schedule Visibility:</strong> See upcoming shift-based trips so employees know when transportation is arranged.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-1d4ed8, #1D4ED8)" />
                 </span>
-                <span><strong>Expiring OTP / QR Boarding:</strong> Dynamic challenge code generated per trip ensures authenticated boarding and automated attendance logging.</span>
+                <span><strong>Trip Notifications:</strong> Receive relevant updates about assigned trips and pickup information.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-1d4ed8, #1D4ED8)" />
                 </span>
-                <span><strong>24/7 In-App SOS Button:</strong> Active throughout journey window; triggers instant incident escalation to the HITEC City Command Center.</span>
+                <span><strong>Support Access:</strong> Reach AdhocX support for questions about company-arranged transportation.</span>
               </li>
             </ul>
             <div class="ets-pillar-cta">
@@ -253,37 +290,37 @@ const jsonLd = {
           </div>
           <div class="ets-pillar-modules-box">
             <div class="ets-pillar-modules-head">
-              <span class="ets-pillar-modules-title">Mobile Passenger Modules</span>
+              <span class="ets-pillar-modules-title">Employee App Areas</span>
               <span class="ets-modules-status"><span class="ets-status-pulse" aria-hidden="true"></span>iOS &amp; Android</span>
             </div>
             <div class="ets-pillar-modules-grid">
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">01</span>
-                  <span class="ets-pillar-module-title">Corporate SSO / Mobile OTP</span>
+                  <span class="ets-pillar-module-title">Company Sign-In</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--blue">Verified Auth</span>
+                <span class="ets-pillar-module-badge ets-badge--blue">Verified Access</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">02</span>
-                  <span class="ets-pillar-module-title">Live Vehicle Tracking</span>
+                  <span class="ets-pillar-module-title">Trip &amp; Pickup Details</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--green">GPS &lt; 15s</span>
+                <span class="ets-pillar-module-badge ets-badge--green">Arranged Trips</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">03</span>
-                  <span class="ets-pillar-module-title">Expiring Boarding OTP</span>
+                  <span class="ets-pillar-module-title">Trip Notifications</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--amber">Geofenced</span>
+                <span class="ets-pillar-module-badge ets-badge--amber">Updates</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">04</span>
-                  <span class="ets-pillar-module-title">Safety &amp; SOS Center</span>
+                  <span class="ets-pillar-module-title">Help &amp; Support</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--purple">Command Sync</span>
+                <span class="ets-pillar-module-badge ets-badge--purple">AdhocX Team</span>
               </div>
             </div>
           </div>
@@ -294,38 +331,38 @@ const jsonLd = {
           <div class="ets-pillar-content">
             <span class="ets-pillar-badge ets-badge--amber">
               <span class="ets-pillar-dot" aria-hidden="true"></span>
-              Pillar 3: Fleet Operations
+              For Drivers
             </span>
             <h3 class="ets-pillar-heading">
-              Driver Partner Mobile App
+              Driver App
             </h3>
             <p class="ets-pillar-copy">
-              Empowers verified commercial drivers with atomic route offer dispatch, turn-by-turn waypoint routing, digital OTP passenger check-ins, and weekly bank payouts based on agreed rate cards.
+              Helps drivers manage availability and view assigned trip information, including pickup details and trip activity.
             </p>
             <ul class="ets-check-list ets-check-list--amber">
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-b45309, #B45309)" />
                 </span>
-                <span><strong>Atomic Route Acceptance:</strong> Route offers dispatched directly to qualified drivers with atomic locks, eliminating dispatcher favoritism.</span>
+                <span><strong>Availability Management:</strong> Drivers can manage their availability for receiving trip assignments.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-b45309, #B45309)" />
                 </span>
-                <span><strong>Sequential Navigation:</strong> Ordered stop sequence with geofenced arrival triggers and turn-by-turn routing to employee pickup points.</span>
+                <span><strong>Assigned Trip Information:</strong> View details of trips assigned to you, including pickup locations and schedules.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-b45309, #B45309)" />
                 </span>
-                <span><strong>Privacy-Protected Calling:</strong> Masked virtual VoIP/proxy calling allows drivers to contact passengers without revealing personal phone numbers.</span>
+                <span><strong>Trip Activity:</strong> Keep track of trip progress and relevant updates through the app.</span>
               </li>
               <li>
                 <span class="ets-check-icon" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <Icon name="check-circle" size={16} color="var(--marketing-text-b45309, #B45309)" />
                 </span>
-                <span><strong>Earnings Ledger &amp; Direct Payouts:</strong> Per-route earnings breakdown with weekly NEFT/IMPS bank confirmations and zero hidden platform cuts.</span>
+                <span><strong>Earnings Information:</strong> Review trip-related earnings records relevant to your driving.</span>
               </li>
             </ul>
             <div class="ets-pillar-cta">
@@ -340,139 +377,169 @@ const jsonLd = {
           </div>
           <div class="ets-pillar-modules-box">
             <div class="ets-pillar-modules-head">
-              <span class="ets-pillar-modules-title">Driver Workflow Stages</span>
-              <span class="ets-modules-status"><span class="ets-status-pulse" aria-hidden="true"></span>Dispatch Sync</span>
+              <span class="ets-pillar-modules-title">Driver App Areas</span>
+              <span class="ets-modules-status"><span class="ets-status-pulse" aria-hidden="true"></span>iOS &amp; Android</span>
             </div>
             <div class="ets-pillar-modules-grid">
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">01</span>
-                  <span class="ets-pillar-module-title">Commercial KYC &amp; Vehicle Reg</span>
+                  <span class="ets-pillar-module-title">Availability Toggle</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--green">100% Yellow Plate</span>
+                <span class="ets-pillar-module-badge ets-badge--green">Online / Offline</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">02</span>
-                  <span class="ets-pillar-module-title">Incoming Shift Route Offers</span>
+                  <span class="ets-pillar-module-title">Assigned Trips</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--amber">Atomic Confirm</span>
+                <span class="ets-pillar-module-badge ets-badge--amber">Trip Details</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">03</span>
-                  <span class="ets-pillar-module-title">Sequential Turn Navigation</span>
+                  <span class="ets-pillar-module-title">Pickup Information</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--purple">Spatial Waypoints</span>
+                <span class="ets-pillar-module-badge ets-badge--purple">Locations</span>
               </div>
               <div class="ets-pillar-module-card">
                 <div class="ets-pillar-module-left">
                   <span class="ets-module-step">04</span>
-                  <span class="ets-pillar-module-title">Automated Weekly Settlement</span>
+                  <span class="ets-pillar-module-title">Trip Activity</span>
                 </div>
-                <span class="ets-pillar-module-badge ets-badge--blue">Bank Payout</span>
+                <span class="ets-pillar-module-badge ets-badge--blue">Updates</span>
               </div>
             </div>
           </div>
         </div>
 
       </div>
+
     </div>
   </section>
 
-  <!-- Technical Architecture & Integrations -->
-  <section id="architecture" class="ets-arch-section">
+  <!-- Service Capabilities -->
+  <section id="capabilities" class="ets-arch-section">
     <div class="container">
       <div class="text-center ets-arch-header">
         <span class="badge badge-primary" style="margin-bottom: var(--space-3);">
           <Icon name="sparkles" size={14} color="var(--color-primary-600)" />
-          Engineering Core
+          What the service includes
         </span>
         <h2 class="h2-title ets-arch-title">
-          Architected for High-Concurrency Enterprise Scale
+          Employee Transportation, Coordinated End to End
         </h2>
         <p class="body-large ets-arch-desc">
-          Built on resilient event-driven microservices, partitioned spatial databases, and enterprise SSO security standards.
+          From employee information to daily trips, AdhocX coordinates the moving parts of corporate employee transportation for your company.
         </p>
       </div>
 
       <div class="ets-arch-grid">
-        <!-- Card 1: H3 Spatial & Redis GEO Engine -->
+        <!-- Card 1: Employee Information & Registration -->
         <div class="ets-arch-card">
           <div class="ets-arch-icon-box">
-            <Icon name="map-pin" size={22} color="var(--color-primary-600)" />
+            <Icon name="file-text" size={22} color="var(--color-primary-600)" />
           </div>
-          <h3 class="ets-arch-card-title">H3 Spatial & Redis GEO Engine</h3>
+          <h3 class="ets-arch-card-title">Employee Information &amp; Registration</h3>
           <p class="ets-arch-card-desc">
-            Hexagonal spatial clustering (Uber H3) and Redis GEO optimize passenger groupings, reduce deadhead kilometers, and enforce ride duration boundaries.
+            Upload employee details, pickup locations and shift information in the corporate dashboard so transportation can be organised for your workforce.
           </p>
         </div>
 
-        <!-- Card 2: Enterprise HRMS Adapters -->
+        <!-- Card 2: Shift & Schedule Management -->
         <div class="ets-arch-card">
           <div class="ets-arch-icon-box">
-            <Icon name="building" size={22} color="var(--color-primary-600)" />
+            <Icon name="clock" size={22} color="var(--color-primary-600)" />
           </div>
-          <h3 class="ets-arch-card-title">Enterprise HRMS Adapters</h3>
+          <h3 class="ets-arch-card-title">Shift &amp; Schedule Management</h3>
           <p class="ets-arch-card-desc">
-            Turnkey bidirectional API connectors for Darwinbox, Workday, SAP SuccessFactors, Oracle HCM, and secure automated SFTP roster sync.
+            Organise transportation requirements around employee shift timings and daily schedules.
           </p>
         </div>
 
-        <!-- Card 3: Event-Driven WebSockets/SSE -->
+        <!-- Card 3: Route Grouping -->
         <div class="ets-arch-card">
           <div class="ets-arch-icon-box">
-            <Icon name="sparkles" size={22} color="var(--color-brand-x, #FF5F09)" />
+            <Icon name="map-pin" size={22} color="var(--color-brand-x, #FF5F09)" />
           </div>
-          <h3 class="ets-arch-card-title">Event-Driven WebSockets/SSE</h3>
+          <h3 class="ets-arch-card-title">Route Creation &amp; Grouping</h3>
           <p class="ets-arch-card-desc">
-            Durable event bus streaming live cab position updates, driver arrival events, and instant SOS dispatch to browser portals and native apps.
+            Company teams create routes in the dashboard, grouping employees with compatible pickup locations and schedules for planned trips.
           </p>
         </div>
 
-        <!-- Card 4: Multi-Tenant Role-Based Security -->
+        <!-- Card 4: Driver Assignment & Trip Coordination -->
         <div class="ets-arch-card">
           <div class="ets-arch-icon-box">
-            <Icon name="shield-check" size={22} color="var(--color-primary-600)" />
+            <Icon name="users" size={22} color="var(--color-primary-600)" />
           </div>
-          <h3 class="ets-arch-card-title">Multi-Tenant Role-Based Security</h3>
+          <h3 class="ets-arch-card-title">Driver Assignment &amp; Coordination</h3>
           <p class="ets-arch-card-desc">
-            Strict tenant isolation in all databases and APIs. Complete data residency within India in full compliance with the DPDP Act.
+            Vehicles and drivers are coordinated for planned trips through AdhocX fleet partners and drivers.
+          </p>
+        </div>
+
+        <!-- Card 5: Employee Trip Information -->
+        <div class="ets-arch-card">
+          <div class="ets-arch-icon-box">
+            <Icon name="car" size={22} color="var(--color-brand-x, #FF5F09)" />
+          </div>
+          <h3 class="ets-arch-card-title">Employee Trip Notifications</h3>
+          <p class="ets-arch-card-desc">
+            Employees receive relevant pickup and trip information for transportation arranged by their company.
+          </p>
+        </div>
+
+        <!-- Card 6: Operational Support -->
+        <div class="ets-arch-card">
+          <div class="ets-arch-icon-box">
+            <Icon name="phone" size={22} color="var(--color-primary-600)" />
+          </div>
+          <h3 class="ets-arch-card-title">Support for Transport Teams</h3>
+          <p class="ets-arch-card-desc">
+            AdhocX coordinates transportation operations and trip management, supporting your company's transport desk.
           </p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CTA Strip -->
-  <section class="ets-cta-section">
-    <div class="ets-cta-grid-bg" aria-hidden="true"></div>
-    <div class="ets-cta-glow" aria-hidden="true"></div>
+  <!-- Team Responsibilities -->
+  <section class="ets-resp-section">
     <div class="container">
-      <div class="ets-cta-inner">
-        <span class="ets-cta-pill">
-          <span class="ets-cta-pill-dot" aria-hidden="true"></span>
-          30-Minute Platform Walkthrough
+      <div class="ets-platforms-header">
+        <span class="ets-hero-pill ets-section-pill">
+          <span class="ets-pill-dot" aria-hidden="true"></span>
+          Who does what
         </span>
-        <h2 class="ets-cta-title">
-          Upgrade Your Employee <span class="ets-cta-accent">Transport Software</span>
+        <h2 class="ets-platforms-h2">
+          Clear Responsibilities, Shared Goal
         </h2>
-        <p class="ets-cta-desc">
-          Schedule a personalized 30-minute demonstration of the Corporate Portal, Employee Mobile App, and algorithmic spatial dispatch engine.
+        <p class="ets-platforms-desc">
+          Employee transportation works best when everyone knows their role. Here is how responsibilities are shared.
         </p>
-        <div class="ets-cta-actions">
-          <a href="/contact" class="ets-cta-btn-primary">
-            <span>Book Platform Demo</span>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-          </a>
-          <a href="/pricing" class="ets-cta-btn-secondary">
-            <span>Review Pricing Rate Cards</span>
-          </a>
+      </div>
+
+      <div class="ets-resp-grid">
+        <div class="ets-resp-card">
+          <span class="ets-resp-badge ets-badge--purple">Your Company</span>
+          <h3 class="ets-resp-title">Corporate Team Responsibilities</h3>
+          <ul class="ets-resp-list">
+            <li>Upload employee information, pickup locations and shift schedules in the corporate dashboard.</li>
+            <li>Create and manage transportation routes directly in the portal.</li>
+            <li>Review trip information and activity for employees through the corporate portal.</li>
+            <li>Coordinate with the AdhocX representative for urgent transportation requests.</li>
+          </ul>
         </div>
-        <div class="ets-cta-meta" aria-label="Included demo walkthrough highlights">
-          <span>&#10003; Corporate Portal</span>
-          <span>&#10003; Employee &amp; Driver Apps</span>
-          <span>&#10003; H3 Spatial Dispatch</span>
+        <div class="ets-resp-card">
+          <span class="ets-resp-badge ets-badge--amber">AdhocX</span>
+          <h3 class="ets-resp-title">AdhocX Operations Responsibilities</h3>
+          <ul class="ets-resp-list">
+            <li>Coordinate vehicles and drivers for the routes created by company teams.</li>
+            <li>Manage transportation operations and trip coordination.</li>
+            <li>Support company teams with route planning and operational issues.</li>
+            <li>Handle urgent requests through the dedicated representative.</li>
+          </ul>
         </div>
       </div>
     </div>
@@ -486,9 +553,8 @@ const jsonLd = {
           Explore connected enterprise mobility solutions:
         </p>
         <div class="ets-nav-pills">
-          <a href="/services" class="ets-nav-pill">Corporate Commute Services <span aria-hidden="true">&rarr;</span></a>
+          <a href="/services" class="ets-nav-pill">All Services Overview <span aria-hidden="true">&rarr;</span></a>
           <a href="/safety" class="ets-nav-pill">Duty of Care &amp; Safety Framework <span aria-hidden="true">&rarr;</span></a>
-          <a href="/industries" class="ets-nav-pill">Tech Park &amp; Industry Solutions <span aria-hidden="true">&rarr;</span></a>
           <a href="/faq" class="ets-nav-pill">Frequently Asked Questions <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
@@ -813,7 +879,7 @@ const jsonLd = {
 
   .ets-arch-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1.5rem;
   }
 
@@ -1316,32 +1382,6 @@ const jsonLd = {
     color: var(--marketing-text-0f172a, #0F172A);
   }
 
-  .ets-cta-grid-bg {
-    position: absolute;
-    inset: 0;
-    background-size: 32px 32px;
-    background-image:
-      linear-gradient(to right, rgba(87, 40, 178, 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(87, 40, 178, 0.045) 1px, transparent 1px);
-    -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000000 35%, transparent 90%);
-    mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000000 35%, transparent 90%);
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .ets-cta-glow {
-    position: absolute;
-    top: -90px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(760px, 95vw);
-    height: 290px;
-    border-radius: 9999px;
-    background: radial-gradient(circle, rgba(124, 58, 237, 0.12) 0%, rgba(234, 88, 12, 0.05) 55%, transparent 74%);
-    pointer-events: none;
-    z-index: 0;
-  }
-
   .ets-cta-inner {
     position: relative;
     z-index: 1;
@@ -1778,4 +1818,279 @@ const jsonLd = {
       text-wrap: balance;
     }
   }
+
+  /* ---- How it works steps ---- */
+  .ets-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px 44px;
+    margin-top: 2.5rem;
+    position: relative;
+  }
+
+  .ets-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.5rem;
+    border-radius: 9999px;
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
+    color: var(--marketing-text-5728b2, #5728B2);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    margin-bottom: 0.9rem;
+  }
+
+  .ets-step-card {
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    border-radius: 14px;
+    padding: 1.5rem 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-height: 180px;
+    position: relative;
+    overflow: visible;
+  }
+
+  /* Arrow pseudo-elements on step cards */
+  .ets-step-card::after {
+    content: "";
+    position: absolute;
+    font-size: 18px;
+    font-weight: 700;
+    color: #5728B2;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .ets-arch-card-title {
+    font-size: 1.1rem;
+    font-weight: 750;
+    color: var(--marketing-text-0f172a, #0F172A);
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .ets-arch-card-desc {
+    font-size: 0.9rem;
+    color: var(--marketing-text-475569, #475569);
+    line-height: 1.6;
+    margin: 0;
+    flex: 1;
+  }
+
+  /* Desktop (>= 1024px): 3-Column Serpentine */
+  @media (min-width: 1024px) {
+    .ets-steps-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: auto auto;
+      gap: 40px 44px;
+    }
+
+    /* Card positions */
+    .ets-step-card:nth-child(1) { grid-column: 1; grid-row: 1; } /* 01 */
+    .ets-step-card:nth-child(2) { grid-column: 2; grid-row: 1; } /* 02 */
+    .ets-step-card:nth-child(3) { grid-column: 3; grid-row: 1; } /* 03 */
+    .ets-step-card:nth-child(4) { grid-column: 3; grid-row: 2; } /* 04 */
+    .ets-step-card:nth-child(5) { grid-column: 2; grid-row: 2; } /* 05 */
+    .ets-step-card:nth-child(6) { grid-column: 1; grid-row: 2; } /* 06 */
+
+    /* Arrows via ::after */
+    .ets-step-card:nth-child(1)::after { /* 01 -> 02 */
+      content: "→";
+      right: -30px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .ets-step-card:nth-child(2)::after { /* 02 -> 03 */
+      content: "→";
+      right: -30px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .ets-step-card:nth-child(3)::after { /* 03 ↓ 04 */
+      content: "↓";
+      bottom: -30px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .ets-step-card:nth-child(4)::after { /* 04 <- 05 */
+      content: "←";
+      left: -30px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .ets-step-card:nth-child(5)::after { /* 05 <- 06 */
+      content: "←";
+      left: -30px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .ets-step-card:nth-child(6)::after { /* 06 - no arrow */
+      content: none;
+    }
+  }
+
+  /* Tablet (641px - 1023px): 2-Column Serpentine */
+  @media (max-width: 1023px) and (min-width: 641px) {
+    .ets-steps-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto auto auto;
+      gap: 40px 44px;
+    }
+
+    /* Card positions */
+    .ets-step-card:nth-child(1) { grid-column: 1; grid-row: 1; } /* 01 */
+    .ets-step-card:nth-child(2) { grid-column: 2; grid-row: 1; } /* 02 */
+    .ets-step-card:nth-child(3) { grid-column: 2; grid-row: 2; } /* 03 */
+    .ets-step-card:nth-child(4) { grid-column: 1; grid-row: 2; } /* 04 */
+    .ets-step-card:nth-child(5) { grid-column: 1; grid-row: 3; } /* 05 */
+    .ets-step-card:nth-child(6) { grid-column: 2; grid-row: 3; } /* 06 */
+
+    /* Arrows via ::after */
+    .ets-step-card:nth-child(1)::after { /* 01 -> 02 */
+      content: "→";
+      right: -30px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .ets-step-card:nth-child(2)::after { /* 02 ↓ 03 */
+      content: "↓";
+      bottom: -30px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .ets-step-card:nth-child(3)::after { /* 03 <- 04 */
+      content: "←";
+      left: -30px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .ets-step-card:nth-child(4)::after { /* 04 ↓ 05 */
+      content: "↓";
+      bottom: -30px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .ets-step-card:nth-child(5)::after { /* 05 -> 06 */
+      content: "→";
+      right: -30px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .ets-step-card:nth-child(6)::after { /* 06 - no arrow */
+      content: none;
+    }
+  }
+
+  /* Mobile (<= 640px): 1-Column Stack */
+  @media (max-width: 640px) {
+    .ets-steps-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 36px;
+      margin-top: 2.5rem;
+    }
+    .ets-step-card {
+      min-height: auto;
+      width: 100%;
+      max-width: 100%;
+      grid-column: auto;
+      grid-row: auto;
+    }
+
+    /* Vertical arrows between stacked cards */
+    .ets-step-card:nth-child(1)::after,
+    .ets-step-card:nth-child(2)::after,
+    .ets-step-card:nth-child(3)::after,
+    .ets-step-card:nth-child(4)::after,
+    .ets-step-card:nth-child(5)::after {
+      content: "↓";
+      bottom: -26px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .ets-step-card:nth-child(6)::after {
+      content: none;
+    }
+  }
+
+  /* ---- Team responsibilities ---- */
+  .ets-resp-section {
+    padding: clamp(3rem, 6vw, 5rem) 0;
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+  }
+
+  .ets-resp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    max-width: 60rem;
+    margin: 0 auto;
+  }
+
+  .ets-resp-card {
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    border-radius: var(--radius-xl, 16px);
+    padding: 1.75rem 1.5rem;
+  }
+
+  .ets-resp-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.75rem;
+    border-radius: 9999px;
+    margin-bottom: 0.9rem;
+  }
+
+  .ets-resp-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--marketing-text-0f172a, #0F172A);
+    margin: 0 0 0.9rem;
+  }
+
+  .ets-resp-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .ets-resp-list li {
+    position: relative;
+    padding-left: 1.4rem;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--color-text-secondary, #475569);
+  }
+
+  .ets-resp-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.5rem;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--marketing-text-5728b2, #5728B2);
+  }
+
+  @media (max-width: 640px) {
+    .ets-resp-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
 </style>

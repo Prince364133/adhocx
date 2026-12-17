@@ -12,7 +12,6 @@ export default function CorporateEstimator() {
   const estimatedCabs = Math.max(4, Math.round((commuters * 0.75 * shiftMultiplier) / avgOccupancy));
   const estimatedRoutes = Math.round(estimatedCabs * (shiftModel === '3-shift' ? 2.8 : 2.0));
   const adminHoursSaved = Math.round(commuters * 0.42);
-  const escortCompliancePercent = 100;
   const sliderPercent = ((commuters - 50) / (2500 - 50)) * 100;
 
   return (
@@ -147,10 +146,6 @@ export default function CorporateEstimator() {
               <span className="metric-lbl">Daily Optimized Shifts</span>
             </div>
             <div className="estimator-metric-box">
-              <span className="metric-val text-green">{escortCompliancePercent}%</span>
-              <span className="metric-lbl">Night Escort Compliance</span>
-            </div>
-            <div className="estimator-metric-box">
               <span className="metric-val text-orange">~{adminHoursSaved} hrs</span>
               <span className="metric-lbl">Monthly Admin Saved</span>
             </div>
@@ -161,7 +156,7 @@ export default function CorporateEstimator() {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--marketing-success)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              <span>100% Yellow-Plate Commercial Cabs (Dzire, Etios, Ertiga, Innova)</span>
+              <span>Commercial Yellow-Plate Cabs (Dzire, Etios, Ertiga, Innova)</span>
             </div>
             <div className="estimator-feature-item">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--marketing-success)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
