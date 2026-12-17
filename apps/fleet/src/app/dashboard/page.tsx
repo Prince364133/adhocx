@@ -10,7 +10,10 @@ import type {
 } from '@adhocx/contracts';
 import {
   Activity,
+  Calendar,
   Car,
+  ChevronDown,
+  ChevronRight,
   Clock,
   LifeBuoy,
   TrendingUp,
@@ -20,10 +23,13 @@ import {
 } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { DashboardSkeleton } from '../../components/common/Skeletons';
-import { FleetFilterBar } from '../../components/common/FleetFilterBar';
+import {
+  FleetPeriodPreset,
+  useFleetDashboardFilter,
+} from '../../components/common/FleetDashboardFilterContext';
 import { EmptyState, ErrorState, SideDrawer, StatusBadge } from '../../components/common/StatePrimitives';
 
-type TimePeriodPreset = 'DEFAULT' | 'TODAY' | 'YESTERDAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'CUSTOM';
+type TimePeriodPreset = FleetPeriodPreset;
 
 interface DashboardFilterState {
   status: string;
@@ -102,6 +108,20 @@ function formatHourRange12(hour: number): string {
   return `${h12}:00 ${period} – ${h12}:59 ${period}`;
 }
 
+function formatTripDateTime(iso?: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
 function buildSmoothLinePath(pts: Array<{ x: number; y: number }>, minY: number, maxY: number): string {
   if (pts.length === 0) return '';
   if (pts.length === 1) return `M ${pts[0].x},${pts[0].y}`;
@@ -121,17 +141,39 @@ function buildSmoothLinePath(pts: Array<{ x: number; y: number }>, minY: number,
 }
 
 export default function FleetDashboardPage() {
+  const { periodState, resetPeriod } = useFleetDashboardFilter();
   const [appliedFilters, setAppliedFilters] = useState<DashboardFilterState>(INITIAL_FILTERS);
   const [draftFilters, setDraftFilters] = useState<DashboardFilterState>(INITIAL_FILTERS);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    setAppliedFilters((prev) => {
+      if (
+        prev.period === periodState.period &&
+        prev.fromDate === periodState.fromDate &&
+        prev.toDate === periodState.toDate
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        period: periodState.period,
+        fromDate: periodState.fromDate,
+        toDate: periodState.toDate,
+      };
+    });
+  }, [periodState.period, periodState.fromDate, periodState.toDate]);
 
   const [data, setData] = useState<FleetDashboardResponseDto | null>(null);
   const [liveOps, setLiveOps] = useState<FleetLiveOpsResponseDto | null>(null);
   const [filteredDrivers, setFilteredDrivers] = useState<FleetDriverSummaryDto[] | null>(null);
   const [hourlyTrips, setHourlyTrips] = useState<FleetTripListItemDto[]>([]);
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
+  const [hoverCardLocked, setHoverCardLocked] = useState(false);
+  const [hoverTripsExpanded, setHoverTripsExpanded] = useState(false);
   const [pinnedHour, setPinnedHour] = useState<number | null>(null);
   const [lastHour, setLastHour] = useState<number | null>(null);
+  const [tripsDrawerHour, setTripsDrawerHour] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -197,6 +239,7 @@ export default function FleetDashboardPage() {
   };
 
   const handleResetFilters = () => {
+    resetPeriod();
     setDraftFilters(INITIAL_FILTERS);
     setAppliedFilters(INITIAL_FILTERS);
     setFilterDrawerOpen(false);
@@ -251,6 +294,9 @@ export default function FleetDashboardPage() {
     rangeLabel: formatHourRange12(hour),
     tripCount: 0,
     earnings: 0,
+    latestTripDate: null as Date | null,
+    uniqueDates: new Set<string>(),
+    trips: [] as FleetTripListItemDto[],
     drivers: new Map<string, { driverName: string; trips: number; earnings: number }>(),
   }));
 
@@ -266,6 +312,13 @@ export default function FleetDashboardPage() {
     if (!bucket) continue;
     bucket.tripCount += 1;
     bucket.earnings += Number(trip.earnings || 0);
+    bucket.trips.push(trip);
+    bucket.uniqueDates.add(
+      ts.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+    );
+    if (!bucket.latestTripDate || ts.getTime() > bucket.latestTripDate.getTime()) {
+      bucket.latestTripDate = ts;
+    }
     const existingDrv = bucket.drivers.get(trip.driverId) || {
       driverName: trip.driverName || 'Fleet Driver',
       trips: 0,
@@ -274,6 +327,14 @@ export default function FleetDashboardPage() {
     existingDrv.trips += 1;
     existingDrv.earnings += Number(trip.earnings || 0);
     bucket.drivers.set(trip.driverId, existingDrv);
+  }
+
+  for (const bucket of hourlyBuckets) {
+    bucket.trips.sort((a, b) => {
+      const ta = new Date(a.completedAt || a.startedAt || a.createdAt).getTime();
+      const tb = new Date(b.completedAt || b.startedAt || b.createdAt).getTime();
+      return tb - ta;
+    });
   }
 
   const maxHourlyTrips = Math.max(1, ...hourlyBuckets.map((b) => b.tripCount));
@@ -285,7 +346,7 @@ export default function FleetDashboardPage() {
     null,
   );
   const selectedHour = hoveredHour ?? pinnedHour ?? lastHour ?? peakHour;
-  const activeHoverBucket = selectedHour !== null ? hourlyBuckets[selectedHour] : null;
+  const tripsDrawerBucket = tripsDrawerHour !== null ? hourlyBuckets[tripsDrawerHour] : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
@@ -363,7 +424,10 @@ export default function FleetDashboardPage() {
               <button
                 type="button"
                 aria-label="Clear period filter"
-                onClick={() => setAppliedFilters((f) => ({ ...f, period: 'DEFAULT', fromDate: '', toDate: '' }))}
+                onClick={() => {
+                  resetPeriod();
+                  setAppliedFilters((f) => ({ ...f, period: 'DEFAULT', fromDate: '', toDate: '' }));
+                }}
                 style={{ border: 'none', background: 'transparent', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
               >
                 <X size={12} />
@@ -404,47 +468,6 @@ export default function FleetDashboardPage() {
           </button>
         </div>
       )}
-
-      {/* Reusable Fleet Filter Bar */}
-      <FleetFilterBar
-        search={appliedFilters.search}
-        onSearchChange={(val) => setAppliedFilters((f) => ({ ...f, search: val }))}
-        searchPlaceholder="Search driver, plate, or trip..."
-        selects={[
-          {
-            id: 'dash-period',
-            ariaLabel: 'Filter by period',
-            value: appliedFilters.period,
-            onChange: (val) =>
-              setAppliedFilters((f) => ({
-                ...f,
-                period: val as TimePeriodPreset,
-              })),
-            options: [
-              { value: 'DEFAULT', label: 'Last 30 Days' },
-              { value: 'TODAY', label: 'Today' },
-              { value: 'YESTERDAY', label: 'Yesterday' },
-              { value: 'THIS_WEEK', label: 'This Week' },
-              { value: 'THIS_MONTH', label: 'This Month' },
-              { value: 'CUSTOM', label: 'Custom Range' },
-            ],
-          },
-        ]}
-        fromDate={appliedFilters.period === 'CUSTOM' ? appliedFilters.fromDate : undefined}
-        toDate={appliedFilters.period === 'CUSTOM' ? appliedFilters.toDate : undefined}
-        onFromDateChange={
-          appliedFilters.period === 'CUSTOM'
-            ? (val) => setAppliedFilters((f) => ({ ...f, fromDate: val }))
-            : undefined
-        }
-        onToDateChange={
-          appliedFilters.period === 'CUSTOM'
-            ? (val) => setAppliedFilters((f) => ({ ...f, toDate: val }))
-            : undefined
-        }
-        hasActiveFilters={activeFilterCount > 0}
-        onReset={handleResetFilters}
-      />
 
       {/* Compact KPI Strip */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '0.75rem' }}>
@@ -644,8 +667,30 @@ export default function FleetDashboardPage() {
               ? `${tripLinePath} L ${points[points.length - 1].cx},${baseLineY} L ${points[0].cx},${baseLineY} Z`
               : '';
 
+          const hoveredPoint =
+            hoveredHour !== null
+              ? points.find((pt) => pt.hour === hoveredHour) ?? null
+              : null;
+          const hoveredLeftPct = hoveredPoint ? (hoveredPoint.cx / svgW) * 100 : 0;
+          const hoveredDateLabel = hoveredPoint
+            ? hoveredPoint.uniqueDates.size === 1
+              ? Array.from(hoveredPoint.uniqueDates)[0]
+              : hoveredPoint.uniqueDates.size > 1 && hoveredPoint.latestTripDate
+                ? `${hoveredPoint.latestTripDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}+`
+                : appliedFilters.period === 'CUSTOM' && appliedFilters.fromDate
+                  ? new Date(appliedFilters.fromDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                  : PERIOD_LABELS[appliedFilters.period]
+            : '';
+
           return (
-            <div style={{ width: '100%' }}>
+            <div
+              style={{ position: 'relative', width: '100%' }}
+              onMouseLeave={() => {
+                setHoverCardLocked(false);
+                setHoveredHour(null);
+                setHoverTripsExpanded(false);
+              }}
+            >
               <svg
                 viewBox={`0 0 ${svgW} ${svgH}`}
                 style={{ width: '100%', height: 'auto', display: 'block', overflow: 'visible' }}
@@ -735,17 +780,19 @@ export default function FleetDashboardPage() {
                     <g
                       key={p.hour}
                       onMouseEnter={() => {
+                        if (hoverCardLocked) return;
+                        if (hoveredHour !== p.hour) {
+                          setHoverTripsExpanded(false);
+                        }
                         setHoveredHour(p.hour);
                         setLastHour(p.hour);
                       }}
-                      onMouseLeave={() => setHoveredHour(null)}
                       onClick={() => {
                         setPinnedHour((prev) => (prev === p.hour ? null : p.hour));
                         setLastHour(p.hour);
                       }}
                       style={{ cursor: 'pointer' }}
                     >
-                      <title>{`${p.rangeLabel} | ${p.tripCount} trips | ${formatINR(p.earnings)}`}</title>
                       <rect
                         x={p.cx - slotW / 2}
                         y={padT - 8}
@@ -811,109 +858,303 @@ export default function FleetDashboardPage() {
                   );
                 })}
               </svg>
+
+              {hoveredPoint && (
+                <div
+                  role="dialog"
+                  aria-label={`Hourly activity for ${hoveredPoint.rangeLabel}`}
+                  onMouseEnter={() => setHoverCardLocked(true)}
+                  onMouseLeave={() => setHoverCardLocked(false)}
+                  onClick={() => {
+                    setTripsDrawerHour(hoveredPoint.hour);
+                    setPinnedHour(hoveredPoint.hour);
+                    setLastHour(hoveredPoint.hour);
+                  }}
+                  style={{
+                    position: 'absolute',
+                    top: '0.4rem',
+                    left: `${hoveredLeftPct}%`,
+                    transform:
+                      hoveredLeftPct > 68
+                        ? 'translateX(calc(-100% + 6px))'
+                        : 'translateX(-6px)',
+                    zIndex: 30,
+                    pointerEvents: 'auto',
+                    cursor: 'pointer',
+                    minWidth: hoverTripsExpanded ? '305px' : '245px',
+                    maxWidth: '340px',
+                    padding: '0.7rem 0.85rem',
+                    borderRadius: '12px',
+                    background: 'var(--bg-surface, #ffffff)',
+                    border: '1px solid var(--border-subtle, #e2e8f0)',
+                    boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
+                    fontSize: '0.78rem',
+                    lineHeight: 1.4,
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.65rem',
+                      paddingBottom: '0.45rem',
+                      marginBottom: '0.45rem',
+                      borderBottom: '1px solid var(--border-subtle, #e2e8f0)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.38rem',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <Calendar size={14} color="var(--text-muted)" />
+                      <span>{hoveredDateLabel}</span>
+                    </div>
+                    <span
+                      style={{
+                        padding: '0.14rem 0.5rem',
+                        borderRadius: '9999px',
+                        background: 'var(--bg-subtle, #f1f5f9)',
+                        border: '1px solid var(--border-subtle, #e2e8f0)',
+                        color: 'var(--text-secondary)',
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {hoveredPoint.rangeLabel}
+                    </span>
+                  </div>
+
+                  {/* Trips row with inline Expand button */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '9999px',
+                          background: '#2563eb',
+                          flexShrink: 0,
+                        }}
+                      />
+                      Trips
+                    </span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setHoverTripsExpanded((v) => !v);
+                        }}
+                        aria-expanded={hoverTripsExpanded}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.2rem',
+                          padding: '0.1rem 0.42rem',
+                          borderRadius: '9999px',
+                          border: '1px solid var(--border-subtle, #e2e8f0)',
+                          background: hoverTripsExpanded ? '#eff6ff' : 'var(--bg-subtle, #f8fafc)',
+                          color: '#2563eb',
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {hoverTripsExpanded ? 'Hide' : 'Expand'}
+                        {hoverTripsExpanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                      </button>
+                      <strong style={{ fontWeight: 700, color: '#2563eb' }}>
+                        {hoveredPoint.tripCount.toLocaleString('en-IN')}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {/* Expandable Trips List inside the hover card */}
+                  {hoverTripsExpanded && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        marginTop: '0.45rem',
+                        padding: '0.45rem',
+                        borderRadius: '8px',
+                        background: 'var(--bg-subtle, #f8fafc)',
+                        border: '1px solid var(--border-subtle, #e2e8f0)',
+                        maxHeight: '165px',
+                        overflowY: 'auto',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.35rem',
+                        cursor: 'default',
+                      }}
+                    >
+                      {hoveredPoint.trips.length === 0 ? (
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', padding: '0.2rem' }}>
+                          No trips completed in this hour.
+                        </div>
+                      ) : (
+                        hoveredPoint.trips.map((trip) => (
+                          <div
+                            key={trip.id}
+                            style={{
+                              padding: '0.38rem 0.5rem',
+                              borderRadius: '6px',
+                              background: 'var(--bg-surface, #ffffff)',
+                              border: '1px solid var(--border-subtle, #e2e8f0)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '0.15rem',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                }}
+                                title="Trip detail link will be connected later"
+                                style={{
+                                  border: 'none',
+                                  background: 'transparent',
+                                  padding: 0,
+                                  fontFamily: 'monospace',
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  color: '#2563eb',
+                                  textDecoration: 'underline',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                #{trip.id.slice(0, 8).toUpperCase()}
+                              </button>
+                              <strong style={{ fontSize: '0.74rem', fontWeight: 700, color: '#059669' }}>
+                                {formatINR(trip.earnings || 0)}
+                              </strong>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {trip.driverName || 'Fleet Driver'}
+                              </span>
+                              <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                                {formatTripDateTime(trip.completedAt || trip.startedAt || trip.createdAt)}
+                              </span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.9rem',
+                      marginTop: '0.32rem',
+                      paddingBottom: '0.45rem',
+                      borderBottom: '1px solid var(--border-subtle, #e2e8f0)',
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '9999px',
+                          background: '#059669',
+                          flexShrink: 0,
+                        }}
+                      />
+                      Earnings
+                    </span>
+                    <strong style={{ fontWeight: 700, color: '#059669' }}>
+                      {formatINR(hoveredPoint.earnings)}
+                    </strong>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.9rem',
+                      marginTop: '0.42rem',
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.45rem',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '9999px',
+                          background: '#6366f1',
+                          flexShrink: 0,
+                        }}
+                      />
+                      Active Drivers
+                    </span>
+                    <strong style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {hoveredPoint.drivers.size}
+                    </strong>
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: '0.48rem',
+                      paddingTop: '0.4rem',
+                      borderTop: '1px dashed var(--border-subtle, #e2e8f0)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: '0.68rem',
+                      color: '#2563eb',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>Click card to open trips side panel</span>
+                    <ChevronRight size={12} />
+                  </div>
+                </div>
+              )}
             </div>
           );
         })()}
-
-        {/* Interactive Hourly Hover / Click Driver Cards (Sticky while scrolling) */}
-        <div
-          style={{
-            position: 'sticky',
-            bottom: '0.75rem',
-            zIndex: 20,
-            padding: '0.8rem 0.95rem',
-            borderRadius: '10px',
-            border: '1px solid var(--border-subtle)',
-            background: 'var(--bg-surface, #ffffff)',
-            boxShadow: activeHoverBucket ? '0 6px 20px rgba(15, 23, 42, 0.08)' : 'none',
-            maxHeight: '220px',
-            overflowY: 'auto',
-            fontSize: '0.8rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.6rem',
-          }}
-        >
-          {activeHoverBucket ? (
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <strong style={{ color: 'var(--text-primary)', fontSize: '0.86rem' }}>
-                    {activeHoverBucket.rangeLabel}
-                  </strong>
-                  {pinnedHour === activeHoverBucket.hour && (
-                    <span
-                      style={{
-                        padding: '0.12rem 0.5rem',
-                        borderRadius: '9999px',
-                        background: '#eff6ff',
-                        border: '1px solid #bfdbfe',
-                        color: '#1d4ed8',
-                        fontSize: '0.68rem',
-                        fontWeight: 700,
-                      }}
-                    >
-                      Pinned
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', fontWeight: 700 }}>
-                  <span style={{ color: '#2563eb' }}>
-                    {activeHoverBucket.tripCount} {activeHoverBucket.tripCount === 1 ? 'Trip' : 'Trips'}
-                  </span>
-                  <span style={{ color: '#059669' }}>
-                    {formatINR(activeHoverBucket.earnings)}
-                  </span>
-                </div>
-              </div>
-              {activeHoverBucket.drivers.size === 0 ? (
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>
-                  No drivers active in this hour.
-                </div>
-              ) : (
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-                    gap: '0.55rem',
-                  }}
-                >
-                  {Array.from(activeHoverBucket.drivers.values()).map((d) => (
-                    <div
-                      key={d.driverName}
-                      style={{
-                        padding: '0.55rem 0.75rem',
-                        borderRadius: '8px',
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-subtle)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.5rem',
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.8rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {d.driverName}
-                        </div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                          {d.trips} {d.trips === 1 ? 'trip' : 'trips'}
-                        </div>
-                      </div>
-                      <span style={{ fontWeight: 800, color: 'var(--color-success)', fontSize: '0.82rem', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                        {formatINR(d.earnings)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
-          ) : (
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>
-              Hover or click any hour bar above to view the driver cards, trip count, and earnings for that hour.
-            </span>
-          )}
-        </div>
       </section>
 
       {/* Quick Actions + Recent Activity */}
@@ -1074,6 +1315,144 @@ export default function FleetDashboardPage() {
             </div>
           </div>
         </form>
+      </SideDrawer>
+
+      {/* Right-Side Hourly Trips Side Menu */}
+      <SideDrawer
+        isOpen={tripsDrawerHour !== null && Boolean(tripsDrawerBucket)}
+        title={tripsDrawerBucket ? `Hourly Trips — ${tripsDrawerBucket.rangeLabel}` : 'Hourly Trips'}
+        subtitle={
+          tripsDrawerBucket
+            ? `${tripsDrawerBucket.tripCount} ${tripsDrawerBucket.tripCount === 1 ? 'trip' : 'trips'} · Total Paid ${formatINR(tripsDrawerBucket.earnings)}`
+            : undefined
+        }
+        width="460px"
+        onClose={() => setTripsDrawerHour(null)}
+      >
+        {tripsDrawerBucket && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            {/* Summary Strip */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: '0.5rem',
+                padding: '0.65rem 0.75rem',
+                borderRadius: '10px',
+                background: 'var(--bg-subtle, #f8fafc)',
+                border: '1px solid var(--border-subtle, #e2e8f0)',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Trips</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#2563eb' }}>
+                  {tripsDrawerBucket.tripCount}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Paid</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#059669' }}>
+                  {formatINR(tripsDrawerBucket.earnings)}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>Drivers</div>
+                <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {tripsDrawerBucket.drivers.size}
+                </div>
+              </div>
+            </div>
+
+            {tripsDrawerBucket.trips.length === 0 ? (
+              <EmptyState
+                icon={<Car size={18} />}
+                title="No Trips in This Hour"
+                description={`No trips recorded during ${tripsDrawerBucket.rangeLabel} for the active filter criteria.`}
+              />
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                {tripsDrawerBucket.trips.map((trip) => (
+                  <div
+                    key={trip.id}
+                    style={{
+                      padding: '0.75rem 0.85rem',
+                      borderRadius: '10px',
+                      border: '1px solid var(--border-subtle, #e2e8f0)',
+                      background: 'var(--bg-surface, #ffffff)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.45rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                          }}
+                          title="Trip detail page link will be connected later"
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            padding: 0,
+                            fontFamily: 'monospace',
+                            fontSize: '0.8rem',
+                            fontWeight: 700,
+                            color: '#2563eb',
+                            textDecoration: 'underline',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {trip.id}
+                        </button>
+                        <StatusBadge status={trip.status} />
+                      </div>
+                      <strong style={{ fontSize: '0.88rem', fontWeight: 800, color: '#059669', whiteSpace: 'nowrap' }}>
+                        {formatINR(trip.earnings || 0)}
+                      </strong>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '0.4rem',
+                        fontSize: '0.76rem',
+                      }}
+                    >
+                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                        Driver: {trip.driverName || 'Fleet Driver'}
+                        {trip.vehiclePlate ? ` · ${trip.vehiclePlate}` : ''}
+                      </span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>
+                        {formatTripDateTime(trip.completedAt || trip.startedAt || trip.createdAt)}
+                      </span>
+                    </div>
+
+                    {(trip.pickupAddress || trip.dropAddress) && (
+                      <div
+                        style={{
+                          fontSize: '0.72rem',
+                          color: 'var(--text-secondary)',
+                          paddingTop: '0.35rem',
+                          borderTop: '1px solid var(--border-subtle, #e2e8f0)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {trip.pickupAddress || '—'} → {trip.dropAddress || '—'}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </SideDrawer>
     </div>
   );

@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, RefreshCw } from "lucide-react";
-import { Button, FeedbackBanner } from "../../components/common";
+import { RefreshCw } from "lucide-react";
+import {
+  Button,
+  DateRangeFilterCard,
+  FeedbackBanner,
+} from "../../components/common";
 import { BusinessOverviewSection } from "../../components/dashboard/BusinessOverviewSection";
-import { DateRangePickerPopover } from "../../components/dashboard/DateRangePickerPopover";
 import { MarketplaceHealthAndSupplySection } from "../../components/dashboard/MarketplaceHealthAndSupplySection";
 import { BookingPerformanceAndGrowthSection } from "../../components/dashboard/BookingPerformanceAndGrowthSection";
 import { BusinessAlertsPanel } from "../../components/dashboard/BusinessAlertsPanel";
@@ -16,23 +19,17 @@ import type {
 
 type DashboardRange = "7D" | "30D" | "THIS_MONTH" | "CUSTOM";
 
-function formatShortDate(iso?: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(d);
-}
+const DASHBOARD_RANGE_OPTIONS: { value: DashboardRange; label: string }[] = [
+  { value: "7D", label: "Last 7 Days" },
+  { value: "30D", label: "Last 30 Days" },
+  { value: "THIS_MONTH", label: "This Month (MTD)" },
+  { value: "CUSTOM", label: "Custom Range" },
+];
 
 export default function DashboardPage() {
   const [range, setRange] = useState<DashboardRange>("30D");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
-  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const [isRangeMenuOpen, setIsRangeMenuOpen] = useState(false);
   const [data, setData] = useState<BusinessDashboardData | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsTrendsData | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -42,7 +39,6 @@ export default function DashboardPage() {
 
   const mountedRef = useRef(false);
   const requestSeqRef = useRef(0);
-  const rangeMenuRef = useRef<HTMLDivElement>(null);
 
   const loadBusinessDashboard = useCallback(
     async (selectedRange: DashboardRange, start?: string, end?: string) => {
@@ -128,100 +124,24 @@ export default function DashboardPage() {
     };
   }, [range, customStart, customEnd, loadBusinessDashboard]);
 
-  useEffect(() => {
-    if (!isRangeMenuOpen) return;
-    const handleOutside = (ev: MouseEvent) => {
-      if (
-        rangeMenuRef.current &&
-        !rangeMenuRef.current.contains(ev.target as Node)
-      ) {
-        setIsRangeMenuOpen(false);
-      }
-    };
-    const handleEscape = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") setIsRangeMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isRangeMenuOpen]);
-
-  const rangeOptions: { value: DashboardRange; label: string }[] = [
-    { value: "7D", label: "Last 7 Days" },
-    { value: "30D", label: "Last 30 Days" },
-    { value: "THIS_MONTH", label: "This Month (MTD)" },
-    { value: "CUSTOM", label: "Custom Range" },
-  ];
-
-  const activeRangeLabel =
-    range === "CUSTOM" && customStart && customEnd
-      ? `${formatShortDate(customStart)} – ${formatShortDate(customEnd)}`
-      : rangeOptions.find((o) => o.value === range)?.label || "Last 30 Days";
-
-  const handleRangeSelectChange = (nextRange: DashboardRange) => {
-    setIsRangeMenuOpen(false);
-    if (nextRange === "CUSTOM") {
-      setIsDatePickerOpen(true);
-    } else {
-      setRange(nextRange);
-      setIsDatePickerOpen(false);
-    }
-  };
-
-  const handleApplyCustomRange = (startIso: string, endIso: string) => {
-    setCustomStart(startIso);
-    setCustomEnd(endIso);
-    setRange("CUSTOM");
-  };
-
   const overviewToolbar = (
     <div className="dash-toolbar">
-      <div ref={rangeMenuRef} className="dash-period-menu-wrap">
-        <button
-          type="button"
-          className="dash-range-select"
-          onClick={() => setIsRangeMenuOpen((o) => !o)}
-          aria-expanded={isRangeMenuOpen}
-          aria-haspopup="listbox"
-          aria-label="Select dashboard reporting period"
-        >
-          <span>{activeRangeLabel}</span>
-          <ChevronDown size={14} />
-        </button>
-
-        {isRangeMenuOpen && (
-          <div className="dash-period-menu" role="listbox">
-            {rangeOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="option"
-                aria-selected={range === opt.value}
-                className={`dash-period-option${
-                  range === opt.value ? " is-active" : ""
-                }`}
-                onClick={() => handleRangeSelectChange(opt.value)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <DateRangePickerPopover
-          hideTrigger
-          startDate={
-            range === "CUSTOM" && customStart ? customStart : data?.startDate
-          }
-          endDate={range === "CUSTOM" && customEnd ? customEnd : data?.endDate}
-          isOpen={isDatePickerOpen}
-          onOpenChange={setIsDatePickerOpen}
-          onApply={handleApplyCustomRange}
-        />
-      </div>
+      <DateRangeFilterCard
+        options={DASHBOARD_RANGE_OPTIONS}
+        value={range}
+        customValue="CUSTOM"
+        startDate={
+          range === "CUSTOM" && customStart ? customStart : data?.startDate
+        }
+        endDate={range === "CUSTOM" && customEnd ? customEnd : data?.endDate}
+        onSelectPreset={(nextRange) => setRange(nextRange)}
+        onApplyCustomRange={(startIso, endIso) => {
+          setCustomStart(startIso);
+          setCustomEnd(endIso);
+          setRange("CUSTOM");
+        }}
+        ariaLabel="Select dashboard reporting period"
+      />
 
       {lastUpdated && (
         <span className="dash-updated-text">
