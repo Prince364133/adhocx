@@ -1395,6 +1395,7 @@ export class NotificationsService implements OnModuleInit {
     for (const [k, v] of Object.entries(data)) {
       stringData[k] = typeof v === 'string' ? v : JSON.stringify(v);
     }
+    if (!stringData.type) stringData.type = String(type);
     stringData.notificationKey = notificationKey;
     if (effectiveActionUrl) {
       if (!stringData.actionUrl) stringData.actionUrl = effectiveActionUrl;
@@ -1476,12 +1477,31 @@ export class NotificationsService implements OnModuleInit {
 
     if (!filter) return { userWhere };
 
-    if (filter.role && filter.role !== 'ALL') {
-      if (filter.role === 'EMPLOYEE') {
-        userWhere.role = { in: [UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER] };
+    const effectiveRole =
+      filter.role && filter.role !== 'ALL'
+        ? filter.role
+        : filter.appTarget === 'DRIVER_APP'
+          ? UserRole.DRIVER
+          : filter.appTarget === 'VENDOR_APP'
+            ? UserRole.VENDOR
+            : filter.appTarget === 'EMPLOYEE_APP'
+              ? 'EMPLOYEE'
+              : 'ALL';
+
+    if (effectiveRole && effectiveRole !== 'ALL') {
+      if (effectiveRole === 'EMPLOYEE') {
+        const employeeRoles =
+          filter.employeeRoles && filter.employeeRoles.length > 0
+            ? filter.employeeRoles
+            : [UserRole.EMPLOYEE, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER];
+        userWhere.role = { in: employeeRoles };
       } else {
-        userWhere.role = filter.role as UserRole;
+        userWhere.role = effectiveRole as UserRole;
       }
+    }
+
+    if (filter.corporateTenantId && filter.corporateTenantId.trim()) {
+      userWhere.corporateTenantId = filter.corporateTenantId.trim();
     }
 
     const audienceConditions: any[] = [];
@@ -1517,17 +1537,26 @@ export class NotificationsService implements OnModuleInit {
     if (filter.availability && filter.availability !== 'ALL') {
       driverConditions.availabilityStatus = filter.availability as DriverAvailability;
     }
-    if (filter.verificationStatus && filter.verificationStatus !== 'ALL') {
+    if (
+      filter.verificationStatus &&
+      filter.verificationStatus !== 'ALL' &&
+      effectiveRole !== UserRole.VENDOR
+    ) {
       driverConditions.verificationStatus = filter.verificationStatus as VerificationStatus;
+    }
+    if (filter.driverSegment === 'FLEET') {
+      driverConditions.fleetId = { not: null };
+    } else if (filter.driverSegment === 'INDEPENDENT') {
+      driverConditions.fleetId = null;
     }
     if (filter.vehicleTypes && filter.vehicleTypes.length > 0) {
       driverConditions.vehicleType = { in: filter.vehicleTypes };
     }
 
     if (Object.keys(driverConditions).length > 0) {
-      if (filter.role === UserRole.DRIVER) {
+      if (effectiveRole === UserRole.DRIVER) {
         userWhere.driver = driverConditions;
-      } else if (!filter.role || filter.role === 'ALL') {
+      } else if (!effectiveRole || effectiveRole === 'ALL') {
         // If targeting ALL, non-drivers match unconditionally OR drivers match driverConditions
         const existingAnd = Array.isArray(userWhere.AND) ? userWhere.AND : [];
         userWhere.AND = [
@@ -1537,6 +1566,17 @@ export class NotificationsService implements OnModuleInit {
           },
         ];
       }
+    }
+
+    // Vendor specific criteria
+    if (
+      effectiveRole === UserRole.VENDOR &&
+      filter.verificationStatus &&
+      filter.verificationStatus !== 'ALL'
+    ) {
+      userWhere.vendor = {
+        verificationStatus: filter.verificationStatus as VerificationStatus,
+      };
     }
 
     // Device Platform criteria
@@ -1630,11 +1670,16 @@ export class NotificationsService implements OnModuleInit {
     const hasSpecificAudience = Boolean(
       dto.filter?.userIds?.length || dto.filter?.phones?.length,
     );
+    const resolvedAudienceLabel = hasSpecificAudience
+      ? 'SPECIFIC'
+      : dto.filter?.appTarget && dto.filter.appTarget !== 'ALL'
+        ? dto.filter.appTarget
+        : dto.filter?.role || 'ALL';
     this.broadcastProgressById.set(operationId, {
       operationId,
       phase: 'PREPARING',
       title: dto.title,
-      audience: hasSpecificAudience ? 'SPECIFIC' : dto.filter?.role || 'ALL',
+      audience: resolvedAudienceLabel,
       startedAt: now,
       updatedAt: now,
       campaignId: null,
@@ -2024,6 +2069,14 @@ export class NotificationsService implements OnModuleInit {
     const targetFilter = audienceFilter ? JSON.parse(JSON.stringify(audienceFilter)) : undefined;
     let campaign: { id: string; status: string };
 
+    const resolvedTargetRole =
+      audienceFilter?.userIds?.length || audienceFilter?.phones?.length
+        ? 'SPECIFIC'
+        : audienceFilter?.role && audienceFilter.role !== 'ALL'
+          ? audienceFilter.role
+          : audienceFilter?.appTarget && audienceFilter.appTarget !== 'ALL'
+            ? audienceFilter.appTarget
+            : 'ALL';
     if (recipientTrackingAvailable) {
       campaign = await this.db.notificationCampaign.create({
         data: {
@@ -2031,7 +2084,7 @@ export class NotificationsService implements OnModuleInit {
           body,
           imageUrl,
           actionUrl,
-          targetRole: audienceFilter?.role || 'ALL',
+          targetRole: resolvedTargetRole,
           targetFilter,
           totalTargeted: allTokens.length,
           successCount: pushResult.successCount,
@@ -2061,7 +2114,7 @@ export class NotificationsService implements OnModuleInit {
         )
         VALUES (
           ${campaignId}::uuid, ${title}, ${body}, ${imageUrl ?? null},
-          ${actionUrl ?? null}, ${audienceFilter?.role || 'ALL'},
+          ${actionUrl ?? null}, ${resolvedTargetRole},
           ${targetFilterJson}::jsonb, ${allTokens.length},
           ${pushResult.successCount}, ${pushResult.failureCount}, ${status},
           ${adminId || 'ADMIN'}

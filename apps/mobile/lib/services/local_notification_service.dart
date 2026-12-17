@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import '../routes/app_routes.dart';
 import './app_update_service.dart';
 
@@ -245,12 +246,33 @@ class LocalNotificationService {
     return hash == 0 ? 1 : hash;
   }
 
+  Future<Uint8List?> _downloadNotificationImage(String? imageUrl) async {
+    final trimmed = imageUrl?.trim();
+    if (trimmed == null ||
+        trimmed.isEmpty ||
+        (!trimmed.startsWith('http://') && !trimmed.startsWith('https://'))) {
+      return null;
+    }
+    try {
+      final uri = Uri.tryParse(trimmed);
+      if (uri == null) return null;
+      final res = await http.get(uri).timeout(const Duration(seconds: 4));
+      if (res.statusCode >= 200 && res.statusCode < 300 && res.bodyBytes.isNotEmpty) {
+        return res.bodyBytes;
+      }
+    } catch (e) {
+      debugPrint('⚠️ [LOCAL NOTIFICATION IMAGE DOWNLOAD NOTICE] $e');
+    }
+    return null;
+  }
+
   /// Display a standard heads-up operational/chat notification using calm single-chime channel.
   Future<void> showOperationalNotification({
     required String title,
     required String body,
     String? payload,
     int? id,
+    String? imageUrl,
   }) async {
     if (kIsWeb) return;
     try {
@@ -258,13 +280,31 @@ class LocalNotificationService {
         await initialize();
       }
 
-      const androidDetails = AndroidNotificationDetails(
+      final imageBytes = await _downloadNotificationImage(imageUrl);
+      final bigPictureStyle = imageBytes != null
+          ? BigPictureStyleInformation(
+              ByteArrayAndroidBitmap(imageBytes),
+              largeIcon: ByteArrayAndroidBitmap(imageBytes),
+              contentTitle: title,
+              summaryText: body,
+            )
+          : null;
+
+      final AndroidBitmap<Object> largeIconBitmap;
+      if (imageBytes != null) {
+        largeIconBitmap = ByteArrayAndroidBitmap(imageBytes);
+      } else {
+        largeIconBitmap = const DrawableResourceAndroidBitmap('notification_icon');
+      }
+
+      final androidDetails = AndroidNotificationDetails(
         _operationalChannelId,
         _operationalChannelName,
         channelDescription: _operationalChannelDesc,
         icon: 'ic_stat_adhocx',
-        largeIcon: DrawableResourceAndroidBitmap('notification_icon'),
-        color: Color(0xFF5728B2),
+        largeIcon: largeIconBitmap,
+        styleInformation: bigPictureStyle,
+        color: const Color(0xFF5728B2),
         importance: Importance.high,
         priority: Priority.high,
         enableVibration: true,
@@ -280,7 +320,7 @@ class LocalNotificationService {
         interruptionLevel: InterruptionLevel.active,
       );
 
-      const notificationDetails = NotificationDetails(
+      final notificationDetails = NotificationDetails(
         android: androidDetails,
         iOS: darwinDetails,
       );

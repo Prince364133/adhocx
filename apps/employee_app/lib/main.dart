@@ -19,7 +19,11 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    await Firebase.initializeApp();
+    try {
+      await Firebase.initializeApp();
+    } catch (e) {
+      debugPrint('[EmployeeApp] Firebase initialization notice: $e');
+    }
   }
 
   // Warm the connectivity singleton so monitoring starts before first frame.

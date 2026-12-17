@@ -281,12 +281,16 @@ class FcmService {
                   message.messageId ??
                   '${type ?? 'NOTIF'}:${message.data['tripId'] ?? ''}:$title:$body')
               .toString();
+          final imageUrl = message.notification?.android?.imageUrl ??
+              message.notification?.apple?.imageUrl ??
+              message.data['imageUrl']?.toString();
           if (GlobalDispatchOverlayService.instance.markNotificationHandled(dedupKey)) {
             DispatchSoundPlayer.playNotificationChime(title: title, body: body, withVoice: false);
             LocalNotificationService.instance.showOperationalNotification(
               title: title,
               body: body,
               payload: jsonEncode(message.data),
+              imageUrl: imageUrl,
             );
           }
         });
@@ -379,7 +383,7 @@ class FcmService {
           'token': _fcmToken,
           'platform': platformStr,
           'deviceModel': kIsWeb ? 'Web Browser' : defaultTargetPlatform.toString(),
-          'appVersion': '1.0.0+4',
+          'appVersion': '1.0.61+68',
         }),
       );
 

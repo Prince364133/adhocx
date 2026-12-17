@@ -29,9 +29,12 @@ import {
   Globe,
   Compass,
   Clock3,
+  UploadCloud,
+  Image as ImageIcon,
+  SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
-import { adminApi } from "../../lib/api/client";
+import { adminApi, resolveDocumentUrl } from "../../lib/api/client";
 import {
   NotificationCampaignItem,
   NotificationMetrics,
@@ -44,6 +47,7 @@ import {
   NotificationCampaignRecipient,
   NotificationCampaignRecipientResponse,
   UserListItem,
+  CorporateTenantListItem,
 } from "../../lib/api/types";
 import {
   PageHeader,
@@ -83,35 +87,44 @@ const AUDIENCE_OPTIONS: Array<{
 }> = [
   {
     id: "ALL",
-    label: "All Users",
-    description: "All active users, drivers, vendors & staff",
+    label: "All Apps & Users",
+    description: "Driver, Vendor & Employee apps",
     icon: Users,
   },
   {
     id: "DRIVER",
-    label: "Drivers Only",
-    description: "Registered fleet drivers",
+    label: "Driver App",
+    description: "Fleet & independent drivers (com.adhocx.app)",
     icon: Car,
   },
   {
     id: "VENDOR",
-    label: "Vendors Only",
-    description: "Corporate & transport vendors",
+    label: "Vendor App",
+    description: "Corporate & transport vendors (com.adhocx.vendor)",
     icon: Building2,
   },
   {
     id: "EMPLOYEE",
-    label: "Corporate & Employees",
-    description: "Corporate employees, managers & riders",
+    label: "Employee App",
+    description: "Corporate employees & managers (com.adhocx.employee)",
     icon: Briefcase,
   },
   {
     id: "SPECIFIC",
     label: "Specific Users",
-    description: "Select specific users or phone numbers",
+    description: "Select individual users or phone numbers",
     icon: UserCheck,
   },
 ];
+
+const APP_USER_FILTER_OPTIONS = [
+  { id: "ALL", label: "All Apps" },
+  { id: "DRIVER_APP", label: "Driver App" },
+  { id: "VENDOR_APP", label: "Vendor App" },
+  { id: "EMPLOYEE_APP", label: "Employee App" },
+] as const;
+
+const FALLBACK_VEHICLE_TYPES = ["MINI", "SEDAN", "SUV", "LUXURY", "TEMPO_TRAVELLER"];
 
 const DEVICE_PLATFORM_OPTIONS: Array<{
   id: DevicePlatformFilter;
@@ -289,10 +302,23 @@ export default function NotificationsPage() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [uploadedImageName, setUploadedImageName] = useState("");
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const bannerFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [actionUrl, setActionUrl] = useState("");
 
-  // Audience Selection
+  // Audience Selection & Group Filters
   const [audienceMode, setAudienceMode] = useState<AudienceMode>("ALL");
   const [devicePlatform, setDevicePlatform] = useState<DevicePlatformFilter>("ALL");
+  const [driverSegment, setDriverSegment] = useState<"ALL" | "FLEET" | "INDEPENDENT">("ALL");
+  const [verificationGroup, setVerificationGroup] = useState<string>("ALL");
+  const [availabilityGroup, setAvailabilityGroup] = useState<string>("ALL");
+  const [selectedVehicleTypes, setSelectedVehicleTypes] = useState<string[]>([]);
+  const [vehicleTypeOptions, setVehicleTypeOptions] = useState<string[]>(FALLBACK_VEHICLE_TYPES);
+  const [corporateTenants, setCorporateTenants] = useState<CorporateTenantListItem[]>([]);
+  const [selectedTenantId, setSelectedTenantId] = useState<string>("ALL");
+  const [employeeRoleGroup, setEmployeeRoleGroup] = useState<"ALL" | "EMPLOYEES_ONLY" | "MANAGERS_ONLY">("ALL");
+  const [specificAppFilter, setSpecificAppFilter] = useState<"ALL" | "DRIVER_APP" | "VENDOR_APP" | "EMPLOYEE_APP">("ALL");
   const [selectedUsers, setSelectedUsers] = useState<UserListItem[]>([]);
   const [manualPhones, setManualPhones] = useState<string[]>([]);
   const [userSearchQuery, setUserSearchQuery] = useState("");
@@ -335,10 +361,19 @@ export default function NotificationsPage() {
   const [selectedCampaignProgressError, setSelectedCampaignProgressError] =
     useState<string | null>(null);
   const [isTestPushOpen, setIsTestPushOpen] = useState(false);
+  const [testTargetMode, setTestTargetMode] = useState<"USER" | "MANUAL">("USER");
+  const [testAppFilter, setTestAppFilter] = useState<"ALL" | "DRIVER_APP" | "VENDOR_APP" | "EMPLOYEE_APP">("ALL");
+  const [testUserSearch, setTestUserSearch] = useState("");
+  const [testDirectoryUsers, setTestDirectoryUsers] = useState<UserListItem[]>([]);
+  const [loadingTestUsers, setLoadingTestUsers] = useState(false);
+  const [testSelectedUser, setTestSelectedUser] = useState<UserListItem | null>(null);
   const [testPhoneOrToken, setTestPhoneOrToken] = useState("");
   const [testTitle, setTestTitle] = useState("");
   const [testBody, setTestBody] = useState("");
   const [testImageUrl, setTestImageUrl] = useState("");
+  const [testImageName, setTestImageName] = useState("");
+  const [uploadingTestImage, setUploadingTestImage] = useState(false);
+  const testImageInputRef = useRef<HTMLInputElement | null>(null);
   const [sendingTest, setSendingTest] = useState(false);
   const [selectedCampaign, setSelectedCampaign] =
     useState<NotificationCampaignItem | null>(null);
@@ -515,9 +550,45 @@ export default function NotificationsPage() {
     const platformFilter = devicePlatform !== "ALL" ? devicePlatform : undefined;
 
     if (audienceMode !== "SPECIFIC") {
+      const appTarget =
+        audienceMode === "DRIVER"
+          ? "DRIVER_APP"
+          : audienceMode === "VENDOR"
+            ? "VENDOR_APP"
+            : audienceMode === "EMPLOYEE"
+              ? "EMPLOYEE_APP"
+              : undefined;
+
+      const employeeRoles =
+        audienceMode === "EMPLOYEE"
+          ? employeeRoleGroup === "EMPLOYEES_ONLY"
+            ? ["EMPLOYEE"]
+            : employeeRoleGroup === "MANAGERS_ONLY"
+              ? ["CORPORATE_ADMIN", "CORPORATE_MANAGER"]
+              : undefined
+          : undefined;
+
       return {
         role: audienceMode,
+        ...(appTarget ? { appTarget } : {}),
         ...(platformFilter ? { platform: platformFilter } : {}),
+        ...(audienceMode === "DRIVER" && driverSegment !== "ALL"
+          ? { driverSegment }
+          : {}),
+        ...((audienceMode === "DRIVER" || audienceMode === "VENDOR") &&
+        verificationGroup !== "ALL"
+          ? { verificationStatus: verificationGroup }
+          : {}),
+        ...(audienceMode === "DRIVER" && availabilityGroup !== "ALL"
+          ? { availability: availabilityGroup }
+          : {}),
+        ...(audienceMode === "DRIVER" && selectedVehicleTypes.length > 0
+          ? { vehicleTypes: selectedVehicleTypes }
+          : {}),
+        ...(audienceMode === "EMPLOYEE" && selectedTenantId !== "ALL"
+          ? { corporateTenantId: selectedTenantId }
+          : {}),
+        ...(employeeRoles ? { employeeRoles } : {}),
       };
     }
 
@@ -553,7 +624,18 @@ export default function NotificationsPage() {
       userIds: selectedUsers.map((u) => u.id),
       ...(platformFilter ? { platform: platformFilter } : {}),
     };
-  }, [audienceMode, devicePlatform, selectedUsers, manualPhones]);
+  }, [
+    audienceMode,
+    devicePlatform,
+    driverSegment,
+    verificationGroup,
+    availabilityGroup,
+    selectedVehicleTypes,
+    selectedTenantId,
+    employeeRoleGroup,
+    selectedUsers,
+    manualPhones,
+  ]);
 
   // Re-estimate audience reach when target changes
   useEffect(() => {
@@ -588,6 +670,37 @@ export default function NotificationsPage() {
     };
   }, [activeAudienceFilter]);
 
+  // Load corporate tenants & vehicle categories for group filters
+  useEffect(() => {
+    let active = true;
+    void adminApi
+      .getCorporateTenants({ limit: 100 })
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) {
+          setCorporateTenants(res.items);
+        }
+      })
+      .catch(() => null);
+    void adminApi
+      .getPricingTiers()
+      .then((tiers) => {
+        if (active && Array.isArray(tiers) && tiers.length > 0) {
+          const names = Array.from(
+            new Set(
+              tiers
+                .map((t) => String(t.vehicleType || "").trim().toUpperCase())
+                .filter(Boolean),
+            ),
+          );
+          if (names.length > 0) setVehicleTypeOptions(names);
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Load searchable users when Specific Users mode is active
   useEffect(() => {
     if (audienceMode !== "SPECIFIC") return;
@@ -599,8 +712,9 @@ export default function NotificationsPage() {
         const list = await adminApi
           .getUsers({
             status: "ACTIVE",
+            role: specificAppFilter !== "ALL" ? specificAppFilter : undefined,
             search: userSearchQuery.trim() || undefined,
-            limit: 20,
+            limit: 30,
           })
           .catch(() => [] as UserListItem[]);
         if (!cancelled) {
@@ -615,7 +729,37 @@ export default function NotificationsPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [audienceMode, userSearchQuery]);
+  }, [audienceMode, specificAppFilter, userSearchQuery]);
+
+  // Load searchable users when Test Notification modal is open in USER mode
+  useEffect(() => {
+    if (!isTestPushOpen || testTargetMode !== "USER") return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoadingTestUsers(true);
+      try {
+        const list = await adminApi
+          .getUsers({
+            status: "ACTIVE",
+            role: testAppFilter !== "ALL" ? testAppFilter : undefined,
+            search: testUserSearch.trim() || undefined,
+            limit: 25,
+          })
+          .catch(() => [] as UserListItem[]);
+        if (!cancelled) {
+          setTestDirectoryUsers(Array.isArray(list) ? list : []);
+        }
+      } finally {
+        if (!cancelled) setLoadingTestUsers(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isTestPushOpen, testTargetMode, testAppFilter, testUserSearch]);
 
   // Campaign Overview metrics
   const overviewStats = useMemo(() => {
@@ -747,10 +891,66 @@ export default function NotificationsPage() {
     setTitle("");
     setBody("");
     setImageUrl("");
+    setUploadedImageName("");
+    setActionUrl("");
     setSelectedUsers([]);
     setManualPhones([]);
     setUserSearchQuery("");
     setDevicePlatform("ALL");
+    setDriverSegment("ALL");
+    setVerificationGroup("ALL");
+    setAvailabilityGroup("ALL");
+    setSelectedVehicleTypes([]);
+    setSelectedTenantId("ALL");
+    setEmployeeRoleGroup("ALL");
+  }
+
+  async function handleUploadBannerImage(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingBanner(true);
+    try {
+      const res = await adminApi.uploadAdminMedia(file, "notification_banner");
+      const resolvedUrl = resolveDocumentUrl(res.signedUrl || res.url);
+      setImageUrl(resolvedUrl);
+      setUploadedImageName(res.fileName || file.name);
+      setAlert({
+        type: "success",
+        message: `Notification image "${res.fileName || file.name}" uploaded successfully.`,
+      });
+    } catch (err: any) {
+      setAlert({
+        type: "error",
+        message: err?.message || "Failed to upload notification image.",
+      });
+    } finally {
+      setUploadingBanner(false);
+    }
+  }
+
+  async function handleUploadTestImage(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingTestImage(true);
+    try {
+      const res = await adminApi.uploadAdminMedia(file, "notification_banner");
+      const resolvedUrl = resolveDocumentUrl(res.signedUrl || res.url);
+      setTestImageUrl(resolvedUrl);
+      setTestImageName(res.fileName || file.name);
+    } catch (err: any) {
+      setAlert({
+        type: "error",
+        message: err?.message || "Failed to upload test notification image.",
+      });
+    } finally {
+      setUploadingTestImage(false);
+    }
   }
 
   async function handleBroadcastPush() {
@@ -781,6 +981,7 @@ export default function NotificationsPage() {
         title: title.trim(),
         body: body.trim(),
         imageUrl: imageUrl.trim() || undefined,
+        actionUrl: actionUrl.trim() || undefined,
         filter: activeAudienceFilter,
       };
 
@@ -920,12 +1121,21 @@ export default function NotificationsPage() {
         "This is a live test notification from AdhocX Push Notifications.",
     );
     setTestImageUrl(imageUrl.trim());
+    setTestImageName(uploadedImageName);
     setIsTestPushOpen(true);
   }
 
   async function handleSendTestPush() {
-    const target = testPhoneOrToken.trim();
-    if (!target) {
+    const manualTarget = testPhoneOrToken.trim();
+    if (testTargetMode === "USER" && !testSelectedUser) {
+      setAlert({
+        type: "error",
+        message:
+          "Please select a user from Driver, Vendor, or Employee app to send a test notification.",
+      });
+      return;
+    }
+    if (testTargetMode === "MANUAL" && !manualTarget) {
       setAlert({
         type: "error",
         message:
@@ -936,28 +1146,40 @@ export default function NotificationsPage() {
 
     setSendingTest(true);
     try {
-      const isToken = target.length > 30 || target.includes(":");
+      const isToken =
+        testTargetMode === "MANUAL" &&
+        (manualTarget.length > 30 || manualTarget.includes(":"));
       const payload: TestPushPayload = {
         title: testTitle.trim() || "AdhocX Test Notification",
         body:
           testBody.trim() ||
           "This is a live test notification from AdhocX Push Notifications.",
         imageUrl: testImageUrl.trim() || undefined,
-        targetToken: isToken ? target : undefined,
-        targetPhone: !isToken ? target : undefined,
+        actionUrl: actionUrl.trim() || undefined,
+        targetUserId:
+          testTargetMode === "USER" ? testSelectedUser?.id : undefined,
+        targetToken:
+          testTargetMode === "MANUAL" && isToken ? manualTarget : undefined,
+        targetPhone:
+          testTargetMode === "MANUAL" && !isToken ? manualTarget : undefined,
         data: { test: "true", sentAt: new Date().toISOString() },
       };
+
+      const targetLabel =
+        testTargetMode === "USER"
+          ? `${testSelectedUser?.fullName || testSelectedUser?.phone || testSelectedUser?.id} (${testSelectedUser?.role || "USER"})`
+          : manualTarget;
 
       const res = await adminApi.sendTestPushNotification(payload);
       if (res.totalTokens === 0) {
         setAlert({
           type: "success",
-          message: `User identified and in-app notification saved for ${target} (no active FCM device token registered yet).`,
+          message: `User identified and in-app notification saved for ${targetLabel} (no active FCM device token registered yet).`,
         });
       } else if (res.successCount > 0) {
         setAlert({
           type: "success",
-          message: `FCM accepted the test notification for ${res.successCount} device(s); device delivery is not confirmed${res.failureCount > 0 ? ` (${res.failureCount} failed)` : ""}.`,
+          message: `FCM accepted the test notification for ${targetLabel} across ${res.successCount} device(s)${res.failureCount > 0 ? ` (${res.failureCount} failed)` : ""}.`,
         });
       } else if (res.failureCount === 0) {
         setAlert({
@@ -967,7 +1189,7 @@ export default function NotificationsPage() {
       } else {
         setAlert({
           type: "error",
-          message: `Test push submission failed (${res.failureCount} failed). Verify the phone number or FCM device token.`,
+          message: `Test push submission failed (${res.failureCount} failed). Verify the recipient or FCM device token.`,
         });
       }
 
@@ -978,7 +1200,7 @@ export default function NotificationsPage() {
         type: "error",
         message:
           err?.message ||
-          "Failed to send test notification. Verify recipient phone or FCM token.",
+          "Failed to send test notification. Verify recipient phone, user, or FCM token.",
       });
     } finally {
       setSendingTest(false);
@@ -1026,7 +1248,7 @@ export default function NotificationsPage() {
     }
 
     const role = (c.targetRole || c.targetFilter?.role || "ALL").toUpperCase();
-    if (role === "DRIVER") {
+    if (role === "DRIVER" || role === "DRIVER_APP") {
       return (
         <span
           className="inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"
@@ -1038,12 +1260,12 @@ export default function NotificationsPage() {
           }}
         >
           <Car size={12} />
-          Drivers Only
+          Driver App
         </span>
       );
     }
 
-    if (role === "VENDOR") {
+    if (role === "VENDOR" || role === "VENDOR_APP") {
       return (
         <span
           className="inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"
@@ -1055,7 +1277,24 @@ export default function NotificationsPage() {
           }}
         >
           <Building2 size={12} />
-          Vendors Only
+          Vendor App
+        </span>
+      );
+    }
+
+    if (role === "EMPLOYEE" || role === "EMPLOYEE_APP") {
+      return (
+        <span
+          className="inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"
+          style={{
+            padding: "0.25rem 0.625rem",
+            background: "rgba(124, 58, 237, 0.1)",
+            color: "#6D28D9",
+            border: "1px solid rgba(124, 58, 237, 0.25)",
+          }}
+        >
+          <Briefcase size={12} />
+          Employee App
         </span>
       );
     }
@@ -1165,15 +1404,33 @@ export default function NotificationsPage() {
   }
 
   function getAudienceLabelForConfirm(): string {
-    let roleText = "All Users";
+    let roleText = "All Apps & Users";
     if (audienceMode === "SPECIFIC") {
       roleText = `Specific Users (${specificCount} selected)`;
     } else if (audienceMode === "DRIVER") {
-      roleText = "Drivers Only";
+      const parts = ["Driver App"];
+      if (driverSegment === "FLEET") parts.push("Fleet Drivers");
+      if (driverSegment === "INDEPENDENT") parts.push("Independent Drivers");
+      if (verificationGroup !== "ALL") parts.push(verificationGroup);
+      if (availabilityGroup !== "ALL") parts.push(availabilityGroup);
+      if (selectedVehicleTypes.length > 0)
+        parts.push(selectedVehicleTypes.join("/"));
+      roleText = parts.join(" · ");
     } else if (audienceMode === "VENDOR") {
-      roleText = "Vendors Only";
+      roleText =
+        verificationGroup !== "ALL"
+          ? `Vendor App · ${verificationGroup}`
+          : "Vendor App";
     } else if (audienceMode === "EMPLOYEE") {
-      roleText = "Corporate & Employees";
+      const parts = ["Employee App"];
+      if (employeeRoleGroup === "EMPLOYEES_ONLY") parts.push("Employees Only");
+      if (employeeRoleGroup === "MANAGERS_ONLY")
+        parts.push("Admins & Managers");
+      if (selectedTenantId !== "ALL") {
+        const tenant = corporateTenants.find((t) => t.id === selectedTenantId);
+        if (tenant) parts.push(tenant.name);
+      }
+      roleText = parts.join(" · ");
     }
 
     let platformText = "All Devices (Android, iOS & Web)";
@@ -1660,52 +1917,144 @@ export default function NotificationsPage() {
                   />
                 </div>
 
-                {/* Optional Image URL */}
+                {/* Banner Image Upload (replaces URL link) */}
                 <div>
                   <div className="flex justify-between items-center mb-compact">
-                    <label
-                      htmlFor="notif-image-url"
-                      className="font-semibold text-primary text-body-lg"
-                    >
-                      Optional Image URL
+                    <label className="font-semibold text-primary text-body-lg">
+                      Notification Image
                     </label>
                     <span className="text-muted text-label">
-                      Banner image (optional)
+                      JPG, PNG or WEBP (optional, max 10MB)
                     </span>
                   </div>
-                  <div className="relative">
-                    <input
-                      id="notif-image-url"
-                      type="url"
-                      placeholder="https://example.com/banner.jpg"
-                      value={imageUrl}
-                      onChange={(e) => setImageUrl(e.target.value)}
-                      onFocus={applyBlueFocus}
-                      onBlur={clearBlueFocus}
+                  <input
+                    ref={bannerFileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handleUploadBannerImage}
+                  />
+                  {imageUrl ? (
+                    <div
+                      className="flex items-center justify-between gap-3 rounded-md border border-subtle bg-card-elevated"
+                      style={{ padding: "0.45rem 0.65rem" }}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={imageUrl}
+                          alt="Uploaded notification banner"
+                          className="rounded-sm object-cover border border-subtle flex-shrink-0"
+                          style={{ width: "44px", height: "44px" }}
+                        />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-primary text-body-sm overflow-hidden text-ellipsis whitespace-nowrap">
+                            {uploadedImageName || "Uploaded banner image"}
+                          </div>
+                          <div className="text-2xs text-success font-medium">
+                            Ready to attach to push notification
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => bannerFileInputRef.current?.click()}
+                          disabled={uploadingBanner}
+                        >
+                          {uploadingBanner ? "Uploading..." : "Replace"}
+                        </Button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setImageUrl("");
+                            setUploadedImageName("");
+                          }}
+                          title="Remove uploaded image"
+                          className="border-0 cursor-pointer text-muted flex items-center"
+                          style={{ background: "none", padding: "0.25rem" }}
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => bannerFileInputRef.current?.click()}
+                      disabled={uploadingBanner}
+                      className="w-full flex items-center justify-between gap-3 rounded-md cursor-pointer text-left"
                       style={{
-                        ...inputBaseStyle,
-                        paddingRight: imageUrl
-                          ? "2.25rem"
-                          : inputBaseStyle.padding,
+                        padding: "0.55rem 0.8rem",
+                        border: `1px dashed ${BLUE_BORDER}`,
+                        background: "var(--bg-card-elevated)",
+                        color: "var(--text-primary)",
+                        fontFamily: "inherit",
                       }}
-                    />
-                    {imageUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setImageUrl("")}
-                        title="Clear image URL"
-                        className="absolute center-y border-0 cursor-pointer text-muted flex items-center top-1/2"
-                        style={{
-                          right: "0.6rem",
-                          background: "none",
-                          padding: "0.2rem",
-                        }}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className="flex items-center justify-center rounded-md flex-shrink-0"
+                          style={{
+                            width: "30px",
+                            height: "30px",
+                            background: BLUE_SUBTLE,
+                            color: BLUE_PRIMARY,
+                          }}
+                        >
+                          <ImageIcon size={15} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-primary text-body-sm">
+                            {uploadingBanner
+                              ? "Uploading image..."
+                              : "Upload notification banner image"}
+                          </div>
+                          <div className="text-2xs text-muted">
+                            Stored securely and delivered in rich push alerts
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold flex-shrink-0"
+                        style={{ color: BLUE_TEXT }}
                       >
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
+                        <UploadCloud size={14} />
+                        Choose File
+                      </span>
+                    </button>
+                  )}
                 </div>
+              </div>
+
+              {/* Optional Target Screen / Deep Link */}
+              <div>
+                <div className="flex justify-between items-center mb-compact">
+                  <label
+                    htmlFor="notif-action-route"
+                    className="font-semibold text-primary text-body-lg"
+                  >
+                    Tap Action / Destination Screen
+                  </label>
+                  <span className="text-muted text-label">
+                    Where the app opens when tapped (optional)
+                  </span>
+                </div>
+                <select
+                  id="notif-action-route"
+                  value={actionUrl}
+                  onChange={(e) => setActionUrl(e.target.value)}
+                  style={inputBaseStyle}
+                >
+                  <option value="">Default (Notifications Center / Feed)</option>
+                  <option value="/notifications">Notifications Feed (/notifications)</option>
+                  <option value="/opportunities">Driver Opportunities (/opportunities)</option>
+                  <option value="/trips">Trips & Rides (/trips)</option>
+                  <option value="/wallet">Wallet & Earnings (/wallet)</option>
+                  <option value="/kyc">KYC & Verification (/kyc)</option>
+                  <option value="/support">Help & Support (/support)</option>
+                </select>
               </div>
 
               {/* Notification Message */}
@@ -1836,6 +2185,217 @@ export default function NotificationsPage() {
                 })}
               </div>
 
+              {/* Group Refinement Filters for Specific App / Group Targeting */}
+              {(audienceMode === "DRIVER" ||
+                audienceMode === "VENDOR" ||
+                audienceMode === "EMPLOYEE") && (
+                <div
+                  className="mt-4 rounded-md bg-card-elevated flex flex-col gap-3"
+                  style={{
+                    padding: "0.95rem 1.1rem",
+                    border: `1px solid ${BLUE_BORDER}`,
+                  }}
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="inline-flex items-center gap-2 font-bold text-primary text-body-lg">
+                      <SlidersHorizontal size={15} color={BLUE_PRIMARY} />
+                      Specific Group Filters
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDriverSegment("ALL");
+                        setVerificationGroup("ALL");
+                        setAvailabilityGroup("ALL");
+                        setSelectedVehicleTypes([]);
+                        setSelectedTenantId("ALL");
+                        setEmployeeRoleGroup("ALL");
+                      }}
+                      className="text-xs font-semibold border-0 cursor-pointer"
+                      style={{ background: "none", color: BLUE_TEXT }}
+                    >
+                      Reset group filters
+                    </button>
+                  </div>
+
+                  {audienceMode === "DRIVER" && (
+                    <div
+                      className="grid"
+                      style={{
+                        gridTemplateColumns:
+                          "repeat(auto-fit, minmax(190px, 1fr))",
+                        gap: "0.75rem",
+                      }}
+                    >
+                      <div>
+                        <label className="block text-xs font-semibold text-secondary mb-1">
+                          Driver Segment
+                        </label>
+                        <select
+                          value={driverSegment}
+                          onChange={(e) =>
+                            setDriverSegment(
+                              e.target.value as "ALL" | "FLEET" | "INDEPENDENT",
+                            )
+                          }
+                          style={inputBaseStyle}
+                        >
+                          <option value="ALL">All Drivers (Fleet & Independent)</option>
+                          <option value="FLEET">Fleet Drivers Only</option>
+                          <option value="INDEPENDENT">Independent Drivers Only</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-secondary mb-1">
+                          KYC Verification Status
+                        </label>
+                        <select
+                          value={verificationGroup}
+                          onChange={(e) => setVerificationGroup(e.target.value)}
+                          style={inputBaseStyle}
+                        >
+                          <option value="ALL">All Verification States</option>
+                          <option value="VERIFIED">Verified Drivers</option>
+                          <option value="PENDING">Pending KYC</option>
+                          <option value="UNDER_REVIEW">Under Review</option>
+                          <option value="REJECTED">Rejected KYC</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-secondary mb-1">
+                          Live Availability
+                        </label>
+                        <select
+                          value={availabilityGroup}
+                          onChange={(e) => setAvailabilityGroup(e.target.value)}
+                          style={inputBaseStyle}
+                        >
+                          <option value="ALL">All Availability States</option>
+                          <option value="AVAILABLE">Online / Available</option>
+                          <option value="ON_TRIP">Currently On Trip</option>
+                          <option value="OFFLINE">Offline</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-secondary mb-1">
+                          Vehicle Categories
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {vehicleTypeOptions.map((vt) => {
+                            const active = selectedVehicleTypes.includes(vt);
+                            return (
+                              <button
+                                key={vt}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedVehicleTypes((prev) =>
+                                    prev.includes(vt)
+                                      ? prev.filter((item) => item !== vt)
+                                      : [...prev, vt],
+                                  )
+                                }
+                                className="rounded-full text-2xs font-bold cursor-pointer"
+                                style={{
+                                  padding: "0.22rem 0.55rem",
+                                  border: `1px solid ${active ? BLUE_FOCUS : "var(--border-subtle)"}`,
+                                  background: active
+                                    ? BLUE_PRIMARY
+                                    : "var(--bg-card)",
+                                  color: active
+                                    ? "#FFFFFF"
+                                    : "var(--text-secondary)",
+                                  fontFamily: "inherit",
+                                }}
+                              >
+                                {vt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {audienceMode === "VENDOR" && (
+                    <div style={{ maxWidth: "280px" }}>
+                      <label className="block text-xs font-semibold text-secondary mb-1">
+                        Vendor Verification Group
+                      </label>
+                      <select
+                        value={verificationGroup}
+                        onChange={(e) => setVerificationGroup(e.target.value)}
+                        style={inputBaseStyle}
+                      >
+                        <option value="ALL">All Active Vendors</option>
+                        <option value="VERIFIED">Verified Vendors Only</option>
+                        <option value="PENDING">Pending Verification</option>
+                        <option value="UNDER_REVIEW">Under Review</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {audienceMode === "EMPLOYEE" && (
+                    <div
+                      className="grid"
+                      style={{
+                        gridTemplateColumns:
+                          "repeat(auto-fit, minmax(220px, 1fr))",
+                        gap: "0.75rem",
+                      }}
+                    >
+                      <div>
+                        <label className="block text-xs font-semibold text-secondary mb-1">
+                          Corporate Company / Tenant
+                        </label>
+                        <select
+                          value={selectedTenantId}
+                          onChange={(e) => setSelectedTenantId(e.target.value)}
+                          style={inputBaseStyle}
+                        >
+                          <option value="ALL">All Corporate Companies</option>
+                          {corporateTenants.map((tenant) => (
+                            <option key={tenant.id} value={tenant.id}>
+                              {tenant.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-secondary mb-1">
+                          Corporate Role Group
+                        </label>
+                        <select
+                          value={employeeRoleGroup}
+                          onChange={(e) =>
+                            setEmployeeRoleGroup(
+                              e.target.value as
+                                | "ALL"
+                                | "EMPLOYEES_ONLY"
+                                | "MANAGERS_ONLY",
+                            )
+                          }
+                          style={inputBaseStyle}
+                        >
+                          <option value="ALL">
+                            All Employee App Users (Riders & Managers)
+                          </option>
+                          <option value="EMPLOYEES_ONLY">
+                            Commuting Employees Only
+                          </option>
+                          <option value="MANAGERS_ONLY">
+                            Corporate Admins & Managers Only
+                          </option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Specific Users Picker */}
               {audienceMode === "SPECIFIC" && (
                 <div
@@ -1847,7 +2407,7 @@ export default function NotificationsPage() {
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <span className="font-bold text-primary text-body-lg">
-                      Select Specific Users
+                      Select Specific Users Across Apps
                     </span>
                     <span
                       className="font-semibold text-compact"
@@ -1856,6 +2416,30 @@ export default function NotificationsPage() {
                       {specificCount} {specificCount === 1 ? "user" : "users"}{" "}
                       selected
                     </span>
+                  </div>
+
+                  {/* Filter User Directory by App */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {APP_USER_FILTER_OPTIONS.map((appOpt) => {
+                      const active = specificAppFilter === appOpt.id;
+                      return (
+                        <button
+                          key={appOpt.id}
+                          type="button"
+                          onClick={() => setSpecificAppFilter(appOpt.id)}
+                          className="rounded-full text-xs font-semibold cursor-pointer"
+                          style={{
+                            padding: "0.25rem 0.65rem",
+                            border: `1px solid ${active ? BLUE_FOCUS : "var(--border-subtle)"}`,
+                            background: active ? BLUE_PRIMARY : "var(--bg-card)",
+                            color: active ? "#FFFFFF" : "var(--text-secondary)",
+                            fontFamily: "inherit",
+                          }}
+                        >
+                          {appOpt.label}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {/* Selected Chips */}
@@ -2491,9 +3075,9 @@ export default function NotificationsPage() {
         isOpen={isTestPushOpen}
         onClose={() => setIsTestPushOpen(false)}
         title="Send Test Notification"
-        subtitle="Verify Firebase Cloud Messaging delivery to a device before broadcasting"
-        size="sm"
-        maxWidth="500px"
+        subtitle="Verify live Firebase Cloud Messaging delivery to any user across Driver, Vendor, or Employee app"
+        size="md"
+        maxWidth="560px"
         footer={
           <>
             <Button
@@ -2509,7 +3093,13 @@ export default function NotificationsPage() {
               size="md"
               leftIcon={<Send size={14} />}
               onClick={handleSendTestPush}
-              disabled={!testPhoneOrToken.trim() || sendingTest}
+              disabled={
+                (testTargetMode === "USER"
+                  ? !testSelectedUser
+                  : !testPhoneOrToken.trim()) ||
+                sendingTest ||
+                uploadingTestImage
+              }
               loading={sendingTest}
             >
               {sendingTest ? "Sending..." : "Send Test Notification"}
@@ -2518,14 +3108,157 @@ export default function NotificationsPage() {
         }
       >
         <div className="flex flex-col" style={{ gap: "0.9rem" }}>
-          <Input
-            id="test-target"
-            label="Phone Number or FCM Device Token"
-            required
-            placeholder="e.g. +91 98765 43210 or FCM token"
-            value={testPhoneOrToken}
-            onChange={(e) => setTestPhoneOrToken(e.target.value)}
-          />
+          {/* Target Mode Toggle */}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setTestTargetMode("USER")}
+              className="flex-1 rounded-md text-xs font-semibold cursor-pointer"
+              style={{
+                padding: "0.45rem 0.7rem",
+                border: `1px solid ${testTargetMode === "USER" ? BLUE_FOCUS : "var(--border-subtle)"}`,
+                background:
+                  testTargetMode === "USER" ? BLUE_SUBTLE : "var(--bg-card)",
+                color:
+                  testTargetMode === "USER"
+                    ? BLUE_HOVER
+                    : "var(--text-secondary)",
+                fontFamily: "inherit",
+              }}
+            >
+              Pick User (Driver / Vendor / Employee)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTestTargetMode("MANUAL")}
+              className="flex-1 rounded-md text-xs font-semibold cursor-pointer"
+              style={{
+                padding: "0.45rem 0.7rem",
+                border: `1px solid ${testTargetMode === "MANUAL" ? BLUE_FOCUS : "var(--border-subtle)"}`,
+                background:
+                  testTargetMode === "MANUAL" ? BLUE_SUBTLE : "var(--bg-card)",
+                color:
+                  testTargetMode === "MANUAL"
+                    ? BLUE_HOVER
+                    : "var(--text-secondary)",
+                fontFamily: "inherit",
+              }}
+            >
+              Phone Number or FCM Token
+            </button>
+          </div>
+
+          {testTargetMode === "USER" ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {APP_USER_FILTER_OPTIONS.map((appOpt) => {
+                  const active = testAppFilter === appOpt.id;
+                  return (
+                    <button
+                      key={appOpt.id}
+                      type="button"
+                      onClick={() => setTestAppFilter(appOpt.id)}
+                      className="rounded-full text-xs font-semibold cursor-pointer"
+                      style={{
+                        padding: "0.2rem 0.6rem",
+                        border: `1px solid ${active ? BLUE_FOCUS : "var(--border-subtle)"}`,
+                        background: active ? BLUE_PRIMARY : "var(--bg-card)",
+                        color: active ? "#FFFFFF" : "var(--text-secondary)",
+                        fontFamily: "inherit",
+                      }}
+                    >
+                      {appOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <Input
+                id="test-user-search"
+                label="Search Recipient User"
+                placeholder="Search by name, phone, or email..."
+                value={testUserSearch}
+                onChange={(e) => setTestUserSearch(e.target.value)}
+              />
+
+              {testSelectedUser && (
+                <div
+                  className="flex items-center justify-between rounded-md"
+                  style={{
+                    padding: "0.45rem 0.7rem",
+                    background: BLUE_SUBTLE,
+                    border: `1px solid ${BLUE_BORDER}`,
+                  }}
+                >
+                  <div className="text-xs font-semibold text-primary">
+                    Selected: {testSelectedUser.fullName || testSelectedUser.phone}{" "}
+                    ({testSelectedUser.role})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTestSelectedUser(null)}
+                    className="border-0 cursor-pointer text-muted"
+                    style={{ background: "none" }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
+              <div
+                className="overflow-y-auto rounded-md border border-subtle bg-card"
+                style={{ maxHeight: "150px" }}
+              >
+                {loadingTestUsers ? (
+                  <div className="text-center text-muted text-xs py-3">
+                    Searching users...
+                  </div>
+                ) : testDirectoryUsers.length === 0 ? (
+                  <div className="text-center text-muted text-xs py-3">
+                    No matching active users found.
+                  </div>
+                ) : (
+                  testDirectoryUsers.map((user) => {
+                    const selected = testSelectedUser?.id === user.id;
+                    return (
+                      <button
+                        key={user.id}
+                        type="button"
+                        onClick={() => setTestSelectedUser(user)}
+                        className="w-full flex items-center justify-between gap-2 border-0 border-b border-subtle cursor-pointer text-left"
+                        style={{
+                          padding: "0.45rem 0.7rem",
+                          background: selected ? BLUE_SUBTLE : "transparent",
+                          fontFamily: "inherit",
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-primary truncate">
+                            {user.fullName || "Unnamed User"}
+                          </div>
+                          <div className="text-2xs text-muted truncate">
+                            {user.phone || user.email || user.id}
+                          </div>
+                        </div>
+                        <span className="text-2xs font-bold uppercase px-2 py-0.5 rounded-full bg-card-elevated border border-subtle text-secondary flex-shrink-0">
+                          {user.role || "USER"}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          ) : (
+            <Input
+              id="test-target"
+              label="Phone Number or FCM Device Token"
+              required
+              placeholder="e.g. +91 98765 43210 or FCM token"
+              value={testPhoneOrToken}
+              onChange={(e) => setTestPhoneOrToken(e.target.value)}
+            />
+          )}
 
           <Input
             id="test-title"
@@ -2544,14 +3277,73 @@ export default function NotificationsPage() {
             onChange={(e) => setTestBody(e.target.value)}
           />
 
-          <Input
-            id="test-image"
-            type="url"
-            label="Optional Image URL"
-            placeholder="https://example.com/banner.jpg"
-            value={testImageUrl}
-            onChange={(e) => setTestImageUrl(e.target.value)}
-          />
+          {/* Test Notification Image Upload */}
+          <div>
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-xs font-semibold text-primary">
+                Optional Notification Image
+              </span>
+              <span className="text-2xs text-muted">JPG, PNG or WEBP</span>
+            </div>
+            <input
+              ref={testImageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleUploadTestImage}
+            />
+            {testImageUrl ? (
+              <div
+                className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-card-elevated"
+                style={{ padding: "0.4rem 0.6rem" }}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <img
+                    src={testImageUrl}
+                    alt="Test notification preview"
+                    className="rounded-sm object-cover border border-subtle flex-shrink-0"
+                    style={{ width: "36px", height: "36px" }}
+                  />
+                  <span className="text-xs font-medium text-primary truncate">
+                    {testImageName || "Uploaded banner image"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => testImageInputRef.current?.click()}
+                    disabled={uploadingTestImage}
+                  >
+                    {uploadingTestImage ? "Uploading..." : "Replace"}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTestImageUrl("");
+                      setTestImageName("");
+                    }}
+                    className="border-0 cursor-pointer text-muted"
+                    style={{ background: "none" }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                leftIcon={<UploadCloud size={14} />}
+                onClick={() => testImageInputRef.current?.click()}
+                disabled={uploadingTestImage}
+              >
+                {uploadingTestImage ? "Uploading..." : "Upload Image"}
+              </Button>
+            )}
+          </div>
         </div>
       </Modal>
 

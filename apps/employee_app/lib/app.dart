@@ -95,13 +95,33 @@ class _EmployeeAppState extends State<EmployeeApp> {
   Future<void> _openTripFromNotification(
     Map<String, dynamic> payload,
   ) async {
+    final event = (payload['event'] ?? payload['action'] ?? '').toString();
+    final type = (payload['type'] ?? '').toString().toUpperCase();
+    final rawRoute =
+        (payload['actionUrl'] ?? payload['route'] ?? '').toString().trim();
+
+    if (!event.startsWith('CORPORATE_RIDE_') &&
+        (type == 'BROADCAST' ||
+            type == 'SYSTEM' ||
+            type == 'MARKETING_PROMO' ||
+            rawRoute == AppRoutes.notificationsCenter ||
+            rawRoute.isEmpty)) {
+      _router.go(AppRoutes.notificationsCenter);
+      return;
+    }
+
+    if (rawRoute.startsWith('/') &&
+        rawRoute != AppRoutes.notificationsCenter &&
+        !event.startsWith('CORPORATE_RIDE_')) {
+      _router.go(rawRoute);
+      return;
+    }
+
     final data = context.read<EmployeeDataProvider>();
     final trip = await data.loadNextTrip(force: true);
     if (!mounted) return;
     if (trip?['hasActiveTrip'] != true) {
-      _messengerKey.currentState?.showSnackBar(
-        const SnackBar(content: Text('Active trip details are unavailable.')),
-      );
+      _router.go(AppRoutes.notificationsCenter);
       return;
     }
 

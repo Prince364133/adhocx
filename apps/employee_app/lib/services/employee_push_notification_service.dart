@@ -10,6 +10,15 @@ typedef PushPayloadCallback = Future<void> Function(
   Map<String, dynamic> payload,
 );
 
+@pragma('vm:entry-point')
+Future<void> employeeFirebaseMessagingBackgroundHandler(
+  RemoteMessage message,
+) async {
+  debugPrint(
+    '[EmployeePushNotifications] Background message: ${message.messageId}',
+  );
+}
+
 class EmployeePushNotificationService {
   EmployeePushNotificationService({required EmployeeApiClient apiClient})
       : _apiClient = apiClient;
@@ -24,7 +33,36 @@ class EmployeePushNotificationService {
   bool _initialized = false;
 
   bool get _isSupported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  Map<String, dynamic> _normalizePayload(RemoteMessage message) {
+    final payload = Map<String, dynamic>.from(message.data);
+    final title = message.notification?.title?.trim();
+    final body = message.notification?.body?.trim();
+    final imageUrl = (message.notification?.android?.imageUrl ??
+            message.notification?.apple?.imageUrl ??
+            payload['imageUrl']?.toString())
+        ?.trim();
+    if ((payload['title'] == null || payload['title'].toString().trim().isEmpty) &&
+        title != null &&
+        title.isNotEmpty) {
+      payload['title'] = title;
+    }
+    if ((payload['body'] == null || payload['body'].toString().trim().isEmpty) &&
+        body != null &&
+        body.isNotEmpty) {
+      payload['body'] = body;
+    }
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      payload['imageUrl'] = imageUrl;
+    }
+    if (message.messageId != null && payload['messageId'] == null) {
+      payload['messageId'] = message.messageId;
+    }
+    return payload;
+  }
 
   Future<void> initialize({
     required PushPayloadCallback onMessageOpened,
@@ -36,17 +74,18 @@ class EmployeePushNotificationService {
 
     if (Firebase.apps.isEmpty) {
       debugPrint(
-        '[EmployeePushNotifications] Firebase is not initialized; Android push is unavailable.',
+        '[EmployeePushNotifications] Firebase is not initialized; push is unavailable.',
       );
       return;
     }
 
     if (!_initialized) {
       final messaging = FirebaseMessaging.instance;
+      FirebaseMessaging.onBackgroundMessage(
+        employeeFirebaseMessagingBackgroundHandler,
+      );
       _foregroundSubscription = FirebaseMessaging.onMessage.listen((message) {
-        _onForegroundMessage?.call(
-          Map<String, dynamic>.from(message.data),
-        );
+        _onForegroundMessage?.call(_normalizePayload(message));
       });
       _openedSubscription =
           FirebaseMessaging.onMessageOpenedApp.listen((message) {
@@ -73,23 +112,35 @@ class EmployeePushNotificationService {
     await _registerToken();
   }
 
+  Future<void> syncDeviceToken() => _registerToken();
+
   Future<void> _registerToken([String? refreshedToken]) async {
     if (!_isSupported || Firebase.apps.isEmpty) return;
     try {
       final messaging = FirebaseMessaging.instance;
-      final settings = await messaging.getNotificationSettings();
+      var settings = await messaging.getNotificationSettings();
+      if (settings.authorizationStatus == AuthorizationStatus.notDetermined) {
+        settings = await messaging.requestPermission(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
+      }
       if (settings.authorizationStatus != AuthorizationStatus.authorized &&
           settings.authorizationStatus != AuthorizationStatus.provisional) {
         return;
       }
       final token = refreshedToken ?? await _getFcmToken();
       if (token == null || token.isEmpty) return;
+      final platform =
+          defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID';
       await _apiClient.post(
         '/notifications/device-token',
         body: {
           'token': token,
-          'platform': 'ANDROID',
-          'deviceModel': 'Android',
+          'platform': platform,
+          'deviceModel': platform == 'IOS' ? 'iOS' : 'Android',
+          'appVersion': '1.0.0+3',
         },
       );
       _registeredToken = token;
@@ -122,12 +173,9 @@ class EmployeePushNotificationService {
   Future<String?> _getFcmToken() => FirebaseMessaging.instance.getToken();
 
   void _dispatchOpenedMessage(RemoteMessage message) {
-    final payload = Map<String, dynamic>.from(message.data);
-    final event = (payload['event'] ?? payload['action'] ?? '').toString();
-    if (event.startsWith('CORPORATE_RIDE_')) {
-      final callback = _onMessageOpened;
-      if (callback != null) unawaited(callback(payload));
-    }
+    final payload = _normalizePayload(message);
+    final callback = _onMessageOpened;
+    if (callback != null) unawaited(callback(payload));
   }
 
   Future<void> dispose() async {

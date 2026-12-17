@@ -18,9 +18,67 @@
           "client_type": 1,
           "android_info": {
             "package_name": "com.adhocx.app",
-            "certificate_hash": "b7bb9291b31a52458392c815d6920702cb112796"
+            "certificate_hash": "d8e64fc827a1fc768625d78e98a8edf2453d8248"
           }
         },
+        {
+          "client_id": "886573696369-84dnfvb9jaegbqp8deosr3ucf8tq93ms.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBnCwx_Jtc9gE4_ADFiYWAEQaerCt9Xji0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "886573696369-84dnfvb9jaegbqp8deosr3ucf8tq93ms.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:886573696369:android:c1511854134a4c1bdfa2d0",
+        "android_client_info": {
+          "package_name": "com.adhocx.employee"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "886573696369-84dnfvb9jaegbqp8deosr3ucf8tq93ms.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBnCwx_Jtc9gE4_ADFiYWAEQaerCt9Xji0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "886573696369-84dnfvb9jaegbqp8deosr3ucf8tq93ms.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:886573696369:android:7d3eef2dc068e52edfa2d0",
+        "android_client_info": {
+          "package_name": "com.adhocx.vendor"
+        }
+      },
+      "oauth_client": [
         {
           "client_id": "886573696369-84dnfvb9jaegbqp8deosr3ucf8tq93ms.apps.googleusercontent.com",
           "client_type": 3

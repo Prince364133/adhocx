@@ -76,6 +76,7 @@ class NotificationRealtimeListenerState
     if (state == AppLifecycleState.resumed) {
       _syncSubscription();
       _refreshRiderState('RESUMED');
+      unawaited(_pushNotificationService?.syncDeviceToken());
       if (_arrivalAlertActive && !_arrivalAcknowledged) {
         unawaited(_playArrivalSound());
       }
@@ -365,12 +366,86 @@ class NotificationRealtimeListenerState
 
   void _handleForegroundPush(Map<String, dynamic> payload) {
     final event = (payload['event'] ?? payload['action'] ?? '').toString();
-    if (event != 'CORPORATE_RIDE_ARRIVED') return;
-    _handleEvent(
-      EmployeeRealtimeEvent(
-        channel: 'fcm',
-        event: 'CAB_ARRIVED_AT_STOP',
-        payload: payload,
+    if (event == 'CORPORATE_RIDE_ARRIVED') {
+      _handleEvent(
+        EmployeeRealtimeEvent(
+          channel: 'fcm',
+          event: 'CAB_ARRIVED_AT_STOP',
+          payload: payload,
+        ),
+      );
+      return;
+    }
+
+    _refreshRiderState('PUSH_FOREGROUND');
+    if (!mounted) return;
+    final title =
+        payload['title']?.toString().trim() ?? 'AdhocX Notification';
+    final body = payload['body']?.toString().trim() ?? '';
+    final imageUrl = payload['imageUrl']?.toString().trim() ?? '';
+    final dedupKey = (payload['notificationKey'] ??
+            payload['messageId'] ??
+            payload['action'] ??
+            payload['event'] ??
+            '$title:$body')
+        .toString();
+
+    final now = DateTime.now();
+    if (_lastBannerKey == dedupKey &&
+        _lastBannerAt != null &&
+        now.difference(_lastBannerAt!) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastBannerKey = dedupKey;
+    _lastBannerAt = now;
+
+    final messenger = widget.scaffoldMessengerKey.currentState;
+    if (messenger == null) return;
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 6),
+        content: Row(
+          children: [
+            if (imageUrl.startsWith('http://') ||
+                imageUrl.startsWith('https://'))
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.network(
+                    imageUrl,
+                    width: 44,
+                    height: 44,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  if (body.isNotEmpty)
+                    Text(
+                      body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(
+          label: 'View',
+          onPressed: () => unawaited(widget.onOpenTrip?.call(payload)),
+        ),
       ),
     );
   }

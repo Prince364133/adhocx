@@ -125,12 +125,16 @@ class FcmService {
                   message.messageId ??
                   '${type ?? 'NOTIF'}:${message.data['tripId'] ?? ''}:$title:$body')
               .toString();
+          final imageUrl = message.notification?.android?.imageUrl ??
+              message.notification?.apple?.imageUrl ??
+              message.data['imageUrl']?.toString();
           if (GlobalDispatchOverlayService.instance
               .markNotificationHandled(dedupKey)) {
             LocalNotificationService.instance.showOperationalNotification(
               title: title,
               body: body,
               payload: jsonEncode(message.data),
+              imageUrl: imageUrl,
             );
           }
         });

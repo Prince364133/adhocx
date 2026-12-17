@@ -1399,4 +1399,53 @@ describe("NotificationsService", () => {
       jest.restoreAllMocks();
     }
   });
+
+  it("targets specific app and group filters across Driver, Vendor, and Employee apps", async () => {
+    await service.estimateAudience({
+      appTarget: "DRIVER_APP",
+      driverSegment: "FLEET",
+      verificationStatus: "VERIFIED" as any,
+    });
+    expect(mockDb.user.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          status: "ACTIVE",
+          role: UserRole.DRIVER,
+          driver: {
+            fleetId: { not: null },
+            verificationStatus: "VERIFIED",
+          },
+        },
+      }),
+    );
+
+    await service.estimateAudience({
+      appTarget: "VENDOR_APP",
+      verificationStatus: "VERIFIED" as any,
+    });
+    expect(mockDb.user.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          status: "ACTIVE",
+          role: UserRole.VENDOR,
+          vendor: { verificationStatus: "VERIFIED" },
+        },
+      }),
+    );
+
+    await service.estimateAudience({
+      appTarget: "EMPLOYEE_APP",
+      corporateTenantId: "tenant-1",
+      employeeRoles: [UserRole.EMPLOYEE],
+    });
+    expect(mockDb.user.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          status: "ACTIVE",
+          role: { in: [UserRole.EMPLOYEE] },
+          corporateTenantId: "tenant-1",
+        },
+      }),
+    );
+  });
 });

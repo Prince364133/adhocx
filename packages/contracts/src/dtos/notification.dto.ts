@@ -48,6 +48,10 @@ export class AudienceFilterDto {
 
   @IsOptional()
   @IsString()
+  appTarget?: 'ALL' | 'DRIVER_APP' | 'VENDOR_APP' | 'EMPLOYEE_APP';
+
+  @IsOptional()
+  @IsString()
   platform?: 'ALL' | DevicePlatform;
 
   @IsOptional()
@@ -57,6 +61,19 @@ export class AudienceFilterDto {
   @IsOptional()
   @IsString()
   verificationStatus?: 'ALL' | VerificationStatus;
+
+  @IsOptional()
+  @IsString()
+  driverSegment?: 'ALL' | 'FLEET' | 'INDEPENDENT';
+
+  @IsOptional()
+  @IsString()
+  corporateTenantId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsEnum(UserRole, { each: true })
+  employeeRoles?: UserRole[];
 
   @IsOptional()
   @IsArray()

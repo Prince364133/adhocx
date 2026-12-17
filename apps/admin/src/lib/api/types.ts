@@ -1362,9 +1362,13 @@ export interface NotificationMetrics {
 
 export interface AudienceFilter {
   role?: string;
+  appTarget?: "ALL" | "DRIVER_APP" | "VENDOR_APP" | "EMPLOYEE_APP";
   platform?: 'ALL' | 'ANDROID' | 'IOS' | 'WEB';
   availability?: string;
   verificationStatus?: string;
+  driverSegment?: "ALL" | "FLEET" | "INDEPENDENT";
+  corporateTenantId?: string;
+  employeeRoles?: string[];
   vehicleTypes?: string[];
   city?: string;
   userIds?: string[];

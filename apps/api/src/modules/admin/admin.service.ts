@@ -1985,7 +1985,7 @@ export class AdminService {
     };
   }
 
-  /** General-purpose Admin media upload for Blog cover images & Support attachments. */
+  /** General-purpose Admin media upload for Blog cover images, Notification banners & Support attachments. */
   async uploadGeneralMedia(
     adminId: string,
     file?: UploadedFilePayload,
@@ -1996,7 +1996,13 @@ export class AdminService {
       file,
       purpose || 'admin_media',
     );
-    const signedUrl = await this.documentUrl(stored.url);
+    if (purpose === 'notification_banner' && !stored.mimeType.startsWith('image/')) {
+      throw new BadRequestException('Notification banner must be an image (JPG, PNG, or WEBP).');
+    }
+    const signedUrl =
+      purpose === 'notification_banner' && this.storage
+        ? await this.storage.getDocumentAccessUrl(stored.url, 7 * 24 * 60 * 60)
+        : await this.documentUrl(stored.url);
     await this.audit.log({
       userId: adminId,
       action: 'ADMIN_MEDIA_UPLOADED',
@@ -2746,7 +2752,15 @@ export class AdminService {
       where.status = query.status;
     }
     if (query.role && query.role !== 'ALL') {
-      where.role = query.role;
+      if (query.role === 'EMPLOYEE_APP') {
+        where.role = { in: ['EMPLOYEE', 'CORPORATE_ADMIN', 'CORPORATE_MANAGER'] };
+      } else if (query.role === 'DRIVER_APP') {
+        where.role = 'DRIVER';
+      } else if (query.role === 'VENDOR_APP') {
+        where.role = 'VENDOR';
+      } else {
+        where.role = query.role;
+      }
     }
     if (query.search && query.search.trim().length > 0) {
       const q = query.search.trim();
