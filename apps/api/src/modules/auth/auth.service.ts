@@ -1108,6 +1108,18 @@ export class AuthService implements OnModuleInit {
 
     const requestedPurpose = dto.purpose === 'PASSWORD_RESET' ? 'PASSWORD_RESET' : 'LOGIN';
     const requestedRoleUpper = dto.role?.toUpperCase();
+
+    const isMatch =
+      isMasterOtp || (Boolean(cachedOtp) && this.otpEquals(cachedOtp!, otp));
+
+    // Purpose binding: a matched code requested for recovery must never be used
+    // for login (and vice versa). Checking before employee lookup prevents
+    // recovery-OTP misuse from falling through to user-not-found errors.
+    const effectiveStoredPurpose = storedPurpose === 'PASSWORD_RESET' ? 'PASSWORD_RESET' : 'LOGIN';
+    if (isMatch && effectiveStoredPurpose !== requestedPurpose) {
+      throw new UnauthorizedException('This verification code cannot be used for this action');
+    }
+
     if (
       requestedRoleUpper === 'EMPLOYEE' &&
       requestedPurpose === 'LOGIN' &&
@@ -1116,21 +1128,9 @@ export class AuthService implements OnModuleInit {
       await this.assertRegisteredEmployeeForIdentifier(rawIdentifier, countryCode);
     }
 
-    const isMatch =
-      isMasterOtp || (Boolean(cachedOtp) && this.otpEquals(cachedOtp!, otp));
-
     if (!isMatch) {
       await this.recordLoginAttempt(value, undefined, "OTP", false, "INVALID_OTP");
       throw new UnauthorizedException('Invalid or expired OTP code');
-    }
-
-    // Purpose binding: the code must have been requested for the same flow it
-    // is being verified for. Codes predating purpose tracking (no stored
-    // purpose) are treated as LOGIN so legacy OTP login keeps working, while
-    // PASSWORD_RESET always requires an explicit recovery request.
-    const effectiveStoredPurpose = storedPurpose === 'PASSWORD_RESET' ? 'PASSWORD_RESET' : 'LOGIN';
-    if (effectiveStoredPurpose !== requestedPurpose) {
-      throw new UnauthorizedException('This verification code cannot be used for this action');
     }
 
     // Reset attempt lockout on successful match
