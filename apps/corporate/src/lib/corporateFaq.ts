@@ -123,7 +123,7 @@ export const CORPORATE_FAQS: CorporateFaqEntry[] = [
     id: 'create-ticket',
     category: 'support-tickets',
     question: 'How do I create and follow a support ticket?',
-    answer: 'Open Support to create a ticket with a category, priority, and description, or open Employee Support to review, reply to, progress, and resolve employee commute tickets.',
+    answer: 'Open Support to create a ticket with a category, priority, and description, and track updates from the support team.',
   },
   {
     id: 'ticket-images',

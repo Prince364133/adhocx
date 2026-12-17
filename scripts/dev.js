@@ -39,9 +39,16 @@ function generatePrismaClient(env) {
       console.warn('Prisma Client generation failed; retrying for a transient Windows file lock.');
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
     } else {
+      console.error(
+        'Prisma Client generation failed after 3 attempts. If an earlier API/Prisma Node process is still running on port 7001, stop it to release the Windows query engine DLL lock.',
+      );
       process.exit(status);
     }
   }
+}
+
+function isDockerEnabled(env) {
+  return String(env.USE_DOCKER || 'false').trim().toLowerCase() === 'true';
 }
 
 function prepare() {
@@ -53,30 +60,40 @@ function prepare() {
   const envFile = path.join(root, '.env');
   const fileEnv = fs.existsSync(envFile) ? dotenv.parse(fs.readFileSync(envFile)) : {};
   const env = { ...fileEnv, ...process.env };
+  const useDocker = isDockerEnabled(env);
 
-  const postgresPassword = env.POSTGRES_PASSWORD || env.DB_PASSWORD;
-  if (!postgresPassword) {
-    throw new Error('Set POSTGRES_PASSWORD or DB_PASSWORD in the repository-root .env for local Compose.');
+  if (useDocker) {
+    const postgresPassword = env.POSTGRES_PASSWORD || env.DB_PASSWORD;
+    if (!postgresPassword) {
+      throw new Error('Set POSTGRES_PASSWORD or DB_PASSWORD in the repository-root .env for local Compose.');
+    }
+
+    const postgresUser = env.POSTGRES_USER || env.DB_USER || 'adhocx_user';
+    const postgresDatabase = env.POSTGRES_DB || env.DB_NAME || 'adhocx';
+    const postgresPort = env.DB_PORT || '5432';
+    const redisPort = env.REDIS_PORT || '6379';
+
+    env.DATABASE_URL =
+      `postgresql://${encodeURIComponent(postgresUser)}:${encodeURIComponent(postgresPassword)}` +
+      `@127.0.0.1:${encodeURIComponent(postgresPort)}/${encodeURIComponent(postgresDatabase)}?schema=public`;
+    env.REDIS_URL = `redis://127.0.0.1:${encodeURIComponent(redisPort)}`;
+    env.REDIS_HOST = '127.0.0.1';
+    env.REDIS_PORT = redisPort;
+    env.REDIS_TLS = 'false';
+
+    runChecked('docker', ['compose', 'up', '-d', '--wait', 'postgres', 'redis'], env);
+  } else {
+    console.log('USE_DOCKER is false; skipping Docker Compose and prisma db push, using .env configuration.');
   }
 
-  const postgresUser = env.POSTGRES_USER || env.DB_USER || 'adhocx_user';
-  const postgresDatabase = env.POSTGRES_DB || env.DB_NAME || 'adhocx';
-  const postgresPort = env.DB_PORT || '5432';
-  const redisPort = env.REDIS_PORT || '6379';
-
-  env.DATABASE_URL =
-    `postgresql://${encodeURIComponent(postgresUser)}:${encodeURIComponent(postgresPassword)}` +
-    `@127.0.0.1:${encodeURIComponent(postgresPort)}/${encodeURIComponent(postgresDatabase)}?schema=public`;
-  env.REDIS_URL = `redis://127.0.0.1:${encodeURIComponent(redisPort)}`;
-  env.REDIS_HOST = '127.0.0.1';
-  env.REDIS_PORT = redisPort;
-  env.REDIS_TLS = 'false';
-
-  runChecked('docker', ['compose', 'up', '-d', '--wait', 'postgres', 'redis'], env);
   runPnpm(['--filter', '@adhocx/contracts', 'run', 'build'], env);
   runPnpm(['--filter', '@adhocx/domain-core', 'run', 'build'], env);
   generatePrismaClient(env);
-  runPnpm(['--filter', '@adhocx/api', 'exec', 'prisma', 'db', 'push'], env);
+
+  if (useDocker) {
+    runPnpm(['--filter', '@adhocx/api', 'exec', 'prisma', 'db', 'push'], env);
+  }
+
   return env;
 }
 
@@ -92,6 +109,7 @@ if (mode === 'prepare') {
       'turbo',
       'run',
       'dev',
+      '--env-mode=loose',
       '--filter=./apps/*',
       '--filter=@adhocx/contracts',
       '--filter=@adhocx/domain-core',

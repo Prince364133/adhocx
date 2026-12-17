@@ -667,35 +667,165 @@ export interface VehicleCategoryOption {
 
 export type RoutePlanningResponse = RoutePlanningResult | RoutePlanningBatchResult;
 
-export type OpsSupportTicketStatus =
-  | 'OPEN'
-  | 'ASSIGNED'
-  | 'IN_PROGRESS'
-  | 'WAITING_FOR_CORPORATE'
-  | 'RESOLVED'
-  | 'CLOSED'
-  | 'REOPENED';
-
-export interface OpsSupportTicket {
+export interface EmployeeSupportTicket {
   id: string;
   ticketNumber: string;
   tenantId: string;
-  employeeId: string;
+  employeeId: string | null;
+  routeId: string | null;
+  stopId?: string | null;
   category: string;
   priority: string;
-  status: OpsSupportTicketStatus;
+  status: string;
   subject: string;
   description: string;
-  assignedTeam: string | null;
-  assignedToUserId: string | null;
+  assignedTeam?: string | null;
+  assignedToUserId?: string | null;
+  raisedByUserId?: string | null;
+  resolvedByUserId?: string | null;
+  corporateMessagesReadAt?: string | null;
+  adminMessagesReadAt?: string | null;
+  unreadForCorporate?: boolean;
+  unreadForAdmin?: boolean;
+  adminNotes?: string | null;
+  employee?: {
+    id: string;
+    fullName: string;
+    employeeCode?: string;
+    phoneNumber?: string;
+    phone?: string;
+    email?: string;
+  } | null;
+  tenant?: {
+    id: string;
+    name: string;
+    code?: string;
+  } | null;
+  assignedToUser?: {
+    id: string;
+    fullName: string;
+    email?: string;
+    role?: string;
+  } | null;
+  raisedByUser?: {
+    id: string;
+    fullName: string;
+    email?: string;
+    role?: string;
+  } | null;
+  resolvedByUser?: {
+    id: string;
+    fullName: string;
+    email?: string;
+    role?: string;
+  } | null;
+  driver?: {
+    id: string;
+    name: string;
+    phone?: string | null;
+    email?: string | null;
+    vehiclePlate?: string | null;
+  } | null;
+  route?: {
+    id: string;
+    shiftDate?: string;
+    shiftTime?: string;
+    direction?: string;
+    status?: string;
+    vehicleCategory?: string;
+    office?: {
+      id: string;
+      name: string;
+      code?: string;
+      addressText?: string;
+    } | null;
+    vehicle?: {
+      id: string;
+      registrationNumber?: string | null;
+      make?: string | null;
+      model?: string | null;
+    } | null;
+    driver?: {
+      id: string;
+      name?: string;
+      fullName?: string;
+      phone?: string | null;
+      email?: string | null;
+      vehiclePlate?: string | null;
+    } | null;
+  } | null;
+  stop?: {
+    id: string;
+    routeId: string;
+    stopSequence: number;
+    stopType: string;
+    employeeId?: string | null;
+    addressText?: string | null;
+    employeeName?: string | null;
+    employeePhone?: string | null;
+    plannedEta?: string | null;
+    actualArrivalTime?: string | null;
+    actualDepartureTime?: string | null;
+    status: string;
+    employee?: {
+      id: string;
+      fullName: string;
+      employeeCode?: string;
+      phoneNumber?: string;
+      email?: string;
+    } | null;
+  } | null;
+  comments?: Array<{
+    id: string;
+    message: string;
+    userId: string;
+    visibility: 'PUBLIC' | 'INTERNAL';
+    createdAt: string;
+  }>;
+  activities?: Array<{
+    id: string;
+    action?: string;
+    description: string;
+    visibility: 'PUBLIC' | 'INTERNAL';
+    performedBy?: string;
+    previousValue?: string | null;
+    newValue?: string | null;
+    createdAt: string;
+  }>;
+  attachments?: Array<{
+    id: string;
+    fileName: string;
+    fileType: string;
+    fileSize: number;
+    url: string;
+    createdAt: string;
+  }>;
   resolutionNotes: string | null;
+  slaMinutes: number;
+  resolvedAt: string | null;
   createdAt: string;
-  updatedAt: string;
-  tenant?: { id: string; name: string } | null;
-  employee?: { id: string; fullName: string; email: string } | null;
-  comments?: Array<{ id: string; message: string; userId: string; visibility: 'PUBLIC' | 'INTERNAL'; createdAt: string }>;
-  activities?: Array<{ id: string; description: string; visibility: 'PUBLIC' | 'INTERNAL'; createdAt: string }>;
-  attachments?: Array<{ id: string; fileName: string; fileType: string; fileSize: number; url: string; createdAt: string }>;
+  updatedAt?: string;
+}
+
+export interface EmployeeTicketMessage {
+  id: string;
+  ticketId: string;
+  senderId: string;
+  senderRole: string;
+  senderName?: string | null;
+  message: string;
+  isInternal: boolean;
+  createdAt: string;
+}
+
+export interface EmployeeTicketActivity {
+  id: string;
+  action: string;
+  actorId?: string | null;
+  actorName?: string | null;
+  actorRole?: string | null;
+  timestamp: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface ManualRouteStopInput {

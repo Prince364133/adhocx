@@ -1112,19 +1112,13 @@ export class CorporateSupportTicketService {
   }
 
   /**
-   * Deep link into the corporate portal's Employee Support drawer for a ticket
-   * notification, including the exact conversation message or activity entry
-   * when the payload carries one. Falls back to the module root.
+   * Deep link into the corporate portal's Support ticket detail view when a
+   * corporate notification references a ticket. Falls back to the ticket list.
    */
   private supportNotificationUrl(data: Record<string, any>): string {
     const ticketId = typeof data?.ticketId === "string" ? data.ticketId : "";
-    if (!ticketId) return "/employee-support";
-    const params = new URLSearchParams({ ticket: ticketId });
-    if (typeof data?.messageId === "string" && data.messageId)
-      params.set("message", data.messageId);
-    if (typeof data?.activityId === "string" && data.activityId)
-      params.set("activity", data.activityId);
-    return `/employee-support?${params.toString()}`;
+    if (!ticketId) return "/support/tickets";
+    return `/support/tickets/${encodeURIComponent(ticketId)}`;
   }
 
   async addComment(

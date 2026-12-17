@@ -17,7 +17,6 @@ import {
   Building,
   Building2,
   CalendarX,
-  Headphones,
   ShieldAlert,
   X,
   ChevronDown,
@@ -68,7 +67,6 @@ const NAV_ITEMS: NavItem[] = [
       { href: '/billing/disputes', label: 'Billing Disputes', icon: <Scale size={16} /> },
     ],
   },
-  { href: '/employee-support', label: 'Employee Support', icon: <Headphones size={18} /> },
   { href: '/support', label: 'Support', icon: <LifeBuoy size={18} /> },
   { href: '/company-profile', label: 'Company Profile', icon: <Building size={18} /> },
 ];
@@ -489,7 +487,7 @@ function TopBar() {
   }
 
   // Auto mark-as-read: when the user views the resource a notification points
-  // to (e.g. opens a ticket from Employee Support instead of clicking the
+  // to (e.g. opens a ticket from Support instead of clicking the
   // notification), mark it read. Works for every notification type.
   const autoReadKeyRef = useRef('');
   useEffect(() => {

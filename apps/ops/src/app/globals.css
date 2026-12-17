@@ -5,6 +5,9 @@
   --brand-primary: #5728B2;
   --brand-primary-hover: #431E8E;
   --brand-primary-subtle: rgba(87, 40, 178, 0.08);
+  --brand-action: #5728B2;
+  --brand-action-hover: #431E8E;
+  --focus-ring: rgba(87, 40, 178, 0.15);
 
   --brand-blue-900: #1B0E38;
   --brand-blue-800: #2D145E;
@@ -12,6 +15,7 @@
   --brand-blue-500: #5728B2;
   --brand-blue-400: #733DD9;
   --brand-blue-200: #B794F4;
+  --brand-blue-100: #F3E8FF;
   --brand-blue-50: #F3E8FF;
 
   --brand-orange: #FF5F09;
@@ -45,14 +49,26 @@
   --color-success: #16A34A;
   --color-success-bg: #DCFCE7;
   --color-success-border: #86EFAC;
+  --color-success-text: #15803D;
 
   --color-warning: #EE9811;
   --color-warning-bg: #FFFBF7;
   --color-warning-border: #FEC98E;
+  --color-warning-text-deep: #92400E;
 
   --color-danger: #DC2626;
   --color-danger-bg: #FEE2E2;
   --color-danger-border: #FCA5A5;
+  --color-danger-text: #B91C1C;
+
+  --color-blue-bg: #EFF6FF;
+  --color-blue-border: #BFDBFE;
+  --color-blue-text: #2563EB;
+  --color-blue-text-strong: #1D4ED8;
+
+  --color-purple-muted-bg: #F5F0FF;
+  --color-purple-muted-border: #E6DAFB;
+  --color-purple-strong: #5836A0;
 
   --color-info: #5728B2;
   --color-info-bg: #F3E8FF;
@@ -108,17 +124,34 @@ html.dark,
   --text-muted: #737373;
   --text-inverse: #0A0A0A;
 
+  --brand-action: #733DD9;
+  --brand-action-hover: #5728B2;
+  --focus-ring: rgba(115, 61, 217, 0.3);
+  --brand-blue-100: #292929;
+
   --color-success: #22C55E;
   --color-success-bg: rgba(34, 197, 94, 0.15);
   --color-success-border: rgba(34, 197, 94, 0.35);
+  --color-success-text: #4ADE80;
 
   --color-warning: #F59E0B;
   --color-warning-bg: rgba(245, 158, 11, 0.15);
   --color-warning-border: rgba(245, 158, 11, 0.35);
+  --color-warning-text-deep: #FBBF24;
 
   --color-danger: #EF4444;
   --color-danger-bg: rgba(239, 68, 68, 0.15);
   --color-danger-border: rgba(239, 68, 68, 0.35);
+  --color-danger-text: #F87171;
+
+  --color-blue-bg: rgba(59, 130, 246, 0.15);
+  --color-blue-border: rgba(59, 130, 246, 0.35);
+  --color-blue-text: #60A5FA;
+  --color-blue-text-strong: #93C5FD;
+
+  --color-purple-muted-bg: rgba(139, 92, 246, 0.15);
+  --color-purple-muted-border: rgba(139, 92, 246, 0.35);
+  --color-purple-strong: #C4B5FD;
 
   --color-info: #733DD9;
   --color-info-bg: rgba(115, 61, 217, 0.18);

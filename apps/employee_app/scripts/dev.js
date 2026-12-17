@@ -4,7 +4,8 @@ const path = require('path');
 const http = require('http');
 const configureGoogleMaps = require('./configure-google-maps');
 
-const PORT = parseInt(process.env.PORT || '7005', 10);
+// Use EMPLOYEE_APP_PORT instead of generic PORT so root .env (PORT=7001 for the API) cannot hijack port 7001.
+const PORT = parseInt(process.env.EMPLOYEE_APP_PORT || '7005', 10);
 const RELOAD_PORT = parseInt(process.env.RELOAD_PORT || '7015', 10);
 const APP_DIR = path.resolve(__dirname, '..');
 const LIB_DIR = path.join(APP_DIR, 'lib');

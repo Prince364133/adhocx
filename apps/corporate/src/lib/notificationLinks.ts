@@ -3,7 +3,6 @@ import type { InAppNotificationItem } from './api/types';
 const ALLOWED_DESTINATIONS = new Set([
   '/dashboard',
   '/employees',
-  '/employee-support',
   '/billing',
   '/billing/invoices',
   '/billing/disputes',
@@ -57,15 +56,10 @@ export function buildStructuredDestination(
 ): string | null {
   if (!data || typeof data !== 'object') return null;
 
-  // Employee support tickets — the only persisted portal notification family.
-  // Supports exact ticket, exact conversation message, and exact activity entry.
+  // Support tickets — deep link to the corporate Support ticket detail view.
   const ticketId = safeId(data.ticketId);
   if (ticketId) {
-    return `/employee-support${qs({
-      ticket: ticketId,
-      message: safeId(data.messageId),
-      activity: safeId(data.activityId),
-    })}`;
+    return `/support/tickets/${encodeURIComponent(ticketId)}`;
   }
 
   // Generic resource deep links for any other notification type that carries ids.

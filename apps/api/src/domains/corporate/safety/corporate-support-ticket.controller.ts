@@ -220,7 +220,7 @@ export class CorporateSupportTicketController {
   }
 
   @Post(':id/replies')
-  @Roles(UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE)
   @CorporateResource('ticket', 'id')
   @UseInterceptors(FilesInterceptor('attachments', MAX_FILES, { limits: { fileSize: MAX_FILE_SIZE } }))
   public async reply(

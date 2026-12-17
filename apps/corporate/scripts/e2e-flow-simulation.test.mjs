@@ -102,12 +102,13 @@ test('Corporate login validator allows CORPORATE_ADMIN & CORPORATE_MANAGER with 
 // ---------------------------------------------------------------------------
 // 2. PortalShell Navigation, Auth Gates, User Menu & Real RequirePermission
 // ---------------------------------------------------------------------------
-test('PortalShell includes /routes & /employee-support, gates forbidden/anonymous, and implements real RequirePermission', () => {
+test('PortalShell includes /routes & /support, gates forbidden/anonymous, and implements real RequirePermission', () => {
   const shellSrc = readSrc('components/layout/PortalShell.tsx');
   const permsSrc = readSrc('lib/auth/permissions.ts');
 
   assert.match(shellSrc, /href:\s*'\/routes'/, 'NAV_ITEMS must include /routes');
-  assert.match(shellSrc, /href:\s*'\/employee-support'/, 'NAV_ITEMS must include /employee-support');
+  assert.doesNotMatch(shellSrc, /href:\s*'\/employee-support'/, 'NAV_ITEMS must not include /employee-support after migration to ops');
+  assert.match(shellSrc, /href:\s*'\/support'/, 'NAV_ITEMS must include /support');
   assert.match(shellSrc, /status === 'loading' \|\| status === 'anonymous'/, 'PortalShellFrame must gate anonymous/loading');
   assert.match(shellSrc, /status === 'forbidden'/, 'PortalShellFrame must gate forbidden accounts');
 
@@ -129,46 +130,18 @@ test('PortalShell includes /routes & /employee-support, gates forbidden/anonymou
 });
 
 // ---------------------------------------------------------------------------
-// 3. Employee Support Workflow (No 409 on OPEN/ASSIGNED/REOPENED), Phone & KPIs
+// 3. Support Ticket Details Phone Lookup & Support Types
 // ---------------------------------------------------------------------------
-test('employee-support/page.tsx executes legal transitions without 409, reads phoneNumber, and aligns KPI counts', () => {
-  const empSupportSrc = readSrc('app/employee-support/page.tsx');
+test('support/tickets/details reads phoneNumber with fallback to phone', () => {
   const ticketDetailsSrc = readSrc('app/support/tickets/details/page.tsx');
   const typesSrc = readSrc('lib/api/types.ts');
 
-  // Phone number lookup
-  assert.match(
-    empSupportSrc,
-    /ticket\.employee\?\.phoneNumber\s*\?\?\s*ticket\.employee\?\.phone/,
-    'employee-support must read employee.phoneNumber with fallback to phone',
-  );
   assert.match(
     ticketDetailsSrc,
     /ticket\.employee\.phoneNumber\s*\?\?\s*ticket\.employee\.phone/,
     'support/tickets/details must read employee.phoneNumber with fallback to phone',
   );
   assert.match(typesSrc, /phoneNumber\?:\s*string;/, 'SupportTicket.employee must type phoneNumber');
-
-  // Mark In Progress shown on OPEN, ASSIGNED, REOPENED, WAITING_FOR_CORPORATE
-  assert.match(
-    empSupportSrc,
-    /\['OPEN',\s*'ASSIGNED',\s*'REOPENED',\s*'WAITING_FOR_CORPORATE'\]\.includes\(selectedComplaint\.statusRaw\)/,
-    'Mark In Progress must be available for OPEN, ASSIGNED, REOPENED, and WAITING_FOR_CORPORATE',
-  );
-
-  // Automatic IN_PROGRESS step before RESOLVED when status is OPEN, ASSIGNED, or REOPENED
-  assert.match(
-    empSupportSrc,
-    /currentRawStatus === 'OPEN' \|\| currentRawStatus === 'ASSIGNED' \|\| currentRawStatus === 'REOPENED'/,
-    'handleUpdateStatus must step through IN_PROGRESS for OPEN/ASSIGNED/REOPENED before RESOLVED',
-  );
-
-  // KPI cards derive directly from dateFilteredComplaints / statusGroup (no mismatched summaryTotals override)
-  assert.doesNotMatch(
-    empSupportSrc,
-    /summaryTotals/,
-    'KPI counts must align directly with mapStatusGroup buckets from dateFilteredComplaints',
-  );
 
   // Full state-machine simulation against backend TICKET_ALLOWED_TRANSITIONS
   const TICKET_ALLOWED_TRANSITIONS = {
