@@ -13,7 +13,7 @@ import {
   TrendingUp,
   Upload,
 } from "lucide-react";
-import { adminApi } from "@/lib/api/client";
+import { adminApi, handleDocumentImageError, resolveDocumentUrl } from "@/lib/api/client";
 import {
   BlogPostItem,
   CreateBlogPostInput,
@@ -110,7 +110,8 @@ export default function BlogsPage() {
     setCoverUploading(true);
     try {
       const res = await adminApi.uploadAdminMedia(file, "blog_cover");
-      updateFormData({ coverImage: res.url });
+      const previewOrSignedUrl = resolveDocumentUrl(res.signedUrl || res.url);
+      updateFormData({ coverImage: previewOrSignedUrl });
       setNotification({
         type: "success",
         message: `Uploaded cover image "${res.fileName}".`,
@@ -1096,13 +1097,13 @@ export default function BlogsPage() {
                 </label>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   <input
-                    type="url"
+                    type="text"
                     className="form-input flex-1"
                     value={formData.coverImage || ""}
                     onChange={(e) =>
                       updateFormData({ coverImage: e.target.value })
                     }
-                    placeholder="https://example.com/cover-image.jpg"
+                    placeholder="https://example.com/cover-image.jpg or upload an image"
                   />
                   <input
                     ref={coverFileRef}
@@ -1126,9 +1127,10 @@ export default function BlogsPage() {
                 {formData.coverImage && (
                   <div className="mt-2 flex items-center gap-3">
                     <img
-                      src={formData.coverImage}
+                      src={resolveDocumentUrl(formData.coverImage)}
                       alt="Cover preview"
                       className="h-14 w-24 object-cover rounded border border-subtle"
+                      onError={handleDocumentImageError}
                     />
                     <span className="text-xs text-muted truncate">
                       {formData.coverImage}

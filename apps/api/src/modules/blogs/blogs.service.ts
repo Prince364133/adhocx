@@ -1,5 +1,6 @@
-import { Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ConflictException, Optional } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
+import { StorageService } from '../../common/storage/storage.service';
 import { CreateBlogDto } from './dto/create-blog.dto';
 import { UpdateBlogDto } from './dto/update-blog.dto';
 import { QueryBlogDto } from './dto/query-blog.dto';
@@ -35,7 +36,31 @@ export class BlogsService {
   // In-memory persistent cache / fallback for resilience
   private inMemoryBlogs: BlogPostItem[] = [];
 
-  constructor(private readonly prisma: DatabaseService) {}
+  constructor(
+    private readonly prisma: DatabaseService,
+    @Optional() private readonly storage?: StorageService,
+  ) {}
+
+  /** Strip transient ?exp=&sig= from managed /uploads links before saving to DB. */
+  private normalizeCoverForStorage(raw?: string | null): string | null {
+    const clean = sanitizeImageUrl(raw);
+    if (!clean) return null;
+    const m = clean.split('?')[0].match(/(?:^|\/)(?:api\/v1\/)?uploads\/([^/]+)$/);
+    return m ? `/uploads/${m[1]}` : clean;
+  }
+
+  /** Sign managed /uploads cover paths so Admin & Marketing always receive non-403 URLs. */
+  private async withResolvedCover<T extends { coverImage?: string | null }>(post: T): Promise<T> {
+    if (!post?.coverImage || !this.storage) return post;
+    const m = String(post.coverImage).split('?')[0].match(/(?:^|\/)(?:api\/v1\/)?uploads\/([^/]+)$/);
+    if (!m) return post;
+    const signed = await this.storage.getDocumentAccessUrl(`/uploads/${m[1]}`, 7 * 24 * 60 * 60);
+    return { ...post, coverImage: signed || post.coverImage };
+  }
+
+  private async resolveBlogList<T extends { coverImage?: string | null }>(items: T[]): Promise<T[]> {
+    return Promise.all(items.map((item) => this.withResolvedCover(item)));
+  }
 
   private slugify(text: string): string {
     return text
@@ -93,7 +118,7 @@ export class BlogsService {
 
       if (items.length > 0) {
         return {
-          items,
+          items: await this.resolveBlogList(items),
           meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
         };
       }
@@ -125,7 +150,7 @@ export class BlogsService {
     const items = filtered.slice(skip, skip + limit);
 
     return {
-      items,
+      items: await this.resolveBlogList(items),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -144,7 +169,7 @@ export class BlogsService {
             data: { views: { increment: 1 } },
           })
           .catch(() => {});
-        return { ...blog, views: blog.views + 1 };
+        return this.withResolvedCover({ ...blog, views: blog.views + 1 });
       }
     } catch (e) {
       this.logger.warn(`Prisma getBlogBySlug failed: ${e}`);
@@ -155,7 +180,7 @@ export class BlogsService {
       throw new NotFoundException(`Blog post with slug '${slug}' not found`);
     }
     inMemory.views += 1;
-    return inMemory;
+    return this.withResolvedCover(inMemory);
   }
 
   async getFeaturedBlog(): Promise<BlogPostItem | null> {
@@ -164,11 +189,11 @@ export class BlogsService {
         where: { status: BlogStatus.PUBLISHED },
         orderBy: { views: 'desc' },
       });
-      if (blog) return blog;
+      if (blog) return this.withResolvedCover(blog);
     } catch (_) {}
 
     const published = this.inMemoryBlogs.filter((b) => b.status === BlogStatus.PUBLISHED);
-    return published[0] || null;
+    return published[0] ? this.withResolvedCover(published[0]) : null;
   }
 
   async getCategoriesWithCount(): Promise<{ category: string; count: number }[]> {
@@ -220,7 +245,7 @@ export class BlogsService {
 
       if (items.length > 0) {
         return {
-          items,
+          items: await this.resolveBlogList(items),
           meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
         };
       }
@@ -241,7 +266,7 @@ export class BlogsService {
     const total = filtered.length;
     const items = filtered.slice(skip, skip + limit);
     return {
-      items,
+      items: await this.resolveBlogList(items),
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -249,12 +274,12 @@ export class BlogsService {
   async getBlogAdminById(id: string): Promise<BlogPostItem> {
     try {
       const blog = await this.prisma.blogPost.findUnique({ where: { id } });
-      if (blog) return blog;
+      if (blog) return this.withResolvedCover(blog);
     } catch (_) {}
 
     const found = this.inMemoryBlogs.find((b) => b.id === id);
     if (!found) throw new NotFoundException(`Blog post #${id} not found`);
-    return found;
+    return this.withResolvedCover(found);
   }
 
   async createBlog(dto: CreateBlogDto): Promise<BlogPostItem> {
@@ -277,7 +302,7 @@ export class BlogsService {
           content: sanitizeBlogHtml(dto.content) ?? '',
           category: dto.category,
           tags: dto.tags || [],
-          coverImage: sanitizeImageUrl(dto.coverImage),
+          coverImage: this.normalizeCoverForStorage(dto.coverImage),
           authorName: dto.authorName || 'AdhocX Team',
           authorRole: dto.authorRole || 'Fleet Operations & Mobility Research',
           status,
@@ -290,7 +315,7 @@ export class BlogsService {
       });
 
       this.inMemoryBlogs.unshift(created);
-      return created;
+      return this.withResolvedCover(created);
     } catch (err: any) {
       if (err instanceof ConflictException) throw err;
       this.logger.warn(`Prisma createBlog failed, creating in-memory: ${err}`);
@@ -330,7 +355,7 @@ export class BlogsService {
     try {
       const data: any = { ...dto };
       if (dto.content !== undefined) data.content = sanitizeBlogHtml(dto.content) ?? '';
-      if (dto.coverImage !== undefined) data.coverImage = sanitizeImageUrl(dto.coverImage);
+      if (dto.coverImage !== undefined) data.coverImage = this.normalizeCoverForStorage(dto.coverImage);
       if (slug) data.slug = slug;
       if (readTime) data.readTime = readTime;
       if (status) {
@@ -349,7 +374,7 @@ export class BlogsService {
       if (idx !== -1) {
         this.inMemoryBlogs[idx] = updated;
       }
-      return updated;
+      return this.withResolvedCover(updated);
     } catch (e) {
       this.logger.warn(`Prisma updateBlog failed, updating in-memory: ${e}`);
     }

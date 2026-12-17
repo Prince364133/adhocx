@@ -12,7 +12,7 @@ import {
   Upload,
   UserCheck,
 } from "lucide-react";
-import { adminApi } from "../../lib/api/client";
+import { adminApi, resolveDocumentUrl } from "../../lib/api/client";
 import type {
   AdminFleetSupportMetrics,
   AdminFleetSupportStatusType,
@@ -69,7 +69,7 @@ export const FleetSupportDesk: React.FC = () => {
     setAlert(null);
     try {
       const res = await adminApi.uploadAdminMedia(file, "fleet_support_attachment");
-      setAttachmentUrl(res.signedUrl || res.url);
+      setAttachmentUrl(resolveDocumentUrl(res.signedUrl || res.url));
       setAlert({
         type: "success",
         message: `Uploaded attachment "${res.fileName}".`,
