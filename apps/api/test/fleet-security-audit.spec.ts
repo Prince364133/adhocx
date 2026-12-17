@@ -142,7 +142,7 @@ describe('Fleet Portal Cross-Tenant Penetration & Security Audit (Phase 6)', () 
       'utf8',
     );
     expect(sidebarSrc).toMatch(/href:\s*['"]\/trips['"]/);
-    expect(sidebarSrc).not.toMatch(/href:\s*['"]\/vehicles['"]/);
+    expect(sidebarSrc).toMatch(/href:\s*['"]\/vehicles['"]/);
     expect(sidebarSrc).not.toMatch(/href:\s*['"]\/settings['"]/);
     expect(sidebarSrc).not.toMatch(/href:\s*['"]\/coupons['"]/);
   });

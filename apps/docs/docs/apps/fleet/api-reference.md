@@ -37,6 +37,14 @@ All DTO definitions reside in `packages/contracts/src/dtos/fleet-portal/`.
 | `GET` | `/api/v1/fleet/drivers/:driverId` | Driver profile, 1:1 vehicle, trip history, monthly earnings, payouts | Owner, Manager | `FleetDriverDetailDto` |
 | `PATCH` | `/api/v1/fleet/drivers/:driverId/vehicle` | Reassign or update 1:1 assigned vehicle | Owner only | `ReassignFleetVehicleDto` |
 | `POST` | `/api/v1/fleet/drivers/:driverId/remove` | Remove driver from fleet & free vehicle | Owner only | `{ notes?: string }` |
+| `GET` | `/api/v1/fleet/vehicles/categories` | List active vehicle pricing tiers/categories | Owner, Manager | `VehicleCategory[]` |
+| `POST` | `/api/v1/fleet/vehicles/documents/presign` | Presigned R2 upload URL or multipart fallback for vehicle document | Owner, Manager | `PresignFleetVehicleDocumentDto` |
+| `POST` | `/api/v1/fleet/vehicles/documents/upload` | Direct multipart vehicle document upload fallback | Owner, Manager | Multipart file upload |
+| `GET` | `/api/v1/fleet/vehicles` | List vehicles owned by the authenticated fleet | Owner, Manager | `FleetVehicleDto[]` |
+| `GET` | `/api/v1/fleet/vehicles/:id` | Get vehicle detail, signed documents & upcoming shifts | Owner, Manager | `FleetVehicleDto` |
+| `POST` | `/api/v1/fleet/vehicles` | Add fleet vehicle & submit for Admin verification | Owner, Manager | `CreateFleetVehicleDto` -> `FleetVehicleDto` |
+| `PATCH` | `/api/v1/fleet/vehicles/:id` | Update vehicle details/documents & optionally resubmit | Owner, Manager | `UpdateFleetVehicleDto` -> `FleetVehicleDto` |
+| `DELETE` | `/api/v1/fleet/vehicles/:id` | Remove an idle/unscheduled fleet vehicle | Owner, Manager | `{ deleted: boolean; id: string }` |
 | `GET` | `/api/v1/fleet/live-operations` | Active drivers/rides + `lastRefreshedAt` timestamp | Owner, Manager | `FleetLiveOpsQueryDto` -> `FleetLiveOpsResponseDto` |
 
 ## 3. Earnings, Payouts, Shortfall & Incentives

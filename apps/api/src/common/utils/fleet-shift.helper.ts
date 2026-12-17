@@ -95,19 +95,24 @@ export async function resolveFleetDriverShiftState(
     };
   }
 
-  const fleet =
-    driver.fleet ||
-    (await db.fleet
-      ?.findUnique({
+  let fleet = driver.fleet ?? null;
+  if (!fleet && db.fleet?.findUnique) {
+    try {
+      fleet = await db.fleet.findUnique({
         where: { id: driver.fleetId },
         select: { id: true, name: true, code: true, status: true },
-      })
-      .catch(() => null));
+      });
+    } catch {
+      fleet = null;
+    }
+  }
 
   const fleetStatus = String(fleet?.status || 'ACTIVE');
-  const rawShifts: any[] = db.fleetShift?.findMany
-    ? await db.fleetShift
-        .findMany({
+  let rawShifts: any[] = [];
+  if (db.fleetShift?.findMany) {
+    try {
+      rawShifts =
+        (await db.fleetShift.findMany({
           where: {
             driverId: driver.id,
             fleetId: driver.fleetId,
@@ -131,9 +136,11 @@ export async function resolveFleetDriverShiftState(
           },
           orderBy: { shiftStart: 'asc' },
           take: 10,
-        })
-        .catch(() => [])
-    : [];
+        })) ?? [];
+    } catch {
+      rawShifts = [];
+    }
+  }
 
   const mapped = rawShifts.map(mapShiftRow);
   const nowMs = now.getTime();

@@ -199,8 +199,23 @@ describe('Fleet Portal Support, Notifications & Event Hooks (Phase 5)', () => {
         driver: {
           findFirst: jest.fn().mockResolvedValue({
             id: 'd1',
+            userId: 'u1',
             fullName: 'Aarav',
+            phone: '9876543210',
             vehiclePlate: 'KA01AB1234',
+            verificationStatus: 'VERIFIED',
+          }),
+        },
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'v1',
+            registrationNumber: 'KA01AB1234',
+            vehicleType: 'SEDAN',
+            make: 'Maruti',
+            model: 'Dzire',
+            verificationStatus: 'VERIFIED',
+            insuranceExpiry: null,
+            permitExpiry: null,
           }),
         },
         fleetShift: {
@@ -209,7 +224,22 @@ describe('Fleet Portal Support, Notifications & Event Hooks (Phase 5)', () => {
             id: 's1',
             fleetId: 'fleet-1',
             driverId: 'd1',
-            driver: { fullName: 'Aarav', vehiclePlate: 'KA01AB1234' },
+            vehicleId: 'v1',
+            driver: {
+              id: 'd1',
+              fullName: 'Aarav',
+              phone: '9876543210',
+              vehiclePlate: 'KA01AB1234',
+              verificationStatus: 'VERIFIED',
+            },
+            vehicle: {
+              id: 'v1',
+              registrationNumber: 'KA01AB1234',
+              vehicleType: 'SEDAN',
+              make: 'Maruti',
+              model: 'Dzire',
+              verificationStatus: 'VERIFIED',
+            },
             title: 'Airport Morning Shift',
             shiftStart: now,
             shiftEnd: new Date('2026-11-27T14:00:00.000Z'),
@@ -219,11 +249,15 @@ describe('Fleet Portal Support, Notifications & Event Hooks (Phase 5)', () => {
           }),
         },
         fleetNotification: { create: jest.fn().mockResolvedValue({}) },
+        $transaction: jest.fn().mockImplementation(async (arg: any) =>
+          typeof arg === 'function' ? arg(db) : Promise.all(arg),
+        ),
       };
 
       const service = new FleetShiftsService(db);
       await service.createShift('fleet-1', {
         driverId: 'd1',
+        vehicleId: 'v1',
         title: 'Airport Morning Shift',
         shiftStart: '2026-11-27T08:00:00.000Z',
         shiftEnd: '2026-11-27T14:00:00.000Z',

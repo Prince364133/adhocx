@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FleetDriverDetailDto, FleetDriverSummaryDto } from '@adhocx/contracts';
-import { CalendarClock, Car, ShieldCheck, UserMinus, Users } from 'lucide-react';
+import { CalendarClock, Car, UserMinus, Users } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
 import { FleetFilterBar } from '../../components/common/FleetFilterBar';

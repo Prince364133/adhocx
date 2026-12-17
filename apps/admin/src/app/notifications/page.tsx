@@ -418,11 +418,17 @@ export default function NotificationsPage() {
         }
       } catch (error) {
         if (active) {
-          setBroadcastProgressError(
-            error instanceof Error
-              ? error.message
-              : "Live notification progress could not be loaded.",
-          );
+          const isInitialStartupRace =
+            broadcastInFlightRef.current &&
+            error instanceof Error &&
+            /unavailable or has expired/i.test(error.message);
+          if (!isInitialStartupRace) {
+            setBroadcastProgressError(
+              error instanceof Error
+                ? error.message
+                : "Live notification progress could not be loaded.",
+            );
+          }
         }
       } finally {
         requestInFlight = false;
@@ -875,22 +881,28 @@ export default function NotificationsPage() {
       await loadData();
     } catch (err: any) {
       setIsConfirmBroadcastOpen(false);
+      const requestError =
+        err?.message ||
+        "Failed to dispatch notification. Please verify FCM credentials and backend status.";
       if (operationId) {
         try {
           const progress =
             await adminApi.getNotificationBroadcastProgress(operationId);
           setBroadcastProgress(progress);
-        } catch (progressError) {
-          setBroadcastProgressError(
-            progressError instanceof Error
-              ? progressError.message
-              : "Live delivery progress could not be loaded.",
+        } catch {
+          setBroadcastProgress((current) =>
+            current
+              ? {
+                  ...current,
+                  phase: "FAILED",
+                  updatedAt: new Date().toISOString(),
+                  failureMessage: requestError,
+                }
+              : current,
           );
+          setBroadcastProgressError(null);
         }
       }
-      const requestError =
-        err?.message ||
-        "Failed to dispatch notification. Please verify FCM credentials and backend status.";
       setAlert({
         type: "error",
         message: `${requestError} If the request timed out, check Campaign Details before retrying because the API may still be processing it.`,

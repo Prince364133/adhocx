@@ -53,6 +53,7 @@ const IDS = {
   ticketResolved: '89999999-8999-4899-8899-899999999999',
   notif1: '99999999-9999-4999-8999-999999999999',
   shift1: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  vehicle1: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
   nonExistent: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
 };
 
@@ -432,6 +433,31 @@ describe('Fleet Portal 12-Case HTTP Endpoint & Security Matrix (Phases 2-5)', ()
           status: 'SCHEDULED',
           createdAt: now,
         }),
+      },
+      vehicle: {
+        findFirst: jest.fn().mockImplementation(async ({ where }: any) => {
+          if (where?.id === IDS.vehicle1 && where?.fleetId === IDS.fleet1) {
+            return {
+              id: IDS.vehicle1,
+              registrationNumber: 'KA01AA1111',
+              vehicleType: 'SEDAN',
+              make: 'Maruti',
+              model: 'Dzire',
+              verificationStatus: 'VERIFIED',
+              insuranceExpiry: null,
+              permitExpiry: null,
+            };
+          }
+          return null;
+        }),
+        create: jest.fn().mockImplementation(async ({ data }: any) => ({
+          id: IDS.vehicle1,
+          ...data,
+        })),
+        update: jest.fn().mockImplementation(async ({ where, data }: any) => ({
+          id: where.id,
+          ...data,
+        })),
       },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
       $transaction: jest.fn().mockImplementation(async (arg: any) => {
@@ -886,6 +912,7 @@ describe('Fleet Portal 12-Case HTTP Endpoint & Security Matrix (Phases 2-5)', ()
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({
           driverId: IDS.driver1,
+          vehicleId: IDS.vehicle1,
           title: 'Conflicting Shift',
           shiftStart: '2026-11-27T08:00:00.000Z',
           shiftEnd: '2026-11-27T14:00:00.000Z',

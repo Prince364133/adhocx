@@ -12,6 +12,7 @@ The Fleet Portal (`apps/fleet`, Next.js 14 App Router, port `7008`) follows the 
 
 - **Dashboard** (`/dashboard`)
 - **Driver Management** (`/drivers`)
+- **Vehicle Management** (`/vehicles`)
 - **Trips & Routes** (`/trips`)
 - **Live Operations** (`/live-operations`)
 - **Earnings & Payouts** (`/earnings`)
@@ -20,7 +21,7 @@ The Fleet Portal (`apps/fleet`, Next.js 14 App Router, port `7008`) follows the 
 - **Support Center** (`/support`)
 - **Notifications** (`/notifications`)
 
-Explicitly **excluded** from sidebar navigation: standalone `Trips`, `Vehicles`, `Settings`, and `Coupons` modules.
+Explicitly **excluded** from sidebar navigation: standalone `Settings` and `Coupons` modules.
 
 ## 2. Route, Source & Skeleton Mapping
 
@@ -31,6 +32,7 @@ Explicitly **excluded** from sidebar navigation: standalone `Trips`, `Vehicles`,
 | `/dashboard` | `apps/fleet/src/app/dashboard/page.tsx` | Fleet overview & Fleet Code hub | `DashboardSkeleton` | Copy Fleet Code, controlled regenerate/disable modal, KPI strip, activity chart, status breakdown, recent events |
 | `/drivers` | `apps/fleet/src/app/drivers/page.tsx` | Fleet driver & 1:1 vehicle list | `TablePageSkeleton` | Search/filter, navigate to driver detail, reassign vehicle, confirm removal |
 | `/drivers/[driverId]` | `apps/fleet/src/app/drivers/[driverId]/page.tsx` | Driver detail, rejection analytics & documents | `TablePageSkeleton` | 5-section side menu, daily/monthly rejection charts, KYC document viewer, Excel export |
+| `/vehicles` | `apps/fleet/src/app/vehicles/page.tsx` | Fleet vehicle inventory & document verification | `TablePageSkeleton` | Search/status filter, add/edit/view vehicle drawer, presigned/multipart document upload, delete idle vehicle |
 | `/trips` | `apps/fleet/src/app/trips/page.tsx` | Unified On-Demand & Corporate ETS trips | `TablePageSkeleton` | Filter by driver/status/source/date, export Excel, open trip detail |
 | `/trips/[tripId]` | `apps/fleet/src/app/trips/[tripId]/page.tsx` | Trip detail, map & financial attribution | `TablePageSkeleton` | Interactive SVG route map, client/driver info, timeline events, revenue breakdown |
 | `/live-operations` | `apps/fleet/src/app/live-operations/page.tsx` | Active drivers & rides | `TablePageSkeleton` | `Last refreshed` timestamp, status/driver filters, optional map with automatic table fallback |

@@ -130,6 +130,7 @@ async function bootstrap() {
       'x-correlation-id',
       'x-requested-with',
       'x-razorpay-signature',
+      'x-notification-operation-id',
       'Idempotency-Key',
       'idempotency-key',
     ],
