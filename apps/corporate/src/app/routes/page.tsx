@@ -16,10 +16,11 @@ import {
   Navigation,
   Phone,
   Radio,
-  RefreshCw,
   Route as RouteIcon,
   Search,
+  Settings,
   Users,
+  X,
 } from 'lucide-react';
 import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
 import { routesApi } from '../../lib/api/corporate';
@@ -29,6 +30,9 @@ import { useCorporateRealtime } from '../../lib/realtime/CorporateRealtimeContex
 import { useLazySlice } from '../../lib/hooks/useInfiniteScroll';
 import { Button } from '../../components/common/Buttons/Button';
 import { StatusBadge } from '../../components/common/Badge/StatusBadge';
+import { InlineAlert } from '../../components/common/Status/StateViews';
+import RoutePlanningSettingsPage from '../settings/routing/page';
+import settingsDrawerStyles from './RouteSettingsDrawer.module.css';
 
 function formatShiftDate(value?: string | null): string {
   if (!value) return '—';
@@ -72,6 +76,7 @@ export default function CorporateRoutesPage() {
   const pathname = usePathname();
   const detailQuery = pathname?.startsWith('/manager') ? '?from=manager' : '';
   const session = useSession();
+  const [showRouteSettings, setShowRouteSettings] = useState(false);
 
   const [routes, setRoutes] = useState<RouteListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -118,6 +123,20 @@ export default function CorporateRoutesPage() {
     }, 180);
     return () => clearTimeout(timer);
   }, [session.status, loadRoutes]);
+
+  useEffect(() => {
+    if (!showRouteSettings) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowRouteSettings(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [showRouteSettings]);
 
   useCorporateRealtime(
     [
@@ -202,104 +221,24 @@ export default function CorporateRoutesPage() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 1400, margin: '0 auto' }}>
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: 16,
-          padding: '20px 24px',
-          borderRadius: 12,
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 10,
-              backgroundColor: 'var(--brand-primary-subtle, rgba(var(--brand-primary-rgb), 0.12))',
-              color: 'var(--brand-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <RouteIcon size={20} />
-          </div>
-          <div>
-            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>
-              {session.tenant?.name ? `${session.tenant.name} — Routes & Dispatch` : 'Routes & Dispatch'}
-            </h1>
-            <p style={{ margin: '2px 0 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
-              View employee pickup routes, Google Maps directions, live traffic ETAs, and autonomous dispatch updates.
-            </p>
-          </div>
-        </div>
-
-        <Button
-          variant="secondary"
-          leftIcon={<RefreshCw size={15} />}
-          onClick={() => void loadRoutes()}
-          disabled={loading}
-        >
-          Refresh Routes
-        </Button>
-      </div>
-
-      {/* Platform 6-Hour Cutoff Rule Banner */}
-      <div
-        style={{
-          padding: '12px 16px',
-          borderRadius: 10,
-          backgroundColor: 'rgba(87, 40, 178, 0.08)',
-          border: '1px solid rgba(87, 40, 178, 0.25)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          fontSize: 12.5,
-          color: 'var(--text-primary)',
-        }}
-      >
-        <Clock size={16} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
-        <div>
-          <strong>Standard 6-Hour Platform Rule:</strong> All routes are <strong>ON</strong> by default. Turning a route OFF or modifying rosters/shifts requires <strong>at least 6 hours notice</strong> before pickup — updates inside 6 hours (for example, toggling at 1:00 PM for a 6:00 PM ride) leave that ride running and apply only to trips 6+ hours ahead.
-        </div>
-      </div>
-
+    <div className="cu-page" style={{ maxWidth: 1400, margin: '0 auto' }}>
       {toggleNotice && (
-        <div
-          style={{
-            padding: '12px 16px',
-            borderRadius: 10,
-            backgroundColor: toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.12)' : 'rgba(22, 163, 74, 0.1)',
-            border: `1px solid ${toggleNotice.kind === 'warning' ? 'rgba(217, 119, 6, 0.4)' : 'rgba(22, 163, 74, 0.35)'}`,
-            color: toggleNotice.kind === 'warning' ? '#B45309' : '#15803D',
-            fontSize: 13,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-          }}
-        >
-          <span>{toggleNotice.message}</span>
-          <button
-            type="button"
-            onClick={() => setToggleNotice(null)}
-            style={{ background: 'none', border: 'none', color: 'inherit', fontWeight: 700, cursor: 'pointer' }}
-          >
-            Dismiss
-          </button>
-        </div>
+        <InlineAlert tone={toggleNotice.kind === 'warning' ? 'warning' : 'success'}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <span>{toggleNotice.message}</span>
+            <button
+              type="button"
+              onClick={() => setToggleNotice(null)}
+              style={{ background: 'none', border: 'none', color: 'inherit', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Dismiss
+            </button>
+          </div>
+        </InlineAlert>
       )}
 
       {/* KPI Cards — clickable filters */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+      <div className="cu-kpi-grid">
         <MetricCard
           label="Company Routes"
           value={metrics.total}
@@ -336,7 +275,7 @@ export default function CorporateRoutesPage() {
           loading={loading}
           subtext="10km radius dispatch cron"
           icon={<Radio size={18} />}
-          highlightColor="#D97706"
+          highlightColor="var(--color-warning)"
           active={dispatchFilter === 'SEARCHING' && statusFilter === 'ALL'}
           onClick={() => {
             if (dispatchFilter === 'SEARCHING' && statusFilter === 'ALL') {
@@ -353,7 +292,7 @@ export default function CorporateRoutesPage() {
           loading={loading}
           subtext="Escalated to Operations team"
           icon={<AlertTriangle size={18} />}
-          highlightColor="#DC2626"
+          highlightColor="var(--color-danger)"
           active={dispatchFilter === 'NO_DRIVERS_FOUND' && statusFilter === 'ALL'}
           onClick={() => {
             if (dispatchFilter === 'NO_DRIVERS_FOUND' && statusFilter === 'ALL') {
@@ -368,50 +307,37 @@ export default function CorporateRoutesPage() {
 
       {/* Drivers Not Found Alert Banner */}
       {metrics.noDrivers > 0 && dispatchFilter !== 'NO_DRIVERS_FOUND' && (
-        <div
-          style={{
-            padding: '14px 18px',
-            borderRadius: 10,
-            backgroundColor: 'rgba(220, 38, 38, 0.1)',
-            border: '1px solid rgba(220, 38, 38, 0.35)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#DC2626' }}>
-            <AlertTriangle size={18} />
-            <div>
-              <strong style={{ fontSize: 13 }}>
-                Drivers not found for {metrics.noDrivers} route{metrics.noDrivers === 1 ? '' : 's'}
-              </strong>
-                      <div style={{ fontSize: 12, color: 'var(--text-primary)' }}>
-                No nearby driver accepted during the 10-minute / 10km dispatch search window. Operations dispatchers have been alerted.
+        <InlineAlert tone="danger">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <AlertTriangle size={18} />
+              <div>
+                <strong style={{ fontSize: 13 }}>
+                  Drivers not found for {metrics.noDrivers} route{metrics.noDrivers === 1 ? '' : 's'}
+                </strong>
+                <div style={{ fontSize: 12 }}>
+                  No nearby driver accepted during the 10-minute / 10km dispatch search window. Operations dispatchers have been alerted.
+                </div>
               </div>
             </div>
+            <Button variant="danger" size="sm" onClick={() => setDispatchFilter('NO_DRIVERS_FOUND')}>
+              Filter Unfulfilled Routes
+            </Button>
           </div>
-          <Button variant="danger" size="sm" onClick={() => setDispatchFilter('NO_DRIVERS_FOUND')}>
-            Filter Unfulfilled Routes
-          </Button>
-        </div>
+        </InlineAlert>
       )}
 
       {/* Filters */}
       <div
+        className="cu-card cu-card--flat"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
           gap: 12,
-          padding: '16px 18px',
-          borderRadius: 10,
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
         }}
       >
         <div>
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>
+          <label className="field-label">
             Search Route / Employee / Driver
           </label>
           <div style={{ position: 'relative' }}>
@@ -421,25 +347,17 @@ export default function CorporateRoutesPage() {
             />
             <input
               type="text"
+              className="field-input"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Employee name, phone, cab..."
-              style={{
-                width: '100%',
-                height: 36,
-                padding: '0 10px 0 32px',
-                borderRadius: 8,
-                border: '1px solid var(--border-subtle)',
-                backgroundColor: 'var(--bg-surface-muted)',
-                color: 'var(--text-primary)',
-                fontSize: 12,
-              }}
+              style={{ paddingLeft: 32 }}
             />
           </div>
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>
+          <label className="field-label">
             Shift Date
           </label>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -450,33 +368,18 @@ export default function CorporateRoutesPage() {
               />
               <input
                 type="date"
+                className="field-input"
                 value={shiftDate}
                 onChange={(e) => setShiftDate(e.target.value)}
-                style={{
-                  width: '100%',
-                  height: 36,
-                  padding: '0 8px 0 30px',
-                  borderRadius: 8,
-                  border: '1px solid var(--border-subtle)',
-                  backgroundColor: 'var(--bg-surface-muted)',
-                  color: 'var(--text-primary)',
-                  fontSize: 12,
-                }}
+                style={{ paddingLeft: 30 }}
               />
             </div>
             {shiftDate && (
               <button
                 type="button"
                 onClick={() => setShiftDate('')}
-                style={{
-                  padding: '0 10px',
-                  borderRadius: 8,
-                  border: '1px solid var(--border-subtle)',
-                  backgroundColor: 'var(--bg-surface-muted)',
-                  color: 'var(--text-secondary)',
-                  fontSize: 11,
-                  cursor: 'pointer',
-                }}
+                className="cu-chip"
+                style={{ padding: '0 10px' }}
               >
                 Clear
               </button>
@@ -485,22 +388,14 @@ export default function CorporateRoutesPage() {
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>
+          <label className="field-label">
             Direction
           </label>
           <select
+            className="cu-select"
+            style={{ width: '100%' }}
             value={direction}
             onChange={(e) => setDirection(e.target.value as '' | 'LOGIN' | 'LOGOUT')}
-            style={{
-              width: '100%',
-              height: 36,
-              padding: '0 10px',
-              borderRadius: 8,
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--bg-surface-muted)',
-              color: 'var(--text-primary)',
-              fontSize: 12,
-            }}
           >
             <option value="">All Directions</option>
             <option value="LOGIN">LOGIN (Home -&gt; Office)</option>
@@ -509,22 +404,14 @@ export default function CorporateRoutesPage() {
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>
+          <label className="field-label">
             Dispatch State
           </label>
           <select
+            className="cu-select"
+            style={{ width: '100%' }}
             value={dispatchFilter}
             onChange={(e) => setDispatchFilter(e.target.value)}
-            style={{
-              width: '100%',
-              height: 36,
-              padding: '0 10px',
-              borderRadius: 8,
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--bg-surface-muted)',
-              color: 'var(--text-primary)',
-              fontSize: 12,
-            }}
           >
             <option value="ALL">All Dispatch States</option>
             <option value="PENDING">PENDING</option>
@@ -537,22 +424,37 @@ export default function CorporateRoutesPage() {
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 5 }}>
-            Trip Status
-          </label>
+          <div className="field-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span>Trip Status</span>
+            {session.corporateRole !== 'TRANSPORT' && (
+              <button
+                type="button"
+                aria-label="Route planning settings"
+                aria-haspopup="dialog"
+                aria-expanded={showRouteSettings}
+                onClick={() => setShowRouteSettings(true)}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 6,
+                  padding: 0,
+                  cursor: 'pointer',
+                  backgroundColor: showRouteSettings ? 'var(--brand-primary-subtle)' : 'var(--bg-surface-muted)',
+                  border: `1px solid ${showRouteSettings ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Settings size={14} color={showRouteSettings ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
+              </button>
+            )}
+          </div>
           <select
+            className="cu-select"
+            style={{ width: '100%' }}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            style={{
-              width: '100%',
-              height: 36,
-              padding: '0 10px',
-              borderRadius: 8,
-              border: '1px solid var(--border-subtle)',
-              backgroundColor: 'var(--bg-surface-muted)',
-              color: 'var(--text-primary)',
-              fontSize: 12,
-            }}
           >
             <option value="ALL">All Trip Statuses</option>
             <option value="PLANNED">PLANNED</option>
@@ -565,53 +467,57 @@ export default function CorporateRoutesPage() {
         </div>
       </div>
 
-      {errorMsg && (
+      {showRouteSettings && (
         <div
-          style={{
-            padding: '12px 16px',
-            borderRadius: 8,
-            backgroundColor: 'rgba(220, 38, 38, 0.1)',
-            border: '1px solid rgba(220, 38, 38, 0.35)',
-            color: '#DC2626',
-            fontSize: 13,
+          className={settingsDrawerStyles.overlay}
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowRouteSettings(false);
           }}
         >
-          {errorMsg}
+          <aside
+            className={settingsDrawerStyles.drawer}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Route planning"
+          >
+            <header className={settingsDrawerStyles.header}>
+              <h2 className={settingsDrawerStyles.title}>Route Planning</h2>
+              <button
+                type="button"
+                aria-label="Close route planning"
+                onClick={() => setShowRouteSettings(false)}
+                className={settingsDrawerStyles.closeButton}
+              >
+                <X size={17} />
+              </button>
+            </header>
+            <div className={settingsDrawerStyles.body}>
+              <RoutePlanningSettingsPage />
+            </div>
+          </aside>
         </div>
       )}
 
+      {errorMsg && <InlineAlert tone="danger">{errorMsg}</InlineAlert>}
+
       {/* List */}
       {loading ? (
-        <div
-          style={{
-            padding: 20,
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: 12,
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
+        <div className="cu-card">
           <ContentLoadingSkeleton kind="list" count={5} label="Loading company routes…" />
         </div>
       ) : routes.length === 0 ? (
-        <div
-          style={{
-            padding: 48,
-            textAlign: 'center',
-            backgroundColor: 'var(--bg-surface)',
-            borderRadius: 12,
-            border: '1px dashed var(--border-strong)',
-          }}
-        >
-          <Navigation size={34} style={{ color: 'var(--text-muted)', marginBottom: 10 }} />
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="cu-empty">
+          <Navigation size={34} style={{ color: 'var(--text-muted)', marginBottom: 4 }} />
+          <div className="cu-empty-title">
             No routes found for this filter
           </div>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '6px 0 0' }}>
+          <p className="cu-empty-text">
             Once Operations creates cab routes for your employee roster, every shift route and live map appears here automatically.
           </p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="cu-list">
           {visibleRoutes.map((route) => {
             const effDispatch = getEffectiveDispatchStatus(route);
             const isExhausted = effDispatch === 'NO_DRIVERS_FOUND';

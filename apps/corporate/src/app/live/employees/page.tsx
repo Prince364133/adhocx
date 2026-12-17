@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
 import { Car, MapPin, Radio, Search, User } from 'lucide-react';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
 import { LazyGoogleRouteMap } from '../../../components/maps/LazyGoogleRouteMap';
 import { employeeApi, routesApi } from '../../../lib/api/corporate';
@@ -119,26 +120,25 @@ export default function EmployeeLiveTrackingPage() {
   })) ?? [];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-          Employee Tracking
-        </h1>
-        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-          Employee, route, and GPS details from this company&apos;s active transport records
-        </p>
+    <div className="cu-page">
+      <div className="cu-page-header">
+        <div>
+          <h1 className="cu-page-title">Employee Tracking</h1>
+          <p className="cu-page-subtitle">Employee, route, and GPS details from this company&apos;s active transport records</p>
+        </div>
       </div>
 
-      <div className="surface-card" style={{ padding: 16 }}>
+      <div className="cu-card cu-card--flat" style={{ padding: 16 }}>
         <div style={{ position: 'relative', maxWidth: 480 }}>
-          <Search size={16} color="#94A3B8" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
+          <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
           <input
             type="search"
+            className="field-input"
+            style={{ paddingLeft: 38, height: 40 }}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search employee name, ID, or department..."
             aria-label="Search employees"
-            style={{ width: '100%', height: 40, padding: '0 12px 0 38px', border: '1px solid var(--border-strong)', borderRadius: 8 }}
           />
         </div>
         {loading ? (
@@ -146,25 +146,21 @@ export default function EmployeeLiveTrackingPage() {
             <ContentLoadingSkeleton kind="list" count={4} label="Loading tenant employees and active routes…" />
           </div>
         ) : error ? (
-          <p role="alert" style={{ color: '#B91C1C' }}>{error}</p>
+          <InlineAlert tone="danger">{error}</InlineAlert>
         ) : searchResults.length === 0 ? (
-          <p style={{ color: 'var(--text-secondary)' }}>No tenant employees match this search.</p>
+          <div className="cu-empty" style={{ border: 'none', background: 'transparent' }}>
+            <div className="cu-empty-text" style={{ maxWidth: 'none' }}>No tenant employees match this search.</div>
+          </div>
         ) : (
           <>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+            <div className="cu-chip-row" style={{ marginTop: 14 }}>
               {visibleEmployees.map((employee) => (
                 <button
                   type="button"
                   key={employee.id}
                   onClick={() => setSelectedId(employee.id)}
                   aria-pressed={selectedId === employee.id}
-                  style={{
-                    padding: '7px 10px',
-                    borderRadius: 6,
-                    border: `1px solid ${selectedId === employee.id ? '#5728B2' : 'var(--border-strong)'}`,
-                    background: selectedId === employee.id ? '#EFF6FF' : 'var(--bg-surface)',
-                    cursor: 'pointer',
-                  }}
+                  className={`cu-chip${selectedId === employee.id ? ' cu-chip--active' : ''}`}
                 >
                   {employee.fullName} · {employee.employeeCode}
                 </button>
@@ -180,25 +176,25 @@ export default function EmployeeLiveTrackingPage() {
       </div>
 
       {selectedEmployee && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
-          <section className="surface-card" style={{ padding: 20 }}>
-            <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, marginTop: 0 }}>
+        <div className="cu-grid-2col">
+          <section className="cu-card">
+            <h2 className="cu-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <User size={17} /> {selectedEmployee.fullName}
             </h2>
-            <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, margin: 0 }}>
-              <div><dt>Employee ID</dt><dd>{selectedEmployee.employeeCode}</dd></div>
-              <div><dt>Status</dt><dd>{selectedEmployee.isActive ? 'Active' : 'Inactive'}</dd></div>
-              <div><dt>Department</dt><dd>{selectedEmployee.department ?? '—'}</dd></div>
-              <div><dt>Office</dt><dd>{selectedEmployee.office?.name ?? '—'}</dd></div>
-              <div style={{ gridColumn: '1 / -1' }}>
+            <dl className="cu-kv-grid">
+              <div className="cu-kv"><dt>Employee ID</dt><dd>{selectedEmployee.employeeCode}</dd></div>
+              <div className="cu-kv"><dt>Status</dt><dd>{selectedEmployee.isActive ? 'Active' : 'Inactive'}</dd></div>
+              <div className="cu-kv"><dt>Department</dt><dd>{selectedEmployee.department ?? '—'}</dd></div>
+              <div className="cu-kv"><dt>Office</dt><dd>{selectedEmployee.office?.name ?? '—'}</dd></div>
+              <div className="cu-kv" style={{ gridColumn: '1 / -1' }}>
                 <dt><MapPin size={13} style={{ verticalAlign: 'middle' }} /> Saved pickup address</dt>
                 <dd>{selectedEmployee.locations?.find((location) => location.isDefault)?.addressText ?? selectedEmployee.locations?.[0]?.addressText ?? '—'}</dd>
               </div>
             </dl>
           </section>
 
-          <section className="surface-card" style={{ padding: 20 }}>
-            <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, marginTop: 0 }}>
+          <section className="cu-card">
+            <h2 className="cu-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Car size={17} /> Active route
             </h2>
             {selectedRoute ? (

@@ -188,7 +188,7 @@ export default function BillingDisputesPage() {
           value={openDisputes.length}
           loading={loading}
           icon={<AlertTriangle size={18} />}
-          highlightColor="#D97706"
+          highlightColor="var(--color-warning)"
           onClick={() => setActiveTab((tab) => (tab === 'open' ? 'all' : 'open'))}
           active={activeTab === 'open'}
         />

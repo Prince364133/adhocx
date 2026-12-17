@@ -6,6 +6,8 @@ import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { analyticsApi, routesApi } from '../../../lib/api/corporate';
 import type { Dashboard, RouteListItem } from '../../../lib/api/types';
 import MetricCard from '../../../components/common/Cards/MetricCard';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
@@ -74,27 +76,26 @@ export default function VehicleRouteAnalyticsPage() {
   const { visibleItems: visibleRoutes, hasMore, sentinelRef } = useLazySlice(routes, routes.length, 20);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+    <div className="cu-page">
+      <div className="cu-page-header">
         <div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-            Fleet & Route Analytics
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Route and utilization records reported by the tenant API
-          </p>
+          <h1 className="cu-page-title" style={{ fontSize: 20 }}>Fleet & Route Analytics</h1>
+          <p className="cu-page-subtitle">Route and utilization records reported by the tenant API</p>
         </div>
-        <button
-          type="button"
-          disabled={!tenantId}
-          onClick={() => tenantId && analyticsApi.downloadReport({ tenantId, type: 'trips', format: 'csv' })}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', border: '1px solid var(--border-color)', borderRadius: 6 }}
-        >
-          <Download size={14} /> Export trips CSV
-        </button>
+        <div className="cu-header-controls">
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<Download size={14} />}
+            disabled={!tenantId}
+            onClick={() => tenantId && analyticsApi.downloadReport({ tenantId, type: 'trips', format: 'csv' })}
+          >
+            Export trips CSV
+          </Button>
+        </div>
       </div>
 
-      {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
         <MetricCard label="Active Trips" value={activeTrips.toLocaleString()} loading={loading} icon={<Route size={20} />} category="primary" />
@@ -103,12 +104,12 @@ export default function VehicleRouteAnalyticsPage() {
         <MetricCard label="Late Pickups" value={delayedPickups == null ? '—' : delayedPickups.toLocaleString()} loading={loading} icon={<Route size={20} />} category="warning" />
       </div>
 
-      <section className="surface-card" style={{ padding: 16, color: 'var(--text-secondary)', fontSize: 13 }}>
+      <section className="cu-card cu-card--flat small-text" style={{ color: 'var(--text-secondary)' }}>
         Corridor speed, dead-mileage, EV share, and traffic-buffer metrics are not available from the current tenant API.
       </section>
 
-      <section className="surface-card" style={{ padding: 20 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 700, marginTop: 0 }}>Tenant routes</h2>
+      <section className="cu-card cu-card--flat">
+        <h2 className="cu-card-title">Tenant routes</h2>
         {loading ? (
           <ContentLoadingSkeleton kind="table" count={6} label="Loading route records…" />
         ) : routes.length === 0 ? (

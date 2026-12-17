@@ -16,6 +16,7 @@ import { MetricCard } from '../../components/common/Cards/MetricCard';
 import { FilterBar } from '../../components/common/Filters/FilterBar';
 import { LazyAreaTrendChart } from '../../components/charts/LazyCharts';
 import { useSession } from '../../lib/auth/SessionContext';
+import { InvoiceList } from './InvoiceList';
 
 function formatPaiseToRupees(paise: string | number | null | undefined): string {
   const numericPaise = Number(paise ?? 0);
@@ -158,7 +159,7 @@ export default function BillingOverviewPage() {
           subtext={outstandingPaise > 0 ? 'Balance Due' : invoices.length ? 'No outstanding balance' : 'No invoices'}
           icon={<AlertCircle size={18} />}
           trend={invoices.length ? { value: outstandingPaise > 0 ? 'Pending' : 'Cleared', isAlert: outstandingPaise > 0 } : undefined}
-          highlightColor="#D97706"
+          highlightColor="var(--color-warning)"
           loading={loading}
         />
         <MetricCard
@@ -183,7 +184,7 @@ export default function BillingOverviewPage() {
           subtext={disputes.filter((d) => d.status === 'OPEN').length + ' Open'}
           icon={<Scale size={18} />}
           trend={{ value: `${disputes.filter((dispute) => dispute.status === 'OPEN').length} open`, isAlert: disputes.some((dispute) => dispute.status === 'OPEN') }}
-          highlightColor="#DC2626"
+          highlightColor="var(--color-danger)"
           loading={loading}
         />
       </div>
@@ -258,6 +259,16 @@ export default function BillingOverviewPage() {
           </div>
         </div>
       </div>
+
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>Invoices</h2>
+          <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
+            Search, filter, and download your billing invoices.
+          </p>
+        </div>
+        <InvoiceList showHeading={false} />
+      </section>
     </div>
   );
 }

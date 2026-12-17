@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { Car, RefreshCw, Route, Search, UserCheck } from 'lucide-react';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
 import { routesApi } from '../../../lib/api/corporate';
 import type { CorporateRoute } from '../../../lib/api/types';
@@ -124,22 +126,26 @@ export default function FleetDriverAllocationPage() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+    <div className="cu-page">
+      <div className="cu-page-header">
         <div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-            Fleet & Driver Allocation
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Vehicle and driver assignments from tenant route records
-          </p>
+          <h1 className="cu-page-title" style={{ fontSize: 20 }}>Fleet & Driver Allocation</h1>
+          <p className="cu-page-subtitle">Vehicle and driver assignments from tenant route records</p>
         </div>
-        <button type="button" onClick={() => void loadData()} disabled={loading} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', border: '1px solid var(--border-color)', borderRadius: 6 }}>
-          <RefreshCw size={14} className={loading ? 'spin' : ''} /> Refresh
-        </button>
+        <div className="cu-header-controls">
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<RefreshCw size={14} className={loading ? 'spin' : ''} />}
+            onClick={() => void loadData()}
+            disabled={loading}
+          >
+            Refresh
+          </Button>
+        </div>
       </div>
 
-      {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
       <div className="metric-grid">
         {summaryCards.map((card) => (
@@ -156,25 +162,26 @@ export default function FleetDriverAllocationPage() {
         ))}
       </div>
 
-      <div className="surface-card" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <div className="cu-card cu-card--flat" style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', minWidth: 260, flex: 1 }}>
-          <Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--text-muted)' }} />
+          <Search size={15} style={{ position: 'absolute', left: 10, top: 10, color: 'var(--text-muted)', pointerEvents: 'none' }} />
           <input
             type="search"
+            className="field-input"
+            style={{ paddingLeft: 32 }}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search vehicle, driver, or route..."
             aria-label="Search route assignments"
-            style={{ width: '100%', height: 36, padding: '0 10px 0 32px', border: '1px solid var(--border-color)', borderRadius: 6 }}
           />
         </div>
-        <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by route status" style={{ height: 36, padding: '0 10px', border: '1px solid var(--border-color)', borderRadius: 6 }}>
+        <select className="cu-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by route status">
           <option value="All">All statuses</option>
           {Array.from(new Set(routes.map((route) => route.status))).map((status) => <option key={status} value={status}>{status}</option>)}
         </select>
       </div>
 
-      <section className="surface-card" style={{ padding: 20 }}>
+      <section className="cu-card cu-card--flat">
         {loading ? (
           <ContentLoadingSkeleton kind="table" count={6} label="Loading route assignments…" />
         ) : filteredRoutes.length === 0 ? (

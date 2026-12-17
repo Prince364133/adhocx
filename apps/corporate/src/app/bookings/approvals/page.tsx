@@ -5,17 +5,10 @@ import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import {
   Check,
   X,
-  Search,
-  Filter,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  FileText,
-  User,
-  MapPin,
-  Calendar,
 } from 'lucide-react';
 import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import { tripsApi, tenantApi } from '../../../lib/api/corporate';
 import { BookingRequestItem, Office } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';
@@ -103,25 +96,25 @@ export default function ApprovalsPage() {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {loadError && <div role="alert" className="surface-card" style={{ padding: 16, color: '#B91C1C' }}>{loadError}</div>}
-      {actionError && <div role="alert" className="surface-card" style={{ padding: 16, color: '#B91C1C' }}>{actionError}</div>}
+    <div className="cu-page">
+      {loadError && <InlineAlert tone="danger">{loadError}</InlineAlert>}
+      {actionError && <InlineAlert tone="danger">{actionError}</InlineAlert>}
       {/* Title & Filter Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+      <div className="cu-page-header">
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
+          <h1 className="cu-page-title" style={{ fontSize: 24 }}>
             Approval Inbox
           </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+          <p className="cu-page-subtitle">
             Review and approve pending employee commute requests and ad-hoc allocations
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div className="cu-header-controls">
           <select
+            className="cu-select"
             value={selectedOffice}
             onChange={(e) => setSelectedOffice(e.target.value)}
-            style={{ height: 36, padding: '0 12px', borderRadius: 6, border: '1px solid var(--border-color)', fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', outline: 'none', backgroundColor: 'var(--bg-surface)' }}
           >
             <option value="All Offices">All Offices</option>
             {offices.map((o) => (
@@ -132,51 +125,24 @@ export default function ApprovalsPage() {
       </div>
 
       {/* Main Inbox Card */}
-      <div className="surface-card" style={{ padding: '20px', backgroundColor: 'var(--bg-surface)' }}>
+      <div className="cu-card cu-card--flat">
         {/* Tabs */}
-        <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', marginBottom: '16px', flexWrap: 'wrap' }}>
+        <div className="cu-chip-row" style={{ marginBottom: 16, borderBottom: '1px solid var(--border-subtle)', paddingBottom: 12 }}>
           <button
             onClick={() => setActiveTab('all')}
-            style={{
-              padding: '8px 16px',
-              fontSize: '13px',
-              fontWeight: 700,
-              border: 'none',
-              backgroundColor: 'transparent',
-              color: activeTab === 'all' ? 'var(--brand-primary)' : 'var(--text-secondary)',
-              borderBottom: `2px solid ${activeTab === 'all' ? 'var(--brand-primary)' : 'transparent'}`,
-              cursor: 'pointer',
-            }}
+            className={`cu-chip${activeTab === 'all' ? ' cu-chip--active' : ''}`}
           >
             All Pending ({items.length})
           </button>
           <button
             onClick={() => setActiveTab('login')}
-            style={{
-              padding: '8px 16px',
-              fontSize: '13px',
-              fontWeight: 700,
-              border: 'none',
-              backgroundColor: 'transparent',
-              color: activeTab === 'login' ? 'var(--brand-primary)' : 'var(--text-secondary)',
-              borderBottom: `2px solid ${activeTab === 'login' ? 'var(--brand-primary)' : 'transparent'}`,
-              cursor: 'pointer',
-            }}
+            className={`cu-chip${activeTab === 'login' ? ' cu-chip--active' : ''}`}
           >
             Login Commutes ({items.filter((i) => i.direction === 'LOGIN').length})
           </button>
           <button
             onClick={() => setActiveTab('logout')}
-            style={{
-              padding: '8px 16px',
-              fontSize: '13px',
-              fontWeight: 700,
-              border: 'none',
-              backgroundColor: 'transparent',
-              color: activeTab === 'logout' ? 'var(--brand-primary)' : 'var(--text-secondary)',
-              borderBottom: `2px solid ${activeTab === 'logout' ? 'var(--brand-primary)' : 'transparent'}`,
-              cursor: 'pointer',
-            }}
+            className={`cu-chip${activeTab === 'logout' ? ' cu-chip--active' : ''}`}
           >
             Logout Commutes ({items.filter((i) => i.direction === 'LOGOUT').length})
           </button>
@@ -186,98 +152,68 @@ export default function ApprovalsPage() {
         {loading ? (
           <ContentLoadingSkeleton kind="table" count={6} label="Loading pending approvals…" />
         ) : filteredItems.length === 0 ? (
-          <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-            Inbox clean! No pending requests awaiting review or approval.
+          <div className="cu-empty" style={{ border: 'none', background: 'transparent' }}>
+            <div className="cu-empty-text" style={{ maxWidth: 'none' }}>
+              Inbox clean! No pending requests awaiting review or approval.
+            </div>
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+          <div className="table-scroll">
+            <table className="data-table">
               <thead>
-                <tr style={{ backgroundColor: 'var(--bg-surface-muted)', borderBottom: '1px solid var(--border-color)' }}>
-                  <th style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--text-secondary)' }}>Request ID</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--text-secondary)' }}>Employee</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--text-secondary)' }}>Direction</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--text-secondary)' }}>Office Campus</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--text-secondary)' }}>Shift / Date</th>
-                  <th style={{ padding: '12px 14px', fontWeight: 600, color: 'var(--text-secondary)', textAlign: 'right' }}>Action</th>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Employee</th>
+                  <th>Direction</th>
+                  <th>Office Campus</th>
+                  <th>Shift / Date</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleItems.map((req) => (
-                  <tr key={req.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                    <td style={{ padding: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  <tr key={req.id}>
+                    <td style={{ fontWeight: 700 }}>
                       {req.id.slice(0, 8)}
                     </td>
-                    <td style={{ padding: '14px' }}>
-                      <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>
                         {req.employee?.fullName || '—'}
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      <div className="cu-kpi-sub">
                         {req.employee?.employeeCode || '—'}
                       </div>
                     </td>
-                    <td style={{ padding: '14px' }}>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          backgroundColor: req.direction === 'LOGIN' ? 'var(--color-blue-bg)' : 'var(--color-warning-bg)',
-                          color: req.direction === 'LOGIN' ? 'var(--brand-primary)' : '#D97706',
-                          border: '1px solid currentColor',
-                        }}
-                      >
+                    <td>
+                      <span className={`cu-pill ${req.direction === 'LOGIN' ? 'cu-pill--info' : 'cu-pill--warning'}`}>
                         {req.direction === 'LOGIN' ? 'Login Pickup' : 'Logout Drop'}
                       </span>
                     </td>
-                    <td style={{ padding: '14px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    <td className="small-text" style={{ color: 'var(--text-secondary)' }}>
                       {req.roster?.office?.name || '—'}
                     </td>
-                    <td style={{ padding: '14px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    <td className="small-text" style={{ color: 'var(--text-secondary)' }}>
                       {req.scheduledDate} {req.shiftTime}
                     </td>
-                    <td style={{ padding: '14px', textAlign: 'right' }}>
+                    <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
-                        <button
+                        <Button
+                          variant="success"
+                          size="sm"
+                          leftIcon={<Check size={12} />}
                           onClick={() => handleApprove(req.id, req.id.slice(0, 8))}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            padding: '6px 12px',
-                            borderRadius: 4,
-                            backgroundColor: 'var(--color-success)',
-                            color: '#FFFFFF',
-                            border: 'none',
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                          }}
                         >
-                          <Check size={12} />
-                          <span>Approve</span>
-                        </button>
-
-                        <button
+                          Approve
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          leftIcon={<X size={12} />}
                           onClick={() => handleReject(req.id, req.id.slice(0, 8))}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            padding: '6px 12px',
-                            borderRadius: 4,
-                            backgroundColor: 'var(--bg-surface)',
-                            color: '#DC2626',
-                            border: '1px solid var(--color-danger-border)',
-                            fontSize: '11px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                          }}
+                          style={{ color: 'var(--color-danger-text)', borderColor: 'var(--color-danger-border)' }}
                         >
-                          <X size={12} />
-                          <span>Reject</span>
-                        </button>
+                          Reject
+                        </Button>
                       </div>
                     </td>
                   </tr>

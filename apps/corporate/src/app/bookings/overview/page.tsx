@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
 import { AlertTriangle, CheckCircle2, Clock, RefreshCw, Ticket, XCircle } from 'lucide-react';
 import { MetricCard } from '../../../components/common/Cards/MetricCard';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import { LazyDonutChart } from '../../../components/charts/LazyCharts';
 import { analyticsApi } from '../../../lib/api/corporate';
 import type { Dashboard } from '../../../lib/api/types';
@@ -68,16 +70,26 @@ export default function BookingOverviewPage() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+    <div className="cu-page">
+      <header className="cu-page-header">
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>Booking Overview</h1>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>Request status counts from the tenant analytics API.</p>
+          <h1 className="cu-page-title">Booking Overview</h1>
+          <p className="cu-page-subtitle">Request status counts from the tenant analytics API.</p>
         </div>
-        <button type="button" onClick={() => setRefreshKey((key) => key + 1)} disabled={loading}><RefreshCw size={14} /> Refresh</button>
+        <div className="cu-header-controls">
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<RefreshCw size={14} />}
+            onClick={() => setRefreshKey((key) => key + 1)}
+            disabled={loading}
+          >
+            Refresh
+          </Button>
+        </div>
       </header>
 
-      {error && <p role="alert" style={{ color: 'var(--color-danger)' }}>{error}</p>}
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
       <div className="metric-grid">
         {metrics.map((metric) => (
           <MetricCard
@@ -91,12 +103,12 @@ export default function BookingOverviewPage() {
         ))}
       </div>
       {loading ? (
-        <section className="surface-card" style={{ padding: 20, maxWidth: 620 }}>
+        <section className="cu-card cu-card--flat">
           <ContentLoadingSkeleton kind="chart" height={220} label="Loading request breakdown…" />
         </section>
       ) : !error ? (
-        <section className="surface-card" style={{ padding: 20, maxWidth: 620 }}>
-          <h2 style={{ marginTop: 0, fontSize: 15 }}>Requests by status</h2>
+        <section className="cu-card cu-card--flat" style={{ maxWidth: 620 }}>
+          <h2 className="cu-card-title" style={{ marginTop: 0 }}>Requests by status</h2>
           {segments.length ? (
             <LazyMount
               minHeight={220}

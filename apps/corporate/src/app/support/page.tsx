@@ -607,10 +607,10 @@ export default function SupportOverviewPage() {
         </button>
       </header>
 
-      <section className={styles.summaryGrid} aria-label="Support ticket summary">
+      <section className="cu-summary-grid" aria-label="Support ticket summary">
         <MetricCard label="Loaded Tickets" value={ticketSummary.total} loading={loading} icon={<Ticket size={18} />} highlightColor="var(--brand-primary)" />
         <MetricCard label="Open" value={ticketSummary.open} loading={loading} icon={<AlertCircle size={18} />} highlightColor="var(--color-warning)" />
-        <MetricCard label="In Progress" value={ticketSummary.inProgress} loading={loading} icon={<Clock size={18} />} highlightColor="var(--color-blue-text, #0284C7)" />
+        <MetricCard label="In Progress" value={ticketSummary.inProgress} loading={loading} icon={<Clock size={18} />} highlightColor="var(--color-info)" />
         <MetricCard label="Resolved" value={ticketSummary.resolved} loading={loading} icon={<CheckCircle2 size={18} />} highlightColor="var(--color-success)" />
       </section>
 

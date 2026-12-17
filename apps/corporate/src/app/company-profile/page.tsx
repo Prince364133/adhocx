@@ -15,6 +15,7 @@ type SectionId = 'organization' | 'legal' | 'managers';
 type Feedback = { kind: 'success' | 'error'; text: string } | null;
 type ManagerDraft = {
   fullName: string;
+  email: string;
   phone: string;
   password: string;
 };
@@ -50,6 +51,7 @@ const SECTIONS: Array<{ id: SectionId; label: string; icon: React.ReactNode }> =
 
 const initialManagerDraft: ManagerDraft = {
   fullName: '',
+  email: '',
   phone: '',
   password: '',
 };
@@ -492,6 +494,7 @@ export default function CompanyProfilePage() {
     event.preventDefault();
     if (!tenantId || submissionInProgress.current) return;
     const fullName = managerDraft.fullName.trim();
+    const email = managerDraft.email.trim().toLowerCase();
     const normalizedPhone = normalizeMobileNumber(managerDraft.phone);
     const password = managerDraft.password;
 
@@ -530,6 +533,7 @@ export default function CompanyProfilePage() {
     try {
       await usersApi.invite(tenantId, {
         fullName,
+        email: email || undefined,
         phone: normalizedPhone,
         password,
         corporateRole: 'TRANSPORT',
@@ -964,7 +968,7 @@ export default function CompanyProfilePage() {
                       <SearchBox
                         value={search}
                         onChange={setSearch}
-                        placeholder="Search managers by name or mobile number"
+                        placeholder="Search managers by name, email, or mobile number"
                       />
                       {!managers.length ? (
                         <EmptyState>No managers are configured for this organization.</EmptyState>
@@ -973,6 +977,7 @@ export default function CompanyProfilePage() {
                           <thead>
                             <tr>
                               <Th>Name</Th>
+                              <Th>Email</Th>
                               <Th>Mobile number</Th>
                               <Th>Status</Th>
                               <Th>Actions</Th>
@@ -988,6 +993,7 @@ export default function CompanyProfilePage() {
                                   <Td strong>
                                     {managerDisplayName(manager, profileTenant?.primaryContactName)}
                                   </Td>
+                                  <Td>{manager.email || '—'}</Td>
                                   <Td>{manager.phone || '—'}</Td>
                                   <Td>
                                     <StatusBadge status={manager.status} size="sm" />
@@ -1039,7 +1045,7 @@ export default function CompanyProfilePage() {
         isOpen={dialog === 'manager'}
         onClose={closeDialog}
         title="Add manager"
-        subtitle="Create a manager account with a name, mobile number, and password."
+        subtitle="Create a manager account with a name, email, mobile number, and password."
       >
         <form onSubmit={submitManager} className={styles.form}>
           <Field
@@ -1048,6 +1054,13 @@ export default function CompanyProfilePage() {
             required
             placeholder="e.g. Priya Sharma"
             onChange={(fullName) => setManagerDraft((draft) => ({ ...draft, fullName }))}
+          />
+          <Field
+            label="Email address"
+            type="email"
+            value={managerDraft.email}
+            placeholder="e.g. priya@example.com"
+            onChange={(email) => setManagerDraft((draft) => ({ ...draft, email }))}
           />
           <Field
             label="Mobile number"

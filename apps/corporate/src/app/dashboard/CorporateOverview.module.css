@@ -170,94 +170,6 @@
   gap: 14px;
 }
 
-.kpiGrid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.kpiGridThree {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.kpiCard,
-.kpiCardStatic {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 15px 17px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  text-decoration: none;
-  color: inherit;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-}
-
-.kpiCard {
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-}
-
-.kpiCard:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
-  transform: translateY(-1px);
-}
-
-.kpiTopRow {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.kpiIcon {
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.kpiLabel {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.kpiValueRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.kpiValue {
-  font-size: 27px;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.kpiChevron {
-  color: var(--text-muted);
-  opacity: 0.7;
-  flex-shrink: 0;
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.kpiCard:hover .kpiChevron {
-  transform: translateX(2px);
-  opacity: 1;
-}
-
 .infoTrigger {
   position: relative;
   display: inline-flex;
@@ -1008,20 +920,8 @@
   transition: width 0.35s ease;
 }
 
-@media (max-width: 1180px) {
-  .kpiGrid {
-    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-  }
-}
-
 @media (max-width: 1024px) {
   .twoColGrid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 720px) {
-  .kpiGridThree {
     grid-template-columns: 1fr;
   }
 }

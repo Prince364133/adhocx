@@ -795,10 +795,10 @@ function EmployeeSupportPageContent() {
         </div>
       )}
 
-      <section className={styles.summaryGrid} aria-label="Complaint summary">
+      <section className="cu-summary-grid" aria-label="Complaint summary">
         <MetricCard label="Total Tickets" value={counts.total} loading={complaints === null} icon={<MessageCircle size={18} />} highlightColor="var(--brand-primary)" onClick={() => setCardStatus('')} active={!statusFilter} />
         <MetricCard label="Open" value={counts.open} loading={complaints === null} icon={<CircleAlert size={18} />} highlightColor="var(--color-warning)" onClick={() => setCardStatus('Open')} active={statusFilter === 'Open'} />
-        <MetricCard label="In Progress" value={counts.inProgress} loading={complaints === null} icon={<Clock3 size={18} />} highlightColor="var(--color-blue-text, #0284C7)" onClick={() => setCardStatus('In Progress')} active={statusFilter === 'In Progress'} />
+        <MetricCard label="In Progress" value={counts.inProgress} loading={complaints === null} icon={<Clock3 size={18} />} highlightColor="var(--color-info)" onClick={() => setCardStatus('In Progress')} active={statusFilter === 'In Progress'} />
         <MetricCard label="Resolved" value={counts.resolved} loading={complaints === null} icon={<CheckCircle2 size={18} />} highlightColor="var(--color-success)" onClick={() => setCardStatus('Resolved')} active={statusFilter === 'Resolved'} />
       </section>
 

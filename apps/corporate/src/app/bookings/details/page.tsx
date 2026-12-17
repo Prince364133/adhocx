@@ -5,22 +5,15 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { PageLoadingSkeleton } from '@adhocx/ui/page-loading';
 import {
   Car,
-  User,
-  MapPin,
-  Calendar,
-  Clock,
   CheckCircle2,
-  AlertTriangle,
-  Edit2,
+  MapPin,
   XCircle,
-  FileText,
-  History,
-  Route,
-  ArrowRight,
 } from 'lucide-react';
 import { tripsApi } from '../../../lib/api/corporate';
 import type { BookingRequestItem } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 
 function BookingDetailsContent() {
   const { tenantId } = useSession();
@@ -103,8 +96,10 @@ function BookingDetailsContent() {
 
   if (!booking) {
     return (
-      <div className="surface-card" style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-        {loadError ? <span role="alert">{loadError}</span> : 'Booking request not found.'}
+      <div className="cu-empty">
+        <div className="cu-empty-text">
+          {loadError ? <span role="alert">{loadError}</span> : 'Booking request not found.'}
+        </div>
       </div>
     );
   }
@@ -116,102 +111,86 @@ function BookingDetailsContent() {
   const initials = empName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase();
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="cu-page">
       {/* Title & Action Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+      <div className="cu-page-header">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
+            <h1 className="cu-page-title" style={{ fontSize: 24 }}>
               Booking Details — {reqShortId}
             </h1>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 800,
-                padding: '2px 8px',
-                borderRadius: 'var(--radius-pill)',
-                backgroundColor: booking.status === 'COMPLETED' ? 'var(--color-success-bg)' : 'var(--color-blue-bg)',
-                color: booking.status === 'COMPLETED' ? 'var(--color-success)' : 'var(--brand-primary)',
-                border: '1px solid currentColor',
-              }}
-            >
+            <span className={`cu-pill ${booking.status === 'COMPLETED' ? 'cu-pill--success' : 'cu-pill--info'}`}>
               {booking.status}
             </span>
           </div>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+          <p className="cu-page-subtitle">
             Complete booking request and vehicle allocation details
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button
-            type="button"
+        <div className="cu-header-controls">
+          <Button
+            variant="danger"
+            size="sm"
+            leftIcon={<XCircle size={14} />}
             onClick={() => void handleCancel()}
             disabled={cancelling || Boolean(actionMessage) || booking.status === 'CANCELLED'}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              backgroundColor: 'var(--color-danger-bg)',
-              color: '#DC2626',
-              border: '1px solid var(--color-danger-border)',
-              borderRadius: 'var(--radius-md)',
-              padding: '8px 14px',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: cancelling || actionMessage || booking.status === 'CANCELLED' ? 'not-allowed' : 'pointer',
-            }}
           >
-            <XCircle size={14} />
-            <span>{cancelling ? 'Cancelling…' : booking.status === 'CANCELLED' ? 'Cancelled' : 'Cancel Request'}</span>
-          </button>
+            {cancelling ? 'Cancelling…' : booking.status === 'CANCELLED' ? 'Cancelled' : 'Cancel Request'}
+          </Button>
         </div>
       </div>
       {(actionError || actionMessage) && (
-        <div
-          role={actionError ? 'alert' : 'status'}
-          className="surface-card"
-          style={{ padding: 12, color: actionError ? '#B91C1C' : '#15803D' }}
-        >
+        <InlineAlert tone={actionError ? 'danger' : 'success'}>
           {actionError || actionMessage}
-        </div>
+        </InlineAlert>
       )}
 
       {/* Main 2-Column Details Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '20px' }}>
+      <div className="cu-grid-2col">
         {/* Left: Employee Profile & Booking Request Info */}
-        <div className="surface-card" style={{ padding: '24px', backgroundColor: 'var(--bg-surface)' }}>
+        <div className="cu-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
-            <div style={{ width: 48, height: 48, borderRadius: '50%', backgroundColor: 'var(--brand-action)', color: '#FFFFFF', fontSize: '16px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: '50%',
+                backgroundColor: 'var(--brand-action)',
+                color: '#FFFFFF',
+                fontSize: '16px',
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               {initials}
             </div>
             <div>
               <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>{empName}</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{empCode}</div>
+              <div className="small-text" style={{ color: 'var(--text-secondary)' }}>{empCode}</div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Destination Office</span>
-              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>{officeName}</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
+            <div className="cu-kv">
+              <span className="cu-kv-label">Destination Office</span>
+              <span className="cu-kv-value">{officeName}</span>
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Assigned Shift</span>
-              <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>{booking.scheduledDate} {booking.shiftTime}</span>
+            <div className="cu-kv">
+              <span className="cu-kv-label">Assigned Shift</span>
+              <span className="cu-kv-value">{booking.scheduledDate} {booking.shiftTime}</span>
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Direction</span>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--brand-primary)', backgroundColor: 'var(--color-blue-bg)', padding: '2px 8px', borderRadius: 4 }}>
+            <div className="cu-kv">
+              <span className="cu-kv-label">Direction</span>
+              <span className={`cu-pill ${booking.direction === 'LOGIN' ? 'cu-pill--info' : 'cu-pill--warning'}`}>
                 {booking.direction === 'LOGIN' ? 'Login Pickup' : 'Logout Drop'}
               </span>
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>Department</span>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+            <div className="cu-kv">
+              <span className="cu-kv-label">Department</span>
+              <span className="cu-kv-value cu-kv-value--sm">
                 {booking.employee?.department || '—'}
               </span>
             </div>
@@ -219,16 +198,13 @@ function BookingDetailsContent() {
         </div>
 
         {/* Right: Trip Assignment & Live Progress */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div className="surface-card" style={{ padding: '24px', backgroundColor: 'var(--bg-surface)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-                Fulfillment Status
-              </h3>
-              <span style={{ fontSize: '12px', color: 'var(--color-success)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                {booking.status}
-              </span>
-            </div>
+        <div className="cu-card">
+          <div className="cu-card-header" style={{ marginBottom: 16 }}>
+            <h3 className="cu-card-title">Fulfillment Status</h3>
+            <span className="small-text" style={{ color: 'var(--color-success)', fontWeight: 700 }}>
+              {booking.status}
+            </span>
+          </div>
 
             {/* Progress Step Bar */}
             {(() => {
@@ -349,7 +325,6 @@ function BookingDetailsContent() {
                 </div>
               );
             })()}
-          </div>
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { Calendar, ChevronDown, RefreshCw } from 'lucide-react';
 import { schedulingApi } from '../../../lib/api/corporate';
 import type { ShiftTemplate } from '../../../lib/api/types';
 import { useSession } from '../../../lib/auth/SessionContext';
+import { Button } from '../Buttons/Button';
 
 export interface FilterBarShiftOption {
   value: string;
@@ -109,62 +110,28 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     setTimeout(() => setIsRefreshing(false), 800);
   };
 
-  const selectStyle: React.CSSProperties = {
-    appearance: 'none',
-    backgroundColor: 'var(--bg-surface, #FFFFFF)',
-    border: '1px solid var(--border-subtle, #E2E8F0)',
-    borderRadius: 'var(--radius-md, 6px)',
-    padding: '7px 32px 7px 12px',
-    fontSize: '12px',
-    fontWeight: 600,
-    color: 'var(--text-secondary, #475569)',
-    cursor: 'pointer',
-    boxShadow: 'var(--shadow-xs)',
-    outline: 'none',
-    transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
-  };
+  const selectClass = 'cu-select';
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        gap: '10px',
-        flexWrap: 'wrap',
-      }}
-    >
+    <div className="cu-header-controls" style={{ justifyContent: 'flex-end' }}>
       {/* Live Indicator Pill */}
       {liveStatusText && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            backgroundColor: 'var(--color-success-bg)',
-            color: 'var(--color-success)',
-            border: '1px solid var(--color-success-border)',
-            borderRadius: 'var(--radius-pill)',
-            padding: '5px 12px',
-            fontSize: '12px',
-            fontWeight: 700,
-          }}
-        >
-          <span className="pulse-green" />
+        <div className="cu-pill cu-pill--live" style={{ padding: '5px 12px', fontSize: '12px' }}>
+          <span className="cu-live-dot cu-live-dot--pulse" />
           <span>{liveStatusText}</span>
         </div>
       )}
 
       {/* Offices Dropdown */}
       {showOffices && (
-        <div style={{ position: 'relative' }}>
+        <div className="cu-select-wrap">
           <select
             value={activeOffice}
             onChange={(e) => {
               setInternalOffice(e.target.value);
               onOfficeChange?.(e.target.value);
             }}
-            style={selectStyle}
+            className={selectClass}
           >
             <option value="All Offices">All Offices</option>
             {offices.map((o) => (
@@ -173,53 +140,28 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               </option>
             ))}
           </select>
-          <ChevronDown
-            size={14}
-            color="var(--text-muted, #64748B)"
-            style={{
-              position: 'absolute',
-              right: '10px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              pointerEvents: 'none',
-            }}
-          />
+          <ChevronDown size={14} className="cu-select-chevron" />
         </div>
       )}
 
       {/* Date Range Pill */}
       {showDateRange && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            backgroundColor: 'var(--bg-surface, #FFFFFF)',
-            border: '1px solid var(--border-subtle, #E2E8F0)',
-            borderRadius: 'var(--radius-md, 6px)',
-            padding: '7px 12px',
-            fontSize: '12px',
-            fontWeight: 600,
-            color: 'var(--text-secondary, #475569)',
-            boxShadow: 'var(--shadow-xs)',
-            transition: 'background-color 0.15s ease, border-color 0.15s ease',
-          }}
-        >
-          <Calendar size={13} color="var(--text-muted, #64748B)" />
+        <div className="cu-pill" style={{ padding: '7px 12px', fontSize: '12px', gap: '6px' }}>
+          <Calendar size={13} color="var(--text-muted)" />
           <span>{resolvedDateLabel}</span>
         </div>
       )}
 
       {/* Shifts Dropdown */}
       {showShifts && (
-        <div style={{ position: 'relative' }}>
+        <div className="cu-select-wrap">
           <select
             value={activeShift}
             onChange={(e) => {
               setInternalShift(e.target.value);
               onShiftChange?.(e.target.value);
             }}
-            style={selectStyle}
+            className={selectClass}
           >
             <option value="All Shifts">All Shifts</option>
             {shiftOptions.map((opt) => (
@@ -228,59 +170,39 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               </option>
             ))}
           </select>
-          <ChevronDown
-            size={14}
-            color="var(--text-muted, #64748B)"
-            style={{
-              position: 'absolute',
-              right: '10px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              pointerEvents: 'none',
-            }}
-          />
+          <ChevronDown size={14} className="cu-select-chevron" />
         </div>
       )}
 
       {/* Trip Types Dropdown */}
       {showTripTypes && (
-        <div style={{ position: 'relative' }}>
+        <div className="cu-select-wrap">
           <select
             value={activeTripType}
             onChange={(e) => {
               setInternalTripType(e.target.value);
               onTripTypeChange?.(e.target.value);
             }}
-            style={selectStyle}
+            className={selectClass}
           >
             <option value="All Trip Types">All Trip Types</option>
             <option value="LOGIN">Login (Pickup)</option>
             <option value="LOGOUT">Logout (Drop)</option>
           </select>
-          <ChevronDown
-            size={14}
-            color="var(--text-muted, #64748B)"
-            style={{
-              position: 'absolute',
-              right: '10px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              pointerEvents: 'none',
-            }}
-          />
+          <ChevronDown size={14} className="cu-select-chevron" />
         </div>
       )}
 
       {/* Exception Types Dropdown */}
       {showExceptionTypes && (
-        <div style={{ position: 'relative' }}>
+        <div className="cu-select-wrap">
           <select
             value={activeExceptionType}
             onChange={(e) => {
               setInternalExceptionType(e.target.value);
               onExceptionTypeChange?.(e.target.value);
             }}
-            style={selectStyle}
+            className={selectClass}
           >
             <option value="All Exception Types">All Exception Types</option>
             <option value="Delayed Pickups">Delayed Pickups</option>
@@ -289,43 +211,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             <option value="Route Deviations">Route Deviations</option>
             <option value="Safety Alerts">Safety Alerts</option>
           </select>
-          <ChevronDown
-            size={14}
-            color="var(--text-muted, #64748B)"
-            style={{
-              position: 'absolute',
-              right: '10px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              pointerEvents: 'none',
-            }}
-          />
+          <ChevronDown size={14} className="cu-select-chevron" />
         </div>
       )}
 
       {showRefresh && (
-        <button
-          type="button"
-          onClick={handleRefresh}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            backgroundColor: 'var(--brand-action)',
-            color: '#FFFFFF',
-            border: 'none',
-            borderRadius: 'var(--radius-md, 6px)',
-            padding: '7px 14px',
-            fontSize: '12px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            boxShadow: '0 1px 2px rgba(var(--brand-primary-rgb), 0.2)',
-            transition: 'background-color 0.15s ease',
-          }}
-        >
-          <RefreshCw size={12} className={isRefreshing ? 'spin' : ''} />
-          <span>Refresh</span>
-        </button>
+        <Button size="sm" onClick={handleRefresh} leftIcon={<RefreshCw size={12} className={isRefreshing ? 'spin' : ''} />}>
+          Refresh
+        </Button>
       )}
     </div>
   );

@@ -54,19 +54,32 @@ function prepare() {
   const fileEnv = fs.existsSync(envFile) ? dotenv.parse(fs.readFileSync(envFile)) : {};
   const env = { ...fileEnv, ...process.env };
 
-  const postgresPassword = env.POSTGRES_PASSWORD || env.DB_PASSWORD;
-  if (!postgresPassword) {
-    throw new Error('Set POSTGRES_PASSWORD or DB_PASSWORD in the repository-root .env for local Compose.');
+  const existingDatabaseUrl = env.DATABASE_URL;
+  let useRemoteDatabase = false;
+  if (existingDatabaseUrl) {
+    try {
+      const hostname = new URL(existingDatabaseUrl).hostname;
+      useRemoteDatabase = !['localhost', '127.0.0.1', '::1', '0.0.0.0'].includes(hostname);
+    } catch {
+      // Malformed URL: fall through and rebuild the local Compose URL.
+    }
   }
 
-  const postgresUser = env.POSTGRES_USER || env.DB_USER || 'adhocx_user';
-  const postgresDatabase = env.POSTGRES_DB || env.DB_NAME || 'adhocx';
-  const postgresPort = env.DB_PORT || '5432';
-  const redisPort = env.REDIS_PORT || '6379';
+  if (!useRemoteDatabase) {
+    const postgresPassword = env.POSTGRES_PASSWORD || env.DB_PASSWORD;
+    if (!postgresPassword) {
+      throw new Error('Set POSTGRES_PASSWORD or DB_PASSWORD in the repository-root .env for local Compose.');
+    }
 
-  env.DATABASE_URL =
-    `postgresql://${encodeURIComponent(postgresUser)}:${encodeURIComponent(postgresPassword)}` +
-    `@127.0.0.1:${encodeURIComponent(postgresPort)}/${encodeURIComponent(postgresDatabase)}?schema=public`;
+    const postgresUser = env.POSTGRES_USER || env.DB_USER || 'adhocx_user';
+    const postgresDatabase = env.POSTGRES_DB || env.DB_NAME || 'adhocx';
+    const postgresPort = env.DB_PORT || '5432';
+
+    env.DATABASE_URL =
+      `postgresql://${encodeURIComponent(postgresUser)}:${encodeURIComponent(postgresPassword)}` +
+      `@127.0.0.1:${encodeURIComponent(postgresPort)}/${encodeURIComponent(postgresDatabase)}?schema=public`;
+  }
+  const redisPort = env.REDIS_PORT || '6379';
   env.REDIS_URL = `redis://127.0.0.1:${encodeURIComponent(redisPort)}`;
   env.REDIS_HOST = '127.0.0.1';
   env.REDIS_PORT = redisPort;

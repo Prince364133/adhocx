@@ -6,6 +6,8 @@ import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { billingApi, tenantApi } from '../../../lib/api/corporate';
 import type { CostCenter, Invoice } from '../../../lib/api/types';
 import MetricCard from '../../../components/common/Cards/MetricCard';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
@@ -66,22 +68,25 @@ export default function CostDepartmentReportsPage() {
   const { visibleItems: visibleCostCenters, hasMore: hasMoreCenters, sentinelRef: centerSentinelRef } = useLazySlice(costCenters, costCenters.length, 20);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+    <div className="cu-page">
+      <div className="cu-page-header">
         <div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-            Cost & Billing Records
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Tenant invoices and configured cost centers
-          </p>
+          <h1 className="cu-page-title" style={{ fontSize: 20 }}>Cost & Billing Records</h1>
+          <p className="cu-page-subtitle">Tenant invoices and configured cost centers</p>
         </div>
-        <button type="button" onClick={() => window.print()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', border: '1px solid var(--border-color)', borderRadius: 6 }}>
-          <Download size={14} /> Print report
-        </button>
+        <div className="cu-header-controls">
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<Download size={14} />}
+            onClick={() => window.print()}
+          >
+            Print report
+          </Button>
+        </div>
       </div>
 
-      {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
         <MetricCard label="Invoices in current page" value={invoices.length.toLocaleString()} loading={loading} icon={<FileText size={20} />} category="primary" />
@@ -90,8 +95,8 @@ export default function CostDepartmentReportsPage() {
         <MetricCard label="Configured cost centers" value={costCenters.length.toLocaleString()} loading={loading} icon={<Layers size={20} />} category="warning" />
       </div>
 
-      <section className="surface-card" style={{ padding: 20 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 700, marginTop: 0 }}>Invoices</h2>
+      <section className="cu-card cu-card--flat">
+        <h2 className="cu-card-title">Invoices</h2>
         {loading ? (
           <ContentLoadingSkeleton kind="table" count={5} label="Loading invoices…" />
         ) : invoices.length === 0 ? (
@@ -121,8 +126,8 @@ export default function CostDepartmentReportsPage() {
         )}
       </section>
 
-      <section className="surface-card" style={{ padding: 20 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 700, marginTop: 0 }}>Configured cost centers</h2>
+      <section className="cu-card cu-card--flat">
+        <h2 className="cu-card-title">Configured cost centers</h2>
         {loading ? (
           <ContentLoadingSkeleton kind="table" count={3} label="Loading cost centers…" />
         ) : costCenters.length === 0 ? (

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import { safetyApi } from '../../../lib/api/corporate';
 import { OPEN_SOS_STATUSES, type SosAlert } from '../../../lib/api/types';
 import { addDays, todayIst } from '../../../lib/format';
@@ -88,27 +89,25 @@ export default function SafetyReportsPage() {
   const { visibleItems: visibleOfficeCounts, hasMore, sentinelRef } = useLazySlice(officeCounts, officeCounts.length, 20);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-          Safety Alert Report
-        </h1>
-        <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-          Status, trend, and office data from saved tenant SOS alerts
-        </p>
+    <div className="cu-page">
+      <div className="cu-page-header">
+        <div>
+          <h1 className="cu-page-title" style={{ fontSize: 20 }}>Safety Alert Report</h1>
+          <p className="cu-page-subtitle">Status, trend, and office data from saved tenant SOS alerts</p>
+        </div>
       </div>
 
-      {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
+      <div className="metric-grid">
         <MetricCard label="SOS alert records" value={alerts.length.toLocaleString()} loading={loading} icon={<ShieldAlert size={20} />} category="primary" />
         <MetricCard label="Resolved alerts" value={resolvedCount.toLocaleString()} loading={loading} icon={<CheckCircle2 size={20} />} category="success" />
         <MetricCard label="Active alerts" value={activeCount.toLocaleString()} loading={loading} icon={<AlertTriangle size={20} />} category="warning" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16 }}>
-        <section className="surface-card" style={{ padding: 20 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 700, marginTop: 0 }}>Alerts by status</h2>
+      <div className="cu-grid-2col">
+        <section className="cu-card cu-card--flat">
+          <h2 className="cu-card-title">Alerts by status</h2>
           {loading ? (
             <ContentLoadingSkeleton kind="chart" height={190} label="Loading status chart…" />
           ) : statusCounts.length === 0 ? (
@@ -122,8 +121,8 @@ export default function SafetyReportsPage() {
             </LazyMount>
           )}
         </section>
-        <section className="surface-card" style={{ padding: 20 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 700, marginTop: 0 }}>Alerts recorded — last 7 days</h2>
+        <section className="cu-card cu-card--flat">
+          <h2 className="cu-card-title">Alerts recorded — last 7 days</h2>
           {loading ? (
             <ContentLoadingSkeleton kind="chart" height={190} label="Loading alert trend…" />
           ) : (
@@ -137,8 +136,8 @@ export default function SafetyReportsPage() {
         </section>
       </div>
 
-      <section className="surface-card" style={{ padding: 20 }}>
-        <h2 style={{ fontSize: 15, fontWeight: 700, marginTop: 0 }}>Alert count by office</h2>
+      <section className="cu-card cu-card--flat">
+        <h2 className="cu-card-title">Alert count by office</h2>
         {loading ? (
           <ContentLoadingSkeleton kind="table" count={4} label="Loading office alert counts…" />
         ) : officeCounts.length === 0 ? (

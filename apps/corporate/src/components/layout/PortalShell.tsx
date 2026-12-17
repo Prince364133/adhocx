@@ -21,11 +21,8 @@ import {
   ShieldAlert,
   X,
   ChevronDown,
-  List,
-  Scale,
   CalendarClock,
   ClipboardCheck,
-  Settings,
   CarFront,
 } from 'lucide-react';
 import { SessionProvider, useSession } from '../../lib/auth/SessionContext';
@@ -35,7 +32,6 @@ import { notificationsApi } from '../../lib/api/corporate';
 import { resolveNotificationDestination } from '../../lib/notificationLinks';
 import type { InAppNotificationItem } from '../../lib/api/types';
 import { ThemeToggle } from '../common/Theme/ThemeToggle';
-import RoutePlanningSettingsPage from '../../app/settings/routing/page';
 
 const CorporateFaqDropdown = dynamic(
   () => import('./CorporateFaqDropdown').then((mod) => mod.CorporateFaqDropdown),
@@ -63,10 +59,6 @@ const NAV_ITEMS: NavItem[] = [
     href: '/billing',
     label: 'Billing & Invoices',
     icon: <Receipt size={18} />,
-    children: [
-      { href: '/billing/invoices', label: 'Invoice List', icon: <List size={16} /> },
-      { href: '/billing/disputes', label: 'Billing Disputes', icon: <Scale size={16} /> },
-    ],
   },
   { href: '/employee-support', label: 'Employee Support', icon: <Headphones size={18} /> },
   { href: '/support', label: 'Support', icon: <LifeBuoy size={18} /> },
@@ -321,7 +313,6 @@ function TopBar() {
   const { user, tenant, tenantError, logout, status, corporateRole } = useSession();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [notifications, setNotifications] = useState<InAppNotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
@@ -329,7 +320,6 @@ function TopBar() {
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const notificationDropdownRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const settingsMenuRef = useRef<HTMLDivElement>(null);
   const notificationsInFlightRef = useRef(false);
   const notificationsMountedRef = useRef(true);
 
@@ -444,27 +434,6 @@ function TopBar() {
       document.removeEventListener('keydown', handleEscape);
     };
   }, [showUserMenu]);
-
-  useEffect(() => {
-    if (!showSettingsMenu) return;
-
-    function handleOutsidePointerDown(event: PointerEvent) {
-      if (settingsMenuRef.current && !settingsMenuRef.current.contains(event.target as Node)) {
-        setShowSettingsMenu(false);
-      }
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setShowSettingsMenu(false);
-    }
-
-    document.addEventListener('pointerdown', handleOutsidePointerDown);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('pointerdown', handleOutsidePointerDown);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [showSettingsMenu]);
 
   async function handleNotificationClick(notification: InAppNotificationItem) {
     const destination = resolveNotificationDestination(notification);
@@ -1024,110 +993,9 @@ function TopBar() {
             </div>
           )}
 
-          {/* Settings Gear — positioned in the row below the header, under the profile avatar */}
-          {corporateRole !== 'TRANSPORT' && (
-            <div
-              style={{ position: 'absolute', top: 'calc(100% + 16px)', right: 0, zIndex: 60 }}
-              ref={settingsMenuRef}
-            >
-              <button
-                type="button"
-                aria-label="Settings"
-                aria-haspopup="dialog"
-                aria-expanded={showSettingsMenu}
-                onClick={() => setShowSettingsMenu((isOpen) => !isOpen)}
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: '50%',
-                  padding: 0,
-                  cursor: 'pointer',
-                  backgroundColor: showSettingsMenu ? 'var(--brand-primary-subtle)' : 'var(--bg-surface-muted)',
-                  border: `1px solid ${showSettingsMenu ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
-                  boxShadow: showSettingsMenu ? '0 0 0 3px var(--focus-ring)' : 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Settings size={15} color={showSettingsMenu ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
-              </button>
-
-              {showSettingsMenu && (
-                <div
-                  role="dialog"
-                  aria-label="Route planning"
-                  style={{
-                    position: 'fixed',
-                    top: 0,
-                    right: 0,
-                    height: '100vh',
-                    width: '50%',
-                    minWidth: 420,
-                    maxWidth: '100vw',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    backgroundColor: 'var(--bg-canvas)',
-                    borderLeft: '1px solid var(--border-subtle)',
-                    boxShadow: 'var(--shadow-elevated)',
-                    zIndex: 200,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '14px 24px',
-                      borderBottom: '1px solid var(--border-subtle)',
-                      backgroundColor: 'var(--bg-surface)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Route Planning
-                    </h2>
-                    <button
-                      type="button"
-                      aria-label="Close route planning"
-                      onClick={() => setShowSettingsMenu(false)}
-                      style={{
-                        display: 'grid',
-                        width: 30,
-                        height: 30,
-                        placeItems: 'center',
-                        border: 0,
-                        borderRadius: 6,
-                        color: 'var(--text-muted)',
-                        backgroundColor: 'transparent',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <X size={17} />
-                    </button>
-                  </div>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '24px 32px' }}>
-                    <RoutePlanningSettingsPage />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </header>
-
-    {/* Settings row below the header — hosts the gear icon under the profile avatar */}
-    {corporateRole !== 'TRANSPORT' && (
-      <div
-        aria-hidden="true"
-        style={{
-          height: 36,
-          backgroundColor: 'var(--bg-surface)',
-          borderBottom: '1px solid var(--border-subtle)',
-        }}
-      />
-    )}
     </div>
   );
 }
