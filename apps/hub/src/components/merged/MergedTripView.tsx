@@ -732,83 +732,16 @@ export function MergedTripView({
   initialRouteId?: string;
   initialBookingId?: string;
 }) {
-  const router = useRouter();
-  const [tripId, setTripId] = useState(initialTripId || DEFAULT_SHOWCASE_TRIP_ID);
-  const [routeId, setRouteId] = useState(initialRouteId || DEFAULT_SHOWCASE_ROUTE_ID);
-  const [bookingId, setBookingId] = useState(initialBookingId || DEFAULT_SHOWCASE_BOOKING_ID);
-
-  const [tripInput, setTripInput] = useState(tripId);
-  const [routeInput, setRouteInput] = useState(routeId);
-  const [bookingInput, setBookingInput] = useState(bookingId);
-
-  const handleApply = (e: React.FormEvent) => {
-    e.preventDefault();
-    const t = tripInput.trim() || DEFAULT_SHOWCASE_TRIP_ID;
-    const r = routeInput.trim() || DEFAULT_SHOWCASE_ROUTE_ID;
-    const b = bookingInput.trim() || DEFAULT_SHOWCASE_BOOKING_ID;
-    setTripId(t);
-    setRouteId(r);
-    setBookingId(b);
-    router.replace(`/trips/${encodeURIComponent(t)}?routeId=${encodeURIComponent(r)}&bookingId=${encodeURIComponent(b)}`);
-  };
+  const tripId = initialTripId || DEFAULT_SHOWCASE_TRIP_ID;
+  const routeId = initialRouteId || DEFAULT_SHOWCASE_ROUTE_ID;
+  const bookingId = initialBookingId || DEFAULT_SHOWCASE_BOOKING_ID;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-      {/* Sticky Control & Jump Bar */}
-      <div
-        className="fleet-card"
-        style={{
-          position: 'sticky',
-          top: '54px',
-          zIndex: 45,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.65rem',
-          borderColor: 'var(--brand-primary)',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--brand-primary)', textDecoration: 'none' }}>
-              <ArrowLeft size={14} />
-              Hub
-            </Link>
-            <h1 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
-              All-In-One Trip &amp; Route Detail (All 8 Screens Stacked — Nothing Removed)
-            </h1>
-          </div>
-        </div>
-
-        <form onSubmit={handleApply} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr)) auto', gap: '0.5rem', alignItems: 'end' }}>
-          <div>
-            <label className="fleet-label" style={{ marginBottom: 2, fontSize: '0.68rem' }}>Trip ID (Admin / Fleet On-Demand / Custom)</label>
-            <input type="text" value={tripInput} onChange={(e) => setTripInput(e.target.value)} className="fleet-input" style={{ height: '30px', fontSize: '0.75rem' }} />
-          </div>
-          <div>
-            <label className="fleet-label" style={{ marginBottom: 2, fontSize: '0.68rem' }}>Corporate Route ID (Ops / Corporate / Fleet ETS)</label>
-            <input type="text" value={routeInput} onChange={(e) => setRouteInput(e.target.value)} className="fleet-input" style={{ height: '30px', fontSize: '0.75rem' }} />
-          </div>
-          <div>
-            <label className="fleet-label" style={{ marginBottom: 2, fontSize: '0.68rem' }}>Booking Request ID (Corporate Booking)</label>
-            <input type="text" value={bookingInput} onChange={(e) => setBookingInput(e.target.value)} className="fleet-input" style={{ height: '30px', fontSize: '0.75rem' }} />
-          </div>
-          <button type="submit" className="fleet-btn fleet-btn-sm fleet-btn-primary" style={{ height: '30px' }}>
-            <span>Apply IDs</span>
-            <ArrowRight size={12} />
-          </button>
-        </form>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>Jump to:</span>
-          <a href="#trip-admin" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>1. Admin Lifecycle</a>
-          <a href="#trip-fleet-ondemand" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>2. Fleet On-Demand</a>
-          <a href="#trip-fleet-ets" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>3. Fleet Corp ETS</a>
-          <a href="#trip-ops-route" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>4. Ops Route</a>
-          <a href="#trip-corp-route" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>5. Corp Route</a>
-          <a href="#trip-corp-custom" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>6. Corp Custom (8 Tabs)</a>
-          <a href="#trip-corp-live" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>7. Corp Live</a>
-          <a href="#trip-corp-booking" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>8. Corp Booking</a>
-        </div>
+      <div className="fleet-card" style={{ borderColor: 'var(--brand-primary)' }}>
+        <h1 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+          Trip Details — All Portal Sections
+        </h1>
       </div>
 
       {/* 1. Admin Trip Lifecycle */}

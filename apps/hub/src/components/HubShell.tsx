@@ -2,66 +2,29 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import {
-  Compass,
-  KeyRound,
-  Layers,
-  Moon,
-  Sun,
-  ArrowRight,
-  LogOut,
-} from 'lucide-react';
-import {
-  clearPortalSession,
-  getAllPortalStatuses,
-  type HubPortal,
-  type HubUser,
-} from '../lib/auth/hubSession';
+import { usePathname } from 'next/navigation';
+import { Layers, Moon, Route, Sun, UserCheck } from 'lucide-react';
 
-const PORTAL_META: Array<{ key: HubPortal; label: string; color: string }> = [
-  { key: 'admin', label: 'Admin', color: '#5728B2' },
-  { key: 'ops', label: 'Ops', color: '#0369A1' },
-  { key: 'corporate', label: 'Corporate', color: '#15803D' },
-  { key: 'fleet', label: 'Fleet', color: '#B45309' },
+const TRIP_SECTIONS = [
+  { href: '#trip-admin', label: '1. Admin Lifecycle' },
+  { href: '#trip-fleet-ondemand', label: '2. Fleet On-Demand' },
+  { href: '#trip-fleet-ets', label: '3. Fleet Corp ETS' },
+  { href: '#trip-ops-route', label: '4. Ops Route' },
+  { href: '#trip-corp-route', label: '5. Corporate Route' },
+  { href: '#trip-corp-custom', label: '6. Corporate Custom (8 Tabs)' },
+  { href: '#trip-corp-live', label: '7. Corporate Live Tracker' },
+  { href: '#trip-corp-booking', label: '8. Corporate Booking' },
+];
+
+const DRIVER_SECTIONS = [
+  { href: '#driver-admin', label: '1. Admin Driver 360' },
+  { href: '#driver-fleet', label: '2. Fleet Driver (5 Sections)' },
+  { href: '#driver-ops', label: '3. Ops Driver Detail' },
 ];
 
 export function HubShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [statuses, setStatuses] = useState<
-    Record<HubPortal, { signedIn: boolean; user: HubUser | null }>
-  >({
-    admin: { signedIn: false, user: null },
-    ops: { signedIn: false, user: null },
-    corporate: { signedIn: false, user: null },
-    fleet: { signedIn: false, user: null },
-  });
   const [isDark, setIsDark] = useState(false);
-  const [quickKind, setQuickKind] = useState<
-    | 'corporate-route'
-    | 'corporate-live'
-    | 'corporate-custom'
-    | 'corporate-booking'
-    | 'ops-route'
-    | 'fleet-trip'
-    | 'admin-trip'
-    | 'admin-driver'
-    | 'ops-driver'
-    | 'fleet-driver'
-  >('corporate-route');
-  const [quickId, setQuickId] = useState('');
-
-  useEffect(() => {
-    setStatuses(getAllPortalStatuses());
-    const sync = () => setStatuses(getAllPortalStatuses());
-    window.addEventListener('hubSessionUpdated', sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener('hubSessionUpdated', sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, [pathname]);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -82,238 +45,157 @@ export function HubShell({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle('light', !next);
   };
 
-  const handleQuickJump = (e: React.FormEvent) => {
-    e.preventDefault();
-    const id = quickId.trim();
-    if (!id) return;
-    const encoded = encodeURIComponent(id);
-    const routes: Record<typeof quickKind, string> = {
-      'corporate-route': `/trips/corporate-route/${encoded}`,
-      'corporate-live': `/trips/corporate-live/${encoded}`,
-      'corporate-custom': `/trips/corporate-custom/${encoded}`,
-      'corporate-booking': `/trips/corporate-booking/${encoded}`,
-      'ops-route': `/trips/ops-route/${encoded}`,
-      'fleet-trip': `/trips/fleet/${encoded}`,
-      'admin-trip': `/trips/admin/${encoded}`,
-      'admin-driver': `/drivers/admin/${encoded}`,
-      'ops-driver': `/drivers/ops/${encoded}`,
-      'fleet-driver': `/drivers/fleet/${encoded}`,
-    };
-    router.push(routes[quickKind]);
+  const isDriverActive = pathname.startsWith('/drivers');
+  const isTripActive = !isDriverActive;
+
+  const navItemStyle = (active: boolean): React.CSSProperties => ({
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.6rem',
+    padding: '0.65rem 0.85rem',
+    borderRadius: '10px',
+    fontWeight: 700,
+    fontSize: '0.88rem',
+    textDecoration: 'none',
+    background: active ? 'var(--brand-primary)' : 'transparent',
+    color: active ? '#ffffff' : 'var(--text-primary)',
+    border: active ? '1px solid var(--brand-primary)' : '1px solid transparent',
+  });
+
+  const subLinkStyle: React.CSSProperties = {
+    display: 'block',
+    padding: '0.32rem 0.65rem',
+    borderRadius: '6px',
+    fontSize: '0.75rem',
+    fontWeight: 500,
+    color: 'var(--text-secondary)',
+    textDecoration: 'none',
   };
 
-  if (pathname === '/login') {
-    return <>{children}</>;
-  }
-
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-canvas)', color: 'var(--text-primary)' }}>
-      <header
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        background: 'var(--bg-canvas)',
+        color: 'var(--text-primary)',
+      }}
+    >
+      <aside
         style={{
+          width: '250px',
+          flexShrink: 0,
           position: 'sticky',
           top: 0,
-          zIndex: 60,
+          height: '100vh',
+          overflowY: 'auto',
           background: 'var(--bg-surface)',
-          borderBottom: '1px solid var(--border-subtle)',
-          padding: '0.55rem 1rem',
+          borderRight: '1px solid var(--border-subtle)',
+          padding: '1rem 0.85rem',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: '1rem',
         }}
       >
-        <div
-          style={{
-            maxWidth: '1440px',
-            margin: '0 auto',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link
-              href="/"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                fontWeight: 800,
-                fontSize: '0.95rem',
-                color: 'var(--brand-primary)',
-                textDecoration: 'none',
-              }}
-            >
-              <Layers size={18} />
-              <span>hub.adhocx.com</span>
-            </Link>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                padding: '0.15rem 0.5rem',
-                borderRadius: '9999px',
-                background: 'var(--brand-primary-subtle)',
-                color: 'var(--brand-primary)',
-              }}
-            >
-              Comparison Staging
-            </span>
-            <Link
-              href="/"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: 'var(--text-secondary)',
-                textDecoration: 'none',
-              }}
-            >
-              <Compass size={14} />
-              Launcher
-            </Link>
-            <Link
-              href="/trips/all"
-              className="fleet-btn fleet-btn-sm fleet-btn-primary"
-              style={{ textDecoration: 'none' }}
-            >
-              Merged Trips (All)
-            </Link>
-            <Link
-              href="/drivers/all"
-              className="fleet-btn fleet-btn-sm fleet-btn-primary"
-              style={{ textDecoration: 'none' }}
-            >
-              Merged Driver (All)
-            </Link>
-          </div>
-
-          <form
-            onSubmit={handleQuickJump}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+          <Link
+            href="/trips"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              fontWeight: 800,
+              fontSize: '1rem',
+              color: 'var(--brand-primary)',
+              textDecoration: 'none',
+              padding: '0.25rem 0.4rem',
+            }}
           >
-            <select
-              aria-label="Variant"
-              value={quickKind}
-              onChange={(e) => setQuickKind(e.target.value as typeof quickKind)}
-              className="fleet-select"
-              style={{ width: 'auto', height: '30px', fontSize: '0.75rem' }}
-            >
-              <optgroup label="Trip / Route Views">
-                <option value="corporate-route">Trip: Corporate Route</option>
-                <option value="corporate-live">Trip: Corporate Live</option>
-                <option value="corporate-custom">Trip: Corporate Custom</option>
-                <option value="corporate-booking">Trip: Corporate Booking</option>
-                <option value="ops-route">Trip: Ops Route</option>
-                <option value="fleet-trip">Trip: Fleet Detail</option>
-                <option value="admin-trip">Trip: Admin Lifecycle</option>
-              </optgroup>
-              <optgroup label="Driver Views">
-                <option value="admin-driver">Driver: Admin 360</option>
-                <option value="ops-driver">Driver: Ops Detail</option>
-                <option value="fleet-driver">Driver: Fleet Detail</option>
-              </optgroup>
-            </select>
-            <input
-              type="text"
-              value={quickId}
-              onChange={(e) => setQuickId(e.target.value)}
-              placeholder="Paste Trip / Route / Driver ID..."
-              className="fleet-input"
-              style={{ width: '205px', height: '30px', fontSize: '0.75rem' }}
-            />
-            <button type="submit" className="fleet-btn fleet-btn-sm fleet-btn-primary">
-              <span>Open</span>
-              <ArrowRight size={12} />
-            </button>
-          </form>
+            <Layers size={20} />
+            <span>hub.adhocx.com</span>
+          </Link>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            {PORTAL_META.map((p) => {
-              const st = statuses[p.key];
-              return (
+          <nav aria-label="Primary Navigation" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <div>
+              <Link href="/trips" style={navItemStyle(isTripActive)}>
+                <Route size={17} />
+                <span>Trip Details</span>
+              </Link>
+              {isTripActive && (
                 <div
-                  key={p.key}
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.25rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    padding: '0.2rem 0.45rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border-subtle)',
-                    background: st.signedIn ? 'var(--color-success-bg)' : 'var(--bg-surface)',
-                    color: st.signedIn ? 'var(--color-success)' : 'var(--text-muted)',
+                    marginTop: '0.35rem',
+                    marginLeft: '0.65rem',
+                    paddingLeft: '0.55rem',
+                    borderLeft: '2px solid var(--border-subtle)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.12rem',
                   }}
                 >
-                  <Link
-                    href={`/login?portal=${p.key}`}
-                    style={{
-                      color: 'inherit',
-                      textDecoration: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                    }}
-                    title={
-                      st.signedIn
-                        ? `${p.label} signed in as ${st.user?.email || st.user?.fullName || st.user?.role}`
-                        : `Sign in to ${p.label}`
-                    }
-                  >
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '50%',
-                        background: st.signedIn ? 'var(--color-success)' : 'var(--text-muted)',
-                      }}
-                    />
-                    {p.label}
-                  </Link>
-                  {st.signedIn && (
-                    <button
-                      type="button"
-                      onClick={() => clearPortalSession(p.key)}
-                      title={`Sign out ${p.label}`}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        color: 'inherit',
-                        cursor: 'pointer',
-                        padding: 0,
-                        display: 'inline-flex',
-                      }}
-                    >
-                      <LogOut size={11} />
-                    </button>
-                  )}
+                  {TRIP_SECTIONS.map((item) => (
+                    <a key={item.href} href={item.href} style={subLinkStyle}>
+                      {item.label}
+                    </a>
+                  ))}
                 </div>
-              );
-            })}
-            <Link
-              href="/login"
-              className="fleet-btn fleet-btn-sm fleet-btn-secondary"
-              style={{ textDecoration: 'none' }}
-            >
-              <KeyRound size={12} />
-              <span>Auth</span>
-            </Link>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="fleet-btn fleet-btn-sm fleet-btn-secondary"
-              aria-label="Toggle color theme"
-            >
-              {isDark ? <Sun size={13} /> : <Moon size={13} />}
-            </button>
+              )}
+            </div>
+
+            <div>
+              <Link href="/drivers" style={navItemStyle(isDriverActive)}>
+                <UserCheck size={17} />
+                <span>Driver Details</span>
+              </Link>
+              {isDriverActive && (
+                <div
+                  style={{
+                    marginTop: '0.35rem',
+                    marginLeft: '0.65rem',
+                    paddingLeft: '0.55rem',
+                    borderLeft: '2px solid var(--border-subtle)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.12rem',
+                  }}
+                >
+                  {DRIVER_SECTIONS.map((item) => (
+                    <a key={item.href} href={item.href} style={subLinkStyle}>
+                      {item.label}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          </nav>
+        </div>
+
+        <div
+          style={{
+            paddingTop: '0.85rem',
+            borderTop: '1px solid var(--border-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.5rem',
+          }}
+        >
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+            style={{ width: '100%', justifyContent: 'center' }}
+          >
+            {isDark ? <Sun size={14} /> : <Moon size={14} />}
+            <span>{isDark ? 'Light Theme' : 'Dark Theme'}</span>
+          </button>
+          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+            Mock JSON Data Mode
           </div>
         </div>
-      </header>
-      <main style={{ maxWidth: '1440px', margin: '0 auto', padding: '1rem' }}>
-        {children}
-      </main>
+      </aside>
+
+      <main style={{ flex: 1, minWidth: 0, padding: '1.25rem' }}>{children}</main>
     </div>
   );
 }

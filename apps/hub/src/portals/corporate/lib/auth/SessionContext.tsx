@@ -5,6 +5,7 @@ import { tenantApi, authApi } from '../api/corporate';
 import type { Office, Tenant } from '../api/types';
 import { CorporatePermission, CorporateRole, effectiveCorporateRole, roleHas } from './permissions';
 import { clearSession, decodeToken, getStoredToken, getStoredUser, isPortalRole, SessionUser, TokenClaims } from './session';
+import { HUB_MOCK_MODE, tripMock } from '../../../../mock/mockRouter';
 
 export interface PortalSession {
   status: 'loading' | 'anonymous' | 'forbidden' | 'ready';
@@ -133,23 +134,48 @@ export function SessionProvider({
     setSelectedOfficeScope(officeId ? [officeId] : null);
   }, []);
 
-  const value: PortalSession = {
-    status: !booted ? 'loading' : !token || !user ? 'anonymous' : !portalRole || (!opsMode && !tenantId) ? 'forbidden' : 'ready',
-    user,
-    claims,
-    tenantId,
-    tenant,
-    offices,
-    officeScope,
-    corporateRole: corporateRole || null,
-    isCorporateAdmin: corporateRole === 'CORP_SUPER_ADMIN',
-    tenantError,
-    can: (p) => roleHas(corporateRole, p),
-    logout,
-    acceptSession,
-    reloadTenant,
-    switchOffice,
+  const mockUser: SessionUser = {
+    id: 'corp-usr-1',
+    role: 'CORPORATE_ADMIN',
+    fullName: 'Suresh Menon',
+    email: 'suresh@infosys-mock.in',
   };
+
+  const value: PortalSession = HUB_MOCK_MODE
+    ? {
+        status: 'ready',
+        user: mockUser,
+        claims: { id: 'corp-usr-1', role: 'CORPORATE_ADMIN', corporateTenantId: 'tenant-001', corporateRole: 'CORP_SUPER_ADMIN' },
+        tenantId: 'tenant-001',
+        tenant: tripMock.corporateRoute.tenant as unknown as Tenant,
+        offices: [tripMock.corporateRoute.office as unknown as Office],
+        officeScope: null,
+        corporateRole: 'CORP_SUPER_ADMIN',
+        isCorporateAdmin: true,
+        tenantError: null,
+        can: () => true,
+        logout,
+        acceptSession,
+        reloadTenant,
+        switchOffice,
+      }
+    : {
+        status: !booted ? 'loading' : !token || !user ? 'anonymous' : !portalRole || (!opsMode && !tenantId) ? 'forbidden' : 'ready',
+        user,
+        claims,
+        tenantId,
+        tenant,
+        offices,
+        officeScope,
+        corporateRole: corporateRole || null,
+        isCorporateAdmin: corporateRole === 'CORP_SUPER_ADMIN',
+        tenantError,
+        can: (p) => roleHas(corporateRole, p),
+        logout,
+        acceptSession,
+        reloadTenant,
+        switchOffice,
+      };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

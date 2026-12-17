@@ -52,6 +52,7 @@ import {
   OpsUser,
 } from '../auth/session';
 import { isMergedHubPage } from '../../../../lib/auth/hubSession';
+import { HUB_MOCK_MODE, resolveOpsMock } from '../../../../mock/mockRouter';
 
 export {
   getStoredOpsToken,
@@ -177,6 +178,9 @@ type RequestOptions = RequestInit & {
 type ApiList<T> = T[] | { items?: T[] };
 
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  if (HUB_MOCK_MODE) {
+    return resolveOpsMock<T>(endpoint, String(options.method || 'GET'));
+  }
   const baseUrl = getApiBaseUrl();
   const token = getStoredOpsToken();
   const { responseType, ...fetchOptions } = options;

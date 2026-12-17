@@ -1333,67 +1333,14 @@ function OpsDriverSection({ driverId }: { driverId: string }) {
 // Unified All-In-One Driver Page Component
 // ─────────────────────────────────────────────────────────────────────────────
 export function MergedDriverView({ initialDriverId }: { initialDriverId?: string }) {
-  const router = useRouter();
   const activeDriverId = initialDriverId || DEFAULT_SHOWCASE_DRIVER_ID;
-  const [inputId, setInputId] = useState(activeDriverId);
-
-  useEffect(() => {
-    setInputId(activeDriverId);
-  }, [activeDriverId]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-      <div
-        className="fleet-card"
-        style={{
-          position: 'sticky',
-          top: '54px',
-          zIndex: 45,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.65rem',
-          borderColor: 'var(--brand-primary)',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.65rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--brand-primary)', textDecoration: 'none' }}>
-              <ArrowLeft size={14} />
-              Hub
-            </Link>
-            <h1 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
-              All-In-One Driver Detail (All 3 Portals Stacked — Nothing Removed)
-            </h1>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (inputId.trim()) router.push(`/drivers/${encodeURIComponent(inputId.trim())}`);
-            }}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}
-          >
-            <input
-              type="text"
-              value={inputId}
-              onChange={(e) => setInputId(e.target.value)}
-              placeholder="Driver UUID..."
-              className="fleet-input"
-              style={{ width: '280px', height: '30px', fontSize: '0.76rem' }}
-            />
-            <button type="submit" className="fleet-btn fleet-btn-sm fleet-btn-primary">
-              <span>Load Driver</span>
-              <ArrowRight size={12} />
-            </button>
-          </form>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>Jump to:</span>
-          <a href="#driver-admin" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>1. Admin Driver 360</a>
-          <a href="#driver-fleet" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>2. Fleet Driver (All 5 Tabs Expanded)</a>
-          <a href="#driver-ops" className="fleet-btn fleet-btn-sm fleet-btn-secondary" style={{ textDecoration: 'none' }}>3. Ops Driver Detail</a>
-        </div>
+      <div className="fleet-card" style={{ borderColor: 'var(--brand-primary)' }}>
+        <h1 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>
+          Driver Details — All Portal Sections
+        </h1>
       </div>
 
       <PortalSectionGate

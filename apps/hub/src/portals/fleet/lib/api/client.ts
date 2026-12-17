@@ -34,6 +34,7 @@ import type {
 } from '@adhocx/contracts';
 import { clearFleetSession, getFleetToken } from '../auth/session';
 import { isMergedHubPage } from '../../../../lib/auth/hubSession';
+import { HUB_MOCK_MODE, resolveFleetMock } from '../../../../mock/mockRouter';
 
 export class FleetApiError extends Error {
   constructor(
@@ -71,6 +72,9 @@ interface RequestConfig {
 }
 
 export async function fleetRequest<T>(path: string, config: RequestConfig = {}): Promise<T> {
+  if (HUB_MOCK_MODE) {
+    return resolveFleetMock<T>(path, config.method || 'GET');
+  }
   const token = getFleetToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',

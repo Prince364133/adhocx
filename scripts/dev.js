@@ -109,12 +109,45 @@ function prepare() {
   return env;
 }
 
+function getWorkspaceDevConcurrency() {
+  const workspaceDirs = [
+    path.join(root, 'packages', 'contracts'),
+    path.join(root, 'packages', 'domain-core'),
+  ];
+  const appsDir = path.join(root, 'apps');
+  if (fs.existsSync(appsDir)) {
+    for (const entry of fs.readdirSync(appsDir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        workspaceDirs.push(path.join(appsDir, entry.name));
+      }
+    }
+  }
+
+  let persistentCount = 0;
+  for (const dir of workspaceDirs) {
+    const pkgPath = path.join(dir, 'package.json');
+    if (!fs.existsSync(pkgPath)) continue;
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      if (pkg.scripts && typeof pkg.scripts.dev === 'string') {
+        persistentCount += 1;
+      }
+    } catch {
+      // Ignore invalid JSON; turbo will report workspace errors separately.
+    }
+  }
+
+  // Turborepo requires concurrency to exceed the number of persistent tasks.
+  return Math.max(16, persistentCount + 1);
+}
+
 const mode = process.argv[2] || 'workspace';
 if (mode === 'prepare') {
   prepare();
 } else if (mode === 'api') {
   runPnpm(['--filter', '@adhocx/api', 'run', 'dev'], prepare());
 } else if (mode === 'workspace') {
+  const concurrency = getWorkspaceDevConcurrency();
   runPnpm(
     [
       'exec',
@@ -126,7 +159,7 @@ if (mode === 'prepare') {
       '--filter=@adhocx/contracts',
       '--filter=@adhocx/domain-core',
       '--continue=always',
-      '--concurrency=16',
+      `--concurrency=${concurrency}`,
       '--log-prefix=task',
       '--log-order=stream',
     ],

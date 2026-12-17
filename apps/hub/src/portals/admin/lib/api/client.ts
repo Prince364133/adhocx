@@ -133,6 +133,7 @@ import {
   setPortalSession,
   updatePortalTokens,
 } from "../../../../lib/auth/hubSession";
+import { HUB_MOCK_MODE, resolveAdminMock } from "../../../../mock/mockRouter";
 
 export function getApiBaseUrl(): string {
   if (typeof window !== "undefined") {
@@ -305,6 +306,9 @@ export async function apiClient<T = unknown>(
   endpoint: string,
   options: RequestOptions = {},
 ): Promise<T> {
+  if (HUB_MOCK_MODE) {
+    return resolveAdminMock<T>(endpoint, options.method || "GET");
+  }
   const {
     method = "GET",
     body,

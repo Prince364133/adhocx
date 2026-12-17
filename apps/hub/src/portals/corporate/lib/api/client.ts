@@ -8,6 +8,7 @@
  */
 import { clearSession, getStoredToken, getStoredRefreshToken, updateTokens } from '../auth/session';
 import { isMergedHubPage } from '../../../../lib/auth/hubSession';
+import { HUB_MOCK_MODE, resolveCorporateMock } from '../../../../mock/mockRouter';
 
 export interface CorporateApiSessionAdapter {
   getToken: () => string | null;
@@ -182,6 +183,9 @@ async function rawFetch(endpoint: string, options: RequestOptions, accept?: stri
 }
 
 export async function apiRequest<T = unknown>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  if (HUB_MOCK_MODE) {
+    return resolveCorporateMock<T>(endpoint, options.method || 'GET');
+  }
   const response = await rawFetch(endpoint, options);
   if (response.status === 204) return undefined as T;
   const json = await response.json();

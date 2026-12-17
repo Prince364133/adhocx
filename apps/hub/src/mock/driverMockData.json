@@ -1,0 +1,734 @@
+{
+  "driverId": "11111111-1111-4111-8111-111111110101",
+  "adminDriver": {
+    "id": "11111111-1111-4111-8111-111111110101",
+    "userId": "11111111-1111-4111-8111-111111110999",
+    "fullName": "Rajesh Kumar Sharma",
+    "phone": "+91 98450 11223",
+    "email": "rajesh.sharma@adhocx-fleet.in",
+    "verificationStatus": "VERIFIED",
+    "availabilityStatus": "ONLINE",
+    "vehicleType": "SEDAN",
+    "vehicleModel": "Maruti Suzuki Dzire VXi",
+    "vehiclePlate": "KA-03-MN-4821",
+    "averageRating": 4.86,
+    "ratingCount": 142,
+    "trustScore": 96.4,
+    "acceptanceRate": 92.5,
+    "acceptedOffers": 185,
+    "declinedOffers": 15,
+    "cooldownLevel": null,
+    "cooldownUntil": null,
+    "totalTrips": 428,
+    "currentLat": 12.9562,
+    "currentLng": 77.6324,
+    "currentLocationAddress": "Domlur Flyover, Inner Ring Road, Bengaluru",
+    "dlNumber": "KA0320180045921",
+    "panNumber": "ABCPS4821K",
+    "rcNumber": "KA03MN4821RC",
+    "profilePhotoUrl": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' rx='80' fill='%235728B2'/%3E%3Ctext x='80' y='94' font-family='sans-serif' font-size='54' font-weight='700' text-anchor='middle' fill='%23ffffff'%3ERS%3C/text%3E%3C/svg%3E",
+    "fleetId": "fleet-001",
+    "fleet": {
+      "id": "fleet-001",
+      "name": "Apex Mobility Fleet Services",
+      "code": "FLT-APEX-01",
+      "city": "Bengaluru"
+    },
+    "createdAt": "2024-08-14T08:30:00.000Z",
+    "updatedAt": "2026-12-17T08:15:00.000Z",
+    "joinedAt": "2024-08-14T08:30:00.000Z",
+    "latestApproval": {
+      "id": "rev-001",
+      "action": "APPROVE",
+      "previousStatus": "UNDER_REVIEW",
+      "nextStatus": "VERIFIED",
+      "reason": "All KYC and commercial RC/Permit documents validated via Digio.",
+      "reviewedById": "adm-001",
+      "reviewedByName": "Ananya Deshmukh",
+      "reviewedByRole": "ADMIN",
+      "reviewedAt": "2024-08-15T11:20:00.000Z"
+    },
+    "documents": [
+      {
+        "id": "doc-profile-1",
+        "documentType": "PROFILE_PHOTO",
+        "title": "Profile Photo / Selfie",
+        "fileUrl": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' fill='%23eef2ff'/%3E%3Ccircle cx='320' cy='150' r='70' fill='%235728B2'/%3E%3Ctext x='320' y='170' font-family='sans-serif' font-size='44' font-weight='700' text-anchor='middle' fill='%23ffffff'%3ERS%3C/text%3E%3Ctext x='320' y='280' font-family='sans-serif' font-size='20' font-weight='700' text-anchor='middle' fill='%231e1b4b'%3ERajesh Kumar Sharma - Verified Selfie%3C/text%3E%3C/svg%3E",
+        "verified": true,
+        "uploadedAt": "2024-08-14T09:00:00.000Z",
+        "createdAt": "2024-08-14T09:00:00.000Z"
+      },
+      {
+        "id": "doc-dl-front",
+        "documentType": "DL_FRONT",
+        "title": "Driving License (Front)",
+        "fileUrl": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%230284c7' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%230284c7'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3EINDIAN UNION DRIVING LICENCE - KARNATAKA%3C/text%3E%3Ctext x='44' y='130' font-family='monospace' font-size='24' font-weight='700' fill='%230f172a'%3EDL No: KA03 20180045921%3C/text%3E%3Ctext x='44' y='175' font-family='sans-serif' font-size='18' fill='%23334155'%3EName: RAJESH KUMAR SHARMA%3C/text%3E%3Ctext x='44' y='210' font-family='sans-serif' font-size='18' fill='%23334155'%3EClass: LMV-CAB / TRANS | Valid Till: 18 Nov 2033%3C/text%3E%3Crect x='44' y='250' width='160' height='38' rx='19' fill='%23dcfce7'/%3E%3Ctext x='124' y='275' font-family='sans-serif' font-size='16' font-weight='700' text-anchor='middle' fill='%2315803d'%3EDIGIO VERIFIED%3C/text%3E%3C/svg%3E",
+        "verified": true,
+        "uploadedAt": "2024-08-14T09:05:00.000Z",
+        "createdAt": "2024-08-14T09:05:00.000Z"
+      },
+      {
+        "id": "doc-rc-book",
+        "documentType": "RC_BOOK",
+        "title": "Vehicle RC Book",
+        "fileUrl": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%235728B2' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%235728B2'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3EREGISTRATION CERTIFICATE (COMMERCIAL YELLOW BOARD)%3C/text%3E%3Ctext x='44' y='130' font-family='monospace' font-size='24' font-weight='700' fill='%230f172a'%3EReg: KA-03-MN-4821%3C/text%3E%3Ctext x='44' y='175' font-family='sans-serif' font-size='18' fill='%23334155'%3EModel: MARUTI DZIRE VXI CNG | Year: 2024%3C/text%3E%3Ctext x='44' y='210' font-family='sans-serif' font-size='18' fill='%23334155'%3EOwner: APEX MOBILITY FLEET SERVICES%3C/text%3E%3C/svg%3E",
+        "verified": true,
+        "uploadedAt": "2024-08-14T09:10:00.000Z",
+        "createdAt": "2024-08-14T09:10:00.000Z"
+      },
+      {
+        "id": "doc-insurance",
+        "documentType": "INSURANCE",
+        "title": "Commercial Vehicle Insurance",
+        "fileUrl": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%2316a34a' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%2316a34a'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3ECOMMERCIAL PASSENGER CARRYING INSURANCE%3C/text%3E%3Ctext x='44' y='130' font-family='monospace' font-size='22' font-weight='700' fill='%230f172a'%3EPolicy: ICICI-COM-2026-99812%3C/text%3E%3Ctext x='44' y='175' font-family='sans-serif' font-size='18' fill='%23334155'%3EVehicle: KA-03-MN-4821 | Zero Dep + Passenger Cover%3C/text%3E%3Ctext x='44' y='210' font-family='sans-serif' font-size='18' fill='%2315803d'%3EValid Until: 30 Sep 2027%3C/text%3E%3C/svg%3E",
+        "verified": true,
+        "uploadedAt": "2024-08-14T09:12:00.000Z",
+        "createdAt": "2024-08-14T09:12:00.000Z"
+      },
+      {
+        "id": "doc-aadhar",
+        "documentType": "AADHAR_FRONT",
+        "title": "Aadhaar Card (Masked KYC)",
+        "fileUrl": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%23ea580c' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%23ea580c'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3EUIDAI AADHAAR KYC - MASKED%3C/text%3E%3Ctext x='44' y='135' font-family='monospace' font-size='26' font-weight='700' fill='%230f172a'%3EXXXX XXXX 7419%3C/text%3E%3Ctext x='44' y='180' font-family='sans-serif' font-size='18' fill='%23334155'%3EVerified Name: Rajesh Kumar Sharma%3C/text%3E%3C/svg%3E",
+        "verified": true,
+        "uploadedAt": "2024-08-14T09:15:00.000Z",
+        "createdAt": "2024-08-14T09:15:00.000Z"
+      },
+      {
+        "id": "doc-pan",
+        "documentType": "PAN_CARD",
+        "title": "PAN Card",
+        "fileUrl": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%230369a1' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%230369a1'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3EINCOME TAX DEPARTMENT - PAN CARD%3C/text%3E%3Ctext x='44' y='135' font-family='monospace' font-size='26' font-weight='700' fill='%230f172a'%3EPAN: ABCPS4821K%3C/text%3E%3Ctext x='44' y='180' font-family='sans-serif' font-size='18' fill='%23334155'%3ETDS Verified | Bank Mandate Active%3C/text%3E%3C/svg%3E",
+        "verified": true,
+        "uploadedAt": "2024-08-14T09:20:00.000Z",
+        "createdAt": "2024-08-14T09:20:00.000Z"
+      }
+    ],
+    "vehicles": [
+      {
+        "id": "veh-001",
+        "registrationNumber": "KA-03-MN-4821",
+        "make": "Maruti Suzuki",
+        "model": "Dzire VXi",
+        "vehicleType": "SEDAN",
+        "rcNumber": "KA03MN4821RC",
+        "fuelType": "CNG + Petrol",
+        "seatCapacity": 4,
+        "modelYear": 2024,
+        "verificationStatus": "VERIFIED",
+        "insuranceExpiry": "2027-09-30T00:00:00.000Z",
+        "fitnessExpiry": "2028-04-15T00:00:00.000Z",
+        "permitExpiry": "2028-01-20T00:00:00.000Z",
+        "pucExpiry": "2027-03-10T00:00:00.000Z"
+      }
+    ],
+    "kpiSummary": {
+      "driverId": "11111111-1111-4111-8111-111111110101",
+      "totalTrips": 428,
+      "completedTrips": 412,
+      "cancelledTrips": 16,
+      "onDemandTrips": 184,
+      "corporateRoutes": 244,
+      "totalDistanceKm": 8942.5,
+      "totalEarnings": 384620,
+      "totalActiveHours": 1184.5,
+      "dailyAvgTrips": 3.4,
+      "dailyAvgDistanceKm": 71.2,
+      "dailyAvgEarnings": 3052,
+      "dailyAvgActiveHours": 9.4
+    },
+    "clientsSummary": [
+      {
+        "clientKey": "corp-infosys",
+        "type": "CORPORATE",
+        "name": "Infosys BPM Bengaluru",
+        "tripsCount": 146,
+        "completedCount": 143,
+        "totalEarnings": 148200,
+        "lastTripAt": "2026-12-17T06:45:00.000Z"
+      },
+      {
+        "clientKey": "corp-wipro",
+        "type": "CORPORATE",
+        "name": "Wipro Sarjapur Campus",
+        "tripsCount": 98,
+        "completedCount": 95,
+        "totalEarnings": 94300,
+        "lastTripAt": "2026-12-16T18:20:00.000Z"
+      },
+      {
+        "clientKey": "vnd-metro",
+        "type": "VENDOR",
+        "name": "Metro Corporate Mobility",
+        "tripsCount": 184,
+        "completedCount": 174,
+        "totalEarnings": 142120,
+        "lastTripAt": "2026-12-16T13:15:00.000Z"
+      }
+    ],
+    "reviews": [
+      {
+        "id": "rev-1",
+        "source": "CORPORATE",
+        "rating": 5,
+        "comment": "Arrived 5 minutes early at Indiranagar pickup, smooth driving on Outer Ring Road.",
+        "feltSafe": true,
+        "tags": ["On Time", "Clean Cab", "Polite"],
+        "reviewerName": "Meera Nair",
+        "tripOrRouteId": "33333333-3333-4333-8333-333333330101",
+        "createdAt": "2026-12-16T10:30:00.000Z"
+      },
+      {
+        "id": "rev-2",
+        "source": "ON_DEMAND",
+        "rating": 5,
+        "comment": "Very courteous airport drop, helped with luggage at Kempegowda T2.",
+        "feltSafe": true,
+        "tags": ["Safe Driving", "Helpful"],
+        "reviewerName": "Vikram Aditya",
+        "tripOrRouteId": "22222222-2222-4222-8222-222222220101",
+        "createdAt": "2026-12-15T06:15:00.000Z"
+      },
+      {
+        "id": "rev-3",
+        "source": "CORPORATE",
+        "rating": 4,
+        "comment": "Good AC cooling during afternoon logout shift.",
+        "feltSafe": true,
+        "tags": ["AC Cab", "Verified OTP"],
+        "reviewerName": "Siddharth Rao",
+        "tripOrRouteId": "33333333-3333-4333-8333-333333330102",
+        "createdAt": "2026-12-14T19:05:00.000Z"
+      }
+    ],
+    "safetySummary": {
+      "feltSafeCount": 139,
+      "totalFeedbacks": 142
+    },
+    "corporateRoutes": [
+      {
+        "id": "33333333-3333-4333-8333-333333330101",
+        "stops": [
+          {
+            "stopSequence": 1,
+            "employeeName": "Meera Nair",
+            "addressText": "100 Feet Road, Indiranagar HAL 2nd Stage, Bengaluru",
+            "latitude": 12.9784,
+            "longitude": 77.6408
+          },
+          {
+            "stopSequence": 2,
+            "employeeName": "Rohan Kulkarni",
+            "addressText": "Sony World Signal, Koramangala 4th Block, Bengaluru",
+            "latitude": 12.9352,
+            "longitude": 77.6245
+          },
+          {
+            "stopSequence": 3,
+            "employeeName": "Divya Menon",
+            "addressText": "27th Main Road, HSR Layout Sector 2, Bengaluru",
+            "latitude": 12.9121,
+            "longitude": 77.6446
+          }
+        ]
+      }
+    ]
+  },
+  "unifiedTrips": [
+    {
+      "id": "33333333-3333-4333-8333-333333330101",
+      "sourceType": "CORPORATE",
+      "tripCode": "CORP-RT-101",
+      "status": "IN_TRANSIT",
+      "tripDate": "2026-12-17",
+      "startedAt": "2026-12-17T03:05:00.000Z",
+      "completedAt": null,
+      "pickupAddress": "Indiranagar 100ft Rd -> Koramangala -> HSR",
+      "dropAddress": "Infosys Campus Gate 2, Electronic City Phase 1",
+      "pickupLat": 12.9784,
+      "pickupLng": 77.6408,
+      "dropLat": 12.8452,
+      "dropLng": 77.6602,
+      "distanceKm": 24.6,
+      "durationMinutes": 54,
+      "earnings": 1250,
+      "customer": {
+        "type": "CORPORATE",
+        "name": "Infosys BPM Bengaluru",
+        "officeName": "Electronic City Phase 1 Hub",
+        "phone": "+91 80 4123 9000",
+        "email": "transport.ec@infosys-mock.in",
+        "passengerCount": 3,
+        "passengers": [
+          {
+            "name": "Meera Nair",
+            "phone": "+91 99001 23401",
+            "stopAddress": "100 Feet Road, Indiranagar HAL 2nd Stage",
+            "status": "BOARDED",
+            "stopSequence": 1
+          },
+          {
+            "name": "Rohan Kulkarni",
+            "phone": "+91 99001 23402",
+            "stopAddress": "Sony World Signal, Koramangala 4th Block",
+            "status": "BOARDED",
+            "stopSequence": 2
+          },
+          {
+            "name": "Divya Menon",
+            "phone": "+91 99001 23403",
+            "stopAddress": "27th Main Road, HSR Layout Sector 2",
+            "status": "PENDING",
+            "stopSequence": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222220101",
+      "sourceType": "ON_DEMAND",
+      "tripCode": "TRP-220101",
+      "status": "COMPLETED",
+      "tripDate": "2026-12-16",
+      "startedAt": "2026-12-16T05:10:00.000Z",
+      "completedAt": "2026-12-16T06:18:00.000Z",
+      "pickupAddress": "Whitefield ITPL Main Gate, Bengaluru",
+      "dropAddress": "Kempegowda International Airport T2, Devanahalli",
+      "pickupLat": 12.985,
+      "pickupLng": 77.7366,
+      "dropLat": 13.1986,
+      "dropLng": 77.7066,
+      "distanceKm": 38.4,
+      "durationMinutes": 68,
+      "earnings": 1680,
+      "customer": {
+        "type": "VENDOR",
+        "name": "Metro Corporate Mobility",
+        "officeName": "ITPL Dispatch Desk",
+        "phone": "+91 98455 77889",
+        "email": "dispatch@metromobility.in",
+        "passengerCount": 2,
+        "passengers": [
+          {
+            "name": "Vikram Aditya",
+            "phone": "+91 98801 44551",
+            "stopAddress": "Whitefield ITPL Main Gate",
+            "status": "COMPLETED",
+            "stopSequence": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222220102",
+      "sourceType": "ON_DEMAND",
+      "tripCode": "TRP-220102",
+      "status": "COMPLETED",
+      "tripDate": "2026-12-15",
+      "startedAt": "2026-12-15T11:30:00.000Z",
+      "completedAt": "2026-12-15T12:12:00.000Z",
+      "pickupAddress": "MG Road Trinity Metro Station, Bengaluru",
+      "dropAddress": "Manyata Tech Park Block G3, Hebbal",
+      "pickupLat": 12.973,
+      "pickupLng": 77.617,
+      "dropLat": 13.0458,
+      "dropLng": 77.6203,
+      "distanceKm": 14.2,
+      "durationMinutes": 42,
+      "earnings": 740,
+      "customer": {
+        "type": "VENDOR",
+        "name": "TechCorp Shuttle Partners",
+        "officeName": null,
+        "phone": "+91 98451 66778",
+        "email": null,
+        "passengerCount": 1,
+        "passengers": []
+      }
+    }
+  ],
+  "analyticsDay": {
+    "driverId": "11111111-1111-4111-8111-111111110101",
+    "granularity": "day",
+    "range": { "isCustom": false, "startDate": null, "endDate": null },
+    "buckets": [
+      { "dateKey": "2026-12-11", "label": "11 Dec", "tripsCount": 5, "completedCount": 5, "distanceKm": 98, "durationMinutes": 240, "earnings": 4120 },
+      { "dateKey": "2026-12-12", "label": "12 Dec", "tripsCount": 4, "completedCount": 4, "distanceKm": 82, "durationMinutes": 205, "earnings": 3450 },
+      { "dateKey": "2026-12-13", "label": "13 Dec", "tripsCount": 3, "completedCount": 3, "distanceKm": 61, "durationMinutes": 160, "earnings": 2680 },
+      { "dateKey": "2026-12-14", "label": "14 Dec", "tripsCount": 6, "completedCount": 5, "distanceKm": 114, "durationMinutes": 295, "earnings": 4910 },
+      { "dateKey": "2026-12-15", "label": "15 Dec", "tripsCount": 5, "completedCount": 5, "distanceKm": 94, "durationMinutes": 230, "earnings": 3980 },
+      { "dateKey": "2026-12-16", "label": "16 Dec", "tripsCount": 4, "completedCount": 4, "distanceKm": 88, "durationMinutes": 215, "earnings": 3740 },
+      { "dateKey": "2026-12-17", "label": "17 Dec", "tripsCount": 3, "completedCount": 2, "distanceKm": 52, "durationMinutes": 135, "earnings": 2490 }
+    ],
+    "totals": { "tripsCount": 30, "completedCount": 28, "distanceKm": 589, "durationMinutes": 1480, "earnings": 25370 }
+  },
+  "analyticsMonth": {
+    "driverId": "11111111-1111-4111-8111-111111110101",
+    "granularity": "month",
+    "range": { "isCustom": false, "startDate": null, "endDate": null },
+    "buckets": [
+      { "dateKey": "2026-07", "label": "Jul 26", "tripsCount": 64, "completedCount": 61, "distanceKm": 1340, "durationMinutes": 3180, "earnings": 56400 },
+      { "dateKey": "2026-08", "label": "Aug 26", "tripsCount": 71, "completedCount": 68, "distanceKm": 1490, "durationMinutes": 3510, "earnings": 62100 },
+      { "dateKey": "2026-09", "label": "Sep 26", "tripsCount": 68, "completedCount": 66, "distanceKm": 1410, "durationMinutes": 3340, "earnings": 59800 },
+      { "dateKey": "2026-10", "label": "Oct 26", "tripsCount": 76, "completedCount": 74, "distanceKm": 1580, "durationMinutes": 3790, "earnings": 67400 },
+      { "dateKey": "2026-11", "label": "Nov 26", "tripsCount": 79, "completedCount": 76, "distanceKm": 1650, "durationMinutes": 3920, "earnings": 71200 },
+      { "dateKey": "2026-12", "label": "Dec 26", "tripsCount": 70, "completedCount": 67, "distanceKm": 1472, "durationMinutes": 3480, "earnings": 67720 }
+    ],
+    "totals": { "tripsCount": 428, "completedCount": 412, "distanceKm": 8942, "durationMinutes": 21220, "earnings": 384620 }
+  },
+  "availabilityLogs": {
+    "totalActiveHours": 1184.5,
+    "dailyAvgActiveHours": 9.4,
+    "activeDaysCount": 126,
+    "logs": [
+      {
+        "id": "avl-1",
+        "previousStatus": "OFFLINE",
+        "newStatus": "ONLINE",
+        "durationSec": 18600,
+        "source": "DRIVER_APP",
+        "startedAt": "2026-12-17T02:30:00.000Z",
+        "endedAt": null
+      },
+      {
+        "id": "avl-2",
+        "previousStatus": "ONLINE",
+        "newStatus": "OFFLINE",
+        "durationSec": 34200,
+        "source": "DRIVER_APP",
+        "startedAt": "2026-12-16T04:15:00.000Z",
+        "endedAt": "2026-12-16T13:45:00.000Z"
+      },
+      {
+        "id": "avl-3",
+        "previousStatus": "OFFLINE",
+        "newStatus": "ONLINE",
+        "durationSec": 32400,
+        "source": "DRIVER_APP",
+        "startedAt": "2026-12-15T04:45:00.000Z",
+        "endedAt": "2026-12-15T13:45:00.000Z"
+      }
+    ]
+  },
+  "financialHistory": {
+    "lastSyncAt": "2026-12-17T08:10:00.000Z",
+    "driver": {
+      "id": "11111111-1111-4111-8111-111111110101",
+      "fullName": "Rajesh Kumar Sharma",
+      "phone": "+91 98450 11223",
+      "walletBalance": 18450,
+      "vehicleType": "SEDAN",
+      "vehiclePlate": "KA-03-MN-4821"
+    },
+    "trips": [
+      {
+        "id": "22222222-2222-4222-8222-222222220101",
+        "tripLabel": "TRP-220101",
+        "orderId": "ORD-88912",
+        "pickupAddress": "Whitefield ITPL Main Gate",
+        "dropAddress": "Kempegowda International Airport T2",
+        "completedAt": "2026-12-16T06:18:00.000Z",
+        "fare": 1500,
+        "totalEarnings": 1680,
+        "toll": 120,
+        "parking": 60,
+        "paymentStatus": "SETTLED"
+      },
+      {
+        "id": "22222222-2222-4222-8222-222222220102",
+        "tripLabel": "TRP-220102",
+        "orderId": "ORD-88740",
+        "pickupAddress": "MG Road Trinity Metro",
+        "dropAddress": "Manyata Tech Park Block G3",
+        "completedAt": "2026-12-15T12:12:00.000Z",
+        "fare": 700,
+        "totalEarnings": 740,
+        "toll": 0,
+        "parking": 40,
+        "paymentStatus": "SETTLED"
+      }
+    ],
+    "settlements": [
+      {
+        "id": "stl-001",
+        "amount": 24500,
+        "status": "PROCESSED",
+        "bankAccountName": "Apex Mobility Fleet Services",
+        "bankAccountNumber": "XXXXXX4829",
+        "bankIfsc": "HDFC0001204",
+        "transactionRef": "UTR2026121400981",
+        "requestedAt": "2026-12-14T09:00:00.000Z",
+        "processedAt": "2026-12-14T14:30:00.000Z"
+      }
+    ],
+    "ledger": [
+      {
+        "id": "ldg-1",
+        "entryType": "CREDIT",
+        "amount": 1680,
+        "balanceAfter": 18450,
+        "description": "Trip payout TRP-220101 (incl. toll & parking)",
+        "referenceType": "TRIP",
+        "createdAt": "2026-12-16T06:20:00.000Z"
+      },
+      {
+        "id": "ldg-2",
+        "entryType": "CREDIT",
+        "amount": 1250,
+        "balanceAfter": 16770,
+        "description": "Corporate route payout CORP-RT-101",
+        "referenceType": "CORPORATE_ROUTE",
+        "createdAt": "2026-12-16T03:50:00.000Z"
+      }
+    ]
+  },
+  "fleetDriver": {
+    "id": "11111111-1111-4111-8111-111111110101",
+    "fullName": "Rajesh Kumar Sharma",
+    "phone": "+91 98450 11223",
+    "email": "rajesh.sharma@adhocx-fleet.in",
+    "verificationStatus": "VERIFIED",
+    "availabilityStatus": "ONLINE",
+    "vehiclePlate": "KA-03-MN-4821",
+    "vehicleType": "SEDAN",
+    "vehicleModel": "Maruti Suzuki Dzire VXi",
+    "tripsInPeriod": 70,
+    "earningsInPeriod": 67720,
+    "fleetAssignedAt": "2024-08-20T00:00:00.000Z",
+    "averageRating": 4.86,
+    "ratingCount": 142,
+    "trustScore": 96.4,
+    "acceptanceRate": 92.5,
+    "acceptedOffers": 185,
+    "declinedOffers": 15,
+    "vehicleDetails": {
+      "id": "veh-001",
+      "registrationNumber": "KA-03-MN-4821",
+      "vehicleType": "SEDAN",
+      "make": "Maruti Suzuki",
+      "model": "Dzire VXi",
+      "rcNumber": "KA03MN4821RC",
+      "insuranceExpiry": "2027-09-30T00:00:00.000Z",
+      "verificationStatus": "VERIFIED"
+    },
+    "offerStats": {
+      "totalOffered": 200,
+      "accepted": 185,
+      "rejected": 11,
+      "expired": 4,
+      "pending": 0,
+      "rejectionRatePct": 5.5,
+      "acceptanceRatePct": 92.5
+    },
+    "dailyRejectionSeries": [
+      { "periodKey": "2026-12-11", "label": "11 Dec", "offered": 6, "accepted": 5, "rejected": 1, "expired": 0, "rejectionRatePct": 16.7, "acceptanceRatePct": 83.3, "earnings": 4120 },
+      { "periodKey": "2026-12-12", "label": "12 Dec", "offered": 5, "accepted": 5, "rejected": 0, "expired": 0, "rejectionRatePct": 0, "acceptanceRatePct": 100, "earnings": 3450 },
+      { "periodKey": "2026-12-13", "label": "13 Dec", "offered": 4, "accepted": 3, "rejected": 1, "expired": 0, "rejectionRatePct": 25.0, "acceptanceRatePct": 75.0, "earnings": 2680 },
+      { "periodKey": "2026-12-14", "label": "14 Dec", "offered": 7, "accepted": 6, "rejected": 0, "expired": 1, "rejectionRatePct": 0, "acceptanceRatePct": 85.7, "earnings": 4910 },
+      { "periodKey": "2026-12-15", "label": "15 Dec", "offered": 6, "accepted": 6, "rejected": 0, "expired": 0, "rejectionRatePct": 0, "acceptanceRatePct": 100, "earnings": 3980 },
+      { "periodKey": "2026-12-16", "label": "16 Dec", "offered": 5, "accepted": 5, "rejected": 0, "expired": 0, "rejectionRatePct": 0, "acceptanceRatePct": 100, "earnings": 3740 },
+      { "periodKey": "2026-12-17", "label": "17 Dec", "offered": 4, "accepted": 3, "rejected": 1, "expired": 0, "rejectionRatePct": 25.0, "acceptanceRatePct": 75.0, "earnings": 2490 }
+    ],
+    "monthlyRejectionSeries": [
+      { "periodKey": "2026-09", "label": "Sep 26", "offered": 72, "accepted": 66, "rejected": 4, "expired": 2, "rejectionRatePct": 5.6, "acceptanceRatePct": 91.7, "earnings": 59800 },
+      { "periodKey": "2026-10", "label": "Oct 26", "offered": 81, "accepted": 76, "rejected": 3, "expired": 2, "rejectionRatePct": 3.7, "acceptanceRatePct": 93.8, "earnings": 67400 },
+      { "periodKey": "2026-11", "label": "Nov 26", "offered": 85, "accepted": 79, "rejected": 4, "expired": 2, "rejectionRatePct": 4.7, "acceptanceRatePct": 92.9, "earnings": 71200 },
+      { "periodKey": "2026-12", "label": "Dec 26", "offered": 76, "accepted": 70, "rejected": 4, "expired": 2, "rejectionRatePct": 5.3, "acceptanceRatePct": 92.1, "earnings": 67720 }
+    ],
+    "trips": [
+      {
+        "id": "33333333-3333-4333-8333-333333330101",
+        "source": "CORPORATE_ETS",
+        "status": "IN_TRANSIT",
+        "pickupAddress": "Indiranagar 100ft Rd -> Koramangala -> HSR",
+        "dropAddress": "Infosys Campus Gate 2, Electronic City",
+        "distanceKm": 24.6,
+        "earnings": 1250,
+        "startedAt": "2026-12-17T03:05:00.000Z"
+      },
+      {
+        "id": "22222222-2222-4222-8222-222222220101",
+        "source": "ON_DEMAND",
+        "status": "COMPLETED",
+        "pickupAddress": "Whitefield ITPL Main Gate",
+        "dropAddress": "Kempegowda International Airport T2",
+        "distanceKm": 38.4,
+        "earnings": 1680,
+        "startedAt": "2026-12-16T05:10:00.000Z",
+        "completedAt": "2026-12-16T06:18:00.000Z"
+      },
+      {
+        "id": "22222222-2222-4222-8222-222222220102",
+        "source": "ON_DEMAND",
+        "status": "COMPLETED",
+        "pickupAddress": "MG Road Trinity Metro",
+        "dropAddress": "Manyata Tech Park Block G3",
+        "distanceKm": 14.2,
+        "earnings": 740,
+        "startedAt": "2026-12-15T11:30:00.000Z",
+        "completedAt": "2026-12-15T12:12:00.000Z"
+      }
+    ],
+    "offers": [
+      {
+        "id": "off-f-1",
+        "source": "CORPORATE_ETS",
+        "status": "ACCEPTED",
+        "createdAt": "2026-12-17T02:20:00.000Z",
+        "respondedAt": "2026-12-17T02:21:00.000Z",
+        "pickupAddress": "Indiranagar 100ft Rd",
+        "dropAddress": "Infosys Electronic City",
+        "distanceKm": 24.6,
+        "tripId": "33333333-3333-4333-8333-333333330101"
+      },
+      {
+        "id": "off-f-2",
+        "source": "ON_DEMAND",
+        "status": "ACCEPTED",
+        "createdAt": "2026-12-16T04:42:00.000Z",
+        "respondedAt": "2026-12-16T04:43:00.000Z",
+        "pickupAddress": "Whitefield ITPL Main Gate",
+        "dropAddress": "Kempegowda International Airport T2",
+        "distanceKm": 38.4,
+        "tripId": "22222222-2222-4222-8222-222222220101"
+      },
+      {
+        "id": "off-f-3",
+        "source": "ON_DEMAND",
+        "status": "DECLINED",
+        "createdAt": "2026-12-15T16:10:00.000Z",
+        "respondedAt": "2026-12-15T16:11:00.000Z",
+        "reason": "Too far from current vehicle zone (14 km approach)",
+        "pickupAddress": "Yelahanka New Town",
+        "dropAddress": "Bannerghatta Road",
+        "distanceKm": 31.2
+      }
+    ],
+    "documents": [
+      {
+        "key": "dl_front",
+        "label": "Driving License (Front)",
+        "category": "LICENSE",
+        "url": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%230284c7' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%230284c7'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3EDRIVING LICENSE - KA03 20180045921%3C/text%3E%3Ctext x='44' y='150' font-family='sans-serif' font-size='20' fill='%230f172a'%3ERajesh Kumar Sharma | Valid till Nov 2033%3C/text%3E%3C/svg%3E",
+        "verified": true
+      },
+      {
+        "key": "rc_book",
+        "label": "Commercial RC Book",
+        "category": "VEHICLE",
+        "url": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%235728B2' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%235728B2'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3ERC BOOK - KA-03-MN-4821%3C/text%3E%3Ctext x='44' y='150' font-family='sans-serif' font-size='20' fill='%230f172a'%3EMaruti Suzuki Dzire VXi (CNG)%3C/text%3E%3C/svg%3E",
+        "verified": true
+      },
+      {
+        "key": "insurance",
+        "label": "Passenger Carrying Insurance",
+        "category": "VEHICLE",
+        "url": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%2316a34a' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%2316a34a'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3ECOMMERCIAL INSURANCE - ACTIVE%3C/text%3E%3Ctext x='44' y='150' font-family='sans-serif' font-size='20' fill='%230f172a'%3EPolicy ICICI-COM-2026-99812%3C/text%3E%3C/svg%3E",
+        "verified": true
+      },
+      {
+        "key": "aadhaar",
+        "label": "Aadhaar KYC",
+        "category": "IDENTITY",
+        "url": "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' rx='18' fill='%23f8fafc' stroke='%23ea580c' stroke-width='4'/%3E%3Crect x='24' y='24' width='592' height='56' rx='8' fill='%23ea580c'/%3E%3Ctext x='44' y='60' font-family='sans-serif' font-size='22' font-weight='700' fill='%23ffffff'%3EAADHAAR KYC - VERIFIED%3C/text%3E%3Ctext x='44' y='150' font-family='sans-serif' font-size='20' fill='%230f172a'%3EXXXX XXXX 7419%3C/text%3E%3C/svg%3E",
+        "verified": true
+      }
+    ],
+    "monthlyActivity": [
+      { "month": "2026-10", "trips": 76, "earnings": 67400 },
+      { "month": "2026-11", "trips": 79, "earnings": 71200 },
+      { "month": "2026-12", "trips": 70, "earnings": 67720 }
+    ],
+    "payouts": [
+      { "id": "pay-1", "amount": 24500, "status": "SETTLED", "createdAt": "2026-12-14T14:30:00.000Z" }
+    ]
+  },
+  "opsDriver": {
+    "driverId": "11111111-1111-4111-8111-111111110101",
+    "userId": "11111111-1111-4111-8111-111111110999",
+    "profile": {
+      "fullName": "Rajesh Kumar Sharma",
+      "phone": "+91 98450 11223",
+      "email": "rajesh.sharma@adhocx-fleet.in",
+      "verificationStatus": "VERIFIED",
+      "availabilityStatus": "ONLINE",
+      "vehicleType": "SEDAN",
+      "vehicleModel": "Maruti Suzuki Dzire VXi",
+      "vehiclePlate": "KA-03-MN-4821",
+      "createdAt": "2024-08-14T08:30:00.000Z",
+      "userStatus": "ACTIVE",
+      "updatedAt": "2026-12-17T08:15:00.000Z"
+    },
+    "trustScore": {
+      "score": 96.4,
+      "averageRating": 4.86,
+      "ratingCount": 142,
+      "totalTrips": 428,
+      "acceptanceRate": 92.5,
+      "acceptedOffers": 185,
+      "declinedOffers": 15
+    },
+    "verificationDocuments": [
+      { "type": "DRIVING_LICENSE_FRONT", "uploaded": true, "status": "VERIFIED" },
+      { "type": "DRIVING_LICENSE_BACK", "uploaded": true, "status": "VERIFIED" },
+      { "type": "VEHICLE_RC_BOOK", "uploaded": true, "status": "VERIFIED" },
+      { "type": "COMMERCIAL_INSURANCE", "uploaded": true, "status": "VERIFIED" },
+      { "type": "POLICE_VERIFICATION", "uploaded": true, "status": "VERIFIED" },
+      { "type": "AADHAR_CARD", "uploaded": true, "status": "VERIFIED" }
+    ],
+    "history": {
+      "corporateRoutes": [
+        {
+          "id": "33333333-3333-4333-8333-333333330101",
+          "shiftDate": "2026-12-17",
+          "shiftTime": "09:30 AM",
+          "direction": "LOGIN",
+          "status": "IN_TRANSIT",
+          "tenant": { "id": "tenant-001", "name": "Infosys BPM Bengaluru" },
+          "office": { "id": "office-001", "name": "Electronic City Phase 1" }
+        },
+        {
+          "id": "33333333-3333-4333-8333-333333330102",
+          "shiftDate": "2026-12-16",
+          "shiftTime": "06:30 PM",
+          "direction": "LOGOUT",
+          "status": "COMPLETED",
+          "tenant": { "id": "tenant-002", "name": "Wipro Sarjapur Campus" },
+          "office": { "id": "office-002", "name": "Sarjapur SEZ Tower 4" }
+        }
+      ],
+      "trips": [
+        {
+          "id": "22222222-2222-4222-8222-222222220101",
+          "status": "COMPLETED",
+          "pickupAddress": "Whitefield ITPL Main Gate, Bengaluru",
+          "dropAddress": "Kempegowda International Airport T2",
+          "reportingTime": "2026-12-16T05:00:00.000Z",
+          "startedAt": "2026-12-16T05:10:00.000Z",
+          "completedAt": "2026-12-16T06:18:00.000Z",
+          "createdAt": "2026-12-16T04:40:00.000Z"
+        },
+        {
+          "id": "22222222-2222-4222-8222-222222220102",
+          "status": "COMPLETED",
+          "pickupAddress": "MG Road Trinity Metro, Bengaluru",
+          "dropAddress": "Manyata Tech Park Block G3",
+          "reportingTime": "2026-12-15T11:15:00.000Z",
+          "startedAt": "2026-12-15T11:30:00.000Z",
+          "completedAt": "2026-12-15T12:12:00.000Z",
+          "createdAt": "2026-12-15T10:50:00.000Z"
+        }
+      ]
+    }
+  },
+  "fleetsList": [
+    { "id": "fleet-001", "name": "Apex Mobility Fleet Services", "code": "FLT-APEX-01", "status": "ACTIVE" },
+    { "id": "fleet-002", "name": "Deccan Executive Cabs", "code": "FLT-DEC-02", "status": "ACTIVE" }
+  ],
+  "pricingTiers": [
+    { "vehicleType": "HATCHBACK", "categoryLabel": "Hatchback (4 Seats)", "seatingCapacity": "4", "isActive": true },
+    { "vehicleType": "SEDAN", "categoryLabel": "Sedan (4 Seats)", "seatingCapacity": "4", "isActive": true },
+    { "vehicleType": "SUV", "categoryLabel": "SUV / Innova (6 Seats)", "seatingCapacity": "6", "isActive": true },
+    { "vehicleType": "TEMPO_TRAVELLER", "categoryLabel": "Tempo Traveller (12 Seats)", "seatingCapacity": "12", "isActive": true }
+  ]
+}

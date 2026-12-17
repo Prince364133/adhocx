@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { BellRing, MapPin, ShieldAlert, X } from 'lucide-react';
 import { getApiBaseUrl } from '../api/client';
 import { useSession } from '../auth/SessionContext';
+import { HUB_MOCK_MODE } from '../../../../mock/mockRouter';
 
 export const CORPORATE_REALTIME_EVENTS = [
   'OFFICE_ARRIVED_100M',
@@ -132,6 +133,7 @@ export function CorporateRealtimeProvider({ children }: { children: React.ReactN
   }, []);
 
   useEffect(() => {
+    if (HUB_MOCK_MODE) return;
     if (status !== 'ready' || !user?.id) return;
     if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
 

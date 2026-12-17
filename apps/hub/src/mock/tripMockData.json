@@ -1,0 +1,726 @@
+{
+  "tripId": "22222222-2222-4222-8222-222222220101",
+  "routeId": "33333333-3333-4333-8333-333333330101",
+  "bookingId": "44444444-4444-4444-8444-444444440101",
+  "adminTripLifecycle": {
+    "id": "22222222-2222-4222-8222-222222220101",
+    "status": "COMPLETED",
+    "vehicleType": "SEDAN (Dzire VXi)",
+    "pickupAddress": "Whitefield ITPL Main Gate, Pattandur Agrahara, Bengaluru",
+    "dropAddress": "Kempegowda International Airport Terminal 2, Devanahalli, Bengaluru",
+    "selectedRouteSummary": "NH-648 Budigere Cross -> KIADB Aerospace Park -> Airport Toll Plaza",
+    "selectedRouteDistanceM": 38400,
+    "telemetryPointCount": 318,
+    "reportingTime": "2026-12-16T05:00:00.000Z",
+    "bookedBy": {
+      "kind": "CORPORATE",
+      "id": "tenant-001",
+      "name": "Infosys BPM Bengaluru",
+      "phone": "+91 80 4123 9000",
+      "corporateCode": "CORP-INFY-BLR"
+    },
+    "driver": {
+      "id": "11111111-1111-4111-8111-111111110101",
+      "fullName": "Rajesh Kumar Sharma",
+      "phone": "+91 98450 11223",
+      "vehicleType": "SEDAN",
+      "vehicleModel": "Maruti Suzuki Dzire VXi",
+      "vehiclePlate": "KA-03-MN-4821",
+      "averageRating": 4.86,
+      "fleetName": "Apex Mobility Fleet Services",
+      "fleetCode": "FLT-APEX-01"
+    },
+    "durations": {
+      "dispatchWaitMinutes": 3,
+      "arrivalDelayMinutes": 0,
+      "pickupWaitMinutes": 4,
+      "inTransitMinutes": 68,
+      "totalLifecycleMinutes": 75
+    },
+    "actuals": {
+      "otpVerifiedAt": "2026-12-16T05:09:42.000Z",
+      "actualDistanceM": 38400,
+      "actualDurationSeconds": 4080,
+      "waitTimeSeconds": 240,
+      "cancellationReason": null
+    },
+    "economics": {
+      "customerExpenseInr": 2150,
+      "driverBaseInr": 1500,
+      "driverTollInr": 120,
+      "driverParkingInr": 60,
+      "driverTotalEarningInr": 1680,
+      "netPlatformSpreadInr": 470,
+      "marginPct": 21.9,
+      "hasEscort": false,
+      "escortFareInr": 0,
+      "cancellationFineInr": 0,
+      "cancellationRefundInr": 0
+    },
+    "timeline": [
+      {
+        "stage": "CREATED",
+        "label": "Requirement Dispatched",
+        "timestamp": "2026-12-16T04:40:00.000Z",
+        "detail": "Scheduled executive airport transfer created via Corporate Portal"
+      },
+      {
+        "stage": "ASSIGNED",
+        "label": "Driver Accepted Offer",
+        "timestamp": "2026-12-16T04:43:12.000Z",
+        "detail": "Rajesh Kumar Sharma (KA-03-MN-4821) accepted in Wave #1"
+      },
+      {
+        "stage": "ARRIVED_PICKUP",
+        "label": "Driver Arrived at Pickup",
+        "timestamp": "2026-12-16T05:05:30.000Z",
+        "detail": "Geofence entered 120m from Whitefield ITPL Main Gate"
+      },
+      {
+        "stage": "OTP_VERIFIED",
+        "label": "OTP Boarding Verified & Trip Started",
+        "timestamp": "2026-12-16T05:09:42.000Z",
+        "detail": "Passenger Vikram Aditya verified 4-digit boarding PIN"
+      },
+      {
+        "stage": "COMPLETED",
+        "label": "Drop Completed & Toll Recorded",
+        "timestamp": "2026-12-16T06:18:00.000Z",
+        "detail": "Arrived at KIA Terminal 2 Departures Lane 3"
+      }
+    ],
+    "dispatchWaves": [
+      {
+        "id": "wave-1",
+        "waveNumber": 1,
+        "radiusKm": 5,
+        "candidatesFound": 7,
+        "offersSent": 3,
+        "outcome": "ACCEPTED",
+        "dispatchedAt": "2026-12-16T04:40:15.000Z"
+      }
+    ],
+    "offers": [
+      {
+        "id": "offer-1",
+        "waveNumber": 1,
+        "driverId": "11111111-1111-4111-8111-111111110101",
+        "driverName": "Rajesh Kumar Sharma",
+        "driverPhone": "+91 98450 11223",
+        "offeredRate": 1500,
+        "status": "ACCEPTED",
+        "distanceKm": 2.4,
+        "etaMinutes": 8,
+        "declineReason": null,
+        "seenAt": "2026-12-16T04:40:40.000Z",
+        "respondedAt": "2026-12-16T04:43:12.000Z",
+        "createdAt": "2026-12-16T04:40:15.000Z"
+      },
+      {
+        "id": "offer-2",
+        "waveNumber": 1,
+        "driverId": "driver-002",
+        "driverName": "Manjunath Gowda",
+        "driverPhone": "+91 98860 33112",
+        "offeredRate": 1500,
+        "status": "DECLINED",
+        "distanceKm": 3.8,
+        "etaMinutes": 13,
+        "declineReason": "Shift break ending soon",
+        "seenAt": "2026-12-16T04:40:50.000Z",
+        "respondedAt": "2026-12-16T04:41:20.000Z",
+        "createdAt": "2026-12-16T04:40:15.000Z"
+      }
+    ],
+    "events": [
+      {
+        "id": "ev-1",
+        "eventType": "TRIP_STARTED",
+        "latitude": 12.985,
+        "longitude": 77.7366,
+        "createdAt": "2026-12-16T05:10:00.000Z"
+      },
+      {
+        "id": "ev-2",
+        "eventType": "TOLL_CHECKPOINT_CLEARED",
+        "latitude": 13.1522,
+        "longitude": 77.6741,
+        "createdAt": "2026-12-16T06:01:20.000Z"
+      },
+      {
+        "id": "ev-3",
+        "eventType": "TRIP_COMPLETED",
+        "latitude": 13.1986,
+        "longitude": 77.7066,
+        "createdAt": "2026-12-16T06:18:00.000Z"
+      }
+    ],
+    "reviews": [
+      {
+        "id": "rev-trip-1",
+        "rating": 5,
+        "feedback": "Very punctual airport transfer, smooth highway drive and clean cabin.",
+        "reviewerName": "Vikram Aditya",
+        "createdAt": "2026-12-16T06:25:00.000Z"
+      }
+    ]
+  },
+  "fleetOnDemandTrip": {
+    "id": "22222222-2222-4222-8222-222222220101",
+    "source": "ON_DEMAND",
+    "status": "COMPLETED",
+    "driver": {
+      "id": "11111111-1111-4111-8111-111111110101",
+      "fullName": "Rajesh Kumar Sharma",
+      "phone": "+91 98450 11223",
+      "vehiclePlate": "KA-03-MN-4821",
+      "vehicleType": "SEDAN",
+      "vehicleModel": "Maruti Suzuki Dzire VXi"
+    },
+    "customer": {
+      "name": "Vikram Aditya",
+      "organization": "Metro Corporate Mobility",
+      "phoneMasked": "+91 98801 •••51",
+      "type": "VENDOR",
+      "officeName": "ITPL Dispatch Desk",
+      "passengerCount": 2
+    },
+    "route": {
+      "pickupAddress": "Whitefield ITPL Main Gate, Bengaluru",
+      "dropAddress": "Kempegowda International Airport Terminal 2, Bengaluru",
+      "pickupLat": 12.985,
+      "pickupLng": 77.7366,
+      "dropLat": 13.1986,
+      "dropLng": 77.7066,
+      "distanceKm": 38.4,
+      "durationMinutes": 68,
+      "stops": [
+        {
+          "sequence": 1,
+          "type": "PICKUP",
+          "address": "Whitefield ITPL Main Gate, Bengaluru",
+          "latitude": 12.985,
+          "longitude": 77.7366,
+          "passengerName": "Vikram Aditya",
+          "status": "PICKED_UP",
+          "plannedEta": "2026-12-16T05:05:00.000Z"
+        },
+        {
+          "sequence": 2,
+          "type": "DROP",
+          "address": "Kempegowda International Airport Terminal 2",
+          "latitude": 13.1986,
+          "longitude": 77.7066,
+          "passengerName": "Vikram Aditya",
+          "status": "DROPPED",
+          "plannedEta": "2026-12-16T06:15:00.000Z"
+        }
+      ]
+    },
+    "financials": {
+      "baseFare": 1400,
+      "tollCharges": 120,
+      "parkingCharges": 60,
+      "approachBonus": 100,
+      "escortFee": 0,
+      "platformSpread": 470,
+      "netFleetEarnings": 1680,
+      "payoutStatus": "SETTLED",
+      "currency": "INR"
+    },
+    "timestamps": {
+      "createdAt": "2026-12-16T04:40:00.000Z",
+      "reportingTime": "2026-12-16T05:00:00.000Z",
+      "startedAt": "2026-12-16T05:10:00.000Z",
+      "completedAt": "2026-12-16T06:18:00.000Z"
+    },
+    "otpVerified": true,
+    "events": [
+      { "id": "fev-1", "type": "DISPATCHED", "message": "Assigned to Rajesh Kumar Sharma", "createdAt": "2026-12-16T04:43:00.000Z" },
+      { "id": "fev-2", "type": "ARRIVED", "message": "Driver arrived at ITPL Main Gate", "createdAt": "2026-12-16T05:05:30.000Z" },
+      { "id": "fev-3", "type": "OTP_VERIFIED", "message": "Boarding OTP verified, trip started", "createdAt": "2026-12-16T05:09:42.000Z" },
+      { "id": "fev-4", "type": "COMPLETED", "message": "Passenger dropped at KIA Terminal 2", "createdAt": "2026-12-16T06:18:00.000Z" }
+    ]
+  },
+  "fleetCorporateEtsTrip": {
+    "id": "33333333-3333-4333-8333-333333330101",
+    "source": "CORPORATE_ETS",
+    "status": "IN_TRANSIT",
+    "driver": {
+      "id": "11111111-1111-4111-8111-111111110101",
+      "fullName": "Rajesh Kumar Sharma",
+      "phone": "+91 98450 11223",
+      "vehiclePlate": "KA-03-MN-4821",
+      "vehicleType": "SEDAN",
+      "vehicleModel": "Maruti Suzuki Dzire VXi"
+    },
+    "customer": {
+      "name": "Infosys BPM Bengaluru",
+      "organization": "Infosys BPM Ltd",
+      "phoneMasked": "+91 80 4123 •••0",
+      "type": "CORPORATE_TENANT",
+      "officeName": "Electronic City Phase 1 Hub",
+      "passengerCount": 3
+    },
+    "route": {
+      "pickupAddress": "Indiranagar 100ft Rd (Stop 1)",
+      "dropAddress": "Infosys Campus Gate 2, Electronic City Phase 1",
+      "pickupLat": 12.9784,
+      "pickupLng": 77.6408,
+      "dropLat": 12.8452,
+      "dropLng": 77.6602,
+      "distanceKm": 24.6,
+      "durationMinutes": 54,
+      "stops": [
+        {
+          "sequence": 1,
+          "type": "PICKUP",
+          "address": "100 Feet Road, Indiranagar HAL 2nd Stage",
+          "latitude": 12.9784,
+          "longitude": 77.6408,
+          "passengerName": "Meera Nair",
+          "status": "BOARDED",
+          "plannedEta": "2026-12-17T03:10:00.000Z"
+        },
+        {
+          "sequence": 2,
+          "type": "PICKUP",
+          "address": "Sony World Signal, Koramangala 4th Block",
+          "latitude": 12.9352,
+          "longitude": 77.6245,
+          "passengerName": "Rohan Kulkarni",
+          "status": "BOARDED",
+          "plannedEta": "2026-12-17T03:25:00.000Z"
+        },
+        {
+          "sequence": 3,
+          "type": "PICKUP",
+          "address": "27th Main Road, HSR Layout Sector 2",
+          "latitude": 12.9121,
+          "longitude": 77.6446,
+          "passengerName": "Divya Menon",
+          "status": "PENDING",
+          "plannedEta": "2026-12-17T03:40:00.000Z"
+        }
+      ]
+    },
+    "financials": {
+      "baseFare": 1050,
+      "tollCharges": 60,
+      "parkingCharges": 0,
+      "approachBonus": 40,
+      "escortFee": 100,
+      "platformSpread": 320,
+      "netFleetEarnings": 1250,
+      "payoutStatus": "CYCLE_PENDING",
+      "currency": "INR"
+    },
+    "timestamps": {
+      "createdAt": "2026-12-16T18:30:00.000Z",
+      "reportingTime": "2026-12-17T03:00:00.000Z",
+      "startedAt": "2026-12-17T03:05:00.000Z"
+    },
+    "otpVerified": true,
+    "events": [
+      { "id": "cev-1", "type": "ROUTE_ASSIGNED", "message": "Assigned to KA-03-MN-4821", "createdAt": "2026-12-17T02:20:00.000Z" },
+      { "id": "cev-2", "type": "STOP_1_BOARDED", "message": "Meera Nair boarded at Indiranagar", "createdAt": "2026-12-17T03:11:00.000Z" },
+      { "id": "cev-3", "type": "STOP_2_BOARDED", "message": "Rohan Kulkarni boarded at Koramangala", "createdAt": "2026-12-17T03:27:00.000Z" }
+    ]
+  },
+  "corporateRoute": {
+    "id": "33333333-3333-4333-8333-333333330101",
+    "tenantId": "tenant-001",
+    "officeId": "office-001",
+    "shiftDate": "2026-12-17",
+    "shiftTime": "09:30",
+    "direction": "LOGIN",
+    "vehicleCategory": "SEDAN",
+    "maxCapacity": 4,
+    "assignedPassengerCount": 3,
+    "targetPickup1Time": "2026-12-17T03:10:00.000Z",
+    "targetOfficeArrivalTime": "2026-12-17T04:00:00.000Z",
+    "startedAt": "2026-12-17T03:05:00.000Z",
+    "estDistanceMeters": 24600,
+    "estDurationSeconds": 3240,
+    "policyStopDwellMinutes": 2,
+    "status": "IN_TRANSIT",
+    "dispatchStatus": "ASSIGNED",
+    "dispatchAttempts": 1,
+    "isEnabled": true,
+    "routeCode": "BLR-EC-0930-A1",
+    "routeNumber": "RT-101",
+    "driverId": "11111111-1111-4111-8111-111111110101",
+    "vehicleId": "veh-001",
+    "driver": {
+      "id": "11111111-1111-4111-8111-111111110101",
+      "fullName": "Rajesh Kumar Sharma",
+      "name": "Rajesh Kumar Sharma",
+      "phone": "+91 98450 11223",
+      "rating": 4.86
+    },
+    "vehicle": {
+      "id": "veh-001",
+      "registrationNumber": "KA-03-MN-4821",
+      "licensePlate": "KA-03-MN-4821",
+      "model": "Maruti Suzuki Dzire VXi",
+      "vehicleType": "SEDAN",
+      "capacity": 4
+    },
+    "tenant": {
+      "id": "tenant-001",
+      "code": "INFY-BLR",
+      "name": "Infosys BPM Bengaluru",
+      "legalEntityName": "Infosys BPM Limited"
+    },
+    "office": {
+      "id": "office-001",
+      "code": "EC-P1",
+      "name": "Infosys Electronic City Phase 1",
+      "addressText": "Hosur Road, Electronic City Phase 1, Bengaluru 560100",
+      "latitude": 12.8452,
+      "longitude": 77.6602
+    },
+    "stops": [
+      {
+        "id": "stop-1",
+        "stopSequence": 1,
+        "sequence": 1,
+        "stopType": "PICKUP",
+        "status": "BOARDED",
+        "plannedEta": "2026-12-17T03:10:00.000Z",
+        "actualArrivalTime": "2026-12-17T03:11:00.000Z",
+        "dwellBufferSeconds": 120,
+        "latitude": 12.9784,
+        "longitude": 77.6408,
+        "addressText": "100 Feet Road, Indiranagar HAL 2nd Stage, Bengaluru",
+        "address": "100 Feet Road, Indiranagar HAL 2nd Stage, Bengaluru",
+        "employeeName": "Meera Nair",
+        "employeePhone": "+91 99001 23401",
+        "employee": {
+          "id": "emp-1",
+          "employeeCode": "INF-1042",
+          "fullName": "Meera Nair",
+          "gender": "FEMALE",
+          "phoneNumber": "+91 99001 23401",
+          "department": "Finance Operations"
+        }
+      },
+      {
+        "id": "stop-2",
+        "stopSequence": 2,
+        "sequence": 2,
+        "stopType": "PICKUP",
+        "status": "BOARDED",
+        "plannedEta": "2026-12-17T03:25:00.000Z",
+        "actualArrivalTime": "2026-12-17T03:27:00.000Z",
+        "dwellBufferSeconds": 120,
+        "latitude": 12.9352,
+        "longitude": 77.6245,
+        "addressText": "Sony World Signal, Koramangala 4th Block, Bengaluru",
+        "address": "Sony World Signal, Koramangala 4th Block, Bengaluru",
+        "employeeName": "Rohan Kulkarni",
+        "employeePhone": "+91 99001 23402",
+        "employee": {
+          "id": "emp-2",
+          "employeeCode": "INF-1188",
+          "fullName": "Rohan Kulkarni",
+          "gender": "MALE",
+          "phoneNumber": "+91 99001 23402",
+          "department": "Cloud Engineering"
+        }
+      },
+      {
+        "id": "stop-3",
+        "stopSequence": 3,
+        "sequence": 3,
+        "stopType": "PICKUP",
+        "status": "PENDING",
+        "plannedEta": "2026-12-17T03:40:00.000Z",
+        "dwellBufferSeconds": 120,
+        "latitude": 12.9121,
+        "longitude": 77.6446,
+        "addressText": "27th Main Road, HSR Layout Sector 2, Bengaluru",
+        "address": "27th Main Road, HSR Layout Sector 2, Bengaluru",
+        "employeeName": "Divya Menon",
+        "employeePhone": "+91 99001 23403",
+        "employee": {
+          "id": "emp-3",
+          "employeeCode": "INF-1305",
+          "fullName": "Divya Menon",
+          "gender": "FEMALE",
+          "phoneNumber": "+91 99001 23403",
+          "department": "Product Analytics"
+        }
+      }
+    ],
+    "gps": {
+      "latitude": 12.921,
+      "longitude": 77.638,
+      "heading": 152,
+      "speedMps": 11.4,
+      "lastSeenAt": "2026-12-17T08:12:00.000Z",
+      "ageSeconds": 6,
+      "freshness": "LIVE"
+    },
+    "liveGps": {
+      "latitude": 12.921,
+      "longitude": 77.638,
+      "bearing": 152,
+      "speed": 41,
+      "updatedAt": "2026-12-17T08:12:00.000Z",
+      "freshnessSeconds": 6,
+      "isStale": false
+    },
+    "isAtRisk": false,
+    "delayMinutes": 2
+  },
+  "routeDirections": {
+    "routeId": "33333333-3333-4333-8333-333333330101",
+    "trafficSource": "GOOGLE_MAPS_LIVE_TRAFFIC",
+    "isRealRoad": true,
+    "totalDurationSeconds": 3240,
+    "totalDurationMinutes": 54,
+    "totalDwellSeconds": 360,
+    "totalTravelWithWaitMinutes": 60,
+    "totalDistanceMeters": 24600,
+    "totalDistanceKm": 24.6,
+    "encodedPolyline": "",
+    "decodedPath": [
+      { "lat": 12.9784, "lng": 77.6408 },
+      { "lat": 12.9562, "lng": 77.6324 },
+      { "lat": 12.9352, "lng": 77.6245 },
+      { "lat": 12.9121, "lng": 77.6446 },
+      { "lat": 12.885, "lng": 77.6512 },
+      { "lat": 12.8452, "lng": 77.6602 }
+    ],
+    "pathTuples": [
+      [12.9784, 77.6408],
+      [12.9562, 77.6324],
+      [12.9352, 77.6245],
+      [12.9121, 77.6446],
+      [12.885, 77.6512],
+      [12.8452, 77.6602]
+    ],
+    "legs": [
+      {
+        "legIndex": 0,
+        "fromStopId": "stop-1",
+        "fromSequence": 1,
+        "fromType": "PICKUP",
+        "fromLabel": "Meera Nair",
+        "fromAddress": "100 Feet Road, Indiranagar",
+        "fromLat": 12.9784,
+        "fromLng": 77.6408,
+        "toStopId": "stop-2",
+        "toSequence": 2,
+        "toType": "PICKUP",
+        "toLabel": "Rohan Kulkarni",
+        "toAddress": "Sony World Signal, Koramangala",
+        "toLat": 12.9352,
+        "toLng": 77.6245,
+        "dwellBufferSeconds": 120,
+        "trafficDurationSeconds": 900,
+        "trafficDurationMinutes": 15,
+        "distanceMeters": 6200,
+        "distanceKm": 6.2,
+        "plannedArrivalAtFrom": "2026-12-17T03:10:00.000Z",
+        "plannedDepartFrom": "2026-12-17T03:12:00.000Z",
+        "estimatedArrivalAtTo": "2026-12-17T03:25:00.000Z"
+      },
+      {
+        "legIndex": 1,
+        "fromStopId": "stop-2",
+        "fromSequence": 2,
+        "fromType": "PICKUP",
+        "fromLabel": "Rohan Kulkarni",
+        "fromAddress": "Sony World Signal, Koramangala",
+        "fromLat": 12.9352,
+        "fromLng": 77.6245,
+        "toStopId": "stop-3",
+        "toSequence": 3,
+        "toType": "PICKUP",
+        "toLabel": "Divya Menon",
+        "toAddress": "27th Main Road, HSR Layout",
+        "toLat": 12.9121,
+        "toLng": 77.6446,
+        "dwellBufferSeconds": 120,
+        "trafficDurationSeconds": 780,
+        "trafficDurationMinutes": 13,
+        "distanceMeters": 5100,
+        "distanceKm": 5.1,
+        "plannedArrivalAtFrom": "2026-12-17T03:25:00.000Z",
+        "plannedDepartFrom": "2026-12-17T03:27:00.000Z",
+        "estimatedArrivalAtTo": "2026-12-17T03:40:00.000Z"
+      },
+      {
+        "legIndex": 2,
+        "fromStopId": "stop-3",
+        "fromSequence": 3,
+        "fromType": "PICKUP",
+        "fromLabel": "Divya Menon",
+        "fromAddress": "27th Main Road, HSR Layout",
+        "fromLat": 12.9121,
+        "fromLng": 77.6446,
+        "toStopId": "OFFICE_HUB",
+        "toSequence": 4,
+        "toType": "OFFICE",
+        "toLabel": "Infosys Electronic City Phase 1",
+        "toAddress": "Electronic City Phase 1, Bengaluru",
+        "toLat": 12.8452,
+        "toLng": 77.6602,
+        "dwellBufferSeconds": 120,
+        "trafficDurationSeconds": 1200,
+        "trafficDurationMinutes": 20,
+        "distanceMeters": 13300,
+        "distanceKm": 13.3,
+        "plannedArrivalAtFrom": "2026-12-17T03:40:00.000Z",
+        "plannedDepartFrom": "2026-12-17T03:42:00.000Z",
+        "estimatedArrivalAtTo": "2026-12-17T04:00:00.000Z"
+      }
+    ],
+    "refreshedAt": "2026-12-17T08:10:00.000Z"
+  },
+  "routeTracking": {
+    "routeId": "33333333-3333-4333-8333-333333330101",
+    "routeStatus": "IN_TRANSIT",
+    "gpsState": "LIVE",
+    "lastFixAgeSec": 6,
+    "isLive": true,
+    "position": {
+      "lat": 12.921,
+      "lng": 77.638,
+      "speedKph": 41,
+      "heading": 152,
+      "accuracyM": 8,
+      "recordedAt": "2026-12-17T08:12:00.000Z"
+    },
+    "source": "CACHE",
+    "asOf": "2026-12-17T08:12:06.000Z"
+  },
+  "customTripDetail": {
+    "id": "22222222-2222-4222-8222-222222220101",
+    "status": "COMPLETED",
+    "driverName": "Rajesh Kumar Sharma",
+    "driverPhone": "+91 98450 11223",
+    "vehiclePlate": "KA-03-MN-4821",
+    "vehicleModel": "Maruti Suzuki Dzire VXi",
+    "pickupAddress": "Whitefield ITPL Main Gate, Bengaluru",
+    "dropAddress": "Kempegowda International Airport T2, Devanahalli",
+    "pickupLatitude": 12.985,
+    "pickupLongitude": 77.7366,
+    "dropLatitude": 13.1986,
+    "dropLongitude": 77.7066,
+    "actualDistance": 38400,
+    "fareAmount": 2150,
+    "startedAt": "2026-12-16T05:10:00.000Z",
+    "completedAt": "2026-12-16T06:18:00.000Z",
+    "estimatedArrival": "2026-12-16T06:15:00.000Z",
+    "currentLocation": {
+      "lat": 13.1986,
+      "lng": 77.7066,
+      "recordedAt": "2026-12-16T06:18:00.000Z"
+    },
+    "driver": {
+      "fullName": "Rajesh Kumar Sharma",
+      "phone": "+91 98450 11223",
+      "vehiclePlate": "KA-03-MN-4821",
+      "vehicleModel": "Maruti Suzuki Dzire VXi",
+      "vehicleType": "SEDAN",
+      "rating": 4.86,
+      "trustScore": 96.4,
+      "totalTrips": 428
+    },
+    "requirement": {
+      "vehicleType": "SEDAN",
+      "quantity": 1,
+      "distanceKm": 38.4,
+      "pickupAddress": "Whitefield ITPL Main Gate, Bengaluru",
+      "dropAddress": "Kempegowda International Airport T2",
+      "pickupLat": 12.985,
+      "pickupLng": 77.7366,
+      "dropLat": 13.1986,
+      "dropLng": 77.7066
+    },
+    "events": [
+      { "id": "ce-1", "type": "ASSIGNED", "timestamp": "2026-12-16T04:43:12.000Z" },
+      { "id": "ce-2", "type": "DRIVER_ARRIVED", "timestamp": "2026-12-16T05:05:30.000Z" },
+      { "id": "ce-3", "type": "OTP_VERIFIED", "timestamp": "2026-12-16T05:09:42.000Z" },
+      { "id": "ce-4", "type": "TRIP_STARTED", "timestamp": "2026-12-16T05:10:00.000Z" },
+      { "id": "ce-5", "type": "TRIP_COMPLETED", "timestamp": "2026-12-16T06:18:00.000Z" }
+    ],
+    "exceptions": [
+      {
+        "id": "ex-1",
+        "type": "TOLL_ADDED",
+        "severity": "LOW",
+        "description": "Kempegowda International Airport FastTag toll ₹120 added and auto-verified."
+      }
+    ]
+  },
+  "customBookingListItem": {
+    "id": "44444444-4444-4444-8444-444444440101",
+    "batchId": "batch-001",
+    "vehicleType": "SEDAN",
+    "quantity": 1,
+    "assignedQuantity": 1,
+    "status": "COMPLETED",
+    "pickupAddress": "Whitefield ITPL Main Gate, Bengaluru",
+    "dropAddress": "Kempegowda International Airport T2",
+    "reportingTime": "2026-12-16T05:00:00.000Z",
+    "isScheduled": true,
+    "hasEscort": false,
+    "totalAmount": 2150,
+    "ratePerVehicle": 2150,
+    "distanceKm": 38.4,
+    "chargeRupees": 2150,
+    "rider": { "id": "emp-9", "fullName": "Vikram Aditya", "employeeCode": "INF-0912" },
+    "bookedBy": { "id": "corp-usr-1", "fullName": "Suresh Menon", "email": "suresh@infosys-mock.in" },
+    "drivers": [
+      {
+        "driverName": "Rajesh Kumar Sharma",
+        "driverPhone": "+91 98450 11223",
+        "vehiclePlate": "KA-03-MN-4821",
+        "tripId": "22222222-2222-4222-8222-222222220101",
+        "tripStatus": "COMPLETED"
+      }
+    ],
+    "notes": "Flight AI-502 @ 08:15 AM — prioritized terminal drop",
+    "createdAt": "2026-12-16T04:40:00.000Z"
+  },
+  "bookingRequestItem": {
+    "id": "44444444-4444-4444-8444-444444440101",
+    "rosterId": "roster-001",
+    "scheduledDate": "2026-12-17",
+    "shiftTime": "09:30 AM",
+    "direction": "LOGIN",
+    "status": "APPROVED",
+    "notes": "Morning shift login pickup — Indiranagar zone",
+    "createdAt": "2026-12-16T14:00:00.000Z",
+    "updatedAt": "2026-12-16T18:30:00.000Z",
+    "employee": {
+      "id": "emp-1",
+      "employeeCode": "INF-1042",
+      "fullName": "Meera Nair",
+      "email": "meera.nair@infosys-mock.in",
+      "phoneNumber": "+91 99001 23401",
+      "department": "Finance Operations"
+    },
+    "routeStop": {
+      "id": "stop-1",
+      "routeId": "33333333-3333-4333-8333-333333330101",
+      "stopSequence": 1,
+      "status": "BOARDED",
+      "plannedEta": "2026-12-17T03:10:00.000Z",
+      "actualArrivalTime": "2026-12-17T03:11:00.000Z"
+    },
+    "roster": {
+      "id": "roster-001",
+      "rosterDate": "2026-12-17",
+      "office": {
+        "id": "office-001",
+        "name": "Infosys Electronic City Phase 1",
+        "code": "EC-P1"
+      }
+    }
+  }
+}
