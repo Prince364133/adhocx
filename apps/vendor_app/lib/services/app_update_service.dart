@@ -256,7 +256,7 @@ class AppUpdateService extends ChangeNotifier {
   Future<void> showUpdatePromptIfAvailable(BuildContext context) async {
     final info = _updateInfo;
     if (info == null || !info.hasUpdate || _isDialogOpen) return;
-    if (!info.forceUpdate && (_isDismissed || _lastPromptedVersionCode == info.latestVersionCode)) {
+    if (_isDismissed || _lastPromptedVersionCode == info.latestVersionCode) {
       return;
     }
     if (!context.mounted) return;
@@ -267,18 +267,19 @@ class AppUpdateService extends ChangeNotifier {
     try {
       await showDialog<void>(
         context: context,
-        barrierDismissible: !info.forceUpdate,
+        barrierDismissible: true,
         builder: (dialogCtx) {
           final isDark = Theme.of(dialogCtx).brightness == Brightness.dark;
           return PopScope(
-            canPop: !info.forceUpdate,
+            canPop: true,
             child: AlertDialog(
               backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-              contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
+              contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               title: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     width: 44,
@@ -295,27 +296,43 @@ class AppUpdateService extends ChangeNotifier {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          info.title,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF18181B),
-                          ),
-                        ),
-                        if (info.latestVersion.isNotEmpty && info.latestVersion != 'New Version')
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            'Version ${info.latestVersion} on Play Store',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
+                            info.title,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? Colors.white : const Color(0xFF18181B),
                             ),
                           ),
-                      ],
+                          if (info.latestVersion.isNotEmpty && info.latestVersion != 'New Version')
+                            Text(
+                              'Version ${info.latestVersion} on Play Store',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('app_update_close_button'),
+                    onPressed: () {
+                      Navigator.of(dialogCtx).pop();
+                    },
+                    tooltip: 'Close',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 22,
+                      color: isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A),
                     ),
                   ),
                 ],
@@ -475,6 +492,13 @@ class AppUpdateService extends ChangeNotifier {
   void resetDismissal() {
     _isDismissed = false;
     _lastPromptedVersionCode = null;
+    notifyListeners();
+  }
+
+  /// Test helper to inject a mock update payload in widget tests.
+  @visibleForTesting
+  void setUpdateInfoForTest(AppUpdateInfo? info) {
+    _updateInfo = info;
     notifyListeners();
   }
 

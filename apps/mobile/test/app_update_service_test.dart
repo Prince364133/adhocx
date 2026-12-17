@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:adhocx/services/app_update_service.dart';
 
@@ -60,6 +62,63 @@ void main() {
 
       service.resetDismissal();
       expect(service.isDismissed, isFalse);
+    });
+  });
+
+  group('AppUpdateService Dialog Close Button Tests', () {
+    testWidgets('Shows cross close button even when forceUpdate is true and shows again on fresh open', (tester) async {
+      final service = AppUpdateService.instance;
+      service.resetDismissal();
+      service.setUpdateInfoForTest(
+        AppUpdateInfo(
+          latestVersion: '1.0.62',
+          latestVersionCode: 69,
+          minSupportedVersionCode: 69,
+          hasUpdate: true,
+          forceUpdate: true,
+          title: 'AdhocX Update Available',
+          message: 'A new version is available on Google Play.',
+          releaseNotes: const ['Bug fixes'],
+          playStoreUrl: 'market://details?id=com.adhocx.app',
+          webFallbackUrl: 'https://play.google.com/store/apps/details?id=com.adhocx.app',
+          apkUrl: '',
+        ),
+      );
+
+      late BuildContext capturedContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (ctx) {
+              capturedContext = ctx;
+              return const Scaffold(body: Text('Home'));
+            },
+          ),
+        ),
+      );
+
+      unawaited(service.showUpdatePromptIfAvailable(capturedContext));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AdhocX Update Available'), findsOneWidget);
+      expect(find.byKey(const Key('app_update_close_button')), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('app_update_close_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AdhocX Update Available'), findsNothing);
+
+      // Should not re-open during the same open session after closing
+      unawaited(service.showUpdatePromptIfAvailable(capturedContext));
+      await tester.pumpAndSettle();
+      expect(find.text('AdhocX Update Available'), findsNothing);
+
+      // Fresh app launch resets in-memory session state -> shows again on next open
+      service.resetDismissal();
+      unawaited(service.showUpdatePromptIfAvailable(capturedContext));
+      await tester.pumpAndSettle();
+      expect(find.text('AdhocX Update Available'), findsOneWidget);
     });
   });
 }
