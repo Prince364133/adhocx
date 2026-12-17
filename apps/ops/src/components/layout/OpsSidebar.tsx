@@ -9,8 +9,8 @@ import {
   Building2,
   ChevronDown,
   ExternalLink,
+  Headphones,
   LayoutDashboard,
-  LifeBuoy,
   MapPin,
   PanelLeftClose,
   PanelLeftOpen,
@@ -108,9 +108,9 @@ const OPERATIONS_ITEMS: NavItem[] = [
     children: SAFETY_SUB_ITEMS,
   },
   {
-    href: '/support',
-    label: 'Support Tickets',
-    icon: <LifeBuoy size={18} />,
+    href: '/employee-support',
+    label: 'Support',
+    icon: <Headphones size={18} />,
   },
   {
     href: '/assignments',

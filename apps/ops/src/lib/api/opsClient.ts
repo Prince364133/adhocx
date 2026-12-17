@@ -24,8 +24,9 @@ import {
   RouteDirectionsResult,
   VehicleCategoryOption,
   AssignmentItem,
-  OpsSupportTicket,
-  OpsSupportTicketStatus,
+  EmployeeSupportTicket,
+  EmployeeTicketActivity,
+  EmployeeTicketMessage,
   OpsDriverDetail,
   OpsDriverListResponse,
   LiveOperationsResponse,
@@ -1014,27 +1015,101 @@ export const opsApi = {
     });
   },
 
-  getSupportTickets: async (): Promise<OpsSupportTicket[]> =>
-    request<OpsSupportTicket[]>('/ops/support/tickets'),
+  // ── Employee Support Tickets ──
+  listEmployeeSupportTickets: async (params: {
+    tenantId?: string;
+    status?: string;
+    priority?: string;
+    category?: string;
+    employeeId?: string;
+    employeeTickets?: 'only' | 'exclude';
+    search?: string;
+    from?: string;
+    to?: string;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<EmployeeSupportTicket[]> => {
+    const q = new URLSearchParams();
+    if (params.tenantId) q.set('tenantId', params.tenantId);
+    if (params.status) q.set('status', params.status);
+    if (params.priority) q.set('priority', params.priority);
+    if (params.category) q.set('category', params.category);
+    if (params.employeeId) q.set('employeeId', params.employeeId);
+    if (params.employeeTickets) q.set('employeeTickets', params.employeeTickets);
+    if (params.search?.trim()) q.set('search', params.search.trim());
+    if (params.from) q.set('from', params.from);
+    if (params.to) q.set('to', params.to);
+    if (params.limit !== undefined) q.set('limit', String(params.limit));
+    if (params.offset !== undefined) q.set('offset', String(params.offset));
+    const suffix = q.size ? `?${q.toString()}` : '';
+    return request<EmployeeSupportTicket[]>(`/corporate/support/tickets${suffix}`);
+  },
 
-  getSupportTicket: async (ticketId: string): Promise<OpsSupportTicket> =>
-    request<OpsSupportTicket>(`/ops/support/tickets/${ticketId}`),
+  getEmployeeSupportTicket: async (ticketId: string): Promise<EmployeeSupportTicket> =>
+    request<EmployeeSupportTicket>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}`),
 
-  addSupportTicketUpdate: async (ticketId: string, message: string): Promise<OpsSupportTicket> =>
-    request<OpsSupportTicket>(`/ops/support/tickets/${ticketId}/updates`, {
-      method: 'POST',
-      body: JSON.stringify({ message }),
-    }),
-
-  updateSupportTicketStatus: async (
+  replyEmployeeSupportTicket: async (
     ticketId: string,
-    status: OpsSupportTicketStatus,
-    notes?: string,
-  ): Promise<OpsSupportTicket> =>
-    request<OpsSupportTicket>(`/ops/support/tickets/${ticketId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, notes }),
+    message: string,
+    attachments: File[] = [],
+  ): Promise<EmployeeSupportTicket> => {
+    const formData = new FormData();
+    formData.append('message', message);
+    attachments.forEach((file) => formData.append('attachments', file));
+    return request<EmployeeSupportTicket>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}/replies`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  listEmployeeSupportMessages: async (ticketId: string): Promise<EmployeeTicketMessage[]> =>
+    request<EmployeeTicketMessage[]>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}/messages`),
+
+  markEmployeeSupportMessagesRead: async (ticketId: string): Promise<{ success: boolean }> =>
+    request<{ success: boolean }>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}/messages/read`, {
+      method: 'POST',
+      body: '{}',
     }),
+
+  sendEmployeeSupportMessage: async (
+    ticketId: string,
+    body: { message: string; isInternal?: boolean },
+  ): Promise<EmployeeTicketMessage> =>
+    request<EmployeeTicketMessage>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  reopenEmployeeSupportTicket: async (
+    ticketId: string,
+    body: { reason?: string } = {},
+  ): Promise<EmployeeSupportTicket> =>
+    request<EmployeeSupportTicket>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}/reopen`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  assignEmployeeSupportTicket: async (
+    ticketId: string,
+    body: { assignedToUserId: string | null; notes?: string },
+  ): Promise<EmployeeSupportTicket> =>
+    request<EmployeeSupportTicket>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}/assign`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  updateEmployeeSupportTicketStatus: async (
+    ticketId: string,
+    status: string,
+    notes?: string,
+  ): Promise<EmployeeSupportTicket> =>
+    request<EmployeeSupportTicket>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(notes ? { status, notes } : { status }),
+    }),
+
+  getEmployeeSupportTicketActivity: async (ticketId: string): Promise<EmployeeTicketActivity[]> =>
+    request<EmployeeTicketActivity[]>(`/corporate/support/tickets/${encodeURIComponent(ticketId)}/activity`),
 
   acknowledgeSosAlert: async (alertId: string): Promise<any> => {
     return request(`/corporate/safety/alerts/${alertId}/acknowledge`, { method: 'POST', body: JSON.stringify({}) });

@@ -20,20 +20,25 @@ import {
   Search,
   Send,
   Ticket,
-  UserRound,
   UserCheck,
+  UserRound,
   X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { ContentLoadingSkeleton, LazyMount, PageLoadingSkeleton } from '@adhocx/ui/page-loading';
 import type { DonutSegment } from '../../components/charts/DonutChart';
 import { LazyDonutChart } from '../../components/charts/LazyCharts';
-import LazyScrollSentinel from '../../components/common/Loading/LazyScrollSentinel';
-import { MetricCard } from '../../components/common/Cards/MetricCard';
-import TableSkeletonRows from '../../components/common/Tables/TableSkeletonRows';
-import { supportApi } from '../../lib/api/corporate';
-import type { CorporateTicketActivity, CorporateTicketMessage, SupportTicket } from '../../lib/api/types';
-import { useSession } from '../../lib/auth/SessionContext';
+import LazyScrollSentinel from '../../components/common/LazyScrollSentinel';
+import { MetricCard } from '../../components/common/MetricCard';
+import TableSkeletonRows from '../../components/common/TableSkeletonRows';
+import { opsApi } from '../../lib/api/opsClient';
+import type {
+  CorporateTenantOption,
+  EmployeeSupportTicket,
+  EmployeeTicketActivity,
+  EmployeeTicketMessage,
+} from '../../lib/api/opsTypes';
+import { decodeToken, getStoredOpsToken, getStoredOpsUser } from '../../lib/auth/session';
 import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
 import styles from './EmployeeSupport.module.css';
 
@@ -43,6 +48,9 @@ type DatePreset = '7' | '30' | '3m' | 'all' | 'custom';
 interface NormalizedComplaint {
   id: string;
   ticketNumber: string;
+  tenantId: string;
+  tenantName: string;
+  tenantCode: string;
   employeeName: string;
   employeeCode: string;
   employeePhone: string;
@@ -58,9 +66,9 @@ interface NormalizedComplaint {
   statusGroup: ComplaintStatusGroup;
   resolutionNotes: string | null;
   resolvedAt: Date | null;
-  attachments: NonNullable<SupportTicket['attachments']>;
-  unreadForCorporate?: boolean;
-  raw: SupportTicket;
+  attachments: NonNullable<EmployeeSupportTicket['attachments']>;
+  unreadForAdmin?: boolean;
+  raw: EmployeeSupportTicket;
 }
 
 const STATUSES: ComplaintStatusGroup[] = ['Open', 'In Progress', 'Resolved'];
@@ -89,12 +97,15 @@ function mapStatusGroup(status?: string | null): ComplaintStatusGroup {
   return 'Open';
 }
 
-function normalizeTicket(ticket: SupportTicket): NormalizedComplaint {
+function normalizeTicket(ticket: EmployeeSupportTicket): NormalizedComplaint {
   const raisedAt = new Date(ticket.createdAt);
   const resolvedAt = ticket.resolvedAt ? new Date(ticket.resolvedAt) : null;
   return {
     id: ticket.id,
     ticketNumber: ticket.ticketNumber || ticket.id.slice(0, 8).toUpperCase(),
+    tenantId: ticket.tenantId,
+    tenantName: ticket.tenant?.name || 'Corporate Client',
+    tenantCode: ticket.tenant?.code || '',
     employeeName: ticket.employee?.fullName || 'Employee',
     employeeCode: ticket.employee?.employeeCode || ticket.employeeId?.slice(0, 8) || '—',
     employeePhone: ticket.employee?.phoneNumber ?? ticket.employee?.phone ?? '',
@@ -111,7 +122,7 @@ function normalizeTicket(ticket: SupportTicket): NormalizedComplaint {
     resolutionNotes: ticket.resolutionNotes || null,
     resolvedAt: resolvedAt && !Number.isNaN(resolvedAt.getTime()) ? resolvedAt : null,
     attachments: ticket.attachments || [],
-    unreadForCorporate: ticket.unreadForCorporate === true,
+    unreadForAdmin: ticket.unreadForAdmin === true,
     raw: ticket,
   };
 }
@@ -217,10 +228,10 @@ function StatusBadge({ status }: { status: ComplaintStatusGroup }) {
 }
 
 function ticketStatusColor(status: string) {
-  if (status === 'RESOLVED' || status === 'CLOSED') return { bg: '#edf8f1', color: '#237548' };
-  if (status === 'IN_PROGRESS' || status === 'ASSIGNED' || status === 'REOPENED') return { bg: '#f1efff', color: 'var(--brand-primary)' };
-  if (status === 'WAITING_FOR_CORPORATE') return { bg: '#fff7e9', color: '#9b6500' };
-  return { bg: '#eef2f7', color: '#4d5b70' };
+  if (status === 'RESOLVED' || status === 'CLOSED') return { bg: 'var(--color-success-bg)', color: 'var(--color-success-text)' };
+  if (status === 'IN_PROGRESS' || status === 'ASSIGNED' || status === 'REOPENED') return { bg: 'var(--brand-primary-subtle)', color: 'var(--brand-primary)' };
+  if (status === 'WAITING_FOR_CORPORATE') return { bg: 'var(--color-warning-bg)', color: 'var(--color-warning-text-deep)' };
+  return { bg: 'var(--bg-surface-muted)', color: 'var(--text-secondary)' };
 }
 
 function labelize(value: string) {
@@ -229,29 +240,29 @@ function labelize(value: string) {
 
 function timelineEntryMeta(entry: { kind: 'message' | 'activity'; action?: string }): { icon: LucideIcon; fg: string; bg: string } {
   if (entry.kind === 'message') {
-    return { icon: MessageCircle, fg: 'var(--brand-primary)', bg: '#f1efff' };
+    return { icon: MessageCircle, fg: 'var(--brand-primary)', bg: 'var(--brand-primary-subtle)' };
   }
   switch (entry.action) {
     case 'CREATED':
     case 'CORPORATE_SUPPORT_TICKET_CREATED':
-      return { icon: Ticket, fg: '#7c5cd6', bg: '#f1efff' };
+      return { icon: Ticket, fg: '#7c5cd6', bg: 'var(--brand-primary-subtle)' };
     case 'STATUS_CHANGED':
     case 'REOPENED':
     case 'CORPORATE_SUPPORT_TICKET_STATUS_CHANGED':
     case 'CORPORATE_SUPPORT_TICKET_REOPENED':
-      return { icon: RefreshCw, fg: '#4f46e5', bg: '#eef0ff' };
+      return { icon: RefreshCw, fg: '#4f46e5', bg: 'var(--color-blue-bg)' };
     case 'ASSIGNED':
     case 'CORPORATE_SUPPORT_TICKET_ASSIGNED':
-      return { icon: UserCheck, fg: '#0e7490', bg: '#e8f6fb' };
+      return { icon: UserCheck, fg: '#0e7490', bg: 'var(--color-blue-bg)' };
     case 'PRIORITY_CHANGED':
     case 'CORPORATE_SUPPORT_TICKET_PRIORITY_CHANGED':
-      return { icon: Flag, fg: '#b45309', bg: '#fff4e0' };
+      return { icon: Flag, fg: '#b45309', bg: 'var(--color-warning-bg)' };
     case 'REPLY':
     case 'INTERNAL_NOTE':
     case 'CORPORATE_SUPPORT_TICKET_MESSAGE_ADDED':
-      return { icon: MessageCircle, fg: 'var(--brand-primary)', bg: '#f1efff' };
+      return { icon: MessageCircle, fg: 'var(--brand-primary)', bg: 'var(--brand-primary-subtle)' };
     default:
-      return { icon: Activity, fg: '#6b7280', bg: '#eef0f4' };
+      return { icon: Activity, fg: 'var(--text-muted)', bg: 'var(--bg-surface-muted)' };
   }
 }
 
@@ -263,12 +274,14 @@ function employeeInitials(name: string): string {
 }
 
 function EmployeeSupportPageContent() {
-  const { tenantId, status: sessionStatus, claims } = useSession();
   const searchParams = useSearchParams();
   const deepLinkTicketId = searchParams.get('ticket');
   const deepLinkMessageId = searchParams.get('message');
   const deepLinkActivityId = searchParams.get('activity');
+  const urlTenantId = searchParams.get('tenantId')?.trim() || '';
 
+  const [tenants, setTenants] = useState<CorporateTenantOption[]>([]);
+  const [tenantFilter, setTenantFilter] = useState(urlTenantId);
   const [complaints, setComplaints] = useState<NormalizedComplaint[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -286,8 +299,8 @@ function EmployeeSupportPageContent() {
 
   const [selectedComplaint, setSelectedComplaint] = useState<NormalizedComplaint | null>(null);
   const [drawerLoading, setDrawerLoading] = useState(false);
-  const [messages, setMessages] = useState<CorporateTicketMessage[]>([]);
-  const [activities, setActivities] = useState<CorporateTicketActivity[]>([]);
+  const [messages, setMessages] = useState<EmployeeTicketMessage[]>([]);
+  const [activities, setActivities] = useState<EmployeeTicketActivity[]>([]);
   const [activityError, setActivityError] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [replyAttachments, setReplyAttachments] = useState<File[]>([]);
@@ -300,20 +313,37 @@ function EmployeeSupportPageContent() {
   const [drawerFeedback, setDrawerFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const [highlightedEntryKey, setHighlightedEntryKey] = useState<string | null>(null);
   const deepLinkHandledRef = useRef<string | null>(null);
-  const canSelfAssign = ['ADMIN', 'OPS'].includes(claims?.role?.toUpperCase() || '');
-  const currentUserId = claims?.id;
+
+  const opsClaims = useMemo(() => decodeToken(getStoredOpsToken()), []);
+  const opsUser = useMemo(() => getStoredOpsUser(), []);
+  const currentUserId = opsClaims?.id || opsUser?.id || '';
+  const canSelfAssign = ['ADMIN', 'OPS'].includes((opsClaims?.role || opsUser?.role || '').toUpperCase());
+
+  useEffect(() => {
+    let active = true;
+    void opsApi
+      .getTenants({ limit: 100, minimal: true })
+      .then((res) => {
+        if (!active) return;
+        setTenants(Array.isArray(res?.items) ? res.items : []);
+      })
+      .catch(() => {
+        if (active) setTenants([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadComplaints = useCallback(async () => {
-    if (sessionStatus === 'loading') return;
-    if (!tenantId) {
-      setComplaints([]);
-      setLoadError('Sign in with a corporate account to view employee complaints.');
-      return;
-    }
-
     setLoadError(null);
     try {
-      const ticketsRes = await supportApi.list(tenantId, { employeeTickets: 'only', limit: SERVER_BATCH_SIZE, offset: 0 });
+      const ticketsRes = await opsApi.listEmployeeSupportTickets({
+        tenantId: tenantFilter || undefined,
+        employeeTickets: 'only',
+        limit: SERVER_BATCH_SIZE,
+        offset: 0,
+      });
       const rawList = Array.isArray(ticketsRes) ? ticketsRes : [];
       const normalized = rawList.map(normalizeTicket);
       setComplaints(normalized);
@@ -327,14 +357,15 @@ function EmployeeSupportPageContent() {
       setHasMoreServer(false);
       setLoadError(error instanceof Error ? error.message : 'Unable to load employee complaints.');
     }
-  }, [sessionStatus, tenantId]);
+  }, [tenantFilter]);
 
   const loadMoreServerComplaints = useCallback(async (retry = false) => {
-    if (!tenantId || loadingMore || (!hasMoreServer && !retry) || complaints === null) return;
+    if (loadingMore || (!hasMoreServer && !retry) || complaints === null) return;
     setLoadingMore(true);
     setLoadMoreError(null);
     try {
-      const ticketsRes = await supportApi.list(tenantId, {
+      const ticketsRes = await opsApi.listEmployeeSupportTickets({
+        tenantId: tenantFilter || undefined,
         employeeTickets: 'only',
         limit: SERVER_BATCH_SIZE,
         offset: complaints.length,
@@ -353,11 +384,11 @@ function EmployeeSupportPageContent() {
     } finally {
       setLoadingMore(false);
     }
-  }, [complaints, hasMoreServer, loadingMore, tenantId]);
+  }, [complaints, hasMoreServer, loadingMore, tenantFilter]);
 
   const refreshActivity = async (ticketId: string) => {
     try {
-      setActivities(await supportApi.activity(ticketId));
+      setActivities(await opsApi.getEmployeeSupportTicketActivity(ticketId));
       setActivityError(null);
     } catch (error) {
       setActivityError(error instanceof Error ? error.message : 'Unable to refresh ticket activity.');
@@ -387,9 +418,9 @@ function EmployeeSupportPageContent() {
     setActivityError(null);
     setDrawerLoading(true);
     const [detailResult, messagesResult, activityResult] = await Promise.allSettled([
-      supportApi.get(complaint.id),
-      supportApi.listMessages(complaint.id),
-      supportApi.activity(complaint.id),
+      opsApi.getEmployeeSupportTicket(complaint.id),
+      opsApi.listEmployeeSupportMessages(complaint.id),
+      opsApi.getEmployeeSupportTicketActivity(complaint.id),
     ]);
 
     const errors: string[] = [];
@@ -404,8 +435,8 @@ function EmployeeSupportPageContent() {
     }
     if (messagesResult.status === 'fulfilled') {
       setMessages(Array.isArray(messagesResult.value) ? messagesResult.value : []);
-      void supportApi.markMessagesRead(complaint.id)
-        .then(() => setComplaints((current) => current?.map((item) => item.id === complaint.id ? { ...item, unreadForCorporate: false } : item) ?? null))
+      void opsApi.markEmployeeSupportMessagesRead(complaint.id)
+        .then(() => setComplaints((current) => current?.map((item) => item.id === complaint.id ? { ...item, unreadForAdmin: false } : item) ?? null))
         .catch(() => {});
     } else {
       errors.push(messagesResult.reason instanceof Error ? messagesResult.reason.message : 'Conversation could not be loaded.');
@@ -432,11 +463,8 @@ function EmployeeSupportPageContent() {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [selectedComplaint]);
 
-  // Notification deep link: ?ticket=<id>&message=<id>&activity=<id>
-  // Opens the ticket drawer, fetching the ticket directly when it is not in
-  // the loaded employee-ticket list (company-wide tickets, older pages).
   useEffect(() => {
-    if (!deepLinkTicketId || sessionStatus === 'loading') return;
+    if (!deepLinkTicketId) return;
     const handleKey = `${deepLinkTicketId}:${deepLinkMessageId ?? ''}:${deepLinkActivityId ?? ''}`;
     if (deepLinkHandledRef.current === handleKey) return;
     if (selectedComplaint?.id === deepLinkTicketId) {
@@ -453,7 +481,7 @@ function EmployeeSupportPageContent() {
     }
     void (async () => {
       try {
-        const ticket = await supportApi.get(deepLinkTicketId);
+        const ticket = await opsApi.getEmployeeSupportTicket(deepLinkTicketId);
         void openComplaintDrawer(normalizeTicket(ticket));
       } catch {
         setLoadError(`Linked ticket ${deepLinkTicketId} could not be loaded.`);
@@ -465,12 +493,9 @@ function EmployeeSupportPageContent() {
     deepLinkActivityId,
     complaints,
     selectedComplaint?.id,
-    sessionStatus,
     openComplaintDrawer,
   ]);
 
-  // Once the drawer finishes loading, scroll to and highlight the exact
-  // conversation message or activity entry referenced by the deep link.
   const deepLinkEntryKey = deepLinkMessageId
     ? `msg-${deepLinkMessageId}`
     : deepLinkActivityId
@@ -492,13 +517,13 @@ function EmployeeSupportPageContent() {
     setDrawerFeedback(null);
     try {
       if (replyIsInternal) {
-        const sent = await supportApi.sendMessage(selectedComplaint.id, {
+        const sent = await opsApi.sendEmployeeSupportMessage(selectedComplaint.id, {
           message: replyText.trim(),
           isInternal: true,
         });
         setMessages((prev) => [...prev, sent]);
       } else if (replyAttachments.length) {
-        const updatedTicket = await supportApi.reply(selectedComplaint.id, replyText.trim(), replyAttachments);
+        const updatedTicket = await opsApi.replyEmployeeSupportTicket(selectedComplaint.id, replyText.trim(), replyAttachments);
         const fresh = normalizeTicket(updatedTicket);
         setSelectedComplaint(fresh);
         setComplaints((prev) =>
@@ -507,7 +532,7 @@ function EmployeeSupportPageContent() {
         setReplyText('');
         setReplyAttachments([]);
         try {
-          const refreshedMessages = await supportApi.listMessages(selectedComplaint.id);
+          const refreshedMessages = await opsApi.listEmployeeSupportMessages(selectedComplaint.id);
           setMessages(refreshedMessages);
         } catch (error) {
           setDrawerFeedback({
@@ -517,7 +542,7 @@ function EmployeeSupportPageContent() {
           return;
         }
       } else {
-        const sent = await supportApi.sendMessage(selectedComplaint.id, { message: replyText.trim() });
+        const sent = await opsApi.sendEmployeeSupportMessage(selectedComplaint.id, { message: replyText.trim() });
         setMessages((prev) => [...prev, sent]);
       }
       setReplyText('');
@@ -541,7 +566,7 @@ function EmployeeSupportPageContent() {
     setReopening(true);
     setDrawerFeedback(null);
     try {
-      const updatedTicket = await supportApi.reopen(selectedComplaint.id, { reason: reopenReason.trim() });
+      const updatedTicket = await opsApi.reopenEmployeeSupportTicket(selectedComplaint.id, { reason: reopenReason.trim() });
       const fresh = normalizeTicket({ ...selectedComplaint.raw, ...updatedTicket });
       setSelectedComplaint(fresh);
       setComplaints((prev) =>
@@ -561,15 +586,14 @@ function EmployeeSupportPageContent() {
     }
   };
 
-
   const handleAssignToMe = async () => {
     if (!selectedComplaint || !currentUserId) return;
     setUpdatingAssignment(true);
     setDrawerFeedback(null);
     try {
       const assignedToUserId = selectedComplaint.raw.assignedToUserId === currentUserId ? null : currentUserId;
-      const updatedTicket = await supportApi.assign(selectedComplaint.id, { assignedToUserId });
-      const fresh = normalizeTicket(updatedTicket);
+      const updatedTicket = await opsApi.assignEmployeeSupportTicket(selectedComplaint.id, { assignedToUserId });
+      const fresh = normalizeTicket({ ...selectedComplaint.raw, ...updatedTicket });
       setSelectedComplaint(fresh);
       setComplaints((prev) =>
         prev ? prev.map((item) => (item.id === fresh.id ? fresh : item)) : prev,
@@ -601,13 +625,13 @@ function EmployeeSupportPageContent() {
         (currentRawStatus === 'OPEN' || currentRawStatus === 'ASSIGNED' || currentRawStatus === 'REOPENED');
 
       if (needsInProgressStep) {
-        await supportApi.updateStatus(selectedComplaint.id, 'IN_PROGRESS');
+        await opsApi.updateEmployeeSupportTicketStatus(selectedComplaint.id, 'IN_PROGRESS');
       }
 
-      const updatedTicket = await supportApi.updateStatus(
+      const updatedTicket = await opsApi.updateEmployeeSupportTicketStatus(
         selectedComplaint.id,
         nextStatus,
-        nextStatus === 'RESOLVED' ? 'Marked as resolved by Corporate Support.' : undefined,
+        nextStatus === 'RESOLVED' ? 'Marked as resolved by Operations Support.' : undefined,
       );
       const normalized = normalizeTicket(updatedTicket);
       setSelectedComplaint(normalized);
@@ -630,7 +654,14 @@ function EmployeeSupportPageContent() {
     }
   };
 
-  const allComplaints = useMemo(() => (complaints ?? []).filter((complaint) => complaint.raw.raisedByUser?.role?.toUpperCase() === 'EMPLOYEE'), [complaints]);
+  const allComplaints = useMemo(
+    () =>
+      (complaints ?? []).filter(
+        (complaint) => !complaint.raw.raisedByUser || complaint.raw.raisedByUser.role?.toUpperCase() === 'EMPLOYEE',
+      ),
+    [complaints],
+  );
+
   const rangeError = datePreset === 'custom' && customFrom && customTo && customFrom > customTo
     ? 'The start date must be on or before the end date.'
     : '';
@@ -659,19 +690,22 @@ function EmployeeSupportPageContent() {
         const matchesSearch = !query || [
           complaint.employeeName,
           complaint.employeeCode,
+          complaint.tenantName,
+          complaint.tenantCode,
           complaint.ticketNumber,
           complaint.subject,
           complaint.description,
           complaint.routeId || '',
         ].some((value) => value.toLocaleLowerCase().includes(query));
         return matchesSearch
+          && (!tenantFilter || complaint.tenantId === tenantFilter)
           && (!categoryFilter || complaint.categoryLabel === categoryFilter)
           && (!statusFilter || complaint.statusGroup === statusFilter);
       })
       .sort((a, b) => b.raisedAt.getTime() - a.raisedAt.getTime());
-  }, [dateFilteredComplaints, search, categoryFilter, statusFilter]);
+  }, [dateFilteredComplaints, search, tenantFilter, categoryFilter, statusFilter]);
 
-  useEffect(() => setVisibleCount(LAZY_BATCH_SIZE), [datePreset, customFrom, customTo, search, categoryFilter, statusFilter]);
+  useEffect(() => setVisibleCount(LAZY_BATCH_SIZE), [datePreset, customFrom, customTo, search, tenantFilter, categoryFilter, statusFilter]);
 
   const counts = useMemo(
     () => ({
@@ -756,9 +790,9 @@ function EmployeeSupportPageContent() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div>
-          <div className={styles.eyebrow}>TRANSPORTATION <span>/</span> EMPLOYEE SUPPORT</div>
+          <div className={styles.eyebrow}>OPERATIONS <span>/</span> EMPLOYEE SUPPORT</div>
           <h1>Employee Support</h1>
-          <p>Monitor, respond to, and resolve live employee transportation support tickets.</p>
+          <p>Monitor, respond to, and resolve live employee transportation support tickets across client companies.</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
           <label className={styles.dateControl}>
@@ -795,7 +829,7 @@ function EmployeeSupportPageContent() {
         </div>
       )}
 
-      <section className="cu-summary-grid" aria-label="Complaint summary">
+      <section className={styles.summaryGrid} aria-label="Complaint summary">
         <MetricCard label="Total Tickets" value={counts.total} loading={complaints === null} icon={<MessageCircle size={18} />} highlightColor="var(--brand-primary)" onClick={() => setCardStatus('')} active={!statusFilter} />
         <MetricCard label="Open" value={counts.open} loading={complaints === null} icon={<CircleAlert size={18} />} highlightColor="var(--color-warning)" onClick={() => setCardStatus('Open')} active={statusFilter === 'Open'} />
         <MetricCard label="In Progress" value={counts.inProgress} loading={complaints === null} icon={<Clock3 size={18} />} highlightColor="var(--color-info)" onClick={() => setCardStatus('In Progress')} active={statusFilter === 'In Progress'} />
@@ -816,10 +850,20 @@ function EmployeeSupportPageContent() {
             <input
               type="search"
               aria-label="Search employee complaints"
-              placeholder="Search employee, ticket #, subject, or route..."
+              placeholder="Search employee, company, ticket #, subject, or route..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
+          </label>
+          <label className={styles.selectWrap}>
+            <span className={styles.srOnly}>Filter by company</span>
+            <select aria-label="Filter by company" value={tenantFilter} onChange={(event) => setTenantFilter(event.target.value)}>
+              <option value="">All companies</option>
+              {tenants.map((tenant) => (
+                <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
+              ))}
+            </select>
+            <ChevronDown size={15} aria-hidden="true" />
           </label>
           <label className={styles.selectWrap}>
             <span className={styles.srOnly}>Filter by category</span>
@@ -887,6 +931,7 @@ function EmployeeSupportPageContent() {
                       <span>Change the date range or clear your search and filters.</span>
                       <button type="button" onClick={() => {
                         setSearch('');
+                        setTenantFilter('');
                         setCategoryFilter('');
                         setStatusFilter('');
                         setDatePreset('all');
@@ -902,7 +947,10 @@ function EmployeeSupportPageContent() {
                   <td>
                     <div className={styles.employeeCell}>
                       <span className={styles.avatar} aria-hidden="true">{employeeInitials(complaint.employeeName)}</span>
-                      <span><strong>{complaint.employeeName}</strong><small>{complaint.employeeCode}</small></span>
+                      <span>
+                        <strong>{complaint.employeeName}</strong>
+                        <small>{complaint.employeeCode} · {complaint.tenantName}</small>
+                      </span>
                     </div>
                   </td>
                   <td><span className={styles.categoryPill}>{complaint.categoryLabel}</span></td>
@@ -926,7 +974,7 @@ function EmployeeSupportPageContent() {
                       aria-label={`View details for ticket ${complaint.ticketNumber}`}
                     >
                       <Eye size={15} /> View Details
-                      {complaint.unreadForCorporate && <span role="status" aria-label="Unread ticket updates" style={{ position: 'absolute', top: -3, right: -3, width: 8, height: 8, border: '2px solid var(--bg-surface)', borderRadius: '50%', background: 'var(--color-danger, #dc2626)' }} />}
+                      {complaint.unreadForAdmin && <span role="status" aria-label="Unread ticket updates" style={{ position: 'absolute', top: -3, right: -3, width: 8, height: 8, border: '2px solid var(--bg-surface)', borderRadius: '50%', background: 'var(--color-danger, #dc2626)' }} />}
                     </button>
                   </td>
                 </tr>
@@ -1016,7 +1064,7 @@ function EmployeeSupportPageContent() {
           <aside className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="complaint-detail-title">
             <header className={styles.drawerHeader}>
               <div>
-                <span className={styles.drawerEyebrow}>#{selectedComplaint.ticketNumber}</span>
+                <span className={styles.drawerEyebrow}>#{selectedComplaint.ticketNumber} · {selectedComplaint.tenantName}</span>
                 <h2 id="complaint-detail-title">{selectedComplaint.subject}</h2>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                   {(() => {
@@ -1028,7 +1076,7 @@ function EmployeeSupportPageContent() {
                       </span>
                     );
                   })()}
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 5, background: '#f1efff', color: selectedComplaint.priority === 'CRITICAL' || selectedComplaint.priority === 'HIGH' ? '#a13f38' : 'var(--brand-primary)', fontSize: 11, fontWeight: 700 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 5, background: 'var(--brand-primary-subtle)', color: selectedComplaint.priority === 'CRITICAL' || selectedComplaint.priority === 'HIGH' ? 'var(--color-danger-text)' : 'var(--brand-primary)', fontSize: 11, fontWeight: 700 }}>
                     <Flag size={11} /> {labelize(selectedComplaint.priority)} priority
                   </span>
                 </div>
@@ -1059,6 +1107,7 @@ function EmployeeSupportPageContent() {
                   </div>
                   <div className={styles.infoCard}>
                     <h4 className={styles.infoCardTitle}><Ticket size={13} /> Ticket</h4>
+                    <div className={styles.detailField}><span>Company</span><strong>{selectedComplaint.tenantName}</strong></div>
                     <div className={styles.detailField}><span>Category</span><strong>{selectedComplaint.categoryLabel}</strong></div>
                     <div className={styles.detailField}><span>Raised on</span><strong>{formatDate(selectedComplaint.raisedAt, { dateStyle: 'medium', timeStyle: 'short' })}</strong></div>
                     {selectedComplaint.raw.slaMinutes > 0 && (
@@ -1093,22 +1142,22 @@ function EmployeeSupportPageContent() {
                         <CheckCircle2 size={14} /> {updatingStatus ? 'Updating…' : 'Mark Resolved'}
                       </button>
                     )}
+                    {canSelfAssign && currentUserId && (
+                      <button
+                        type="button"
+                        className={styles.statusActionBtn}
+                        disabled={updatingAssignment}
+                        onClick={() => void handleAssignToMe()}
+                      >
+                        <UserCheck size={14} />
+                        {updatingAssignment
+                          ? 'Updating…'
+                          : selectedComplaint.raw.assignedToUserId === currentUserId
+                            ? 'Unassign from me'
+                            : 'Assign to me'}
+                      </button>
+                    )}
                   </div>
-                )}
-                {canSelfAssign && currentUserId && selectedComplaint.statusRaw !== 'CLOSED' && (
-                  <button
-                    type="button"
-                    className={styles.statusActionBtn}
-                    disabled={updatingAssignment}
-                    onClick={() => void handleAssignToMe()}
-                  >
-                    <UserCheck size={14} />
-                    {updatingAssignment
-                      ? 'Updating…'
-                      : selectedComplaint.raw.assignedToUserId === currentUserId
-                        ? 'Unassign from me'
-                        : 'Assign to me'}
-                  </button>
                 )}
               </section>
 
@@ -1193,8 +1242,8 @@ function EmployeeSupportPageContent() {
                             borderRadius: 8,
                             padding: isHighlighted ? '6px 8px' : 0,
                             margin: isHighlighted ? '-6px -8px' : 0,
-                            background: isHighlighted ? '#fff7e0' : 'transparent',
-                            boxShadow: isHighlighted ? '0 0 0 2px #f5c86b' : 'none',
+                            background: isHighlighted ? 'var(--color-warning-bg)' : 'transparent',
+                            boxShadow: isHighlighted ? '0 0 0 2px var(--color-warning-border)' : 'none',
                             transition: 'background 0.3s ease, box-shadow 0.3s ease',
                           }}
                         >
@@ -1202,7 +1251,7 @@ function EmployeeSupportPageContent() {
                             <span style={{ width: 26, height: 26, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: meta.bg, color: meta.fg, flexShrink: 0 }}>
                               <TimelineIcon size={13} />
                             </span>
-                            {!isLast && <span style={{ width: 2, flex: 1, minHeight: 14, background: '#ece7fb', margin: '3px 0' }} />}
+                            {!isLast && <span style={{ width: 2, flex: 1, minHeight: 14, background: 'var(--border-subtle)', margin: '3px 0' }} />}
                           </div>
                           <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 14 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>

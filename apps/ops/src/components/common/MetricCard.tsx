@@ -1,8 +1,12 @@
+'use client';
+
 import React from 'react';
+import { SkeletonBone } from '@adhocx/ui/page-loading';
 
 export interface MetricCardProps {
   label: string;
   value: string | number;
+  loading?: boolean;
   subtext?: string;
   icon?: React.ReactNode;
   trend?: {
@@ -11,21 +15,42 @@ export interface MetricCardProps {
     isLive?: boolean;
   };
   highlightColor?: string;
+  onClick?: () => void;
+  active?: boolean;
 }
 
 export const MetricCard: React.FC<MetricCardProps> = ({
   label,
   value,
+  loading = false,
   subtext,
   icon,
   trend,
   highlightColor,
+  onClick,
+  active = false,
 }) => {
+  const accentColor = highlightColor || 'var(--brand-primary, #5728B2)';
+
   return (
     <div
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-pressed={onClick ? active : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
       style={{
         backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-subtle)',
+        border: active ? `1px solid ${accentColor}` : '1px solid var(--border-subtle)',
         borderRadius: 'var(--radius-lg, 10px)',
         padding: 'var(--space-4, 16px) var(--space-5, 20px)',
         display: 'flex',
@@ -33,8 +58,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         justifyContent: 'space-between',
         position: 'relative',
         overflow: 'hidden',
-        boxShadow: 'var(--shadow-card)',
-        transition: 'background-color 0.2s, border-color 0.2s',
+        boxShadow: active ? `0 0 0 1px ${accentColor}` : 'var(--shadow-card)',
+        cursor: onClick ? 'pointer' : 'default',
+        transition: 'background-color 0.2s, border-color 0.2s, box-shadow 0.2s',
       }}
     >
       {highlightColor && (
@@ -75,17 +101,21 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-        <span
-          style={{
-            fontSize: '28px',
-            fontWeight: 700,
-            color: 'var(--text-primary)',
-            letterSpacing: '-0.02em',
-          }}
-        >
-          {value}
-        </span>
-        {trend && (
+        {loading ? (
+          <SkeletonBone style={{ width: '58%', height: 28, marginTop: 2 }} />
+        ) : (
+          <span
+            style={{
+              fontSize: '28px',
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            {value}
+          </span>
+        )}
+        {trend && !loading && (
           <span
             style={{
               display: 'inline-flex',
@@ -95,7 +125,11 @@ export const MetricCard: React.FC<MetricCardProps> = ({
               borderRadius: 'var(--radius-pill)',
               fontSize: '11px',
               fontWeight: 700,
-              color: trend.isLive ? 'var(--color-success, #16A34A)' : trend.isPositive ? 'var(--color-success, #16A34A)' : 'var(--color-danger, #DC2626)',
+              color: trend.isLive
+                ? 'var(--color-success, #16A34A)'
+                : trend.isPositive
+                  ? 'var(--color-success, #16A34A)'
+                  : 'var(--color-danger, #DC2626)',
               backgroundColor: trend.isLive ? 'var(--color-success-bg)' : 'transparent',
               border: trend.isLive ? '1px solid var(--color-success-border)' : 'none',
             }}
@@ -106,7 +140,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         )}
       </div>
 
-      {subtext && (
+      {loading ? (
+        subtext !== undefined && <SkeletonBone style={{ width: '70%', height: 11, marginTop: 6 }} />
+      ) : subtext ? (
         <div
           style={{
             fontSize: '12px',
@@ -116,7 +152,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         >
           {subtext}
         </div>
-      )}
+      ) : null}
     </div>
   );
 };
