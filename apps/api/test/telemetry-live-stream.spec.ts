@@ -256,7 +256,7 @@ describe('live telemetry: SSE endpoints', () => {
       delete process.env.TELEMETRY_SSE_MAX_LIFETIME_MS;
     }
   });
-
+  
   it('caps concurrent streams per user (429) and frees the slot on disconnect', async () => {
     const pubsub = await bus();
     const c = controller(pubsub);

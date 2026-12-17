@@ -374,7 +374,6 @@ test('IST todayIst() helper is used instead of UTC new Date().toISOString().slic
     'app/live/page.tsx',
     'app/reports/page.tsx',
     'app/reports/usage/page.tsx',
-    'app/dashboard/analytics/page.tsx',
     'app/safety/reports/page.tsx',
   ]) {
     const src = readSrc(relPath);
@@ -408,4 +407,27 @@ test('offices/geofences avoids N+1 fan-out when ?id= focuses a single office', (
     /officeList\.map\(\(office\)\s*=>\s*tenantApi\.geofences/,
     'offices/geofences must not blindly fan out tenantApi.geofences across all officeList items',
   );
+});
+
+test('Transport Analytics is merged into Corporate Overview and standalone route/nav entry are removed', () => {
+  const shellSrc = readSrc('components/layout/PortalShell.tsx');
+  const overviewSrc = readSrc('app/dashboard/page.tsx');
+  const analyticsSectionSrc = readSrc('app/dashboard/components/TransportAnalyticsSection.tsx');
+  const tripActivitySrc = readSrc('app/dashboard/components/TripActivityChart.tsx');
+
+  assert.doesNotMatch(shellSrc, /\/dashboard\/analytics/, 'PortalShell must not link to /dashboard/analytics');
+  assert.equal(
+    fs.existsSync(path.join(SRC_ROOT, 'app/dashboard/analytics/page.tsx')),
+    false,
+    'Standalone app/dashboard/analytics/page.tsx must be removed',
+  );
+  assert.match(overviewSrc, /TransportAnalyticsKpis/, 'Overview dashboard must render TransportAnalyticsKpis');
+  assert.match(overviewSrc, /TripsByDirectionCard/, 'Overview dashboard must render TripsByDirectionCard');
+  assert.doesNotMatch(overviewSrc, /LazyBarComparisonChart/, 'Overview dashboard must not render separate Trips by Day bar chart');
+  assert.doesNotMatch(analyticsSectionSrc, /LazyBarComparisonChart/, 'TransportAnalyticsSection must not render separate Trips by Day bar chart');
+  for (const label of ['On-time pickup', 'Average pickup delay', 'Seat utilization', 'Trips by direction']) {
+    assert.match(analyticsSectionSrc, new RegExp(label), `TransportAnalyticsSection must include "${label}"`);
+  }
+  assert.match(tripActivitySrc, /Scheduled/, 'TripActivityChart must include Scheduled curve');
+  assert.match(tripActivitySrc, /Completed/, 'TripActivityChart must include Completed curve');
 });

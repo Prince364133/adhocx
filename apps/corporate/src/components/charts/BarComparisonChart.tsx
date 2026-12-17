@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState } from 'react';
 
@@ -55,18 +55,23 @@ export const BarComparisonChart: React.FC<BarComparisonChartProps> = ({
   );
   const { maxVal, ticks } = computeAxisScale(rawMax, 5);
   const groupWidth = innerWidth / Math.max(1, data.length);
-  const barWidth = Math.min(18, Math.max(8, Math.floor(groupWidth / 3)));
+  const barWidth =
+    data.length > 14
+      ? Math.min(18, Math.max(3, Math.floor((groupWidth - 4) / 2)))
+      : Math.min(18, Math.max(8, Math.floor(groupWidth / 3)));
+  const barGap = barWidth < 6 ? 1 : 2;
+  const labelStep = data.length <= 10 ? 1 : Math.ceil(data.length / 7);
 
   return (
     <div style={{ position: 'relative', width: '100%' }}>
       {/* Legend */}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '16px', marginBottom: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: '#93C5FD' }} />
+          <span style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: '#94A3B8' }} />
           <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary)' }}>Scheduled</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: 'var(--brand-action)' }} />
+          <span style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: 'var(--brand-primary)' }} />
           <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary)' }}>Completed</span>
         </div>
       </div>
@@ -108,6 +113,11 @@ export const BarComparisonChart: React.FC<BarComparisonChartProps> = ({
           const scheduledHeight = Math.max(0, ((Number(d.scheduled) || 0) / maxVal) * innerHeight);
           const completedHeight = Math.max(0, ((Number(d.completed) || 0) / maxVal) * innerHeight);
           const isHovered = hoveredIdx === i;
+          const showXLabel =
+            data.length <= 10 ||
+            i === 0 ||
+            i === data.length - 1 ||
+            (i % labelStep === 0 && data.length - 1 - i >= Math.ceil(labelStep / 2));
 
           return (
             <g
@@ -118,37 +128,39 @@ export const BarComparisonChart: React.FC<BarComparisonChartProps> = ({
             >
               {/* Scheduled Bar */}
               <rect
-                x={groupCenter - barWidth - 2}
+                x={groupCenter - barWidth - barGap}
                 y={paddingTop + innerHeight - scheduledHeight}
                 width={barWidth}
                 height={scheduledHeight}
                 rx={2}
-                fill={isHovered ? '#60A5FA' : '#93C5FD'}
+                fill={isHovered ? '#64748B' : '#94A3B8'}
                 style={{ transition: 'fill 0.15s ease' }}
               />
 
               {/* Completed Bar */}
               <rect
-                x={groupCenter + 2}
+                x={groupCenter + barGap}
                 y={paddingTop + innerHeight - completedHeight}
                 width={barWidth}
                 height={completedHeight}
                 rx={2}
-                fill={isHovered ? 'var(--color-chart-purple-hover)' : 'var(--brand-primary)'}
+                fill={isHovered ? 'var(--brand-primary-hover)' : 'var(--brand-primary)'}
                 style={{ transition: 'fill 0.15s ease' }}
               />
 
               {/* X Axis Label */}
-              <text
-                x={groupCenter}
-                y={chartHeight - 8}
-                textAnchor="middle"
-                fontSize="11"
-                fill={isHovered ? 'var(--text-primary, #0F172A)' : 'var(--text-muted, #94A3B8)'}
-                fontWeight={isHovered ? '600' : '400'}
-              >
-                {d.day}
-              </text>
+              {showXLabel && (
+                <text
+                  x={groupCenter}
+                  y={chartHeight - 8}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fill={isHovered ? 'var(--text-primary, #0F172A)' : 'var(--text-muted, #94A3B8)'}
+                  fontWeight={isHovered ? '600' : '400'}
+                >
+                  {d.day}
+                </text>
+              )}
 
               {/* Tooltip on hover */}
               {isHovered && (

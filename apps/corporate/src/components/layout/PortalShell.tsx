@@ -11,7 +11,6 @@ import {
   Route,
   LifeBuoy,
   Receipt,
-  BarChart3,
   Bell,
   CheckCheck,
   LogOut,
@@ -70,7 +69,6 @@ const NAV_ITEMS: NavItem[] = [
   },
   { href: '/employee-support', label: 'Employee Support', icon: <Headphones size={18} /> },
   { href: '/support', label: 'Support', icon: <LifeBuoy size={18} /> },
-  { href: '/dashboard/analytics', label: 'Transport Analytics', icon: <BarChart3 size={15} /> },
   { href: '/company-profile', label: 'Company Profile', icon: <Building size={18} /> },
 ];
 
@@ -113,9 +111,9 @@ function Sidebar() {
     if (item.permission && !can(item.permission)) {
       return false;
     }
-    // TRANSPORT (managers) cannot access billing, support, company profile, analytics, or route optimization
+    // TRANSPORT (managers) cannot access billing, support, company profile, or route optimization
     if (corporateRole === 'TRANSPORT') {
-      const restrictedPaths = ['/billing', '/support', '/company-profile', '/dashboard/analytics', '/route-optimization', '/settings/routing'];
+      const restrictedPaths = ['/billing', '/support', '/company-profile', '/route-optimization', '/settings/routing'];
       return !restrictedPaths.some((path) => item.href.startsWith(path));
     }
     return true;
