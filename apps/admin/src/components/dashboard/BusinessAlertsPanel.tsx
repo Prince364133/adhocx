@@ -2,8 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, BellRing, CheckCircle2 } from "lucide-react";
-import { SegmentedTabs, StatusBadge } from "../common";
+import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { SegmentedTabs } from "../common";
 import type { BusinessDashboardAlertItem } from "../../lib/api/types";
 
 interface BusinessAlertsPanelProps {
@@ -24,20 +24,14 @@ export const BusinessAlertsPanel: React.FC<BusinessAlertsPanelProps> = ({
 
   return (
     <section
-      className="card flex flex-col gap-3.5"
-      style={{ padding: "1.1rem 1.25rem" }}
-      aria-label="Section 6: Actionable Business Alerts"
+      className="dash-card"
+      aria-label="Business Alerts and Operational Exceptions"
     >
-      <div className="flex items-start justify-between flex-wrap gap-2">
-        <div>
-          <h2 className="dashboard-section-title flex items-center gap-2">
-            <BellRing size={17} color="var(--color-warning)" />
-            <span>6. Business Alerts &amp; Operational Exceptions</span>
-          </h2>
-          <p className="dashboard-section-subtitle">
-            Threshold-triggered marketplace risks requiring operational review or immediate dispatch intervention.
-          </p>
-        </div>
+      <div className="dash-card-header">
+        <h2 className="dash-card-title">
+          <AlertTriangle size={16} color="var(--brand-secondary)" />
+          <span>Business Alerts &amp; Operational Exceptions</span>
+        </h2>
 
         <SegmentedTabs
           tabs={[
@@ -66,62 +60,66 @@ export const BusinessAlertsPanel: React.FC<BusinessAlertsPanelProps> = ({
       </div>
 
       {filteredAlerts.length === 0 ? (
-        <div className="p-4 rounded-md bg-card-elevated border border-subtle flex items-center gap-2.5 text-sm text-success">
-          <CheckCircle2 size={16} />
-          <span>All operational thresholds are healthy for this filter.</span>
+        <div className="dash-req-cleared-banner">
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <CheckCircle2 size={16} />
+            All operational thresholds are healthy for this filter.
+          </span>
         </div>
       ) : (
-        <div
-          className="grid gap-3"
-          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))" }}
-        >
-          {filteredAlerts.map((alert) => (
-            <div
-              key={alert.code}
-              className="p-3.5 rounded-md bg-card-elevated border border-subtle flex flex-col justify-between gap-2.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle
-                    size={15}
-                    color={
-                      alert.severity === "CRITICAL"
-                        ? "var(--color-danger)"
-                        : alert.severity === "WARNING"
-                          ? "var(--color-warning)"
-                          : "var(--color-info)"
-                    }
-                  />
-                  <StatusBadge status={alert.severity} size="sm" />
-                </div>
-                <span className="text-xs text-mono text-muted">
-                  {alert.thresholdLabel}
-                </span>
-              </div>
-
-              <div>
-                <div className="text-sm font-semibold text-primary">
-                  {alert.title}
-                </div>
-                <p className="text-xs text-secondary mt-1 mb-0" style={{ lineHeight: 1.45 }}>
-                  {alert.description}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-subtle">
-                <span className="text-xs text-muted">
-                  Impacted: <strong className="text-primary">{alert.count}</strong>
-                </span>
-                <Link
-                  href={alert.href}
-                  className="text-xs font-semibold text-brand inline-flex items-center gap-1"
-                >
-                  <span>Investigate</span>
-                  <ArrowRight size={12} />
-                </Link>
-              </div>
-            </div>
-          ))}
+        <div className="dash-table-wrap">
+          <table className="dash-table">
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>Alert Details</th>
+                <th className="is-right">Impacted</th>
+                <th>Condition / SLA</th>
+                <th className="is-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredAlerts.map((alert) => {
+                const pillClass =
+                  alert.severity === "CRITICAL"
+                    ? "is-critical"
+                    : alert.severity === "WARNING"
+                      ? "is-warning"
+                      : "is-info";
+                const label =
+                  alert.severity === "CRITICAL"
+                    ? "Critical"
+                    : alert.severity === "WARNING"
+                      ? "Warning"
+                      : "Info";
+                return (
+                  <tr key={alert.code}>
+                    <td>
+                      <span className={`dash-severity-pill ${pillClass}`}>
+                        {label}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="font-semibold text-primary">
+                        {alert.title}
+                      </div>
+                      <div className="dash-kpi-sub">{alert.description}</div>
+                    </td>
+                    <td className="is-right font-bold tabular-nums">
+                      {alert.count.toLocaleString("en-IN")}
+                    </td>
+                    <td className="text-secondary">{alert.thresholdLabel}</td>
+                    <td className="is-right">
+                      <Link href={alert.href} className="dash-investigate-link">
+                        <span>Investigate</span>
+                        <ArrowRight size={13} />
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

@@ -85,7 +85,7 @@ interface BookingTrendPoint {
   cancelledCount: number;
 }
 
-function BookingTrendsChart({
+export function BookingTrendsChart({
   data,
   granularity,
   onGranularityChange,
@@ -424,7 +424,7 @@ interface FinancialTrendPoint {
   marginPercentage: number;
 }
 
-function RevenueVsPayoutsChart({
+export function RevenueVsPayoutsChart({
   data,
   granularity,
   onGranularityChange,
@@ -722,7 +722,7 @@ function RevenueVsPayoutsChart({
 /* ─────────────────────────────────────────────────────────────
  * Platform Margin & Profit Trends Chart
  * ───────────────────────────────────────────────────────────── */
-function PlatformMarginTrendChart({
+export function PlatformMarginTrendChart({
   data,
   totalMargin,
   marginPercent,
@@ -1101,7 +1101,7 @@ const STATUS_CONFIGS = [
   },
 ];
 
-function BookingStatusDonutChart({
+export function BookingStatusDonutChart({
   data,
   total,
 }: {
@@ -1249,7 +1249,7 @@ function BookingStatusDonutChart({
 /* ─────────────────────────────────────────────────────────────
  * Active Requirements & Fulfillment Status Component
  * ───────────────────────────────────────────────────────────── */
-function ActiveRequirementsStatusChart({
+export function ActiveRequirementsStatusChart({
   activeRequirements,
   allRequirements,
   totalActive,
@@ -1409,7 +1409,7 @@ interface GrowthSeriesItem {
   growthRate: number | null;
 }
 
-function UserGrowthTrendsChart({
+export function UserGrowthTrendsChart({
   months,
   series,
 }: {
