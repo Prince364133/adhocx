@@ -58,6 +58,19 @@ const TERMINAL_STATUSES: RequirementStatus[] = [
 const normalizeVehicle = (v?: string | null) =>
   String(v ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
 
+/** Explicit vehicle fields used by manual dispatch (avoids selecting newer unmigrated columns). */
+const MANUAL_DISPATCH_VEHICLE_SELECT = {
+  id: true,
+  vehicleType: true,
+  model: true,
+  registrationNumber: true,
+  seatCapacity: true,
+  insuranceExpiry: true,
+  fitnessExpiry: true,
+  permitExpiry: true,
+  pucExpiry: true,
+} as const;
+
 interface DriverTripWindow {
   startMs: number;
   endMs: number;
@@ -192,7 +205,9 @@ export class ManualDispatchService {
         { notes: { contains: query.search, mode: 'insensitive' } },
         { batchId: { contains: query.search, mode: 'insensitive' } },
         { vendor: { organizationName: { contains: query.search, mode: 'insensitive' } } },
+        { vendor: { phone: { contains: query.search } } },
         { vendor: { user: { fullName: { contains: query.search, mode: 'insensitive' } } } },
+        { vendor: { user: { phone: { contains: query.search } } } },
       ];
     }
 
@@ -226,13 +241,13 @@ export class ManualDispatchService {
         vendor: { include: { user: true } },
         offers: {
           include: {
-            driver: { include: { user: true, vehicles: { take: 1 } } },
+            driver: { include: { user: true, vehicles: { take: 1, select: MANUAL_DISPATCH_VEHICLE_SELECT } } },
           },
           orderBy: { createdAt: 'desc' },
         },
         assignments: {
           include: {
-            driver: { include: { user: true, vehicles: { take: 1 } } },
+            driver: { include: { user: true, vehicles: { take: 1, select: MANUAL_DISPATCH_VEHICLE_SELECT } } },
             trip: { select: { id: true, status: true } },
           },
           orderBy: { createdAt: 'desc' },
@@ -366,7 +381,7 @@ export class ManualDispatchService {
         where,
         include: {
           user: true,
-          vehicles: { take: 5, orderBy: { updatedAt: 'desc' } },
+          vehicles: { take: 5, orderBy: { updatedAt: 'desc' }, select: MANUAL_DISPATCH_VEHICLE_SELECT },
           trips: {
             where: { status: { in: ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] } },
             select: { id: true },
@@ -425,7 +440,7 @@ export class ManualDispatchService {
       where: { id: driverId },
       include: {
         user: true,
-        vehicles: { take: 5, orderBy: { updatedAt: 'desc' } },
+        vehicles: { take: 5, orderBy: { updatedAt: 'desc' }, select: MANUAL_DISPATCH_VEHICLE_SELECT },
         trips: {
           where: { status: { in: ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] } },
           select: { id: true },
@@ -502,7 +517,7 @@ export class ManualDispatchService {
       where: { id: dto.driverId },
       include: {
         user: true,
-        vehicles: { take: 5, orderBy: { updatedAt: 'desc' } },
+        vehicles: { take: 5, orderBy: { updatedAt: 'desc' }, select: MANUAL_DISPATCH_VEHICLE_SELECT },
         trips: {
           where: { status: { in: ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] } },
           select: { id: true },
@@ -599,7 +614,7 @@ export class ManualDispatchService {
             : null,
           etaMinutes: null,
         },
-        include: { driver: { include: { user: true, vehicles: { take: 1 } } } },
+        include: { driver: { include: { user: true, vehicles: { take: 1, select: MANUAL_DISPATCH_VEHICLE_SELECT } } } },
       });
       });
     } finally {
@@ -883,8 +898,9 @@ export class ManualDispatchService {
     return {
       id: r.id,
       vendorId: r.vendorId,
-      vendorName: r.vendor?.user?.fullName || r.vendor?.organizationName,
+      vendorName: r.vendor?.user?.fullName || r.vendor?.fullName || r.vendor?.organizationName,
       vendorOrganizationName: r.vendor?.organizationName,
+      vendorPhone: r.vendor?.phone || r.vendor?.user?.phone || undefined,
       batchId: r.batchId ?? undefined,
       groupKey: r.batchId ?? `${r.vendorId}:${r.vehicleType}:${r.pickupAddress}`,
       fulfillmentMode: r.fulfillmentMode,

@@ -109,6 +109,28 @@ function prepare() {
   return env;
 }
 
+function getWorkspaceDevConcurrency() {
+  const appsDir = path.join(root, 'apps');
+  let persistentTasks = 2; // @adhocx/contracts and @adhocx/domain-core
+  if (fs.existsSync(appsDir)) {
+    for (const entry of fs.readdirSync(appsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const pkgPath = path.join(appsDir, entry.name, 'package.json');
+      if (!fs.existsSync(pkgPath)) continue;
+      try {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        if (pkg.scripts && pkg.scripts.dev) {
+          persistentTasks += 1;
+        }
+      } catch {
+        // Ignore malformed package.json and let turbo report it.
+      }
+    }
+  }
+  // Turbo requires concurrency strictly greater than the number of persistent tasks.
+  return Math.max(16, persistentTasks + 2);
+}
+
 const mode = process.argv[2] || 'workspace';
 if (mode === 'prepare') {
   prepare();
@@ -126,7 +148,7 @@ if (mode === 'prepare') {
       '--filter=@adhocx/contracts',
       '--filter=@adhocx/domain-core',
       '--continue=always',
-      '--concurrency=12',
+      `--concurrency=${getWorkspaceDevConcurrency()}`,
       '--log-prefix=task',
       '--log-order=stream',
     ],

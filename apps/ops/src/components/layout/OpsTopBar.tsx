@@ -150,7 +150,7 @@ export const OpsTopBar: React.FC = () => {
       {/* Center: P0 SOS Emergency Ticker (Visible if active alerts exist) */}
       {hasCriticalSos && (
         <Link
-          href="/safety"
+          href="/safety/cockpit"
           style={{
             display: 'flex',
             alignItems: 'center',
