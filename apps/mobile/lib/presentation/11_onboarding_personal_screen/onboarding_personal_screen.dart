@@ -576,7 +576,7 @@ class _OnboardingPersonalScreenState extends State<OnboardingPersonalScreen> {
                     // ── Header Bar ──────────────────────────────────────────
                     AppStepperHeader(
                       currentStep: 1,
-                      totalSteps: 5,
+                      totalSteps: onboarding.isJoiningFleet ? 4 : 5,
                       onBack: () {
                         onboarding.setPersonalDetails(
                           fullName: _nameController.text.trim(),

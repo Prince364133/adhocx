@@ -349,33 +349,45 @@ model DriverReferral {
 }
 
 model Vehicle {
-  id                 String             @id @default(uuid()) @db.Uuid
-  driverId           String             @map("driver_id") @db.Uuid
-  vehicleType        String             @map("vehicle_type") @db.VarChar(50)
-  make               String?
-  model              String
-  registrationNumber String             @map("registration_number")
-  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
-  rcNumber           String?            @map("rc_number")
-  insuranceExpiry    DateTime?          @map("insurance_expiry")
-  seatCapacity       Int?               @map("seat_capacity")
-  fuelType           String?            @map("fuel_type") @db.VarChar(32)
-  modelYear          Int?               @map("model_year")
-  fitnessExpiry      DateTime?          @map("fitness_expiry")
-  permitExpiry       DateTime?          @map("permit_expiry")
-  pucExpiry          DateTime?          @map("puc_expiry")
-  kycDocuments       Json?              @map("kyc_documents")
-  createdAt          DateTime           @default(now()) @map("created_at")
-  updatedAt          DateTime           @updatedAt @map("updated_at")
+  id                      String             @id @default(uuid()) @db.Uuid
+  driverId                String?            @map("driver_id") @db.Uuid
+  fleetId                 String?            @map("fleet_id") @db.Uuid
+  submittedByFleetAdminId String?            @map("submitted_by_fleet_admin_id") @db.Uuid
+  vehicleType             String             @map("vehicle_type") @db.VarChar(50)
+  make                    String?
+  model                   String
+  color                   String?            @db.VarChar(50)
+  registrationNumber      String             @map("registration_number")
+  verificationStatus      VerificationStatus @default(PENDING) @map("verification_status")
+  rejectionReason         String?            @map("rejection_reason")
+  rejectedItems           Json?              @map("rejected_items")
+  submittedAt             DateTime?          @map("submitted_at")
+  verifiedAt              DateTime?          @map("verified_at")
+  verifiedByAdminId       String?            @map("verified_by_admin_id") @db.Uuid
+  rcNumber                String?            @map("rc_number")
+  insuranceExpiry         DateTime?          @map("insurance_expiry")
+  seatCapacity            Int?               @map("seat_capacity")
+  fuelType                String?            @map("fuel_type") @db.VarChar(32)
+  modelYear               Int?               @map("model_year")
+  fitnessExpiry           DateTime?          @map("fitness_expiry")
+  permitExpiry            DateTime?          @map("permit_expiry")
+  pucExpiry               DateTime?          @map("puc_expiry")
+  kycDocuments            Json?              @map("kyc_documents")
+  createdAt               DateTime           @default(now()) @map("created_at")
+  updatedAt               DateTime           @updatedAt @map("updated_at")
 
-  driver          Driver           @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  driver          Driver?          @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  fleet           Fleet?           @relation(fields: [fleetId], references: [id], onDelete: Cascade)
   assignments     Assignment[]
   trips           Trip[]
   corporateRoutes CorporateRoute[]
+  fleetShifts     FleetShift[]
 
   @@unique([driverId, registrationNumber])
   /// Foreign key lookups (dispatch loads candidates' vehicles); Postgres does not index FKs itself.
   @@index([driverId])
+  @@index([fleetId, verificationStatus])
+  @@index([verificationStatus, submittedAt])
   @@index([registrationNumber])
   @@map("vehicles")
 }
@@ -2787,7 +2799,10 @@ enum FleetNotificationEventType {
   DRIVER_FLEET_CODE_LOGIN
   FLEET_CODE_CHANGED
   DRIVER_VERIFICATION_CHANGED
+  VEHICLE_SUBMITTED
+  VEHICLE_VERIFICATION_CHANGED
   SHIFT_ASSIGNMENT_EVENT
+  SHIFT_AUTO_COMPLETED
   FLEET_ANNOUNCEMENT
   SUPPORT_TICKET_REPLY
   INCENTIVE_LIFECYCLE
@@ -2821,6 +2836,7 @@ model Fleet {
   updatedAt     DateTime        @updatedAt @map("updated_at")
 
   drivers          Driver[]
+  vehicles         Vehicle[]
   driverHistory    FleetDriverHistory[]
   adminUsers       FleetAdminUser[]
   payoutRequests   FleetPayoutRequest[]
@@ -3030,22 +3046,31 @@ model FleetNotification {
 }
 
 model FleetShift {
-  id         String           @id @default(uuid()) @db.Uuid
-  fleetId    String           @map("fleet_id") @db.Uuid
-  driverId   String           @map("driver_id") @db.Uuid
-  title      String           @db.VarChar(140)
-  shiftStart DateTime         @map("shift_start")
-  shiftEnd   DateTime         @map("shift_end")
-  status     FleetShiftStatus @default(SCHEDULED)
-  notes      String?
-  createdAt  DateTime         @default(now()) @map("created_at")
-  updatedAt  DateTime         @updatedAt @map("updated_at")
+  id                  String           @id @default(uuid()) @db.Uuid
+  fleetId             String           @map("fleet_id") @db.Uuid
+  driverId            String           @map("driver_id") @db.Uuid
+  vehicleId           String?          @map("vehicle_id") @db.Uuid
+  title               String           @db.VarChar(140)
+  shiftStart          DateTime         @map("shift_start")
+  shiftEnd            DateTime         @map("shift_end")
+  status              FleetShiftStatus @default(SCHEDULED)
+  earlyCheckInMinutes Int              @default(0) @map("early_check_in_minutes")
+  recurrenceGroupId   String?          @map("recurrence_group_id") @db.VarChar(64)
+  actualStartedAt     DateTime?        @map("actual_started_at")
+  actualEndedAt       DateTime?        @map("actual_ended_at")
+  autoOfflinedAt      DateTime?        @map("auto_offlined_at")
+  endedReason         String?          @map("ended_reason") @db.VarChar(64)
+  notes               String?
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
 
-  fleet  Fleet  @relation(fields: [fleetId], references: [id], onDelete: Cascade)
-  driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  fleet   Fleet    @relation(fields: [fleetId], references: [id], onDelete: Cascade)
+  driver  Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
   @@index([fleetId, shiftStart])
-  @@index([driverId, shiftStart])
+  @@index([driverId, status, shiftStart, shiftEnd])
+  @@index([vehicleId, status, shiftStart, shiftEnd])
   @@map("fleet_shifts")
 }
 

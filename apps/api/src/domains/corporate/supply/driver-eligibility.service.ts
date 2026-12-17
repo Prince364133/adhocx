@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../../database/database.service';
+import { resolveFleetDriverShiftState } from '../../../common/utils/fleet-shift.helper';
 import {
   CORPORATE_MAX_DUTY_HOURS,
   CORPORATE_DRIVER_TURNAROUND_MINUTES,
@@ -144,10 +145,16 @@ export class DriverEligibilityService {
       return { driverId, isEligible: false, rejectionReason: 'DRIVER_NOT_AVAILABLE' };
     }
 
-    // Defence in depth: the query already filters, but never trust an unverified row.
-    const candidateVehicles: any[] = (Array.isArray(driver.vehicles) ? driver.vehicles : []).filter(
+    // Defence in depth: for fleet drivers without a personal vehicle row, resolve the active shift vehicle.
+    let candidateVehicles: any[] = (Array.isArray(driver.vehicles) ? driver.vehicles : []).filter(
       (v: any) => v && v.verificationStatus === 'VERIFIED',
     );
+    if (candidateVehicles.length === 0 && driver.fleetId) {
+      const shiftState = await resolveFleetDriverShiftState(this.db, driver, new Date());
+      if (shiftState.activeShift?.vehicle?.verificationStatus === 'VERIFIED') {
+        candidateVehicles = [shiftState.activeShift.vehicle];
+      }
+    }
     if (candidateVehicles.length === 0) {
       return { driverId, isEligible: false, rejectionReason: 'NO_VERIFIED_VEHICLE' };
     }

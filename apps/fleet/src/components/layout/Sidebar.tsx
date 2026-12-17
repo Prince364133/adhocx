@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   Activity,
   CalendarClock,
+  Car,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -24,18 +25,15 @@ interface FleetNavItem {
   icon: LucideIcon;
 }
 
-const SHIFTS_ENABLED = process.env.NEXT_PUBLIC_ENABLE_FLEET_SHIFTS === 'true';
-
 const FLEET_NAV_ITEMS: FleetNavItem[] = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/vehicles', label: 'Vehicle Management', icon: Car },
+  { href: '/shifts', label: 'Vehicles & Shifts', icon: CalendarClock },
   { href: '/drivers', label: 'Driver Management', icon: Users },
   { href: '/live-operations', label: 'Live Operations', icon: Activity },
   { href: '/trips', label: 'Trips & Routes', icon: Route },
   { href: '/earnings', label: 'Earnings & Payouts', icon: Wallet },
   { href: '/incentives', label: 'Driver Incentives', icon: Target },
-  ...(SHIFTS_ENABLED
-    ? [{ href: '/shifts', label: 'Shift & Ride Management', icon: CalendarClock }]
-    : []),
   { href: '/support', label: 'Support Center', icon: LifeBuoy },
   { href: '/account', label: 'Account', icon: UserCircle },
 ];

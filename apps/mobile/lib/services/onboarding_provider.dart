@@ -858,36 +858,38 @@ class OnboardingProvider extends ChangeNotifier {
       identityMissing.add('PAN Card');
     }
 
-    // 3. Vehicle Details & Documents
-    if (_vehicleType.trim().isEmpty) {
-      vehicleMissing.add('Vehicle Category');
-    }
-    final effectiveReg = _registrationNumber.trim().isNotEmpty
-        ? _registrationNumber.trim()
-        : _rcNumber.trim();
-    if (effectiveReg.length < 6) {
-      vehicleMissing.add('Registration Plate Number');
-    }
-    if (_carModel.trim().length < 2) {
-      vehicleMissing.add('Vehicle Model Name');
-    }
-    final yearTrim = _modelYear.trim();
-    final parsedYear = RegExp(r'^\d{4}$').hasMatch(yearTrim) ? int.tryParse(yearTrim) : null;
-    final maxAllowedYear = DateTime.now().year + 1;
-    if (parsedYear == null || parsedYear < 1990 || parsedYear > maxAllowedYear) {
-      vehicleMissing.add('Model Year (1990-$maxAllowedYear)');
-    }
-    if (_color.trim().length < 2) {
-      vehicleMissing.add('Vehicle Color');
-    }
-    if (!isRcFrontSatisfied && digioVerifiedDocs['rc'] != true) {
-      vehicleMissing.add('Vehicle RC (Front)');
-    }
-    if (!isRcBackSatisfied && digioVerifiedDocs['rc'] != true) {
-      vehicleMissing.add('Vehicle RC (Back) / Commercial Permit');
-    }
-    if (!isInsuranceSatisfied && digioVerifiedDocs['insurance'] != true) {
-      vehicleMissing.add('Commercial Insurance Certificate');
+    // 3. Vehicle Details & Documents (skipped when joining a Fleet via Fleet Code)
+    if (!isJoiningFleet) {
+      if (_vehicleType.trim().isEmpty) {
+        vehicleMissing.add('Vehicle Category');
+      }
+      final effectiveReg = _registrationNumber.trim().isNotEmpty
+          ? _registrationNumber.trim()
+          : _rcNumber.trim();
+      if (effectiveReg.length < 6) {
+        vehicleMissing.add('Registration Plate Number');
+      }
+      if (_carModel.trim().length < 2) {
+        vehicleMissing.add('Vehicle Model Name');
+      }
+      final yearTrim = _modelYear.trim();
+      final parsedYear = RegExp(r'^\d{4}$').hasMatch(yearTrim) ? int.tryParse(yearTrim) : null;
+      final maxAllowedYear = DateTime.now().year + 1;
+      if (parsedYear == null || parsedYear < 1990 || parsedYear > maxAllowedYear) {
+        vehicleMissing.add('Model Year (1990-$maxAllowedYear)');
+      }
+      if (_color.trim().length < 2) {
+        vehicleMissing.add('Vehicle Color');
+      }
+      if (!isRcFrontSatisfied && digioVerifiedDocs['rc'] != true) {
+        vehicleMissing.add('Vehicle RC (Front)');
+      }
+      if (!isRcBackSatisfied && digioVerifiedDocs['rc'] != true) {
+        vehicleMissing.add('Vehicle RC (Back) / Commercial Permit');
+      }
+      if (!isInsuranceSatisfied && digioVerifiedDocs['insurance'] != true) {
+        vehicleMissing.add('Commercial Insurance Certificate');
+      }
     }
 
     // 4. Face Verification
@@ -909,14 +911,14 @@ class OnboardingProvider extends ChangeNotifier {
       firstMissing = OnboardingStepTarget.identityDocs;
     } else if (faceMissing.isNotEmpty) {
       firstMissing = OnboardingStepTarget.faceVerification;
-    } else if (vehicleMissing.isNotEmpty) {
+    } else if (!isJoiningFleet && vehicleMissing.isNotEmpty) {
       firstMissing = OnboardingStepTarget.vehicleDetails;
     }
 
     return DriverOnboardingValidationResult(
       basicDetailsComplete: basicMissing.isEmpty,
       identityDocsComplete: identityMissing.isEmpty,
-      vehicleComplete: vehicleMissing.isEmpty,
+      vehicleComplete: isJoiningFleet || vehicleMissing.isEmpty,
       faceVerified: faceMissing.isEmpty,
       basicDetailsMissing: basicMissing,
       identityDocsMissing: identityMissing,

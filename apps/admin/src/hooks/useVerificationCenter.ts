@@ -4,13 +4,15 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { adminApi, resolveDocumentUrl } from '../lib/api/client';
 import { VerificationItem, VerificationRejectionItem, DriverListItem, VendorListItem } from '../lib/api/types';
 
-export type EntityFilter = 'ALL' | 'DRIVER' | 'FLEET' | 'VENDOR' | 'CORPORATE';
-export type StatusFilter = 'ALL' | 'UNDER_REVIEW' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+export type EntityFilter = 'ALL' | 'DRIVER' | 'VEHICLE' | 'FLEET' | 'VENDOR' | 'CORPORATE';
+export type StatusFilter = 'ALL' | 'UNDER_REVIEW' | 'BANK_PENDING' | 'PENDING' | 'VERIFIED' | 'REJECTED';
 
 function mapContextToEntityFilter(context?: string | null): EntityFilter {
   switch (context) {
     case 'driver':
       return 'DRIVER';
+    case 'vehicle':
+      return 'VEHICLE';
     case 'fleet':
       return 'FLEET';
     case 'vendor':
@@ -43,7 +45,7 @@ export function useVerificationCenter(initialContext?: string | null) {
     setError(null);
 
     try {
-      const [drivers, vendors, fleetsRes, corpRes] = await Promise.all([
+      const [drivers, vendors, fleetsRes, corpRes, vehiclesRes] = await Promise.all([
         adminApi.getDrivers().catch((err) => {
           console.warn('[VerificationCenter] Failed to fetch drivers:', err?.message || err);
           return [] as DriverListItem[];
@@ -54,6 +56,7 @@ export function useVerificationCenter(initialContext?: string | null) {
         }),
         adminApi.listFleets({ limit: 100 }).catch(() => ({ items: [] as any[] })),
         adminApi.getCorporateTenants({ limit: 100 }).catch(() => ({ items: [] as any[] })),
+        adminApi.listVehiclesForVerification({ scope: 'fleet', limit: 200 }).catch(() => ({ items: [] as any[] })),
       ]);
 
       const normalizedDrivers: VerificationItem[] = (drivers || []).map((d: any) => {
@@ -96,8 +99,21 @@ export function useVerificationCenter(initialContext?: string | null) {
             ...(d.aadharFrontUrl ? [{ id: `${d.id}_aadhar_front`, documentType: 'AADHAR_FRONT', title: 'Aadhar Card (Front)', fileUrl: resolveDocumentUrl(d.aadharFrontUrl), verified: d.verificationStatus === 'VERIFIED', uploadedAt: d.createdAt }] : []),
             ...(d.aadharBackUrl ? [{ id: `${d.id}_aadhar_back`, documentType: 'AADHAR_BACK', title: 'Aadhar Card (Back)', fileUrl: resolveDocumentUrl(d.aadharBackUrl), verified: d.verificationStatus === 'VERIFIED', uploadedAt: d.createdAt }] : []),
             ...(d.panDocUrl ? [{ id: `${d.id}_pan`, documentType: 'PAN_CARD', title: 'PAN Card', fileUrl: resolveDocumentUrl(d.panDocUrl), verified: d.verificationStatus === 'VERIFIED', uploadedAt: d.createdAt }] : []),
+            ...((d.bankProofUrl || kycDocsObj?.bankProofUrl || kycDocsObj?.cancelledChequeUrl) ? [{ id: `${d.id}_bank_proof`, documentType: 'CANCELLED_CHEQUE', title: 'Cancelled Cheque / Bank Passbook', fileUrl: resolveDocumentUrl(d.bankProofUrl || kycDocsObj?.bankProofUrl || kycDocsObj?.cancelledChequeUrl), verified: d.verificationStatus === 'VERIFIED', uploadedAt: d.createdAt }] : []),
           ];
         }
+
+        const rawBankNumber = d.bankAccountNumber || kycDocsObj?.bankAccountNumber || '';
+        const rawBankIfsc = d.bankIfsc || kycDocsObj?.bankIfsc || '';
+        const rawBankStatus = String(d.bankVerificationStatus || kycDocsObj?.bankVerificationStatus || '').toUpperCase();
+        const bankVerificationStatus: VerificationItem['bankVerificationStatus'] =
+          rawBankStatus === 'VERIFIED' || rawBankStatus === 'REJECTED' || rawBankStatus === 'PENDING'
+            ? (rawBankStatus as VerificationItem['bankVerificationStatus'])
+            : kycDocsObj?.bankVerified === true
+              ? 'VERIFIED'
+              : rawBankNumber && rawBankIfsc
+                ? 'PENDING'
+                : 'NOT_SUBMITTED';
 
         return {
           id: d.id,
@@ -110,6 +126,10 @@ export function useVerificationCenter(initialContext?: string | null) {
           pendingDocumentChanges: d.pendingDocumentChanges || null,
           rejectionReason: d.rejectionReason,
           rejectedItems: Array.isArray(d.rejectedItems) ? d.rejectedItems : undefined,
+          isFleetDriver: Boolean(d.fleetId),
+          fleetId: d.fleetId || undefined,
+          fleetName: d.fleet?.name || undefined,
+          fleetCode: d.fleet?.code || undefined,
           vehiclePlate: d.vehiclePlate || d.rcNumber || kycDocsObj?.rcNumber || '',
           vehicleType: d.vehicleType || '',
           vehicleModel: d.vehicleModel || '',
@@ -122,6 +142,15 @@ export function useVerificationCenter(initialContext?: string | null) {
           address: kycDocsObj?.address || '',
           emergencyContactName: kycDocsObj?.emergencyContactName || '',
           emergencyContactPhone: kycDocsObj?.emergencyContactPhone || '',
+          bankAccountName: d.bankAccountName || kycDocsObj?.bankAccountName || '',
+          bankAccountNumber: rawBankNumber,
+          bankIfsc: rawBankIfsc ? String(rawBankIfsc).toUpperCase() : '',
+          bankName: d.bankName || kycDocsObj?.bankName || '',
+          upiId: d.upiId || kycDocsObj?.upiId || '',
+          bankVerificationStatus,
+          bankVerificationReason: d.bankVerificationReason || kycDocsObj?.bankVerificationReason || '',
+          bankVerificationSubmittedAt: d.bankVerificationSubmittedAt || kycDocsObj?.bankVerificationSubmittedAt || '',
+          bankVerificationUpdatedAt: d.bankVerificationUpdatedAt || kycDocsObj?.bankVerificationUpdatedAt || '',
           location: d.currentLocationAddress ? {
             latitude: d.currentLat || 0,
             longitude: d.currentLng || 0,
@@ -232,8 +261,47 @@ export function useVerificationCenter(initialContext?: string | null) {
         return bTime - aTime;
       });
 
+      const normalizedVehicles: VerificationItem[] = (vehiclesRes?.items || []).map((v: any) => ({
+        id: v.id,
+        entityType: 'VEHICLE',
+        name: v.registrationNumber || 'Fleet Vehicle',
+        organizationName: v.fleet ? `${v.fleet.name} (${v.fleet.code})` : undefined,
+        phone: v.submittedByAdmin?.phone || v.fleet?.phone || '',
+        email: undefined,
+        verificationStatus: v.verificationStatus || 'PENDING',
+        rejectionReason: v.rejectionReason || undefined,
+        rejectedItems: Array.isArray(v.rejectedItems) ? v.rejectedItems : undefined,
+        fleetId: v.fleetId || v.fleet?.id || undefined,
+        fleetName: v.fleet?.name || undefined,
+        fleetCode: v.fleet?.code || undefined,
+        submittedByName: v.submittedByAdmin?.fullName || v.fleet?.ownerName || undefined,
+        submittedByPhone: v.submittedByAdmin?.phone || v.fleet?.phone || undefined,
+        vehiclePlate: v.registrationNumber,
+        vehicleType: v.vehicleType,
+        vehicleModel: [v.make, v.model].filter(Boolean).join(' '),
+        vehicleColor: v.color || undefined,
+        modelYear: v.modelYear ? String(v.modelYear) : undefined,
+        fuelType: v.fuelType || undefined,
+        seatCapacity: v.seatCapacity ?? undefined,
+        insuranceExpiry: v.insuranceExpiry || undefined,
+        permitExpiry: v.permitExpiry || undefined,
+        fitnessExpiry: v.fitnessExpiry || undefined,
+        pucExpiry: v.pucExpiry || undefined,
+        documents: (Array.isArray(v.documents) ? v.documents : []).map((doc: any, idx: number) => ({
+          id: doc.id || `${v.id}_vdoc_${idx}`,
+          documentType: doc.documentType || 'DOCUMENT',
+          title: doc.title || doc.documentType || `Document ${idx + 1}`,
+          fileUrl: resolveDocumentUrl(doc.fileUrl || doc.url),
+          verified: doc.verified === true || v.verificationStatus === 'VERIFIED',
+          uploadedAt: doc.uploadedAt || v.updatedAt || v.createdAt,
+        })),
+        submittedAt: v.submittedAt || v.createdAt || new Date().toISOString(),
+        updatedAt: v.updatedAt,
+      }));
+
       const combined = [
         ...sortedDrivers,
+        ...normalizedVehicles,
         ...normalizedFleets,
         ...normalizedVendors,
         ...normalizedCorporates,
@@ -263,7 +331,11 @@ export function useVerificationCenter(initialContext?: string | null) {
       }
 
       // Status filter
-      if (statusFilter !== 'ALL') {
+      if (statusFilter === 'BANK_PENDING') {
+        if (item.entityType !== 'DRIVER' || item.bankVerificationStatus !== 'PENDING') {
+          return false;
+        }
+      } else if (statusFilter !== 'ALL') {
         if (item.verificationStatus !== statusFilter) {
           return false;
         }
@@ -278,8 +350,23 @@ export function useVerificationCenter(initialContext?: string | null) {
         const matchesEmail = item.email?.toLowerCase().includes(query) || false;
         const matchesPlate = item.vehiclePlate?.toLowerCase().includes(query) || false;
         const matchesGst = item.gstNumber?.toLowerCase().includes(query) || false;
+        const matchesBankHolder = item.bankAccountName?.toLowerCase().includes(query) || false;
+        const matchesBankNumber = item.bankAccountNumber?.toLowerCase().includes(query) || false;
+        const matchesIfsc = item.bankIfsc?.toLowerCase().includes(query) || false;
+        const matchesBankName = item.bankName?.toLowerCase().includes(query) || false;
 
-        return matchesName || matchesOrg || matchesPhone || matchesEmail || matchesPlate || matchesGst;
+        return (
+          matchesName ||
+          matchesOrg ||
+          matchesPhone ||
+          matchesEmail ||
+          matchesPlate ||
+          matchesGst ||
+          matchesBankHolder ||
+          matchesBankNumber ||
+          matchesIfsc ||
+          matchesBankName
+        );
       }
 
       return true;
@@ -301,8 +388,14 @@ export function useVerificationCenter(initialContext?: string | null) {
     const driversPending = scopedItems.filter(
       (i) => i.entityType === 'DRIVER' && i.verificationStatus === 'UNDER_REVIEW',
     ).length;
+    const bankPending = scopedItems.filter(
+      (i) => i.entityType === 'DRIVER' && i.bankVerificationStatus === 'PENDING',
+    ).length;
     const vendorsPending = scopedItems.filter(
       (i) => i.entityType === 'VENDOR' && i.verificationStatus === 'UNDER_REVIEW',
+    ).length;
+    const vehiclesPending = scopedItems.filter(
+      (i) => i.entityType === 'VEHICLE' && i.verificationStatus === 'UNDER_REVIEW',
     ).length;
     const verifiedTotal = scopedItems.filter((i) => i.verificationStatus === 'VERIFIED').length;
     const rejectedTotal = scopedItems.filter((i) => i.verificationStatus === 'REJECTED').length;
@@ -311,6 +404,8 @@ export function useVerificationCenter(initialContext?: string | null) {
       underReview,
       incompleteDrafts,
       driversPending,
+      bankPending,
+      vehiclesPending,
       vendorsPending,
       verifiedTotal,
       rejectedTotal,

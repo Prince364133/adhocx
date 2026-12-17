@@ -4,10 +4,12 @@ import React from "react";
 import {
   BadgeCheck,
   Building2,
+  Car,
   Phone,
   MapPin,
   FileText,
   Mail,
+  Landmark,
 } from "lucide-react";
 import { VerificationItem } from "../../lib/api/types";
 
@@ -27,6 +29,7 @@ export const VerificationCard: React.FC<CardProps> = ({
   isProcessing: _isProcessing = false,
 }) => {
   const isDriver = item.entityType === "DRIVER";
+  const isVehicle = item.entityType === "VEHICLE";
   const isUnderReview = item.verificationStatus === "UNDER_REVIEW";
   const isPending = item.verificationStatus === "PENDING";
   const isVerified = item.verificationStatus === "VERIFIED";
@@ -77,16 +80,28 @@ export const VerificationCard: React.FC<CardProps> = ({
             style={{
               fontSize: "0.65rem",
               letterSpacing: "0.06em",
-              color: isDriver ? "var(--text-brand)" : "var(--color-info)",
+              color: isDriver ? "var(--text-brand)" : isVehicle ? "#0f766e" : "var(--color-info)",
               background: isDriver
                 ? "var(--brand-primary-subtle)"
-                : "rgba(14, 165, 233, 0.12)",
+                : isVehicle
+                  ? "rgba(20, 184, 166, 0.14)"
+                  : "rgba(14, 165, 233, 0.12)",
               padding: "0.18rem 0.44rem",
               gap: "0.32rem",
             }}
           >
-            {isDriver ? <BadgeCheck size={12} /> : <Building2 size={12} />}
-            <span>{item.entityType === "DRIVER" ? "DRIVER" : item.entityType === "FLEET" ? "FLEET" : "VENDOR"} KYC</span>
+            {isDriver ? <BadgeCheck size={12} /> : isVehicle ? <Car size={12} /> : <Building2 size={12} />}
+            <span>
+              {item.entityType === "DRIVER"
+                ? "DRIVER KYC"
+                : item.entityType === "VEHICLE"
+                  ? "VEHICLE VERIFICATION"
+                  : item.entityType === "FLEET"
+                    ? "FLEET KYC"
+                    : item.entityType === "CORPORATE"
+                      ? "CORPORATE KYC"
+                      : "VENDOR KYC"}
+            </span>
           </span>
 
           <span
@@ -105,7 +120,7 @@ export const VerificationCard: React.FC<CardProps> = ({
 
         {/* Verification Type Badge (Drivers & Vendors only) */}
         {(item.entityType === "DRIVER" || item.entityType === "VENDOR") && (
-          <div style={{ marginBottom: "0.55rem" }}>
+          <div className="flex flex-wrap items-center gap-1.5" style={{ marginBottom: "0.55rem" }}>
             <span
               className="inline-flex items-center rounded-xs font-bold uppercase"
               style={{
@@ -125,6 +140,21 @@ export const VerificationCard: React.FC<CardProps> = ({
                 ? `Document Update Verification${updatedDocTypes.length > 0 ? ` (${updatedDocTypes.length})` : ""}`
                 : "Onboarding Verification"}
             </span>
+            {isDriver && item.bankVerificationStatus === "PENDING" && (
+              <span
+                className="inline-flex items-center gap-1 rounded-xs font-bold uppercase"
+                style={{
+                  fontSize: "0.62rem",
+                  letterSpacing: "0.04em",
+                  padding: "0.15rem 0.44rem",
+                  background: "rgba(245, 158, 11, 0.16)",
+                  color: "#d97706",
+                  border: "1px solid rgba(245, 158, 11, 0.35)",
+                }}
+              >
+                <Landmark size={10} /> Bank Review Pending
+              </span>
+            )}
           </div>
         )}
 
@@ -184,12 +214,43 @@ export const VerificationCard: React.FC<CardProps> = ({
           className="bg-card-elevated rounded-sm mb-3 flex flex-col text-sm"
           style={{ padding: "0.625rem 0.75rem", gap: "0.375rem" }}
         >
-          {isDriver ? (
+          {isVehicle ? (
             <>
+              <div className="flex justify-between">
+                <span className="text-muted">Owning Fleet:</span>
+                <span className="font-bold text-primary">
+                  {item.fleetName ? `${item.fleetName} (${item.fleetCode || ""})` : "Independent / Unknown"}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Submitted By:</span>
+                <span className="text-secondary font-semibold">
+                  {item.submittedByName || item.fleetName || "Fleet Owner"}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Category & Model:</span>
+                <span className="text-secondary">
+                  {item.vehicleType
+                    ? `${item.vehicleType}${item.vehicleModel ? ` · ${item.vehicleModel}` : ""}`
+                    : item.vehicleModel || "Unspecified"}
+                </span>
+              </div>
+            </>
+          ) : isDriver ? (
+            <>
+              {item.isFleetDriver && (
+                <div className="flex justify-between">
+                  <span className="text-muted">Fleet Link:</span>
+                  <span className="font-bold" style={{ color: "var(--text-brand)" }}>
+                    {item.fleetName || "Fleet Driver"} (Identity KYC Only)
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-muted">Vehicle Plate:</span>
                 <span className="font-bold text-primary">
-                  {item.vehiclePlate || "Not Registered"}
+                  {item.isFleetDriver ? "Provided by Fleet" : item.vehiclePlate || "Not Registered"}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -198,6 +259,41 @@ export const VerificationCard: React.FC<CardProps> = ({
                   {item.vehicleType
                     ? `${item.vehicleType}${item.vehicleModel ? ` · ${item.vehicleModel}` : ""}`
                     : item.vehicleModel || "Unspecified"}
+                </span>
+              </div>
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-muted">Bank Details:</span>
+                <span className="font-semibold text-right">
+                  {item.bankAccountNumber && item.bankIfsc ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="text-mono text-primary">
+                        ••••{item.bankAccountNumber.slice(-4)} · {item.bankIfsc}
+                      </span>
+                      <span
+                        className="rounded-xs font-bold uppercase"
+                        style={{
+                          fontSize: "0.58rem",
+                          padding: "0.1rem 0.35rem",
+                          background:
+                            item.bankVerificationStatus === "VERIFIED"
+                              ? "var(--color-success-bg)"
+                              : item.bankVerificationStatus === "REJECTED"
+                                ? "var(--color-danger-bg)"
+                                : "var(--color-warning-bg)",
+                          color:
+                            item.bankVerificationStatus === "VERIFIED"
+                              ? "var(--color-success)"
+                              : item.bankVerificationStatus === "REJECTED"
+                                ? "var(--color-danger)"
+                                : "var(--color-warning)",
+                        }}
+                      >
+                        {item.bankVerificationStatus || "PENDING"}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-muted">Not Submitted</span>
+                  )}
                 </span>
               </div>
               {item.submittedAt && (

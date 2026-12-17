@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FleetDriverDetailDto, FleetDriverSummaryDto } from '@adhocx/contracts';
-import { Car, UserMinus, Users } from 'lucide-react';
+import { CalendarClock, Car, ShieldCheck, UserMinus, Users } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
 import { FleetFilterBar } from '../../components/common/FleetFilterBar';
@@ -32,6 +32,7 @@ export default function FleetDriversPage() {
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
+  const [verificationStatus, setVerificationStatus] = useState('ALL');
   const [page, setPage] = useState(1);
 
   const [drivers, setDrivers] = useState<FleetDriverSummaryDto[]>([]);
@@ -60,6 +61,7 @@ export default function FleetDriversPage() {
       const res = await fleetApi.listDrivers({
         search: search.trim() || undefined,
         status,
+        verificationStatus,
         page,
         limit: 20,
       });
@@ -70,7 +72,7 @@ export default function FleetDriversPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, status, page]);
+  }, [search, status, verificationStatus, page]);
 
   useEffect(() => {
     void loadDrivers();
@@ -133,7 +135,7 @@ export default function FleetDriversPage() {
     }
   };
 
-  const hasFilters = Boolean(search.trim() || status !== 'ALL');
+  const hasFilters = Boolean(search.trim() || status !== 'ALL' || verificationStatus !== 'ALL');
   const totalPages = Math.max(1, Math.ceil(total / 20));
 
   return (
@@ -148,15 +150,31 @@ export default function FleetDriversPage() {
         searchPlaceholder="Search driver name, ID, or phone..."
         selects={[
           {
+            id: 'driver-verification-filter',
+            ariaLabel: 'Filter by Admin verification status',
+            value: verificationStatus,
+            onChange: (val) => {
+              setPage(1);
+              setVerificationStatus(val);
+            },
+            options: [
+              { value: 'ALL', label: 'All Verification States' },
+              { value: 'VERIFIED', label: 'Verified (Shift Eligible)' },
+              { value: 'UNDER_REVIEW', label: 'Verification Pending' },
+              { value: 'PENDING', label: 'Onboarding Incomplete' },
+              { value: 'REJECTED', label: 'Declined KYC' },
+            ],
+          },
+          {
             id: 'driver-status-filter',
-            ariaLabel: 'Filter by driver status',
+            ariaLabel: 'Filter by duty status',
             value: status,
             onChange: (val) => {
               setPage(1);
               setStatus(val);
             },
             options: [
-              { value: 'ALL', label: 'All Statuses' },
+              { value: 'ALL', label: 'All Duty Statuses' },
               { value: 'AVAILABLE', label: 'Available' },
               { value: 'BUSY', label: 'On Trip' },
               { value: 'OFFLINE', label: 'Offline' },
@@ -168,6 +186,7 @@ export default function FleetDriversPage() {
           setPage(1);
           setSearch('');
           setStatus('ALL');
+          setVerificationStatus('ALL');
         }}
         rightSlot={
           <span
@@ -221,8 +240,9 @@ export default function FleetDriversPage() {
               <thead>
                 <tr>
                   <th>Driver</th>
-                  <th>Status</th>
-                  <th>Assigned Vehicle (1:1)</th>
+                  <th>Admin Verification</th>
+                  <th>Duty Status</th>
+                  <th>Active / Assigned Vehicle</th>
                   <th>Trips</th>
                   <th>Period Earnings</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
@@ -271,6 +291,18 @@ export default function FleetDriversPage() {
                       </div>
                     </td>
                     <td>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.2rem' }}>
+                        <StatusBadge status={drv.verificationStatus || 'PENDING'} />
+                        {drv.verificationStatus !== 'VERIFIED' && (
+                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                            {drv.verificationStatus === 'REJECTED'
+                              ? 'KYC declined — ask driver to resubmit'
+                              : 'Verification pending — shift locked'}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td>
                       <StatusBadge status={drv.availabilityStatus || 'OFFLINE'} />
                     </td>
                     <td>
@@ -316,6 +348,15 @@ export default function FleetDriversPage() {
                           <ActionMenu
                             label={`Actions for ${drv.fullName}`}
                             items={[
+                              ...(drv.verificationStatus === 'VERIFIED'
+                                ? [
+                                    {
+                                      label: 'Assign / View Shifts',
+                                      icon: <CalendarClock size={13} />,
+                                      onClick: () => router.push(`/shifts?driverId=${drv.id}`),
+                                    },
+                                  ]
+                                : []),
                               {
                                 label: 'Reassign Vehicle',
                                 icon: <Car size={13} />,

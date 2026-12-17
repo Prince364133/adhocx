@@ -705,6 +705,30 @@ export const adminApi = {
       },
     }),
 
+  reviewDriverBank: (
+    id: string,
+    payload: {
+      status: "VERIFIED" | "REJECTED";
+      reason?: string;
+      notes?: string;
+    },
+  ) =>
+    apiClient<{
+      driverId: string;
+      bankAccountName?: string;
+      bankAccountNumber?: string;
+      bankIfsc?: string;
+      bankName?: string;
+      upiId?: string;
+      bankVerificationStatus: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED";
+      bankVerificationReason?: string;
+      bankVerificationSubmittedAt?: string;
+      bankVerificationUpdatedAt?: string;
+    }>(`/admin/drivers/${id}/bank-review`, {
+      method: "POST",
+      body: payload,
+    }),
+
   suspendDriver: (id: string, reason: string) =>
     apiClient(`/admin/drivers/${id}/suspend`, {
       method: "POST",
@@ -753,6 +777,29 @@ export const adminApi = {
       formData,
     });
   },
+
+  listVehiclesForVerification: (params?: { status?: string; fleetId?: string; scope?: string; search?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== "ALL") qs.set("status", params.status);
+    if (params?.fleetId) qs.set("fleetId", params.fleetId);
+    if (params?.scope) qs.set("scope", params.scope);
+    if (params?.search) qs.set("search", params.search);
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    const q = qs.toString() ? `?${qs.toString()}` : "";
+    return apiClient<{ items: any[]; total: number; counts?: Record<string, number> }>(`/admin/vehicles${q}`);
+  },
+  getVehicleDetails: (id: string) => apiClient<any>(`/admin/vehicles/${encodeURIComponent(id)}`),
+  verifyVehicle: (id: string, notes?: string, verifiedChecklist?: string[]) =>
+    apiClient<any>(`/admin/vehicles/${encodeURIComponent(id)}/verify`, {
+      method: "POST",
+      body: { notes, verifiedChecklist },
+    }),
+  rejectVehicle: (id: string, reason: string, rejectedItems?: any[]) =>
+    apiClient<any>(`/admin/vehicles/${encodeURIComponent(id)}/reject`, {
+      method: "POST",
+      body: { reason, rejectedItems },
+    }),
 
   removeEntityDocument: (
     entityType: "DRIVER" | "VENDOR" | "FLEET" | "CORPORATE" | "VEHICLE",
@@ -2804,6 +2851,7 @@ export const adminApi = {
     ifsc: string;
     accountHolderName?: string;
     validationMode?: "PENNY_LESS" | "PENNY_DROP" | "AUTO";
+    saveToDriverProfile?: boolean;
     targetDriverId?: string;
   }) =>
     apiClient<DigioVerificationItem>("/kyc/digio/bank/verify", {

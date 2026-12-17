@@ -68,10 +68,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     tier: 'PLATINUM',
     isRookieProtected: false,
   );
+  Map<String, dynamic>? _driverProfile;
+  int _serverClockOffsetMs = 0;
   Map<String, dynamic>? _liveOffer;
   Map<String, dynamic>? _liveTrip;
   List<Map<String, dynamic>> _allTrips = [];
   Timer? _autoRefreshTimer;
+  Timer? _shiftTicker;
   StreamSubscription<Map<String, dynamic>>? _tripEventsSubscription;
   StreamSubscription<Map<String, dynamic>>? _tripRealtimeSub;
   StreamSubscription<DispatchFix>? _liveLocSub;
@@ -144,7 +147,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         'DRIVER_COOLDOWN',
         'DRIVER_COOLDOWN_CLEARED',
         'EMERGENCY_SOS_ACTIVE',
+        'SHIFT_UPDATED',
+        'SHIFT_ENDED',
       };
+      if (eventName == 'SHIFT_ENDED' && _currentState == DriverHomeState.available) {
+        setState(() {
+          _currentState = DriverHomeState.offline;
+        });
+        unawaited(OfferDedupStore.setDriverOnlineCached(false));
+        GlobalDispatchOverlayService.instance.stopAssistiveBubble();
+        LocationMonitorService.instance.stopMonitoring();
+      }
       if (autoRefreshEvents.contains(eventName) || (tripId != null && evt['tripId']?.toString() == tripId)) {
         _loadLiveDriverData(silent: true, force: true);
       }
@@ -185,6 +198,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _autoRefreshTimer?.cancel();
+    _shiftTicker?.cancel();
     _tripEventsSubscription?.cancel();
     _tripRealtimeSub?.cancel();
     _liveLocSub?.cancel();
@@ -250,9 +264,80 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       _syncLocationHeartbeat();
     });
+    _shiftTicker?.cancel();
+    _shiftTicker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || !_isFleetDriver || GlobalDispatchOverlayService.instance.isPaymentFlowActive) return;
+      _loadLiveDriverData(silent: true, force: true);
+    });
   }
 
-  bool get _isFleetDriver => AuthService.instance.currentUser?.isFleetDriver == true;
+  bool get _isFleetDriver =>
+      AuthService.instance.currentUser?.isFleetDriver == true ||
+      _driverProfile?['isFleetDriver'] == true;
+
+  DateTime get _serverNowApprox =>
+      DateTime.now().add(Duration(milliseconds: _serverClockOffsetMs));
+
+  Map<String, dynamic>? get _activeFleetShift {
+    final raw = _driverProfile?['activeShift'];
+    return raw is Map ? Map<String, dynamic>.from(raw) : null;
+  }
+
+  Map<String, dynamic>? get _nextFleetShift {
+    final list = _driverProfile?['upcomingShifts'];
+    if (list is List && list.isNotEmpty && list.first is Map) {
+      return Map<String, dynamic>.from(list.first as Map);
+    }
+    return null;
+  }
+
+  bool get _canGoOnlineForFleetShift {
+    if (!_isFleetDriver) return true;
+    final profile = _driverProfile;
+    if (profile == null) return false;
+    if (profile['fleetStatus']?.toString().toUpperCase() != 'ACTIVE' &&
+        profile['onlineBlockReason']?.toString() == 'FLEET_SUSPENDED') {
+      return false;
+    }
+    final active = _activeFleetShift;
+    if (active != null && active['vehicle'] != null) {
+      final effStart = DateTime.tryParse(
+          (active['effectiveGoOnlineAt'] ?? active['shiftStart'] ?? '').toString());
+      final end = DateTime.tryParse((active['shiftEnd'] ?? '').toString());
+      if (effStart != null && end != null) {
+        final now = _serverNowApprox;
+        if (!now.isBefore(effStart) && now.isBefore(end)) {
+          return true;
+        }
+      }
+    }
+    return profile['canGoOnlineNow'] == true &&
+        active != null &&
+        DateTime.tryParse((active['shiftEnd'] ?? '').toString())?.isAfter(_serverNowApprox) == true;
+  }
+
+  String _formatTimeOfDay(DateTime dt) {
+    final local = dt.toLocal();
+    final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final min = local.minute.toString().padLeft(2, '0');
+    final ampm = local.hour >= 12 ? 'PM' : 'AM';
+    return '$hour12:$min $ampm';
+  }
+
+  String _formatShiftWindow(Map<String, dynamic> shift) {
+    final start = DateTime.tryParse((shift['shiftStart'] ?? '').toString());
+    final end = DateTime.tryParse((shift['shiftEnd'] ?? '').toString());
+    if (start == null || end == null) return shift['title']?.toString() ?? 'Scheduled Shift';
+    return '${_formatTimeOfDay(start)} – ${_formatTimeOfDay(end)}';
+  }
+
+  String _formatDurationShort(Duration d) {
+    if (d.isNegative) return '0m';
+    final hrs = d.inHours;
+    final mins = d.inMinutes.remainder(60);
+    if (hrs > 0) return '${hrs}h ${mins}m';
+    return '${mins}m';
+  }
 
   Future<void> _loadLiveDriverData({bool silent = false, bool? force}) async {
     if (_isSyncing || GlobalDispatchOverlayService.instance.isPaymentFlowActive) return;
@@ -262,7 +347,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!silent) setState(() => _isLoading = true);
     try {
       final results = await Future.wait([
-        silent ? Future.value(null) : DriverService.instance.getProfile(forceRefresh: forceFetch).catchError((_) => null),
+        (silent && !_isFleetDriver)
+            ? Future.value(null)
+            : DriverService.instance.getProfile(forceRefresh: forceFetch).catchError((_) => null),
         (!silent || forceFetch) && !_isFleetDriver
             ? DriverService.instance.getWalletSummary(forceRefresh: forceFetch).catchError((_) => null)
             : Future.value(null),
@@ -308,6 +395,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
 
           if (profile != null) {
+            _driverProfile = profile;
+            final serverNowRaw = profile['serverNow']?.toString();
+            final parsedServerNow = serverNowRaw != null ? DateTime.tryParse(serverNowRaw) : null;
+            if (parsedServerNow != null) {
+              _serverClockOffsetMs = parsedServerNow.difference(DateTime.now()).inMilliseconds;
+            }
             final user = profile['user'] as Map<String, dynamic>?;
             final rawName = profile['fullName'] as String? ?? user?['name'] as String? ?? user?['fullName'] as String? ?? AuthService.instance.currentUser?.fullName;
             _driverName = !isPlaceholderName(rawName) ? rawName! : 'Partner';
@@ -339,6 +432,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 );
               }
             } else if (avail == 'OFFLINE') {
+              if (_currentState == DriverHomeState.available) {
+                _currentState = DriverHomeState.offline;
+              }
               GlobalDispatchOverlayService.instance.stopAssistiveBubble();
               LocationMonitorService.instance.stopMonitoring();
             }
@@ -748,10 +844,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     } catch (e) {
       if (mounted) {
-        Fluttertoast.showToast(
-          msg: 'Failed to update status: $e',
-          backgroundColor: AppColors.error,
-        );
+        AppToast.showError(e, context: context);
+        unawaited(_loadLiveDriverData(silent: true, force: true));
       }
     } finally {
       if (mounted) {
@@ -1249,59 +1343,162 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 2),
               Text(
-                _isTogglingOnline ? (_togglingOnlineStep ?? 'Connecting to dispatch network...') : context.tr('You are currently offline. Go online to receive trip offers.'),
+                _isTogglingOnline
+                    ? (_togglingOnlineStep ?? 'Connecting to dispatch network...')
+                    : (_isFleetDriver && !_canGoOnlineForFleetShift)
+                        ? (_nextFleetShift != null
+                            ? 'Outside assigned shift hours. Active only during ${_formatShiftWindow(_nextFleetShift!)}.'
+                            : 'No active shift assigned right now. Contact your fleet manager.')
+                        : context.tr('You are currently offline. Go online to receive trip offers.'),
                 style: AppTypography.caption(color: Colors.white70),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: _isTogglingOnline ? null : () => _toggleOnline(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _isTogglingOnline ? AppColors.primary.withValues(alpha: 0.6) : AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.md),
+              if (_isFleetDriver) ...[
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: _canGoOnlineForFleetShift
+                          ? AppColors.accentGreen.withValues(alpha: 0.45)
+                          : Colors.white.withValues(alpha: 0.16),
                     ),
                   ),
-                  child: Center(
-                    child: _isTogglingOnline
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                context.tr('GOING ONLINE...'),
-                                style: AppTypography.button(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  overflow: TextOverflow.visible,
-                                ).copyWith(height: 1.1),
-                              ),
-                            ],
-                          )
-                        : Text(
-                            context.tr('GO ONLINE'),
-                            style: AppTypography.button(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              overflow: TextOverflow.visible,
-                            ).copyWith(height: 1.1),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            _canGoOnlineForFleetShift ? Icons.schedule_rounded : Icons.lock_clock_outlined,
+                            size: 16,
+                            color: _canGoOnlineForFleetShift ? AppColors.accentGreenLight : Colors.amberAccent,
                           ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              (_driverProfile?['fleetName'] ?? AuthService.instance.currentUser?.fleetName ?? 'Fleet Partner').toString(),
+                              style: AppTypography.body(color: Colors.white, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      if (_activeFleetShift != null) ...[
+                        Text(
+                          'Active Shift: ${_activeFleetShift!['title']} · ${_formatShiftWindow(_activeFleetShift!)}',
+                          style: AppTypography.caption(color: AppColors.accentGreenLight, fontWeight: FontWeight.w600),
+                        ),
+                        if (_activeFleetShift!['vehicle'] is Map) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Vehicle: ${_activeFleetShift!['vehicle']['registrationNumber']} (${_activeFleetShift!['vehicle']['vehicleType']})',
+                            style: AppTypography.caption(color: Colors.white70),
+                          ),
+                        ],
+                      ] else if (_nextFleetShift != null) ...[
+                        Text(
+                          'Assigned Shift: ${_nextFleetShift!['title']} · ${_formatShiftWindow(_nextFleetShift!)}',
+                          style: AppTypography.caption(color: Colors.amberAccent, fontWeight: FontWeight.w600),
+                        ),
+                        Builder(
+                          builder: (_) {
+                            final start = DateTime.tryParse(
+                                (_nextFleetShift!['effectiveGoOnlineAt'] ?? _nextFleetShift!['shiftStart'] ?? '').toString());
+                            final countdown = start != null ? _formatDurationShort(start.difference(_serverNowApprox)) : '';
+                            return Text(
+                              [
+                                if (_nextFleetShift!['vehicle'] is Map)
+                                  'Vehicle: ${_nextFleetShift!['vehicle']['registrationNumber']}',
+                                if (countdown.isNotEmpty) 'Opens in $countdown',
+                              ].join(' · '),
+                              style: AppTypography.caption(color: Colors.white70),
+                            );
+                          },
+                        ),
+                      ] else ...[
+                        Text(
+                          'No upcoming vehicle shift assigned yet.',
+                          style: AppTypography.caption(color: Colors.white70),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              Builder(
+                builder: (context) {
+                  final bool shiftLocked = _isFleetDriver && !_canGoOnlineForFleetShift;
+                  final bool buttonDisabled = _isTogglingOnline || shiftLocked;
+                  return SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: buttonDisabled ? null : () => _toggleOnline(true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: shiftLocked
+                            ? Colors.white24
+                            : (_isTogglingOnline ? AppColors.primary.withValues(alpha: 0.6) : AppColors.primary),
+                        disabledBackgroundColor: Colors.white12,
+                        disabledForegroundColor: Colors.white60,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                      ),
+                      child: Center(
+                        child: _isTogglingOnline
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    context.tr('GOING ONLINE...'),
+                                    style: AppTypography.button(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      overflow: TextOverflow.visible,
+                                    ).copyWith(height: 1.1),
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (shiftLocked) ...[
+                                    const Icon(Icons.lock_clock_outlined, size: 17),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Text(
+                                    shiftLocked
+                                        ? context.tr('SHIFT INACTIVE — GO ONLINE LOCKED')
+                                        : context.tr('GO ONLINE'),
+                                    style: AppTypography.button(
+                                      color: shiftLocked ? Colors.white70 : Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      overflow: TextOverflow.visible,
+                                    ).copyWith(height: 1.1),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -1508,6 +1705,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ],
               ),
+              if (_isFleetDriver && _activeFleetShift != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentGreenDark.withValues(alpha: isDark ? 0.16 : 0.08),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Text(
+                    '${_driverProfile?['fleetName'] ?? AuthService.instance.currentUser?.fleetName ?? 'Fleet'} · ${_activeFleetShift!['title']} (${_formatShiftWindow(_activeFleetShift!)})${_activeFleetShift!['vehicle'] is Map ? ' · ${_activeFleetShift!['vehicle']['registrationNumber']}' : ''}',
+                    style: AppTypography.caption(
+                      color: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 4),
               Text(
                 context.tr('You are online and auto-scanning for live nearby booking requests...'),

@@ -74,6 +74,12 @@ export function useVerificationActions(
             overrideReason || 'Approved by admin override',
             verifiedChecklist,
           );
+        } else if (item.entityType === 'VEHICLE') {
+          await adminApi.verifyVehicle(
+            item.id,
+            notes || 'Vehicle compliance verified and approved by Admin',
+            verifiedChecklist,
+          );
         } else if (item.entityType === 'VENDOR') {
           await adminApi.verifyVendor(
             item.id,
@@ -128,6 +134,8 @@ export function useVerificationActions(
       try {
         if (item.entityType === 'DRIVER') {
           await adminApi.rejectDriver(item.id, cleanReason, rejectedItems);
+        } else if (item.entityType === 'VEHICLE') {
+          await adminApi.rejectVehicle(item.id, cleanReason, rejectedItems);
         } else if (item.entityType === 'FLEET') {
           await adminApi.updateFleetStatus(item.id, 'INACTIVE', cleanReason);
         } else if (item.entityType === 'CORPORATE') {

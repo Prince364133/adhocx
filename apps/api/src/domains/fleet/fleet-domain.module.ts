@@ -27,17 +27,21 @@ import { FleetNotificationsController } from './portal/notifications/fleet-notif
 import { FleetNotificationsService } from './portal/notifications/fleet-notifications.service';
 import { FleetShiftsController } from './portal/shifts/fleet-shifts.controller';
 import { FleetShiftsService } from './portal/shifts/fleet-shifts.service';
+import { FleetShiftsSchedulerService } from './portal/shifts/fleet-shifts-scheduler.service';
+import { LocationsModule } from '../../modules/locations/locations.module';
 import { FleetSupportController } from './portal/support/fleet-support.controller';
 import { FleetSupportService } from './portal/support/fleet-support.service';
 import { FleetTripsController } from './portal/trips/fleet-trips.controller';
 import { FleetTripsService } from './portal/trips/fleet-trips.service';
+import { FleetVehiclesController } from './portal/vehicles/fleet-vehicles.controller';
+import { FleetVehiclesService } from './portal/vehicles/fleet-vehicles.service';
 import { FleetExcelExportService } from './portal/export/fleet-excel-export.service';
 
 /**
  * Fleet Domain (Bounded Context: Fleet Supply, Compliance & Fleet Portal Operations)
  */
 @Module({
-  imports: [DatabaseModule, DriversModule, VehiclesModule, VendorsModule],
+  imports: [DatabaseModule, DriversModule, VehiclesModule, VendorsModule, LocationsModule],
   controllers: [
     FleetAdminOperationsController,
     FleetController,
@@ -52,6 +56,7 @@ import { FleetExcelExportService } from './portal/export/fleet-excel-export.serv
     FleetSupportController,
     FleetNotificationsController,
     FleetTripsController,
+    FleetVehiclesController,
   ],
   providers: [
     FleetAdminOperationsService,
@@ -66,9 +71,11 @@ import { FleetExcelExportService } from './portal/export/fleet-excel-export.serv
     FleetFinanceService,
     FleetIncentivesService,
     FleetShiftsService,
+    FleetShiftsSchedulerService,
     FleetSupportService,
     FleetNotificationsService,
     FleetTripsService,
+    FleetVehiclesService,
     FleetExcelExportService,
   ],
   exports: [
@@ -82,9 +89,11 @@ import { FleetExcelExportService } from './portal/export/fleet-excel-export.serv
     FleetFinanceService,
     FleetIncentivesService,
     FleetShiftsService,
+    FleetShiftsSchedulerService,
     FleetSupportService,
     FleetNotificationsService,
     FleetTripsService,
+    FleetVehiclesService,
     FleetExcelExportService,
     DriversModule,
     VehiclesModule,

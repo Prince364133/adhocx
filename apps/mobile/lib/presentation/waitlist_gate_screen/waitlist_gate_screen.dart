@@ -484,6 +484,25 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
             ).copyWith(fontWeight: FontWeight.w800),
             textAlign: TextAlign.center,
           ),
+          if (user?.isFleetDriver == true) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+              ),
+              child: Text(
+                'Linked to ${user?.fleetName ?? 'Fleet Partner'}. Once verified by Admin, your Fleet Manager can assign you to vehicle shifts.',
+                style: AppTypography.caption(
+                  color: isDark ? AppColors.primaryLight : AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
 
           // Subtitle

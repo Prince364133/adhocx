@@ -867,26 +867,28 @@ export class DigioService {
     }
 
     const rc = latestByType['VEHICLE_RC'];
-    if (!rc) {
-      if (driver?.rcDocUrl || driver?.vehiclePlate) {
+    if (!driver?.fleetId) {
+      if (!rc) {
+        if (driver?.rcDocUrl || driver?.vehiclePlate) {
+          alerts.push({
+            severity: missing,
+            code: 'RC_NOT_VERIFIED',
+            message: 'Vehicle RC has not been verified against Parivahan (Vahan) yet',
+          });
+        }
+      } else if (!rc.verified) {
         alerts.push({
-          severity: missing,
-          code: 'RC_NOT_VERIFIED',
-          message: 'Vehicle RC has not been verified against Parivahan (Vahan) yet',
+          severity: 'BLOCKER',
+          code: 'RC_INVALID',
+          message: rc.complianceNotes || rc.errorMessage || 'Vehicle RC could not be verified on Vahan',
+        });
+      } else if (rc.complianceOk === false) {
+        alerts.push({
+          severity: 'BLOCKER',
+          code: 'RC_COMPLIANCE_ISSUE',
+          message: rc.complianceNotes || 'Vehicle RC fitness, insurance, permit, PUCC or blacklist check failed',
         });
       }
-    } else if (!rc.verified) {
-      alerts.push({
-        severity: 'BLOCKER',
-        code: 'RC_INVALID',
-        message: rc.complianceNotes || rc.errorMessage || 'Vehicle RC could not be verified on Vahan',
-      });
-    } else if (rc.complianceOk === false) {
-      alerts.push({
-        severity: 'BLOCKER',
-        code: 'RC_COMPLIANCE_ISSUE',
-        message: rc.complianceNotes || 'Vehicle RC fitness, insurance, permit, PUCC or blacklist check failed',
-      });
     }
 
     const face = latestByType['FACE_MATCH'];
@@ -938,6 +940,7 @@ export class DigioService {
       select: {
         id: true,
         userId: true,
+        fleetId: true,
         fullName: true,
         vehiclePlate: true,
         dlFrontUrl: true,
@@ -966,6 +969,7 @@ export class DigioService {
     return {
       configured: this.digioClient.isConfigured(),
       driverId,
+      isFleetDriver: Boolean(driver.fleetId),
       latestByType,
       complianceAlerts: this.buildDriverComplianceAlerts(driver, latestByType),
       history: rows.map((r) => this.formatRecord(r)),
@@ -2034,7 +2038,7 @@ export class DigioService {
     const fuzzyScore =
       res?.fuzzy_match_score !== undefined ? Number(res.fuzzy_match_score) : null;
 
-    if (dto.saveToDriverProfile && ctx.driverId && verified) {
+    if (ctx.driverId && verified) {
       const driver = await this.db.driver.findUnique({
         where: { id: ctx.driverId },
         select: { kycDocuments: true },
@@ -2044,25 +2048,35 @@ export class DigioService {
           ? { ...(driver.kycDocuments as Record<string, any>) }
           : {};
 
-      let resolvedBankName = existingKyc.bankName;
-      try {
-        const ifscRes = await this.digioClient.verifyIfsc(ifsc);
-        if (ifscRes?.data?.bank) resolvedBankName = ifscRes.data.bank;
-      } catch (_) {}
+      const existingAcc = String(existingKyc.bankAccountNumber || '').trim();
+      const shouldSyncProfile =
+        Boolean(dto.saveToDriverProfile) ||
+        (actor.role === UserRole.ADMIN && (!existingAcc || existingAcc === accountNo));
 
-      await this.db.driver.update({
-        where: { id: ctx.driverId },
-        data: {
-          kycDocuments: {
-            ...existingKyc,
-            bankAccountName: bankHolderName || dto.accountHolderName || existingKyc.bankAccountName,
-            bankAccountNumber: accountNo,
-            bankIfsc: ifsc,
-            bankName: resolvedBankName,
-            bankVerified: true,
-          } as any,
-        },
-      });
+      if (shouldSyncProfile) {
+        let resolvedBankName = existingKyc.bankName;
+        try {
+          const ifscRes = await this.digioClient.verifyIfsc(ifsc);
+          if (ifscRes?.data?.bank) resolvedBankName = ifscRes.data.bank;
+        } catch (_) {}
+
+        await this.db.driver.update({
+          where: { id: ctx.driverId },
+          data: {
+            kycDocuments: {
+              ...existingKyc,
+              bankAccountName: bankHolderName || dto.accountHolderName || existingKyc.bankAccountName,
+              bankAccountNumber: accountNo,
+              bankIfsc: ifsc,
+              bankName: resolvedBankName,
+              bankVerified: true,
+              bankVerificationStatus: 'VERIFIED',
+              bankVerificationReason: null,
+              bankVerificationUpdatedAt: new Date().toISOString(),
+            } as any,
+          },
+        });
+      }
     }
 
     return this.saveVerificationRecord({
@@ -3145,14 +3159,14 @@ export class DigioService {
       }
     }
 
-    // 4. Vehicle RC Verification
+    // 4. Vehicle RC Verification (skipped for fleet-linked drivers; fleet verifies vehicles separately)
     const rcNo = (
       dto.rcOverride ||
       driver.vehicles?.[0]?.registrationNumber ||
       driver.vehiclePlate ||
       ''
     ).trim();
-    if (dto.includeRc !== false && rcNo) {
+    if (!driver.fleetId && dto.includeRc !== false && rcNo) {
       try {
         results.VEHICLE_RC = await this.verifyVehicleRc(adminUser, {
           registrationNumber: rcNo,

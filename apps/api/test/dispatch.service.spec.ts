@@ -348,6 +348,29 @@ describe('DispatchService Unit Tests', () => {
       vendor: { userId: 'usr-vnd-1' },
     });
     locationsService.findNearbyDriversByH3.mockResolvedValue([{ driverId: 'drv-fleet-1', distanceKm: 1.2 }]);
+    db.fleet = {
+      findUnique: jest.fn().mockResolvedValue({ id: 'flt-1', name: 'Apex Fleet', code: 'FLT-123456', status: 'ACTIVE' }),
+    };
+    db.fleetShift = {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 'shift-1',
+          title: 'Day Shift',
+          shiftStart: new Date(now.getTime() - 3600_000),
+          shiftEnd: new Date(now.getTime() + 3600_000),
+          earlyCheckInMinutes: 0,
+          status: 'ACTIVE',
+          vehicleId: 'veh-1',
+          vehicle: {
+            id: 'veh-1',
+            registrationNumber: 'KA01AB1234',
+            vehicleType: 'SEDAN',
+            model: 'Dzire',
+            verificationStatus: 'VERIFIED',
+          },
+        },
+      ]),
+    };
     db.driver.findMany.mockResolvedValue([
       {
         id: 'drv-fleet-1',

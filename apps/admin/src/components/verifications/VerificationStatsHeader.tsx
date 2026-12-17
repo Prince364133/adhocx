@@ -9,6 +9,7 @@ interface StatsProps {
     underReview: number;
     incompleteDrafts?: number;
     driversPending: number;
+    bankPending?: number;
     vendorsPending: number;
     verifiedTotal: number;
     rejectedTotal: number;
@@ -37,7 +38,10 @@ export const VerificationStatsHeader: React.FC<StatsProps> = ({ stats }) => {
           id: "drivers-pending",
           label: "Drivers Pending KYC",
           value: stats.driversPending,
-          subtext: "Driver license & RC checks",
+          subtext:
+            stats.bankPending && stats.bankPending > 0
+              ? `${stats.bankPending} bank account${stats.bankPending === 1 ? "" : "s"} pending review`
+              : "Driver license, RC & bank checks",
           tone: "primary",
           icon: <BadgeCheck size={14} />,
         },

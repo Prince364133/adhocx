@@ -11,6 +11,7 @@ import type {
 import {
   ArrowLeft,
   BarChart3,
+  CalendarClock,
   Car,
   CheckCircle2,
   Download,
@@ -223,15 +224,27 @@ export default function FleetDriverDetailPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleExportExcel()}
-          disabled={exporting}
-          className="fleet-btn fleet-btn-primary"
-        >
-          <Download size={15} />
-          <span>{exporting ? 'Exporting .xlsx...' : 'Export Excel (.xlsx)'}</span>
-        </button>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {detail.verificationStatus === 'VERIFIED' && (
+            <Link
+              href={`/shifts?driverId=${detail.id}`}
+              className="fleet-btn fleet-btn-secondary"
+              style={{ textDecoration: 'none' }}
+            >
+              <CalendarClock size={15} />
+              <span>Schedule Shift</span>
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleExportExcel()}
+            disabled={exporting}
+            className="fleet-btn fleet-btn-primary"
+          >
+            <Download size={15} />
+            <span>{exporting ? 'Exporting .xlsx...' : 'Export Excel (.xlsx)'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters Bar */}

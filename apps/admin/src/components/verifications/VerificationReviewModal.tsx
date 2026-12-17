@@ -42,6 +42,7 @@ export interface ReviewChecklistEntry {
     | "FACE_VERIFICATION"
     | "VEHICLE_DETAIL"
     | "VEHICLE_DOC"
+    | "BANK_DETAILS"
     | "VENDOR_DETAILS"
     | "VENDOR_DOC";
   kind: "FIELD" | "DOCUMENT";
@@ -164,6 +165,13 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
         .then((detail) => setDriverDetail(detail))
         .catch(() => setDriverDetail(null))
         .finally(() => setLoadingDetail(false));
+    } else if (targetEntityType === "VEHICLE") {
+      setLoadingDetail(true);
+      adminApi
+        .getVehicleDetails(targetId)
+        .then((detail) => setDriverDetail(detail))
+        .catch(() => setDriverDetail(null))
+        .finally(() => setLoadingDetail(false));
     } else {
       setDriverDetail(null);
       setLoadingDetail(false);
@@ -227,6 +235,17 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
         driverDetail?.vehicleColor || kyc.vehicleColor || target.vehicleColor;
       const dlNumber = driverDetail?.dlNumber || kyc.dlNumber || target.dlNumber;
       const panNumber = driverDetail?.panNumber || kyc.panNumber || target.panNumber;
+      const bankAccountName =
+        driverDetail?.bankAccountName || kyc.bankAccountName || target.bankAccountName;
+      const bankAccountNumber =
+        driverDetail?.bankAccountNumber || kyc.bankAccountNumber || target.bankAccountNumber;
+      const bankIfsc = driverDetail?.bankIfsc || kyc.bankIfsc || target.bankIfsc;
+      const bankName = driverDetail?.bankName || kyc.bankName || target.bankName;
+      const upiId = driverDetail?.upiId || kyc.upiId || target.upiId;
+      const bankVerificationStatus =
+        driverDetail?.bankVerificationStatus ||
+        kyc.bankVerificationStatus ||
+        target.bankVerificationStatus;
 
       entries.push({
         key: "FULL_NAME",
@@ -324,6 +343,25 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
           value: String(panNumber),
         });
       }
+      if (bankAccountNumber || bankIfsc || bankAccountName || upiId) {
+        const bankSummary = [
+          bankAccountName ? `Holder: ${bankAccountName}` : null,
+          bankName || null,
+          bankAccountNumber ? `A/C: ${bankAccountNumber}` : null,
+          bankIfsc ? `IFSC: ${bankIfsc}` : null,
+          upiId ? `UPI: ${upiId}` : null,
+          bankVerificationStatus ? `Status: ${bankVerificationStatus}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        entries.push({
+          key: "BANK_DETAILS",
+          label: "Bank & Payout Details",
+          category: "BANK_DETAILS",
+          kind: "FIELD",
+          value: bankSummary,
+        });
+      }
 
       effectiveDocs.forEach((doc, idx) => {
         const { key, category } = canonicalDocKey(doc.documentType);
@@ -346,6 +384,42 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
           key,
           label: doc.title || doc.documentType,
           category,
+          kind: "DOCUMENT",
+          document: doc,
+          docIndex: idx,
+        });
+      });
+    } else if (target.entityType === "VEHICLE") {
+      entries.push({
+        key: "REGISTRATION_NUMBER",
+        label: "Registration Number",
+        category: "VEHICLE_DETAIL",
+        kind: "FIELD",
+        value: target.vehiclePlate || target.name || "Not provided",
+      });
+      if (target.fleetName) {
+        entries.push({
+          key: "FLEET_NAME",
+          label: "Submitting Fleet",
+          category: "VEHICLE_DETAIL",
+          kind: "FIELD",
+          value: `${target.fleetName}${target.fleetCode ? ` (${target.fleetCode})` : ""}${target.submittedByName ? ` · By ${target.submittedByName}` : ""}`,
+        });
+      }
+      entries.push({
+        key: "VEHICLE_CATEGORY",
+        label: "Category & Model",
+        category: "VEHICLE_DETAIL",
+        kind: "FIELD",
+        value: [target.vehicleType, target.vehicleModel, target.modelYear ? `Year ${target.modelYear}` : null]
+          .filter(Boolean)
+          .join(" · ") || "Unspecified",
+      });
+      effectiveDocs.forEach((doc, idx) => {
+        entries.push({
+          key: doc.documentType || `VEHICLE_DOC_${idx}`,
+          label: doc.title || doc.documentType || `Document ${idx + 1}`,
+          category: "VEHICLE_DOC",
           kind: "DOCUMENT",
           document: doc,
           docIndex: idx,

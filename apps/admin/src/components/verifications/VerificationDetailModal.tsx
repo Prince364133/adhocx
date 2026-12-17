@@ -14,6 +14,10 @@ import {
   Edit3,
   Check,
   Loader2,
+  Landmark,
+  ShieldCheck,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import {
   VerificationItem,
@@ -102,11 +106,62 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
   const [driverDocsOverride, setDriverDocsOverride] = useState<
     DriverKycDocument[] | null
   >(null);
+  const [driverBankOverride, setDriverBankOverride] = useState<{
+    bankAccountName?: string;
+    bankAccountNumber?: string;
+    bankIfsc?: string;
+    bankName?: string;
+    upiId?: string;
+    bankVerificationStatus?: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED";
+    bankVerificationReason?: string;
+    bankVerificationSubmittedAt?: string;
+    bankVerificationUpdatedAt?: string;
+  } | null>(null);
+  const [showFullBankAccount, setShowFullBankAccount] = useState(false);
+  const [bankRejectReason, setBankRejectReason] = useState("");
+  const [bankValidationMode, setBankValidationMode] = useState<"PENNY_LESS" | "PENNY_DROP">("PENNY_LESS");
+  const [bankBusy, setBankBusy] = useState<null | "DIGIO" | "APPROVE" | "REJECT">(null);
+  const [bankFeedback, setBankFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [digioRefreshKey, setDigioRefreshKey] = useState(0);
   const [isEditingContact, setIsEditingContact] = useState(false);
   const [editName, setEditName] = useState(selectedItem?.name || "");
   const [editPhone, setEditPhone] = useState(selectedItem?.phone || "");
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
+  const [rcCheckBusy, setRcCheckBusy] = useState(false);
+  const [rcCheckResult, setRcCheckResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  useEffect(() => {
+    setRcCheckResult(null);
+    setRcCheckBusy(false);
+  }, [itemId]);
+
+  const handleRunVehicleRcDigio = async () => {
+    if (!item?.vehiclePlate && !item?.name) return;
+    setRcCheckBusy(true);
+    setRcCheckResult(null);
+    try {
+      const res = await adminApi.verifyRcDigio({
+        registrationNumber: (item.vehiclePlate || item.name).trim().toUpperCase(),
+        vehicleId: item.id,
+      });
+      setRcCheckResult({
+        ok: Boolean(res?.verified && res?.complianceOk !== false),
+        message:
+          res?.complianceNotes ||
+          (res?.verified
+            ? 'Parivahan (Vahan) RC record matched and verified.'
+            : res?.errorMessage || 'Parivahan RC check could not verify this vehicle.'),
+      });
+    } catch (err: any) {
+      setRcCheckResult({
+        ok: false,
+        message: err?.message || 'Unable to reach Parivahan RC verification service.',
+      });
+    } finally {
+      setRcCheckBusy(false);
+    }
+  };
 
   const loadEntityApprovalAndDocs = useCallback(
     async (entityType: string, entityId: string) => {
@@ -121,6 +176,58 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
           if (Array.isArray(detail.documents)) {
             setDriverDocsOverride(detail.documents);
           }
+          const kyc = detail.kycDocuments && typeof detail.kycDocuments === "object" ? detail.kycDocuments : {};
+          const rawNum = detail.bankAccountNumber || kyc.bankAccountNumber || "";
+          const rawIfsc = detail.bankIfsc || kyc.bankIfsc || "";
+          const rawStatus = String(detail.bankVerificationStatus || kyc.bankVerificationStatus || "").toUpperCase();
+          const resolvedStatus: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED" =
+            rawStatus === "VERIFIED" || rawStatus === "REJECTED" || rawStatus === "PENDING"
+              ? (rawStatus as any)
+              : kyc.bankVerified === true
+                ? "VERIFIED"
+                : rawNum && rawIfsc
+                  ? "PENDING"
+                  : "NOT_SUBMITTED";
+          setDriverBankOverride({
+            bankAccountName: detail.bankAccountName || kyc.bankAccountName || "",
+            bankAccountNumber: rawNum,
+            bankIfsc: rawIfsc ? String(rawIfsc).toUpperCase() : "",
+            bankName: detail.bankName || kyc.bankName || "",
+            upiId: detail.upiId || kyc.upiId || "",
+            bankVerificationStatus: resolvedStatus,
+            bankVerificationReason: detail.bankVerificationReason || kyc.bankVerificationReason || "",
+            bankVerificationSubmittedAt: detail.bankVerificationSubmittedAt || kyc.bankVerificationSubmittedAt || "",
+            bankVerificationUpdatedAt: detail.bankVerificationUpdatedAt || kyc.bankVerificationUpdatedAt || "",
+          });
+        } else if (entityType === "VEHICLE") {
+          const detail: any = await adminApi.getVehicleDetails(entityId);
+          setDriverRejectionReason(detail.rejectionReason || undefined);
+          if (Array.isArray(detail.documents)) {
+            setDriverDocsOverride(detail.documents);
+          }
+          const kyc = detail.kycDocuments && typeof detail.kycDocuments === "object" ? detail.kycDocuments : {};
+          const rawNum = detail.bankAccountNumber || kyc.bankAccountNumber || "";
+          const rawIfsc = detail.bankIfsc || kyc.bankIfsc || "";
+          const rawStatus = String(detail.bankVerificationStatus || kyc.bankVerificationStatus || "").toUpperCase();
+          const resolvedStatus: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED" =
+            rawStatus === "VERIFIED" || rawStatus === "REJECTED" || rawStatus === "PENDING"
+              ? (rawStatus as any)
+              : kyc.bankVerified === true
+                ? "VERIFIED"
+                : rawNum && rawIfsc
+                  ? "PENDING"
+                  : "NOT_SUBMITTED";
+          setDriverBankOverride({
+            bankAccountName: detail.bankAccountName || kyc.bankAccountName || "",
+            bankAccountNumber: rawNum,
+            bankIfsc: rawIfsc ? String(rawIfsc).toUpperCase() : "",
+            bankName: detail.bankName || kyc.bankName || "",
+            upiId: detail.upiId || kyc.upiId || "",
+            bankVerificationStatus: resolvedStatus,
+            bankVerificationReason: detail.bankVerificationReason || kyc.bankVerificationReason || "",
+            bankVerificationSubmittedAt: detail.bankVerificationSubmittedAt || kyc.bankVerificationSubmittedAt || "",
+            bankVerificationUpdatedAt: detail.bankVerificationUpdatedAt || kyc.bankVerificationUpdatedAt || "",
+          });
         } else if (
           entityType === "VENDOR" ||
           entityType === "FLEET" ||
@@ -144,6 +251,11 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
     setDriverLatestApproval(null);
     setDriverRejectionReason(undefined);
     setDriverDocsOverride(null);
+    setDriverBankOverride(null);
+    setShowFullBankAccount(false);
+    setBankRejectReason("");
+    setBankBusy(null);
+    setBankFeedback(null);
     if (selectedItem?.id && selectedItem?.entityType) {
       void loadEntityApprovalAndDocs(selectedItem.entityType, selectedItem.id);
     }
@@ -152,6 +264,111 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
   if (!item) return null;
 
   const effectiveDocs = driverDocsOverride ?? item.documents ?? [];
+  const effectiveBank = {
+    bankAccountName: driverBankOverride?.bankAccountName ?? item.bankAccountName ?? "",
+    bankAccountNumber: driverBankOverride?.bankAccountNumber ?? item.bankAccountNumber ?? "",
+    bankIfsc: driverBankOverride?.bankIfsc ?? item.bankIfsc ?? "",
+    bankName: driverBankOverride?.bankName ?? item.bankName ?? "",
+    upiId: driverBankOverride?.upiId ?? item.upiId ?? "",
+    bankVerificationStatus:
+      driverBankOverride?.bankVerificationStatus ?? item.bankVerificationStatus ?? "NOT_SUBMITTED",
+    bankVerificationReason:
+      driverBankOverride?.bankVerificationReason ?? item.bankVerificationReason ?? "",
+    bankVerificationSubmittedAt:
+      driverBankOverride?.bankVerificationSubmittedAt ?? item.bankVerificationSubmittedAt ?? "",
+    bankVerificationUpdatedAt:
+      driverBankOverride?.bankVerificationUpdatedAt ?? item.bankVerificationUpdatedAt ?? "",
+  };
+  const effectiveDriverItem: VerificationItem = {
+    ...item,
+    ...effectiveBank,
+  };
+  const hasBankSubmission = Boolean(
+    effectiveBank.bankAccountNumber && effectiveBank.bankIfsc,
+  );
+  const bankProofDocIndex = effectiveDocs.findIndex((d) => {
+    const dt = String(d.documentType || "").toUpperCase();
+    return dt === "CANCELLED_CHEQUE" || dt === "BANK_PASSBOOK" || dt === "BANK_PROOF";
+  });
+
+  const handleDigioBankVerify = async () => {
+    if (!hasBankSubmission) return;
+    setBankBusy("DIGIO");
+    setBankFeedback(null);
+    try {
+      const res = await adminApi.verifyBankDriverDigio({
+        accountNumber: effectiveBank.bankAccountNumber.trim(),
+        ifsc: effectiveBank.bankIfsc.trim().toUpperCase(),
+        accountHolderName: effectiveBank.bankAccountName.trim() || item.name,
+        validationMode: bankValidationMode,
+        saveToDriverProfile: true,
+        targetDriverId: item.id,
+      });
+      await loadEntityApprovalAndDocs("DRIVER", item.id);
+      setDigioRefreshKey((k) => k + 1);
+      await onRefreshQueue?.();
+      setBankFeedback({
+        type: res?.verified ? "success" : "error",
+        message: res?.verified
+          ? res?.complianceNotes ||
+            `Bank account verified via Digio${res?.verifiedName ? ` (${res.verifiedName})` : ""}.`
+          : res?.errorMessage ||
+            res?.complianceNotes ||
+            "Digio bank verification did not confirm this account.",
+      });
+    } catch (err: any) {
+      setBankFeedback({
+        type: "error",
+        message: err?.message || "Digio bank verification request failed.",
+      });
+    } finally {
+      setBankBusy(null);
+    }
+  };
+
+  const handleManualBankReview = async (status: "VERIFIED" | "REJECTED") => {
+    if (!hasBankSubmission) return;
+    if (status === "REJECTED" && !bankRejectReason.trim()) {
+      setBankFeedback({
+        type: "error",
+        message: "Please enter a rejection reason before rejecting bank details.",
+      });
+      return;
+    }
+    setBankBusy(status === "VERIFIED" ? "APPROVE" : "REJECT");
+    setBankFeedback(null);
+    try {
+      const updated = await adminApi.reviewDriverBank(item.id, {
+        status,
+        ...(status === "REJECTED" ? { reason: bankRejectReason.trim() } : {}),
+      });
+      setDriverBankOverride((prev) => ({
+        ...(prev || {}),
+        bankVerificationStatus: updated.bankVerificationStatus,
+        bankVerificationReason: updated.bankVerificationReason || "",
+        bankVerificationUpdatedAt: updated.bankVerificationUpdatedAt || new Date().toISOString(),
+      }));
+      if (status === "VERIFIED") {
+        setBankRejectReason("");
+      }
+      await loadEntityApprovalAndDocs("DRIVER", item.id);
+      await onRefreshQueue?.();
+      setBankFeedback({
+        type: "success",
+        message:
+          status === "VERIFIED"
+            ? "Driver bank account marked as VERIFIED."
+            : "Driver bank details rejected and driver notified to update.",
+      });
+    } catch (err: any) {
+      setBankFeedback({
+        type: "error",
+        message: err?.message || "Failed to update bank verification status.",
+      });
+    } finally {
+      setBankBusy(null);
+    }
+  };
   const activePreviewDoc =
     activePreviewIndex !== null ? effectiveDocs[activePreviewIndex] || null : null;
 
@@ -426,7 +643,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
             }}
           >
-            {/* Applicant Profile Card */}
+            {/* Applicant Profile / Fleet Owner Attribution Card */}
             <div
               className="bg-base border p-5"
               style={{ borderRadius: "12px" }}
@@ -439,10 +656,12 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                   className="font-bold uppercase text-muted flex items-center gap-2 m-0"
                   style={{ fontSize: "0.94rem", letterSpacing: "0.06em" }}
                 >
-                  <User size={15} color="var(--text-brand)" /> Profile
-                  Information
+                  <User size={15} color="var(--text-brand)" />{" "}
+                  {item.entityType === "VEHICLE"
+                    ? "Submitting Fleet & Owner"
+                    : "Profile Information"}
                 </h3>
-                {!isEditingContact ? (
+                {item.entityType !== "VEHICLE" && (!isEditingContact ? (
                   <button
                     onClick={() => {
                       setEditName(item.name);
@@ -490,7 +709,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                       Cancel
                     </button>
                   </div>
-                )}
+                ))}
               </div>
 
               {contactError && (
@@ -500,6 +719,35 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               )}
 
               <div className="flex flex-col gap-3 text-base">
+                {item.entityType === "VEHICLE" ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-muted">Owning Fleet:</span>
+                      <span className="font-bold text-primary">
+                        {item.fleetName ? `${item.fleetName} (${item.fleetCode || ""})` : "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">Submitted By User:</span>
+                      <span className="font-semibold text-primary">
+                        {item.submittedByName || item.fleetName || "Fleet Owner"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">Fleet Contact Phone:</span>
+                      <span className="font-semibold text-primary">
+                        {item.submittedByPhone || item.phone || "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">Submitted At:</span>
+                      <span className="text-secondary">
+                        {new Date(item.submittedAt).toLocaleString()}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
                 <div className="flex justify-between items-center">
                   <span className="text-muted">Full Name:</span>
                   {isEditingContact ? (
@@ -558,6 +806,16 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                     {new Date(item.submittedAt).toLocaleString()}
                   </span>
                 </div>
+                {item.entityType === "DRIVER" && item.isFleetDriver && (
+                  <div className="flex justify-between">
+                    <span className="text-muted">Fleet Affiliation:</span>
+                    <span className="font-semibold" style={{ color: "var(--text-brand)" }}>
+                      {item.fleetName || "Fleet"} ({item.fleetCode || "Linked"}) · Identity Only KYC
+                    </span>
+                  </div>
+                )}
+                  </>
+                )}
               </div>
             </div>
 
@@ -574,16 +832,75 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                   paddingTop: "0.1rem",
                 }}
               >
-                {isDriver ? (
+                {isDriver || item.entityType === "VEHICLE" ? (
                   <Car size={15} color="var(--text-brand)" />
                 ) : (
                   <Building2 size={15} color="var(--color-info)" />
                 )}{" "}
-                {isDriver ? "Vehicle Specifications" : "Business Details"}
+                {isDriver || item.entityType === "VEHICLE" ? "Vehicle Specifications" : "Business Details"}
               </h3>
 
               <div className="flex flex-col gap-3 text-base">
-                {isDriver ? (
+                {item.entityType === "VEHICLE" ? (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-muted">Registration Plate:</span>
+                      <span className="font-bold" style={{ color: "var(--accent-primary)" }}>
+                        {item.vehiclePlate || item.name}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">Vehicle Category:</span>
+                      <span className="font-semibold text-primary">
+                        {item.vehicleType || "Unspecified"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">Make & Model:</span>
+                      <span className="text-secondary">
+                        {[item.vehicleModel, item.modelYear ? `(${item.modelYear})` : null, item.vehicleColor].filter(Boolean).join(" ") || "Unspecified"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">Fuel / Seats:</span>
+                      <span className="text-secondary">
+                        {[item.fuelType, item.seatCapacity ? `${item.seatCapacity} seats` : null].filter(Boolean).join(" · ") || "—"}
+                      </span>
+                    </div>
+                    {item.insuranceExpiry && (
+                      <div className="flex justify-between">
+                        <span className="text-muted">Insurance Expiry:</span>
+                        <span className="text-secondary">
+                          {new Date(item.insuranceExpiry).toLocaleDateString("en-IN")}
+                        </span>
+                      </div>
+                    )}
+                    <div className="pt-2 border-t border-subtle flex flex-col gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleRunVehicleRcDigio}
+                        disabled={rcCheckBusy}
+                        isLoading={rcCheckBusy}
+                      >
+                        {rcCheckBusy ? "Checking Parivahan..." : "Verify RC via Parivahan (Digio)"}
+                      </Button>
+                      {rcCheckResult && (
+                        <div
+                          className="text-xs px-2.5 py-2 rounded font-medium"
+                          style={{
+                            background: rcCheckResult.ok
+                              ? "rgba(16, 185, 129, 0.12)"
+                              : "rgba(244, 63, 94, 0.12)",
+                            color: rcCheckResult.ok ? "#10b981" : "#f43f5e",
+                          }}
+                        >
+                          {rcCheckResult.message}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                ) : isDriver ? (
                   <>
                     <div className="flex justify-between">
                       <span className="text-muted">Registration Plate:</span>
@@ -637,6 +954,242 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Driver Bank Account & Payout Verification Card */}
+          {isDriver && (
+            <div
+              className="bg-base border p-5 flex flex-col gap-3"
+              style={{ borderRadius: "12px" }}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3
+                  className="font-bold uppercase text-muted flex items-center gap-2 m-0"
+                  style={{ fontSize: "0.94rem", letterSpacing: "0.06em" }}
+                >
+                  <Landmark size={15} color="var(--text-brand)" /> Bank Account &amp; Payout Verification
+                </h3>
+                <span
+                  className="text-caption font-bold px-2.5 py-0.5 rounded-full"
+                  style={{
+                    background:
+                      effectiveBank.bankVerificationStatus === "VERIFIED"
+                        ? "rgba(16, 185, 129, 0.15)"
+                        : effectiveBank.bankVerificationStatus === "REJECTED"
+                          ? "rgba(244, 63, 94, 0.15)"
+                          : effectiveBank.bankVerificationStatus === "PENDING"
+                            ? "rgba(245, 158, 11, 0.15)"
+                            : "rgba(100, 116, 139, 0.15)",
+                    color:
+                      effectiveBank.bankVerificationStatus === "VERIFIED"
+                        ? "#10b981"
+                        : effectiveBank.bankVerificationStatus === "REJECTED"
+                          ? "#f43f5e"
+                          : effectiveBank.bankVerificationStatus === "PENDING"
+                            ? "#d97706"
+                            : "#64748b",
+                  }}
+                >
+                  {effectiveBank.bankVerificationStatus}
+                </span>
+              </div>
+
+              {bankFeedback && (
+                <div
+                  className="text-sm font-medium px-3 py-2 rounded-lg"
+                  style={{
+                    background:
+                      bankFeedback.type === "success"
+                        ? "rgba(16, 185, 129, 0.12)"
+                        : "rgba(244, 63, 94, 0.12)",
+                    border: `1px solid ${
+                      bankFeedback.type === "success"
+                        ? "rgba(16, 185, 129, 0.35)"
+                        : "rgba(244, 63, 94, 0.35)"
+                    }`,
+                    color: bankFeedback.type === "success" ? "#10b981" : "#f43f5e",
+                  }}
+                >
+                  {bankFeedback.message}
+                </div>
+              )}
+
+              {hasBankSubmission ? (
+                <>
+                  <div
+                    className="grid gap-3 text-base"
+                    style={{
+                      gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                    }}
+                  >
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted">Account Holder Name</span>
+                      <span className="font-semibold text-primary">
+                        {effectiveBank.bankAccountName || item.name || "—"}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted">Bank Name</span>
+                      <span className="font-semibold text-primary">
+                        {effectiveBank.bankName || "—"}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted">Account Number</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-mono font-bold text-primary">
+                          {showFullBankAccount
+                            ? effectiveBank.bankAccountNumber
+                            : effectiveBank.bankAccountNumber.length > 4
+                              ? `${"•".repeat(Math.max(4, effectiveBank.bankAccountNumber.length - 4))}${effectiveBank.bankAccountNumber.slice(-4)}`
+                              : effectiveBank.bankAccountNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowFullBankAccount((v) => !v)}
+                          className="bg-transparent border-0 text-brand cursor-pointer inline-flex items-center gap-1 text-xs font-semibold p-0"
+                          title={showFullBankAccount ? "Mask account number" : "Show full account number"}
+                        >
+                          {showFullBankAccount ? <EyeOff size={13} /> : <Eye size={13} />}
+                          {showFullBankAccount ? "Hide" : "Reveal"}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs text-muted">IFSC Code</span>
+                      <span className="text-mono font-bold" style={{ color: "var(--text-brand)" }}>
+                        {effectiveBank.bankIfsc}
+                      </span>
+                    </div>
+                    {effectiveBank.upiId && (
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs text-muted">UPI ID</span>
+                        <span className="text-mono font-semibold text-primary">
+                          {effectiveBank.upiId}
+                        </span>
+                      </div>
+                    )}
+                    {(effectiveBank.bankVerificationSubmittedAt || effectiveBank.bankVerificationUpdatedAt) && (
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs text-muted">
+                          {effectiveBank.bankVerificationUpdatedAt ? "Last Verified / Updated" : "Submitted At"}
+                        </span>
+                        <span className="text-xs text-secondary">
+                          {new Date(
+                            effectiveBank.bankVerificationUpdatedAt ||
+                              effectiveBank.bankVerificationSubmittedAt,
+                          ).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {effectiveBank.bankVerificationStatus === "REJECTED" &&
+                    effectiveBank.bankVerificationReason && (
+                      <div
+                        className="text-xs font-medium px-3 py-2 rounded-lg"
+                        style={{
+                          background: "rgba(244, 63, 94, 0.1)",
+                          border: "1px solid rgba(244, 63, 94, 0.3)",
+                          color: "#f43f5e",
+                        }}
+                      >
+                        <strong>Rejection Reason:</strong> {effectiveBank.bankVerificationReason}
+                      </div>
+                    )}
+
+                  {bankProofDocIndex !== -1 && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface border">
+                      <span className="text-xs font-medium text-secondary">
+                        Bank proof uploaded: {effectiveDocs[bankProofDocIndex]?.title || "Cancelled Cheque / Passbook"}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setActivePreviewIndex(bankProofDocIndex)}
+                      >
+                        Preview Cheque / Passbook
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Bank Verification Controls */}
+                  <div className="pt-2 border-t border-subtle flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <select
+                          aria-label="Digio bank verification mode"
+                          className="form-select"
+                          style={{ width: "auto", fontSize: "0.75rem", padding: "0.3rem 0.6rem" }}
+                          value={bankValidationMode}
+                          onChange={(e) =>
+                            setBankValidationMode(e.target.value as "PENNY_LESS" | "PENNY_DROP")
+                          }
+                          disabled={bankBusy !== null}
+                        >
+                          <option value="PENNY_LESS">Digio Penny-Less</option>
+                          <option value="PENNY_DROP">Digio Penny-Drop (₹1)</option>
+                        </select>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          isLoading={bankBusy === "DIGIO"}
+                          disabled={bankBusy !== null}
+                          leftIcon={<ShieldCheck size={14} />}
+                          onClick={handleDigioBankVerify}
+                        >
+                          Verify via Digio
+                        </Button>
+                      </div>
+
+                      {effectiveBank.bankVerificationStatus !== "VERIFIED" && (
+                        <Button
+                          variant="success"
+                          size="sm"
+                          isLoading={bankBusy === "APPROVE"}
+                          disabled={bankBusy !== null}
+                          leftIcon={<CheckCircle2 size={14} />}
+                          onClick={() => void handleManualBankReview("VERIFIED")}
+                        >
+                          Approve Bank Details
+                        </Button>
+                      )}
+                    </div>
+
+                    {effectiveBank.bankVerificationStatus !== "VERIFIED" && (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <input
+                          type="text"
+                          className="form-input flex-1"
+                          style={{ minWidth: "220px", fontSize: "0.78rem" }}
+                          placeholder="Reason to reject bank details (e.g. name mismatch, invalid IFSC)..."
+                          value={bankRejectReason}
+                          onChange={(e) => setBankRejectReason(e.target.value)}
+                          disabled={bankBusy !== null}
+                        />
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          isLoading={bankBusy === "REJECT"}
+                          disabled={bankBusy !== null || !bankRejectReason.trim()}
+                          leftIcon={<XCircle size={14} />}
+                          onClick={() => void handleManualBankReview("REJECTED")}
+                        >
+                          Reject Bank Details
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="text-sm text-muted">
+                  This driver has not submitted bank account details yet.
+                  {item.isFleetDriver
+                    ? " (Fleet drivers typically receive payouts through their fleet owner unless personal bank details are added.)"
+                    : ""}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Live Registered GPS Telemetry Card */}
           {item.location && (
@@ -803,8 +1356,9 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               </div>
             )}
 
-            {/* Manual Document Upload for Drivers, Vendors, Fleets & Corporates */}
+            {/* Manual Document Upload for Drivers, Vehicles, Vendors, Fleets & Corporates */}
             {(item.entityType === "DRIVER" ||
+              item.entityType === "VEHICLE" ||
               item.entityType === "VENDOR" ||
               item.entityType === "FLEET" ||
               item.entityType === "CORPORATE") && (
@@ -897,8 +1451,13 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                 </div>
 
                 <DigioVerificationPanel
-                  item={item}
+                  item={effectiveDriverItem}
+                  refreshTrigger={digioRefreshKey}
                   onAlertsChange={handleAlertsChange}
+                  onBankUpdated={async () => {
+                    await loadEntityApprovalAndDocs(item.entityType, item.id);
+                    await onRefreshQueue?.();
+                  }}
                 />
                 </>
                 )}

@@ -17,11 +17,13 @@ import {
   CreateVendorDto,
   VerifyDriverKycDto,
   RejectDriverKycDto,
+  ReviewDriverBankDto,
   SuspendDriverDto,
   ReactivateDriverDto,
   VerifyVendorDto,
   RejectVendorDto,
   VerificationStatus,
+  DriverAvailability,
   NotificationType,
   UserRole,
   validateVerificationTransition,
@@ -443,6 +445,7 @@ export class AdminService {
     const mappedItems = await Promise.all(items.map(async (d: any) => {
       const kyc = d.kycDocuments && typeof d.kycDocuments === 'object' ? { ...d.kycDocuments } : {};
       const docs = await this.signDriverDocuments(d, kyc);
+      const bankSummary = this.extractDriverBankSummary(kyc, d.fullName || d.user?.fullName);
       return {
         ...d,
         phone: d.phone || d.user?.phone || '',
@@ -455,6 +458,7 @@ export class AdminService {
         fullName: sanitizeRealName(d.fullName) || sanitizeRealName(d.user?.fullName) || d.phone || 'Driver Applicant',
         profilePhotoUrl: await this.documentUrl(d.profilePhotoUrl || kyc.profilePhotoUrl),
         ...docs,
+        ...bankSummary,
         kycDocuments: kyc,
         joinedAt: d.createdAt instanceof Date ? d.createdAt.toISOString() : d.createdAt,
         latestApproval: approvalByDriverId.get(d.id) || null,
@@ -492,6 +496,66 @@ export class AdminService {
     return `${base}${clean}`;
   }
 
+  private extractDriverBankSummary(kyc: Record<string, any>, fallbackName?: string | null) {
+    const bankAccountNumber =
+      typeof kyc.bankAccountNumber === 'string' && kyc.bankAccountNumber.trim()
+        ? kyc.bankAccountNumber.trim()
+        : undefined;
+    const bankIfsc =
+      typeof kyc.bankIfsc === 'string' && kyc.bankIfsc.trim()
+        ? kyc.bankIfsc.trim().toUpperCase()
+        : undefined;
+    const bankAccountName =
+      typeof kyc.bankAccountName === 'string' && kyc.bankAccountName.trim()
+        ? kyc.bankAccountName.trim()
+        : bankAccountNumber && fallbackName
+          ? fallbackName
+          : undefined;
+    const bankName =
+      typeof kyc.bankName === 'string' && kyc.bankName.trim()
+        ? kyc.bankName.trim()
+        : bankIfsc
+          ? this.inferBankName(bankIfsc)
+          : undefined;
+    const upiId =
+      typeof kyc.upiId === 'string' && kyc.upiId.trim()
+        ? kyc.upiId.trim()
+        : undefined;
+    const rawStatus =
+      typeof kyc.bankVerificationStatus === 'string'
+        ? kyc.bankVerificationStatus.toUpperCase()
+        : '';
+    const bankVerificationStatus: 'NOT_SUBMITTED' | 'PENDING' | 'VERIFIED' | 'REJECTED' =
+      rawStatus === 'VERIFIED' || rawStatus === 'REJECTED' || rawStatus === 'PENDING'
+        ? (rawStatus as 'VERIFIED' | 'REJECTED' | 'PENDING')
+        : kyc.bankVerified === true
+          ? 'VERIFIED'
+          : bankAccountNumber && bankIfsc
+            ? 'PENDING'
+            : 'NOT_SUBMITTED';
+
+    return {
+      bankAccountName,
+      bankAccountNumber,
+      bankIfsc,
+      bankName,
+      upiId,
+      bankVerificationStatus,
+      bankVerificationReason:
+        typeof kyc.bankVerificationReason === 'string' && kyc.bankVerificationReason.trim()
+          ? kyc.bankVerificationReason.trim()
+          : undefined,
+      bankVerificationSubmittedAt:
+        typeof kyc.bankVerificationSubmittedAt === 'string'
+          ? kyc.bankVerificationSubmittedAt
+          : undefined,
+      bankVerificationUpdatedAt:
+        typeof kyc.bankVerificationUpdatedAt === 'string'
+          ? kyc.bankVerificationUpdatedAt
+          : undefined,
+    };
+  }
+
   /**
    * Mask sensitive PII (Aadhaar, PAN, Bank account numbers) per UIDAI & RBI guidelines
    */
@@ -514,10 +578,15 @@ export class AdminService {
         if (lowerKey.includes('aadhar') || lowerKey.includes('aadhaar')) {
           // Mask Aadhaar to XXXX-XXXX-1234
           copy[key] = value.replace(/\d(?=\d{4})/g, 'X');
-        } else if (lowerKey.includes('bank') || lowerKey.includes('account') || lowerKey.includes('accnum')) {
-          // Mask Bank account to XXXXXXXX1234
+        } else if (
+          lowerKey === 'bankaccountnumber' ||
+          lowerKey === 'accountnumber' ||
+          lowerKey === 'accnum' ||
+          lowerKey.endsWith('accountnumber')
+        ) {
+          // Mask Bank account number to XXXXXXXX1234 (never mask IFSC, bankName, timestamps, or status)
           copy[key] = value.replace(/\d(?=\d{4})/g, 'X');
-        } else if (lowerKey.includes('pan') && value.length >= 10) {
+        } else if ((lowerKey === 'pannumber' || lowerKey === 'pan') && value.length >= 10) {
           // Mask PAN to XXXXX1234X
           copy[key] = 'XXXXX' + value.substring(5, 9) + value.slice(-1);
         }
@@ -578,9 +647,13 @@ export class AdminService {
       throw new NotFoundException('Driver not found');
     }
 
-    const isFinanceOrSuperAdmin = actorRole === 'FINANCE_ADMIN' || actorRole === 'SUPER_ADMIN';
+    const isFinanceOrSuperAdmin =
+      actorRole === 'ADMIN' ||
+      actorRole === 'FINANCE_ADMIN' ||
+      actorRole === 'SUPER_ADMIN';
     const processedKyc = isFinanceOrSuperAdmin ? driver.kycDocuments : this.maskSensitivePii(driver.kycDocuments);
     const kyc = processedKyc && typeof processedKyc === 'object' ? { ...processedKyc } : {};
+    const bankSummary = this.extractDriverBankSummary(kyc, driver.fullName || driver.user?.fullName);
     const docs = await this.signDriverDocuments(driver, kyc);
 
     const client = this.db as any;
@@ -694,6 +767,7 @@ export class AdminService {
       ...driver,
       vehicles: signedVehicles,
       ...docs,
+      ...bankSummary,
       documents: signedDriverDocsList,
       kycDocuments: { ...kyc, documents: signedDriverDocsList },
       profilePhotoUrl: await this.documentUrl((driver.kycDocuments as any)?.profilePhotoUrl),
@@ -965,6 +1039,20 @@ export class AdminService {
     if (existingKyc && 'verificationRejection' in existingKyc) {
       delete existingKyc.verificationRejection;
     }
+    if (
+      existingKyc &&
+      Array.isArray(dto.verifiedChecklist) &&
+      dto.verifiedChecklist.includes('BANK_DETAILS') &&
+      existingKyc.bankAccountNumber &&
+      existingKyc.bankIfsc &&
+      existingKyc.bankVerificationStatus !== 'VERIFIED'
+    ) {
+      existingKyc.bankVerificationStatus = 'VERIFIED';
+      existingKyc.bankVerificationReason = null;
+      existingKyc.bankVerificationUpdatedAt = new Date().toISOString();
+      existingKyc.bankVerified = true;
+      existingKyc.bankVerifiedByAdminId = adminId;
+    }
 
     const wasDocumentUpdate =
       (driver as any).verificationType === 'DOCUMENT_UPDATE_VERIFICATION';
@@ -1149,8 +1237,17 @@ export class AdminService {
         ...(it.note ? { note: it.note } : {}),
       }))
       : [];
+    const rejectedBankItem = rejectedItems.find((it) => it.key === 'BANK_DETAILS');
     const updatedKyc: Record<string, any> = {
       ...existingKyc,
+      ...(rejectedBankItem
+        ? {
+            bankVerificationStatus: 'REJECTED',
+            bankVerificationReason: rejectedBankItem.note || dto.reason,
+            bankVerificationUpdatedAt: new Date().toISOString(),
+            bankVerified: false,
+          }
+        : {}),
       verificationRejection: {
         reason: dto.reason,
         items: rejectedItems,
@@ -1209,6 +1306,112 @@ export class AdminService {
 
     this.logger.log(`Driver ${id} rejected by admin ${adminId}: ${dto.reason}`);
     return updated;
+  }
+
+  /**
+   * Approve or reject a driver's submitted bank account details directly from the Verification Center
+   * without requiring a pending settlement record.
+   */
+  async reviewDriverBank(id: string, adminId: string, dto: ReviewDriverBankDto) {
+    const driver = await this.db.driver.findUnique({ where: { id } });
+    if (!driver) {
+      throw new NotFoundException('Driver not found');
+    }
+
+    const currentKyc =
+      driver.kycDocuments && typeof driver.kycDocuments === 'object' && !Array.isArray(driver.kycDocuments)
+        ? { ...(driver.kycDocuments as Record<string, any>) }
+        : {};
+
+    const accountNumber =
+      typeof currentKyc.bankAccountNumber === 'string' ? currentKyc.bankAccountNumber.trim() : '';
+    const ifsc =
+      typeof currentKyc.bankIfsc === 'string' ? currentKyc.bankIfsc.trim().toUpperCase() : '';
+
+    if (!accountNumber || !ifsc) {
+      throw new BadRequestException(
+        'This driver has not submitted bank account number and IFSC details yet.',
+      );
+    }
+
+    if (dto.status === 'REJECTED' && !dto.reason?.trim()) {
+      throw new BadRequestException('A rejection reason is required when rejecting bank details.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const verificationReason = dto.status === 'REJECTED' ? dto.reason!.trim() : null;
+    const verificationNotes = dto.notes?.trim() || null;
+
+    const updatedKyc: Record<string, any> = {
+      ...currentKyc,
+      bankVerificationStatus: dto.status,
+      bankVerificationReason: verificationReason,
+      bankVerificationUpdatedAt: nowIso,
+      bankVerified: dto.status === 'VERIFIED',
+      bankVerifiedByAdminId: adminId,
+      ...(verificationNotes ? { bankVerificationNotes: verificationNotes } : {}),
+    };
+
+    await this.db.driver.update({
+      where: { id },
+      data: {
+        kycDocuments: updatedKyc,
+      },
+    });
+
+    await this.audit.log({
+      userId: adminId,
+      action: dto.status === 'VERIFIED' ? 'ADMIN_DRIVER_BANK_VERIFIED' : 'ADMIN_DRIVER_BANK_REJECTED',
+      entityType: 'DRIVER',
+      entityId: id,
+      metadata: {
+        bankVerificationStatus: dto.status,
+        bankIfsc: ifsc,
+        maskedAccountNumber: `••••${accountNumber.slice(-4)}`,
+        reason: verificationReason,
+        notes: verificationNotes,
+      },
+    });
+
+    await this.recordKycHistory({
+      driverId: id,
+      reviewerUserId: adminId,
+      action: dto.status === 'VERIFIED' ? 'BANK_VERIFIED' : 'BANK_REJECTED',
+      documentType: 'BANK_ACCOUNT',
+      reason: verificationReason || verificationNotes || undefined,
+      metadata: {
+        bankIfsc: ifsc,
+        maskedAccountNumber: `••••${accountNumber.slice(-4)}`,
+        ...(verificationNotes ? { notes: verificationNotes } : {}),
+      },
+    });
+
+    if (this.notifications && driver.userId) {
+      this.notifications
+        .sendPushToUser(driver.userId, {
+          title: dto.status === 'VERIFIED' ? 'Bank account verified' : 'Bank details need an update',
+          body:
+            dto.status === 'VERIFIED'
+              ? 'Your bank account has been verified. You can receive payouts.'
+              : `Your bank details were not approved. ${verificationReason}`,
+          type: NotificationType.SYSTEM,
+          data: {
+            driverId: id,
+            bankVerificationStatus: dto.status,
+            reason: verificationReason,
+          },
+          saveInApp: true,
+        })
+        .catch((err) =>
+          this.logger.warn(`Driver bank review notification failed for driver ${id}: ${err.message}`),
+        );
+    }
+
+    const summary = this.extractDriverBankSummary(updatedKyc, driver.fullName);
+    return {
+      driverId: id,
+      ...summary,
+    };
   }
 
   /**
@@ -3184,8 +3387,17 @@ export class AdminService {
         ...(it.note ? { note: it.note } : {}),
       }))
       : [];
+    const rejectedBankItem = rejectedItems.find((it) => it.key === 'BANK_DETAILS');
     const updatedKyc: Record<string, any> = {
       ...existingKyc,
+      ...(rejectedBankItem
+        ? {
+            bankVerificationStatus: 'REJECTED',
+            bankVerificationReason: rejectedBankItem.note || dto.reason,
+            bankVerificationUpdatedAt: new Date().toISOString(),
+            bankVerified: false,
+          }
+        : {}),
       verificationRejection: {
         reason: dto.reason,
         items: rejectedItems,
@@ -6681,5 +6893,394 @@ export class AdminService {
       deletedIds,
       failed,
     };
+  }
+
+  // --- Vehicle Verification Workflows ---
+
+  async listVehicles(query: {
+    status?: string;
+    fleetId?: string;
+    scope?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+  }) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 50));
+    const skip = (page - 1) * limit;
+
+    const where: any = {};
+    if (query.fleetId?.trim()) {
+      where.fleetId = query.fleetId.trim();
+    } else if ((query.scope || 'fleet').toLowerCase() === 'fleet') {
+      where.fleetId = { not: null };
+    }
+    if (query.status && query.status !== 'ALL') {
+      where.verificationStatus = query.status.trim().toUpperCase();
+    }
+    if (query.search?.trim()) {
+      const s = query.search.trim();
+      where.OR = [
+        { registrationNumber: { contains: s, mode: 'insensitive' } },
+        { model: { contains: s, mode: 'insensitive' } },
+        { make: { contains: s, mode: 'insensitive' } },
+        { fleet: { name: { contains: s, mode: 'insensitive' } } },
+        { fleet: { code: { contains: s, mode: 'insensitive' } } },
+      ];
+    }
+
+    const baseScopeWhere: any = query.fleetId?.trim()
+      ? { fleetId: query.fleetId.trim() }
+      : (query.scope || 'fleet').toLowerCase() === 'fleet'
+        ? { fleetId: { not: null } }
+        : {};
+
+    const [rows, total, statusGroups] = await Promise.all([
+      this.db.vehicle.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+        include: {
+          fleet: {
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              ownerName: true,
+              phone: true,
+              city: true,
+              status: true,
+            },
+          },
+          driver: {
+            select: {
+              id: true,
+              fullName: true,
+              phone: true,
+              verificationStatus: true,
+            },
+          },
+        },
+      }),
+      this.db.vehicle.count({ where }),
+      this.db.vehicle.groupBy({
+        by: ['verificationStatus'],
+        where: baseScopeWhere,
+        _count: { _all: true },
+      }),
+    ]);
+
+    const submitterIds = Array.from(
+      new Set(
+        rows
+          .map((r: any) => r.submittedByFleetAdminId)
+          .filter((v): v is string => typeof v === 'string' && v.length > 0),
+      ),
+    );
+    const submitterRows = submitterIds.length
+      ? await this.db.fleetAdminUser
+          .findMany({
+            where: { id: { in: submitterIds } },
+            select: { id: true, fullName: true, phone: true, role: true },
+          })
+          .catch(() => [])
+      : [];
+    const submitterMap = new Map(submitterRows.map((u) => [u.id, u]));
+
+    const items = await Promise.all(
+      rows.map(async (v: any) => {
+        const signed = await signJsonDocuments(
+          v.id,
+          v.kycDocuments,
+          VEHICLE_DOC_SLOTS,
+          v.verificationStatus === VerificationStatus.VERIFIED,
+          v.updatedAt || v.createdAt || new Date(),
+          (raw) => this.documentUrl(raw),
+        );
+        const submitter = v.submittedByFleetAdminId
+          ? submitterMap.get(v.submittedByFleetAdminId) || null
+          : null;
+        return {
+          ...v,
+          submittedByAdmin: submitter,
+          documents: signed.documents,
+          kycDocuments: signed.kycDocuments,
+          rejectedItems: Array.isArray(v.rejectedItems) ? v.rejectedItems : undefined,
+        };
+      }),
+    );
+
+    const counts: Record<string, number> = {
+      ALL: 0,
+      PENDING: 0,
+      UNDER_REVIEW: 0,
+      VERIFIED: 0,
+      REJECTED: 0,
+    };
+    for (const g of statusGroups) {
+      counts.ALL += g._count._all;
+      counts[g.verificationStatus] = g._count._all;
+    }
+
+    return { items, total, page, limit, counts };
+  }
+
+  async getVehicleDetails(id: string) {
+    const vehicle = await this.db.vehicle.findUnique({
+      where: { id },
+      include: {
+        fleet: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            ownerName: true,
+            phone: true,
+            email: true,
+            city: true,
+            status: true,
+          },
+        },
+        driver: {
+          select: {
+            id: true,
+            fullName: true,
+            phone: true,
+            verificationStatus: true,
+          },
+        },
+      },
+    });
+    if (!vehicle) {
+      throw new NotFoundException(`Vehicle not found with ID ${id}`);
+    }
+
+    const [signed, submittedByAdmin, upcomingShifts, auditLogs] = await Promise.all([
+      signJsonDocuments(
+        vehicle.id,
+        vehicle.kycDocuments,
+        VEHICLE_DOC_SLOTS,
+        vehicle.verificationStatus === VerificationStatus.VERIFIED,
+        vehicle.updatedAt || vehicle.createdAt || new Date(),
+        (raw) => this.documentUrl(raw),
+      ),
+      (vehicle as any).submittedByFleetAdminId
+        ? this.db.fleetAdminUser
+            .findUnique({
+              where: { id: (vehicle as any).submittedByFleetAdminId },
+              select: { id: true, fullName: true, phone: true, role: true },
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+      this.db.fleetShift.findMany({
+        where: { vehicleId: id, status: { in: ['SCHEDULED', 'ACTIVE'] as any } },
+        orderBy: { shiftStart: 'asc' },
+        take: 10,
+        include: {
+          driver: { select: { id: true, fullName: true, phone: true } },
+        },
+      }),
+      this.db.auditLog
+        .findMany({
+          where: { entityName: 'VEHICLE', entityId: id },
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        })
+        .catch(() => []),
+    ]);
+
+    return {
+      ...vehicle,
+      submittedByAdmin,
+      documents: signed.documents,
+      kycDocuments: signed.kycDocuments,
+      rejectedItems: Array.isArray((vehicle as any).rejectedItems)
+        ? (vehicle as any).rejectedItems
+        : undefined,
+      upcomingShifts: upcomingShifts.map((s) => ({
+        id: s.id,
+        title: s.title,
+        shiftStart: s.shiftStart.toISOString(),
+        shiftEnd: s.shiftEnd.toISOString(),
+        status: s.status,
+        driverName: s.driver?.fullName,
+      })),
+      reviewHistory: auditLogs,
+    };
+  }
+
+  async verifyVehicle(
+    id: string,
+    adminId: string,
+    dto?: { notes?: string; verifiedChecklist?: string[] },
+  ) {
+    const vehicle = await this.db.vehicle.findUnique({
+      where: { id },
+      include: { fleet: { select: { id: true, name: true } } },
+    });
+    if (!vehicle) {
+      throw new NotFoundException(`Vehicle not found with ID ${id}`);
+    }
+
+    if (vehicle.verificationStatus === VerificationStatus.VERIFIED) {
+      return vehicle;
+    }
+
+    const updated = await this.db.vehicle.update({
+      where: { id },
+      data: {
+        verificationStatus: VerificationStatus.VERIFIED as any,
+        verifiedAt: new Date(),
+        verifiedByAdminId: adminId,
+        rejectionReason: null,
+        rejectedItems: null as any,
+      },
+    });
+
+    await this.audit.log({
+      userId: adminId,
+      action: 'ADMIN_VEHICLE_VERIFIED',
+      entityType: 'VEHICLE',
+      entityId: id,
+      metadata: {
+        previousStatus: vehicle.verificationStatus,
+        nextStatus: VerificationStatus.VERIFIED,
+        registrationNumber: vehicle.registrationNumber,
+        fleetId: vehicle.fleetId,
+        notes: dto?.notes,
+        ...(Array.isArray(dto?.verifiedChecklist) && dto!.verifiedChecklist!.length > 0
+          ? { verifiedChecklist: dto!.verifiedChecklist }
+          : {}),
+      },
+    });
+
+    if (vehicle.fleetId && (this.db as any).fleetNotification?.create) {
+      await (this.db as any).fleetNotification
+        .create({
+          data: {
+            fleetId: vehicle.fleetId,
+            eventType: 'VEHICLE_VERIFICATION_CHANGED',
+            title: 'Vehicle Verified',
+            message: `${vehicle.registrationNumber} (${vehicle.make ? `${vehicle.make} ` : ''}${vehicle.model}) is now verified and ready for shift scheduling.`,
+            entityType: 'VEHICLE',
+            entityId: vehicle.id,
+            actionUrl: '/vehicles',
+          },
+        })
+        .catch(() => null);
+    }
+
+    this.logger.log(`Vehicle ${id} (${vehicle.registrationNumber}) verified by admin ${adminId}`);
+    return updated;
+  }
+
+  async rejectVehicle(
+    id: string,
+    adminId: string,
+    dto: {
+      reason: string;
+      rejectedItems?: Array<{ key: string; label: string; category: string; note?: string }>;
+    },
+  ) {
+    const vehicle = await this.db.vehicle.findUnique({ where: { id } });
+    if (!vehicle) {
+      throw new NotFoundException(`Vehicle not found with ID ${id}`);
+    }
+    const reason = (dto?.reason || '').trim();
+    if (!reason) {
+      throw new BadRequestException('Rejection reason is required when declining a vehicle.');
+    }
+
+    const rejectedItems = Array.isArray(dto.rejectedItems)
+      ? dto.rejectedItems.map((it) => ({
+          key: it.key,
+          label: it.label,
+          category: it.category,
+          ...(it.note ? { note: it.note } : {}),
+        }))
+      : [];
+
+    const updated = await this.db.$transaction(async (tx) => {
+      const saved = await tx.vehicle.update({
+        where: { id },
+        data: {
+          verificationStatus: VerificationStatus.REJECTED as any,
+          rejectionReason: reason,
+          rejectedItems: rejectedItems.length ? (rejectedItems as any) : null,
+          verifiedAt: null,
+          verifiedByAdminId: null,
+        },
+      });
+
+      // Cancel scheduled & idle active shifts on this rejected vehicle so unverified cabs cannot operate.
+      const affectedActiveShifts = await tx.fleetShift.findMany({
+        where: { vehicleId: id, status: 'ACTIVE' as any },
+        select: { id: true, driverId: true },
+      });
+
+      await tx.fleetShift.updateMany({
+        where: {
+          vehicleId: id,
+          status: { in: ['SCHEDULED', 'ACTIVE'] as any },
+        },
+        data: {
+          status: 'CANCELLED' as any,
+          actualEndedAt: new Date(),
+          endedReason: 'VEHICLE_REJECTED_BY_ADMIN',
+        },
+      });
+
+      for (const s of affectedActiveShifts) {
+        const activeTrips = await tx.trip.count({
+          where: {
+            driverId: s.driverId,
+            status: { in: ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] as any },
+          },
+        });
+        if (activeTrips === 0) {
+          await tx.driver.updateMany({
+            where: { id: s.driverId, availabilityStatus: DriverAvailability.AVAILABLE },
+            data: { availabilityStatus: DriverAvailability.OFFLINE },
+          });
+        }
+      }
+
+      return saved;
+    });
+
+    await this.audit.log({
+      userId: adminId,
+      action: 'ADMIN_VEHICLE_REJECTED',
+      entityType: 'VEHICLE',
+      entityId: id,
+      metadata: {
+        previousStatus: vehicle.verificationStatus,
+        nextStatus: VerificationStatus.REJECTED,
+        registrationNumber: vehicle.registrationNumber,
+        fleetId: vehicle.fleetId,
+        reason,
+        ...(rejectedItems.length > 0 ? { rejectedItems } : {}),
+      },
+    });
+
+    if (vehicle.fleetId && (this.db as any).fleetNotification?.create) {
+      await (this.db as any).fleetNotification
+        .create({
+          data: {
+            fleetId: vehicle.fleetId,
+            eventType: 'VEHICLE_VERIFICATION_CHANGED',
+            title: 'Vehicle Verification Declined',
+            message: `${vehicle.registrationNumber} was declined: ${reason}`,
+            entityType: 'VEHICLE',
+            entityId: vehicle.id,
+            actionUrl: '/vehicles',
+          },
+        })
+        .catch(() => null);
+    }
+
+    this.logger.log(`Vehicle ${id} (${vehicle.registrationNumber}) rejected by admin ${adminId}`);
+    return updated;
   }
 }

@@ -20,6 +20,7 @@ import { LocationsService } from '../locations/locations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { isFleetDriverRecord } from '../../common/utils/fleet-isolation.util';
+import { resolveFleetDriverShiftState } from '../../common/utils/fleet-shift.helper';
 import { sanitizeStopAddress } from '../../common/utils/address.util';
 import { RedisService } from '../../redis/redis.service';
 import { GoogleMapsService } from '../locations/google-maps.service';
@@ -663,12 +664,26 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           continue;
         }
 
-        // Require an exact match between the driver's registered category and the request.
-        const dNorm = normalizeVehicle(driver.vehicleType);
+        // Fleet driver shift-window & verified vehicle enforcement
+        let activeShiftVehicleType: string | null = null;
+        if ((driver as any).fleetId) {
+          const shiftState = await resolveFleetDriverShiftState(this.db, driver as any, new Date(nowMs));
+          if (!shiftState.canGoOnlineNow || !shiftState.activeShift?.vehicle) {
+            this.logger.debug(
+              `Fleet driver ${driver.id} skipped: ${shiftState.onlineBlockReason || 'NO_ACTIVE_SHIFT'}.`,
+            );
+            continue;
+          }
+          activeShiftVehicleType = shiftState.activeShift.vehicle.vehicleType;
+        }
+
+        // Require an exact match between the driver's registered (or active shift) category and the request.
+        const dNorm = normalizeVehicle(activeShiftVehicleType || driver.vehicleType);
         const matchesVehicle =
           !reqNorm ||
           dNorm === reqNorm ||
-          (driver.vehicles ?? []).some((v) => normalizeVehicle(v.vehicleType) === reqNorm);
+          (!((driver as any).fleetId) &&
+            (driver.vehicles ?? []).some((v) => normalizeVehicle(v.vehicleType) === reqNorm));
         if (!matchesVehicle) continue;
 
         // No conflicting active trips

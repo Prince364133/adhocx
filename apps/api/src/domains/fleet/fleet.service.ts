@@ -4,12 +4,18 @@ import {
   BadRequestException,
   ConflictException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import { hashPassword } from '../../common/utils/password.util';
+import { recordDriverAvailabilityChange } from '../../common/utils/telemetry-safe.util';
+import { LocationsService } from '../../modules/locations/locations.service';
+import { NotificationsService } from '../../modules/notifications/notifications.service';
 import { buildFleetPhoneVariants, normalizeFleetPhone } from './fleet-phone.util';
 import {
   CreateFleetDto,
+  DriverAvailability,
+  OfferStatus,
   UpdateFleetDto,
   UpdateFleetStatusDto,
   AssignDriverFleetDto,
@@ -23,7 +29,11 @@ import {
 export class FleetService {
   private readonly logger = new Logger(FleetService.name);
 
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    @Optional() private readonly locations?: LocationsService,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
 
   /**
    * Generates a cryptographically random, unique Fleet Code.
@@ -434,6 +444,53 @@ export class FleetService {
       },
     });
 
+    // Edge Case #6: when a fleet is suspended/deactivated, auto-offline idle AVAILABLE drivers and cancel SENT offers
+    if (dto.status !== 'ACTIVE' && this.db.driver?.findMany) {
+      try {
+        const availableDrivers = await this.db.driver.findMany({
+          where: { fleetId: id, availabilityStatus: DriverAvailability.AVAILABLE },
+          select: { id: true, userId: true },
+        });
+        for (const drv of availableDrivers) {
+          const activeTrips = this.db.trip?.count
+            ? await this.db.trip.count({
+                where: {
+                  driverId: drv.id,
+                  status: { in: ['ASSIGNED', 'ARRIVED', 'IN_PROGRESS'] as any },
+                },
+              })
+            : 0;
+          if (activeTrips > 0) continue;
+
+          await this.db.driver.updateMany({
+            where: { id: drv.id, availabilityStatus: DriverAvailability.AVAILABLE },
+            data: { availabilityStatus: DriverAvailability.OFFLINE },
+          });
+          if (this.db.offer?.updateMany) {
+            await this.db.offer.updateMany({
+              where: { driverId: drv.id, status: OfferStatus.SENT },
+              data: { status: OfferStatus.CANCELLED },
+            });
+          }
+          await this.locations?.removeDriverFromAvailable(drv.id).catch(() => undefined);
+          await recordDriverAvailabilityChange(this.db, this.logger, {
+            driverId: drv.id,
+            previousStatus: DriverAvailability.AVAILABLE,
+            newStatus: DriverAvailability.OFFLINE,
+            source: 'FLEET_SUSPENDED',
+          }).catch(() => undefined);
+          if (drv.userId) {
+            this.notifications?.emitEvent(`user:${drv.userId}`, 'SHIFT_ENDED', {
+              reason: 'FLEET_SUSPENDED',
+              fleetId: id,
+            });
+          }
+        }
+      } catch (err: any) {
+        this.logger.warn(`Failed offlining fleet drivers after suspending fleet ${id}: ${err?.message || err}`);
+      }
+    }
+
     this.logger.log(`Fleet "${updated.name}" (${updated.code}) status updated to ${dto.status} by Admin ${adminId || 'SYSTEM'}`);
     return updated;
   }
@@ -792,7 +849,23 @@ export class FleetService {
         },
       }),
       ...(this.db.vehicle?.deleteMany
-        ? [this.db.vehicle.deleteMany({ where: { driverId } })]
+        ? [this.db.vehicle.deleteMany({ where: { driverId, fleetId: null } })]
+        : []),
+      ...((this.db as any).fleetShift?.updateMany
+        ? [
+            (this.db as any).fleetShift.updateMany({
+              where: {
+                fleetId: currentFleetId,
+                driverId,
+                status: { in: ['SCHEDULED', 'ACTIVE'] },
+              },
+              data: {
+                status: 'CANCELLED',
+                actualEndedAt: new Date(),
+                endedReason: 'DRIVER_REMOVED_FROM_FLEET',
+              },
+            }),
+          ]
         : []),
       ...(driver.userId && (this.db.user as any)?.update
         ? [

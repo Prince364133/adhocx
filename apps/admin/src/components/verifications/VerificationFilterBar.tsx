@@ -14,6 +14,7 @@ interface FilterBarProps {
   onRefresh: () => void;
   isLoading: boolean;
   totalCount: number;
+  bankPendingCount?: number;
   scopedContext?: string | null;
 }
 
@@ -27,6 +28,7 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
   onRefresh,
   isLoading,
   totalCount,
+  bankPendingCount = 0,
   scopedContext,
 }) => {
   return (
@@ -50,7 +52,7 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
           />
           <input
             type="text"
-            placeholder="Search by Name, Mobile (+91), License, Vehicle Plate, or GST..."
+            placeholder="Search by Name, Mobile, License, Plate, Bank Account, IFSC, or GST..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             className="form-input pl-8"
@@ -93,6 +95,7 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
               [
                 { id: "ALL", label: "All Applicants" },
                 { id: "DRIVER", label: "Drivers (KYC)" },
+                { id: "VEHICLE", label: "Vehicle Verification" },
                 { id: "FLEET", label: "Fleets" },
                 { id: "VENDOR", label: "Vendors (Enterprise)" },
                 { id: "CORPORATE", label: "Corporate" },
@@ -130,6 +133,17 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
               { id: "ALL", label: "All" },
               { id: "VERIFIED", label: "Approved" },
               { id: "UNDER_REVIEW", label: "Under Review" },
+              ...(entityFilter === "ALL" || entityFilter === "DRIVER"
+                ? [
+                    {
+                      id: "BANK_PENDING" as const,
+                      label:
+                        bankPendingCount > 0
+                          ? `Bank Review (${bankPendingCount})`
+                          : "Bank Review",
+                    },
+                  ]
+                : []),
               { id: "PENDING", label: "Incomplete" },
               { id: "REJECTED", label: "Declined" },
             ] as const

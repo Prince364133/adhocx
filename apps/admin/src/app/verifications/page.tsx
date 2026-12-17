@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Bell, Clock, ShieldCheck } from "lucide-react";
+import { Bell, Clock, Landmark, ShieldCheck } from "lucide-react";
 import { Button, FeedbackBanner, PageHeader } from "../../components/common";
 import { VerificationStatsHeader } from "../../components/verifications/VerificationStatsHeader";
 import { VerificationFilterBar } from "../../components/verifications/VerificationFilterBar";
@@ -99,8 +99,46 @@ function VerificationCenterContent() {
           onRefresh={refreshQueue}
           isLoading={isLoading}
           totalCount={items.length}
+          bankPendingCount={stats.bankPending}
           scopedContext={contextParam}
         />
+
+        {/* Bank Details Verification Queue Callout for Drivers */}
+        {stats.bankPending > 0 &&
+          (entityFilter === "ALL" || entityFilter === "DRIVER") &&
+          statusFilter !== "BANK_PENDING" && (
+            <div
+              className="bg-surface border flex items-center justify-between gap-3 flex-wrap"
+              style={{
+                padding: "0.75rem 1rem",
+                borderRadius: "10px",
+                borderColor: "rgba(245, 158, 11, 0.4)",
+                background: "rgba(245, 158, 11, 0.08)",
+              }}
+            >
+              <div className="flex items-center gap-2.5 text-sm font-medium text-primary">
+                <Landmark size={16} color="#d97706" />
+                <span>
+                  <strong>{stats.bankPending}</strong> driver
+                  {stats.bankPending === 1 ? " has" : "s have"} submitted bank
+                  details awaiting verification (including already-verified
+                  drivers who updated payout details).
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (entityFilter === "ALL" && !contextParam) {
+                    setEntityFilter("DRIVER");
+                  }
+                  setStatusFilter("BANK_PENDING");
+                }}
+              >
+                Review Pending Bank Details ({stats.bankPending})
+              </Button>
+            </div>
+          )}
 
         {/* 3. Verification Card Grid */}
         {error && <FeedbackBanner type="error" message={error} />}

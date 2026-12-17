@@ -159,22 +159,23 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
         if (panUrl != null) panUrl,
       ];
 
+      final bool skipVehicleDocs = onboarding.isJoiningFleet;
       await driverService.submitKyc(
         fleetCode: onboarding.fleetCode.isNotEmpty ? onboarding.fleetCode : null,
-        referralCode: !onboarding.isJoiningFleet && onboarding.referralCode.isNotEmpty ? onboarding.referralCode : null,
+        referralCode: !skipVehicleDocs && onboarding.referralCode.isNotEmpty ? onboarding.referralCode : null,
         // Only a real DL number (entered/OCR'd/verified) is sent; never derived from the plate.
         dlNumber: onboarding.dlNumber.isNotEmpty ? onboarding.dlNumber : null,
         panNumber: onboarding.panNumber.isNotEmpty ? onboarding.panNumber : null,
-        rcNumber: onboarding.registrationNumber.isNotEmpty ? onboarding.registrationNumber : null,
-        color: onboarding.color.isNotEmpty ? onboarding.color : null,
-        modelYear: onboarding.modelYear.isNotEmpty ? onboarding.modelYear : null,
-        insurancePolicyNumber: onboarding.insurancePolicyNumber.isNotEmpty
+        rcNumber: !skipVehicleDocs && onboarding.registrationNumber.isNotEmpty ? onboarding.registrationNumber : null,
+        color: !skipVehicleDocs && onboarding.color.isNotEmpty ? onboarding.color : null,
+        modelYear: !skipVehicleDocs && onboarding.modelYear.isNotEmpty ? onboarding.modelYear : null,
+        insurancePolicyNumber: !skipVehicleDocs && onboarding.insurancePolicyNumber.isNotEmpty
             ? onboarding.insurancePolicyNumber
             : null,
-        insuranceCompany: onboarding.insuranceCompany.isNotEmpty
+        insuranceCompany: !skipVehicleDocs && onboarding.insuranceCompany.isNotEmpty
             ? onboarding.insuranceCompany
             : null,
-        insuranceExpiry: onboarding.insuranceExpiry.isNotEmpty
+        insuranceExpiry: !skipVehicleDocs && onboarding.insuranceExpiry.isNotEmpty
             ? onboarding.insuranceExpiry
             : null,
         documentUrls: docList,
@@ -194,21 +195,23 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
             ? onboarding.emergencyContactPhone
             : null,
         dlFrontUrl: dlUrl,
-        rcDocUrl: rcFUrl,
-        rcFrontUrl: rcFUrl,
-        rcBackUrl: rcBUrl,
-        insuranceDocUrl: insUrl,
-        vehiclePhotoUrl: vehUrl,
+        rcDocUrl: skipVehicleDocs ? null : rcFUrl,
+        rcFrontUrl: skipVehicleDocs ? null : rcFUrl,
+        rcBackUrl: skipVehicleDocs ? null : rcBUrl,
+        insuranceDocUrl: skipVehicleDocs ? null : insUrl,
+        vehiclePhotoUrl: skipVehicleDocs ? null : vehUrl,
         aadharFrontUrl: aadharFUrl,
         aadharBackUrl: aadharBUrl,
         panDocUrl: panUrl,
-        vehicleDetails: {
-          'type': onboarding.vehicleType,
-          'model': onboarding.carModel,
-          'color': onboarding.color,
-          'registrationNumber': onboarding.registrationNumber,
-          if (onboarding.modelYear.isNotEmpty) 'year': onboarding.modelYear,
-        },
+        vehicleDetails: skipVehicleDocs
+            ? <String, dynamic>{}
+            : {
+                'type': onboarding.vehicleType,
+                'model': onboarding.carModel,
+                'color': onboarding.color,
+                'registrationNumber': onboarding.registrationNumber,
+                if (onboarding.modelYear.isNotEmpty) 'year': onboarding.modelYear,
+              },
       );
 
       // Also persist personal details to driver profile
@@ -393,15 +396,19 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ── 5-Step Progress Header ───────────────────────────────
+                  // ── Progress Header ─────────────────────────────────────
                   AppStepperHeader(
-                    currentStep: 5,
-                    totalSteps: 5,
+                    currentStep: onboarding.isJoiningFleet ? 4 : 5,
+                    totalSteps: onboarding.isJoiningFleet ? 4 : 5,
                     onBack: () {
                       if (context.canPop()) {
                         context.pop();
                       } else {
-                        context.go(AppRoutes.onboardingVehicleScreen);
+                        context.go(
+                          onboarding.isJoiningFleet
+                              ? AppRoutes.onboardingFaceVerificationScreen
+                              : AppRoutes.onboardingVehicleScreen,
+                        );
                       }
                     },
                   ),
@@ -417,7 +424,9 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    'Step 5 of 5: Complete all 4 checklist sections to submit for verification',
+                    onboarding.isJoiningFleet
+                        ? 'Step 4 of 4: Identity verification checklist (vehicles provided by your fleet)'
+                        : 'Step 5 of 5: Complete all 4 checklist sections to submit for verification',
                     style: AppTypography.body(
                       color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
                     ),
@@ -587,11 +596,12 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                       final validation = onboarding.validateAllForSubmission(
                         digioVerifiedDocs: vDocs,
                       );
+                      final int totalRequiredSections = onboarding.isJoiningFleet ? 3 : 4;
                       final completedCount =
                           (validation.basicDetailsComplete ? 1 : 0) +
                               (validation.identityDocsComplete ? 1 : 0) +
                               (validation.faceVerified ? 1 : 0) +
-                              (validation.vehicleComplete ? 1 : 0);
+                              (!onboarding.isJoiningFleet && validation.vehicleComplete ? 1 : 0);
 
                       return AppCard(
                         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -625,7 +635,7 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                                     borderRadius: BorderRadius.circular(AppRadius.full),
                                   ),
                                   child: Text(
-                                    '$completedCount / 4 Complete',
+                                    '$completedCount / $totalRequiredSections Complete',
                                     style: AppTypography.caption(
                                       color: validation.isAllComplete
                                           ? (isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark)
@@ -666,16 +676,18 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                               isDark: isDark,
                               onTap: () => _navigateToStep(OnboardingStepTarget.faceVerification),
                             ),
-                            const SizedBox(height: AppSpacing.sm),
-                            _buildChecklistRow(
-                              stepLabel: '4. Vehicle Details & Documents',
-                              subtitle: validation.vehicleComplete
-                                  ? 'Vehicle details, RC (Front & Back) & Insurance ready'
-                                  : 'Missing: ${validation.vehicleMissing.join(", ")}',
-                              isComplete: validation.vehicleComplete,
-                              isDark: isDark,
-                              onTap: () => _navigateToStep(OnboardingStepTarget.vehicleDetails),
-                            ),
+                            if (!onboarding.isJoiningFleet) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              _buildChecklistRow(
+                                stepLabel: '4. Vehicle Details & Documents',
+                                subtitle: validation.vehicleComplete
+                                    ? 'Vehicle details, RC (Front & Back) & Insurance ready'
+                                    : 'Missing: ${validation.vehicleMissing.join(", ")}',
+                                isComplete: validation.vehicleComplete,
+                                isDark: isDark,
+                                onTap: () => _navigateToStep(OnboardingStepTarget.vehicleDetails),
+                              ),
+                            ],
                           ],
                         ),
                       );
@@ -751,41 +763,71 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  // ── Section 2: Vehicle Details Card ──────────────────────
+                  // ── Section 2: Vehicle Details / Fleet Affiliation Card ──
                   AppCard(
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
                     borderColor: isDark ? AppColors.borderDark : AppColors.borderLight,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Vehicle Details',
-                          style: AppTypography.caption(
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                            fontWeight: FontWeight.w600,
+                    child: onboarding.isJoiningFleet
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Fleet Vehicle Provisioning',
+                                style: AppTypography.caption(
+                                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                onboarding.validatedFleetName?.isNotEmpty == true
+                                    ? '${onboarding.validatedFleetName} (${onboarding.fleetCode})'
+                                    : 'Fleet Code: ${onboarding.fleetCode}',
+                                style: AppTypography.body(
+                                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Personal vehicle documents are skipped automatically. Your Fleet Manager will assign verified fleet vehicles & shift hours after identity approval.',
+                                style: AppTypography.caption(
+                                  color: isDark ? AppColors.primaryLight : AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Vehicle Details',
+                                style: AppTypography.caption(
+                                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                '${onboarding.carModel.isNotEmpty ? onboarding.carModel : '—'} • ${onboarding.vehicleType.isNotEmpty ? onboarding.vehicleType : '—'} • ${onboarding.color.isNotEmpty ? onboarding.color : '—'}${onboarding.modelYear.isNotEmpty ? ' • ${onboarding.modelYear}' : ''}',
+                                style: AppTypography.body(
+                                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                onboarding.registrationNumber.isNotEmpty
+                                    ? onboarding.registrationNumber
+                                    : '—',
+                                style: AppTypography.caption(
+                                  color: isDark ? AppColors.primaryLight : AppColors.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          '${onboarding.carModel.isNotEmpty ? onboarding.carModel : '—'} • ${onboarding.vehicleType.isNotEmpty ? onboarding.vehicleType : '—'} • ${onboarding.color.isNotEmpty ? onboarding.color : '—'}${onboarding.modelYear.isNotEmpty ? ' • ${onboarding.modelYear}' : ''}',
-                          style: AppTypography.body(
-                            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          onboarding.registrationNumber.isNotEmpty
-                              ? onboarding.registrationNumber
-                              : '—',
-                          style: AppTypography.caption(
-                            color: isDark ? AppColors.primaryLight : AppColors.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
 
@@ -798,14 +840,16 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                       valueListenable: DigioService.instance.latestByTypeNotifier,
                       builder: (context, latest, _) {
                         final vDocs = DigioService.verifiedDocsFromMap(latest);
+                        final bool skipVeh = onboarding.isJoiningFleet;
                         final bool hasDl = onboarding.isDlSatisfied || vDocs['dl'] == true;
-                        final bool hasRcF = onboarding.isRcFrontSatisfied || vDocs['rc'] == true;
-                        final bool hasRcB = onboarding.isRcBackSatisfied || vDocs['rc'] == true;
-                        final bool hasIns = onboarding.isInsuranceSatisfied || vDocs['insurance'] == true;
-                        final bool hasVeh = onboarding.vehiclePhotoUrl != null;
+                        final bool hasRcF = !skipVeh && (onboarding.isRcFrontSatisfied || vDocs['rc'] == true);
+                        final bool hasRcB = !skipVeh && (onboarding.isRcBackSatisfied || vDocs['rc'] == true);
+                        final bool hasIns = !skipVeh && (onboarding.isInsuranceSatisfied || vDocs['insurance'] == true);
+                        final bool hasVeh = !skipVeh && onboarding.vehiclePhotoUrl != null;
                         final bool hasAadF = onboarding.isAadhaarFrontSatisfied || vDocs['aadhaar'] == true;
                         final bool hasAadB = onboarding.isAadhaarBackSatisfied || vDocs['aadhaar'] == true;
                         final bool hasPan = onboarding.isPanSatisfied || vDocs['pan'] == true;
+                        final int totalDocs = skipVeh ? 4 : (hasVeh ? 8 : 7);
                         final int readyCount = (hasDl ? 1 : 0) +
                             (hasRcF ? 1 : 0) +
                             (hasRcB ? 1 : 0) +
@@ -820,7 +864,7 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                           ('AADHAAR_MASK', 'Aadhaar', latest['AADHAAR_MASK']?['verified'] == true || vDocs['aadhaar'] == true),
                           ('PAN', 'PAN', vDocs['pan'] == true),
                           ('DRIVING_LICENSE', 'DL', vDocs['dl'] == true),
-                          ('VEHICLE_RC', 'Vehicle RC', vDocs['rc'] == true),
+                          if (!skipVeh) ('VEHICLE_RC', 'Vehicle RC', vDocs['rc'] == true),
                           ('FACE_MATCH', 'Face Match', latest['FACE_MATCH']?['verified'] == true),
                         ];
 
@@ -841,7 +885,7 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '$readyCount/${hasVeh ? 8 : 7} Ready',
+                                  '$readyCount/$totalDocs Ready',
                                   style: AppTypography.caption(
                                     color: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
                                     fontWeight: FontWeight.bold,
@@ -855,14 +899,16 @@ class _OnboardingReviewScreenState extends State<OnboardingReviewScreen> {
                               child: Row(
                                 children: [
                                   _buildDocThumbnail('DL', Icons.badge, hasDl, isDark),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  _buildDocThumbnail('RC Front', Icons.description, hasRcF, isDark),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  _buildDocThumbnail('Commercial Permit', Icons.description_outlined, hasRcB, isDark),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  _buildDocThumbnail('Insurance', Icons.verified_user, hasIns, isDark),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  _buildDocThumbnail('Vehicle', Icons.directions_car, hasVeh, isDark),
+                                  if (!skipVeh) ...[
+                                    const SizedBox(width: AppSpacing.sm),
+                                    _buildDocThumbnail('RC Front', Icons.description, hasRcF, isDark),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    _buildDocThumbnail('Commercial Permit', Icons.description_outlined, hasRcB, isDark),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    _buildDocThumbnail('Insurance', Icons.verified_user, hasIns, isDark),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    _buildDocThumbnail('Vehicle', Icons.directions_car, hasVeh, isDark),
+                                  ],
                                   const SizedBox(width: AppSpacing.sm),
                                   _buildDocThumbnail('Aadhar Front', Icons.credit_card, hasAadF, isDark),
                                   const SizedBox(width: AppSpacing.sm),

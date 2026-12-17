@@ -250,6 +250,42 @@ export class DriverProfileDto {
   fleetId?: string;
   fleetName?: string;
   fleetCode?: string;
+  fleetStatus?: string;
+  serverNow?: string;
+  canGoOnlineNow?: boolean;
+  onlineBlockReason?: string;
+  activeShift?: {
+    id: string;
+    title: string;
+    shiftStart: string;
+    shiftEnd: string;
+    effectiveGoOnlineAt: string;
+    earlyCheckInMinutes: number;
+    vehicle?: {
+      id: string;
+      registrationNumber: string;
+      vehicleType: string;
+      make?: string;
+      model: string;
+      color?: string;
+    } | null;
+  } | null;
+  upcomingShifts?: Array<{
+    id: string;
+    title: string;
+    shiftStart: string;
+    shiftEnd: string;
+    effectiveGoOnlineAt: string;
+    earlyCheckInMinutes: number;
+    vehicle?: {
+      id: string;
+      registrationNumber: string;
+      vehicleType: string;
+      make?: string;
+      model: string;
+      color?: string;
+    } | null;
+  }>;
   trustScore?: number;
   averageRating?: number;
   ratingCount?: number;
@@ -609,6 +645,21 @@ export class SubmitDocumentUpdateDto {
   @IsOptional()
   @IsString()
   reason?: string;
+}
+
+export class ReviewDriverBankDto {
+  @IsIn(['VERIFIED', 'REJECTED'], {
+    message: 'Bank verification status must be VERIFIED or REJECTED',
+  })
+  status!: 'VERIFIED' | 'REJECTED';
+
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 

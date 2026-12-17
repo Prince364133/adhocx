@@ -1819,5 +1819,106 @@ describe('AdminService Unit Tests', () => {
         }),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('should surface driver bank details cleanly and support reviewDriverBank VERIFIED/REJECTED', async () => {
+      db.driver.findUnique.mockResolvedValueOnce({
+        id: 'drv-bank-1',
+        userId: 'usr-bank-1',
+        fullName: 'Suresh Verma',
+        phone: '+919876543210',
+        verificationStatus: VerificationStatus.UNDER_REVIEW,
+        kycDocuments: {
+          bankAccountName: 'Suresh Verma',
+          bankAccountNumber: '123456789012',
+          bankIfsc: 'HDFC0001234',
+          bankName: 'HDFC Bank',
+          bankVerificationStatus: 'PENDING',
+          bankVerificationSubmittedAt: '2026-12-17T08:00:00.000Z',
+        },
+        vehicles: [],
+        trips: [],
+        corporateRoutes: [],
+        createdAt: new Date('2026-12-17T00:00:00Z'),
+        updatedAt: new Date('2026-12-17T08:00:00Z'),
+        user: { email: 'suresh@example.com', status: 'ACTIVE' },
+      });
+
+      const detailsForAdmin: any = await serviceWithStorage.getDriverDetails('drv-bank-1', 'ADMIN');
+      expect(detailsForAdmin.bankAccountName).toBe('Suresh Verma');
+      expect(detailsForAdmin.bankAccountNumber).toBe('123456789012');
+      expect(detailsForAdmin.bankIfsc).toBe('HDFC0001234');
+      expect(detailsForAdmin.bankVerificationStatus).toBe('PENDING');
+
+      db.driver.findUnique.mockResolvedValueOnce({
+        id: 'drv-bank-1',
+        userId: 'usr-bank-1',
+        fullName: 'Suresh Verma',
+        kycDocuments: {
+          bankAccountName: 'Suresh Verma',
+          bankAccountNumber: '123456789012',
+          bankIfsc: 'HDFC0001234',
+          bankName: 'HDFC Bank',
+          bankVerificationStatus: 'PENDING',
+        },
+      });
+      db.driver.update.mockResolvedValueOnce({ id: 'drv-bank-1' });
+
+      const approved = await serviceWithStorage.reviewDriverBank('drv-bank-1', 'admin-1', {
+        status: 'VERIFIED',
+      });
+      expect(approved.bankVerificationStatus).toBe('VERIFIED');
+      expect(db.driver.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'drv-bank-1' },
+          data: expect.objectContaining({
+            kycDocuments: expect.objectContaining({
+              bankVerificationStatus: 'VERIFIED',
+              bankVerified: true,
+              bankVerificationReason: null,
+            }),
+          }),
+        }),
+      );
+
+      db.driver.findUnique.mockResolvedValueOnce({
+        id: 'drv-bank-1',
+        userId: 'usr-bank-1',
+        fullName: 'Suresh Verma',
+        kycDocuments: {
+          bankAccountName: 'Suresh Verma',
+          bankAccountNumber: '123456789012',
+          bankIfsc: 'HDFC0001234',
+          bankName: 'HDFC Bank',
+          bankVerificationStatus: 'PENDING',
+        },
+      });
+      await expect(
+        serviceWithStorage.reviewDriverBank('drv-bank-1', 'admin-1', {
+          status: 'REJECTED',
+          reason: '   ',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      db.driver.findUnique.mockResolvedValueOnce({
+        id: 'drv-bank-1',
+        userId: 'usr-bank-1',
+        fullName: 'Suresh Verma',
+        kycDocuments: {
+          bankAccountName: 'Suresh Verma',
+          bankAccountNumber: '123456789012',
+          bankIfsc: 'HDFC0001234',
+          bankName: 'HDFC Bank',
+          bankVerificationStatus: 'PENDING',
+        },
+      });
+      db.driver.update.mockResolvedValueOnce({ id: 'drv-bank-1' });
+
+      const rejected = await serviceWithStorage.reviewDriverBank('drv-bank-1', 'admin-1', {
+        status: 'REJECTED',
+        reason: 'Account holder name mismatch',
+      });
+      expect(rejected.bankVerificationStatus).toBe('REJECTED');
+      expect(rejected.bankVerificationReason).toBe('Account holder name mismatch');
+    });
   });
 });

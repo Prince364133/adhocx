@@ -31,6 +31,10 @@ interface DigioVerificationPanelProps {
   item: VerificationItem;
   /** Called whenever the driver's compliance alerts are (re)loaded. */
   onAlertsChange?: (alerts: DigioComplianceAlert[]) => void;
+  /** Called after bank verification succeeds so parent can refresh driver & queue state. */
+  onBankUpdated?: () => Promise<void> | void;
+  /** External counter to re-fetch Digio verifications without remounting the panel. */
+  refreshTrigger?: number;
 }
 
 const DRIVER_CHECK_LABELS: Array<{ key: string; label: string }> = [
@@ -44,6 +48,8 @@ const DRIVER_CHECK_LABELS: Array<{ key: string; label: string }> = [
 export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
   item,
   onAlertsChange,
+  onBankUpdated,
+  refreshTrigger = 0,
 }) => {
   const [data, setData] = useState<DigioEntityVerificationsResponse | null>(
     null,
@@ -62,9 +68,11 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
   const [dlInput, setDlInput] = useState("");
   const [dobInput, setDobInput] = useState("");
   const [rcInput, setRcInput] = useState(item.vehiclePlate || "");
-  const [bankAccountInput, setBankAccountInput] = useState("");
-  const [bankIfscInput, setBankIfscInput] = useState("");
-  const [bankHolderInput, setBankHolderInput] = useState(item.name || "");
+  const [bankAccountInput, setBankAccountInput] = useState(item.bankAccountNumber || "");
+  const [bankIfscInput, setBankIfscInput] = useState(item.bankIfsc || "");
+  const [bankHolderInput, setBankHolderInput] = useState(
+    item.bankAccountName || item.name || "",
+  );
 
   const isDriver = item.entityType === "DRIVER";
 
@@ -86,9 +94,19 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
   useEffect(() => {
     setRcInput(item.vehiclePlate || "");
-    setBankHolderInput(item.name || "");
+    setBankAccountInput(item.bankAccountNumber || "");
+    setBankIfscInput(item.bankIfsc || "");
+    setBankHolderInput(item.bankAccountName || item.name || "");
     loadVerifications();
-  }, [loadVerifications, item.vehiclePlate, item.name]);
+  }, [
+    loadVerifications,
+    item.vehiclePlate,
+    item.bankAccountNumber,
+    item.bankIfsc,
+    item.bankAccountName,
+    item.name,
+    refreshTrigger,
+  ]);
 
   useEffect(() => {
     if (data) {
@@ -146,6 +164,7 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
         `${label}: ${res?.complianceNotes || res?.status || "Completed"}`,
       );
       await loadVerifications();
+      await onBankUpdated?.();
     } catch (err: any) {
       setErrorMsg(`${label} failed: ${err?.message || "Unknown error"}`);
     } finally {
@@ -399,7 +418,10 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
               ((def.key === "PAN" && digilockerVerifiedDocs.pan) ||
                 (def.key === "DRIVING_LICENSE" && digilockerVerifiedDocs.dl) ||
                 (def.key === "VEHICLE_RC" && digilockerVerifiedDocs.rc));
-            return Boolean(rec?.verified) || verifiedViaDigilocker;
+            const hasSubmittedBank =
+              def.key === "BANK_ACCOUNT" &&
+              Boolean(item.bankAccountNumber && item.bankIfsc);
+            return Boolean(rec) || verifiedViaDigilocker || hasSubmittedBank;
           }).map((def) => {
             const rec = latest[def.key];
             const verifiedViaDigilocker =
@@ -407,6 +429,10 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
               ((def.key === "PAN" && digilockerVerifiedDocs.pan) ||
                 (def.key === "DRIVING_LICENSE" && digilockerVerifiedDocs.dl) ||
                 (def.key === "VEHICLE_RC" && digilockerVerifiedDocs.rc));
+            const isSubmittedBankUnchecked =
+              def.key === "BANK_ACCOUNT" &&
+              !rec &&
+              Boolean(item.bankAccountNumber && item.bankIfsc);
             return (
               <div
                 key={def.key}
@@ -426,23 +452,47 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
                     >
                       <CheckCircle2 size={12} /> Verified by DigiLocker
                     </span>
+                  ) : isSubmittedBankUnchecked ? (
+                    <span
+                      className="inline-flex items-center gap-1 text-caption font-bold"
+                      style={{
+                        color:
+                          item.bankVerificationStatus === "VERIFIED"
+                            ? "#10b981"
+                            : item.bankVerificationStatus === "REJECTED"
+                              ? "#f43f5e"
+                              : "#f59e0b",
+                      }}
+                    >
+                      {item.bankVerificationStatus === "VERIFIED"
+                        ? "Verified Manually"
+                        : item.bankVerificationStatus === "REJECTED"
+                          ? "Rejected"
+                          : "Submitted · Pending"}
+                    </span>
                   ) : (
                     renderBadge(undefined)
                   )}
                 </div>
-                {rec?.identifier && (
+                {(rec?.identifier || isSubmittedBankUnchecked) && (
                   <div className="text-caption text-muted mt-1">
-                    {rec.identifier}
+                    {rec?.identifier ||
+                      `••••${String(item.bankAccountNumber).slice(-4)}@${item.bankIfsc}`}
                   </div>
                 )}
-                {rec?.verifiedName && (
+                {(rec?.verifiedName || (isSubmittedBankUnchecked && item.bankAccountName)) && (
                   <div className="text-caption text-secondary mt-snug font-semibold">
-                    {rec.verifiedName}
+                    {rec?.verifiedName || item.bankAccountName}
                   </div>
                 )}
                 {rec?.complianceNotes && (
                   <div className="text-micro text-muted mt-compact">
                     {rec.complianceNotes}
+                  </div>
+                )}
+                {isSubmittedBankUnchecked && item.bankName && (
+                  <div className="text-micro text-muted mt-compact">
+                    {item.bankName}
                   </div>
                 )}
               </div>
@@ -872,6 +922,7 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
                       accountNumber: bankAccountInput.trim(),
                       ifsc: bankIfscInput.trim(),
                       accountHolderName: bankHolderInput.trim() || undefined,
+                      saveToDriverProfile: true,
                       targetDriverId: item.id,
                     }),
                   );

@@ -28,6 +28,7 @@ import { AuditService } from '../audit/audit.service';
 import { LocationsService } from '../locations/locations.service';
 import { ReferralsService } from './referrals/referrals.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { resolveFleetDriverShiftState } from '../../common/utils/fleet-shift.helper';
 import { recordDriverAvailabilityChange, runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
 
 @Injectable()
@@ -443,6 +444,32 @@ export class DriversService {
       ];
 
       const driverId = 'DRV' + (driver.id.replace(/-/g, '').substring(0, 6).toUpperCase());
+      const shiftNow = new Date();
+      const shiftState = driver.fleetId
+        ? await resolveFleetDriverShiftState(this.db, driver as any, shiftNow)
+        : null;
+      const serializeShift = (s: any) =>
+        s
+          ? {
+              id: s.id,
+              title: s.title,
+              shiftStart: s.shiftStart.toISOString(),
+              shiftEnd: s.shiftEnd.toISOString(),
+              effectiveGoOnlineAt: s.effectiveGoOnlineAt.toISOString(),
+              earlyCheckInMinutes: s.earlyCheckInMinutes,
+              vehicle: s.vehicle
+                ? {
+                    id: s.vehicle.id,
+                    registrationNumber: s.vehicle.registrationNumber,
+                    vehicleType: s.vehicle.vehicleType,
+                    make: s.vehicle.make,
+                    model: s.vehicle.model,
+                    color: s.vehicle.color,
+                  }
+                : null,
+            }
+          : null;
+      const activeShiftVehicle = shiftState?.activeShift?.vehicle;
 
       return {
         id: driver.id,
@@ -456,17 +483,24 @@ export class DriversService {
         verificationType: ((driver as any).verificationType || VerificationType.ONBOARDING_VERIFICATION) as VerificationType,
         pendingDocumentChanges: (driver as any).pendingDocumentChanges || undefined,
         availabilityStatus: driver.availabilityStatus as DriverAvailability,
-        vehicleType: driver.vehicleType || undefined,
-        vehicleModel: driver.vehicleModel || undefined,
-        vehiclePlate: driver.vehiclePlate || undefined,
+        vehicleType: activeShiftVehicle?.vehicleType || driver.vehicleType || undefined,
+        vehicleModel: activeShiftVehicle?.model || driver.vehicleModel || undefined,
+        vehiclePlate: activeShiftVehicle?.registrationNumber || driver.vehiclePlate || undefined,
+        serverNow: shiftNow.toISOString(),
         ...(driver.fleetId
           ? {
               isFleetDriver: true,
               fleetId: driver.fleetId,
               fleetName: driver.fleet?.name || undefined,
               fleetCode: driver.fleet?.code || undefined,
+              fleetStatus: shiftState?.fleetStatus,
+              canGoOnlineNow: shiftState?.canGoOnlineNow ?? false,
+              onlineBlockReason: shiftState?.onlineBlockReason,
+              activeShift: serializeShift(shiftState?.activeShift),
+              upcomingShifts: (shiftState?.upcomingShifts || []).map((s) => serializeShift(s)!),
             }
           : {
+              canGoOnlineNow: true,
               walletBalance: Number(driver.walletBalance),
               ...(kyc.draftFleetCode
                 ? {
@@ -862,15 +896,71 @@ export class DriversService {
       dto.status,
     );
 
+    const now = new Date();
+    let shiftSyncData: Record<string, any> = {};
+    let activatedShiftId: string | undefined;
+
+    if (driver.fleetId && dto.status !== DriverAvailability.OFFLINE) {
+      const shiftState = await resolveFleetDriverShiftState(this.db, driver as any, now);
+      if (!shiftState.canGoOnlineNow || !shiftState.activeShift?.vehicle) {
+        const nextShift = shiftState.upcomingShifts[0];
+        const reasonMessages: Record<string, string> = {
+          FLEET_SUSPENDED:
+            'Your fleet account is currently suspended or inactive. Contact your fleet manager.',
+          SHIFT_VEHICLE_UNVERIFIED:
+            'The vehicle assigned to your shift is not verified yet.',
+          OUTSIDE_SHIFT_WINDOW: nextShift
+            ? `You can only go online during your assigned shift window (${nextShift.title}).`
+            : 'You can only go online during your assigned shift hours.',
+          NO_SHIFT_ASSIGNED:
+            'No active shift is assigned to you right now. Contact your fleet manager to schedule a shift.',
+        };
+        const code = shiftState.onlineBlockReason || 'OUTSIDE_SHIFT_WINDOW';
+        throw new ForbiddenException({
+          statusCode: 403,
+          code,
+          errorCode: code,
+          message: reasonMessages[code] || reasonMessages.OUTSIDE_SHIFT_WINDOW,
+          serverNow: now.toISOString(),
+          nextShift: nextShift
+            ? {
+                id: nextShift.id,
+                title: nextShift.title,
+                shiftStart: nextShift.shiftStart.toISOString(),
+                shiftEnd: nextShift.shiftEnd.toISOString(),
+                effectiveGoOnlineAt: nextShift.effectiveGoOnlineAt.toISOString(),
+              }
+            : null,
+        });
+      }
+
+      activatedShiftId = shiftState.activeShift.id;
+      shiftSyncData = {
+        vehicleType: shiftState.activeShift.vehicle.vehicleType,
+        vehiclePlate: shiftState.activeShift.vehicle.registrationNumber,
+        vehicleModel: shiftState.activeShift.vehicle.model,
+      };
+    }
+
     const updated = await this.db.driver.update({
       where: { userId },
       data: {
         availabilityStatus: dto.status,
         currentLat: dto.currentLocation?.latitude ?? driver.currentLat,
         currentLng: dto.currentLocation?.longitude ?? driver.currentLng,
-        lastLocationAt: dto.currentLocation ? new Date() : driver.lastLocationAt,
+        lastLocationAt: dto.currentLocation ? now : driver.lastLocationAt,
+        ...shiftSyncData,
       },
     });
+
+    if (activatedShiftId && (this.db as any).fleetShift?.updateMany) {
+      await (this.db as any).fleetShift
+        .updateMany({
+          where: { id: activatedShiftId, status: 'SCHEDULED' },
+          data: { status: 'ACTIVE', actualStartedAt: now },
+        })
+        .catch(() => undefined);
+    }
 
     // Keep the Redis GEO / H3 dispatch index in sync with availability.
     await this.syncSpatialIndex(updated);
@@ -977,6 +1067,7 @@ export class DriversService {
     rcBackUrl?: string;
     insuranceDocUrl?: string;
     profilePhotoUrl?: string;
+    isFleetDriver?: boolean;
     digilockerVerifiedDocs?: Record<string, any>;
   }): void {
     const dlkr = params.digilockerVerifiedDocs || {};
@@ -1022,33 +1113,35 @@ export class DriversService {
       missing.push('PAN Card');
     }
 
-    // 3. Vehicle Details & Documents
-    if (!params.vehicleType || !params.vehicleType.trim()) {
-      missing.push('Vehicle Category');
-    }
-    if (!params.plate || params.plate.trim().length < 6) {
-      missing.push('Vehicle Registration Plate');
-    }
-    if (!params.vehicleModel || params.vehicleModel.trim().length < 2 || params.vehicleModel === 'Commercial Fleet') {
-      missing.push('Vehicle Model Name');
-    }
-    const yearTrimmed = (params.modelYear || '').trim();
-    const parsedYear = /^\d{4}$/.test(yearTrimmed) ? Number(yearTrimmed) : NaN;
-    const maxAllowedYear = new Date().getFullYear() + 1;
-    if (!Number.isInteger(parsedYear) || parsedYear < 1990 || parsedYear > maxAllowedYear) {
-      missing.push(`Vehicle Model Year (1990-${maxAllowedYear})`);
-    }
-    if (!params.vehicleColor || params.vehicleColor.trim().length < 2) {
-      missing.push('Vehicle Color');
-    }
-    if (!params.rcFrontUrl && dlkr.rc !== true) {
-      missing.push('Vehicle RC (Front)');
-    }
-    if (!params.rcBackUrl && dlkr.rc !== true) {
-      missing.push('Vehicle RC (Back) / Commercial Permit');
-    }
-    if (!params.insuranceDocUrl && dlkr.insurance !== true) {
-      missing.push('Commercial Vehicle Insurance');
+    // 3. Vehicle Details & Documents (skipped for drivers onboarding with a Fleet Code — fleets provide vehicles)
+    if (!params.isFleetDriver) {
+      if (!params.vehicleType || !params.vehicleType.trim()) {
+        missing.push('Vehicle Category');
+      }
+      if (!params.plate || params.plate.trim().length < 6) {
+        missing.push('Vehicle Registration Plate');
+      }
+      if (!params.vehicleModel || params.vehicleModel.trim().length < 2 || params.vehicleModel === 'Commercial Fleet') {
+        missing.push('Vehicle Model Name');
+      }
+      const yearTrimmed = (params.modelYear || '').trim();
+      const parsedYear = /^\d{4}$/.test(yearTrimmed) ? Number(yearTrimmed) : NaN;
+      const maxAllowedYear = new Date().getFullYear() + 1;
+      if (!Number.isInteger(parsedYear) || parsedYear < 1990 || parsedYear > maxAllowedYear) {
+        missing.push(`Vehicle Model Year (1990-${maxAllowedYear})`);
+      }
+      if (!params.vehicleColor || params.vehicleColor.trim().length < 2) {
+        missing.push('Vehicle Color');
+      }
+      if (!params.rcFrontUrl && dlkr.rc !== true) {
+        missing.push('Vehicle RC (Front)');
+      }
+      if (!params.rcBackUrl && dlkr.rc !== true) {
+        missing.push('Vehicle RC (Back) / Commercial Permit');
+      }
+      if (!params.insuranceDocUrl && dlkr.insurance !== true) {
+        missing.push('Commercial Vehicle Insurance');
+      }
     }
 
     // 4. Face Verification
@@ -1076,16 +1169,31 @@ export class DriversService {
       ...(existingKyc.digilockerVerifiedDocs || {}),
     };
 
+    // Resolve Fleet Code association BEFORE KYC validation so Fleet drivers cleanly skip personal vehicle docs
+    const fleetCodeInput =
+      dto.fleetCode === undefined
+        ? existingKyc.draftFleetCode?.trim()
+        : dto.fleetCode.trim();
+    const resolvedFleet = fleetCodeInput
+      ? await this.resolveValidFleetByCode(fleetCodeInput)
+      : null;
+    const isFleetKyc = Boolean(
+      resolvedFleet || (existingDriver?.fleetId && dto.fleetCode !== ''),
+    );
+
     const profilePhotoUrl = dto.profilePhotoUrl || existingKyc.profilePhotoUrl || undefined;
     const dlFrontUrl = dto.dlFrontUrl || existingDriver?.dlFrontUrl || existingKyc.dlFrontUrl || undefined;
-    const rcFrontUrl =
-      dto.rcFrontUrl || dto.rcDocUrl || existingKyc.rcFrontUrl || existingDriver?.rcDocUrl || existingKyc.rcDocUrl || undefined;
-    const rcBackUrl = dto.rcBackUrl || existingKyc.rcBackUrl || undefined;
-    const rcDocUrl = rcFrontUrl || dto.rcDocUrl || existingDriver?.rcDocUrl || undefined;
-    const insuranceDocUrl =
-      dto.insuranceDocUrl || existingDriver?.insuranceDocUrl || existingKyc.insuranceDocUrl || undefined;
-    const vehiclePhotoUrl =
-      dto.vehiclePhotoUrl || existingDriver?.vehiclePhotoUrl || existingKyc.vehiclePhotoUrl || undefined;
+    const rcFrontUrl = isFleetKyc
+      ? undefined
+      : dto.rcFrontUrl || dto.rcDocUrl || existingKyc.rcFrontUrl || existingDriver?.rcDocUrl || existingKyc.rcDocUrl || undefined;
+    const rcBackUrl = isFleetKyc ? undefined : dto.rcBackUrl || existingKyc.rcBackUrl || undefined;
+    const rcDocUrl = isFleetKyc ? undefined : rcFrontUrl || dto.rcDocUrl || existingDriver?.rcDocUrl || undefined;
+    const insuranceDocUrl = isFleetKyc
+      ? undefined
+      : dto.insuranceDocUrl || existingDriver?.insuranceDocUrl || existingKyc.insuranceDocUrl || undefined;
+    const vehiclePhotoUrl = isFleetKyc
+      ? undefined
+      : dto.vehiclePhotoUrl || existingDriver?.vehiclePhotoUrl || existingKyc.vehiclePhotoUrl || undefined;
     const aadharFrontUrl =
       dto.aadharFrontUrl || existingDriver?.aadharFrontUrl || existingKyc.aadharFrontUrl || undefined;
     const aadharBackUrl =
@@ -1105,10 +1213,11 @@ export class DriversService {
       ...(panDocUrl ? [{ id: 'doc_pan', documentType: 'PAN_CARD', title: 'PAN Card', fileUrl: panDocUrl, verified: false, uploadedAt: new Date().toISOString() }] : []),
     ];
 
-    const plate =
-      (dto.rcNumber || dto.vehicle?.registrationNumber || dto.vehiclePlate || existingDriver?.vehiclePlate)
-        ?.trim()
-        .toUpperCase() || undefined;
+    const plate = isFleetKyc
+      ? undefined
+      : (dto.rcNumber || dto.vehicle?.registrationNumber || dto.vehiclePlate || existingDriver?.vehiclePlate)
+          ?.trim()
+          .toUpperCase() || undefined;
     const rawLicense = dto.licenseNumber?.trim().toUpperCase();
     const isSyntheticLicense =
       !rawLicense ||
@@ -1119,21 +1228,26 @@ export class DriversService {
       (!isSyntheticLicense ? rawLicense : undefined) ||
       existingKyc.dlNumber;
     const cleanPanNumber = dto.panNumber?.trim().toUpperCase() || existingKyc.panNumber || undefined;
-    const cleanRcNumber = dto.rcNumber?.trim().toUpperCase() || plate;
-    const rawVehicleType = dto.vehicle?.type || dto.vehicleType || existingDriver?.vehicleType;
-    const rawVehicleModel = (dto.vehicle?.model || dto.vehicleModel || existingDriver?.vehicleModel || '').trim();
-    const cleanVehicleColor =
-      (dto.vehicleColor || dto.color || dto.vehicle?.color || existingKyc.vehicleColor || '').trim() || undefined;
-    const cleanModelYear =
-      (dto.modelYear || dto.vehicleYear || dto.vehicle?.modelYear || dto.vehicle?.year || existingKyc.modelYear || '')
-        .toString()
-        .trim() || undefined;
-    const cleanInsurancePolicy =
-      (dto.insurancePolicyNumber || dto.vehicle?.insurancePolicyNumber || existingKyc.insurancePolicyNumber || '').trim().toUpperCase() || undefined;
-    const cleanInsuranceCompany =
-      (dto.insuranceCompany || dto.vehicle?.insuranceCompany || existingKyc.insuranceCompany || '').trim() || undefined;
-    const cleanInsuranceExpiry =
-      (dto.insuranceExpiry || dto.vehicle?.insuranceExpiry || existingKyc.insuranceExpiry || '').trim() || undefined;
+    const cleanRcNumber = isFleetKyc ? undefined : dto.rcNumber?.trim().toUpperCase() || plate;
+    const rawVehicleType = isFleetKyc ? undefined : dto.vehicle?.type || dto.vehicleType || existingDriver?.vehicleType;
+    const rawVehicleModel = isFleetKyc ? '' : (dto.vehicle?.model || dto.vehicleModel || existingDriver?.vehicleModel || '').trim();
+    const cleanVehicleColor = isFleetKyc
+      ? undefined
+      : (dto.vehicleColor || dto.color || dto.vehicle?.color || existingKyc.vehicleColor || '').trim() || undefined;
+    const cleanModelYear = isFleetKyc
+      ? undefined
+      : (dto.modelYear || dto.vehicleYear || dto.vehicle?.modelYear || dto.vehicle?.year || existingKyc.modelYear || '')
+          .toString()
+          .trim() || undefined;
+    const cleanInsurancePolicy = isFleetKyc
+      ? undefined
+      : (dto.insurancePolicyNumber || dto.vehicle?.insurancePolicyNumber || existingKyc.insurancePolicyNumber || '').trim().toUpperCase() || undefined;
+    const cleanInsuranceCompany = isFleetKyc
+      ? undefined
+      : (dto.insuranceCompany || dto.vehicle?.insuranceCompany || existingKyc.insuranceCompany || '').trim() || undefined;
+    const cleanInsuranceExpiry = isFleetKyc
+      ? undefined
+      : (dto.insuranceExpiry || dto.vehicle?.insuranceExpiry || existingKyc.insuranceExpiry || '').trim() || undefined;
     const parsedInsuranceExpiry = cleanInsuranceExpiry ? new Date(cleanInsuranceExpiry) : null;
     const validInsuranceExpiry =
       parsedInsuranceExpiry && !Number.isNaN(parsedInsuranceExpiry.getTime())
@@ -1173,14 +1287,15 @@ export class DriversService {
       rcBackUrl,
       insuranceDocUrl,
       profilePhotoUrl,
+      isFleetDriver: isFleetKyc,
       digilockerVerifiedDocs: dlkrDocs,
     });
 
-    if (!rawVehicleType) {
+    if (!isFleetKyc && !rawVehicleType) {
       throw new BadRequestException('Select a vehicle category from the active pricing catalogue before submitting KYC.');
     }
-    const vehicleType = await this.getActiveVehicleCategory(rawVehicleType);
-    const vehicleModel = rawVehicleModel || 'Commercial Fleet';
+    const vehicleType = rawVehicleType ? await this.getActiveVehicleCategory(rawVehicleType) : undefined;
+    const vehicleModel = isFleetKyc ? undefined : rawVehicleModel || 'Commercial Fleet';
 
     if (cleanEmail && cleanEmail !== userForKyc?.email?.toLowerCase()) {
       const existing = await this.db.user.findUnique({
@@ -1236,16 +1351,7 @@ export class DriversService {
       }
     }
 
-    // An explicitly submitted empty fleetCode means the user cleared the
-    // field — do NOT fall back to the stored draft in that case, otherwise a
-    // once-entered fleet code can never be removed and keeps auto-applying.
-    const fleetCodeInput =
-      dto.fleetCode === undefined
-        ? existingKyc.draftFleetCode?.trim()
-        : dto.fleetCode.trim();
-    const resolvedFleet = fleetCodeInput
-      ? await this.resolveValidFleetByCode(fleetCodeInput)
-      : null;
+    // Fleet association was already resolved above; enforce no cross-fleet hijack on existing drivers.
 
     if (existingDriver) {
       if (resolvedFleet) {
@@ -1290,15 +1396,26 @@ export class DriversService {
           ...(resolvedFleet && !existingDriver.fleetId
             ? { fleetId: resolvedFleet.fleet.id, fleetAssignedAt: new Date() }
             : {}),
-          ...(plate ? { vehiclePlate: plate } : {}),
-          vehicleType,
-          vehicleModel,
+          ...(isFleetKyc
+            ? {
+                vehiclePlate: null,
+                vehicleType: null,
+                vehicleModel: null,
+                rcDocUrl: null,
+                insuranceDocUrl: null,
+                vehiclePhotoUrl: null,
+              }
+            : {
+                ...(plate ? { vehiclePlate: plate } : {}),
+                ...(vehicleType ? { vehicleType } : {}),
+                ...(vehicleModel ? { vehicleModel } : {}),
+                rcDocUrl: rcDocUrl || existingDriver.rcDocUrl,
+                insuranceDocUrl: insuranceDocUrl || existingDriver.insuranceDocUrl,
+                vehiclePhotoUrl: vehiclePhotoUrl || existingDriver.vehiclePhotoUrl,
+              }),
           ...(cleanName ? { fullName: cleanName } : {}),
           ...(effectivePhoneToSave ? { phone: effectivePhoneToSave } : {}),
           dlFrontUrl: dlFrontUrl || existingDriver.dlFrontUrl,
-          rcDocUrl: rcDocUrl || existingDriver.rcDocUrl,
-          insuranceDocUrl: insuranceDocUrl || existingDriver.insuranceDocUrl,
-          vehiclePhotoUrl: vehiclePhotoUrl || existingDriver.vehiclePhotoUrl,
           aadharFrontUrl: aadharFrontUrl || existingDriver.aadharFrontUrl,
           aadharBackUrl: aadharBackUrl || existingDriver.aadharBackUrl,
           panDocUrl: panDocUrl || existingDriver.panDocUrl,
@@ -1313,7 +1430,7 @@ export class DriversService {
         });
       } catch (_) {}
 
-      if (plate && this.db.vehicle) {
+      if (!isFleetKyc && plate && vehicleType && vehicleModel && this.db.vehicle) {
         const driverVehicle = await this.db.vehicle.findFirst({
           where: { driverId: existingDriver.id },
         });
@@ -1423,13 +1540,13 @@ export class DriversService {
           ...(resolvedFleet
             ? { fleetId: resolvedFleet.fleet.id, fleetAssignedAt: new Date() }
             : {}),
-          vehiclePlate: plate,
-          vehicleType,
-          vehicleModel,
+          vehiclePlate: plate ?? null,
+          vehicleType: vehicleType ?? null,
+          vehicleModel: vehicleModel ?? null,
           dlFrontUrl,
-          rcDocUrl,
-          insuranceDocUrl,
-          vehiclePhotoUrl,
+          rcDocUrl: rcDocUrl ?? null,
+          insuranceDocUrl: insuranceDocUrl ?? null,
+          vehiclePhotoUrl: vehiclePhotoUrl ?? null,
           aadharFrontUrl,
           aadharBackUrl,
           panDocUrl,
@@ -1444,7 +1561,7 @@ export class DriversService {
         });
       } catch (_) {}
 
-      if (plate && this.db.vehicle) {
+      if (!isFleetKyc && plate && vehicleType && vehicleModel && this.db.vehicle) {
         await this.db.vehicle.create({
           data: {
             driverId: newDriver.id,

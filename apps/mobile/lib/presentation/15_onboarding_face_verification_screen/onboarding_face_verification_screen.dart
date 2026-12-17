@@ -555,11 +555,13 @@ class _OnboardingFaceVerificationScreenState
         final nextStep = onboarding.nextUnresolvedRejectedStep(
           afterStep: OnboardingStepTarget.faceVerification,
         );
-        if (nextStep == OnboardingStepTarget.vehicleDetails) {
+        if (nextStep == OnboardingStepTarget.vehicleDetails && !onboarding.isJoiningFleet) {
           context.push(AppRoutes.onboardingVehicleScreen);
         } else {
           context.push(AppRoutes.onboardingReviewScreen);
         }
+      } else if (onboarding.isJoiningFleet) {
+        context.push(AppRoutes.onboardingReviewScreen);
       } else {
         context.push(AppRoutes.onboardingVehicleScreen);
       }
@@ -604,11 +606,13 @@ class _OnboardingFaceVerificationScreenState
         final nextStep = onboarding.nextUnresolvedRejectedStep(
           afterStep: OnboardingStepTarget.faceVerification,
         );
-        if (nextStep == OnboardingStepTarget.vehicleDetails) {
+        if (nextStep == OnboardingStepTarget.vehicleDetails && !onboarding.isJoiningFleet) {
           context.push(AppRoutes.onboardingVehicleScreen);
         } else {
           context.push(AppRoutes.onboardingReviewScreen);
         }
+      } else if (onboarding.isJoiningFleet) {
+        context.push(AppRoutes.onboardingReviewScreen);
       } else {
         context.push(AppRoutes.onboardingVehicleScreen);
       }
@@ -640,7 +644,7 @@ class _OnboardingFaceVerificationScreenState
               // ── 5-Step Progress Header ───────────────────────────────
               AppStepperHeader(
                 currentStep: 3,
-                totalSteps: 5,
+                totalSteps: context.watch<OnboardingProvider>().isJoiningFleet ? 4 : 5,
                 onBack: () {
                   if (context.canPop()) {
                     context.pop();

@@ -23,6 +23,7 @@ import {
 } from '@adhocx/contracts';
 import { DatabaseService } from '../../database/database.service';
 import { DispatchService } from '../dispatch/dispatch.service';
+import { resolveFleetDriverShiftState } from '../../common/utils/fleet-shift.helper';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { isFleetDriverRecord, redactPricingFieldsForFleetDriver } from '../../common/utils/fleet-isolation.util';
@@ -446,6 +447,19 @@ export class OffersService {
         });
       }
 
+      let assignedVehicleId: string | undefined;
+      if ((driver as any).fleetId) {
+        const shiftState = await resolveFleetDriverShiftState(tx, driver as any, now);
+        assignedVehicleId = shiftState.activeShift?.vehicle?.id;
+      } else if (tx.vehicle?.findFirst) {
+        const personalVehicle = await tx.vehicle.findFirst({
+          where: { driverId: driver.id, verificationStatus: VerificationStatus.VERIFIED },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true },
+        });
+        assignedVehicleId = personalVehicle?.id;
+      }
+
       // Create Trip record
       const trip = await tx.trip.create({
         data: {
@@ -453,6 +467,7 @@ export class OffersService {
           assignmentId: assignment.id,
           vendorId: requirement.vendorId,
           driverId: driver.id,
+          ...(assignedVehicleId ? { vehicleId: assignedVehicleId } : {}),
           vehicleType: requirement.vehicleType,
           pickupAddress: sanitizeStopAddress(requirement.pickupAddress, 'Pickup Location'),
           dropAddress: customRouteStops.length

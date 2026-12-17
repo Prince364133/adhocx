@@ -37,6 +37,9 @@ export class FleetDriversService {
     if (query.status && query.status !== 'ALL') {
       where.availabilityStatus = query.status;
     }
+    if ((query as any).verificationStatus && (query as any).verificationStatus !== 'ALL') {
+      where.verificationStatus = String((query as any).verificationStatus).trim().toUpperCase();
+    }
     if (query.vehiclePlate) {
       where.vehiclePlate = { contains: query.vehiclePlate.trim(), mode: 'insensitive' };
     }
@@ -85,13 +88,14 @@ export class FleetDriversService {
         fullName: d.fullName,
         phone: d.phone || '',
         verificationStatus: d.verificationStatus,
+        rejectionReason: d.rejectionReason || undefined,
         availabilityStatus: d.availabilityStatus,
         vehiclePlate: d.vehiclePlate || undefined,
         vehicleType: d.vehicleType || undefined,
         vehicleModel: d.vehicleModel || undefined,
         tripsInPeriod,
         earningsInPeriod,
-      };
+      } as any;
     });
 
     return { items, total, page, limit };
@@ -673,7 +677,23 @@ export class FleetDriversService {
         },
       }),
       ...(this.db.vehicle?.deleteMany
-        ? [this.db.vehicle.deleteMany({ where: { driverId } })]
+        ? [this.db.vehicle.deleteMany({ where: { driverId, fleetId: null } })]
+        : []),
+      ...((this.db as any).fleetShift?.updateMany
+        ? [
+            (this.db as any).fleetShift.updateMany({
+              where: {
+                fleetId: ctx.fleetId,
+                driverId,
+                status: { in: ['SCHEDULED', 'ACTIVE'] },
+              },
+              data: {
+                status: 'CANCELLED',
+                actualEndedAt: new Date(),
+                endedReason: 'DRIVER_REMOVED_FROM_FLEET',
+              },
+            }),
+          ]
         : []),
       ...(driver.userId && (this.db.user as any)?.update
         ? [

@@ -24,6 +24,7 @@ import {
   AdminVendorQueryDto,
   VerifyDriverKycDto,
   RejectDriverKycDto,
+  ReviewDriverBankDto,
   SuspendDriverDto,
   ReactivateDriverDto,
   VerifyVendorDto,
@@ -152,6 +153,18 @@ export class AdminController {
     @Body() dto: RejectDriverKycDto,
   ) {
     return this.adminService.rejectDriver(id, admin.id, dto);
+  }
+
+  @Post('drivers/:id/bank-review')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Approve or reject submitted driver bank account details' })
+  @SwaggerResponse({ status: 200, description: 'Driver bank details verification status updated' })
+  async reviewDriverBank(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @Body() dto: ReviewDriverBankDto,
+  ) {
+    return this.adminService.reviewDriverBank(id, admin.id, dto);
   }
 
   @Post('drivers/:id/suspend')
@@ -389,6 +402,54 @@ export class AdminController {
     @CurrentUser() admin: AuthUserDto,
   ) {
     return this.adminService.removeEntityDocument('CORPORATE', id, admin.id, documentType);
+  }
+
+  @Get('vehicles')
+  @ApiOperation({ summary: 'List vehicles for Admin Verification Center and fleet oversight' })
+  async listVehicles(
+    @Query('status') status?: string,
+    @Query('fleetId') fleetId?: string,
+    @Query('scope') scope?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.listVehicles({
+      status,
+      fleetId,
+      scope,
+      search,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 50,
+    });
+  }
+
+  @Get('vehicles/:id')
+  @ApiOperation({ summary: 'Get detailed vehicle metadata, owning fleet, and signed compliance docs' })
+  async getVehicleDetails(@Param('id') id: string) {
+    return this.adminService.getVehicleDetails(id);
+  }
+
+  @Post('vehicles/:id/verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Approve a fleet/driver vehicle for active shifts and dispatch' })
+  async verifyVehicle(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @Body() dto?: { notes?: string; verifiedChecklist?: string[] },
+  ) {
+    return this.adminService.verifyVehicle(id, admin.id, dto);
+  }
+
+  @Post('vehicles/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Decline a vehicle application with reasons and flagged document items' })
+  async rejectVehicle(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @Body() dto: { reason: string; rejectedItems?: Array<{ key: string; label: string; category: string; note?: string }> },
+  ) {
+    return this.adminService.rejectVehicle(id, admin.id, dto);
   }
 
   @Get('vehicles/:id/documents')

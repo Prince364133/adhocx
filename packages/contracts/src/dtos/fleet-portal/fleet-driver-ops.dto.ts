@@ -12,6 +12,10 @@ export class FleetPortalDriverQueryDto extends PaginationQueryDto {
 
   @IsOptional()
   @IsString()
+  verificationStatus?: string;
+
+  @IsOptional()
+  @IsString()
   vehiclePlate?: string;
 
   @IsOptional()
@@ -86,6 +90,10 @@ export class FleetDriverAnalyticsQueryDto {
   @IsOptional()
   @IsString()
   status?: string;
+
+  @IsOptional()
+  @IsString()
+  verificationStatus?: string;
 }
 
 export class FleetDriverRejectionSeriesPointDto {

@@ -34,6 +34,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { LocationsService } from '../locations/locations.service';
 import { recordDriverAvailabilityChange, runSafeTelemetry } from '../../common/utils/telemetry-safe.util';
+import { resolvePostTripAvailability } from '../../common/utils/fleet-shift.helper';
 import { DistancePricingService } from '../pricing/distance-pricing.service';
 import { ReferralsService } from '../drivers/referrals/referrals.service';
 import { findPendingReviewTrip } from '../reviews/pending-review';
@@ -1236,12 +1237,15 @@ export class TripsService {
         data: { status: AssignmentStatus.COMPLETED },
       });
 
-      // 3. Release driver availability to AVAILABLE, increment totalTrips and trustScore, and credit wallet only for independent drivers
+      // 3. Release driver availability (OFFLINE if fleet shift expired mid-trip), increment totalTrips & trustScore
       const isFleetDriver = Boolean(trip.driver?.fleetId);
+      const nextAvailability = isFleetDriver
+        ? await resolvePostTripAvailability(tx, { id: trip.driverId, fleetId: trip.driver?.fleetId }, now)
+        : DriverAvailability.AVAILABLE;
       const updatedDriver = await tx.driver.update({
         where: { id: trip.driverId },
         data: {
-          availabilityStatus: DriverAvailability.AVAILABLE,
+          availabilityStatus: nextAvailability,
           ...(isFleetDriver ? {} : { walletBalance: { increment: totalDriverEarnings } }),
           totalTrips: { increment: 1 },
           // Atomic increment (an absolute write from the pre-transaction read would erase
@@ -1351,8 +1355,11 @@ export class TripsService {
       throw new ConflictException('Trip state changed during completion. Please retry.');
     }
 
-    // Driver is AVAILABLE again: re-index at the drop-off position for the next dispatch wave.
-    if (dto?.currentLocation?.latitude && dto?.currentLocation?.longitude) {
+    // Re-index at drop-off only if driver remains AVAILABLE (do not re-index if fleet shift ended mid-trip)
+    const postTripStatus = updatedDriver?.availabilityStatus || DriverAvailability.AVAILABLE;
+    if (postTripStatus === DriverAvailability.OFFLINE) {
+      await this.locations?.removeDriverFromAvailable(trip.driverId).catch(() => undefined);
+    } else if (dto?.currentLocation?.latitude && dto?.currentLocation?.longitude) {
       this.locations
         ?.indexDriverLocation(updated.driverId, dto.currentLocation.latitude, dto.currentLocation.longitude, updated.vehicleType as string)
         .catch(() => undefined);
@@ -1414,7 +1421,7 @@ export class TripsService {
     await recordDriverAvailabilityChange(this.db, this.logger, {
       driverId: trip.driverId,
       previousStatus: trip.driver?.availabilityStatus || DriverAvailability.BUSY,
-      newStatus: DriverAvailability.AVAILABLE,
+      newStatus: postTripStatus,
       source: 'TRIP_COMPLETED',
       at: now,
     });
@@ -1653,7 +1660,7 @@ export class TripsService {
     const driverCompInr = isChargeableCancel ? chargeSplit.driverShareInr : 0;
     const platformShareInr = isChargeableCancel ? chargeSplit.platformShareInr : 0;
 
-    const updated = await this.db.$transaction(async (tx) => {
+    const cancelResult = await this.db.$transaction(async (tx) => {
       // 1. Claim the cancellation atomically: loses cleanly to a concurrent complete/cancel
       const claimed = await tx.trip.updateMany({
         where: { id, status: trip.status },
@@ -1686,13 +1693,16 @@ export class TripsService {
         data: { status: AssignmentStatus.CANCELLED },
       });
 
-      // 3. Free driver back to AVAILABLE (penalize trust score if driver cancelled pre-OTP; compensate if vendor cancelled post-OTP)
+      // 3. Free driver back to AVAILABLE (or OFFLINE if fleet shift already ended)
       const isDriverCancel = role === UserRole.DRIVER;
       const isFleetDriver = Boolean(trip.driver?.fleetId);
+      const nextCancelAvailability = isFleetDriver
+        ? await resolvePostTripAvailability(tx, { id: trip.driverId, fleetId: trip.driver?.fleetId }, now)
+        : DriverAvailability.AVAILABLE;
       const updatedDriver = await tx.driver.update({
         where: { id: trip.driverId },
         data: {
-          availabilityStatus: DriverAvailability.AVAILABLE,
+          availabilityStatus: nextCancelAvailability,
           ...(isDriverCancel ? { trustScore: { decrement: 5.0 } } : {}),
           ...(driverCompInr > 0 && !isFleetDriver ? { walletBalance: { increment: driverCompInr } } : {}),
         },
@@ -1819,8 +1829,9 @@ export class TripsService {
         }
       }
 
-      return cancelledTrip;
+      return { updated: cancelledTrip, driverAvailability: updatedDriver.availabilityStatus };
     }, { timeout: 30000, maxWait: 10000 });
+    const updated = cancelResult.updated;
 
     // Record cancellation event
     await this.db.tripEvent.create({
@@ -1855,10 +1866,13 @@ export class TripsService {
     await recordDriverAvailabilityChange(this.db, this.logger, {
       driverId: trip.driverId,
       previousStatus: trip.driver?.availabilityStatus,
-      newStatus: DriverAvailability.AVAILABLE,
+      newStatus: cancelResult.driverAvailability,
       source: 'TRIP_CANCELLED',
       at: now,
     });
+    if (cancelResult.driverAvailability === DriverAvailability.OFFLINE) {
+      await this.locations?.removeDriverFromAvailable(trip.driverId).catch(() => undefined);
+    }
 
     // If pre-start redispatch, trigger supply recovery
     if (shouldRedispatch) {
@@ -2357,13 +2371,21 @@ export class TripsService {
         data: { status: AssignmentStatus.CANCELLED },
       });
 
+      const nextNoShowAvailability = trip.driver?.fleetId
+        ? await resolvePostTripAvailability(tx, { id: trip.driverId, fleetId: trip.driver.fleetId }, now)
+        : DriverAvailability.AVAILABLE;
       await tx.driver.update({
         where: { id: trip.driverId },
-        data: { availabilityStatus: DriverAvailability.AVAILABLE },
+        data: { availabilityStatus: nextNoShowAvailability },
       });
 
-      return updatedTrip;
+      return { updatedTrip, nextNoShowAvailability };
     }, { timeout: 30000, maxWait: 10000 });
+
+    if (updated.nextNoShowAvailability === DriverAvailability.OFFLINE) {
+      await this.locations?.removeDriverFromAvailable(trip.driverId).catch(() => undefined);
+    }
+    const updatedTrip = updated.updatedTrip;
 
     await runSafeTelemetry(this.logger, 'trip.noShowMarkedAt', () =>
       (this.db as any).trip.update({
@@ -2379,13 +2401,13 @@ export class TripsService {
       },
     });
 
-    this.notifications.emitEvent(`vendor:${updated.vendorId}`, 'TRIP_NO_SHOW', {
+    this.notifications.emitEvent(`vendor:${updatedTrip.vendorId}`, 'TRIP_NO_SHOW', {
       tripId: id,
-      requirementId: updated.requirementId,
+      requirementId: updatedTrip.requirementId,
     });
     this.notifications.emitEvent('ops:manual-dispatch', 'TRIP_NO_SHOW', {
       tripId: id,
-      requirementId: updated.requirementId,
+      requirementId: updatedTrip.requirementId,
       driverId: trip.driverId,
       status: TripStatus.NO_SHOW,
     });
@@ -2398,7 +2420,7 @@ export class TripsService {
       metadata: { driverId: trip.driverId },
     });
 
-    return this.mapToDto(updated);
+    return this.mapToDto(updatedTrip);
   }
 
   /**

@@ -652,20 +652,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 // ── Section 1: Vehicle & Fleet ────────────────────────
                 _buildSectionTitle('VEHICLE & FLEET', isDark),
                 const SizedBox(height: AppSpacing.xs),
-                _buildCardGroup(
-                  isDark: isDark,
-                  children: [
-                    ProfileMenuItemWidget(
-                      icon: Icons.directions_car_outlined,
-                      iconColor: AppColors.info,
-                      label: context.tr('Vehicle Details'),
-                      subtitle: context.tr('Car model, plate & specifications'),
-                      onTap: () async {
-                        await context.push(AppRoutes.myVehicleScreen);
-                        if (mounted) _fetchProfile();
-                      },
-                    ),
-                  ],
+                Builder(
+                  builder: (context) {
+                    final currentUser = AuthService.instance.currentUser;
+                    final isFleetDriver = currentUser?.isFleetDriver == true ||
+                        _driverProfile['isFleetDriver'] == true ||
+                        (_driverProfile['fleetId']?.toString().trim().isNotEmpty == true);
+                    final fleetName =
+                        (_driverProfile['fleetName'] ?? currentUser?.fleetName ?? '').toString().trim();
+                    final activeShift = _driverProfile['activeShift'] is Map
+                        ? Map<String, dynamic>.from(_driverProfile['activeShift'] as Map)
+                        : null;
+                    final upcomingList = _driverProfile['upcomingShifts'];
+                    final nextShift = (upcomingList is List && upcomingList.isNotEmpty && upcomingList.first is Map)
+                        ? Map<String, dynamic>.from(upcomingList.first as Map)
+                        : null;
+                    final shownShift = activeShift ?? nextShift;
+
+                    String formatShiftSummary(Map<String, dynamic>? shift) {
+                      if (shift == null) return 'No shift assigned yet';
+                      final start = DateTime.tryParse((shift['shiftStart'] ?? '').toString())?.toLocal();
+                      final end = DateTime.tryParse((shift['shiftEnd'] ?? '').toString())?.toLocal();
+                      final title = shift['title']?.toString() ?? 'Shift';
+                      if (start == null || end == null) return title;
+                      String fmt(DateTime d) {
+                        final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+                        final m = d.minute.toString().padLeft(2, '0');
+                        final ap = d.hour >= 12 ? 'PM' : 'AM';
+                        return '$h:$m $ap';
+                      }
+                      final plate = (shift['vehicle'] is Map ? shift['vehicle']['registrationNumber'] : null)?.toString();
+                      return '$title (${fmt(start)} – ${fmt(end)})${plate != null ? ' · $plate' : ''}';
+                    }
+
+                    return _buildCardGroup(
+                      isDark: isDark,
+                      children: [
+                        if (isFleetDriver) ...[
+                          ProfileMenuItemWidget(
+                            icon: Icons.business_outlined,
+                            iconColor: AppColors.primary,
+                            label: fleetName.isNotEmpty ? fleetName : 'Linked Fleet Partner',
+                            subtitle: formatShiftSummary(shownShift),
+                            onTap: () {
+                              _fetchProfile();
+                            },
+                          ),
+                          _divider(isDark),
+                        ],
+                        ProfileMenuItemWidget(
+                          icon: Icons.directions_car_outlined,
+                          iconColor: AppColors.info,
+                          label: context.tr(isFleetDriver ? 'Assigned Shift Vehicle' : 'Vehicle Details'),
+                          subtitle: isFleetDriver
+                              ? ((shownShift?['vehicle'] is Map)
+                                  ? '${shownShift!['vehicle']['registrationNumber']} · ${shownShift['vehicle']['vehicleType'] ?? ''}'
+                                  : 'Assigned by your fleet manager per shift')
+                              : context.tr('Car model, plate & specifications'),
+                          onTap: () async {
+                            if (isFleetDriver) return;
+                            await context.push(AppRoutes.myVehicleScreen);
+                            if (mounted) _fetchProfile();
+                          },
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.xl),
 

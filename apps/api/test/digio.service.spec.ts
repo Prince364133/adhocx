@@ -310,6 +310,7 @@ describe('DigioClient & DigioService', () => {
             bankIfsc: 'SBIN0000300',
             bankName: 'State Bank of India',
             bankVerified: true,
+            bankVerificationStatus: 'VERIFIED',
           }),
         }),
       }),

@@ -1,8 +1,10 @@
 import type {
+  CreateBulkFleetShiftsDto,
   CreateFleetAnnouncementDto,
   CreateFleetIncentiveDto,
   CreateFleetShiftDto,
   CreateFleetSupportTicketDto,
+  CreateFleetVehicleDto,
   FleetAuthResponseDto,
   FleetAuthUserDto,
   FleetBankAccountDto,
@@ -23,7 +25,9 @@ import type {
   FleetSupportTicketDto,
   FleetTripDetailDto,
   FleetTripListItemDto,
+  FleetVehicleDto,
   PresignFleetSupportAttachmentDto,
+  PresignFleetVehicleDocumentDto,
   ReassignFleetVehicleDto,
   ReplyFleetSupportTicketDto,
   RequestFleetPayoutDto,
@@ -31,6 +35,7 @@ import type {
   UpdateFleetCodeStatusDto,
   UpdateFleetIncentiveDto,
   UpdateFleetShiftDto,
+  UpdateFleetVehicleDto,
 } from '@adhocx/contracts';
 import { clearFleetSession, getFleetToken } from '../auth/session';
 
@@ -142,10 +147,20 @@ export const fleetApi = {
       body: dto,
     }),
 
-  listDrivers: (params?: { search?: string; status?: string; vehiclePlate?: string; page?: number; limit?: number }) => {
+  listDrivers: (params?: {
+    search?: string;
+    status?: string;
+    verificationStatus?: string;
+    vehiclePlate?: string;
+    page?: number;
+    limit?: number;
+  }) => {
     const qs = new URLSearchParams();
     if (params?.search) qs.set('search', params.search);
     if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.verificationStatus && params.verificationStatus !== 'ALL') {
+      qs.set('verificationStatus', params.verificationStatus);
+    }
     if (params?.vehiclePlate) qs.set('vehiclePlate', params.vehiclePlate);
     if (params?.page) qs.set('page', String(params.page));
     if (params?.limit) qs.set('limit', String(params.limit));
@@ -406,9 +421,119 @@ export const fleetApi = {
   getIncentiveProgress: (id: string) =>
     fleetRequest<FleetIncentiveProgressDto[]>(`/incentives/${id}/progress`),
 
-  listShifts: () => fleetRequest<FleetShiftDto[]>('/shifts'),
+  listVehicleCategories: () =>
+    fleetRequest<{
+      categories: Array<{
+        vehicleType: string;
+        displayName: string;
+        seatingCapacity: string;
+        description: string;
+      }>;
+    }>('/vehicles/categories'),
+  listVehicles: (params?: { status?: string; vehicleType?: string; search?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.vehicleType && params.vehicleType !== 'ALL') qs.set('vehicleType', params.vehicleType);
+    if (params?.search) qs.set('search', params.search);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return fleetRequest<{
+      items: (FleetVehicleDto & { rawDocumentKeys?: Record<string, string>; documents?: any[] })[];
+      total: number;
+      page: number;
+      limit: number;
+      counts: Record<string, number>;
+    }>(`/vehicles${q}`);
+  },
+  getVehicleDetail: (id: string) =>
+    fleetRequest<
+      FleetVehicleDto & {
+        rawDocumentKeys?: Record<string, string>;
+        documents?: any[];
+        upcomingShifts?: Array<{
+          id: string;
+          title: string;
+          shiftStart: string;
+          shiftEnd: string;
+          status: string;
+          driverId: string;
+          driverName?: string;
+          driverPhone?: string;
+        }>;
+      }
+    >(`/vehicles/${id}`),
+  createVehicle: (dto: CreateFleetVehicleDto) =>
+    fleetRequest<FleetVehicleDto>('/vehicles', { method: 'POST', body: dto }),
+  updateVehicle: (id: string, dto: UpdateFleetVehicleDto) =>
+    fleetRequest<FleetVehicleDto>(`/vehicles/${id}`, { method: 'PATCH', body: dto }),
+  deleteVehicle: (id: string) =>
+    fleetRequest<{ deleted: boolean; id: string }>(`/vehicles/${id}`, { method: 'DELETE' }),
+  presignVehicleDocument: (dto: PresignFleetVehicleDocumentDto) =>
+    fleetRequest<{
+      key: string;
+      uploadUrl: string;
+      method: 'PUT' | 'POST';
+      uploadMode: 'S3_PRESIGNED' | 'MULTIPART_FALLBACK';
+      expiresInSeconds: number;
+    }>('/vehicles/documents/presign', { method: 'POST', body: dto }),
+  uploadVehicleDocument: async (
+    documentType: string,
+    file: File,
+  ): Promise<{ key: string; previewUrl?: string }> => {
+    const contentType = file.type || 'image/jpeg';
+    const presign = await fleetApi.presignVehicleDocument({
+      documentType,
+      fileName: file.name,
+      contentType,
+    });
+
+    if (presign.uploadMode === 'S3_PRESIGNED') {
+      try {
+        const putRes = await fetch(presign.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': contentType },
+          body: file,
+        });
+        if (putRes.ok) {
+          return { key: presign.key };
+        }
+      } catch {
+        // Fall back to API multipart upload if R2 bucket CORS blocks browser PUT
+      }
+    }
+
+    const token = getFleetToken();
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(`${getFleetApiBaseUrl()}/vehicles/documents/upload`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      const errMsg = json?.error?.message || json?.message || `Document upload failed (${res.status})`;
+      throw new FleetApiError(res.status, json?.error?.code || 'VEHICLE_DOC_UPLOAD_FAILED', errMsg);
+    }
+    const payload = json && typeof json === 'object' && 'data' in json ? json.data : json;
+    return { key: payload.key, previewUrl: payload.previewUrl };
+  },
+
+  listShifts: (params?: { vehicleId?: string; driverId?: string; status?: string; from?: string; to?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.vehicleId) qs.set('vehicleId', params.vehicleId);
+    if (params?.driverId) qs.set('driverId', params.driverId);
+    if (params?.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    const q = qs.toString() ? `?${qs.toString()}` : '';
+    return fleetRequest<FleetShiftDto[]>(`/shifts${q}`);
+  },
   createShift: (dto: CreateFleetShiftDto) =>
     fleetRequest<FleetShiftDto>('/shifts', { method: 'POST', body: dto }),
+  createBulkShifts: (dto: CreateBulkFleetShiftsDto) =>
+    fleetRequest<{ created: FleetShiftDto[]; count: number }>('/shifts/bulk', { method: 'POST', body: dto }),
   updateShift: (id: string, dto: UpdateFleetShiftDto) =>
     fleetRequest<FleetShiftDto>(`/shifts/${id}`, { method: 'PATCH', body: dto }),
 

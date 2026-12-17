@@ -374,7 +374,7 @@ class _OnboardingDocumentsScreenState extends State<OnboardingDocumentsScreen> {
                         // ── 5-Step Progress Header ───────────────────────────
                         AppStepperHeader(
                           currentStep: 2,
-                          totalSteps: 5,
+                          totalSteps: onboarding.isJoiningFleet ? 4 : 5,
                           onBack: () {
                             if (context.canPop()) {
                               context.pop();

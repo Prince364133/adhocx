@@ -312,6 +312,15 @@ export interface DriverListItem {
   dlNumber?: string;
   panNumber?: string;
   rcNumber?: string;
+  bankAccountName?: string;
+  bankAccountNumber?: string;
+  bankIfsc?: string;
+  bankName?: string;
+  upiId?: string;
+  bankVerificationStatus?: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED";
+  bankVerificationReason?: string;
+  bankVerificationSubmittedAt?: string;
+  bankVerificationUpdatedAt?: string;
   profilePhotoUrl?: string;
   dlFrontUrl?: string;
   dlBackUrl?: string;
@@ -650,7 +659,7 @@ export interface VendorFulfillmentResponse {
 
 export interface VerificationItem {
   id: string;
-  entityType: "DRIVER" | "FLEET" | "VENDOR" | "CORPORATE";
+  entityType: "DRIVER" | "FLEET" | "VENDOR" | "CORPORATE" | "VEHICLE";
   name: string;
   organizationName?: string;
   phone: string;
@@ -665,6 +674,18 @@ export interface VerificationItem {
   } | null;
   rejectionReason?: string;
   rejectedItems?: VerificationRejectionItem[];
+  isFleetDriver?: boolean;
+  fleetId?: string;
+  fleetName?: string;
+  fleetCode?: string;
+  submittedByName?: string;
+  submittedByPhone?: string;
+  fuelType?: string;
+  seatCapacity?: number;
+  insuranceExpiry?: string;
+  permitExpiry?: string;
+  fitnessExpiry?: string;
+  pucExpiry?: string;
   vehiclePlate?: string;
   vehicleType?: string;
   vehicleModel?: string;
@@ -676,6 +697,15 @@ export interface VerificationItem {
   gender?: string;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
+  bankAccountName?: string;
+  bankAccountNumber?: string;
+  bankIfsc?: string;
+  bankName?: string;
+  upiId?: string;
+  bankVerificationStatus?: "NOT_SUBMITTED" | "PENDING" | "VERIFIED" | "REJECTED";
+  bankVerificationReason?: string;
+  bankVerificationSubmittedAt?: string;
+  bankVerificationUpdatedAt?: string;
   gstNumber?: string;
   address?: string;
   location?: {

@@ -484,31 +484,43 @@ describe('Fleet Portal Operations, Earnings, Incentives & Shifts (Phase 4)', () 
       }
     });
 
-    it('blocks shifts endpoints when ENABLE_FLEET_SHIFTS !== true', async () => {
-      delete process.env.ENABLE_FLEET_SHIFTS;
+    it('blocks shifts endpoints when ENABLE_FLEET_SHIFTS === false', async () => {
+      process.env.ENABLE_FLEET_SHIFTS = 'false';
       const service = new FleetShiftsService({} as any);
       await expect(service.listShifts('fleet-1')).rejects.toThrow(ForbiddenException);
     });
 
     it('detects overlapping driver shifts and throws ConflictException when enabled', async () => {
       process.env.ENABLE_FLEET_SHIFTS = 'true';
-      const db: any = {
+      const tx: any = {
         driver: {
           findFirst: jest.fn().mockResolvedValue({
             id: 'd1',
             fullName: 'Aarav',
             vehiclePlate: 'KA01AB1234',
+            verificationStatus: 'VERIFIED',
+          }),
+        },
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'v1',
+            registrationNumber: 'KA01AB1234',
+            verificationStatus: 'VERIFIED',
           }),
         },
         fleetShift: {
           findFirst: jest.fn().mockResolvedValue({ id: 's-existing', title: 'Morning Shift' }),
         },
       };
+      const db: any = {
+        $transaction: jest.fn().mockImplementation(async (fn) => fn(tx)),
+      };
       const service = new FleetShiftsService(db);
 
       await expect(
         service.createShift('fleet-1', {
           driverId: 'd1',
+          vehicleId: 'v1',
           title: 'Midday Shift',
           shiftStart: '2026-11-27T08:00:00.000Z',
           shiftEnd: '2026-11-27T16:00:00.000Z',
@@ -519,24 +531,33 @@ describe('Fleet Portal Operations, Earnings, Incentives & Shifts (Phase 4)', () 
     it('updates fleet shift status when enabled and blocks foreign shift updates', async () => {
       process.env.ENABLE_FLEET_SHIFTS = 'true';
       const now = new Date('2026-11-27T08:00:00.000Z');
+      const end = new Date('2026-11-27T16:00:00.000Z');
+      const updatedShiftRow = {
+        id: 's1',
+        fleetId: 'fleet-1',
+        driverId: 'd1',
+        vehicleId: 'v1',
+        driver: { fullName: 'Aarav', vehiclePlate: 'KA01AB1234', verificationStatus: 'VERIFIED' },
+        vehicle: { id: 'v1', registrationNumber: 'KA01AB1234', vehicleType: 'SEDAN', verificationStatus: 'VERIFIED' },
+        title: 'Morning Shift',
+        shiftStart: now,
+        shiftEnd: end,
+        status: FleetShiftStatus.CANCELLED,
+        notes: null,
+        createdAt: now,
+      };
       const db: any = {
+        $transaction: jest.fn().mockImplementation(async (fn) =>
+          fn({
+            fleetShift: { update: jest.fn().mockResolvedValue(updatedShiftRow) },
+            trip: { count: jest.fn().mockResolvedValue(0) },
+          }),
+        ),
         fleetShift: {
           findFirst: jest
             .fn()
-            .mockResolvedValueOnce({ id: 's1', fleetId: 'fleet-1' })
+            .mockResolvedValueOnce({ id: 's1', fleetId: 'fleet-1', driverId: 'd1', vehicleId: 'v1', shiftStart: now, shiftEnd: end, status: 'SCHEDULED' })
             .mockResolvedValueOnce(null),
-          update: jest.fn().mockResolvedValue({
-            id: 's1',
-            fleetId: 'fleet-1',
-            driverId: 'd1',
-            driver: { fullName: 'Aarav', vehiclePlate: 'KA01AB1234' },
-            title: 'Morning Shift',
-            shiftStart: now,
-            shiftEnd: now,
-            status: FleetShiftStatus.CANCELLED,
-            notes: null,
-            createdAt: now,
-          }),
         },
       };
       const service = new FleetShiftsService(db);

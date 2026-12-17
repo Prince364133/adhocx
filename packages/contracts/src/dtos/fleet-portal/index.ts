@@ -7,4 +7,5 @@ export * from './fleet-incentive.dto';
 export * from './fleet-support.dto';
 export * from './fleet-notification.dto';
 export * from './fleet-shift.dto';
+export * from './fleet-vehicle.dto';
 export * from './fleet-trip.dto';

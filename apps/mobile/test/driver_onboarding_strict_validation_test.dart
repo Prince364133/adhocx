@@ -464,10 +464,9 @@ void main() {
       expect(find.text('TARGET_VEHICLE_SCREEN'), findsOneWidget);
     });
 
-    testWidgets('allows fleet driver submission & passes fleetCode + year + color when all 4 pillars complete',
+    testWidgets('allows independent driver submission & passes year + color when all 4 pillars complete',
         (WidgetTester tester) async {
       final onboarding = OnboardingProvider()..setRole('DRIVER');
-      onboarding.setFleetCode('FLT-CNGQK7', fleetId: 'fleet-1', fleetName: 'Goway', validated: true);
       _fillBasicDetails(onboarding);
       _fillIdentityDocs(onboarding);
       _fillFaceSelfie(onboarding);
@@ -481,6 +480,36 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('4 / 4 Complete'), findsOneWidget);
+
+      final submitBtn = find.text('SUBMIT FOR VERIFICATION');
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(fakeDriver.submitKycCalled, isTrue);
+      expect(fakeDriver.submitKycCount, 1);
+      expect(fakeDriver.lastFleetCode, isNull);
+      expect(fakeDriver.lastModelYear, '2024');
+      expect(fakeDriver.lastColor, 'White');
+      expect(find.text('TARGET_SUCCESS_SCREEN'), findsOneWidget);
+    });
+
+    testWidgets('allows fleet driver submission & skips vehicle details/docs when 3 identity pillars complete',
+        (WidgetTester tester) async {
+      final onboarding = OnboardingProvider()..setRole('DRIVER');
+      onboarding.setFleetCode('FLT-CNGQK7', fleetId: 'fleet-1', fleetName: 'Goway', validated: true);
+      _fillBasicDetails(onboarding);
+      _fillIdentityDocs(onboarding);
+      _fillFaceSelfie(onboarding);
+      final fakeDriver = _FakeDriverService();
+
+      await tester.pumpWidget(_buildRouterHarness(
+        onboarding: onboarding,
+        driverService: fakeDriver,
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('3 / 3 Complete'), findsOneWidget);
       expect(find.text('Fleet Code: FLT-CNGQK7'), findsOneWidget);
 
       final submitBtn = find.text('SUBMIT FOR VERIFICATION');
@@ -491,8 +520,8 @@ void main() {
       expect(fakeDriver.submitKycCalled, isTrue);
       expect(fakeDriver.submitKycCount, 1);
       expect(fakeDriver.lastFleetCode, 'FLT-CNGQK7');
-      expect(fakeDriver.lastModelYear, '2024');
-      expect(fakeDriver.lastColor, 'White');
+      expect(fakeDriver.lastModelYear, isNull);
+      expect(fakeDriver.lastColor, isNull);
       expect(find.text('TARGET_SUCCESS_SCREEN'), findsOneWidget);
     });
   });

@@ -15,6 +15,7 @@ vi.mock('next/link', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => '/dashboard',
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 import { Sidebar } from '../components/layout/Sidebar';
@@ -34,6 +35,8 @@ describe('Sidebar Navigation, Forbidden Routes & Role-Based UI Gating', () => {
     expect(html).toContain('/adhocx_icon.svg');
     expect(html).not.toContain('Metro Logistics');
     expect(html).toContain('Dashboard');
+    expect(html).toContain('Vehicle Management');
+    expect(html).toContain('Vehicles &amp; Shifts');
     expect(html).toContain('Driver Management');
     expect(html).toContain('Live Operations');
     expect(html).toContain('Trips &amp; Routes');
@@ -44,16 +47,17 @@ describe('Sidebar Navigation, Forbidden Routes & Role-Based UI Gating', () => {
     expect(html).not.toContain('href="/notifications"');
     expect(html).toContain('Sign Out');
 
+    expect(html).toContain('href="/vehicles"');
+    expect(html).toContain('href="/shifts"');
     expect(html).toContain('href="/trips"');
     // Strictly excluded standalone modules per PRD
-    expect(html).not.toContain('href="/vehicles"');
     expect(html).not.toContain('href="/settings"');
     expect(html).not.toContain('href="/coupons"');
   });
 
-  it('renders disabled message for feature-flagged /shifts route when flag is off', () => {
+  it('renders active /shifts Vehicle and Shift Management page', () => {
     const html = renderToStaticMarkup(<FleetShiftsPage />);
-    expect(html).toContain('Shift &amp; Ride Management Disabled');
+    expect(html).toContain('Vehicle &amp; Shift Management');
   });
 
   it('enforces FLEET_OWNER gating, confirmation dialogs, and header notifications across Fleet Portal pages', () => {
