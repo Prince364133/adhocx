@@ -127,6 +127,18 @@ export class CorporateRiderController {
     return this.addressRequestService!.geocodeAddress(body?.address);
   }
 
+  @Post('requests/address-autocomplete')
+  @Roles(UserRole.EMPLOYEE)
+  async autocompleteAddress(@Body() body: { input: string }) {
+    return this.addressRequestService!.autocompleteAddress(body?.input);
+  }
+
+  @Post('requests/address-place-details')
+  @Roles(UserRole.EMPLOYEE)
+  async addressPlaceDetails(@Body() body: { placeId: string }) {
+    return this.addressRequestService!.placeDetails(body?.placeId);
+  }
+
   @Post('requests/manual-trip')
   @Roles(UserRole.EMPLOYEE)
   @ApiOperation({ summary: 'Submit a manual trip request for manager review' })

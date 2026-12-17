@@ -800,7 +800,8 @@ export class AuthService implements OnModuleInit {
       } catch (_) {}
 
       // Fallback: Check if there is an active CorporateTenant matching this contact phone number or email
-      if (!existingUser) {
+      // (only for corporate portal / non-employee login flows; employee login requires an employee record).
+      if (!existingUser && requestedRoleUpper !== "EMPLOYEE") {
         try {
           const tenant = await this.db.corporateTenant.findFirst({
             where: {
@@ -948,6 +949,11 @@ export class AuthService implements OnModuleInit {
       }
 
       if (!existingUser) {
+        if (requestedRoleUpper === "EMPLOYEE") {
+          throw new BadRequestException(
+            "Sorry, user not found. This mobile number is not registered as an employee.",
+          );
+        }
         throw new BadRequestException(
           "No account found with this email or mobile number. Please check your details or sign up.",
         );
@@ -959,6 +965,13 @@ export class AuthService implements OnModuleInit {
       ) {
         throw new ForbiddenException(
           "Your account has been suspended or deactivated. Please contact support.",
+        );
+      }
+
+      if (requestedRoleUpper === "EMPLOYEE") {
+        await this.assertEmployeeAccountExists(
+          existingUser,
+          { isEmail, value, phoneVariants },
         );
       }
     }
@@ -1093,6 +1106,16 @@ export class AuthService implements OnModuleInit {
       () => this.invalidateOtps(value, requestId),
     );
 
+    const requestedPurpose = dto.purpose === 'PASSWORD_RESET' ? 'PASSWORD_RESET' : 'LOGIN';
+    const requestedRoleUpper = dto.role?.toUpperCase();
+    if (
+      requestedRoleUpper === 'EMPLOYEE' &&
+      requestedPurpose === 'LOGIN' &&
+      dto.isRegister !== true
+    ) {
+      await this.assertRegisteredEmployeeForIdentifier(rawIdentifier, countryCode);
+    }
+
     const isMatch =
       isMasterOtp || (Boolean(cachedOtp) && this.otpEquals(cachedOtp!, otp));
 
@@ -1105,7 +1128,6 @@ export class AuthService implements OnModuleInit {
     // is being verified for. Codes predating purpose tracking (no stored
     // purpose) are treated as LOGIN so legacy OTP login keeps working, while
     // PASSWORD_RESET always requires an explicit recovery request.
-    const requestedPurpose = dto.purpose === 'PASSWORD_RESET' ? 'PASSWORD_RESET' : 'LOGIN';
     const effectiveStoredPurpose = storedPurpose === 'PASSWORD_RESET' ? 'PASSWORD_RESET' : 'LOGIN';
     if (effectiveStoredPurpose !== requestedPurpose) {
       throw new UnauthorizedException('This verification code cannot be used for this action');
@@ -1303,6 +1325,119 @@ export class AuthService implements OnModuleInit {
     await this.verifyAccountActiveAndClearStaleRevocation(user);
 
     return this.generateAuthResponse(user);
+  }
+
+  private async assertEmployeeAccountExists(
+    existingUser: any,
+    identifier: { isEmail: boolean; value: string; phoneVariants?: string[] },
+  ): Promise<void> {
+    const notFoundMessage =
+      "Sorry, user not found. This mobile number is not registered as an employee.";
+    const roleUpper = String(existingUser?.role || "").toUpperCase();
+    const allowedRoles = new Set([
+      "EMPLOYEE",
+      "CORPORATE_ADMIN",
+      "CORPORATE_MANAGER",
+    ]);
+    if (!allowedRoles.has(roleUpper)) {
+      throw new BadRequestException(notFoundMessage);
+    }
+
+    if (
+      roleUpper === "EMPLOYEE" &&
+      typeof (this.db as any).corporateEmployee?.findFirst === "function"
+    ) {
+      const employee = await this.db.corporateEmployee.findFirst({
+        where: {
+          isActive: true,
+          tenant: { status: "ACTIVE" },
+          OR: [
+            ...(existingUser?.id ? [{ userId: existingUser.id }] : []),
+            ...(identifier.phoneVariants && identifier.phoneVariants.length > 0
+              ? [{ phoneNumber: { in: identifier.phoneVariants } }]
+              : []),
+            ...(!identifier.isEmail ? [{ phoneNumber: identifier.value }] : []),
+            ...(identifier.isEmail
+              ? [
+                  {
+                    email: {
+                      equals: identifier.value,
+                      mode: "insensitive" as const,
+                    },
+                  },
+                ]
+              : []),
+          ],
+        },
+        select: { id: true },
+      });
+      if (!employee) {
+        throw new BadRequestException(notFoundMessage);
+      }
+    }
+  }
+
+  private async assertRegisteredEmployeeForIdentifier(
+    rawIdentifier: string,
+    countryCode?: string,
+  ): Promise<void> {
+    const notFoundMessage =
+      "Sorry, user not found. This mobile number is not registered as an employee.";
+    const { isEmail, value, phoneVariants } = this.normalizeIdentifier(
+      rawIdentifier,
+      countryCode,
+    );
+
+    const existingUser = isEmail
+      ? await this.db.user.findFirst({
+          where: { email: { equals: value, mode: "insensitive" } },
+          select: { id: true, role: true, status: true },
+        })
+      : await this.db.user.findFirst({
+          where: { phone: { in: phoneVariants || [value] } },
+          select: { id: true, role: true, status: true },
+        });
+
+    if (existingUser) {
+      const userStatus = String(existingUser.status || "");
+      if (
+        userStatus === "SUSPENDED" ||
+        userStatus === "DEACTIVATED" ||
+        userStatus === "BANNED"
+      ) {
+        throw new ForbiddenException(
+          "Your account has been suspended or deactivated. Please contact support.",
+        );
+      }
+      await this.assertEmployeeAccountExists(existingUser, {
+        isEmail,
+        value,
+        phoneVariants,
+      });
+      return;
+    }
+
+    if (typeof (this.db as any).corporateEmployee?.findFirst === "function") {
+      const employee = await this.db.corporateEmployee.findFirst({
+        where: {
+          isActive: true,
+          tenant: { status: "ACTIVE" },
+          OR: [
+            ...(phoneVariants && phoneVariants.length > 0
+              ? [{ phoneNumber: { in: phoneVariants } }]
+              : []),
+            ...(!isEmail ? [{ phoneNumber: value }] : []),
+            ...(isEmail
+              ? [{ email: { equals: value, mode: "insensitive" as const } }]
+              : []),
+          ],
+        },
+        select: { id: true },
+      });
+      if (employee) return;
+    }
+
+    throw new BadRequestException(notFoundMessage);
   }
 
   /**

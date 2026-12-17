@@ -72,6 +72,31 @@ class HttpEmployeeRiderRepository {
     return (res['data'] ?? res) as Map<String, dynamic>;
   }
 
+  Future<List<Map<String, dynamic>>> autocompleteAddress({
+    required String input,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/requests/address-autocomplete',
+      body: {'input': input},
+    );
+    final payload = res['data'] ?? res;
+    if (payload is List) {
+      return payload.whereType<Map>().map((e) =>
+          Map<String, dynamic>.from(e)).toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> addressPlaceDetails({
+    required String placeId,
+  }) async {
+    final res = await _client.post(
+      '/corporate/me/requests/address-place-details',
+      body: {'placeId': placeId},
+    );
+    return (res['data'] ?? res) as Map<String, dynamic>;
+  }
+
   /// Submits a manual trip request for manager review.
   Future<Map<String, dynamic>> requestManualTrip({
     required String pickupAddress,

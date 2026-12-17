@@ -159,7 +159,7 @@ if (mode === 'prepare') {
       '--filter=@adhocx/contracts',
       '--filter=@adhocx/domain-core',
       '--continue=always',
-      `--concurrency=${concurrency}`,
+      '--concurrency=16',
       '--log-prefix=task',
       '--log-order=stream',
     ],

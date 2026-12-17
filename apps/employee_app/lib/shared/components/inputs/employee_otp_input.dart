@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ class EmployeeOtpInput extends StatefulWidget {
   final ValueChanged<String> onCompleted;
   final ValueChanged<String>? onChanged;
   final bool hasError;
+  final int shakeTrigger;
   final String? initialValue;
   final double boxSize;
   final double? boxHeight;
@@ -32,6 +34,7 @@ class EmployeeOtpInput extends StatefulWidget {
     required this.onCompleted,
     this.onChanged,
     this.hasError = false,
+    this.shakeTrigger = 0,
     this.initialValue,
     this.boxSize = 48,
     this.boxHeight,
@@ -42,11 +45,13 @@ class EmployeeOtpInput extends StatefulWidget {
   State<EmployeeOtpInput> createState() => _EmployeeOtpInputState();
 }
 
-class _EmployeeOtpInputState extends State<EmployeeOtpInput> {
+class _EmployeeOtpInputState extends State<EmployeeOtpInput>
+    with SingleTickerProviderStateMixin {
   static const double _cellGap = 8;
 
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
+  late final AnimationController _shakeController;
   late final List<double> _digitScales;
   late final List<Timer?> _digitTimers;
   late final List<int> _digitRippleVersions;
@@ -59,6 +64,10 @@ class _EmployeeOtpInputState extends State<EmployeeOtpInput> {
     _lastValue = _sanitize(widget.initialValue ?? '');
     _controller = TextEditingController(text: _lastValue);
     _focusNode = FocusNode()..addListener(_handleFocusChange);
+    _shakeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
     _digitScales = List<double>.filled(widget.length, 1);
     _digitTimers = List<Timer?>.filled(widget.length, null);
     _digitRippleVersions = List<int>.filled(widget.length, 0);
@@ -91,10 +100,20 @@ class _EmployeeOtpInputState extends State<EmployeeOtpInput> {
     if (widget.hasError && !oldWidget.hasError && !_focusNode.hasFocus) {
       _focusNode.requestFocus();
     }
+    if ((widget.hasError && !oldWidget.hasError) ||
+        widget.shakeTrigger != oldWidget.shakeTrigger) {
+      _triggerShake();
+    }
+  }
+
+  void _triggerShake() {
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) return;
+    _shakeController.forward(from: 0);
   }
 
   @override
   void dispose() {
+    _shakeController.dispose();
     _controller.dispose();
     _focusNode
       ..removeListener(_handleFocusChange)
@@ -231,18 +250,36 @@ class _EmployeeOtpInputState extends State<EmployeeOtpInput> {
           onChanged: _onChanged,
         );
 
+        final otpStack = Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(child: inputField),
+            IgnorePointer(child: ExcludeSemantics(child: row)),
+          ],
+        );
+
         return Semantics(
           label: 'One-time password, ${widget.length} digits',
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned.fill(child: inputField),
-                  IgnorePointer(child: ExcludeSemantics(child: row)),
-                ],
-              ),
+              if (reduceMotion)
+                otpStack
+              else
+                AnimatedBuilder(
+                  animation: _shakeController,
+                  builder: (context, child) {
+                    final t = _shakeController.value;
+                    final dx = _shakeController.isAnimating
+                        ? math.sin(t * math.pi * 4) * (1 - t) * 10
+                        : 0.0;
+                    return Transform.translate(
+                      offset: Offset(dx, 0),
+                      child: child,
+                    );
+                  },
+                  child: otpStack,
+                ),
             ],
           ),
         );

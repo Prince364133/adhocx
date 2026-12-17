@@ -118,6 +118,24 @@ export class CorporateAddressRequestService {
     };
   }
 
+  async autocompleteAddress(input: unknown) {
+    if (typeof input !== 'string' || input.trim().length < 2) return [];
+    if (!this.geocoder) {
+      throw new ConflictException('Address lookup is not configured');
+    }
+    return this.geocoder.autocomplete(input.trim());
+  }
+
+  async placeDetails(placeId: unknown) {
+    if (typeof placeId !== 'string' || !placeId.trim()) {
+      throw new BadRequestException('A placeId is required');
+    }
+    if (!this.geocoder) {
+      throw new ConflictException('Address lookup is not configured');
+    }
+    return this.geocoder.placeDetails(placeId.trim());
+  }
+
   // ---------------------------------------------------------------------------
   // EMPLOYEE SELF-SERVICE (/corporate/me/address-requests)
   // ---------------------------------------------------------------------------

@@ -99,8 +99,7 @@ const mobileDir = path.resolve(__dirname, '..');
 const libDir = path.join(mobileDir, 'lib');
 const webDir = path.join(mobileDir, 'web');
 const buildWebDir = path.join(mobileDir, 'build', 'web');
-// Use VENDOR_APP_PORT instead of generic PORT so root .env (PORT=7001 for the API) cannot hijack port 7001.
-const PORT = parseInt(process.env.VENDOR_APP_PORT || '7005', 10);
+const PORT = parseInt(process.env.VENDOR_PORT || '7007', 10);
 
 const userProfile = process.env.USERPROFILE || process.env.HOME || '';
 const localAppData = process.env.LOCALAPPDATA || path.join(userProfile, 'AppData', 'Local');
@@ -176,7 +175,7 @@ if (flutterCmd && (runOnAndroid || runInChrome)) {
     console.warn(`========================================================================\n`);
   }
 
-  // Standalone server on port 7003 (serves build/web or web/)
+  // Standalone server on the configured vendor port.
   startStandaloneServer();
   startWatcher((filePath) => {
     const relPath = path.relative(mobileDir, filePath);

@@ -23,6 +23,13 @@ export interface ReverseGeocodedAddressResult {
   pinCode: string;
 }
 
+export interface PlaceSuggestion {
+  placeId: string;
+  description: string;
+  mainText: string;
+  secondaryText: string;
+}
+
 @Injectable()
 export class GoogleGeocodingAdapter {
   private readonly logger = new Logger(GoogleGeocodingAdapter.name);
@@ -101,6 +108,96 @@ export class GoogleGeocodingAdapter {
     }
 
     return this.fetchGoogleReverseGeocode(latitude, longitude);
+  }
+
+  async autocomplete(input: string): Promise<PlaceSuggestion[]> {
+    if (!input.trim()) return [];
+    if (!this.apiKey) {
+      throw new Error('GOOGLE_MAPS_API_KEY is not configured');
+    }
+    const query = new URLSearchParams({
+      input: input.trim(),
+      key: this.apiKey,
+    }).toString();
+    return new Promise((resolve, reject) => {
+      const req = https.get(
+        {
+          hostname: 'maps.googleapis.com',
+          path: `/maps/api/place/autocomplete/json?${query}`,
+          timeout: 10000,
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (chunk) => (data += chunk));
+          res.on('end', () => {
+            try {
+              const payload = JSON.parse(data);
+              if (payload.status !== 'OK' && payload.status !== 'ZERO_RESULTS') {
+                return reject(new Error(`Places autocomplete status: ${payload.status}`));
+              }
+              resolve((payload.predictions ?? []).slice(0, 8).map((p: any) => ({
+                placeId: p.place_id,
+                description: p.description,
+                mainText: p.structured_formatting?.main_text ?? p.description,
+                secondaryText: p.structured_formatting?.secondary_text ?? '',
+              })));
+            } catch (error) {
+              reject(error);
+            }
+          });
+        },
+      );
+      req.on('timeout', () => req.destroy());
+      req.on('error', reject);
+    });
+  }
+
+  async placeDetails(placeId: string): Promise<{
+    latitude: number;
+    longitude: number;
+    formattedAddress: string;
+  }> {
+    if (!placeId) throw new Error('placeId is required');
+    if (!this.apiKey) {
+      throw new Error('GOOGLE_MAPS_API_KEY is not configured');
+    }
+    const query = new URLSearchParams({
+      place_id: placeId,
+      fields: 'geometry/location,formatted_address',
+      key: this.apiKey,
+    }).toString();
+    return new Promise((resolve, reject) => {
+      const req = https.get(
+        {
+          hostname: 'maps.googleapis.com',
+          path: `/maps/api/place/details/json?${query}`,
+          timeout: 10000,
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (chunk) => (data += chunk));
+          res.on('end', () => {
+            try {
+              const payload = JSON.parse(data);
+              if (payload.status !== 'OK') {
+                return reject(new Error(`Place details status: ${payload.status}`));
+              }
+              const location = payload.result?.geometry?.location;
+              if (!location) return reject(new Error('Place has no location'));
+              resolve({
+                latitude: location.lat,
+                longitude: location.lng,
+                formattedAddress: payload.result?.formatted_address ?? '',
+              });
+            } catch (error) {
+              reject(error);
+            }
+          });
+        },
+      );
+      req.on('timeout', () => req.destroy());
+      req.on('error', reject);
+    });
   }
 
   private fetchGoogleReverseGeocode(

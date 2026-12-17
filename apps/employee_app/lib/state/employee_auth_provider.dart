@@ -169,6 +169,13 @@ class EmployeeAuthProvider extends ChangeNotifier {
       );
       notifyListeners();
       return true;
+    } on UserNotFoundException catch (_) {
+      _state = _state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: 'User not found',
+      );
+      notifyListeners();
+      return false;
     } catch (e) {
       _state = _state.copyWith(
         status: AuthStatus.error,
@@ -224,6 +231,13 @@ class EmployeeAuthProvider extends ChangeNotifier {
       );
       notifyListeners();
       return AuthStatus.notEligible;
+    } on UserNotFoundException catch (_) {
+      _state = _state.copyWith(
+        status: AuthStatus.error,
+        errorMessage: 'User not found',
+      );
+      notifyListeners();
+      return AuthStatus.error;
     } catch (e) {
       _state = _state.copyWith(
         status: AuthStatus.error,

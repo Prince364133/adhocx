@@ -281,5 +281,58 @@ void main() {
         lessThanOrEqualTo(640),
       );
     });
+
+    testWidgets(
+        'tapping Sign in without OTP turns boxes red, jiggles, and asks for OTP',
+        (tester) async {
+      await pumpScreen(tester);
+      await enterPhone(tester, '6207468481');
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('Enter the OTP'), findsOneWidget);
+      final otpCells = tester.widgetList<AnimatedContainer>(
+        find.descendant(
+          of: find.byType(MobileNumberScreen),
+          matching: find.byType(AnimatedContainer),
+        ),
+      );
+      expect(otpCells, isNotEmpty);
+      for (final cell in otpCells) {
+        final decoration = cell.decoration as BoxDecoration?;
+        final border = decoration?.border as Border?;
+        expect(border?.top.color, AppColors.error);
+      }
+
+      // Settle shake animation and verify editing clears the error
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.enterText(otpField(), '1');
+      await tester.pump();
+      expect(find.text('Enter the OTP'), findsNothing);
+    });
+
+    testWidgets(
+        'tapping Sign in for an unregistered number with random OTP shows user not found',
+        (tester) async {
+      await pumpScreen(
+        tester,
+        verifyOtpError: const UserNotFoundException(
+          'Sorry, user not found. This mobile number is not registered as an employee.',
+        ),
+      );
+      await enterPhone(tester, '8096646736');
+      await tester.enterText(otpField(), '234123');
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(repository.verifiedCodes, ['234123']);
+      expect(find.text('User not found'), findsOneWidget);
+      expect(find.text('EMPLOYEE HOME'), findsNothing);
+    });
   });
 }

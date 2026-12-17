@@ -7,7 +7,7 @@
     "dev": "node scripts/dev.js --chrome",
     "emulator": "node scripts/emulator.js",
     "dev:android": "node scripts/dev.js",
-    "dev:chrome": "flutter run -d chrome --web-port 7005",
+    "dev:chrome": "flutter run -d chrome --web-port 7007",
     "dev:ios": "flutter run -d ios",
     "build:web": "node scripts/configure-google-maps.js && flutter build web",
     "build:apk": "node scripts/configure-google-maps.js && flutter build apk --release",
