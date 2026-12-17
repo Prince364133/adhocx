@@ -100,6 +100,13 @@
   --shadow-elevated: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
   --shadow-glow-blue: 0 0 12px -2px rgba(87, 40, 178, 0.2);
   --shadow-glow-sos: 0 0 16px 2px rgba(220, 38, 38, 0.25);
+
+  /* ── Glassmorphism Ops Sidebar Tokens ── */
+  --ops-sidebar-glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%);
+  --ops-sidebar-glass-blur: blur(20px) saturate(180%);
+  --ops-sidebar-glass-border: rgba(226, 232, 240, 0.9);
+  --ops-sidebar-glass-shadow: 4px 0 24px -2px rgba(15, 23, 42, 0.04), inset -1px 0 0 rgba(255, 255, 255, 0.9);
+  --ops-sidebar-glass-shadow-expanded: 12px 0 36px -4px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(226, 232, 240, 0.7), inset -1px 0 0 rgba(255, 255, 255, 0.9);
 }
 
 /* ── Dark Mode: Strict Neutral Black & Gray Palette (04_DESIGN_SYSTEM.md § 59) ── */
@@ -162,12 +169,23 @@ html.dark,
   --shadow-elevated: 0 12px 20px -4px rgba(0, 0, 0, 0.7), 0 4px 6px -2px rgba(0, 0, 0, 0.6);
   --shadow-glow-blue: 0 0 16px -2px rgba(87, 40, 178, 0.4);
   --shadow-glow-sos: 0 0 24px 2px rgba(220, 38, 38, 0.45);
+
+  --ops-sidebar-glass-bg: linear-gradient(180deg, rgba(22, 22, 22, 0.95) 0%, rgba(16, 16, 16, 0.97) 100%);
+  --ops-sidebar-glass-blur: blur(20px) saturate(140%);
+  --ops-sidebar-glass-border: #262626;
+  --ops-sidebar-glass-shadow: 4px 0 24px -2px rgba(0, 0, 0, 0.45), inset -1px 0 0 rgba(255, 255, 255, 0.05);
+  --ops-sidebar-glass-shadow-expanded: 16px 0 40px -4px rgba(0, 0, 0, 0.72), 0 0 0 1px #383838, inset -1px 0 0 rgba(255, 255, 255, 0.05);
 }
 
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+html {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
 }
 
 body {
@@ -179,6 +197,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.5;
   font-size: 14px;
+  touch-action: pan-x pan-y;
 }
 
 .ops-dashboard-topnav {
@@ -194,9 +213,93 @@ body {
   scrollbar-width: thin;
 }
 
+.ops-main {
+  flex: 1;
+  margin-left: 64px;
+  min-width: 0;
+  background-color: var(--bg-canvas);
+  overflow-y: auto;
+  transition: margin-left 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .ops-shell-content {
   min-width: 0;
   padding: 20px 24px;
+}
+
+.ops-shell-content.ops-shell-content--flush {
+  padding: 0;
+}
+
+/* ── Glassmorphism Hover-Expand Ops Sidebar (mirrors Admin Sidebar) ── */
+.ops-sidebar {
+  width: 64px;
+  background: var(--ops-sidebar-glass-bg);
+  -webkit-backdrop-filter: var(--ops-sidebar-glass-blur);
+  backdrop-filter: var(--ops-sidebar-glass-blur);
+  border-right: 1px solid var(--ops-sidebar-glass-border);
+  box-shadow: var(--ops-sidebar-glass-shadow);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: fixed;
+  top: 56px;
+  left: 0;
+  bottom: 0;
+  height: calc(100vh - 56px);
+  z-index: 40;
+  overflow: hidden;
+  box-sizing: border-box;
+  transition:
+    width 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.ops-sidebar:hover,
+.ops-sidebar.is-expanded {
+  width: 260px;
+  box-shadow: var(--ops-sidebar-glass-shadow-expanded);
+}
+
+.ops-sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 10px;
+  transition: padding 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ops-sidebar:not(.is-expanded):not(:hover) .ops-sidebar-scroll {
+  padding: 12px 8px;
+}
+
+.ops-sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.ops-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ops-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 4px;
+}
+
+@media (max-width: 768px) {
+  .ops-sidebar {
+    width: 56px;
+  }
+  .ops-sidebar:hover,
+  .ops-sidebar.is-expanded {
+    width: 248px;
+  }
+  .ops-main {
+    margin-left: 56px;
+  }
 }
 
 .metric-grid {
@@ -259,6 +362,10 @@ body {
 
   .ops-shell-content {
     padding: 16px 12px;
+  }
+
+  .ops-shell-content.ops-shell-content--flush {
+    padding: 0;
   }
 
   .metric-grid {
@@ -394,6 +501,38 @@ html.dark .code-tag,
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0.4;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOutRight {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0.4;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes drawerBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawerBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 .ops-spin {

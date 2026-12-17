@@ -15,11 +15,9 @@ import { useToast } from '../../components/common/ToastProvider';
 import { Button } from '../../components/common/Button';
 import { DispatchModeControls } from '../../components/manual-dispatch/DispatchModeControls';
 import { RequirementQueuePanel } from '../../components/manual-dispatch/RequirementQueuePanel';
-import { RequirementDetailPanel } from '../../components/manual-dispatch/RequirementDetailPanel';
 import { OpsDispatchMap } from '../../components/manual-dispatch/OpsDispatchMap';
 import { DriverListDrawer } from '../../components/manual-dispatch/DriverListDrawer';
-import { DriverDetailDrawer } from '../../components/manual-dispatch/DriverDetailDrawer';
-import { AssignDriverModal } from '../../components/manual-dispatch/AssignDriverModal';
+import { RequirementAssignmentDrawer } from '../../components/manual-dispatch/RequirementAssignmentDrawer';
 import { normalizedRoutePoints, RequirementQueue } from '../../lib/manualDispatch';
 
 const POLL_MS = 12000;
@@ -52,8 +50,6 @@ export default function ManualDispatchPage() {
   const [driverListOpen, setDriverListOpen] = useState(false);
 
   const [selectedDriver, setSelectedDriver] = useState<OpsOnlineDriverDto | null>(null);
-  const [driverDetailOpen, setDriverDetailOpen] = useState(false);
-  const [driverDetailLoading, setDriverDetailLoading] = useState(false);
 
   const [assignDriver, setAssignDriver] = useState<OpsOnlineDriverDto | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
@@ -158,7 +154,6 @@ export default function ManualDispatchPage() {
     if (!selectedRequirementId) {
       setRequirementDetail(null);
       setSelectedDriver(null);
-      setDriverDetailOpen(false);
       void loadDrivers(null);
       return;
     }
@@ -356,35 +351,31 @@ export default function ManualDispatchPage() {
 
   const selectRequirement = useCallback((item: OpsManualRequirementListItemDto) => {
     setSelectedRequirementId(item.id);
-  }, []);
-
-  const selectDriver = useCallback(
-    (driver: OpsOnlineDriverDto) => {
-      setSelectedDriver(driver);
-      setDriverDetailOpen(true);
-      if (selectedRequirementId) {
-        setDriverDetailLoading(true);
-        void opsApi
-          .getManualDispatchDriverBrief(driver.driverId, selectedRequirementId)
-          .then(setSelectedDriver)
-          .catch(() => undefined)
-          .finally(() => setDriverDetailLoading(false));
-      }
-    },
-    [selectedRequirementId],
-  );
-
-  const openAssign = useCallback((driver: OpsOnlineDriverDto | null) => {
-    setAssignDriver(driver);
+    setAssignDriver(null);
     setAssignOpen(true);
   }, []);
 
-  const manualEnabled = Boolean(config?.manualAssignmentEnabled);
+  const selectDriver = useCallback((driver: OpsOnlineDriverDto) => {
+    setSelectedDriver(driver);
+  }, []);
+
+  const openAssign = useCallback(
+    (driver: OpsOnlineDriverDto | null) => {
+      if (!selectedRequirementId) {
+        toast.info('Select a requirement', 'Click a requirement in the queue or on the map to assign this driver.');
+        return;
+      }
+      setAssignDriver(driver);
+      setAssignOpen(true);
+    },
+    [selectedRequirementId, toast],
+  );
+
   const bothOff = config ? !config.automationEnabled && !config.manualAssignmentEnabled : false;
 
   return (
-    <div style={{ height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-      <div style={{ padding: '14px 18px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+    <div style={{ height: 'calc(100vh - 56px)', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div style={{ padding: '12px 16px 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
         <div>
           <h1 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>Manual Dispatch</h1>
           <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -392,27 +383,24 @@ export default function ManualDispatchPage() {
             {bothOff ? ' · automation and manual assignment are both off' : ''}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <Button variant="outline" size="sm" onClick={() => setDriverListOpen(true)} leftIcon={<Users size={14} />}>
             Drivers
           </Button>
+          <DispatchModeControls
+            config={config}
+            loading={configLoading}
+            error={configError}
+            onRetry={loadConfig}
+            onUpdated={(next) => {
+              setConfig(next);
+              setConfigError(null);
+            }}
+          />
           <Button variant="outline" size="sm" onClick={refreshAll} leftIcon={<RefreshCw size={14} />}>
             Refresh
           </Button>
         </div>
-      </div>
-
-      <div style={{ padding: '0 18px 12px' }}>
-        <DispatchModeControls
-          config={config}
-          loading={configLoading}
-          error={configError}
-          onRetry={loadConfig}
-          onUpdated={(next) => {
-            setConfig(next);
-            setConfigError(null);
-          }}
-        />
       </div>
 
       {rejectionAlert && (
@@ -449,7 +437,8 @@ export default function ManualDispatchPage() {
                   variant="outline"
                   onClick={() => {
                     setSelectedRequirementId(rejectionAlert.requirementId);
-                    openAssign(null);
+                    setAssignDriver(null);
+                    setAssignOpen(true);
                     setRejectionAlert(null);
                   }}
                 >
@@ -517,7 +506,18 @@ export default function ManualDispatchPage() {
         </div>
       )}
 
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(320px, 30%) minmax(0, 70%)', gap: '12px', padding: '0 18px 18px' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'grid',
+          gridTemplateColumns: assignOpen
+            ? 'minmax(250px, 25%) minmax(0, 1fr) clamp(330px, 28%, 410px)'
+            : 'minmax(250px, 25%) minmax(0, 75%)',
+          gap: '12px',
+          padding: '0 16px 14px',
+        }}
+      >
         <RequirementQueuePanel
           items={requirements}
           queue={queue}
@@ -530,41 +530,45 @@ export default function ManualDispatchPage() {
           onRefresh={loadRequirements}
         />
 
-        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ flex: 1, minHeight: 0 }}>
-            <OpsDispatchMap
-              routePoints={routePoints}
-              encodedPolyline={requirementDetail?.encodedPolyline ?? null}
-              requirements={requirements}
-              selectedRequirementId={selectedRequirementId}
-              onSelectRequirement={selectRequirement}
-              drivers={drivers}
-              selectedDriverId={selectedDriver?.driverId ?? null}
-              onSelectDriver={selectDriver}
-              onAssignDriver={openAssign}
-              onOpenDrivers={() => setDriverListOpen(true)}
-              height="100%"
-            />
-          </div>
+        <div style={{ minWidth: 0, height: '100%' }}>
+          <OpsDispatchMap
+            routePoints={routePoints}
+            encodedPolyline={requirementDetail?.encodedPolyline ?? null}
+            requirements={requirements}
+            selectedRequirementId={selectedRequirementId}
+            onSelectRequirement={selectRequirement}
+            drivers={drivers}
+            selectedDriverId={selectedDriver?.driverId ?? null}
+            onSelectDriver={selectDriver}
+            onAssignDriver={openAssign}
+            onOpenDrivers={() => setDriverListOpen(true)}
+            height="100%"
+          />
+        </div>
+
+        {assignOpen && (
           <div
             style={{
-              maxHeight: '34vh',
-              overflowY: 'auto',
-              border: '1px solid var(--border-subtle)',
+              minWidth: 0,
+              height: '100%',
               borderRadius: '12px',
-              backgroundColor: 'var(--bg-surface)',
-              padding: '12px',
+              border: '1px solid var(--border-subtle)',
+              overflow: 'hidden',
+              boxShadow: 'var(--shadow-card)',
             }}
           >
-            <RequirementDetailPanel
+            <RequirementAssignmentDrawer
+              isOpen={assignOpen}
+              onClose={() => setAssignOpen(false)}
               requirement={requirementDetail}
               loading={detailLoading}
-              manualEnabled={manualEnabled}
-              onAssign={() => openAssign(null)}
+              preselectedDriver={assignDriver}
+              nearbyDrivers={drivers}
+              config={config}
               onChanged={refreshAll}
             />
           </div>
-        </div>
+        )}
       </div>
 
       <DriverListDrawer
@@ -573,31 +577,8 @@ export default function ManualDispatchPage() {
         drivers={drivers}
         loading={driversLoading}
         selectedDriverId={selectedDriver?.driverId ?? null}
+        nearRequirementId={selectedRequirementId}
         onSelectDriver={selectDriver}
-        onAssignDriver={openAssign}
-        manualEnabled={manualEnabled}
-      />
-
-      <DriverDetailDrawer
-        isOpen={driverDetailOpen}
-        onClose={() => setDriverDetailOpen(false)}
-        driver={selectedDriver}
-        loading={driverDetailLoading}
-        manualEnabled={manualEnabled}
-        onAssign={(driver) => {
-          setDriverDetailOpen(false);
-          openAssign(driver);
-        }}
-      />
-
-      <AssignDriverModal
-        isOpen={assignOpen}
-        onClose={() => setAssignOpen(false)}
-        requirement={requirementDetail}
-        driver={assignDriver}
-        nearbyDrivers={drivers}
-        config={config}
-        onCreated={refreshAll}
       />
     </div>
   );

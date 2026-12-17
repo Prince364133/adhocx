@@ -1,12 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Save, Zap, UserCheck } from 'lucide-react';
-import type { OpsDispatchConfigDto, UpdateOpsDispatchConfigDto } from '@adhocx/contracts';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, Loader2, PauseCircle, RefreshCw, SlidersHorizontal, UserCheck, Zap } from 'lucide-react';
+import type { OpsDispatchConfigDto } from '@adhocx/contracts';
 import { opsApi } from '../../lib/api/opsClient';
-import { Button } from '../common/Button';
 import { useToast } from '../common/ToastProvider';
-import { formatIstDateTime } from '../../lib/manualDispatch';
 
 interface Props {
   config: OpsDispatchConfigDto | null;
@@ -19,189 +17,279 @@ interface Props {
 type ModePreset = {
   id: 'AUTO' | 'MANUAL' | 'AUTO_MANUAL' | 'PAUSED';
   label: string;
+  description: string;
   automation: boolean;
   manual: boolean;
 };
 
 const MODE_PRESETS: ModePreset[] = [
-  { id: 'AUTO', label: 'Automation Only', automation: true, manual: false },
-  { id: 'MANUAL', label: 'Manual Only', automation: false, manual: true },
-  { id: 'AUTO_MANUAL', label: 'Auto + Manual', automation: true, manual: true },
-  { id: 'PAUSED', label: 'Paused', automation: false, manual: false },
+  {
+    id: 'AUTO',
+    label: 'Automation Only',
+    description: 'Automatic matching & wave offers',
+    automation: true,
+    manual: false,
+  },
+  {
+    id: 'MANUAL',
+    label: 'Manual Only',
+    description: 'Ops team assigns drivers directly',
+    automation: false,
+    manual: true,
+  },
+  {
+    id: 'AUTO_MANUAL',
+    label: 'Auto + Manual',
+    description: 'Automation first, fallback to manual queue',
+    automation: true,
+    manual: true,
+  },
+  {
+    id: 'PAUSED',
+    label: 'Paused',
+    description: 'Hold new dispatch waves',
+    automation: false,
+    manual: false,
+  },
 ];
+
+function modeIcon(id: ModePreset['id'], size = 14) {
+  switch (id) {
+    case 'AUTO':
+      return <Zap size={size} />;
+    case 'MANUAL':
+      return <UserCheck size={size} />;
+    case 'AUTO_MANUAL':
+      return <SlidersHorizontal size={size} />;
+    case 'PAUSED':
+      return <PauseCircle size={size} />;
+  }
+}
 
 export const DispatchModeControls: React.FC<Props> = ({ config, loading, error, onRetry, onUpdated }) => {
   const toast = useToast();
-  const [automation, setAutomation] = useState<boolean | null>(null);
-  const [manual, setManual] = useState<boolean | null>(null);
-  const [ttl, setTtl] = useState<string>('');
-  const [migrate, setMigrate] = useState(false);
+  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => {
-    if (!config) return;
-    setAutomation(config.automationEnabled);
-    setManual(config.manualAssignmentEnabled);
-    setTtl(String(config.manualOfferTtlSeconds ?? 120));
-  }, [config]);
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
 
   if (!config) {
     return (
       <div
         style={{
-          border: '1px solid var(--border-subtle)',
-          borderRadius: '12px',
-          backgroundColor: 'var(--bg-surface)',
-          padding: '12px 16px',
-          display: 'flex',
+          display: 'inline-flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
+          gap: '6px',
           fontSize: '12px',
           color: error ? 'var(--color-danger, #B91C1C)' : 'var(--text-muted)',
         }}
       >
         <span>
           {loading
-            ? 'Loading dispatch mode configuration (Automation / Manual)…'
+            ? 'Loading mode…'
             : error
-              ? `Dispatch mode configuration unavailable: ${error}`
-              : 'Dispatch mode configuration unavailable.'}
+              ? 'Mode unavailable'
+              : 'Mode unavailable'}
         </span>
-        {onRetry && (
-          <Button size="sm" variant="outline" onClick={onRetry} isLoading={Boolean(loading)}>
-            Retry config
-          </Button>
+        {onRetry && !loading && (
+          <button
+            type="button"
+            onClick={onRetry}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '3px 8px',
+              borderRadius: '6px',
+              border: '1px solid var(--border-subtle)',
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+              fontSize: '11px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={11} /> Retry
+          </button>
         )}
       </div>
     );
   }
 
-  const effective = config.effectivePolicy;
-  const dirty =
-    automation !== config.automationEnabled ||
-    manual !== config.manualAssignmentEnabled ||
-    Number(ttl) !== config.manualOfferTtlSeconds ||
-    migrate;
+  const activePreset =
+    MODE_PRESETS.find(
+      (preset) =>
+        preset.automation === config.automationEnabled &&
+        preset.manual === config.manualAssignmentEnabled,
+    ) ?? MODE_PRESETS[0];
 
-  const save = async () => {
+  const handleSelectMode = async (preset: ModePreset) => {
+    setOpen(false);
+    if (
+      preset.automation === config.automationEnabled &&
+      preset.manual === config.manualAssignmentEnabled
+    ) {
+      return;
+    }
+
     setSaving(true);
     try {
-      const payload: UpdateOpsDispatchConfigDto = {
-        automationEnabled: automation ?? config.automationEnabled,
-        manualAssignmentEnabled: manual ?? config.manualAssignmentEnabled,
-        manualOfferTtlSeconds: Number(ttl) || config.manualOfferTtlSeconds,
-        migrateOpenRequirements: migrate || undefined,
-      };
-      const updated = await opsApi.updateManualDispatchConfig(payload);
+      const updated = await opsApi.updateManualDispatchConfig({
+        automationEnabled: preset.automation,
+        manualAssignmentEnabled: preset.manual,
+      });
       onUpdated(updated);
-      setMigrate(false);
-      toast.success('Dispatch mode updated', `Active mode: ${updated.effectivePolicy.replace(/_/g, ' ')}`);
+      toast.success('Dispatch mode updated', `Active mode: ${preset.label}`);
     } catch (err: any) {
-      toast.error(err?.message || 'Failed to update dispatch config', 'Config update failed');
+      toast.error(err?.message || 'Failed to update dispatch mode', 'Mode update failed');
     } finally {
       setSaving(false);
     }
   };
 
-  const modeBtnStyle = (active: boolean): React.CSSProperties => ({
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    padding: '7px 12px',
-    borderRadius: '9px',
-    border: `1px solid ${active ? 'var(--brand-blue-500, #5728B2)' : 'var(--border-subtle)'}`,
-    backgroundColor: active ? 'var(--brand-primary-subtle, rgba(87,40,178,0.12))' : 'var(--bg-surface)',
-    color: active ? 'var(--brand-blue-500, #5728B2)' : 'var(--text-secondary)',
-    cursor: 'pointer',
-    fontSize: '12px',
-    fontWeight: 600,
-  });
-
   return (
-    <div
-      style={{
-        border: '1px solid var(--border-subtle)',
-        borderRadius: '12px',
-        backgroundColor: 'var(--bg-surface)',
-        padding: '12px 16px',
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '10px',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: '4px' }}>
-        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>Dispatch Mode</span>
-        <span
-          style={{
-            fontSize: '11px',
-            fontWeight: 700,
-            padding: '3px 8px',
-            borderRadius: '999px',
-            backgroundColor: 'var(--bg-surface-muted)',
-            color: 'var(--text-secondary)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
-          {effective.replace(/_/g, ' ')}
+    <div ref={containerRef} style={{ position: 'relative', display: 'inline-block' }}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Select dispatch mode"
+        disabled={saving}
+        onClick={() => setOpen((prev) => !prev)}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          minWidth: '164px',
+          padding: '6px 10px',
+          borderRadius: '8px',
+          border: `1px solid ${open ? 'var(--brand-blue-500, #5728B2)' : 'var(--border-subtle)'}`,
+          backgroundColor: 'var(--bg-surface)',
+          color: 'var(--text-primary)',
+          fontSize: '12px',
+          fontWeight: 600,
+          cursor: saving ? 'wait' : 'pointer',
+          boxShadow: open ? '0 0 0 3px var(--focus-ring, rgba(87, 40, 178, 0.14))' : 'var(--shadow-sm)',
+          transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+          <span style={{ color: activePreset.id === 'PAUSED' ? 'var(--color-warning, #D97706)' : 'var(--brand-blue-500, #5728B2)', display: 'inline-flex', flexShrink: 0 }}>
+            {saving ? <Loader2 size={13} className="ops-spin" /> : modeIcon(activePreset.id, 13)}
+          </span>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {activePreset.label}
+          </span>
         </span>
-      </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        {MODE_PRESETS.map((preset) => {
-          const active = automation === preset.automation && manual === preset.manual;
-          const icon =
-            preset.id === 'AUTO' ? <Zap size={13} /> : preset.id === 'MANUAL' ? <UserCheck size={13} /> : null;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              style={modeBtnStyle(active)}
-              onClick={() => {
-                setAutomation(preset.automation);
-                setManual(preset.manual);
-              }}
-            >
-              {icon}
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-secondary)' }}>
-        Offer TTL
-        <input
-          type="number"
-          min={30}
-          max={900}
-          value={ttl}
-          onChange={(e) => setTtl(e.target.value)}
+        <ChevronDown
+          size={14}
           style={{
-            width: '72px',
-            padding: '6px 8px',
-            borderRadius: '8px',
-            border: '1px solid var(--border-subtle)',
-            backgroundColor: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
+            color: 'var(--text-muted)',
+            flexShrink: 0,
+            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: 'transform 0.15s ease',
           }}
         />
-        sec
-      </label>
+      </button>
 
-      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-secondary)' }}>
-        <input type="checkbox" checked={migrate} onChange={(e) => setMigrate(e.target.checked)} />
-        Migrate open requirements
-      </label>
-
-      <Button size="sm" onClick={save} isLoading={saving} disabled={!dirty} leftIcon={<Save size={14} />}>
-        Save mode
-      </Button>
-
-      <div style={{ marginLeft: 'auto', fontSize: '11px', color: 'var(--text-muted)' }}>
-        Updated {formatIstDateTime(config.updatedAt)}
-      </div>
+      {open && (
+        <div
+          role="listbox"
+          aria-label="Dispatch mode options"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            right: 0,
+            width: '248px',
+            padding: '6px',
+            borderRadius: '10px',
+            border: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--bg-surface)',
+            boxShadow: 'var(--shadow-elevated, 0 10px 25px rgba(0, 0, 0, 0.14))',
+            zIndex: 60,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '3px',
+          }}
+        >
+          {MODE_PRESETS.map((preset) => {
+            const isSelected = preset.id === activePreset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => void handleSelectMode(preset)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid transparent',
+                  backgroundColor: isSelected ? 'var(--brand-primary-subtle, rgba(87, 40, 178, 0.1))' : 'transparent',
+                  color: 'var(--text-primary)',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.12s ease',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', minWidth: 0 }}>
+                  <span
+                    style={{
+                      marginTop: '2px',
+                      color: isSelected ? 'var(--brand-blue-500, #5728B2)' : 'var(--text-muted)',
+                      display: 'inline-flex',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {modeIcon(preset.id, 14)}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '12.5px',
+                        fontWeight: isSelected ? 700 : 600,
+                        color: isSelected ? 'var(--brand-blue-500, #5728B2)' : 'var(--text-primary)',
+                        lineHeight: 1.25,
+                      }}
+                    >
+                      {preset.label}
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.3 }}>
+                      {preset.description}
+                    </div>
+                  </div>
+                </div>
+                {isSelected && (
+                  <Check size={14} style={{ color: 'var(--brand-blue-500, #5728B2)', marginTop: '2px', flexShrink: 0 }} />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

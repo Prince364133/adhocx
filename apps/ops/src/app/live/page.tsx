@@ -308,7 +308,7 @@ export default function LiveOperationsPage() {
                       <td><span>{formatDay(route.shiftDate)}</span><span className={styles.mutedCell}>{route.shiftTime}</span></td>
                       <td>
                         {route.driverId ? (
-                          <Link className={styles.driverLink} href={`/drivers/${encodeURIComponent(route.driverId)}`}>{route.driver?.fullName ?? 'Driver profile'} <ArrowUpRight size={12} /></Link>
+                          <span>{route.driver?.fullName ?? 'Driver assigned'}</span>
                         ) : <span className={styles.mutedCell}>Unassigned</span>}
                         <span className={styles.mutedCell}>{route.vehicle?.registrationNumber ?? 'No vehicle assigned'}</span>
                       </td>

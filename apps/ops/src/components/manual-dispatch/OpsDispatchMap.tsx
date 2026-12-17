@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Users } from 'lucide-react';
+import { CarFront, Users } from 'lucide-react';
 import type { OpsManualRequirementListItemDto, OpsOnlineDriverDto, OpsRoutePointDto } from '@adhocx/contracts';
 import { escapeHtml } from '../../lib/opsHelpers';
 import { driverFreshnessColor, routePointKindLabel } from '../../lib/manualDispatch';
+import { createVehicleSvg, normalizedHeading } from '../maps/liveVehicleOverlay';
+import { resolveVehicleModelKey } from '../maps/vehicleModels';
 
 interface Props {
   routePoints: OpsRoutePointDto[];
@@ -53,9 +55,106 @@ function locatorPinUrl(
   };
 }
 
-function driverLocatorIcon(driver: OpsOnlineDriverDto, selected: boolean) {
-  const tag = (driver.vehicleType || 'C').trim().slice(0, 1).toUpperCase() || 'C';
-  return locatorPinUrl('#DC2626', tag, selected, 38);
+function getDriverInitials(name?: string): string {
+  const parts = String(name || 'D')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'D';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function cacheIconUrl(key: string, svg: string): string {
+  let url = iconUrlCache.get(key);
+  if (!url) {
+    url = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    if (iconUrlCache.size >= 400) iconUrlCache.clear();
+    iconUrlCache.set(key, url);
+  }
+  return url;
+}
+
+function pickupOriginIcon(): { url: string; scaledSize: any; anchor: any } {
+  const google = (window as any).google;
+  const dim = 42;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${dim}" height="${dim}" viewBox="0 0 42 42">
+    <circle cx="21" cy="21" r="19" fill="#16A34A" fill-opacity="0.18"/>
+    <circle cx="21" cy="21" r="13.5" fill="#16A34A" stroke="#FFFFFF" stroke-width="2.6"/>
+    <circle cx="21" cy="21" r="5" fill="#FFFFFF"/>
+  </svg>`;
+  const url = cacheIconUrl('route:pickup-origin', svg);
+  return {
+    url,
+    scaledSize: google?.maps ? new google.maps.Size(dim, dim) : undefined,
+    anchor: google?.maps ? new google.maps.Point(dim / 2, dim / 2) : undefined,
+  };
+}
+
+function destinationFlagIcon(): { url: string; scaledSize: any; anchor: any } {
+  const google = (window as any).google;
+  const w = 40;
+  const h = 46;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 40 46">
+    <path d="M20 2C11.16 2 4 9.16 4 18c0 11.1 14.1 25.4 15.1 26.4a1.3 1.3 0 0 0 1.8 0C21.9 43.4 36 29.1 36 18 36 9.16 28.84 2 20 2z" fill="#DC2626" stroke="#FFFFFF" stroke-width="2.4"/>
+    <circle cx="20" cy="17" r="10" fill="#FFFFFF"/>
+    <rect x="14.5" y="11.5" width="2" height="12" rx="1" fill="#0F172A"/>
+    <g transform="translate(16.5, 11.5)">
+      <rect x="0" y="0" width="3" height="2.6" fill="#0F172A"/>
+      <rect x="3" y="0" width="3" height="2.6" fill="#E2E8F0"/>
+      <rect x="6" y="0" width="3" height="2.6" fill="#0F172A"/>
+      <rect x="0" y="2.6" width="3" height="2.6" fill="#E2E8F0"/>
+      <rect x="3" y="2.6" width="3" height="2.6" fill="#0F172A"/>
+      <rect x="6" y="2.6" width="3" height="2.6" fill="#E2E8F0"/>
+      <rect x="0" y="5.2" width="3" height="2.6" fill="#0F172A"/>
+      <rect x="3" y="5.2" width="3" height="2.6" fill="#E2E8F0"/>
+      <rect x="6" y="5.2" width="3" height="2.6" fill="#0F172A"/>
+    </g>
+  </svg>`;
+  const url = cacheIconUrl('route:destination-flag', svg);
+  return {
+    url,
+    scaledSize: google?.maps ? new google.maps.Size(w, h) : undefined,
+    anchor: google?.maps ? new google.maps.Point(w / 2, h) : undefined,
+  };
+}
+
+function driverCarIcon(driver: OpsOnlineDriverDto, selected: boolean) {
+  const google = (window as any).google;
+  const profile = resolveVehicleModelKey(driver.vehicleType, driver.vehicleModel);
+  // Quantize heading to 5 deg increments for compact icon caching.
+  const heading = Math.round(normalizedHeading(driver.heading) / 5) * 5;
+  const initials = getDriverInitials(driver.name);
+  const freshnessColor = driverFreshnessColor(driver.locationFreshness);
+  const dim = selected ? 58 : 50;
+  const key = `car|${profile}|${heading}|${initials}|${freshnessColor}|${selected ? '1' : '0'}`;
+
+  let url = iconUrlCache.get(key);
+  if (!url) {
+    const baseSvg = createVehicleSvg(profile, heading);
+    const badgeFill = selected ? '#5728B2' : '#0F172A';
+    const outerRing = selected
+      ? '<circle cx="72" cy="72" r="66" fill="none" stroke="#FACC15" stroke-width="5" stroke-opacity="0.95"/>'
+      : '';
+    // Upright circular initials badge placed over the rear/roof half of the 2D car so headlights/hood stay visible.
+    const badgeOverlay = `
+      ${outerRing}
+      <g>
+        <circle cx="72" cy="88" r="23" fill="${badgeFill}" stroke="#FFFFFF" stroke-width="3.2"/>
+        <circle cx="72" cy="88" r="20" fill="none" stroke="${freshnessColor}" stroke-width="2.5"/>
+        <text x="72" y="93.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="16" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">${escapeHtml(initials)}</text>
+      </g>
+    `;
+    const combinedSvg = baseSvg.replace('</svg>', `${badgeOverlay}</svg>`);
+    url = cacheIconUrl(key, combinedSvg);
+  }
+
+  return {
+    url,
+    size: google?.maps ? new google.maps.Size(144, 144) : undefined,
+    scaledSize: google?.maps ? new google.maps.Size(dim, dim) : undefined,
+    anchor: google?.maps ? new google.maps.Point(dim / 2, dim / 2) : undefined,
+  };
 }
 
 function clusterKey(lat: number, lng: number, zoom: number): string {
@@ -83,6 +182,8 @@ export const OpsDispatchMap: React.FC<Props> = ({
   const driverMarkersRef = useRef<any[]>([]);
   const clusterMarkersRef = useRef<any[]>([]);
   const polylineRef = useRef<any>(null);
+  const polylineCasingRef = useRef<any>(null);
+  const pickupCircleRef = useRef<any>(null);
   const infoWindowRef = useRef<any>(null);
   const didInitialFitRef = useRef(false);
   const driversRef = useRef(drivers);
@@ -184,6 +285,14 @@ export const OpsDispatchMap: React.FC<Props> = ({
       polylineRef.current.setMap(null);
       polylineRef.current = null;
     }
+    if (polylineCasingRef.current) {
+      polylineCasingRef.current.setMap(null);
+      polylineCasingRef.current = null;
+    }
+    if (pickupCircleRef.current) {
+      pickupCircleRef.current.setMap(null);
+      pickupCircleRef.current = null;
+    }
   };
 
   const clearDriverOverlay = () => {
@@ -211,14 +320,18 @@ export const OpsDispatchMap: React.FC<Props> = ({
     for (const point of routePoints) {
       const pos = { lat: point.latitude, lng: point.longitude };
       bounds.extend(pos);
-      const pinColor = point.kind === 'PICKUP' ? '#16A34A' : point.kind === 'DROPOFF' ? '#1E293B' : '#D97706';
-      const pinBadge = point.kind === 'PICKUP' ? 'P' : point.kind === 'DROPOFF' ? 'D' : String(point.sequence);
+      const icon =
+        point.kind === 'PICKUP'
+          ? pickupOriginIcon()
+          : point.kind === 'DROPOFF'
+            ? destinationFlagIcon()
+            : locatorPinUrl('#D97706', String(point.sequence), false, 34);
       const marker = new google.maps.Marker({
         position: pos,
         map,
-        icon: locatorPinUrl(pinColor, pinBadge, point.kind === 'PICKUP', point.kind === 'PICKUP' ? 40 : 34),
-        title: `${routePointKindLabel(point.kind)} ${point.sequence}: ${point.address || ''}`,
-        zIndex: point.kind === 'PICKUP' ? 220 : 120 + point.sequence,
+        icon,
+        title: `${routePointKindLabel(point.kind)}: ${point.address || ''}`,
+        zIndex: point.kind === 'PICKUP' ? 230 : point.kind === 'DROPOFF' ? 225 : 120 + point.sequence,
       });
       marker.addListener('click', () => {
         if (infoWindowRef.current) {
@@ -235,31 +348,90 @@ export const OpsDispatchMap: React.FC<Props> = ({
     }
 
     if (routePoints.length > 0) {
-      // Include nearby online drivers in the initial route fit so operator sees both route and nearby cabs.
-      for (const d of driversRef.current) {
-        if (Number.isFinite(d.currentLat) && Number.isFinite(d.currentLng)) {
-          bounds.extend({ lat: d.currentLat!, lng: d.currentLng! });
-        }
+      const pickupPoint = routePoints[0];
+      const pickupCenter = { lat: pickupPoint.latitude, lng: pickupPoint.longitude };
+      const circle = new google.maps.Circle({
+        center: pickupCenter,
+        radius: 5000, // 5 km dispatch radius around pickup
+        strokeColor: '#16A34A',
+        strokeOpacity: 0.65,
+        strokeWeight: 2,
+        fillColor: '#16A34A',
+        fillOpacity: 0.08,
+        clickable: false,
+        zIndex: 2,
+        map,
+      });
+      pickupCircleRef.current = circle;
+      const circleBounds = circle.getBounds?.();
+      if (circleBounds) {
+        bounds.union(circleBounds);
       }
+
       if (!bounds.isEmpty()) {
-        map.fitBounds(bounds, { top: 48, right: 48, bottom: 48, left: 48 });
+        map.fitBounds(bounds, { top: 44, right: 44, bottom: 44, left: 44 });
         didInitialFitRef.current = true;
       }
     }
+
+    const drawDetailedLine = (path: any[], dashed = false) => {
+      if (cancelled || path.length < 2) return;
+      if (dashed) {
+        polylineRef.current = new google.maps.Polyline({
+          path,
+          geodesic: true,
+          strokeColor: '#2563EB',
+          strokeOpacity: 0,
+          icons: [
+            {
+              icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.85, scale: 3.5, strokeColor: '#2563EB' },
+              offset: '0',
+              repeat: '14px',
+            },
+          ],
+          zIndex: 11,
+          map,
+        });
+        return;
+      }
+      polylineCasingRef.current = new google.maps.Polyline({
+        path,
+        geodesic: true,
+        strokeColor: '#1E3A8A',
+        strokeOpacity: 0.32,
+        strokeWeight: 9,
+        zIndex: 10,
+        map,
+      });
+      const arrowSymbol = google.maps.SymbolPath?.FORWARD_CLOSED_ARROW
+        ? {
+            path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+            scale: 3,
+            strokeColor: '#FFFFFF',
+            fillColor: '#FFFFFF',
+            fillOpacity: 1,
+          }
+        : undefined;
+      polylineRef.current = new google.maps.Polyline({
+        path,
+        geodesic: true,
+        strokeColor: '#2563EB',
+        strokeOpacity: 0.96,
+        strokeWeight: 5,
+        icons: arrowSymbol
+          ? [{ icon: arrowSymbol, offset: '28px', repeat: '96px' }]
+          : undefined,
+        zIndex: 11,
+        map,
+      });
+    };
 
     // Prefer server-computed shortest/optimized Google Routes v2 polyline, then client DirectionsService.
     if (encodedPolyline && google.maps.geometry?.encoding?.decodePath) {
       try {
         const decoded = google.maps.geometry.encoding.decodePath(encodedPolyline);
         if (decoded && decoded.length >= 2) {
-          polylineRef.current = new google.maps.Polyline({
-            path: decoded,
-            geodesic: true,
-            strokeColor: '#2563EB',
-            strokeOpacity: 0.92,
-            strokeWeight: 5,
-            map,
-          });
+          drawDetailedLine(decoded);
           return () => {
             cancelled = true;
             clearRouteOverlay();
@@ -288,14 +460,7 @@ export const OpsDispatchMap: React.FC<Props> = ({
             drawFallback();
             return;
           }
-          polylineRef.current = new google.maps.Polyline({
-            path: result.routes[0].overview_path,
-            geodesic: true,
-            strokeColor: '#2563EB',
-            strokeOpacity: 0.9,
-            strokeWeight: 5,
-            map,
-          });
+          drawDetailedLine(result.routes[0].overview_path);
         },
       );
     } else {
@@ -304,20 +469,10 @@ export const OpsDispatchMap: React.FC<Props> = ({
 
     function drawFallback() {
       if (cancelled || routePoints.length < 2) return;
-      polylineRef.current = new google.maps.Polyline({
-        path: routePoints.map((p) => ({ lat: p.latitude, lng: p.longitude })),
-        geodesic: true,
-        strokeColor: '#2563EB',
-        strokeOpacity: 0,
-        icons: [
-          {
-            icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.85, scale: 3, strokeColor: '#2563EB' },
-            offset: '0',
-            repeat: '16px',
-          },
-        ],
-        map,
-      });
+      drawDetailedLine(
+        routePoints.map((p) => ({ lat: p.latitude, lng: p.longitude })),
+        true,
+      );
     }
 
     return () => {
@@ -325,6 +480,20 @@ export const OpsDispatchMap: React.FC<Props> = ({
       clearRouteOverlay();
     };
   }, [mapReady, routePoints, encodedPolyline]);
+
+  // Keep Google Maps viewport crisp when the docked assignment panel opens/closes beside it.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const google = (window as any).google;
+      if (mapRef.current && google?.maps?.event) {
+        google.maps.event.trigger(mapRef.current, 'resize');
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Render active vendor pickup locations on the map for verification & quick selection.
   useEffect(() => {
@@ -430,8 +599,8 @@ export const OpsDispatchMap: React.FC<Props> = ({
         const marker = new google.maps.Marker({
           position: pos,
           map,
-          icon: driverLocatorIcon(driver, selected),
-          title: driver.name,
+          icon: driverCarIcon(driver, selected),
+          title: `${driver.name} · ${driver.vehicleType || 'Cab'}`,
           zIndex: selected ? 400 : 250,
         });
         marker.addListener('click', () => {
@@ -542,12 +711,16 @@ export const OpsDispatchMap: React.FC<Props> = ({
         }}
       >
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-          <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#DC2626' }} />
+          <CarFront size={13} style={{ color: '#0F172A' }} />
           Active Drivers
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
           <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#16A34A' }} />
-          Pickup
+          Pickup (5 km)
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+          <span style={{ width: '9px', height: '9px', borderRadius: '2px', backgroundColor: '#DC2626' }} />
+          Destination
         </span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
           <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: '#5728B2' }} />

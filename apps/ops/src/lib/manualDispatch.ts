@@ -20,7 +20,10 @@ export function requirementGroupKey(item: OpsManualRequirementListItemDto): stri
 }
 
 export function requirementGroupLabel(item: OpsManualRequirementListItemDto): string {
-  return item.batchId || item.groupKey || 'Single requirement';
+  if (item.batchId) return item.batchId;
+  const vendor = item.vendorName || item.vendorOrganizationName;
+  if (vendor) return `${vendor} · ${item.vehicleType}`;
+  return 'Single requirement';
 }
 
 export function formatIstDateTime(iso?: string | null): string {

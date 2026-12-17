@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { ChevronDown, ChevronRight, Phone, RefreshCw, Search } from 'lucide-react';
 import type { OpsManualRequirementListItemDto } from '@adhocx/contracts';
 import { StatusBadge } from '../common/StatusBadge';
 import {
@@ -24,9 +24,13 @@ interface Props {
   onRefresh: () => void;
 }
 
-function shortAddress(addr?: string): string {
-  if (!addr) return '—';
-  return addr.length > 42 ? `${addr.slice(0, 42)}…` : addr;
+function formatTripCost(item: OpsManualRequirementListItemDto): string {
+  const amount =
+    item.totalAmount > 0
+      ? item.totalAmount
+      : (item.ratePerVehicle ?? item.suggestedBudget ?? 0);
+  if (!Number.isFinite(amount) || amount <= 0) return '—';
+  return `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(amount)}`;
 }
 
 export const RequirementQueuePanel: React.FC<Props> = ({
@@ -132,7 +136,7 @@ export const RequirementQueuePanel: React.FC<Props> = ({
           <input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search vendor, address, batch…"
+            placeholder="Search vendor, phone, address…"
             style={{
               width: '100%',
               padding: '8px 10px 8px 30px',
@@ -187,9 +191,16 @@ export const RequirementQueuePanel: React.FC<Props> = ({
                 </button>
 
                 {!collapsed && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
                     {group.items.map((item) => {
                       const active = selectedId === item.id;
+                      const requestorName = item.vendorName || item.vendorOrganizationName || 'Vendor';
+                      const orgName =
+                        item.vendorOrganizationName && item.vendorOrganizationName !== requestorName
+                          ? item.vendorOrganizationName
+                          : null;
+                      const tripCost = formatTripCost(item);
+
                       return (
                         <button
                           key={item.id}
@@ -198,7 +209,7 @@ export const RequirementQueuePanel: React.FC<Props> = ({
                           style={{
                             width: '100%',
                             textAlign: 'left',
-                            padding: '10px',
+                            padding: '8px 9px',
                             borderRadius: '10px',
                             border: `1px solid ${active ? 'var(--brand-blue-500, #5728B2)' : 'var(--border-subtle)'}`,
                             backgroundColor: active ? 'var(--brand-primary-subtle, rgba(87,40,178,0.10))' : 'var(--bg-surface)',
@@ -206,26 +217,81 @@ export const RequirementQueuePanel: React.FC<Props> = ({
                             color: 'var(--text-primary)',
                           }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
-                            <span style={{ fontSize: '12px', fontWeight: 700 }}>{item.vendorName || item.vendorOrganizationName || 'Vendor'}</span>
-                            <StatusBadge status={item.status} size="sm" />
-                          </div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-                            <div>{shortAddress(item.pickupLocation?.address)}</div>
-                            <div style={{ color: 'var(--text-muted)' }}>→ {shortAddress(item.dropLocation?.address)}</div>
-                          </div>
-                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px', fontSize: '10px', color: 'var(--text-muted)' }}>
-                            <span>{item.vehicleType}</span>
-                            <span>·</span>
-                            <span>{item.assignedQuantity}/{item.quantity} assigned</span>
-                            {item.pendingOfferCount > 0 && <span>· {item.pendingOfferCount} offer pending</span>}
-                            <span>· {formatIstTime(item.reportingTime)}</span>
-                          </div>
-                          {item.manualQueueReason && (
-                            <div style={{ marginTop: '6px', fontSize: '10px', color: 'var(--color-warning, #B45309)' }}>
-                              {item.manualQueueReason.replace(/_/g, ' ')}
+                          {/* Requestor / Vendor + Phone + Status & Trip Cost */}
+                          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '6px', marginBottom: '5px' }}>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>
+                                  {requestorName}
+                                </span>
+                                {orgName && (
+                                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '120px' }}>
+                                    · {orgName}
+                                  </span>
+                                )}
+                              </div>
+                              <div
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '3px',
+                                  marginTop: '2px',
+                                  fontSize: '10px',
+                                  fontWeight: 600,
+                                  color: item.vendorPhone ? 'var(--text-secondary)' : 'var(--text-muted)',
+                                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                                  lineHeight: 1.15,
+                                }}
+                              >
+                                <Phone size={9} style={{ flexShrink: 0 }} />
+                                <span>{item.vendorPhone || 'No phone'}</span>
+                              </div>
                             </div>
-                          )}
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px', flexShrink: 0 }}>
+                              <StatusBadge status={item.status} size="sm" />
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 800,
+                                  color: 'var(--brand-blue-500, #5728B2)',
+                                  lineHeight: 1.1,
+                                }}
+                              >
+                                {tripCost}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* From -> To Pickup & Drop Locations (small, clear, untruncated) */}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '10px', lineHeight: 1.3 }}>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '5px', color: 'var(--text-primary)' }}>
+                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#16A34A', marginTop: '3.5px', flexShrink: 0 }} />
+                              <span style={{ wordBreak: 'break-word' }}>
+                                <strong style={{ color: 'var(--text-muted)', fontWeight: 600 }}>From: </strong>
+                                {item.pickupLocation?.address || '—'}
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '5px', color: 'var(--text-secondary)' }}>
+                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#DC2626', marginTop: '3.5px', flexShrink: 0 }} />
+                              <span style={{ wordBreak: 'break-word' }}>
+                                <strong style={{ color: 'var(--text-muted)', fontWeight: 600 }}>To: </strong>
+                                {item.dropLocation?.address || '—'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Compact Footer Meta */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap', marginTop: '6px', fontSize: '9.5px', color: 'var(--text-muted)', lineHeight: 1.2 }}>
+                            <span>
+                              {item.vehicleType} · {item.assignedQuantity}/{item.quantity} assigned
+                              {item.pendingOfferCount > 0 ? ` · ${item.pendingOfferCount} offer` : ''} · {formatIstTime(item.reportingTime)}
+                            </span>
+                            {item.manualQueueReason && (
+                              <span style={{ fontWeight: 700, color: 'var(--color-warning, #B45309)' }}>
+                                {item.manualQueueReason.replace(/_/g, ' ')}
+                              </span>
+                            )}
+                          </div>
                         </button>
                       );
                     })}

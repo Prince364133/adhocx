@@ -141,6 +141,7 @@ export class OpsManualRequirementListItemDto {
   vendorId!: string;
   vendorName?: string;
   vendorOrganizationName?: string;
+  vendorPhone?: string;
   batchId?: string;
   groupKey?: string;
   fulfillmentMode!: string;

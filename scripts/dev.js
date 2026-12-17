@@ -138,7 +138,7 @@ function getWorkspaceDevConcurrency() {
   }
 
   // Turborepo requires concurrency to exceed the number of persistent tasks.
-  return Math.max(16, persistentCount + 1);
+  return Math.max(16, persistentCount + 2);
 }
 
 const mode = process.argv[2] || 'workspace';

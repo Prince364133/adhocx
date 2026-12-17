@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
 export interface DrawerProps {
@@ -24,6 +24,24 @@ export const Drawer: React.FC<DrawerProps> = ({
   icon,
   badge,
 }) => {
+  const [rendered, setRendered] = useState(isOpen);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setRendered(true);
+      setClosing(false);
+      return;
+    }
+    if (!rendered) return;
+    setClosing(true);
+    const timer = window.setTimeout(() => {
+      setRendered(false);
+      setClosing(false);
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, rendered]);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && isOpen) {
@@ -34,7 +52,7 @@ export const Drawer: React.FC<DrawerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!rendered) return null;
 
   return (
     <div
@@ -47,6 +65,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         zIndex: 1000,
         display: 'flex',
         justifyContent: 'flex-end',
+        pointerEvents: closing ? 'none' : 'auto',
       }}
     >
       {/* Dim backdrop */}
@@ -60,6 +79,9 @@ export const Drawer: React.FC<DrawerProps> = ({
           bottom: 0,
           backgroundColor: 'rgba(0, 0, 0, 0.5)',
           backdropFilter: 'blur(2px)',
+          animation: closing
+            ? 'drawerBackdropOut 0.24s ease forwards'
+            : 'drawerBackdropIn 0.24s ease forwards',
         }}
       />
 
@@ -76,7 +98,9 @@ export const Drawer: React.FC<DrawerProps> = ({
           display: 'flex',
           flexDirection: 'column',
           zIndex: 1001,
-          animation: 'slideInRight 0.25s ease-out',
+          animation: closing
+            ? 'slideOutRight 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards'
+            : 'slideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards',
           transition: 'background-color 0.2s, border-color 0.2s',
         }}
       >

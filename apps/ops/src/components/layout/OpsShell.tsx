@@ -21,6 +21,44 @@ export const OpsShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [isReady, setIsReady] = useState(false);
   const [tenantLoadError, setTenantLoadError] = useState('');
 
+  // Lock browser/UI zoom across the Ops panel (Ctrl/Cmd + wheel, +/-/0 shortcuts, pinch gestures).
+  useEffect(() => {
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) {
+        e.preventDefault();
+      }
+    };
+    const handleGesture = (e: Event) => {
+      e.preventDefault();
+    };
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+      }
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('gesturestart', handleGesture, { passive: false });
+    document.addEventListener('gesturechange', handleGesture, { passive: false });
+    document.addEventListener('gestureend', handleGesture, { passive: false });
+    document.addEventListener('touchmove', handleTouchMove, { passive: false });
+
+    return () => {
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('gesturestart', handleGesture);
+      document.removeEventListener('gesturechange', handleGesture);
+      document.removeEventListener('gestureend', handleGesture);
+      document.removeEventListener('touchmove', handleTouchMove);
+    };
+  }, []);
+
   useEffect(() => {
     setTenantLoadError('');
     const isLogin = pathname === '/login';
@@ -42,7 +80,7 @@ export const OpsShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       clearSession: clearOpsSession,
     });
 
-    const isMigratedModule = ['/live', '/routes', '/safety'].some(
+    const isMigratedModule = ['/live', '/routes'].some(
       (path) => pathname === path || pathname.startsWith(`${path}/`),
     );
     if (isMigratedModule) {
@@ -90,6 +128,8 @@ export const OpsShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     );
   }
 
+  const isFlushPage = pathname === '/manual-dispatch' || pathname?.startsWith('/manual-dispatch/');
+
   return (
     <SessionProvider
       opsMode
@@ -97,16 +137,10 @@ export const OpsShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     >
       <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: 'var(--bg-canvas)' }}>
         <OpsTopBar />
-        <div style={{ display: 'flex', flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', flex: 1, minWidth: 0, position: 'relative' }}>
           <OpsSidebar />
           <main
-            className="ops-shell-content"
-            style={{
-              flex: 1,
-              minWidth: 0,
-              backgroundColor: 'var(--bg-canvas)',
-              overflowY: 'auto',
-            }}
+            className={`ops-main ops-shell-content${isFlushPage ? ' ops-shell-content--flush' : ''}`}
           >
             {tenantLoadError && (
               <div role="alert" style={{ color: 'var(--color-danger)', marginBottom: 16 }}>
