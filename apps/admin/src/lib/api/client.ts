@@ -722,33 +722,106 @@ export const adminApi = {
       method: "POST",
     }),
 
-  uploadDriverDocument: (
-    driverId: string,
+  uploadEntityDocument: (
+    entityType: "DRIVER" | "VENDOR" | "FLEET" | "CORPORATE" | "VEHICLE",
+    entityId: string,
     documentType: string,
     file: File,
     notes?: string,
   ) => {
+    const pathSegment = {
+      DRIVER: "drivers",
+      VENDOR: "vendors",
+      FLEET: "fleets",
+      CORPORATE: "corporates",
+      VEHICLE: "vehicles",
+    }[entityType];
     const formData = new FormData();
     formData.append("document", file);
     formData.append("documentType", documentType);
     if (notes?.trim()) formData.append("notes", notes.trim());
     return apiClient<{
       success: boolean;
+      entityType?: string;
+      entityId?: string;
       documentType: string;
       fileName: string;
       url: string;
       rawUrl: string;
-    }>(`/admin/drivers/${encodeURIComponent(driverId)}/documents`, {
+    }>(`/admin/${pathSegment}/${encodeURIComponent(entityId)}/documents`, {
       method: "POST",
       formData,
     });
   },
 
-  removeDriverDocument: (driverId: string, documentType: string) =>
-    apiClient<{ success: boolean; documentType: string; message: string }>(
-      `/admin/drivers/${encodeURIComponent(driverId)}/documents/${encodeURIComponent(documentType)}`,
+  removeEntityDocument: (
+    entityType: "DRIVER" | "VENDOR" | "FLEET" | "CORPORATE" | "VEHICLE",
+    entityId: string,
+    documentType: string,
+  ) => {
+    const pathSegment = {
+      DRIVER: "drivers",
+      VENDOR: "vendors",
+      FLEET: "fleets",
+      CORPORATE: "corporates",
+      VEHICLE: "vehicles",
+    }[entityType];
+    return apiClient<{ success: boolean; documentType: string; message: string }>(
+      `/admin/${pathSegment}/${encodeURIComponent(entityId)}/documents/${encodeURIComponent(documentType)}`,
       { method: "DELETE" },
-    ),
+    );
+  },
+
+  getEntityDocuments: (
+    entityType: "VENDOR" | "FLEET" | "CORPORATE" | "VEHICLE",
+    entityId: string,
+  ) => {
+    const pathSegment = {
+      VENDOR: "vendors",
+      FLEET: "fleets",
+      CORPORATE: "corporates",
+      VEHICLE: "vehicles",
+    }[entityType];
+    return apiClient<{
+      documents: Array<{
+        id: string;
+        documentType: string;
+        title: string;
+        fileUrl: string;
+        verified: boolean;
+        uploadedAt: string;
+        notes?: string;
+      }>;
+      kycDocuments: Record<string, any>;
+    }>(`/admin/${pathSegment}/${encodeURIComponent(entityId)}/documents`);
+  },
+
+  uploadAdminMedia: (file: File, purpose?: string) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (purpose) formData.append("purpose", purpose);
+    return apiClient<{
+      success: boolean;
+      url: string;
+      signedUrl: string;
+      fileName: string;
+      mimeType: string;
+      size: number;
+    }>("/admin/media/upload", {
+      method: "POST",
+      formData,
+    });
+  },
+
+  uploadDriverDocument: (
+    driverId: string,
+    documentType: string,
+    file: File,
+    notes?: string,
+  ) => adminApi.uploadEntityDocument("DRIVER", driverId, documentType, file, notes),
+
+  removeDriverDocument: (driverId: string, documentType: string) =>
+    adminApi.removeEntityDocument("DRIVER", driverId, documentType),
 
   // Corporate Vendors & Platform Users
   createVendor: (data: {
@@ -1159,7 +1232,7 @@ export const adminApi = {
       failed: Array<{ id: string; reason: string }>;
     }>("/admin/drivers/bulk-delete", {
       method: "POST",
-      body: JSON.stringify({ driverIds }),
+      body: { driverIds },
     }),
 
   // Requirements & Dispatch
@@ -2388,6 +2461,23 @@ export const adminApi = {
       },
     ),
 
+  replyCorporateTicketWithAttachments: (
+    id: string,
+    message: string,
+    files: File[],
+  ) => {
+    const formData = new FormData();
+    formData.append("message", message);
+    files.forEach((f) => formData.append("attachments", f));
+    return apiClient<any>(
+      `/corporate/support/tickets/${encodeURIComponent(id)}/replies`,
+      {
+        method: "POST",
+        formData,
+      },
+    );
+  },
+
   assignCorporateSupportTicket: (
     id: string,
     data: {
@@ -3241,6 +3331,41 @@ export const adminApi = {
 
   getCorporateInvoicePdfUrl: (invoiceId: string) =>
     `${getApiBaseUrl()}/corporate/billing/invoices/${invoiceId}/pdf`,
+
+  getRazorpayGatewayHealth: () =>
+    apiClient<{
+      configured: boolean;
+      webhookConfigured: boolean;
+      mode: "LIVE" | "TEST" | "MOCK" | "MISSING";
+      keyPrefix: string;
+      connected: boolean;
+      httpStatus: number | null;
+      requestId: string | null;
+      diagnosis: string;
+      hint: string;
+    }>("/payments/admin/gateway-health"),
+
+  adjustVendorWallet: (
+    vendorId: string,
+    payload: {
+      amount: number;
+      entryType: "CREDIT" | "DEBIT";
+      referenceRef?: string;
+      notes: string;
+    },
+  ) =>
+    apiClient<{
+      success: boolean;
+      vendorId: string;
+      entryType: "CREDIT" | "DEBIT";
+      amount: number;
+      newBalance: number;
+      ledgerEntryId: string;
+      referenceId: string;
+    }>(`/admin/vendors/${encodeURIComponent(vendorId)}/wallet-adjustment`, {
+      method: "POST",
+      body: payload,
+    }),
 
   logoutAdmin: async () => {
     try {

@@ -278,6 +278,169 @@ export class AdminController {
     return this.adminService.updateVendor(id, admin.id, dto);
   }
 
+  @Post('vendors/:id/wallet-adjustment')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin manual credit or debit adjustment on a vendor wallet with ledger & audit trail' })
+  async adjustVendorWallet(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @Body() dto: { amount: number; entryType: 'CREDIT' | 'DEBIT'; referenceRef?: string; notes: string },
+  ) {
+    return this.adminService.adjustVendorWallet(id, admin.id, dto);
+  }
+
+  @Get('vendors/:id/documents')
+  @ApiOperation({ summary: 'List signed KYC documents for a vendor' })
+  async getVendorDocuments(@Param('id') id: string) {
+    return this.adminService.getEntityDocuments('VENDOR', id);
+  }
+
+  @Post('vendors/:id/documents')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('document', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  @ApiOperation({ summary: 'Admin manually uploads or replaces a vendor KYC document or logo' })
+  async uploadVendorDocument(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string; size: number },
+    @Body() dto: { documentType?: string; notes?: string },
+  ) {
+    return this.adminService.uploadEntityDocument('VENDOR', id, admin.id, dto?.documentType || '', file, dto?.notes);
+  }
+
+  @Delete('vendors/:id/documents/:documentType')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin removes a manually uploaded vendor KYC document slot' })
+  async removeVendorDocument(
+    @Param('id') id: string,
+    @Param('documentType') documentType: string,
+    @CurrentUser() admin: AuthUserDto,
+  ) {
+    return this.adminService.removeEntityDocument('VENDOR', id, admin.id, documentType);
+  }
+
+  @Get('fleets/:id/documents')
+  @ApiOperation({ summary: 'List signed partner documents for a fleet' })
+  async getFleetDocuments(@Param('id') id: string) {
+    return this.adminService.getEntityDocuments('FLEET', id);
+  }
+
+  @Post('fleets/:id/documents')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('document', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  @ApiOperation({ summary: 'Admin manually uploads or replaces a fleet partner document' })
+  async uploadFleetDocument(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string; size: number },
+    @Body() dto: { documentType?: string; notes?: string },
+  ) {
+    return this.adminService.uploadEntityDocument('FLEET', id, admin.id, dto?.documentType || '', file, dto?.notes);
+  }
+
+  @Delete('fleets/:id/documents/:documentType')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin removes a fleet partner document slot' })
+  async removeFleetDocument(
+    @Param('id') id: string,
+    @Param('documentType') documentType: string,
+    @CurrentUser() admin: AuthUserDto,
+  ) {
+    return this.adminService.removeEntityDocument('FLEET', id, admin.id, documentType);
+  }
+
+  @Get('corporates/:id/documents')
+  @ApiOperation({ summary: 'List signed legal & KYC documents for a corporate tenant' })
+  async getCorporateDocuments(@Param('id') id: string) {
+    return this.adminService.getEntityDocuments('CORPORATE', id);
+  }
+
+  @Post('corporates/:id/documents')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('document', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  @ApiOperation({ summary: 'Admin manually uploads or replaces a corporate tenant KYC/legal document' })
+  async uploadCorporateDocument(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string; size: number },
+    @Body() dto: { documentType?: string; notes?: string },
+  ) {
+    return this.adminService.uploadEntityDocument('CORPORATE', id, admin.id, dto?.documentType || '', file, dto?.notes);
+  }
+
+  @Delete('corporates/:id/documents/:documentType')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin removes a corporate tenant KYC/legal document slot' })
+  async removeCorporateDocument(
+    @Param('id') id: string,
+    @Param('documentType') documentType: string,
+    @CurrentUser() admin: AuthUserDto,
+  ) {
+    return this.adminService.removeEntityDocument('CORPORATE', id, admin.id, documentType);
+  }
+
+  @Get('vehicles/:id/documents')
+  @ApiOperation({ summary: 'List signed compliance documents for a specific vehicle' })
+  async getVehicleDocuments(@Param('id') id: string) {
+    return this.adminService.getEntityDocuments('VEHICLE', id);
+  }
+
+  @Post('vehicles/:id/documents')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('document', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  @ApiOperation({ summary: 'Admin manually uploads or replaces a vehicle compliance document' })
+  async uploadVehicleDocument(
+    @Param('id') id: string,
+    @CurrentUser() admin: AuthUserDto,
+    @UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string; size: number },
+    @Body() dto: { documentType?: string; notes?: string },
+  ) {
+    return this.adminService.uploadEntityDocument('VEHICLE', id, admin.id, dto?.documentType || '', file, dto?.notes);
+  }
+
+  @Delete('vehicles/:id/documents/:documentType')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin removes a vehicle compliance document slot' })
+  async removeVehicleDocument(
+    @Param('id') id: string,
+    @Param('documentType') documentType: string,
+    @CurrentUser() admin: AuthUserDto,
+  ) {
+    return this.adminService.removeEntityDocument('VEHICLE', id, admin.id, documentType);
+  }
+
+  @Post('media/upload')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    }),
+  )
+  @ApiOperation({ summary: 'General Admin file upload for blogs, banners, and support ticket attachments' })
+  async uploadAdminMedia(
+    @CurrentUser() admin: AuthUserDto,
+    @UploadedFile() file: { buffer: Buffer; originalname: string; mimetype: string; size: number },
+    @Body() dto: { purpose?: string },
+  ) {
+    return this.adminService.uploadGeneralMedia(admin.id, file, dto?.purpose);
+  }
+
   @Post('vendors/:id/verify')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify vendor organization' })

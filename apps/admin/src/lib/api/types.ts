@@ -590,6 +590,8 @@ export interface CorporateVendorDetail {
   orders: VendorOrderItem[];
   performanceAnalytics: VendorMonthlyAnalytics[];
   recentActivities: VendorActivityItem[];
+  documents?: any[];
+  kycDocuments?: Record<string, any> | null;
 }
 
 export interface VendorFulfillmentDriver {

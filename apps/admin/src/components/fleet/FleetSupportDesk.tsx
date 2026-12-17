@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Clock,
@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  Upload,
   UserCheck,
 } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
@@ -56,7 +57,32 @@ export const FleetSupportDesk: React.FC = () => {
   const [detailLoading, setDetailLoading] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [attachmentUploading, setAttachmentUploading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const attachmentFileRef = useRef<HTMLInputElement | null>(null);
+
+  const handleUploadAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setAttachmentUploading(true);
+    setAlert(null);
+    try {
+      const res = await adminApi.uploadAdminMedia(file, "fleet_support_attachment");
+      setAttachmentUrl(res.signedUrl || res.url);
+      setAlert({
+        type: "success",
+        message: `Uploaded attachment "${res.fileName}".`,
+      });
+    } catch (err: unknown) {
+      setAlert({
+        type: "error",
+        message: err instanceof Error ? err.message : "Failed to upload attachment.",
+      });
+    } finally {
+      setAttachmentUploading(false);
+    }
+  };
 
   const loadTickets = useCallback(async () => {
     setLoading(true);
@@ -583,13 +609,33 @@ export const FleetSupportDesk: React.FC = () => {
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder="Write your support response (automatically notifies Fleet Portal)..."
                 />
-                <input
-                  type="url"
-                  value={attachmentUrl}
-                  onChange={(e) => setAttachmentUrl(e.target.value)}
-                  placeholder="Optional attachment URL (https://...)"
-                  className="form-input"
-                />
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <input
+                    type="url"
+                    value={attachmentUrl}
+                    onChange={(e) => setAttachmentUrl(e.target.value)}
+                    placeholder="Optional attachment URL (https://...) or upload a file"
+                    className="form-input flex-1"
+                  />
+                  <input
+                    ref={attachmentFileRef}
+                    type="file"
+                    accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                    className="hidden"
+                    onChange={handleUploadAttachment}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    isLoading={attachmentUploading}
+                    disabled={attachmentUploading || actionLoading}
+                    leftIcon={<Upload size={13} />}
+                    onClick={() => attachmentFileRef.current?.click()}
+                  >
+                    Upload File
+                  </Button>
+                </div>
                 <div className="flex justify-end">
                   <Button
                     type="submit"

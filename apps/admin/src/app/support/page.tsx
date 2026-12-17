@@ -16,6 +16,8 @@ import {
   RefreshCw,
   RotateCcw,
   UserCheck,
+  Paperclip,
+  X,
 } from "lucide-react";
 import { adminApi, apiClient, getApiBaseUrl } from "../../lib/api/client";
 import {
@@ -117,7 +119,9 @@ function SupportPageContent() {
   const [corpMessagesLoading, setCorpMessagesLoading] = useState(false);
   const [replyMessage, setReplyMessage] = useState("");
   const [isInternalReply, setIsInternalReply] = useState(false);
+  const [replyFiles, setReplyFiles] = useState<File[]>([]);
   const [sendingReply, setSendingReply] = useState(false);
+  const corpReplyFileRef = useRef<HTMLInputElement | null>(null);
 
   // Corporate status update state
   const [corpStatusNote, setCorpStatusNote] = useState("");
@@ -297,24 +301,36 @@ function SupportPageContent() {
     );
     setReplyMessage("");
     setIsInternalReply(false);
+    setReplyFiles([]);
     loadCorpMessages(ticket.id);
   };
 
   const handleSendCorpReply = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!selectedCorpTicket || !replyMessage.trim()) return;
+    if (!selectedCorpTicket || (!replyMessage.trim() && replyFiles.length === 0)) return;
 
     setSendingReply(true);
     try {
-      const newMsg = await adminApi.sendCorporateTicketMessage(
-        selectedCorpTicket.id,
-        {
-          message: replyMessage.trim(),
-          isInternal: isInternalReply,
-        },
-      );
-      setCorpMessages((prev) => [...prev, newMsg]);
+      const trimmedMessage = replyMessage.trim();
+      if (!isInternalReply && replyFiles.length > 0) {
+        await adminApi.replyCorporateTicketWithAttachments(
+          selectedCorpTicket.id,
+          trimmedMessage || "Attached supporting file(s).",
+          replyFiles,
+        );
+        await loadCorpMessages(selectedCorpTicket.id);
+      } else {
+        const newMsg = await adminApi.sendCorporateTicketMessage(
+          selectedCorpTicket.id,
+          {
+            message: trimmedMessage,
+            isInternal: isInternalReply,
+          },
+        );
+        setCorpMessages((prev) => [...prev, newMsg]);
+      }
       setReplyMessage("");
+      setReplyFiles([]);
       setAlert({
         type: "success",
         message: isInternalReply
@@ -1464,24 +1480,80 @@ function SupportPageContent() {
                       placeholder="Type a response to the company, employee, or driver..."
                       wrapperClassName="!mb-0"
                     />
-                    <div className="flex justify-between items-center">
-                      <label
-                        className="flex items-center text-sm text-secondary cursor-pointer"
-                        style={{ gap: 6 }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isInternalReply}
-                          onChange={(e) => setIsInternalReply(e.target.checked)}
-                          className="cursor-pointer"
-                        />
-                        Internal ops note only (hidden from Corporate Portal)
-                      </label>
+                    {replyFiles.length > 0 && !isInternalReply && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {replyFiles.map((f, idx) => (
+                          <span
+                            key={`${f.name}-${idx}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-xs bg-card border border-subtle text-primary"
+                          >
+                            <Paperclip size={11} />
+                            <span className="truncate max-w-[180px]">{f.name}</span>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${f.name}`}
+                              onClick={() =>
+                                setReplyFiles((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="text-muted hover:text-primary border-0 bg-transparent cursor-pointer p-0"
+                            >
+                              <X size={11} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center flex-wrap gap-2">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <label
+                          className="flex items-center text-sm text-secondary cursor-pointer"
+                          style={{ gap: 6 }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isInternalReply}
+                            onChange={(e) => setIsInternalReply(e.target.checked)}
+                            className="cursor-pointer"
+                          />
+                          Internal ops note only (hidden from Corporate Portal)
+                        </label>
+                        {!isInternalReply && (
+                          <>
+                            <input
+                              ref={corpReplyFileRef}
+                              type="file"
+                              multiple
+                              accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                              className="hidden"
+                              onChange={(e) => {
+                                const files = Array.from(e.target.files || []);
+                                e.target.value = "";
+                                if (files.length > 0) {
+                                  setReplyFiles((prev) => [...prev, ...files].slice(0, 5));
+                                }
+                              }}
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => corpReplyFileRef.current?.click()}
+                              disabled={sendingReply}
+                            >
+                              <Paperclip size={12} style={{ marginRight: 4 }} />
+                              Attach Files
+                            </Button>
+                          </>
+                        )}
+                      </div>
                       <Button
                         type="submit"
                         variant="primary"
                         size="sm"
-                        disabled={sendingReply || !replyMessage.trim()}
+                        disabled={
+                          sendingReply ||
+                          (!replyMessage.trim() && (isInternalReply || replyFiles.length === 0))
+                        }
                       >
                         <Send size={13} style={{ marginRight: 4 }} />
                         {sendingReply ? "Sending..." : "Send Reply"}

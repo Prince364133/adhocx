@@ -181,6 +181,24 @@ export function useVerificationCenter(initialContext?: string | null) {
         };
       });
 
+      const normalizeDocs = (entityId: string, rawKyc: any, existingDocs: any, isVerified: boolean, fallbackTs: string) => {
+        const list = Array.isArray(existingDocs) && existingDocs.length > 0
+          ? existingDocs
+          : Array.isArray(rawKyc?.documents) && rawKyc.documents.length > 0
+            ? rawKyc.documents
+            : Array.isArray(rawKyc) && rawKyc.length > 0
+              ? rawKyc
+              : [];
+        return list.map((doc: any, idx: number) => ({
+          id: doc.id || `${entityId}_doc_${idx}`,
+          documentType: doc.documentType || doc.type || 'DOCUMENT',
+          title: doc.title || doc.documentType || `Document ${idx + 1}`,
+          fileUrl: resolveDocumentUrl(doc.fileUrl || doc.url),
+          verified: doc.verified === true || isVerified,
+          uploadedAt: doc.uploadedAt || fallbackTs,
+        }));
+      };
+
       const normalizedFleets: VerificationItem[] = (fleetsRes?.items || []).map((f: any) => ({
         id: f.id,
         entityType: 'FLEET',
@@ -190,7 +208,7 @@ export function useVerificationCenter(initialContext?: string | null) {
         email: f.email || '',
         verificationStatus: f.status === 'ACTIVE' ? 'VERIFIED' : 'UNDER_REVIEW',
         address: f.city || '',
-        documents: [],
+        documents: normalizeDocs(f.id, f.kycDocuments, f.documents, f.status === 'ACTIVE', f.updatedAt || f.createdAt),
         submittedAt: f.createdAt || new Date().toISOString(),
         updatedAt: f.updatedAt,
       }));
@@ -203,7 +221,7 @@ export function useVerificationCenter(initialContext?: string | null) {
         phone: c.primaryContactPhone || c.contactPhone || '',
         email: c.primaryContactEmail || c.contactEmail || '',
         verificationStatus: c.status === 'ACTIVE' || c.isActive ? 'VERIFIED' : c.status === 'SUSPENDED' ? 'REJECTED' : 'UNDER_REVIEW',
-        documents: [],
+        documents: normalizeDocs(c.id, c.kycDocuments, c.documents, c.status === 'ACTIVE' || Boolean(c.isActive), c.updatedAt || c.createdAt),
         submittedAt: c.createdAt || new Date().toISOString(),
         updatedAt: c.updatedAt,
       }));
@@ -221,6 +239,10 @@ export function useVerificationCenter(initialContext?: string | null) {
         ...normalizedCorporates,
       ];
       setItems(combined);
+      setSelectedItem((prev) => {
+        if (!prev) return null;
+        return combined.find((entry) => entry.id === prev.id && entry.entityType === prev.entityType) || prev;
+      });
     } catch (e: any) {
       setError(e.message || 'Failed to load verification queue');
     } finally {

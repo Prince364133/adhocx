@@ -12,52 +12,162 @@ import {
 import { adminApi } from "../../lib/api/client";
 import { Button, FeedbackBanner } from "../common";
 
-export const ADMIN_KYC_DOCUMENT_SLOTS = [
-  { value: "PROFILE_PHOTO", label: "Profile Photo / Selfie" },
-  { value: "DRIVING_LICENSE_FRONT", label: "Driving License (Front)" },
-  { value: "DRIVING_LICENSE_BACK", label: "Driving License (Back)" },
-  { value: "RC_BOOK", label: "Vehicle RC Book (Front)" },
+export type AdminDocumentEntityType =
+  | "DRIVER"
+  | "VENDOR"
+  | "FLEET"
+  | "CORPORATE"
+  | "VEHICLE";
+
+export interface AdminDocSlotOption {
+  value: string;
+  label: string;
+  aliases?: string[];
+}
+
+export const ADMIN_KYC_DOCUMENT_SLOTS: AdminDocSlotOption[] = [
+  { value: "PROFILE_PHOTO", label: "Profile Photo / Selfie", aliases: ["SELFIE"] },
+  { value: "DRIVING_LICENSE_FRONT", label: "Driving License (Front)", aliases: ["DRIVING_LICENSE", "DL_FRONT"] },
+  { value: "DRIVING_LICENSE_BACK", label: "Driving License (Back)", aliases: ["DL_BACK"] },
+  { value: "RC_BOOK", label: "Vehicle RC Book (Front)", aliases: ["RC_FRONT", "RC"] },
   { value: "RC_BACK", label: "Commercial Permit / RC (Back)" },
+  { value: "COMMERCIAL_PERMIT", label: "Commercial / State Permit", aliases: ["PERMIT"] },
   { value: "INSURANCE", label: "Vehicle Insurance" },
+  { value: "FITNESS_CERTIFICATE", label: "Fitness Certificate (FC)", aliases: ["FITNESS_CERT", "FC"] },
+  { value: "PUC", label: "Pollution Under Control (PUC)" },
   { value: "VEHICLE_PHOTO", label: "Vehicle Photo" },
-  { value: "AADHAR_FRONT", label: "Aadhaar Card (Front)" },
-  { value: "AADHAR_BACK", label: "Aadhaar Card (Back)" },
-  { value: "PAN_CARD", label: "PAN Card" },
+  { value: "AADHAR_FRONT", label: "Aadhaar Card (Front)", aliases: ["AADHAAR", "AADHAAR_FRONT"] },
+  { value: "AADHAR_BACK", label: "Aadhaar Card (Back)", aliases: ["AADHAAR_BACK"] },
+  { value: "PAN_CARD", label: "PAN Card", aliases: ["PAN"] },
+  { value: "CANCELLED_CHEQUE", label: "Cancelled Cheque / Bank Passbook", aliases: ["BANK_PASSBOOK", "BANK_PROOF"] },
+  { value: "POLICE_VERIFICATION", label: "Police Verification Certificate" },
+  { value: "OTHER", label: "Other KYC Document", aliases: ["DOCUMENT"] },
 ];
+
+export const ADMIN_VENDOR_DOCUMENT_SLOTS: AdminDocSlotOption[] = [
+  { value: "COMPANY_LOGO", label: "Company Logo", aliases: ["LOGO"] },
+  { value: "GST_CERTIFICATE", label: "GST Certificate", aliases: ["GST"] },
+  { value: "PAN_CARD", label: "Company PAN Card", aliases: ["PAN"] },
+  { value: "COMPANY_REGISTRATION", label: "Incorporation / Registration Certificate", aliases: ["INCORPORATION_CERTIFICATE", "CIN"] },
+  { value: "TRADE_LICENSE", label: "Trade / Business License", aliases: ["BUSINESS_LICENSE"] },
+  { value: "OWNER_ID_FRONT", label: "Authorized Signatory ID (Front)", aliases: ["ID_PROOF"] },
+  { value: "OWNER_ID_BACK", label: "Authorized Signatory ID (Back)" },
+  { value: "ADDRESS_PROOF", label: "Business Address Proof" },
+  { value: "OTHER", label: "Other Business Document", aliases: ["DOCUMENT"] },
+];
+
+export const ADMIN_FLEET_DOCUMENT_SLOTS: AdminDocSlotOption[] = [
+  { value: "FLEET_LOGO", label: "Fleet Logo / Branding", aliases: ["LOGO"] },
+  { value: "GST_CERTIFICATE", label: "Fleet GST Certificate", aliases: ["GST"] },
+  { value: "PAN_CARD", label: "Fleet / Owner PAN Card", aliases: ["PAN"] },
+  { value: "OWNER_ID_FRONT", label: "Fleet Owner ID Proof (Front)", aliases: ["ID_PROOF"] },
+  { value: "OWNER_ID_BACK", label: "Fleet Owner ID Proof (Back)" },
+  { value: "FLEET_AGREEMENT", label: "Signed Fleet Partner Agreement", aliases: ["AGREEMENT", "MSA"] },
+  { value: "TRADE_LICENSE", label: "Transport / Trade License", aliases: ["BUSINESS_LICENSE"] },
+  { value: "CANCELLED_CHEQUE", label: "Cancelled Cheque / Bank Proof", aliases: ["BANK_PASSBOOK", "BANK_PROOF"] },
+  { value: "OTHER", label: "Other Fleet Document", aliases: ["DOCUMENT"] },
+];
+
+export const ADMIN_CORPORATE_DOCUMENT_SLOTS: AdminDocSlotOption[] = [
+  { value: "GST_CERTIFICATE", label: "Corporate GST Certificate", aliases: ["GST"] },
+  { value: "INCORPORATION_CERTIFICATE", label: "CIN / Incorporation Certificate", aliases: ["COMPANY_REGISTRATION", "CIN"] },
+  { value: "PAN_CARD", label: "Corporate PAN Card", aliases: ["PAN"] },
+  { value: "SIGNED_MSA", label: "Signed Master Service Agreement (MSA)", aliases: ["AGREEMENT", "NDA", "CONTRACT"] },
+  { value: "OWNER_ID_FRONT", label: "Authorized Signatory ID Proof", aliases: ["ID_PROOF"] },
+  { value: "ADDRESS_PROOF", label: "Registered Office Address Proof" },
+  { value: "OTHER", label: "Other Corporate Document", aliases: ["DOCUMENT"] },
+];
+
+export const ADMIN_VEHICLE_DOCUMENT_SLOTS: AdminDocSlotOption[] = [
+  { value: "RC_FRONT", label: "Vehicle RC Book (Front)", aliases: ["RC_BOOK", "RC"] },
+  { value: "RC_BACK", label: "Vehicle RC Book (Back)" },
+  { value: "COMMERCIAL_PERMIT", label: "Commercial / State Permit", aliases: ["PERMIT"] },
+  { value: "INSURANCE", label: "Commercial Vehicle Insurance" },
+  { value: "FITNESS_CERTIFICATE", label: "Fitness Certificate (FC)", aliases: ["FITNESS_CERT", "FC"] },
+  { value: "PUC", label: "Pollution Under Control (PUC)" },
+  { value: "VEHICLE_PHOTO", label: "Vehicle Exterior Photo" },
+  { value: "OTHER", label: "Other Vehicle Document", aliases: ["DOCUMENT"] },
+];
+
+const SLOTS_BY_ENTITY: Record<AdminDocumentEntityType, AdminDocSlotOption[]> = {
+  DRIVER: ADMIN_KYC_DOCUMENT_SLOTS,
+  VENDOR: ADMIN_VENDOR_DOCUMENT_SLOTS,
+  FLEET: ADMIN_FLEET_DOCUMENT_SLOTS,
+  CORPORATE: ADMIN_CORPORATE_DOCUMENT_SLOTS,
+  VEHICLE: ADMIN_VEHICLE_DOCUMENT_SLOTS,
+};
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
+  "image/jpg",
   "image/png",
   "image/webp",
   "application/pdf",
 ]);
+const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp|pdf)$/i;
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
 
-interface AdminDriverDocumentUploaderProps {
-  driverId: string;
+function isAllowedUploadFile(file: File): boolean {
+  const mime = (file.type || "").toLowerCase().trim();
+  if (ALLOWED_MIME_TYPES.has(mime)) return true;
+  if ((!mime || mime === "application/octet-stream") && ALLOWED_EXTENSIONS.test(file.name)) {
+    return true;
+  }
+  return ALLOWED_EXTENSIONS.test(file.name) && mime.startsWith("image/");
+}
+
+function resolveCanonicalSlot(
+  slots: AdminDocSlotOption[],
+  rawType?: string | null,
+): string | null {
+  const norm = (rawType || "").toUpperCase().trim();
+  if (!norm) return null;
+  const hit = slots.find(
+    (s) => s.value === norm || (Array.isArray(s.aliases) && s.aliases.includes(norm)),
+  );
+  return hit ? hit.value : null;
+}
+
+interface AdminDocumentUploaderProps {
+  entityType?: AdminDocumentEntityType;
+  entityId?: string;
+  entityName?: string;
+  driverId?: string;
   driverName?: string;
   existingDocTypes?: string[];
   preferredType?: string | null;
   onUploaded: () => Promise<void> | void;
 }
 
-export const AdminDriverDocumentUploader: React.FC<
-  AdminDriverDocumentUploaderProps
-> = ({ driverId, driverName, existingDocTypes = [], preferredType, onUploaded }) => {
+export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> = ({
+  entityType = "DRIVER",
+  entityId,
+  entityName,
+  driverId,
+  driverName,
+  existingDocTypes = [],
+  preferredType,
+  onUploaded,
+}) => {
+  const targetId = entityId || driverId || "";
+  const targetName = entityName || driverName || entityType.toLowerCase();
+  const slots = SLOTS_BY_ENTITY[entityType] || ADMIN_KYC_DOCUMENT_SLOTS;
+  const defaultSlot = slots[0]?.value || "OTHER";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedType, setSelectedType] = useState(
-    preferredType || "DRIVING_LICENSE_FRONT",
+    resolveCanonicalSlot(slots, preferredType) ||
+      (entityType === "DRIVER" ? "DRIVING_LICENSE_FRONT" : defaultSlot),
   );
 
   React.useEffect(() => {
-    if (
-      preferredType &&
-      ADMIN_KYC_DOCUMENT_SLOTS.some((s) => s.value === preferredType)
-    ) {
-      setSelectedType(preferredType);
+    const resolved = resolveCanonicalSlot(slots, preferredType);
+    if (resolved) {
+      setSelectedType(resolved);
       setFeedback(null);
+    } else if (!slots.some((s) => s.value === selectedType)) {
+      setSelectedType(entityType === "DRIVER" ? "DRIVING_LICENSE_FRONT" : defaultSlot);
     }
-  }, [preferredType]);
+  }, [entityType, preferredType, slots, defaultSlot, selectedType]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
@@ -70,14 +180,13 @@ export const AdminDriverDocumentUploader: React.FC<
     message: string;
   } | null>(null);
 
-  const hasExistingForSlot = existingDocTypes.some(
-    (t) =>
-      t.toUpperCase() === selectedType ||
-      (selectedType === "DRIVING_LICENSE_FRONT" &&
-        (t.toUpperCase() === "DRIVING_LICENSE" || t.toUpperCase() === "DL_FRONT")) ||
-      (selectedType === "RC_BOOK" && t.toUpperCase() === "RC_FRONT") ||
-      (selectedType === "AADHAR_FRONT" &&
-        (t.toUpperCase() === "AADHAAR" || t.toUpperCase() === "AADHAAR_FRONT")),
+  const activeSlotObj = slots.find((s) => s.value === selectedType);
+  const matchSet = new Set([
+    selectedType,
+    ...(activeSlotObj?.aliases || []),
+  ]);
+  const hasExistingForSlot = existingDocTypes.some((t) =>
+    matchSet.has((t || "").toUpperCase().trim()),
   );
 
   const clearSelectedFile = () => {
@@ -95,7 +204,7 @@ export const AdminDriverDocumentUploader: React.FC<
     setFeedback(null);
     if (!file) return;
 
-    if (!ALLOWED_MIME_TYPES.has(file.type)) {
+    if (!isAllowedUploadFile(file)) {
       setFeedback({
         type: "error",
         message: "Unsupported file format. Upload JPG, PNG, WEBP, or PDF files only.",
@@ -117,9 +226,9 @@ export const AdminDriverDocumentUploader: React.FC<
       URL.revokeObjectURL(localPreviewUrl);
     }
     setSelectedFile(file);
-    setLocalPreviewUrl(
-      file.type.startsWith("image/") ? URL.createObjectURL(file) : null,
-    );
+    const isImg =
+      file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name);
+    setLocalPreviewUrl(isImg ? URL.createObjectURL(file) : null);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -148,8 +257,9 @@ export const AdminDriverDocumentUploader: React.FC<
     }, 180);
 
     try {
-      const res = await adminApi.uploadDriverDocument(
-        driverId,
+      const res = await adminApi.uploadEntityDocument(
+        entityType,
+        targetId,
         selectedType,
         selectedFile,
         notes,
@@ -160,7 +270,7 @@ export const AdminDriverDocumentUploader: React.FC<
       setNotes("");
       setFeedback({
         type: "success",
-        message: `${selectedType.replace(/_/g, " ")} (${res.fileName}) uploaded for ${driverName || "driver"}.`,
+        message: `${selectedType.replace(/_/g, " ")} (${res.fileName}) uploaded for ${targetName}.`,
       });
       await onUploaded();
     } catch (err: unknown) {
@@ -171,7 +281,7 @@ export const AdminDriverDocumentUploader: React.FC<
         message:
           err instanceof Error
             ? err.message
-            : "Failed to upload KYC document to secure storage.",
+            : "Failed to upload document to secure storage.",
       });
     } finally {
       setUploading(false);
@@ -182,7 +292,7 @@ export const AdminDriverDocumentUploader: React.FC<
     setRemoving(true);
     setFeedback(null);
     try {
-      const res = await adminApi.removeDriverDocument(driverId, selectedType);
+      const res = await adminApi.removeEntityDocument(entityType, targetId, selectedType);
       setFeedback({
         type: "success",
         message: res.message || "Document removed cleanly.",
@@ -247,13 +357,13 @@ export const AdminDriverDocumentUploader: React.FC<
               className="m-0 font-bold text-primary"
               style={{ fontSize: "0.9rem", lineHeight: 1.3 }}
             >
-              Manual Admin KYC Document Upload
+              Manual Admin {entityType === "VEHICLE" ? "Vehicle" : entityType === "CORPORATE" ? "Corporate" : entityType === "FLEET" ? "Fleet" : entityType === "VENDOR" ? "Vendor" : "KYC"} Document Upload
             </h4>
             <p
               className="m-0 text-muted"
               style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}
             >
-              Upload or replace KYC assets directly (JPG, PNG, WEBP, or PDF, max 10 MB)
+              Upload or replace documents received via WhatsApp / Email (JPG, PNG, WEBP, or PDF, max 10 MB)
             </p>
           </div>
         </div>
@@ -305,7 +415,7 @@ export const AdminDriverDocumentUploader: React.FC<
             onChange={(e) => setSelectedType(e.target.value)}
             disabled={uploading}
           >
-            {ADMIN_KYC_DOCUMENT_SLOTS.map((slot) => (
+            {slots.map((slot) => (
               <option key={slot.value} value={slot.value}>
                 {slot.label}
               </option>
@@ -455,7 +565,7 @@ export const AdminDriverDocumentUploader: React.FC<
               color: "var(--text-secondary)",
             }}
           >
-            <span>Uploading to Cloudflare R2...</span>
+            <span>Uploading document securely...</span>
             <span className="tabular-nums">{progress}%</span>
           </div>
           <div
@@ -512,3 +622,5 @@ export const AdminDriverDocumentUploader: React.FC<
     </div>
   );
 };
+
+export const AdminDriverDocumentUploader = AdminEntityDocumentUploader;

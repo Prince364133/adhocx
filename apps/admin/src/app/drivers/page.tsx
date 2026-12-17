@@ -2150,6 +2150,24 @@ export default function DriversPage() {
                 </small>
               )}
             </div>
+
+            <div className="pt-3 border-t flex items-center justify-between gap-3 flex-wrap">
+              <div className="text-xs text-muted">
+                Received driver KYC, RC, Permit, or Insurance photos on WhatsApp?
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                leftIcon={<FileText size={13} />}
+                onClick={() => {
+                  setIsEditModalOpen(false);
+                  setIsDocsDrawerOpen(true);
+                }}
+              >
+                Upload / Manage KYC Documents
+              </Button>
+            </div>
           </div>
         </Drawer>
 

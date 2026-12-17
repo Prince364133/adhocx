@@ -57,6 +57,17 @@ import {
   parseDriverDateRange,
 } from './driver-analytics.helper';
 import {
+  applyJsonDocumentSlot,
+  CORPORATE_DOC_SLOTS,
+  DocumentSlotDefinition,
+  FLEET_DOC_SLOTS,
+  sanitizeAndStoreAdminFile,
+  signJsonDocuments,
+  UploadedFilePayload,
+  VEHICLE_DOC_SLOTS,
+  VENDOR_DOC_SLOTS,
+} from './admin-documents.helper';
+import {
   getUser360Telemetry,
   listAppVersionConfigs,
   upsertAppVersionConfig,
@@ -79,10 +90,10 @@ export class AdminService {
     @Optional() private readonly routesAdapter?: GoogleRoutesV2Adapter,
   ) {}
 
-  /** Identity documents go out as short-lived signed links (see StorageService.getDocumentAccessUrl). */
+  /** Identity documents go out as expiring signed links (60m TTL for Admin review sessions). */
   private async documentUrl(raw?: string | null): Promise<string> {
     if (!raw) return '';
-    return this.storage ? this.storage.getDocumentAccessUrl(raw) : this.resolveAssetUrl(raw);
+    return this.storage ? this.storage.getDocumentAccessUrl(raw, 60 * 60) : this.resolveAssetUrl(raw);
   }
 
   /** All document fields of a driver row, signed. `kyc` is the (possibly masked) kycDocuments copy. */
@@ -94,96 +105,127 @@ export class AdminService {
     }
     if (kyc.profilePhotoUrl) kyc.profilePhotoUrl = await this.documentUrl(kyc.profilePhotoUrl);
     const opt = async (v?: string | null) => (v ? this.documentUrl(v) : undefined);
+    const signedExtraKeys = [
+      'rcFrontUrl',
+      'rcBackUrl',
+      'commercialPermitUrl',
+      'fitnessCertUrl',
+      'pucUrl',
+      'cancelledChequeUrl',
+      'policeVerificationUrl',
+      'otherDocUrl',
+    ];
+    for (const k of signedExtraKeys) {
+      if (typeof kyc[k] === 'string' && kyc[k]) {
+        kyc[k] = await this.documentUrl(kyc[k]);
+      }
+    }
     return {
-      dlFrontUrl: await opt(d.dlFrontUrl),
-      dlBackUrl: await opt(d.dlBackUrl),
-      rcDocUrl: await opt(d.rcDocUrl),
-      insuranceDocUrl: await opt(d.insuranceDocUrl),
-      vehiclePhotoUrl: await opt(d.vehiclePhotoUrl),
-      aadharFrontUrl: await opt(d.aadharFrontUrl),
-      aadharBackUrl: await opt(d.aadharBackUrl),
-      panDocUrl: await opt(d.panDocUrl),
+      dlFrontUrl: await opt(d.dlFrontUrl || kyc.dlFrontUrl),
+      dlBackUrl: await opt(d.dlBackUrl || kyc.dlBackUrl),
+      rcDocUrl: await opt(d.rcDocUrl || kyc.rcDocUrl || kyc.rcFrontUrl),
+      rcFrontUrl: await opt(kyc.rcFrontUrl || d.rcDocUrl),
+      rcBackUrl: await opt(kyc.rcBackUrl),
+      commercialPermitUrl: await opt(kyc.commercialPermitUrl),
+      fitnessCertUrl: await opt(kyc.fitnessCertUrl),
+      pucUrl: await opt(kyc.pucUrl),
+      cancelledChequeUrl: await opt(kyc.cancelledChequeUrl),
+      policeVerificationUrl: await opt(kyc.policeVerificationUrl),
+      otherDocUrl: await opt(kyc.otherDocUrl),
+      insuranceDocUrl: await opt(d.insuranceDocUrl || kyc.insuranceDocUrl),
+      vehiclePhotoUrl: await opt(d.vehiclePhotoUrl || kyc.vehiclePhotoUrl),
+      aadharFrontUrl: await opt(d.aadharFrontUrl || kyc.aadharFrontUrl),
+      aadharBackUrl: await opt(d.aadharBackUrl || kyc.aadharBackUrl),
+      panDocUrl: await opt(d.panDocUrl || kyc.panDocUrl),
     };
+  }
+
+  /** Builds a unified signed documents array for a Driver combining `kyc.documents` and flat document columns. */
+  private buildSignedDriverDocumentsArray(
+    d: any,
+    kyc: Record<string, any>,
+    signedFields: Record<string, string | undefined>,
+  ) {
+    const verified = d.verificationStatus === VerificationStatus.VERIFIED;
+    const defaultAt = d.updatedAt instanceof Date ? d.updatedAt.toISOString() : String(d.updatedAt || d.createdAt || new Date().toISOString());
+    const fromArray: any[] = Array.isArray(kyc.documents)
+      ? kyc.documents
+          .filter((doc: any) => Boolean(doc?.fileUrl || doc?.url))
+          .map((doc: any, idx: number) => ({
+            id: doc.id || `${d.id}_doc_${idx}`,
+            documentType: String(doc.documentType || doc.type || 'DOCUMENT').toUpperCase(),
+            title: doc.title || String(doc.documentType || 'Document').replace(/_/g, ' '),
+            fileUrl: doc.fileUrl || doc.url,
+            verified: doc.verified === true || verified,
+            uploadedAt: doc.uploadedAt || defaultAt,
+          }))
+      : [];
+
+    const fallbackSlots: Array<[string | undefined, string, string, string[]]> = [
+      [kyc.profilePhotoUrl, 'PROFILE_PHOTO', 'Driver Profile Photo', ['SELFIE']],
+      [signedFields.dlFrontUrl, 'DRIVING_LICENSE_FRONT', 'Driving License (Front)', ['DRIVING_LICENSE', 'DL_FRONT']],
+      [signedFields.dlBackUrl, 'DRIVING_LICENSE_BACK', 'Driving License (Back)', ['DL_BACK']],
+      [signedFields.rcFrontUrl || signedFields.rcDocUrl, 'RC_BOOK', 'Vehicle RC Book (Front)', ['RC_FRONT', 'RC']],
+      [signedFields.rcBackUrl, 'RC_BACK', 'Commercial Permit / RC (Back)', []],
+      [signedFields.commercialPermitUrl, 'COMMERCIAL_PERMIT', 'Commercial / State Permit', ['PERMIT']],
+      [signedFields.insuranceDocUrl, 'INSURANCE', 'Vehicle Insurance', []],
+      [signedFields.fitnessCertUrl, 'FITNESS_CERTIFICATE', 'Fitness Certificate (FC)', ['FITNESS_CERT', 'FC']],
+      [signedFields.pucUrl, 'PUC', 'Pollution Under Control (PUC)', []],
+      [signedFields.vehiclePhotoUrl, 'VEHICLE_PHOTO', 'Vehicle Photo', []],
+      [signedFields.aadharFrontUrl, 'AADHAR_FRONT', 'Aadhaar Card (Front)', ['AADHAAR_FRONT', 'AADHAR', 'AADHAAR']],
+      [signedFields.aadharBackUrl, 'AADHAR_BACK', 'Aadhaar Card (Back)', ['AADHAAR_BACK']],
+      [signedFields.panDocUrl, 'PAN_CARD', 'PAN Card', ['PAN']],
+      [signedFields.cancelledChequeUrl, 'CANCELLED_CHEQUE', 'Cancelled Cheque / Bank Passbook', ['BANK_PASSBOOK']],
+      [signedFields.policeVerificationUrl, 'POLICE_VERIFICATION', 'Police Verification Certificate', []],
+      [signedFields.otherDocUrl, 'OTHER', 'Other KYC Document', []],
+    ];
+
+    const seen = new Set(fromArray.map((doc) => doc.documentType));
+    for (const [url, type, title, aliases] of fallbackSlots) {
+      if (!url) continue;
+      if (seen.has(type) || aliases.some((a) => seen.has(a))) continue;
+      fromArray.push({
+        id: `${d.id}_${type.toLowerCase()}`,
+        documentType: type,
+        title,
+        fileUrl: url,
+        verified,
+        uploadedAt: defaultAt,
+      });
+      seen.add(type);
+    }
+    return fromArray;
   }
 
   /** Sign all stored Vendor KYC & company logo document URLs for Admin Portal viewing. */
   private async signVendorDocuments(v: any) {
     const rawKyc = v?.kycDocuments;
-    const isArrayKyc = Array.isArray(rawKyc);
-    const clonedObj: Record<string, any> =
-      !isArrayKyc && rawKyc && typeof rawKyc === 'object' ? { ...rawKyc } : {};
-    if (clonedObj.companyDetails && typeof clonedObj.companyDetails === 'object') {
-      clonedObj.companyDetails = { ...clonedObj.companyDetails };
-    }
-
-    const opt = async (raw?: string | null) => (raw ? await this.documentUrl(raw) : undefined);
-
-    const urlKeys: Array<[string, string, string]> = [
-      ['gstCertificateUrl', 'GST_CERTIFICATE', 'GST Certificate'],
-      ['panCardUrl', 'PAN_CARD', 'Company PAN Card'],
-      ['incorporationUrl', 'COMPANY_REGISTRATION', 'Incorporation / Trade License'],
-      ['incorporationCertificateUrl', 'INCORPORATION_CERTIFICATE', 'Incorporation Certificate'],
-      ['businessLicenseUrl', 'BUSINESS_LICENSE', 'Business License'],
-      ['ownerIdFrontUrl', 'OWNER_ID_FRONT', 'Authorized Signatory ID (Front)'],
-      ['ownerIdBackUrl', 'OWNER_ID_BACK', 'Authorized Signatory ID (Back)'],
-      ['idProofUrl', 'ID_PROOF', 'Authorized Signatory ID'],
-      ['addressProofUrl', 'ADDRESS_PROOF', 'Address Proof'],
-      ['otherDocUrl', 'OTHER', 'Business Document'],
-    ];
-    for (const [key] of urlKeys) {
-      if (typeof clonedObj[key] === 'string' && clonedObj[key]) {
-        clonedObj[key] = await this.documentUrl(clonedObj[key]);
-      }
-    }
-
-    const rawLogo = clonedObj.companyDetails?.logoUrl || clonedObj.logoUrl || clonedObj.companyLogoUrl;
-    const companyLogoUrl = (await opt(rawLogo)) || null;
-    if (companyLogoUrl) {
-      if (clonedObj.logoUrl) clonedObj.logoUrl = companyLogoUrl;
-      if (clonedObj.companyLogoUrl) clonedObj.companyLogoUrl = companyLogoUrl;
-      if (clonedObj.companyDetails?.logoUrl) clonedObj.companyDetails.logoUrl = companyLogoUrl;
-    }
-
-    const rawDocsList = isArrayKyc
-      ? rawKyc
-      : Array.isArray(clonedObj.documents)
-        ? clonedObj.documents
-        : [];
-    const signedList = await Promise.all(
-      rawDocsList.map(async (doc: any, idx: number) => ({
-        id: doc?.id || `${v.id}_vdoc_${idx}`,
-        documentType: String(doc?.documentType || doc?.type || 'DOCUMENT').toUpperCase(),
-        title: doc?.title || doc?.documentType || `Vendor Document ${idx + 1}`,
-        fileUrl: await this.documentUrl(doc?.fileUrl || doc?.url),
-        verified: doc?.verified === true || v?.verificationStatus === VerificationStatus.VERIFIED,
-        uploadedAt: doc?.uploadedAt || v?.updatedAt?.toISOString?.() || new Date().toISOString(),
-      })),
+    const verified = v?.verificationStatus === VerificationStatus.VERIFIED;
+    const defaultDate = v?.updatedAt || v?.createdAt || new Date();
+    const { documents, kycDocuments } = await signJsonDocuments(
+      v.id,
+      rawKyc,
+      VENDOR_DOC_SLOTS,
+      verified,
+      defaultDate,
+      (raw) => this.documentUrl(raw),
     );
-
-    const seenTypes = new Set(signedList.map((d: any) => d.documentType));
-    for (const [key, docType, title] of urlKeys) {
-      const signed = clonedObj[key];
-      if (typeof signed === 'string' && signed && !seenTypes.has(docType)) {
-        signedList.push({
-          id: `${v.id}_${docType.toLowerCase()}`,
-          documentType: docType,
-          title,
-          fileUrl: signed,
-          verified: v?.verificationStatus === VerificationStatus.VERIFIED,
-          uploadedAt: v?.updatedAt?.toISOString?.() || new Date().toISOString(),
-        });
-        seenTypes.add(docType);
+    const rawLogo =
+      kycDocuments.companyDetails?.logoUrl ||
+      kycDocuments.logoUrl ||
+      kycDocuments.companyLogoUrl;
+    const companyLogoUrl = (rawLogo ? await this.documentUrl(rawLogo) : '') || null;
+    if (companyLogoUrl) {
+      if (kycDocuments.logoUrl) kycDocuments.logoUrl = companyLogoUrl;
+      if (kycDocuments.companyLogoUrl) kycDocuments.companyLogoUrl = companyLogoUrl;
+      if (kycDocuments.companyDetails?.logoUrl) {
+        kycDocuments.companyDetails = { ...kycDocuments.companyDetails, logoUrl: companyLogoUrl };
       }
     }
-
-    if (!isArrayKyc && clonedObj && Array.isArray(clonedObj.documents)) {
-      clonedObj.documents = signedList;
-    }
-
     return {
       companyLogoUrl,
-      documents: signedList,
-      kycDocuments: isArrayKyc ? signedList : clonedObj,
+      documents,
+      kycDocuments,
     };
   }
 
@@ -628,10 +670,32 @@ export class AdminService {
         ),
       ) || null;
 
+    const signedVehicles = await Promise.all(
+      (driver.vehicles || []).map(async (veh: any) => {
+        const signedVeh = await signJsonDocuments(
+          veh.id,
+          veh.kycDocuments,
+          VEHICLE_DOC_SLOTS,
+          veh.verificationStatus === VerificationStatus.VERIFIED,
+          veh.updatedAt || veh.createdAt || new Date(),
+          (raw) => this.documentUrl(raw),
+        );
+        return {
+          ...veh,
+          kycDocuments: signedVeh.kycDocuments,
+          documents: signedVeh.documents,
+        };
+      }),
+    );
+
+    const signedDriverDocsList = this.buildSignedDriverDocumentsArray(driver, kyc, docs);
+
     return {
       ...driver,
+      vehicles: signedVehicles,
       ...docs,
-      kycDocuments: kyc,
+      documents: signedDriverDocsList,
+      kycDocuments: { ...kyc, documents: signedDriverDocsList },
       profilePhotoUrl: await this.documentUrl((driver.kycDocuments as any)?.profilePhotoUrl),
       phone: driver.phone || driver.user?.phone || '',
       email: driver.user?.email || (driver.kycDocuments as any)?.email || undefined,
@@ -1363,12 +1427,14 @@ export class AdminService {
     const updatedKyc: Record<string, any> = { ...kyc };
     const updateData: Record<string, any> = {};
 
-    const syncDocsArray = (canonicalType: string) => {
-      if (!Array.isArray(updatedKyc.documents)) return;
+    const syncDocsArray = (canonicalType: string, aliases: string[] = []) => {
+      const existing = Array.isArray(updatedKyc.documents) ? updatedKyc.documents : [];
+      const matchSet = new Set([canonicalType, ...aliases]);
+      const filtered = existing.filter(
+        (item: any) => !matchSet.has(String(item?.documentType || item?.type || '').toUpperCase()),
+      );
       if (storedUrl === null) {
-        updatedKyc.documents = updatedKyc.documents.filter(
-          (item: any) => String(item?.documentType || item?.type || '').toUpperCase() !== canonicalType,
-        );
+        updatedKyc.documents = filtered;
       } else {
         const nextEntry = {
           id: `admin_${canonicalType.toLowerCase()}`,
@@ -1377,28 +1443,36 @@ export class AdminService {
           fileUrl: storedUrl,
           uploadedAt: new Date().toISOString(),
         };
-        const idx = updatedKyc.documents.findIndex(
-          (item: any) => String(item?.documentType || item?.type || '').toUpperCase() === canonicalType,
-        );
-        if (idx >= 0) {
-          updatedKyc.documents[idx] = { ...updatedKyc.documents[idx], ...nextEntry };
-        } else {
-          updatedKyc.documents = [...updatedKyc.documents, nextEntry];
-        }
+        updatedKyc.documents = [...filtered, nextEntry];
       }
     };
 
     if (docType === 'PROFILE_PHOTO' || docType === 'SELFIE' || docType.includes('PROFILE')) {
       updatedKyc.profilePhotoUrl = storedUrl ?? undefined;
-      syncDocsArray('PROFILE_PHOTO');
+      syncDocsArray('PROFILE_PHOTO', ['SELFIE']);
     } else if (docType === 'DL_BACK' || docType === 'DRIVING_LICENSE_BACK') {
       updateData.dlBackUrl = storedUrl;
       updatedKyc.dlBackUrl = storedUrl ?? undefined;
-      syncDocsArray('DRIVING_LICENSE_BACK');
+      syncDocsArray('DRIVING_LICENSE_BACK', ['DL_BACK']);
     } else if (docType === 'DRIVING_LICENSE' || docType === 'DRIVING_LICENSE_FRONT' || docType === 'DL_FRONT' || docType.includes('DL')) {
       updateData.dlFrontUrl = storedUrl;
       updatedKyc.dlFrontUrl = storedUrl ?? undefined;
-      syncDocsArray('DRIVING_LICENSE_FRONT');
+      syncDocsArray('DRIVING_LICENSE_FRONT', ['DRIVING_LICENSE', 'DL_FRONT']);
+    } else if (docType === 'COMMERCIAL_PERMIT' || docType === 'PERMIT') {
+      updatedKyc.commercialPermitUrl = storedUrl ?? undefined;
+      syncDocsArray('COMMERCIAL_PERMIT', ['PERMIT']);
+    } else if (docType === 'FITNESS_CERTIFICATE' || docType === 'FITNESS_CERT' || docType === 'FC') {
+      updatedKyc.fitnessCertUrl = storedUrl ?? undefined;
+      syncDocsArray('FITNESS_CERTIFICATE', ['FITNESS_CERT', 'FC']);
+    } else if (docType === 'PUC') {
+      updatedKyc.pucUrl = storedUrl ?? undefined;
+      syncDocsArray('PUC');
+    } else if (docType === 'CANCELLED_CHEQUE' || docType === 'BANK_PASSBOOK' || docType === 'BANK_PROOF') {
+      updatedKyc.cancelledChequeUrl = storedUrl ?? undefined;
+      syncDocsArray('CANCELLED_CHEQUE', ['BANK_PASSBOOK', 'BANK_PROOF']);
+    } else if (docType === 'POLICE_VERIFICATION') {
+      updatedKyc.policeVerificationUrl = storedUrl ?? undefined;
+      syncDocsArray('POLICE_VERIFICATION');
     } else if (docType === 'RC_BACK' || docType.includes('PERMIT')) {
       updatedKyc.rcBackUrl = storedUrl ?? undefined;
       syncDocsArray('RC_BACK');
@@ -1406,7 +1480,7 @@ export class AdminService {
       updateData.rcDocUrl = storedUrl;
       updatedKyc.rcDocUrl = storedUrl ?? undefined;
       updatedKyc.rcFrontUrl = storedUrl ?? undefined;
-      syncDocsArray('RC_BOOK');
+      syncDocsArray('RC_BOOK', ['RC_FRONT', 'RC']);
     } else if (docType === 'INSURANCE' || docType.includes('INSUR')) {
       updateData.insuranceDocUrl = storedUrl;
       updatedKyc.insuranceDocUrl = storedUrl ?? undefined;
@@ -1418,15 +1492,18 @@ export class AdminService {
     } else if (docType === 'AADHAR_BACK' || docType === 'AADHAAR_BACK') {
       updateData.aadharBackUrl = storedUrl;
       updatedKyc.aadharBackUrl = storedUrl ?? undefined;
-      syncDocsArray('AADHAR_BACK');
+      syncDocsArray('AADHAR_BACK', ['AADHAAR_BACK']);
     } else if (docType === 'AADHAR_FRONT' || docType === 'AADHAAR_FRONT' || docType === 'AADHAR' || docType === 'AADHAAR' || docType.includes('AADHA')) {
       updateData.aadharFrontUrl = storedUrl;
       updatedKyc.aadharFrontUrl = storedUrl ?? undefined;
-      syncDocsArray('AADHAR_FRONT');
+      syncDocsArray('AADHAR_FRONT', ['AADHAAR_FRONT', 'AADHAR', 'AADHAAR']);
     } else if (docType === 'PAN_CARD' || docType === 'PAN' || docType.includes('PAN')) {
       updateData.panDocUrl = storedUrl;
       updatedKyc.panDocUrl = storedUrl ?? undefined;
-      syncDocsArray('PAN_CARD');
+      syncDocsArray('PAN_CARD', ['PAN']);
+    } else if (docType === 'OTHER' || docType === 'DOCUMENT') {
+      updatedKyc.otherDocUrl = storedUrl ?? undefined;
+      syncDocsArray('OTHER', ['DOCUMENT']);
     } else {
       throw new BadRequestException(`Unsupported KYC document type: "${docTypeRaw}"`);
     }
@@ -1548,6 +1625,276 @@ export class AdminService {
       success: true,
       documentType: normalizedType,
       message: `${normalizedType.replace(/_/g, ' ')} removed cleanly.`,
+    };
+  }
+
+  private getEntityDocConfig(entityType: 'VENDOR' | 'FLEET' | 'CORPORATE' | 'VEHICLE'): {
+    slots: DocumentSlotDefinition[];
+    label: string;
+    find: (id: string) => Promise<any>;
+    saveKyc: (id: string, kyc: Record<string, any>) => Promise<any>;
+    isVerified: (row: any) => boolean;
+  } {
+    switch (entityType) {
+      case 'VENDOR':
+        return {
+          slots: VENDOR_DOC_SLOTS,
+          label: 'Vendor',
+          find: (id) => this.db.vendor.findUnique({ where: { id } }),
+          saveKyc: (id, kycDocuments) => this.db.vendor.update({ where: { id }, data: { kycDocuments } }),
+          isVerified: (r) => r.verificationStatus === VerificationStatus.VERIFIED,
+        };
+      case 'FLEET':
+        return {
+          slots: FLEET_DOC_SLOTS,
+          label: 'Fleet',
+          find: (id) => this.db.fleet.findUnique({ where: { id } }),
+          saveKyc: (id, kycDocuments) => this.db.fleet.update({ where: { id }, data: { kycDocuments } }),
+          isVerified: (r) => r.status === 'ACTIVE',
+        };
+      case 'CORPORATE':
+        return {
+          slots: CORPORATE_DOC_SLOTS,
+          label: 'Corporate tenant',
+          find: (id) => this.db.corporateTenant.findUnique({ where: { id } }),
+          saveKyc: (id, kycDocuments) => this.db.corporateTenant.update({ where: { id }, data: { kycDocuments } }),
+          isVerified: (r) => r.status === 'ACTIVE',
+        };
+      case 'VEHICLE':
+        return {
+          slots: VEHICLE_DOC_SLOTS,
+          label: 'Vehicle',
+          find: (id) => this.db.vehicle.findUnique({ where: { id } }),
+          saveKyc: (id, kycDocuments) => this.db.vehicle.update({ where: { id }, data: { kycDocuments } }),
+          isVerified: (r) => r.verificationStatus === VerificationStatus.VERIFIED,
+        };
+    }
+  }
+
+  /** Return signed KYC/compliance documents list for Vendor, Fleet, Corporate Tenant, or Vehicle. */
+  async getEntityDocuments(
+    entityType: 'VENDOR' | 'FLEET' | 'CORPORATE' | 'VEHICLE',
+    entityId: string,
+  ) {
+    const cfg = this.getEntityDocConfig(entityType);
+    const row = await cfg.find(entityId);
+    if (!row) {
+      throw new NotFoundException(`${cfg.label} not found with ID ${entityId}`);
+    }
+    return signJsonDocuments(
+      row.id,
+      row.kycDocuments,
+      cfg.slots,
+      cfg.isVerified(row),
+      row.updatedAt || row.createdAt || new Date(),
+      (raw) => this.documentUrl(raw),
+    );
+  }
+
+  /** Admin manually uploads or replaces a document slot for Vendor, Fleet, Corporate Tenant, or Vehicle. */
+  async uploadEntityDocument(
+    entityType: 'VENDOR' | 'FLEET' | 'CORPORATE' | 'VEHICLE',
+    entityId: string,
+    adminId: string,
+    documentType: string,
+    file?: UploadedFilePayload,
+    notes?: string,
+  ) {
+    const cfg = this.getEntityDocConfig(entityType);
+    const row = await cfg.find(entityId);
+    if (!row) {
+      throw new NotFoundException(`${cfg.label} not found with ID ${entityId}`);
+    }
+    const stored = await sanitizeAndStoreAdminFile(
+      this.storage,
+      file,
+      `${entityType.toLowerCase()}_${documentType || 'doc'}`,
+    );
+    const { slot, kycDocuments } = applyJsonDocumentSlot(
+      row.kycDocuments,
+      cfg.slots,
+      documentType,
+      stored.url,
+      notes,
+    );
+    await cfg.saveKyc(entityId, kycDocuments);
+    const signedUrl = await this.documentUrl(stored.url);
+
+    await this.audit.log({
+      userId: adminId,
+      action: `ADMIN_${entityType}_DOCUMENT_UPLOADED`,
+      entityType,
+      entityId,
+      metadata: {
+        documentType: slot.canonicalType,
+        originalName: stored.originalName,
+        mimeType: stored.mimeType,
+        size: stored.size,
+        notes: notes?.trim() || undefined,
+      },
+    });
+
+    return {
+      success: true,
+      entityType,
+      entityId,
+      documentType: slot.canonicalType,
+      fileName: stored.originalName,
+      url: signedUrl,
+      rawUrl: stored.url,
+    };
+  }
+
+  /** Admin removes a manually uploaded document slot for Vendor, Fleet, Corporate Tenant, or Vehicle. */
+  async removeEntityDocument(
+    entityType: 'VENDOR' | 'FLEET' | 'CORPORATE' | 'VEHICLE',
+    entityId: string,
+    adminId: string,
+    documentType: string,
+  ) {
+    const cfg = this.getEntityDocConfig(entityType);
+    const row = await cfg.find(entityId);
+    if (!row) {
+      throw new NotFoundException(`${cfg.label} not found with ID ${entityId}`);
+    }
+    const { slot, kycDocuments } = applyJsonDocumentSlot(
+      row.kycDocuments,
+      cfg.slots,
+      documentType,
+      null,
+    );
+    await cfg.saveKyc(entityId, kycDocuments);
+
+    await this.audit.log({
+      userId: adminId,
+      action: `ADMIN_${entityType}_DOCUMENT_REMOVED`,
+      entityType,
+      entityId,
+      metadata: { documentType: slot.canonicalType },
+    });
+
+    return {
+      success: true,
+      entityType,
+      entityId,
+      documentType: slot.canonicalType,
+      message: `${slot.title} removed cleanly.`,
+    };
+  }
+
+  /** General-purpose Admin media upload for Blog cover images & Support attachments. */
+  async uploadGeneralMedia(
+    adminId: string,
+    file?: UploadedFilePayload,
+    purpose?: string,
+  ) {
+    const stored = await sanitizeAndStoreAdminFile(
+      this.storage,
+      file,
+      purpose || 'admin_media',
+    );
+    const signedUrl = await this.documentUrl(stored.url);
+    await this.audit.log({
+      userId: adminId,
+      action: 'ADMIN_MEDIA_UPLOADED',
+      entityType: 'MEDIA',
+      entityId: adminId,
+      metadata: {
+        purpose: purpose || 'general',
+        originalName: stored.originalName,
+        mimeType: stored.mimeType,
+        size: stored.size,
+      },
+    });
+    return {
+      success: true,
+      url: stored.url,
+      signedUrl,
+      fileName: stored.originalName,
+      mimeType: stored.mimeType,
+      size: stored.size,
+    };
+  }
+
+  /**
+   * Authoritative Admin manual Vendor wallet credit/debit adjustment (e.g. NEFT/UPI/IMPS settlement
+   * or gateway fallback top-up) with atomic escrowBalance update & LedgerEntry + AuditLog trail.
+   */
+  async adjustVendorWallet(
+    vendorId: string,
+    adminId: string,
+    dto: { amount: number; entryType: 'CREDIT' | 'DEBIT'; referenceRef?: string; notes: string },
+  ) {
+    const amount = Number(dto?.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000) {
+      throw new BadRequestException('Amount must be between ₹1 and ₹1,00,00,000.');
+    }
+    const entryType = dto?.entryType === 'DEBIT' ? 'DEBIT' : 'CREDIT';
+    const notes = (dto?.notes || '').trim();
+    if (notes.length < 3) {
+      throw new BadRequestException('Audit notes (minimum 3 characters) are required.');
+    }
+    const referenceId = (dto?.referenceRef || '').trim() || `admin_adj_${Date.now()}`;
+    const referenceType = entryType === 'CREDIT' ? 'ADMIN_MANUAL_TOPUP' : 'ADMIN_MANUAL_ADJUSTMENT';
+
+    const updated = await this.db.$transaction(async (tx) => {
+      const vendor = await tx.vendor.findUnique({ where: { id: vendorId } });
+      if (!vendor) {
+        throw new NotFoundException(`Vendor not found with ID ${vendorId}`);
+      }
+      const currentBal = Number(vendor.escrowBalance || 0);
+      if (entryType === 'DEBIT' && currentBal < amount) {
+        throw new BadRequestException(
+          `Cannot debit ₹${amount.toFixed(2)}: current vendor balance is ₹${currentBal.toFixed(2)}.`,
+        );
+      }
+
+      const nextVendor = await tx.vendor.update({
+        where: { id: vendorId },
+        data: {
+          escrowBalance:
+            entryType === 'CREDIT' ? { increment: amount } : { decrement: amount },
+        },
+      });
+
+      const ledgerEntry = await tx.ledgerEntry.create({
+        data: {
+          accountType: 'VENDOR',
+          accountId: vendorId,
+          entryType,
+          amount,
+          balanceAfter: nextVendor.escrowBalance,
+          referenceType,
+          referenceId,
+          description: `Admin ${entryType === 'CREDIT' ? 'Manual Top-up' : 'Adjustment'}: ${notes}`,
+        },
+      });
+
+      return { nextVendor, ledgerEntry };
+    });
+
+    await this.audit.log({
+      userId: adminId,
+      action: entryType === 'CREDIT' ? 'ADMIN_VENDOR_WALLET_CREDITED' : 'ADMIN_VENDOR_WALLET_DEBITED',
+      entityType: 'VENDOR_WALLET',
+      entityId: vendorId,
+      metadata: {
+        amount,
+        entryType,
+        referenceId,
+        notes,
+        newBalance: Number(updated.nextVendor.escrowBalance),
+      },
+    });
+
+    return {
+      success: true,
+      vendorId,
+      entryType,
+      amount,
+      newBalance: Number(updated.nextVendor.escrowBalance),
+      ledgerEntryId: updated.ledgerEntry.id,
+      referenceId,
     };
   }
 

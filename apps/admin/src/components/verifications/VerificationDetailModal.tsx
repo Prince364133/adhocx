@@ -21,10 +21,10 @@ import {
   DriverReviewHistoryItem,
   DigioComplianceAlert,
 } from "../../lib/api/types";
-import { adminApi, resolveDocumentUrl } from "../../lib/api/client";
+import { adminApi, resolveDocumentUrl, handleDocumentImageError } from "../../lib/api/client";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
 import { DigioVerificationPanel } from "./DigioVerificationPanel";
-import { AdminDriverDocumentUploader } from "./AdminDriverDocumentUploader";
+import { AdminEntityDocumentUploader } from "./AdminDriverDocumentUploader";
 import { Drawer, Button } from "../common";
 
 interface DetailModalProps {
@@ -108,21 +108,35 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
 
-  const loadDriverApprovalAndDocs = useCallback(async (driverId: string) => {
-    try {
-      const detail: any = await adminApi.getDriverDetails(driverId);
-      setDriverReviewHistory(
-        Array.isArray(detail.reviewHistory) ? detail.reviewHistory : [],
-      );
-      setDriverLatestApproval(detail.latestApproval || null);
-      setDriverRejectionReason(detail.rejectionReason || undefined);
-      if (Array.isArray(detail.documents) && detail.documents.length > 0) {
-        setDriverDocsOverride(detail.documents);
+  const loadEntityApprovalAndDocs = useCallback(
+    async (entityType: string, entityId: string) => {
+      try {
+        if (entityType === "DRIVER") {
+          const detail: any = await adminApi.getDriverDetails(entityId);
+          setDriverReviewHistory(
+            Array.isArray(detail.reviewHistory) ? detail.reviewHistory : [],
+          );
+          setDriverLatestApproval(detail.latestApproval || null);
+          setDriverRejectionReason(detail.rejectionReason || undefined);
+          if (Array.isArray(detail.documents)) {
+            setDriverDocsOverride(detail.documents);
+          }
+        } else if (
+          entityType === "VENDOR" ||
+          entityType === "FLEET" ||
+          entityType === "CORPORATE"
+        ) {
+          const docsRes = await adminApi.getEntityDocuments(entityType, entityId);
+          if (Array.isArray(docsRes?.documents)) {
+            setDriverDocsOverride(docsRes.documents);
+          }
+        }
+      } catch {
+        // keep queue item data
       }
-    } catch {
-      // keep queue item data
-    }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     setActivePreviewIndex(null);
@@ -130,10 +144,10 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
     setDriverLatestApproval(null);
     setDriverRejectionReason(undefined);
     setDriverDocsOverride(null);
-    if (selectedItem?.entityType === "DRIVER" && selectedItem?.id) {
-      void loadDriverApprovalAndDocs(selectedItem.id);
+    if (selectedItem?.id && selectedItem?.entityType) {
+      void loadEntityApprovalAndDocs(selectedItem.entityType, selectedItem.id);
     }
-  }, [selectedItem?.id, selectedItem?.entityType, loadDriverApprovalAndDocs]);
+  }, [selectedItem?.id, selectedItem?.entityType, loadEntityApprovalAndDocs]);
 
   if (!item) return null;
 
@@ -154,6 +168,11 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
         await adminApi.updateFleet(item.id, {
           ownerName: editName.trim(),
           phone: editPhone.trim(),
+        });
+      } else if (item.entityType === "CORPORATE") {
+        await adminApi.updateCorporateTenant(item.id, {
+          primaryContactName: editName.trim(),
+          primaryContactPhone: editPhone.trim(),
         });
       } else {
         await adminApi.updateVendor(item.id, {
@@ -760,22 +779,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                             src={resolveDocumentUrl(doc.fileUrl)}
                             alt={doc.title}
                             className="w-full h-full object-cover"
-                            onError={(e) => {
-                              const currentSrc = e.currentTarget.src;
-                              if (
-                                (currentSrc.includes("localhost:") ||
-                                  currentSrc.includes(":7002/uploads/")) &&
-                                !e.currentTarget.dataset.retried
-                              ) {
-                                e.currentTarget.dataset.retried = "true";
-                                const filePart = currentSrc.split("/uploads/")[1];
-                                if (filePart) {
-                                  e.currentTarget.src = `https://api.adhocx.com/uploads/${filePart}`;
-                                  return;
-                                }
-                              }
-                              e.currentTarget.style.display = "none";
-                            }}
+                            onError={handleDocumentImageError}
                           />
                           <FileText
                             size={28}
@@ -791,7 +795,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                         {doc.title}
                       </div>
                       <div className="text-xs text-muted mt-micro">
-                        Encrypted Cloudflare R2
+                        Secured Document Storage
                       </div>
                     </div>
                   </div>
@@ -799,19 +803,25 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               </div>
             )}
 
-            {/* Manual Document Upload & Approval History for Drivers */}
-            {item.entityType === "DRIVER" && (
+            {/* Manual Document Upload for Drivers, Vendors, Fleets & Corporates */}
+            {(item.entityType === "DRIVER" ||
+              item.entityType === "VENDOR" ||
+              item.entityType === "FLEET" ||
+              item.entityType === "CORPORATE") && (
               <div className="flex flex-col gap-4 mt-4">
-                <AdminDriverDocumentUploader
-                  driverId={item.id}
-                  driverName={item.name}
+                <AdminEntityDocumentUploader
+                  entityType={item.entityType}
+                  entityId={item.id}
+                  entityName={item.organizationName || item.name}
                   existingDocTypes={effectiveDocs.map((d) => d.documentType)}
                   onUploaded={async () => {
-                    await loadDriverApprovalAndDocs(item.id);
+                    await loadEntityApprovalAndDocs(item.entityType, item.id);
                     if (onRefreshQueue) await onRefreshQueue();
                   }}
                 />
 
+                {item.entityType === "DRIVER" && (
+                <>
                 {/* Approval Information & Review History (Doc 2 §2) */}
                 <div
                   className="bg-surface border rounded-xl p-4 flex flex-col gap-3"
@@ -890,6 +900,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                   item={item}
                   onAlertsChange={handleAlertsChange}
                 />
+                </>
+                )}
               </div>
             )}
           </div>

@@ -304,23 +304,36 @@ export class PaymentsService {
   }
 
   /**
+   * Resolves a Vendor wallet row for a real vendor/partner user without ever creating
+   * a synthetic dummy Vendor record for an ADMIN caller.
+   */
+  private async findOrProvisionVendorForUser(vendorUserId: string) {
+    const existing = await this.db.vendor.findUnique({ where: { userId: vendorUserId } });
+    if (existing) return existing;
+
+    const user = await this.db.user.findUnique({ where: { id: vendorUserId } });
+    if (user?.role === 'ADMIN') {
+      throw new BadRequestException(
+        'Admin accounts manage vendor balances via /admin/vendors/:id/wallet-adjustment rather than personal checkout.',
+      );
+    }
+    return this.db.vendor.create({
+      data: {
+        userId: vendorUserId,
+        fullName: user?.fullName || 'User',
+        organizationName: user?.fullName || 'Corporate Partner',
+        phone: user?.phone || '',
+        verificationStatus: 'VERIFIED',
+        escrowBalance: 0,
+      },
+    });
+  }
+
+  /**
    * Get vendor wallet summary.
    */
   async getVendorWalletSummary(vendorUserId: string): Promise<UserWalletSummaryDto> {
-    let vendor = await this.db.vendor.findUnique({ where: { userId: vendorUserId } });
-    if (!vendor) {
-      const user = await this.db.user.findUnique({ where: { id: vendorUserId } });
-      vendor = await this.db.vendor.create({
-        data: {
-          userId: vendorUserId,
-          fullName: user?.fullName || 'User',
-          organizationName: user?.fullName || 'Corporate Partner',
-          phone: user?.phone || '',
-          verificationStatus: 'VERIFIED',
-          escrowBalance: 0,
-        },
-      });
-    }
+    const vendor = await this.findOrProvisionVendorForUser(vendorUserId);
 
     const entries = await this.db.ledgerEntry.findMany({
       where: { accountId: vendor.id, accountType: 'VENDOR' },
@@ -385,20 +398,7 @@ export class PaymentsService {
 
     // Handle 100% discount / free top-up bypass (Razorpay rejects 0-amount orders)
     if (finalPayableAmount <= 0) {
-      let vendor = await this.db.vendor.findUnique({ where: { userId: vendorUserId } });
-      if (!vendor) {
-        const user = await this.db.user.findUnique({ where: { id: vendorUserId } });
-        vendor = await this.db.vendor.create({
-          data: {
-            userId: vendorUserId,
-            fullName: user?.fullName || 'User',
-            organizationName: user?.fullName || 'Corporate Partner',
-            phone: user?.phone || '',
-            verificationStatus: 'VERIFIED',
-            escrowBalance: 0,
-          },
-        });
-      }
+      const vendor = await this.findOrProvisionVendorForUser(vendorUserId);
 
       const freeOrderId = `order_free_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const cleanDescription = `Wallet Top-up${couponToRedeem ? ` [Promo: ${couponToRedeem.code}]` : ''}`;
@@ -509,19 +509,7 @@ export class PaymentsService {
     dto: WalletTopUpVerifyDto,
     opts: { verifiedByWebhook?: boolean } = {},
   ): Promise<{ success: boolean; newBalance: number }> {
-    let vendor = await this.db.vendor.findUnique({ where: { userId: vendorUserId } });
-    if (!vendor) {
-      const user = await this.db.user.findUnique({ where: { id: vendorUserId } });
-      vendor = await this.db.vendor.create({
-        data: {
-          userId: vendorUserId,
-          fullName: user?.fullName || 'User',
-          organizationName: user?.fullName || 'Corporate Partner',
-          phone: user?.phone || '',
-          verificationStatus: 'VERIFIED',
-        },
-      });
-    }
+    const vendor = await this.findOrProvisionVendorForUser(vendorUserId);
 
     const anyDto = dto as any;
     const paymentId = anyDto.razorpayPaymentId || anyDto.razorpay_payment_id || anyDto.paymentId;
@@ -538,8 +526,9 @@ export class PaymentsService {
 
     const refId = paymentId || orderId;
 
-    // Tamper-proof amount verification against registered server order
+    // Tamper-proof amount verification against registered server order (or Razorpay REST fallback after restarts)
     const cachedOrder = this.topUpOrders.get(orderId);
+    const razorpayCfg = resolveRazorpayConfig();
     if (cachedOrder) {
       if (cachedOrder.vendorUserId !== vendorUserId) {
         throw new ForbiddenException('Order was generated for a different vendor account');
@@ -548,10 +537,31 @@ export class PaymentsService {
         this.logger.error(`Tamper alert: Client amount ₹${dto.amount} does not match server order amount ₹${cachedOrder.amount}`);
         throw new BadRequestException('Amount tampering detected: submitted amount does not match registered order amount');
       }
+    } else if (!opts.verifiedByWebhook && razorpayCfg.isConfigured) {
+      try {
+        const authHeader = `Basic ${Buffer.from(`${razorpayCfg.keyId}:${razorpayCfg.keySecret}`).toString('base64')}`;
+        const rzpRes = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`, {
+          method: 'GET',
+          headers: { Authorization: authHeader, Accept: 'application/json' },
+        });
+        if (rzpRes.ok) {
+          const rzpOrder: any = await rzpRes.json().catch(() => null);
+          const expectedPaise = Number(rzpOrder?.amount || 0);
+          const originalInr = Number(rzpOrder?.notes?.originalAmount || 0);
+          if (originalInr > 0 && Math.abs(originalInr - dto.amount) > 0.01) {
+            throw new BadRequestException('Amount tampering detected: submitted amount does not match Razorpay order amount');
+          } else if (originalInr === 0 && expectedPaise > 0 && dto.amount - expectedPaise / 100 > 0.01) {
+            throw new BadRequestException('Amount tampering detected: submitted amount exceeds Razorpay order amount');
+          }
+        }
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+        this.logger.warn(`Razorpay order verification fallback skipped for ${orderId}: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
 
     // Razorpay cryptographic HMAC SHA-256 constant-time signature verification
-    const secret = resolveRazorpayConfig().keySecret;
+    const secret = razorpayCfg.keySecret;
     if (opts.verifiedByWebhook) {
       // Authenticated by handleWebhook.
     } else if (secret) {
@@ -562,20 +572,6 @@ export class PaymentsService {
       }
     } else {
       throw new BadRequestException('RAZORPAY_KEY_SECRET is not configured on the server. Cannot verify payment.');
-    }
-
-    // Idempotency: prevent double credit if already processed
-    const existingLedgerEntry = await this.db.ledgerEntry.findFirst({
-      where: {
-        accountId: vendor.id,
-        referenceType: 'WALLET_TOPUP',
-        referenceId: refId,
-      },
-    });
-
-    if (existingLedgerEntry) {
-      this.logger.log(`Idempotency: Wallet top-up ${refId} already credited for vendor ${vendor.id}`);
-      return { success: true, newBalance: Number(vendor.escrowBalance) };
     }
 
     // Check if coupon is attached
@@ -606,7 +602,20 @@ export class PaymentsService {
 
     const cleanDescription = `Wallet Top-up${couponToRedeem ? ` [Promo: ${couponToRedeem.code}]` : ''}`;
 
-    const updated = await this.db.$transaction(async (tx) => {
+    const txResult = await this.db.$transaction(async (tx) => {
+      // Atomic in-transaction idempotency guard against concurrent verify + webhook double-credit
+      const existingLedgerEntry = await tx.ledgerEntry.findFirst({
+        where: {
+          accountId: vendor.id,
+          referenceType: 'WALLET_TOPUP',
+          referenceId: refId,
+        },
+      });
+      if (existingLedgerEntry) {
+        const freshVendor = await tx.vendor.findUnique({ where: { id: vendor.id } });
+        return { alreadyCredited: true, vendor: freshVendor || vendor };
+      }
+
       const v = await tx.vendor.update({
         where: { id: vendor.id },
         data: {
@@ -646,8 +655,14 @@ export class PaymentsService {
         });
       }
 
-      return v;
+      return { alreadyCredited: false, vendor: v };
     }, { timeout: 30000, maxWait: 10000 });
+
+    const updated = txResult.vendor;
+    if (txResult.alreadyCredited) {
+      this.logger.log(`Idempotency: Wallet top-up ${refId} already credited for vendor ${vendor.id}`);
+      return { success: true, newBalance: Number(updated.escrowBalance) };
+    }
 
     // Remove from pending cache once verified
     this.topUpOrders.delete(orderId);
@@ -684,19 +699,7 @@ export class PaymentsService {
     vendorUserId: string,
     dto: { orderId?: string; amount?: number; status: string; reason?: string },
   ): Promise<{ success: boolean; message: string }> {
-    let vendor = await this.db.vendor.findUnique({ where: { userId: vendorUserId } });
-    if (!vendor) {
-      const user = await this.db.user.findUnique({ where: { id: vendorUserId } });
-      vendor = await this.db.vendor.create({
-        data: {
-          userId: vendorUserId,
-          fullName: user?.fullName || 'User',
-          organizationName: user?.fullName || 'Corporate Partner',
-          phone: user?.phone || '',
-          verificationStatus: 'VERIFIED',
-        },
-      });
-    }
+    const vendor = await this.findOrProvisionVendorForUser(vendorUserId);
 
     const rawReason = (dto.reason || '').trim();
     const cleanReason =

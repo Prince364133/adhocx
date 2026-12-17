@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   FileText,
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Search,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 import { adminApi } from "@/lib/api/client";
 import {
@@ -97,6 +98,32 @@ export default function BlogsPage() {
   });
 
   const [tagInput, setTagInput] = useState("");
+  const [coverUploading, setCoverUploading] = useState(false);
+  const coverFileRef = useRef<HTMLInputElement | null>(null);
+
+  const handleUploadCoverImage = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setCoverUploading(true);
+    try {
+      const res = await adminApi.uploadAdminMedia(file, "blog_cover");
+      updateFormData({ coverImage: res.url });
+      setNotification({
+        type: "success",
+        message: `Uploaded cover image "${res.fileName}".`,
+      });
+    } catch (err: any) {
+      setNotification({
+        type: "error",
+        message: err?.message || "Failed to upload cover image.",
+      });
+    } finally {
+      setCoverUploading(false);
+    }
+  };
 
   const loadData = async () => {
     setIsLoading(true);
@@ -1065,17 +1092,49 @@ export default function BlogsPage() {
               {/* Cover Image */}
               <div>
                 <label className="form-label block mb-tight">
-                  Cover Image URL
+                  Cover Image URL or Upload
                 </label>
-                <input
-                  type="url"
-                  className="form-input"
-                  value={formData.coverImage || ""}
-                  onChange={(e) =>
-                    updateFormData({ coverImage: e.target.value })
-                  }
-                  placeholder="https://example.com/cover-image.jpg"
-                />
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <input
+                    type="url"
+                    className="form-input flex-1"
+                    value={formData.coverImage || ""}
+                    onChange={(e) =>
+                      updateFormData({ coverImage: e.target.value })
+                    }
+                    placeholder="https://example.com/cover-image.jpg"
+                  />
+                  <input
+                    ref={coverFileRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    className="hidden"
+                    onChange={handleUploadCoverImage}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    isLoading={coverUploading}
+                    disabled={coverUploading}
+                    onClick={() => coverFileRef.current?.click()}
+                  >
+                    <Upload size={14} style={{ marginRight: 6 }} />
+                    {coverUploading ? "Uploading..." : "Upload Cover"}
+                  </Button>
+                </div>
+                {formData.coverImage && (
+                  <div className="mt-2 flex items-center gap-3">
+                    <img
+                      src={formData.coverImage}
+                      alt="Cover preview"
+                      className="h-14 w-24 object-cover rounded border border-subtle"
+                    />
+                    <span className="text-xs text-muted truncate">
+                      {formData.coverImage}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Tags */}

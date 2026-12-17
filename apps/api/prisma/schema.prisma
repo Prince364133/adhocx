@@ -364,6 +364,7 @@ model Vehicle {
   fitnessExpiry      DateTime?          @map("fitness_expiry")
   permitExpiry       DateTime?          @map("permit_expiry")
   pucExpiry          DateTime?          @map("puc_expiry")
+  kycDocuments       Json?              @map("kyc_documents")
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
 
@@ -1373,6 +1374,7 @@ model CorporateTenant {
   registeredBusinessAddress String?               @map("registered_business_address")
   billingAddress            String?               @map("billing_address")
   billingSameAsRegistered   Boolean               @default(true) @map("billing_same_as_registered")
+  kycDocuments              Json?                 @map("kyc_documents")
   status                    CorporateTenantStatus @default(ACTIVE)
   createdAt                 DateTime              @default(now()) @map("created_at")
   updatedAt                 DateTime              @default(now()) @updatedAt @map("updated_at")
@@ -2814,6 +2816,7 @@ model Fleet {
   address       String?
   gstin         String?         @db.VarChar(30)
   notes         String?
+  kycDocuments  Json?           @map("kyc_documents")
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
 

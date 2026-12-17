@@ -27,6 +27,7 @@ import {
 import { FleetPortalAccessTab } from "../../components/fleet/FleetPortalAccessTab";
 import { FleetShortfallsTab } from "../../components/fleet/FleetShortfallsTab";
 import { FleetIntelligenceTab } from "../../components/fleet/FleetIntelligenceTab";
+import { EntityDocumentsSection } from "../../components/verifications/EntityDocumentsSection";
 import { adminApi } from "../../lib/api/client";
 import {
   FleetListItem,
@@ -945,6 +946,15 @@ export default function FleetListPage() {
                     <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>{fleetDetail.fleet.notes}</div>
                   </div>
                 )}
+
+                <div style={{ padding: "14px", backgroundColor: "var(--bg-surface)", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
+                  <EntityDocumentsSection
+                    entityType="FLEET"
+                    entityId={fleetDetail.fleet.id}
+                    entityName={fleetDetail.fleet.name}
+                    title="Fleet Partner KYC & Agreements"
+                  />
+                </div>
               </div>
             )}
 

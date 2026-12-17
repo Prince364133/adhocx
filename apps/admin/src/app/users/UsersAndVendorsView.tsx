@@ -26,6 +26,7 @@ import {
   Plus,
   Eye,
   EyeOff,
+  Wallet,
 } from "lucide-react";
 import { adminApi } from "../../lib/api/client";
 import {
@@ -52,6 +53,7 @@ import {
 } from "../../components/common";
 import { VendorIntelligenceSection } from "../../components/vendors/VendorIntelligenceSection";
 import { User360Drawer } from "../../components/users/User360Drawer";
+import { EntityDocumentsSection } from "../../components/verifications/EntityDocumentsSection";
 
 const VENDOR_STATUS_TABS = [
   { id: "ALL", label: "All Accounts" },
@@ -140,6 +142,14 @@ export default function UsersAndVendorsView({
     role?: string;
   } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+
+  // Manual Vendor Wallet Adjustment Drawer
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [walletEntryType, setWalletEntryType] = useState<"CREDIT" | "DEBIT">("CREDIT");
+  const [walletAmount, setWalletAmount] = useState("");
+  const [walletReferenceRef, setWalletReferenceRef] = useState("");
+  const [walletNotes, setWalletNotes] = useState("");
+  const [walletSaving, setWalletSaving] = useState(false);
 
   // Feedback Notification Toast
   const [alert, setAlert] = useState<{
@@ -301,6 +311,53 @@ export default function UsersAndVendorsView({
       });
     } finally {
       setDetailsLoading(false);
+    }
+  }
+
+  async function handleWalletAdjustmentSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedVendor) return;
+    const numericAmount = Number(walletAmount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setAlert({ type: "error", message: "Enter a valid positive amount in INR." });
+      return;
+    }
+    if (!walletNotes.trim()) {
+      setAlert({ type: "error", message: "Audit reason / UTR notes are required." });
+      return;
+    }
+    setWalletSaving(true);
+    try {
+      const res = await adminApi.adjustVendorWallet(selectedVendor.id, {
+        amount: numericAmount,
+        entryType: walletEntryType,
+        referenceRef: walletReferenceRef.trim() || undefined,
+        notes: walletNotes.trim(),
+      });
+      setSelectedVendor({
+        ...selectedVendor,
+        escrowBalance: res.newBalance,
+      });
+      setVendors((prev) =>
+        prev.map((v) =>
+          v.id === selectedVendor.id ? { ...v, escrowBalance: res.newBalance } : v,
+        ),
+      );
+      setWalletModalOpen(false);
+      setWalletAmount("");
+      setWalletReferenceRef("");
+      setWalletNotes("");
+      setAlert({
+        type: "success",
+        message: `Vendor wallet ${walletEntryType === "CREDIT" ? "credited" : "debited"} by ₹${numericAmount.toLocaleString("en-IN")}. New balance: ₹${res.newBalance.toLocaleString("en-IN")}.`,
+      });
+    } catch (err: any) {
+      setAlert({
+        type: "error",
+        message: err?.message || "Failed to adjust vendor wallet balance.",
+      });
+    } finally {
+      setWalletSaving(false);
     }
   }
 
@@ -764,6 +821,78 @@ export default function UsersAndVendorsView({
               />
             </div>
           </div>
+        </form>
+      </Drawer>
+
+      {/* MANUAL VENDOR WALLET ADJUSTMENT DRAWER */}
+      <Drawer
+        isOpen={walletModalOpen}
+        onClose={() => {
+          if (!walletSaving) setWalletModalOpen(false);
+        }}
+        width="min(92vw, 480px)"
+        title="Adjust Vendor Escrow Wallet"
+        subtitle={
+          selectedVendor
+            ? `${selectedVendor.organizationName} · Current Balance: ₹${selectedVendor.escrowBalance.toLocaleString("en-IN")}`
+            : undefined
+        }
+        icon={<Wallet size={17} />}
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setWalletModalOpen(false)}
+              disabled={walletSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleWalletAdjustmentSubmit}
+              isLoading={walletSaving}
+            >
+              {walletEntryType === "CREDIT" ? "Credit Wallet" : "Debit Wallet"}
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleWalletAdjustmentSubmit} className="flex flex-col gap-4">
+          <Select
+            label="Adjustment Type *"
+            value={walletEntryType}
+            onChange={(e) => setWalletEntryType(e.target.value as "CREDIT" | "DEBIT")}
+            options={[
+              { value: "CREDIT", label: "CREDIT — Manual Top-Up / NEFT / UTR Deposit" },
+              { value: "DEBIT", label: "DEBIT — Manual Recovery / Reconciliation Adjustment" },
+            ]}
+          />
+          <Input
+            label="Amount (INR) *"
+            type="number"
+            min={1}
+            step="0.01"
+            placeholder="e.g. 5000"
+            value={walletAmount}
+            onChange={(e) => setWalletAmount(e.target.value)}
+            required
+          />
+          <Input
+            label="Bank UTR / Reference Number (Optional)"
+            placeholder="e.g. UTR-4321987654 or Receipt ID"
+            value={walletReferenceRef}
+            onChange={(e) => setWalletReferenceRef(e.target.value)}
+          />
+          <Textarea
+            label="Audit Reason / Notes *"
+            placeholder="e.g. Received via bank NEFT / WhatsApp receipt during Razorpay outage"
+            value={walletNotes}
+            onChange={(e) => setWalletNotes(e.target.value)}
+            rows={3}
+            required
+          />
         </form>
       </Drawer>
 
@@ -1250,6 +1379,22 @@ export default function UsersAndVendorsView({
               <div className="font-extrabold text-success text-title-lg mt-snug">
                 ₹{selectedVendor.escrowBalance.toLocaleString("en-IN")}
               </div>
+              <div className="mt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setWalletEntryType("CREDIT");
+                    setWalletAmount("");
+                    setWalletReferenceRef("");
+                    setWalletNotes("");
+                    setWalletModalOpen(true);
+                  }}
+                >
+                  <Wallet size={13} style={{ marginRight: "0.3rem" }} />
+                  Adjust / Top Up Wallet
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -1360,6 +1505,20 @@ export default function UsersAndVendorsView({
         {/* Phase 5: Repeat Booking Cadence, Corporate Proxy Link & Unified Escrow Timeline */}
         <div className="mb-6">
           <VendorIntelligenceSection vendorId={selectedVendor.id} />
+        </div>
+
+        {/* Manual Admin & Vendor Compliance / KYC Documents */}
+        <div className="bg-surface border rounded-xl p-6 mb-6 shadow-sm">
+          <EntityDocumentsSection
+            entityType="VENDOR"
+            entityId={selectedVendor.id}
+            entityName={selectedVendor.organizationName || selectedVendor.companyName}
+            initialDocs={selectedVendor.documents}
+            onUpdated={async () => {
+              const fresh = await adminApi.getVendorDetails(selectedVendor.id);
+              setSelectedVendor(fresh);
+            }}
+          />
         </div>
 
         {/* 3. PERFORMANCE & ANALYTICS GRAPH (Interactive Month-Wise Analytics) */}

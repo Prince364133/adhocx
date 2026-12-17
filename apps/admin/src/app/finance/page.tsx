@@ -90,6 +90,18 @@ export default function FinanceDashboardPage() {
   const [lastSyncTime, setLastSyncTime] = useState<Date>(new Date());
   const [apiError, setApiError] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<FinanceSyncStatusResponse | null>(null);
+  const [gatewayHealth, setGatewayHealth] = useState<{
+    configured: boolean;
+    webhookConfigured: boolean;
+    mode: "LIVE" | "TEST" | "MOCK" | "MISSING";
+    keyPrefix: string;
+    connected: boolean;
+    httpStatus: number | null;
+    requestId: string | null;
+    diagnosis: string;
+    hint: string;
+  } | null>(null);
+  const [checkingGateway, setCheckingGateway] = useState(false);
   const [retryingKey, setRetryingKey] = useState<string | null>(null);
   const [retryAlert, setRetryAlert] = useState<{
     type: "success" | "error";
@@ -135,7 +147,7 @@ export default function FinanceDashboardPage() {
             );
             return null;
           });
-        const [res, syncRes, cancellationReport] = await Promise.all([
+        const [res, syncRes, cancellationReport, gwHealth] = await Promise.all([
           adminApi.getFinanceDashboard({
             range: dateRange,
             startDate: showCustomRange && customStart ? customStart : undefined,
@@ -143,10 +155,12 @@ export default function FinanceDashboardPage() {
           }),
           adminApi.getFinanceSyncStatus().catch(() => null),
           cancellationReportPromise,
+          adminApi.getRazorpayGatewayHealth().catch(() => null),
         ]);
         setData(res);
         setCancellationCharges(cancellationReport);
         if (cancellationReport) setCancellationChargesError(null);
+        if (gwHealth) setGatewayHealth(gwHealth);
         if (syncRes) {
           setSyncStatus(syncRes);
           setLastSyncTime(new Date(syncRes.lastSyncAt));
@@ -165,6 +179,27 @@ export default function FinanceDashboardPage() {
     },
     [dateRange, showCustomRange, customStart, customEnd],
   );
+
+  async function handleRecheckGateway() {
+    setCheckingGateway(true);
+    try {
+      const health = await adminApi.getRazorpayGatewayHealth();
+      setGatewayHealth(health);
+      setRetryAlert({
+        type: health.connected ? "success" : "error",
+        message: health.connected
+          ? `Razorpay (${health.mode}) connected successfully (${health.keyPrefix}).`
+          : `Razorpay check (${health.diagnosis}): ${health.hint}`,
+      });
+    } catch (err: any) {
+      setRetryAlert({
+        type: "error",
+        message: err?.message || "Failed to probe Razorpay gateway health.",
+      });
+    } finally {
+      setCheckingGateway(false);
+    }
+  }
 
   async function handleRetryTransaction(item: FailedTransactionItem) {
     const key = `${item.type}:${item.id}`;
@@ -661,6 +696,84 @@ export default function FinanceDashboardPage() {
         retryingKey={retryingKey}
         onRetry={handleRetryTransaction}
       />
+
+      {/* Razorpay Payment Gateway Connectivity Diagnostic */}
+      {gatewayHealth && (
+        <Card padding="md" className="mb-4">
+          <div className="flex items-start justify-between flex-wrap gap-3">
+            <div className="flex items-start gap-3">
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: "var(--radius-sm)",
+                  background: gatewayHealth.connected
+                    ? "var(--success-soft)"
+                    : "var(--error-soft)",
+                  color: gatewayHealth.connected
+                    ? "var(--text-success)"
+                    : "var(--text-danger)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                {gatewayHealth.connected ? (
+                  <ShieldCheck size={18} />
+                ) : (
+                  <AlertTriangle size={18} />
+                )}
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-md text-primary">
+                    Razorpay Payment Gateway ({gatewayHealth.mode})
+                  </span>
+                  <StatusBadge
+                    status={gatewayHealth.connected ? "VERIFIED" : "REJECTED"}
+                    label={
+                      gatewayHealth.connected
+                        ? "CONNECTED"
+                        : `${gatewayHealth.diagnosis}${gatewayHealth.httpStatus ? ` · HTTP ${gatewayHealth.httpStatus}` : ""}`
+                    }
+                    size="sm"
+                  />
+                  <span className="text-xs text-muted font-mono">
+                    {gatewayHealth.keyPrefix}
+                  </span>
+                </div>
+                <p className="text-sm text-secondary mt-1 mb-0">
+                  {gatewayHealth.hint}
+                  {!gatewayHealth.connected &&
+                    " Meanwhile, admins can manually credit vendor escrow wallets from Vendors → View Details → Adjust / Top Up Wallet."}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {!gatewayHealth.connected && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => (window.location.href = "/users")}
+                >
+                  <Wallet size={13} style={{ marginRight: 5 }} />
+                  Manual Vendor Top-Up
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                isLoading={checkingGateway}
+                onClick={handleRecheckGateway}
+              >
+                <RotateCcw size={13} style={{ marginRight: 5 }} />
+                Recheck Gateway
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Custom Date Range Picker (Conditional Bar) */}
       {showCustomRange && (

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Drawer, StatusBadge } from "../common";
 import { DriverDetail } from "../../lib/api/types";
+import { EntityDocumentsSection } from "../verifications/EntityDocumentsSection";
 
 function formatDate(iso?: string | null): string {
   if (!iso) return "—";
@@ -201,6 +202,18 @@ export const DriverVehicleDrawer: React.FC<{
                     })}
                   </div>
                 </div>
+
+                {v.id && (
+                  <div className="border-t pt-3 mt-1">
+                    <EntityDocumentsSection
+                      entityType="VEHICLE"
+                      entityId={v.id}
+                      entityName={v.registrationNumber || driver.vehiclePlate || "Vehicle"}
+                      initialDocs={Array.isArray(v.documents) ? v.documents : []}
+                      title="Per-Vehicle Compliance Documents"
+                    />
+                  </div>
+                )}
               </div>
             );
           })

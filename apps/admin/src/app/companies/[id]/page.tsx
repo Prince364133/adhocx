@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { adminApi, resolveDocumentUrl } from "../../../lib/api/client";
+import { EntityDocumentsSection } from "../../../components/verifications/EntityDocumentsSection";
 import {
   INDIAN_PHONE_PATTERN,
   INDIAN_PHONE_TITLE,
@@ -775,7 +776,7 @@ export default function CompanyProfilePage() {
       "image/webp",
     ]);
     const hasAllowedExt = /\.(jpe?g|png|webp)$/i.test(file.name);
-    const hasAllowedMime = file.type ? allowedMimeTypes.has(file.type.toLowerCase()) : false;
+    const hasAllowedMime = file.type ? allowedMimeTypes.has(file.type.toLowerCase()) : true;
     if (!hasAllowedExt || !hasAllowedMime) {
       const msg =
         "Invalid file format. Please upload a JPG, JPEG, PNG, or WebP image only (DOC, DOCX, PDF, and other non-image files are not allowed).";
@@ -1776,6 +1777,15 @@ export default function CompanyProfilePage() {
                   </div>
                 </>
               )}
+
+              <div className="mt-5 pt-4" style={{ borderTop: "1px solid var(--border-light)" }}>
+                <EntityDocumentsSection
+                  entityType="CORPORATE"
+                  entityId={companyId}
+                  entityName={company.name}
+                  title="Corporate Legal & KYC Documents"
+                />
+              </div>
             </SectionCard>
           )}
 
