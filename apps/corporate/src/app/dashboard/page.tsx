@@ -1,182 +1,158 @@
 'use client';
 
-import React, { FormEvent, useEffect, useState } from 'react';
-import { AlertCircle, CalendarDays, Car, CheckCircle2, Clock, Map as MapIcon, Users, XCircle } from 'lucide-react';
-import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
-import { MetricCard } from '../../components/common/Cards/MetricCard';
-import { analyticsApi, employeeApi, tenantApi } from '../../lib/api/corporate';
-import type { Dashboard } from '../../lib/api/types';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  GitBranch,
+  Info,
+  Send,
+  Users,
+  XCircle,
+} from 'lucide-react';
+import { ContentLoadingSkeleton, LazyMount, SkeletonBone } from '@adhocx/ui/page-loading';
+import {
+  analyticsApi,
+  customBookingsApi,
+  employeeApi,
+  routesApi,
+  safetyApi,
+  schedulingApi,
+  tenantApi,
+} from '../../lib/api/corporate';
+import {
+  OPEN_SOS_STATUSES,
+  type CustomBookingListItem,
+  type Dashboard,
+  type RouteDetail,
+  type RouteListItem,
+  type ShiftTemplate,
+  type SosAlert,
+} from '../../lib/api/types';
+import type { TripsAnalyticsReport } from '../../lib/api/corporate';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useCorporateRealtime } from '../../lib/realtime/CorporateRealtimeContext';
+import { DateRangePicker } from './components/DateRangePicker';
+import { LiveCommuteStatusCard } from './components/LiveCommuteStatusCard';
+import { SafetyAlertsCard, type ActiveSosPreview } from './components/SafetyAlertsCard';
+import { ShiftDistributionCard } from './components/ShiftDistributionCard';
+import {
+  TransportAnalyticsKpis,
+  TripsByDirectionCard,
+} from './components/TransportAnalyticsSection';
+import { TripActivityChart } from './components/TripActivityChart';
+import { TripStatusDonut } from './components/TripStatusDonut';
+import { VehicleDistributionCard } from './components/VehicleDistributionCard';
+import {
+  computeDailyTripActivity,
+  computeLiveCommuteStatus,
+  computeShiftDistribution,
+  computeTripStatusBreakdown,
+  computeVehicleBookingDistribution,
+  createInitialRange,
+  formatRangeCompact,
+  formatShortEmployeeName,
+  getTodayInIndia,
+  type DateRange,
+} from './dashboardMetrics';
+import styles from './CorporateOverview.module.css';
 
-const MAX_RANGE_DAYS = 93;
-
-interface DateRange {
-  from: string;
-  to: string;
-}
-
-interface DailyTripCount {
-  date: string;
-  label: string;
-  trips: number;
-}
-
-interface DashboardData {
+interface OverviewPayload {
   dashboard: Dashboard;
+  todayDashboard: Dashboard;
+  reportRows: TripsAnalyticsReport['rows'];
   totalEmployees: number;
-  dailyTrips: DailyTripCount[];
-}
-
-function getTodayInIndia(): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const value = (type: string) => parts.find((part) => part.type === type)?.value;
-  return `${value('year')}-${value('month')}-${value('day')}`;
-}
-
-function createInitialRange(): DateRange {
-  const today = getTodayInIndia();
-  const end = new Date(`${today}T00:00:00.000Z`);
-  end.setUTCDate(end.getUTCDate() - 6);
-  return { from: end.toISOString().slice(0, 10), to: today };
-}
-
-function getDateRangeLength({ from, to }: DateRange): number | null {
-  const start = new Date(`${from}T00:00:00.000Z`);
-  const end = new Date(`${to}T00:00:00.000Z`);
-  if (
-    !from ||
-    !to ||
-    Number.isNaN(start.getTime()) ||
-    Number.isNaN(end.getTime()) ||
-    start.toISOString().slice(0, 10) !== from ||
-    end.toISOString().slice(0, 10) !== to
-  ) {
-    return null;
-  }
-  return Math.floor((end.getTime() - start.getTime()) / 86_400_000) + 1;
-}
-
-function formatDay(date: string): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(`${date}T12:00:00.000Z`));
+  liveActiveTrips: number;
+  todayRoutes: RouteListItem[];
+  alerts: SosAlert[];
+  latestSosRouteDetail: RouteDetail | null;
+  shiftTemplates: ShiftTemplate[];
+  customBookings: CustomBookingListItem[];
 }
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'The dashboard data could not be loaded.';
 }
 
-function DailyTripsChart({ data }: { data: DailyTripCount[] }) {
-  const chartHeight = 250;
-  const paddingLeft = 48;
-  const paddingRight = 20;
-  const paddingTop = 24;
-  const paddingBottom = 54;
-  const slotWidth = 76;
-  const chartWidth = Math.max(640, paddingLeft + paddingRight + data.length * slotWidth);
-  const plotHeight = chartHeight - paddingTop - paddingBottom;
-  const plotWidth = chartWidth - paddingLeft - paddingRight;
-  const maxTrips = Math.max(1, ...data.map((point) => point.trips));
-  const chartMax = Math.ceil(maxTrips * 1.15);
-  const baseline = paddingTop + plotHeight;
-  const ticks = Array.from({ length: 5 }, (_, index) => Math.round((chartMax * index) / 4));
+async function fetchCustomBookingsForRange(canReadBookings: boolean): Promise<CustomBookingListItem[]> {
+  if (!canReadBookings) return [];
+  try {
+    const firstPage = await customBookingsApi.list({ page: 1, limit: 100 });
+    const items = [...(firstPage.items ?? [])];
+    const maxPages = Math.min(firstPage.totalPages ?? 1, 5);
+    if (maxPages > 1) {
+      const rest = await Promise.all(
+        Array.from({ length: maxPages - 1 }, (_, i) =>
+          customBookingsApi.list({ page: i + 2, limit: 100 }).catch(() => null),
+        ),
+      );
+      for (const page of rest) {
+        if (page?.items) items.push(...page.items);
+      }
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
 
-  return (
-    <div style={{ overflowX: 'auto', width: '100%' }}>
-      <svg
-        role="img"
-        aria-label="Daily trip counts for the selected date range"
-        viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-        style={{ display: 'block', width: '100%', minWidth: `${chartWidth}px`, height: 'auto' }}
-      >
-        {ticks.map((tick, index) => {
-          const y = baseline - (tick / chartMax) * plotHeight;
-          return (
-            <g key={`${tick}-${index}`}>
-              <line
-                x1={paddingLeft}
-                y1={y}
-                x2={chartWidth - paddingRight}
-                y2={y}
-                stroke="var(--border-subtle, #E2E8F0)"
-                strokeDasharray="3 3"
-              />
-              <text
-                x={paddingLeft - 10}
-                y={y + 4}
-                textAnchor="end"
-                fontSize="11"
-                fill="var(--text-muted, #94A3B8)"
-              >
-                {tick}
-              </text>
-            </g>
-          );
-        })}
-        {data.map((point, index) => {
-          const slot = plotWidth / data.length;
-          const barWidth = Math.min(34, slot * 0.58);
-          const x = paddingLeft + index * slot + (slot - barWidth) / 2;
-          const barHeight = (point.trips / chartMax) * plotHeight;
-          const y = baseline - barHeight;
-          return (
-            <g key={point.date}>
-              <rect
-                x={x}
-                y={y}
-                width={barWidth}
-                height={Math.max(barHeight, 1)}
-                rx="4"
-                fill="var(--color-chart-indigo)"
-              >
-                <title>{`${point.label}: ${point.trips} trips`}</title>
-              </rect>
-              <text
-                x={x + barWidth / 2}
-                y={Math.max(paddingTop + 12, y - 7)}
-                textAnchor="middle"
-                fontSize="11"
-                fontWeight="600"
-                fill="var(--text-primary, #0F172A)"
-              >
-                {point.trips}
-              </text>
-              <text
-                x={x + barWidth / 2}
-                y={baseline + 18}
-                textAnchor="middle"
-                fontSize="10"
-                fill="var(--text-muted, #64748B)"
-              >
-                {point.label}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
+function resolveActiveSosPreview(
+  alerts: SosAlert[],
+  todayRoutes: RouteListItem[],
+  routeDetail: RouteDetail | null,
+): ActiveSosPreview | null {
+  const activeAlerts = alerts
+    .filter((alert) => (OPEN_SOS_STATUSES as readonly string[]).includes(alert.status))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const latest = activeAlerts[0];
+  if (!latest) return null;
+
+  const matchingRoute =
+    routeDetail && routeDetail.id === latest.routeId
+      ? routeDetail
+      : todayRoutes.find((route) => route.id === latest.routeId) ?? null;
+
+  const matchingStop =
+    matchingRoute?.stops?.find((stop) => latest.stopId && stop.id === latest.stopId) ??
+    matchingRoute?.stops?.find((stop) => Boolean(stop.employee?.fullName || stop.employeeName));
+
+  const rawName =
+    matchingStop?.employee?.fullName ??
+    matchingStop?.employeeName ??
+    (latest.triggeredByRole === 'DRIVER'
+      ? latest.route?.driver?.fullName ?? matchingRoute?.driver?.fullName
+      : null) ??
+    latest.route?.driver?.fullName ??
+    'Commuter SOS';
+
+  const tripCode =
+    matchingRoute?.routeNumber ??
+    matchingRoute?.routeCode ??
+    `TRP-${latest.routeId.slice(0, 6).toUpperCase()}`;
+
+  return {
+    alert: latest,
+    personName: formatShortEmployeeName(rawName),
+    tripCode,
+  };
 }
 
 export default function CompanyOverviewPage() {
-  const { tenantId, status, claims } = useSession();
+  const { tenantId, status, claims, can } = useSession();
   const isManager = claims?.role?.toUpperCase() === 'CORPORATE_MANAGER';
-  const [dateRange, setDateRange] = useState<DateRange>(createInitialRange);
-  const [appliedRange, setAppliedRange] = useState<DateRange>(dateRange);
-  const [data, setData] = useState<DashboardData | null>(null);
+  const canReadBookings = can('bookings:read');
+
+  const [appliedRange, setAppliedRange] = useState<DateRange>(createInitialRange);
+  const [payload, setPayload] = useState<OverviewPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [showTripsInfo, setShowTripsInfo] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const hasLoadedOnceRef = useRef(false);
 
   useCorporateRealtime(
     [
@@ -195,32 +171,64 @@ export default function CompanyOverviewPage() {
     },
   );
 
-  useEffect(() => {
-    if (status === 'loading') return;
-    if (!tenantId) {
-      setLoading(false);
-      setError('A corporate tenant could not be identified. Sign in with your corporate account and try again.');
-      return;
-    }
+  const loadDashboard = useCallback(
+    async (background = false) => {
+      if (status === 'loading') return;
+      if (!tenantId) {
+        setLoading(false);
+        setError(
+          'A corporate tenant could not be identified. Sign in with your corporate account and try again.',
+        );
+        return;
+      }
 
-    let active = true;
-    setLoading(true);
-    setError(null);
-    setData(null);
+      if (!background) {
+        setLoading(true);
+        setError(null);
+      }
 
-    Promise.all([
-      analyticsApi.dashboard({ tenantId, ...appliedRange }),
-      analyticsApi.tripsReport({ tenantId, ...appliedRange }),
-      tenantApi.get(tenantId),
-      isManager ? employeeApi.list(tenantId, { page: 1, limit: 1 }) : Promise.resolve(null),
-    ])
-      .then(([dashboard, report, tenant, managerEmployees]) => {
+      const today = getTodayInIndia();
+
+      try {
+        const [
+          dashboard,
+          report,
+          tenant,
+          managerEmployees,
+          todayDashboard,
+          todayRoutes,
+          liveInTransitRoutes,
+          alerts,
+          shiftTemplates,
+          customBookings,
+        ] = await Promise.all([
+          analyticsApi.dashboard({ tenantId, ...appliedRange }),
+          analyticsApi.tripsReport({ tenantId, ...appliedRange }),
+          tenantApi.get(tenantId),
+          isManager ? employeeApi.list(tenantId, { page: 1, limit: 1 }) : Promise.resolve(null),
+          analyticsApi.dashboard({ tenantId, from: today, to: today }),
+          routesApi
+            .list(tenantId, { shiftDate: today, includeStops: true, limit: 1000 })
+            .catch(() => [] as RouteListItem[]),
+          routesApi
+            .list(tenantId, { status: 'IN_TRANSIT', includeStops: false, limit: 1000 })
+            .catch(() => null),
+          safetyApi.alerts(tenantId).catch(() => [] as SosAlert[]),
+          schedulingApi.shiftTemplates(tenantId).catch(() => [] as ShiftTemplate[]),
+          fetchCustomBookingsForRange(canReadBookings),
+        ]);
+
         if (report.truncated) {
-          throw new Error('The trips report exceeded its 50,000-row limit, so daily trip frequency cannot be shown accurately for this date range.');
+          throw new Error(
+            'The trips report exceeded its 50,000-row limit, so daily trip frequency cannot be shown accurately for this date range.',
+          );
         }
         if (report.rows.length !== dashboard.trips.total) {
-          throw new Error('The trips report did not match the dashboard total. Refresh the dashboard before relying on this chart.');
+          throw new Error(
+            'The trips report did not match the dashboard total. Refresh the dashboard before relying on this chart.',
+          );
         }
+
         const totalEmployees = isManager
           ? managerEmployees?.pagination.total
           : tenant._count?.employees;
@@ -228,119 +236,186 @@ export default function CompanyOverviewPage() {
           throw new Error('The employee count was unavailable for this account.');
         }
 
-        const tripCountByDate = new Map<string, number>();
-        const start = new Date(`${appliedRange.from}T00:00:00.000Z`);
-        const end = new Date(`${appliedRange.to}T00:00:00.000Z`);
-        for (const route of report.rows) {
-          tripCountByDate.set(route.shiftDate, (tripCountByDate.get(route.shiftDate) ?? 0) + 1);
+        const activeAlerts = alerts
+          .filter((alert) => (OPEN_SOS_STATUSES as readonly string[]).includes(alert.status))
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+        let latestSosRouteDetail: RouteDetail | null = null;
+        if (activeAlerts[0] && !todayRoutes.some((r) => r.id === activeAlerts[0].routeId)) {
+          latestSosRouteDetail = await routesApi.get(activeAlerts[0].routeId).catch(() => null);
         }
 
-        const dailyTrips: DailyTripCount[] = [];
-        for (const day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
-          const date = day.toISOString().slice(0, 10);
-          dailyTrips.push({ date, label: formatDay(date), trips: tripCountByDate.get(date) ?? 0 });
+        const liveActiveTrips = Array.isArray(liveInTransitRoutes)
+          ? liveInTransitRoutes.length
+          : todayDashboard.trips.byStatus.IN_TRANSIT ?? 0;
+
+        setPayload({
+          dashboard,
+          todayDashboard,
+          reportRows: report.rows,
+          totalEmployees,
+          liveActiveTrips,
+          todayRoutes,
+          alerts,
+          latestSosRouteDetail,
+          shiftTemplates,
+          customBookings,
+        });
+        hasLoadedOnceRef.current = true;
+        setError(null);
+      } catch (requestError: unknown) {
+        if (!background || !hasLoadedOnceRef.current) {
+          setError(getErrorMessage(requestError));
         }
-
-        if (active) {
-          setData({
-            dashboard,
-            totalEmployees,
-            dailyTrips,
-          });
+      } finally {
+        if (!background) {
+          setLoading(false);
         }
-      })
-      .catch((requestError: unknown) => {
-        if (active) setError(getErrorMessage(requestError));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      }
+    },
+    [appliedRange, canReadBookings, isManager, status, tenantId],
+  );
 
-    return () => {
-      active = false;
-    };
-  }, [tenantId, status, appliedRange, refreshKey, isManager]);
+  useEffect(() => {
+    void loadDashboard(false);
+  }, [loadDashboard, refreshKey]);
 
-  function applyDateRange(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const length = getDateRangeLength(dateRange);
-    if (length === null || length < 1) {
-      setValidationError('Enter a valid start and end date.');
-      return;
-    }
-    if (length > MAX_RANGE_DAYS) {
-      setValidationError(`Choose a date range of ${MAX_RANGE_DAYS} days or fewer.`);
-      return;
-    }
-    setValidationError(null);
-    setAppliedRange({ ...dateRange });
-  }
+  // Keep Live sections fresh without disrupting the user
+  useEffect(() => {
+    if (status !== 'ready' || !tenantId) return;
+    const interval = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void loadDashboard(true);
+    }, 30_000);
+    return () => window.clearInterval(interval);
+  }, [loadDashboard, status, tenantId]);
 
-  const counts = data?.dashboard.trips.byStatus;
-  const totalRoutes = data?.dashboard.trips.total;
-  const metrics = [
-    { label: 'Total Employees', value: data?.totalEmployees, icon: <Users size={18} />, color: 'var(--brand-primary)' },
-    { label: 'Total Routes', value: totalRoutes, icon: <MapIcon size={18} />, color: 'var(--color-chart-purple)' },
-    { label: 'Active Trips', value: counts?.IN_TRANSIT, icon: <Car size={18} />, color: 'var(--color-success)' },
-    { label: 'Completed Trips', value: counts?.COMPLETED, icon: <CheckCircle2 size={18} />, color: '#059669' },
-    { label: 'Cancelled Trips', value: counts?.CANCELLED, icon: <XCircle size={18} />, color: '#DC2626' },
+  const today = getTodayInIndia();
+
+  const liveCommute = useMemo(
+    () =>
+      computeLiveCommuteStatus(
+        payload?.todayRoutes ?? [],
+        payload?.todayDashboard ?? null,
+      ),
+    [payload?.todayDashboard, payload?.todayRoutes],
+  );
+
+  const dailyTrips = useMemo(
+    () =>
+      computeDailyTripActivity(
+        payload?.reportRows ?? [],
+        appliedRange,
+        today,
+      ),
+    [appliedRange, payload?.reportRows, today],
+  );
+
+  const tripBreakdown = useMemo(
+    () => computeTripStatusBreakdown(payload?.dashboard ?? null),
+    [payload?.dashboard],
+  );
+
+  const shiftDistribution = useMemo(
+    () => computeShiftDistribution(payload?.shiftTemplates ?? []),
+    [payload?.shiftTemplates],
+  );
+
+  const vehicleDistribution = useMemo(
+    () =>
+      computeVehicleBookingDistribution(
+        payload?.reportRows ?? [],
+        payload?.customBookings ?? [],
+        appliedRange,
+      ),
+    [appliedRange, payload?.customBookings, payload?.reportRows],
+  );
+
+  const activeSosCount = useMemo(
+    () =>
+      (payload?.alerts ?? []).filter((alert) =>
+        (OPEN_SOS_STATUSES as readonly string[]).includes(alert.status),
+      ).length,
+    [payload?.alerts],
+  );
+
+  const latestActiveSos = useMemo(
+    () =>
+      resolveActiveSosPreview(
+        payload?.alerts ?? [],
+        payload?.todayRoutes ?? [],
+        payload?.latestSosRouteDetail ?? null,
+      ),
+    [payload?.alerts, payload?.latestSosRouteDetail, payload?.todayRoutes],
+  );
+
+  const safetyByStatus = payload?.dashboard.safety.byStatus ?? {};
+  const totalSafetyInRange = payload?.dashboard.safety.sosAlerts ?? 0;
+  const resolvedSafetyInRange =
+    (safetyByStatus.RESOLVED ?? 0) + (safetyByStatus.FALSE_ALARM ?? 0);
+
+  const byStatus = payload?.dashboard.trips.byStatus;
+  const compactRangeLabel = formatRangeCompact(appliedRange);
+
+  const kpiCards = [
+    {
+      key: 'employees',
+      label: 'Total employees',
+      value: (payload?.totalEmployees ?? 0).toLocaleString(),
+      href: '/employees',
+      icon: <Users size={15} />,
+      badge: 'current' as const,
+    },
+    {
+      key: 'total_trips',
+      label: 'Total trips',
+      value: (payload?.dashboard.trips.total ?? 0).toLocaleString(),
+      href: '/routes',
+      icon: <GitBranch size={15} />,
+      infoTooltip:
+        'Total vehicle trips (routes) scheduled for the selected date range, including completed, active, scheduled, and cancelled.',
+    },
+    {
+      key: 'active_trips',
+      label: 'Active trips',
+      value: (payload?.liveActiveTrips ?? 0).toLocaleString(),
+      href: '/live',
+      icon: <Send size={15} />,
+      badge: 'live' as const,
+    },
+    {
+      key: 'completed_trips',
+      label: 'Completed trips',
+      value: (byStatus?.COMPLETED ?? 0).toLocaleString(),
+      href: '/routes',
+      icon: <CheckCircle2 size={15} />,
+    },
+    {
+      key: 'cancelled_trips',
+      label: 'Cancelled trips',
+      value: (byStatus?.CANCELLED ?? 0).toLocaleString(),
+      href: '/routes',
+      icon: <XCircle size={15} />,
+    },
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+    <div className={styles.page}>
+      {/* Page Header */}
+      <header className={styles.headerRow}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-            Corporate Dashboard
-          </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-            Employee and transportation statistics for the selected date range
+          <h1 className={styles.title}>Corporate overview</h1>
+          <p className={styles.subtitle}>
+            Monitor employee transportation, trip activity and commute safety in one place.
           </p>
         </div>
 
-        <form onSubmit={applyDateRange} style={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: '10px' }}>
-          <label style={{ display: 'grid', gap: '5px', fontSize: '12px', color: 'var(--text-secondary)' }}>
-            From
-            <input
-              aria-label="Start date"
-              type="date"
-              required
-              value={dateRange.from}
-              onChange={(event) => {
-                setDateRange((current) => ({ ...current, from: event.target.value }));
-                setValidationError(null);
-              }}
-              style={{ border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '9px 10px', color: 'var(--text-primary)', background: 'var(--bg-surface, #fff)' }}
-            />
-          </label>
-          <label style={{ display: 'grid', gap: '5px', fontSize: '12px', color: 'var(--text-secondary)' }}>
-            To
-            <input
-              aria-label="End date"
-              type="date"
-              required
-              value={dateRange.to}
-              onChange={(event) => {
-                setDateRange((current) => ({ ...current, to: event.target.value }));
-                setValidationError(null);
-              }}
-              style={{ border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '9px 10px', color: 'var(--text-primary)', background: 'var(--bg-surface, #fff)' }}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={loading}
-            style={{ border: 0, borderRadius: '8px', padding: '10px 14px', background: 'var(--brand-action)', color: '#fff', fontWeight: 700, cursor: loading ? 'wait' : 'pointer', opacity: loading ? 0.7 : 1 }}
-          >
-            <CalendarDays size={14} style={{ verticalAlign: 'middle', marginRight: '6px' }} />
-            Apply
-          </button>
-        </form>
-      </div>
-
-      {validationError && (
-        <p role="alert" style={{ margin: 0, color: 'var(--color-danger-text)', fontSize: '13px' }}>{validationError}</p>
-      )}
+        <DateRangePicker
+          appliedRange={appliedRange}
+          loading={loading}
+          onApply={(nextRange) => setAppliedRange(nextRange)}
+        />
+      </header>
 
       <div
         role="note"
@@ -362,53 +437,172 @@ export default function CompanyOverviewPage() {
         </div>
       </div>
 
+      {/* Error Banner */}
       {error && (
-        <div role="alert" className="surface-card" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '14px 18px', color: 'var(--color-danger-text)', borderColor: '#FECACA' }}>
+        <div
+          role="alert"
+          className="surface-card"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '14px 18px',
+            color: 'var(--color-danger-text)',
+            borderColor: '#FECACA',
+          }}
+        >
           <AlertCircle size={18} />
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setRefreshKey((key) => key + 1)}
-            style={{ marginLeft: 'auto', border: '1px solid #FECACA', borderRadius: '6px', padding: '6px 10px', background: '#fff', color: 'var(--color-danger-text)', fontWeight: 600, cursor: 'pointer' }}
+            style={{
+              marginLeft: 'auto',
+              border: '1px solid #FECACA',
+              borderRadius: '6px',
+              padding: '6px 12px',
+              background: 'var(--bg-surface)',
+              color: 'var(--color-danger-text)',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
           >
             Retry
           </button>
         </div>
       )}
 
-      <div className="metric-grid">
-        {metrics.map((metric) => (
-          <MetricCard
-            key={metric.label}
-            label={metric.label}
-            value={(metric.value ?? 0).toLocaleString()}
-            loading={loading}
-            icon={metric.icon}
-            highlightColor={metric.color}
-          />
-        ))}
+      {/* Row 1: Unified KPI Cards */}
+      <div className={styles.kpiCluster}>
+        <div className={styles.kpiGrid}>
+          {kpiCards.map((card) => (
+            <Link key={card.key} href={card.href} className={styles.kpiCard}>
+              <div className={styles.kpiTopRow}>
+                <span className={styles.kpiIcon}>{card.icon}</span>
+                <span className={styles.kpiLabel}>{card.label}</span>
+
+                {card.badge === 'current' && (
+                  <span className={styles.pillCurrent}>Current</span>
+                )}
+
+                {card.badge === 'live' && (
+                  <span className={styles.pillLive}>
+                    <span className={styles.liveDot} />
+                    Live
+                  </span>
+                )}
+
+                {card.infoTooltip && (
+                  <span
+                    className={styles.infoTrigger}
+                    onMouseEnter={() => setShowTripsInfo(true)}
+                    onMouseLeave={() => setShowTripsInfo(false)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setShowTripsInfo((v) => !v);
+                    }}
+                    aria-label={card.infoTooltip}
+                  >
+                    <Info size={13} />
+                    {showTripsInfo && (
+                      <span role="tooltip" className={styles.infoTooltip}>
+                        {card.infoTooltip}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </div>
+
+              <div className={styles.kpiValueRow}>
+                {loading ? (
+                  <SkeletonBone style={{ width: '52%', height: 30 }} />
+                ) : (
+                  <span className={styles.kpiValue}>{card.value}</span>
+                )}
+                <ChevronRight size={15} className={styles.kpiChevron} />
+              </div>
+            </Link>
+          ))}
+        </div>
+
+        <TransportAnalyticsKpis
+          dashboard={payload?.dashboard ?? null}
+          loading={loading}
+        />
       </div>
 
-      <section className="surface-card" style={{ padding: '20px 24px' }}>
-        <div style={{ marginBottom: '18px' }}>
-          <h2 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
-            {getDateRangeLength(appliedRange) === 7 ? 'Last 7 Days Trip Frequency' : 'Trip Frequency'}
-          </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
-            Daily trip counts for {appliedRange.from} to {appliedRange.to}
-          </p>
-        </div>
-        {loading ? (
-          <ContentLoadingSkeleton kind="chart" height={240} label="Loading daily trip counts…" />
-        ) : data?.dailyTrips.some((day) => day.trips > 0) ? (
-          <LazyMount fallback={<ContentLoadingSkeleton kind="chart" height={240} />} minHeight={240}>
-            <DailyTripsChart data={data.dailyTrips} />
-          </LazyMount>
-        ) : !error ? (
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '13px' }}>No trips were recorded for the selected date range.</p>
-        ) : null}
-      </section>
+      {/* Row 2: Live Commute Status + Safety & SOS Alerts */}
+      <div className={styles.twoColGrid}>
+        <LiveCommuteStatusCard summary={liveCommute} loading={loading} />
+        <SafetyAlertsCard
+          activeCount={activeSosCount}
+          totalInRange={totalSafetyInRange}
+          resolvedInRange={resolvedSafetyInRange}
+          latestActive={latestActiveSos}
+          loading={loading}
+        />
+      </div>
 
+      {/* Row 3: Trip Activity + Trip Status Breakdown */}
+      <div className={styles.twoColGrid}>
+        <section className={styles.card}>
+          <div className={styles.cardHeader}>
+            <div>
+              <h2 className={styles.cardTitle}>Trip activity</h2>
+              <p className={styles.cardSubtitle}>Trips per day · {compactRangeLabel}</p>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 14, flex: 1 }}>
+            {loading ? (
+              <ContentLoadingSkeleton kind="chart" height={220} label="Loading daily trip counts…" />
+            ) : dailyTrips.some((day) => day.trips > 0 || day.scheduled > 0 || day.completed > 0) ? (
+              <LazyMount fallback={<ContentLoadingSkeleton kind="chart" height={220} />} minHeight={220}>
+                <TripActivityChart data={dailyTrips} />
+              </LazyMount>
+            ) : !error ? (
+              <p className={styles.emptyNote}>
+                No trips were recorded for the selected date range.
+              </p>
+            ) : null}
+          </div>
+        </section>
+
+        <section className={styles.card}>
+          <div className={styles.cardHeader}>
+            <div>
+              <h2 className={styles.cardTitle}>Trip status breakdown</h2>
+              <p className={styles.cardSubtitle}>Share of trips · {compactRangeLabel}</p>
+            </div>
+          </div>
+
+          {loading ? (
+            <div style={{ marginTop: 18 }}>
+              <ContentLoadingSkeleton kind="chart" height={240} label="Loading trip status…" />
+            </div>
+          ) : (
+            <TripStatusDonut breakdown={tripBreakdown} />
+          )}
+        </section>
+      </div>
+
+      {/* Row 4: Employee Shift Distribution + Vehicle Booking Distribution */}
+      <div className={styles.twoColGrid}>
+        <ShiftDistributionCard summary={shiftDistribution} loading={loading} />
+        <VehicleDistributionCard
+          summary={vehicleDistribution}
+          appliedRange={appliedRange}
+          loading={loading}
+        />
+      </div>
+
+      {/* Row 5: Trips by Direction (Login vs Logout) */}
+      <TripsByDirectionCard
+        reportRows={payload?.reportRows ?? []}
+        appliedRange={appliedRange}
+        loading={loading}
+        error={error}
+      />
     </div>
   );
 }

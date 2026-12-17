@@ -3,42 +3,59 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, ChevronDown, Download, FilterX, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, Upload, Users, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Clock,
+  Download,
+  Loader2,
+  Mail,
+  Pause,
+  Pencil,
+  Plus,
+  Search,
+  Settings2,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react';
 import * as XLSX from 'xlsx';
 import styles from './EmployeeDirectory.module.css';
-import { employeeApi, schedulingApi, usersApi } from '../../lib/api/corporate';
-import type { CorporateUser, Employee, Office, ShiftTemplate } from '../../lib/api/types';
+import { analyticsApi, employeeApi, schedulingApi, usersApi } from '../../lib/api/corporate';
+import type {
+  AttendanceRow,
+  CorporateUser,
+  Employee,
+  Office,
+  ShiftTemplate,
+} from '../../lib/api/types';
+import type { TripsAnalyticsReport } from '../../lib/api/corporate';
 import { useSession } from '../../lib/auth/SessionContext';
-import { useInfiniteScroll } from '../../lib/hooks/useInfiniteScroll';
-import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
-import { TableSkeletonRows } from '../../components/common/Tables/TableSkeletonRows';
-import { MetricCard } from '../../components/common/Cards/MetricCard';
+import { addDays, todayIst } from '../../lib/format';
+import {
+  computeLast7DaysTrips,
+  computeShiftCoverage,
+  computeWorkforceSummary,
+  extractEmployeeArea,
+  groupEmployeesByArea,
+  type EmployeeDirectoryRecord,
+} from './employeeMetrics';
+import { StatCard, type StatCardConfig } from './components/StatCard';
+import { ShiftTripsCard } from './components/ShiftTripsCard';
+import { AreaCard } from './components/AreaCard';
+import { AreaModal } from './components/AreaModal';
+import { EmployeeTable, type EmployeeQuickChip } from './components/EmployeeTable';
+import { EmployeeDrawer } from './components/EmployeeDrawer';
 
-const BATCH_SIZE = 20;
+const PAGE_SIZE = 10;
+const FULL_SCAN_PAGE_SIZE = 100;
+const MAX_FULL_SCAN_PAGES = 30;
+type CardVisibilityId = 'total' | 'active' | 'inactive' | 'repeat_no_shows';
 
 type DrawerMode = 'view' | 'add' | 'edit' | null;
 type EmploymentStatus = 'Active' | 'Inactive';
-
-interface EmployeeRecord {
-  id: string;
-  employeeId: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  gender: Employee['gender'];
-  costCenter: string;
-  officeId: string;
-  office: string;
-  managerUserId: string | null;
-  homeAddress: string;
-  houseFlatNumber: string;
-  buildingAndStreet: string;
-  areaOrLocality: string;
-  city: string;
-  state: string;
-  pinCode: string;
-  status: EmploymentStatus;
-}
+type EmployeeRecord = EmployeeDirectoryRecord;
 
 interface EmployeeFormValues {
   employeeId: string;
@@ -59,7 +76,13 @@ interface EmployeeFormValues {
   status: EmploymentStatus;
 }
 
-type AddressField = 'houseFlatNumber' | 'buildingAndStreet' | 'areaOrLocality' | 'city' | 'state' | 'pinCode';
+type AddressField =
+  | 'houseFlatNumber'
+  | 'buildingAndStreet'
+  | 'areaOrLocality'
+  | 'city'
+  | 'state'
+  | 'pinCode';
 
 const ADDRESS_FIELDS: { key: AddressField; label: string }[] = [
   { key: 'houseFlatNumber', label: 'House/Flat number' },
@@ -90,22 +113,34 @@ const INITIAL_FORM: EmployeeFormValues = {
 };
 
 function addressFields(address: string): Pick<EmployeeFormValues, AddressField> {
-  const parts = address.split(',').map((part) => part.trim()).filter(Boolean);
-  
-  // Try to extract PIN code (usually last part, 6 digits)
+  const parts = address
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+
   const pinCodeMatch = parts[parts.length - 1]?.match(/^\d{6}$/);
   const pinCode = pinCodeMatch ? pinCodeMatch[0] : '';
-  
-  // Try to extract state (usually second to last part)
-  const state = parts.length >= 2 && !pinCodeMatch ? parts[parts.length - 1] : parts.length >= 3 ? parts[parts.length - 2] : '';
-  
-  // Try to extract city (usually before state)
-  const city = parts.length >= 2 && !pinCodeMatch ? parts[parts.length - 2] : parts.length >= 3 ? parts[parts.length - 3] : '';
-  
-  // Remaining parts are address components
-  const remainingParts = pinCodeMatch ? parts.slice(0, -1) : parts.length >= 3 ? parts.slice(0, -2) : parts;
-  
-  // Assign address fields
+
+  const state =
+    parts.length >= 2 && !pinCodeMatch
+      ? parts[parts.length - 1]
+      : parts.length >= 3
+        ? parts[parts.length - 2]
+        : '';
+
+  const city =
+    parts.length >= 2 && !pinCodeMatch
+      ? parts[parts.length - 2]
+      : parts.length >= 3
+        ? parts[parts.length - 3]
+        : '';
+
+  const remainingParts = pinCodeMatch
+    ? parts.slice(0, -1)
+    : parts.length >= 3
+      ? parts.slice(0, -2)
+      : parts;
+
   if (remainingParts.length >= 3) {
     return {
       houseFlatNumber: remainingParts[0],
@@ -115,7 +150,8 @@ function addressFields(address: string): Pick<EmployeeFormValues, AddressField> 
       state,
       pinCode,
     };
-  } else if (remainingParts.length === 2) {
+  }
+  if (remainingParts.length === 2) {
     return {
       houseFlatNumber: remainingParts[0],
       buildingAndStreet: remainingParts[1],
@@ -124,7 +160,8 @@ function addressFields(address: string): Pick<EmployeeFormValues, AddressField> 
       state,
       pinCode,
     };
-  } else if (remainingParts.length === 1) {
+  }
+  if (remainingParts.length === 1) {
     return {
       houseFlatNumber: '',
       buildingAndStreet: remainingParts[0],
@@ -134,8 +171,7 @@ function addressFields(address: string): Pick<EmployeeFormValues, AddressField> 
       pinCode,
     };
   }
-  
-  // Fallback: use original address as building & street
+
   return {
     houseFlatNumber: '',
     buildingAndStreet: address,
@@ -147,7 +183,42 @@ function addressFields(address: string): Pick<EmployeeFormValues, AddressField> 
 }
 
 function formatAddress(values: EmployeeFormValues): string {
-  return ADDRESS_FIELDS.map(({ key }) => values[key].trim()).filter(Boolean).join(', ');
+  return ADDRESS_FIELDS.map(({ key }) => values[key].trim())
+    .filter(Boolean)
+    .join(', ');
+}
+
+function mapEmployee(employee: Employee): EmployeeRecord {
+  const homeAddress =
+    employee.locations?.find((location) => location.isDefault)?.addressText ??
+    employee.locations?.[0]?.addressText ??
+    '';
+  const addressParts = addressFields(homeAddress);
+  const officeName = employee.office?.name ?? '';
+  return {
+    id: employee.id,
+    employeeId: employee.employeeCode,
+    fullName: employee.fullName,
+    email: employee.email,
+    phone: employee.phoneNumber,
+    gender: employee.gender,
+    costCenter: employee.costCenter ?? '',
+    officeId: employee.officeId,
+    office: officeName,
+    managerUserId: employee.managerUserId ?? null,
+    homeAddress,
+    ...addressParts,
+    area: extractEmployeeArea({
+      areaOrLocality: addressParts.areaOrLocality,
+      homeAddress,
+      office: officeName,
+    }),
+    status: employee.isActive ? 'Active' : 'Inactive',
+  };
+}
+
+function csvCell(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
 }
 
 function ManagerSelect({
@@ -213,16 +284,22 @@ function ManagerSelect({
               />
             </label>
             {loading ? (
-              <p className={styles.managerMessage} role="status">Loading managers…</p>
+              <p className={styles.managerMessage} role="status">
+                Loading managers…
+              </p>
             ) : error ? (
               <div className={styles.managerError} role="alert">
                 <span>Unable to load managers.</span>
-                <button type="button" onClick={onRetry}>Try again</button>
+                <button type="button" onClick={onRetry}>
+                  Try again
+                </button>
               </div>
             ) : (
               <>
                 {managers.length === 0 ? (
-                  <p className={styles.managerMessage}>No active managers are available for this company.</p>
+                  <p className={styles.managerMessage}>
+                    No active managers are available for this company.
+                  </p>
                 ) : filteredManagers.length === 0 ? (
                   <p className={styles.managerMessage}>No managers match your search.</p>
                 ) : null}
@@ -267,44 +344,6 @@ function ManagerSelect({
   );
 }
 
-function mapEmployee(employee: Employee): EmployeeRecord {
-  const homeAddress = employee.locations?.find((location) => location.isDefault)?.addressText ?? employee.locations?.[0]?.addressText ?? '';
-  const addressParts = addressFields(homeAddress);
-  return {
-    id: employee.id,
-    employeeId: employee.employeeCode,
-    fullName: employee.fullName,
-    email: employee.email,
-    phone: employee.phoneNumber,
-    gender: employee.gender,
-    costCenter: employee.costCenter ?? '',
-    officeId: employee.officeId,
-    office: employee.office?.name ?? '',
-    managerUserId: employee.managerUserId ?? null,
-    homeAddress,
-    ...addressParts,
-    status: employee.isActive ? 'Active' : 'Inactive',
-  };
-}
-
-function formatGender(gender?: string | null): string {
-  const cleaned = (gender ?? '').replace(/[\s-]+$/, '').trim();
-  if (!cleaned) return '-';
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
-}
-
-function initials(name: string): string {
-  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
-}
-
-function csvCell(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`;
-}
-
-function EmployeeAvatar({ name }: { name: string }) {
-  return <span className={styles.avatar} aria-hidden="true">{initials(name)}</span>;
-}
-
 function AddressFields({
   values,
   update,
@@ -316,7 +355,9 @@ function AddressFields({
 }) {
   return ADDRESS_FIELDS.map(({ key, label }) => (
     <label key={key} className={styles.field}>
-      <span>{label} {required && <b>*</b>}</span>
+      <span>
+        {label} {required && <b>*</b>}
+      </span>
       <input
         required={required}
         inputMode={key === 'pinCode' ? 'numeric' : undefined}
@@ -357,25 +398,36 @@ function EmployeeEditor({
   onResetPassword: (employee: EmployeeRecord) => Promise<boolean>;
   onRetryManagers: () => void;
 }) {
-  const [values, setValues] = useState<EmployeeFormValues>(() => employee ? {
-    employeeId: employee.employeeId,
-    fullName: employee.fullName,
-    email: employee.email,
-    phone: employee.phone,
-    gender: employee.gender,
-    costCenter: employee.costCenter,
-    officeId: employee.officeId,
-    managerUserId: employee.managerUserId ?? '',
-    homeAddress: employee.homeAddress,
-    ...addressFields(employee.homeAddress),
-    status: employee.status,
-  } : { ...INITIAL_FORM, officeId: offices[0]?.id ?? '' });
+  const [values, setValues] = useState<EmployeeFormValues>(() =>
+    employee
+      ? {
+          employeeId: employee.employeeId,
+          fullName: employee.fullName,
+          email: employee.email,
+          phone: employee.phone,
+          gender: employee.gender,
+          costCenter: employee.costCenter,
+          officeId: employee.officeId,
+          managerUserId: employee.managerUserId ?? '',
+          homeAddress: employee.homeAddress,
+          ...addressFields(employee.homeAddress),
+          status: employee.status,
+        }
+      : { ...INITIAL_FORM, officeId: offices[0]?.id ?? '' },
+  );
   const [saving, setSaving] = useState(false);
   const [addressEdited, setAddressEdited] = useState(false);
   const [resettingPassword, setResettingPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
 
-  const update = <K extends keyof EmployeeFormValues,>(field: K, value: EmployeeFormValues[K]) => {
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [onClose]);
+
+  const update = <K extends keyof EmployeeFormValues>(field: K, value: EmployeeFormValues[K]) => {
     setValues((current) => ({ ...current, [field]: value }));
   };
   const updateAddress = (field: AddressField, value: string) => {
@@ -396,11 +448,10 @@ function EmployeeEditor({
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!event.currentTarget.reportValidity()) return;
-    setPasswordError(null);
     setSaving(true);
     try {
       const homeAddress = addressEdited ? formatAddress(values) : values.homeAddress;
-      if (await onSave({ ...values, homeAddress }, !employee ? 'employee123' : undefined)) onClose();
+      if (await onSave({ ...values, homeAddress })) onClose();
     } finally {
       setSaving(false);
     }
@@ -410,20 +461,40 @@ function EmployeeEditor({
     <fieldset className={`${styles.fieldset} ${styles.passwordSetup}`}>
       <legend>Password Setup</legend>
       <p className={`${styles.fieldFull} ${styles.passwordHint}`}>
-        Default password will be set to employee123. Employees can change their password from their employer profile.
+        A temporary password is automatically provisioned and emailed. Employees must change their
+        password on first login.
       </p>
     </fieldset>
   ) : null;
 
   return (
-    <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="employee-form-title">
+    <div
+      className={styles.overlay}
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+    >
+      <section
+        className={styles.drawer}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="employee-form-title"
+      >
         <header className={styles.drawerHeader}>
           <div>
             <h2 id="employee-form-title">{employee ? 'Edit employee' : 'Add employee'}</h2>
-            <p>{employee ? 'Changes are saved to the tenant employee record.' : 'Create an employee record. Default password will be set to employee123.'}</p>
+            <p>
+              {employee
+                ? 'Changes are saved to the tenant employee record.'
+                : 'Create an employee record. Employees must change their password on first login.'}
+            </p>
           </div>
-          <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button
+            type="button"
+            className={styles.iconButton}
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <X size={18} />
+          </button>
         </header>
         <form className={styles.editorForm} onSubmit={submit}>
           <div className={styles.drawerBody}>
@@ -432,20 +503,62 @@ function EmployeeEditor({
                 <fieldset className={styles.fieldset}>
                   <legend>Employee information</legend>
                   <label className={styles.field}>
-                    <span>Employee Name <b>*</b></span>
-                    <input required value={values.fullName} onChange={(event) => update('fullName', event.target.value)} />
+                    <span>
+                      Employee Name <b>*</b>
+                    </span>
+                    <input
+                      required
+                      value={values.fullName}
+                      onChange={(event) => update('fullName', event.target.value)}
+                    />
                   </label>
                   <label className={styles.field}>
-                    <span>Employee ID <b>*</b></span>
-                    <input required value={values.employeeId} onChange={(event) => update('employeeId', event.target.value)} />
+                    <span>
+                      Employee ID <b>*</b>
+                    </span>
+                    <input
+                      required
+                      value={values.employeeId}
+                      onChange={(event) => update('employeeId', event.target.value)}
+                    />
                   </label>
                   <label className={styles.field}>
-                    <span>Phone Number <b>*</b></span>
-                    <input required type="tel" value={values.phone} onChange={(event) => update('phone', event.target.value)} />
+                    <span>
+                      Phone Number <b>*</b>
+                    </span>
+                    <input
+                      required
+                      type="tel"
+                      value={values.phone}
+                      onChange={(event) => update('phone', event.target.value)}
+                    />
                   </label>
                   <label className={styles.field}>
-                    <span>Email ID <b>*</b></span>
-                    <input required type="email" value={values.email} onChange={(event) => update('email', event.target.value)} />
+                    <span>
+                      Email ID <b>*</b>
+                    </span>
+                    <input
+                      required
+                      type="email"
+                      value={values.email}
+                      onChange={(event) => update('email', event.target.value)}
+                    />
+                  </label>
+                  <label className={styles.field}>
+                    <span>
+                      Gender <b>*</b>
+                    </span>
+                    <select
+                      required
+                      value={values.gender}
+                      onChange={(event) =>
+                        update('gender', event.target.value as Employee['gender'])
+                      }
+                    >
+                      <option value="MALE">Male</option>
+                      <option value="FEMALE">Female</option>
+                      <option value="OTHER">Other</option>
+                    </select>
                   </label>
                   <AddressFields values={values} update={updateAddress} required={!employee} />
                   {canAssignManager && (
@@ -460,31 +573,66 @@ function EmployeeEditor({
                     />
                   )}
                 </fieldset>
-              {passwordSetup}
+                {passwordSetup}
               </>
             ) : (
               <>
                 <fieldset className={styles.fieldset}>
                   <legend>Employee information</legend>
                   <label className={styles.field}>
-                    <span>Full name <b>*</b></span>
-                    <input required value={values.fullName} onChange={(event) => update('fullName', event.target.value)} />
+                    <span>
+                      Full name <b>*</b>
+                    </span>
+                    <input
+                      required
+                      value={values.fullName}
+                      onChange={(event) => update('fullName', event.target.value)}
+                    />
                   </label>
                   <label className={styles.field}>
-                    <span>Employee ID <b>*</b></span>
-                    <input required readOnly={Boolean(employee)} value={values.employeeId} onChange={(event) => update('employeeId', event.target.value)} />
+                    <span>
+                      Employee ID <b>*</b>
+                    </span>
+                    <input
+                      required
+                      readOnly={Boolean(employee)}
+                      value={values.employeeId}
+                      onChange={(event) => update('employeeId', event.target.value)}
+                    />
                   </label>
                   <label className={styles.field}>
-                    <span>Email <b>*</b></span>
-                    <input required type="email" value={values.email} onChange={(event) => update('email', event.target.value)} />
+                    <span>
+                      Email <b>*</b>
+                    </span>
+                    <input
+                      required
+                      type="email"
+                      value={values.email}
+                      onChange={(event) => update('email', event.target.value)}
+                    />
                   </label>
                   <label className={styles.field}>
-                    <span>Phone number <b>*</b></span>
-                    <input required type="tel" value={values.phone} onChange={(event) => update('phone', event.target.value)} />
+                    <span>
+                      Phone number <b>*</b>
+                    </span>
+                    <input
+                      required
+                      type="tel"
+                      value={values.phone}
+                      onChange={(event) => update('phone', event.target.value)}
+                    />
                   </label>
                   <label className={styles.field}>
-                    <span>Gender <b>*</b></span>
-                    <select required value={values.gender} onChange={(event) => update('gender', event.target.value as Employee['gender'])}>
+                    <span>
+                      Gender <b>*</b>
+                    </span>
+                    <select
+                      required
+                      value={values.gender}
+                      onChange={(event) =>
+                        update('gender', event.target.value as Employee['gender'])
+                      }
+                    >
                       <option value="MALE">Male</option>
                       <option value="FEMALE">Female</option>
                       <option value="OTHER">Other</option>
@@ -495,24 +643,42 @@ function EmployeeEditor({
                   <legend>Work information</legend>
                   <label className={styles.field}>
                     <span>Cost center</span>
-                    <input value={values.costCenter} onChange={(event) => update('costCenter', event.target.value)} />
+                    <input
+                      value={values.costCenter}
+                      onChange={(event) => update('costCenter', event.target.value)}
+                    />
                   </label>
                   <label className={styles.field}>
-                    <span>Office <b>*</b></span>
-                    <select required value={values.officeId} onChange={(event) => update('officeId', event.target.value)}>
+                    <span>
+                      Office <b>*</b>
+                    </span>
+                    <select
+                      required
+                      value={values.officeId}
+                      onChange={(event) => update('officeId', event.target.value)}
+                    >
                       <option value="">Select an existing office</option>
-                      {offices.map((office) => <option key={office.id} value={office.id}>{office.name} ({office.code})</option>)}
+                      {offices.map((office) => (
+                        <option key={office.id} value={office.id}>
+                          {office.name} ({office.code})
+                        </option>
+                      ))}
                     </select>
                   </label>
                   {employee && (
-                <label className={styles.field}>
-                  <span>Employment status</span>
-                  <select value={values.status} onChange={(event) => update('status', event.target.value as EmploymentStatus)}>
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
-                </label>
-              )}
+                    <label className={styles.field}>
+                      <span>Employment status</span>
+                      <select
+                        value={values.status}
+                        onChange={(event) =>
+                          update('status', event.target.value as EmploymentStatus)
+                        }
+                      >
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                      </select>
+                    </label>
+                  )}
                   <AddressFields values={values} update={updateAddress} required={!employee} />
                   {canAssignManager && (
                     <ManagerSelect
@@ -531,66 +697,33 @@ function EmployeeEditor({
             {employee && (
               <fieldset className={styles.fieldset}>
                 <legend>Account access</legend>
-                <p className={styles.fieldFull}>Generate and email a new unique 10-digit temporary password to {employee.email}.</p>
-                <button type="button" className={styles.secondaryButton} disabled={resettingPassword} onClick={() => void resetPassword()}>
+                <p className={styles.fieldFull}>
+                  Generate and email a new unique 10-digit temporary password to {employee.email}.
+                </p>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  disabled={resettingPassword}
+                  onClick={() => void resetPassword()}
+                >
                   {resettingPassword ? 'Sending…' : 'Reset password and email employee'}
                 </button>
               </fieldset>
             )}
           </div>
           <footer className={styles.drawerFooter}>
-            <button type="button" className={styles.secondaryButton} onClick={onClose}>Cancel</button>
-            <button type="submit" className={styles.primaryButton} disabled={saving || (!managerAccess && offices.length === 0)}>
+            <button type="button" className={styles.secondaryButton} onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              disabled={saving || (!managerAccess && offices.length === 0)}
+            >
               <Check size={15} /> {saving ? 'Saving…' : 'Save employee'}
             </button>
           </footer>
         </form>
-      </section>
-    </div>
-  );
-}
-
-function EmployeeDetails({
-  employee,
-  managerName,
-  onClose,
-}: {
-  employee: EmployeeRecord;
-  managerName: string | null;
-  onClose: () => void;
-}) {
-  return (
-    <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="employee-detail-title">
-        <header className={styles.drawerHeader}>
-          <div><h2 id="employee-detail-title">Employee details</h2></div>
-          <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close"><X size={18} /></button>
-        </header>
-        <div className={styles.drawerBody}>
-          <div className={styles.profile}>
-            <EmployeeAvatar name={employee.fullName} />
-            <h3>{employee.fullName}</h3>
-            <span className={styles.profileId}>{employee.employeeId}</span>
-          </div>
-          <section className={styles.detailSection}>
-            <h3>Contact</h3>
-            <div className={styles.detailItem}><span>Email</span><a href={`mailto:${employee.email}`}><Mail size={15} />{employee.email || 'Not provided'}</a></div>
-            <div className={styles.detailItem}><span>Phone</span><a href={`tel:${employee.phone.replace(/[^\d+]/g, '')}`}><Phone size={15} />{employee.phone || 'Not provided'}</a></div>
-          </section>
-          <section className={styles.detailSection}>
-            <h3>Address</h3>
-            <div className={styles.detailItem}><span>Address</span><strong>{employee.homeAddress || 'Not provided'}</strong></div>
-          </section>
-          {managerName && (
-            <section className={styles.detailSection}>
-              <h3>Manager</h3>
-              <div className={styles.detailItem}><span>Assigned manager</span><strong>{managerName}</strong></div>
-            </section>
-          )}
-        </div>
-        <footer className={styles.drawerFooter}>
-          <button type="button" className={styles.secondaryButton} onClick={onClose}>Close</button>
-        </footer>
       </section>
     </div>
   );
@@ -603,22 +736,41 @@ export default function EmployeeDirectory({
   managerAccess?: boolean;
   employeePortalFields?: boolean;
 }) {
-  const { tenantId, status: sessionStatus, offices, can, claims } = useSession();
-  const managerAccess = managerAccessProp || claims?.role?.toUpperCase() === 'CORPORATE_MANAGER';
+  const { tenantId, status: sessionStatus, offices, can, claims, user } = useSession();
+  const managerAccess =
+    managerAccessProp || claims?.role?.toUpperCase() === 'CORPORATE_MANAGER';
   const searchParams = useSearchParams();
   const initialSearchParam = searchParams.get('search') ?? '';
   const deepLinkEmployeeId = searchParams.get('employee');
-  const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
-  const [total, setTotal] = useState(0);
-  const [employeeStats, setEmployeeStats] = useState({ total: 0, active: 0, inactive: 0 });
-  const [hasMore, setHasMore] = useState(false);
-  const [search, setSearch] = useState(initialSearchParam);
-  const [officeId, setOfficeId] = useState('');
-  const [employmentStatus, setEmploymentStatus] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+
+  const canWrite = can('employees:write');
+  const canAssignManager = !managerAccess && can('users:invite');
+
+  // Search (debounced), filters, and pagination
+  const [searchInput, setSearchInput] = useState(initialSearchParam);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearchParam);
+  const [areaFilter, setAreaFilter] = useState('');
+  const [genderFilter, setGenderFilter] = useState('');
+  const [quickChip, setQuickChip] = useState<EmployeeQuickChip>('ALL');
+  const [page, setPage] = useState(1);
+
+  // Server-paginated page slice (used when no client-only filter is active)
+  const [serverEmployees, setServerEmployees] = useState<EmployeeRecord[]>([]);
+  const [serverTotal, setServerTotal] = useState(0);
+  const [tableLoading, setTableLoading] = useState(true);
+  const [tableError, setTableError] = useState<string | null>(null);
+
+  // Full authorized scope employees (for summary cards, area breakdown & cross-page filters)
+  const [allEmployees, setAllEmployees] = useState<EmployeeRecord[]>([]);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+
+  // Attendance (30 days), 7-day trips, Shifts, Managers
+  const [attendanceMap, setAttendanceMap] = useState<Map<string, AttendanceRow>>(() => new Map());
+  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [tripsRows7d, setTripsRows7d] = useState<TripsAnalyticsReport['rows']>([]);
+  const [tripsLoading, setTripsLoading] = useState(true);
+  const [tripsError, setTripsError] = useState<string | null>(null);
   const [managers, setManagers] = useState<CorporateUser[]>([]);
   const [shiftTemplates, setShiftTemplates] = useState<ShiftTemplate[]>([]);
   const [shiftLoading, setShiftLoading] = useState(true);
@@ -626,9 +778,23 @@ export default function EmployeeDirectory({
   const [managerLoading, setManagerLoading] = useState(false);
   const [managerLoadError, setManagerLoadError] = useState<string | null>(null);
   const [managerRefreshKey, setManagerRefreshKey] = useState(0);
-  const [managerAssignmentSavingId, setManagerAssignmentSavingId] = useState<string | null>(null);
+  const [assigningManagerId, setAssigningManagerId] = useState<string | null>(null);
+
+  // Customize visible summary cards (persisted per user id)
+  const prefKey = `adhocx_corporate_emp_cards:${user?.id || claims?.id || 'default'}`;
+  const [visibleCards, setVisibleCards] = useState<Record<CardVisibilityId, boolean>>({
+    total: true,
+    active: true,
+    inactive: true,
+    repeat_no_shows: true,
+  });
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const customizeRef = useRef<HTMLDivElement>(null);
+
+  // Drawers, modals, bulk actions & import
   const [drawerMode, setDrawerMode] = useState<DrawerMode>(null);
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeRecord | null>(null);
+  const [showAllAreasModal, setShowAllAreasModal] = useState(false);
   const [statusTarget, setStatusTarget] = useState<EmployeeRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<EmployeeRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -636,17 +802,79 @@ export default function EmployeeDirectory({
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<'delete' | 'activate' | 'deactivate' | null>(null);
+  const [bulkManagerId, setBulkManagerId] = useState('');
+  const [bulkShiftId, setBulkShiftId] = useState('');
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [importData, setImportData] = useState<any[] | null>(null);
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState(0);
   const [importStatus, setImportStatus] = useState('');
   const [showImportModal, setShowImportModal] = useState(false);
-  const requestSequence = useRef(0);
-  const pageRef = useRef(1);
+
+  const tableRequestSeq = useRef(0);
   const employeeDeepLinkHandledRef = useRef<string | null>(null);
-  const canWrite = can('employees:write');
-  const canAssignManager = !managerAccess && can('users:invite');
+
+  // Load card visibility preferences
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(prefKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<Record<CardVisibilityId, boolean>>;
+        setVisibleCards((current) => ({ ...current, ...parsed }));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [prefKey]);
+
+  useEffect(() => {
+    if (!customizeOpen) return;
+    function handleOutside(event: PointerEvent) {
+      if (customizeRef.current && !customizeRef.current.contains(event.target as Node)) {
+        setCustomizeOpen(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setCustomizeOpen(false);
+    }
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [customizeOpen]);
+
+  const toggleCardVisibility = (id: CardVisibilityId) => {
+    setVisibleCards((current) => {
+      const next = { ...current, [id]: !current[id] };
+      try {
+        window.localStorage.setItem(prefKey, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  // Sync ?search= query param
+  useEffect(() => {
+    const paramSearch = searchParams.get('search');
+    if (paramSearch !== null) {
+      setSearchInput(paramSearch);
+      setDebouncedSearch(paramSearch);
+    }
+  }, [searchParams]);
+
+  // Debounce server-side search
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setPage(1);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const shiftNamesByEmployee = useMemo(() => {
     const namesByEmployee = new Map<string, string[]>();
     for (const shift of shiftTemplates) {
@@ -659,18 +887,11 @@ export default function EmployeeDirectory({
     return namesByEmployee;
   }, [shiftTemplates]);
 
-  useEffect(() => {
-    const paramSearch = searchParams.get('search');
-    if (paramSearch !== null) {
-      setSearch(paramSearch);
-    }
-  }, [searchParams]);
-
-  // Notification deep link: ?employee=<id> opens the employee profile drawer.
+  // Deep link ?employee=<id>
   useEffect(() => {
     if (!deepLinkEmployeeId || managerAccess || sessionStatus === 'loading' || !tenantId) return;
     if (employeeDeepLinkHandledRef.current === deepLinkEmployeeId) return;
-    if (loading) return;
+    if (tableLoading) return;
     employeeDeepLinkHandledRef.current = deepLinkEmployeeId;
 
     const openEmployee = (employee: EmployeeRecord) => {
@@ -678,7 +899,9 @@ export default function EmployeeDirectory({
       setDrawerMode('view');
     };
 
-    const found = employees.find((item) => item.id === deepLinkEmployeeId);
+    const found =
+      allEmployees.find((item) => item.id === deepLinkEmployeeId) ??
+      serverEmployees.find((item) => item.id === deepLinkEmployeeId);
     if (found) {
       openEmployee(found);
       return;
@@ -687,10 +910,19 @@ export default function EmployeeDirectory({
       .get(tenantId, deepLinkEmployeeId)
       .then((employee) => openEmployee(mapEmployee(employee)))
       .catch(() => {
-        setLoadError(`Linked employee ${deepLinkEmployeeId} could not be loaded.`);
+        setTableError(`Linked employee ${deepLinkEmployeeId} could not be loaded.`);
       });
-  }, [deepLinkEmployeeId, employees, loading, managerAccess, sessionStatus, tenantId]);
+  }, [
+    allEmployees,
+    deepLinkEmployeeId,
+    managerAccess,
+    serverEmployees,
+    sessionStatus,
+    tableLoading,
+    tenantId,
+  ]);
 
+  // Load managers
   useEffect(() => {
     if (!tenantId || !canAssignManager) {
       setManagers([]);
@@ -703,13 +935,22 @@ export default function EmployeeDirectory({
     setManagers([]);
     setManagerLoading(true);
     setManagerLoadError(null);
-    usersApi.list(tenantId)
+    usersApi
+      .list(tenantId)
       .then((users) => {
-        if (active) setManagers(users.filter((user) => user.role === 'CORPORATE_MANAGER' && user.status === 'ACTIVE'));
+        if (active) {
+          setManagers(
+            users.filter((u) => u.role === 'CORPORATE_MANAGER' && u.status === 'ACTIVE'),
+          );
+        }
       })
       .catch((requestError) => {
         if (active) {
-          setManagerLoadError(requestError instanceof Error ? requestError.message : 'Unable to load manager accounts.');
+          setManagerLoadError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Unable to load manager accounts.',
+          );
         }
       })
       .finally(() => {
@@ -721,6 +962,7 @@ export default function EmployeeDirectory({
     };
   }, [canAssignManager, managerRefreshKey, tenantId]);
 
+  // Load shift templates
   useEffect(() => {
     if (!tenantId) {
       setShiftTemplates([]);
@@ -730,17 +972,20 @@ export default function EmployeeDirectory({
     }
 
     let active = true;
-    setShiftTemplates([]);
     setShiftLoading(true);
     setShiftLoadError(null);
-    schedulingApi.shiftTemplates(tenantId)
+    schedulingApi
+      .shiftTemplates(tenantId)
       .then((templates) => {
         if (active) setShiftTemplates(templates);
       })
       .catch((requestError) => {
         if (active) {
-          console.error('Failed to load employee shift assignments:', requestError);
-          setShiftLoadError(requestError instanceof Error ? requestError.message : 'Unable to load employee shift assignments.');
+          setShiftLoadError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Unable to load employee shift assignments.',
+          );
         }
       })
       .finally(() => {
@@ -752,117 +997,339 @@ export default function EmployeeDirectory({
     };
   }, [refreshKey, tenantId]);
 
-  const loadEmployees = useCallback(async () => {
-    const requestId = ++requestSequence.current;
-    pageRef.current = 1;
+  // Load 30-day attendance & 7-day trips report
+  useEffect(() => {
     if (sessionStatus === 'loading') return;
     if (!tenantId) {
-      setEmployees([]);
-      setTotal(0);
-      setHasMore(false);
-      setLoadError('Sign in with a corporate account to view employees.');
-      setLoading(false);
+      setAttendanceMap(new Map());
+      setAttendanceLoading(false);
+      setTripsRows7d([]);
+      setTripsLoading(false);
       return;
     }
 
-    setLoading(true);
-    setLoadingMore(false);
-    setLoadError(null);
-    setLoadMoreError(null);
-    try {
-      const result = await employeeApi.list(tenantId, {
-        search: search.trim() || undefined,
-        officeId: officeId || undefined,
-        isActive: employmentStatus || undefined,
-        page: 1,
-        limit: BATCH_SIZE,
-      });
-      if (requestId !== requestSequence.current) return;
-      setEmployees(result.items.map(mapEmployee));
-      setTotal(result.pagination.total);
-      setHasMore(1 < result.pagination.totalPages);
-    } catch (requestError) {
-      if (requestId === requestSequence.current) {
-        setHasMore(false);
-        setLoadError(requestError instanceof Error ? requestError.message : 'Unable to load employee records.');
-      }
-    } finally {
-      if (requestId === requestSequence.current) setLoading(false);
-    }
-  }, [employmentStatus, officeId, search, sessionStatus, tenantId]);
-
-  const loadMoreEmployees = useCallback(async () => {
-    if (sessionStatus === 'loading' || !tenantId || loading || loadingMore || !hasMore) return;
-    const requestId = requestSequence.current;
-    const nextPage = pageRef.current + 1;
-    setLoadingMore(true);
-    setLoadMoreError(null);
-    try {
-      const result = await employeeApi.list(tenantId, {
-        search: search.trim() || undefined,
-        officeId: officeId || undefined,
-        isActive: employmentStatus || undefined,
-        page: nextPage,
-        limit: BATCH_SIZE,
-      });
-      if (requestId !== requestSequence.current) return;
-      setEmployees((current) => {
-        const seen = new Set(current.map((item) => item.id));
-        const appended = result.items.map(mapEmployee).filter((item) => !seen.has(item.id));
-        return [...current, ...appended];
-      });
-      pageRef.current = nextPage;
-      setTotal(result.pagination.total);
-      setHasMore(nextPage < result.pagination.totalPages);
-    } catch (requestError) {
-      if (requestId === requestSequence.current) {
-        setLoadMoreError(requestError instanceof Error ? requestError.message : 'Unable to load more employees.');
-      }
-    } finally {
-      if (requestId === requestSequence.current) setLoadingMore(false);
-    }
-  }, [employmentStatus, hasMore, loading, loadingMore, officeId, search, sessionStatus, tenantId]);
-
-  const sentinelRef = useInfiniteScroll({
-    enabled: !loading && !loadingMore && hasMore && !loadError && !loadMoreError && !!tenantId,
-    onLoadMore: () => {
-      void loadMoreEmployees();
-    },
-  });
-
-  useEffect(() => {
-    void loadEmployees();
-  }, [loadEmployees, refreshKey]);
-
-  // Tenant-wide totals for the summary cards — intentionally ignores the
-  // search / office / status filters so the numbers stay stable while filtering.
-  useEffect(() => {
-    if (managerAccess || sessionStatus === 'loading' || !tenantId) {
-      setEmployeeStats({ total: 0, active: 0, inactive: 0 });
-      return;
-    }
     let active = true;
-    const countFor = (isActive?: string) =>
-      employeeApi
-        .list(tenantId, { isActive, page: 1, limit: 1 })
-        .then((result) => result.pagination.total)
-        .catch(() => 0);
-    Promise.all([countFor(), countFor('true'), countFor('false')]).then(
-      ([totalCount, activeTotal, inactiveTotal]) => {
-        if (active) setEmployeeStats({ total: totalCount, active: activeTotal, inactive: inactiveTotal });
-      },
-    );
+    const today = todayIst();
+    const from30 = addDays(today, -29);
+    const from7 = addDays(today, -6);
+
+    setAttendanceLoading(true);
+    setTripsLoading(true);
+    setTripsError(null);
+
+    const loadAllAttendance = async (): Promise<Map<string, AttendanceRow>> => {
+      const map = new Map<string, AttendanceRow>();
+      for (let p = 1; p <= 20; p += 1) {
+        const res = await analyticsApi.attendance({
+          tenantId,
+          from: from30,
+          to: today,
+          page: p,
+          pageSize: 500,
+        });
+        for (const item of res.items) {
+          map.set(item.employeeId, item);
+        }
+        if (!res.hasMore) break;
+      }
+      return map;
+    };
+
+    void loadAllAttendance()
+      .then((map) => {
+        if (active) setAttendanceMap(map);
+      })
+      .catch(() => {
+        if (active) setAttendanceMap(new Map());
+      })
+      .finally(() => {
+        if (active) setAttendanceLoading(false);
+      });
+
+    void analyticsApi
+      .tripsReport({ tenantId, from: from7, to: today })
+      .then((report) => {
+        if (active) setTripsRows7d(report.rows ?? []);
+      })
+      .catch((err) => {
+        if (active) {
+          setTripsError(
+            err instanceof Error ? err.message : 'Unable to load 7-day trip volume.',
+          );
+          setTripsRows7d([]);
+        }
+      })
+      .finally(() => {
+        if (active) setTripsLoading(false);
+      });
+
     return () => {
       active = false;
     };
-  }, [managerAccess, refreshKey, sessionStatus, tenantId]);
+  }, [refreshKey, sessionStatus, tenantId]);
+
+  // Load full authorized employee list for accurate workforce summary, areas & client-side facets
+  useEffect(() => {
+    if (sessionStatus === 'loading') return;
+    if (!tenantId) {
+      setAllEmployees([]);
+      setSummaryLoading(false);
+      return;
+    }
+
+    let active = true;
+    setSummaryLoading(true);
+    setSummaryError(null);
+
+    const loadFullDataset = async () => {
+      try {
+        const first = await employeeApi.list(tenantId, {
+          page: 1,
+          limit: FULL_SCAN_PAGE_SIZE,
+        });
+        if (!active) return;
+
+        const items = [...first.items.map(mapEmployee)];
+        const totalPages = Math.min(first.pagination.totalPages, MAX_FULL_SCAN_PAGES);
+
+        for (let start = 2; start <= totalPages; start += 4) {
+          const batchEnd = Math.min(totalPages, start + 3);
+          const pages = await Promise.all(
+            Array.from({ length: batchEnd - start + 1 }, (_, idx) =>
+              employeeApi.list(tenantId, {
+                page: start + idx,
+                limit: FULL_SCAN_PAGE_SIZE,
+              }),
+            ),
+          );
+          if (!active) return;
+          for (const res of pages) {
+            items.push(...res.items.map(mapEmployee));
+          }
+        }
+
+        if (active) setAllEmployees(items);
+      } catch (err) {
+        if (active) {
+          setSummaryError(
+            err instanceof Error ? err.message : 'Unable to load workforce summary.',
+          );
+        }
+      } finally {
+        if (active) setSummaryLoading(false);
+      }
+    };
+
+    void loadFullDataset();
+    return () => {
+      active = false;
+    };
+  }, [refreshKey, sessionStatus, tenantId]);
+
+  // Server-side paginated query when only backend-supported filters are active
+  const hasClientOnlyFilter = Boolean(
+    areaFilter ||
+      genderFilter ||
+      quickChip === 'NEEDS_ATTENTION' ||
+      quickChip === 'NO_MANAGER',
+  );
+
+  const serverIsActiveParam =
+    quickChip === 'ACTIVE' ? 'true' : quickChip === 'INACTIVE' ? 'false' : undefined;
+
+  const loadServerPage = useCallback(async () => {
+    if (hasClientOnlyFilter) return;
+    const reqId = ++tableRequestSeq.current;
+    if (sessionStatus === 'loading') return;
+    if (!tenantId) {
+      setServerEmployees([]);
+      setServerTotal(0);
+      setTableError('Sign in with a corporate account to view employees.');
+      setTableLoading(false);
+      return;
+    }
+
+    setTableLoading(true);
+    setTableError(null);
+    try {
+      const result = await employeeApi.list(tenantId, {
+        search: debouncedSearch.trim() || undefined,
+        isActive: serverIsActiveParam,
+        page,
+        limit: PAGE_SIZE,
+      });
+      if (reqId !== tableRequestSeq.current) return;
+      setServerEmployees(result.items.map(mapEmployee));
+      setServerTotal(result.pagination.total);
+    } catch (requestError) {
+      if (reqId === tableRequestSeq.current) {
+        setTableError(
+          requestError instanceof Error
+            ? requestError.message
+            : 'Unable to load employee records.',
+        );
+      }
+    } finally {
+      if (reqId === tableRequestSeq.current) setTableLoading(false);
+    }
+  }, [
+    debouncedSearch,
+    hasClientOnlyFilter,
+    page,
+    serverIsActiveParam,
+    sessionStatus,
+    tenantId,
+  ]);
+
+  useEffect(() => {
+    void loadServerPage();
+  }, [loadServerPage, refreshKey]);
+
+  // Client-filtered dataset when Area / Gender / Needs attention / No manager filters are active
+  const filteredEmployees = useMemo(() => {
+    if (!hasClientOnlyFilter) return [];
+    const q = debouncedSearch.trim().toLowerCase();
+    return allEmployees.filter((emp) => {
+      if (q) {
+        const hay = `${emp.fullName} ${emp.employeeId} ${emp.email} ${emp.phone}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (areaFilter && emp.area.toLowerCase() !== areaFilter.toLowerCase()) return false;
+      if (genderFilter && String(emp.gender).toUpperCase() !== genderFilter) return false;
+      if (quickChip === 'ACTIVE' && emp.status !== 'Active') return false;
+      if (quickChip === 'INACTIVE' && emp.status !== 'Inactive') return false;
+      if (quickChip === 'NO_MANAGER' && emp.managerUserId) return false;
+      if (quickChip === 'NEEDS_ATTENTION') {
+        const noShows = attendanceMap.get(emp.id)?.noShows ?? 0;
+        if (noShows < 3) return false;
+      }
+      return true;
+    });
+  }, [
+    allEmployees,
+    areaFilter,
+    attendanceMap,
+    debouncedSearch,
+    genderFilter,
+    hasClientOnlyFilter,
+    quickChip,
+  ]);
+
+  const displayedEmployees = useMemo(() => {
+    if (!hasClientOnlyFilter) return serverEmployees;
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredEmployees.slice(start, start + PAGE_SIZE);
+  }, [filteredEmployees, hasClientOnlyFilter, page, serverEmployees]);
+
+  const displayedTotal = hasClientOnlyFilter ? filteredEmployees.length : serverTotal;
+  const effectiveTableLoading = hasClientOnlyFilter
+    ? summaryLoading || (quickChip === 'NEEDS_ATTENTION' && attendanceLoading)
+    : tableLoading;
+  const effectiveTableError = hasClientOnlyFilter ? summaryError : tableError;
+
+  // Derived summaries
+  const workforceSummary = useMemo(
+    () => computeWorkforceSummary(allEmployees, attendanceMap),
+    [allEmployees, attendanceMap],
+  );
+  const areaGroups = useMemo(() => groupEmployeesByArea(allEmployees), [allEmployees]);
+  const areaOptions = useMemo(() => areaGroups.map((g) => g.area), [areaGroups]);
+  const shiftCoverage = useMemo(
+    () => computeShiftCoverage(shiftTemplates, workforceSummary.total),
+    [shiftTemplates, workforceSummary.total],
+  );
+  const tripVolume7d = useMemo(
+    () => computeLast7DaysTrips(tripsRows7d, todayIst()),
+    [tripsRows7d],
+  );
+
+  const activePct =
+    workforceSummary.total > 0
+      ? Math.round((workforceSummary.active / workforceSummary.total) * 100)
+      : 0;
+  const inactivePct =
+    workforceSummary.total > 0
+      ? Math.round((workforceSummary.inactive / workforceSummary.total) * 100)
+      : 0;
+
+  // Config-driven top cards (matches Overview Dashboard KPI layout)
+  const statCardConfigs: Array<{ id: CardVisibilityId; config: StatCardConfig }> = [
+    {
+      id: 'total',
+      config: {
+        id: 'total',
+        label: 'Total employees',
+        value: workforceSummary.total,
+        icon: <Users size={15} />,
+        genderBreakdown: {
+          male: workforceSummary.male,
+          female: workforceSummary.female,
+        },
+        active: quickChip === 'ALL' && !areaFilter && !genderFilter,
+        onClick: () => {
+          setQuickChip('ALL');
+          setPage(1);
+        },
+      },
+    },
+    {
+      id: 'active',
+      config: {
+        id: 'active',
+        label: 'Active employees',
+        value: workforceSummary.active,
+        subtext: 'of total workforce',
+        icon: <Check size={15} />,
+        badgeText: `${activePct}%`,
+        active: quickChip === 'ACTIVE',
+        onClick: () => {
+          setQuickChip((cur) => (cur === 'ACTIVE' ? 'ALL' : 'ACTIVE'));
+          setPage(1);
+        },
+      },
+    },
+    {
+      id: 'inactive',
+      config: {
+        id: 'inactive',
+        label: 'Inactive employees',
+        value: workforceSummary.inactive,
+        subtext: workforceSummary.inactive === 0 ? 'No deactivations' : 'of total workforce',
+        icon: <Pause size={15} />,
+        badgeText: `${inactivePct}%`,
+        active: quickChip === 'INACTIVE',
+        onClick: () => {
+          setQuickChip((cur) => (cur === 'INACTIVE' ? 'ALL' : 'INACTIVE'));
+          setPage(1);
+        },
+      },
+    },
+    {
+      id: 'repeat_no_shows',
+      config: {
+        id: 'repeat_no_shows',
+        label: 'Repeat no-shows',
+        value: workforceSummary.repeatNoShows,
+        subtext: '3+ no-shows in 30 days',
+        icon: <Clock size={15} />,
+        active: quickChip === 'NEEDS_ATTENTION',
+        onClick: () => {
+          setQuickChip((cur) => (cur === 'NEEDS_ATTENTION' ? 'ALL' : 'NEEDS_ATTENTION'));
+          setPage(1);
+        },
+      },
+    },
+  ];
 
   const notify = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(''), 3200);
   };
 
-  const saveEmployee = async (values: EmployeeFormValues, temporaryPassword?: string): Promise<boolean> => {
+  const saveEmployee = async (
+    values: EmployeeFormValues,
+    temporaryPassword?: string,
+  ): Promise<boolean> => {
     if (!tenantId) {
       notify('A corporate tenant could not be identified.');
       return false;
@@ -895,18 +1362,25 @@ export default function EmployeeDirectory({
           phoneNumber: values.phone.trim(),
           homeAddress: values.homeAddress.trim(),
           ...(temporaryPassword !== undefined ? { temporaryPassword } : {}),
-          ...(managerAccess ? {} : {
-            gender: values.gender,
-            costCenter: values.costCenter.trim() || undefined,
-            officeId: values.officeId,
-            ...(canAssignManager && values.managerUserId ? { managerUserId: values.managerUserId } : {}),
-          }),
+          ...(managerAccess
+            ? {}
+            : {
+                gender: values.gender,
+                costCenter: values.costCenter.trim() || undefined,
+                officeId: values.officeId,
+                ...(canAssignManager && values.managerUserId
+                  ? { managerUserId: values.managerUserId }
+                  : {}),
+              }),
         });
         const credentialMessages = {
           SENT: 'Employee created. A unique temporary password was emailed.',
-          DELIVERY_FAILED: 'Employee created, but the password email failed. Check email delivery and reset the password.',
-          EXISTING_ACCOUNT: 'Employee linked to an existing account; its password was not changed. Use Reset password if needed.',
-          UNAVAILABLE: 'Employee created, but a login account could not be provisioned. Check the phone number and account status.',
+          DELIVERY_FAILED:
+            'Employee created, but the password email failed. Check email delivery and reset the password.',
+          EXISTING_ACCOUNT:
+            'Employee linked to an existing account; its password was not changed. Use Reset password if needed.',
+          UNAVAILABLE:
+            'Employee created, but a login account could not be provisioned. Check the phone number and account status.',
         } as const;
         successMessage = credentialMessages[created.credentialsEmailStatus];
       }
@@ -931,35 +1405,56 @@ export default function EmployeeDirectory({
       notify(`A new temporary password was emailed to ${employee.email}.`);
       return true;
     } catch (requestError) {
-      notify(requestError instanceof Error ? requestError.message : 'Unable to reset employee password.');
+      notify(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to reset employee password.',
+      );
       return false;
     }
   };
 
   const assignManager = async (employee: EmployeeRecord, managerUserId: string) => {
     if (!tenantId || !canAssignManager) return;
-    setManagerAssignmentSavingId(employee.id);
+    setAssigningManagerId(employee.id);
     try {
-      await employeeApi.update(tenantId, employee.id, { managerUserId: managerUserId || null });
-      setEmployees((current) => current.map((item) =>
-        item.id === employee.id ? { ...item, managerUserId: managerUserId || null } : item,
-      ));
+      await employeeApi.update(tenantId, employee.id, {
+        managerUserId: managerUserId || null,
+      });
+      setRefreshKey((key) => key + 1);
+      setSelectedEmployee((current) =>
+        current && current.id === employee.id
+          ? { ...current, managerUserId: managerUserId || null }
+          : current,
+      );
       notify(managerUserId ? 'Manager assigned to employee.' : 'Manager assignment removed.');
     } catch (requestError) {
-      notify(requestError instanceof Error ? requestError.message : 'Unable to assign manager.');
+      notify(
+        requestError instanceof Error ? requestError.message : 'Unable to assign manager.',
+      );
     } finally {
-      setManagerAssignmentSavingId(null);
+      setAssigningManagerId(null);
     }
   };
 
   const changeEmploymentStatus = async () => {
     if (!tenantId || !statusTarget) return;
     try {
-      await employeeApi.update(tenantId, statusTarget.id, { isActive: statusTarget.status !== 'Active' });
+      await employeeApi.update(tenantId, statusTarget.id, {
+        isActive: statusTarget.status !== 'Active',
+      });
       setRefreshKey((key) => key + 1);
-      notify(`${statusTarget.fullName} is now ${statusTarget.status === 'Active' ? 'inactive' : 'active'}.`);
+      notify(
+        `${statusTarget.fullName} is now ${
+          statusTarget.status === 'Active' ? 'inactive' : 'active'
+        }.`,
+      );
     } catch (requestError) {
-      notify(requestError instanceof Error ? requestError.message : 'Unable to update employee status.');
+      notify(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to update employee status.',
+      );
     } finally {
       setStatusTarget(null);
     }
@@ -982,42 +1477,57 @@ export default function EmployeeDirectory({
             : `${deleteTarget.fullName} was deleted.`),
       );
     } catch (requestError) {
-      notify(requestError instanceof Error ? requestError.message : 'Unable to delete employee.');
+      notify(
+        requestError instanceof Error ? requestError.message : 'Unable to delete employee.',
+      );
     } finally {
       setDeleting(false);
       setDeleteTarget(null);
     }
   };
 
-  const exportCsv = () => {
-    const headings = ['Employee Name', 'Employee ID', 'Phone Number', 'Email ID', 'Address'];
-    const rows = employees.map((employee) => [
+  const buildAndDownloadCsv = (records: EmployeeRecord[], filename: string) => {
+    const headings = ['Employee Name', 'Employee ID', 'Phone Number', 'Email ID', 'Area', 'Address'];
+    const rows = records.map((employee) => [
       employee.fullName,
       employee.employeeId,
       employee.phone,
       employee.email,
+      employee.area,
       employee.homeAddress,
     ]);
     const content = [headings, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'employee-directory.csv';
+    link.download = filename;
     link.click();
     URL.revokeObjectURL(url);
-    notify(`Exported ${employees.length} loaded employees.`);
+    notify(`Exported ${records.length} employee${records.length === 1 ? '' : 's'}.`);
   };
 
-  const filtersActive = Boolean(search || officeId || employmentStatus);
+  const exportCsv = () => {
+    const source = allEmployees.length > 0 ? allEmployees : displayedEmployees;
+    buildAndDownloadCsv(source, 'employee-directory.csv');
+  };
 
-  const selectStatusFilter = (value: 'true' | 'false') => {
-    setEmploymentStatus((current) => (current === value ? '' : value));
+  const exportSelectedCsv = () => {
+    const pool = allEmployees.length > 0 ? allEmployees : displayedEmployees;
+    const selectedRecords = pool.filter((emp) => selectedEmployeeIds.has(emp.id));
+    if (selectedRecords.length === 0) {
+      notify('No selected employees available to export.');
+      return;
+    }
+    buildAndDownloadCsv(selectedRecords, 'selected-employees.csv');
   };
 
   const clearFilters = () => {
-    setSearch('');
-    setOfficeId('');
-    setEmploymentStatus('');
+    setSearchInput('');
+    setDebouncedSearch('');
+    setAreaFilter('');
+    setGenderFilter('');
+    setQuickChip('ALL');
+    setPage(1);
   };
 
   const openEditor = (employee: EmployeeRecord | null) => {
@@ -1027,22 +1537,26 @@ export default function EmployeeDirectory({
 
   const toggleSelectEmployee = (employeeId: string) => {
     setSelectedEmployeeIds((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(employeeId)) {
-        newSet.delete(employeeId);
-      } else {
-        newSet.add(employeeId);
-      }
-      return newSet;
+      const next = new Set(prev);
+      if (next.has(employeeId)) next.delete(employeeId);
+      else next.add(employeeId);
+      return next;
     });
   };
 
-  const toggleSelectAll = () => {
-    if (selectedEmployeeIds.size === employees.length) {
-      setSelectedEmployeeIds(new Set());
-    } else {
-      setSelectedEmployeeIds(new Set(employees.map((e) => e.id)));
-    }
+  const toggleSelectAllOnPage = () => {
+    const allSelected =
+      displayedEmployees.length > 0 &&
+      displayedEmployees.every((emp) => selectedEmployeeIds.has(emp.id));
+    setSelectedEmployeeIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        displayedEmployees.forEach((emp) => next.delete(emp.id));
+      } else {
+        displayedEmployees.forEach((emp) => next.add(emp.id));
+      }
+      return next;
+    });
   };
 
   const handleBulkAction = async () => {
@@ -1070,6 +1584,47 @@ export default function EmployeeDirectory({
     }
   };
 
+  const handleBulkAssignManager = async () => {
+    if (!tenantId || !canAssignManager || !bulkManagerId || selectedEmployeeIds.size === 0) return;
+    setBulkProcessing(true);
+    try {
+      const ids = Array.from(selectedEmployeeIds);
+      await Promise.all(
+        ids.map((id) => employeeApi.update(tenantId, id, { managerUserId: bulkManagerId })),
+      );
+      notify(`Assigned manager to ${ids.length} employee${ids.length === 1 ? '' : 's'}.`);
+      setBulkManagerId('');
+      setSelectedEmployeeIds(new Set());
+      setRefreshKey((key) => key + 1);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to assign manager.');
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const handleBulkChangeShift = async () => {
+    if (!tenantId || !canWrite || !bulkShiftId || selectedEmployeeIds.size === 0) return;
+    const targetShift = shiftTemplates.find((s) => s.id === bulkShiftId);
+    if (!targetShift) return;
+    setBulkProcessing(true);
+    try {
+      const ids = Array.from(selectedEmployeeIds);
+      const mergedIds = Array.from(new Set([...(targetShift.employeeIds ?? []), ...ids]));
+      await schedulingApi.updateShiftTemplate(tenantId, targetShift.id, {
+        employeeIds: mergedIds,
+      });
+      notify(`Updated shift to ${targetShift.name} for ${ids.length} employee${ids.length === 1 ? '' : 's'}.`);
+      setBulkShiftId('');
+      setSelectedEmployeeIds(new Set());
+      setRefreshKey((key) => key + 1);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Failed to update shift assignments.');
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
   const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -1081,7 +1636,6 @@ export default function EmployeeDirectory({
       const worksheet = workbook.Sheets[sheetName];
       const json = XLSX.utils.sheet_to_json(worksheet);
       const parsedData = json.map((row: any) => {
-        // Helper to get value with case-insensitive key matching
         const getValue = (keys: string[], fallback = '') => {
           for (const key of keys) {
             if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
@@ -1092,7 +1646,6 @@ export default function EmployeeDirectory({
         };
 
         const genderValue = getValue(['Gender', 'gender', 'GENDER']);
-        // Normalize gender values
         let normalizedGender = 'OTHER';
         if (genderValue) {
           const upper = genderValue.toUpperCase();
@@ -1109,7 +1662,11 @@ export default function EmployeeDirectory({
           phone: getValue(['Phone Number', 'Phone', 'PHONE']),
           gender: normalizedGender,
           houseFlatNumber: getValue(['House/Flat number', 'House/Flat', 'House/Flat Number']),
-          buildingAndStreet: getValue(['Building and street', 'Building & Street', 'Building and Street']),
+          buildingAndStreet: getValue([
+            'Building and street',
+            'Building & Street',
+            'Building and Street',
+          ]),
           areaOrLocality: getValue(['Area or locality', 'Area/Locality', 'Area or Locality']),
           city: getValue(['City', 'CITY']),
           state: getValue(['State', 'STATE']),
@@ -1121,11 +1678,15 @@ export default function EmployeeDirectory({
             getValue(['Area or locality', 'Area/Locality', 'Area or Locality']),
             getValue(['City', 'CITY']),
             getValue(['State', 'STATE']),
-            getValue(['PIN Code', 'PIN code', 'Pin Code', 'pinCode', 'PINCODE'])
-          ].filter(Boolean).join(', '),
+            getValue(['PIN Code', 'PIN code', 'Pin Code', 'pinCode', 'PINCODE']),
+          ]
+            .filter(Boolean)
+            .join(', '),
         };
       });
-      parsedData.forEach((item: any, idx: number) => item.rowIndex = idx + 1);
+      parsedData.forEach((item: any, idx: number) => {
+        item.rowIndex = idx + 1;
+      });
       setImportData(parsedData);
       setShowImportModal(true);
     };
@@ -1149,10 +1710,12 @@ export default function EmployeeDirectory({
   const findManagerByName = (name: string) => {
     if (!name) return null;
     const normalizedName = name.trim().toLowerCase();
-    return managers.find((manager) => {
-      const displayName = manager.fullName || manager.email || manager.phone || '';
-      return displayName.trim().toLowerCase() === normalizedName;
-    })?.id || null;
+    return (
+      managers.find((manager) => {
+        const displayName = manager.fullName || manager.email || manager.phone || '';
+        return displayName.trim().toLowerCase() === normalizedName;
+      })?.id || null
+    );
   };
 
   const confirmImport = async () => {
@@ -1162,16 +1725,15 @@ export default function EmployeeDirectory({
     setImportStatus('Starting import...');
     let successCount = 0;
     let errorCount = 0;
-    const totalEmployees = importData.length;
+    const totalImportCount = importData.length;
     const batchSize = 10;
     const maxRetries = 3;
-    const validEmployees = importData.filter(emp => validateEmployee(emp).length === 0);
+    const validEmployees = importData.filter((emp) => validateEmployee(emp).length === 0);
     const invalidCount = importData.length - validEmployees.length;
     if (invalidCount > 0) errorCount += invalidCount;
     for (let i = 0; i < validEmployees.length; i += batchSize) {
       const batch = validEmployees.slice(i, i + batchSize);
-      const batchPromises = batch.map(async (emp, batchIndex) => {
-        const globalIndex = i + batchIndex;
+      const batchPromises = batch.map(async (emp) => {
         const managerUserId = findManagerByName(emp.managerName);
         const employeeData = {
           employeeCode: emp.employeeId,
@@ -1192,9 +1754,10 @@ export default function EmployeeDirectory({
             if (attempt === maxRetries) {
               return { success: false, employee: emp.fullName, error };
             }
-            await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt - 1) * 1000));
+            await new Promise((resolve) => setTimeout(resolve, Math.pow(2, attempt - 1) * 1000));
           }
         }
+        return { success: false, employee: emp.fullName };
       });
       const results = await Promise.all(batchPromises);
       results.forEach((result) => {
@@ -1202,8 +1765,8 @@ export default function EmployeeDirectory({
         else errorCount++;
       });
       const processedCount = Math.min(i + batchSize, validEmployees.length);
-      setImportProgress(Math.round((processedCount / totalEmployees) * 100));
-      setImportStatus(`Processed ${processedCount} of ${totalEmployees} employees...`);
+      setImportProgress(Math.round((processedCount / totalImportCount) * 100));
+      setImportStatus(`Processed ${processedCount} of ${totalImportCount} employees...`);
     }
     setImportStatus('Completing import...');
     setRefreshKey((key) => key + 1);
@@ -1222,206 +1785,287 @@ export default function EmployeeDirectory({
     ? selectedManager?.fullName || selectedManager?.email || selectedEmployee.managerUserId
     : null;
 
+  const onEdit = () => {
+    if (selectedEmployee) openEditor(selectedEmployee);
+  };
+
   return (
     <main className={styles.page}>
+      {/* Header */}
       <div className={styles.heading}>
         <div>
-          <div className={styles.eyebrow}>MANAGER ACCESS <span> / </span> EMPLOYEES</div>
+          <div className={styles.eyebrow}>
+            MANAGER ACCESS <span> / </span> EMPLOYEES
+          </div>
           <h1>Employees</h1>
           <p>Employees associated with your authorized scope.</p>
         </div>
         <div className={styles.headerActions}>
-          <input
-            type="file"
-            id="import-excel"
-            accept=".xlsx,.xls,.csv"
-            style={{ display: 'none' }}
-            onChange={handleImport}
-            disabled={importing || loading}
-          />
+          {canWrite && (
+            <>
+              <input
+                type="file"
+                id="import-excel"
+                accept=".xlsx,.xls,.csv"
+                style={{ display: 'none' }}
+                onChange={handleImport}
+                disabled={importing || effectiveTableLoading}
+              />
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => document.getElementById('import-excel')?.click()}
+                disabled={importing || effectiveTableLoading}
+              >
+                <Upload size={15} /> {importing ? 'Importing…' : 'Import'}
+              </button>
+            </>
+          )}
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={() => document.getElementById('import-excel')?.click()}
-            disabled={importing || loading}
+            onClick={exportCsv}
+            disabled={effectiveTableLoading || displayedTotal === 0}
           >
-            <Upload size={15} /> {importing ? 'Importing…' : 'Import'}
-          </button>
-          <button type="button" className={styles.secondaryButton} onClick={exportCsv} disabled={loading || employees.length === 0}>
             <Download size={15} /> Export CSV
           </button>
           {canWrite && (
-            <button type="button" className={styles.primaryButton} onClick={() => openEditor(null)} disabled={!managerAccess && offices.length === 0}>
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={() => openEditor(null)}
+              disabled={!managerAccess && offices.length === 0}
+            >
               <Plus size={16} /> Add employee
             </button>
           )}
         </div>
       </div>
 
-      {!managerAccess && canWrite && offices.length === 0 && !loading && (
-        <p role="status" className={styles.dataNotice}>Register an office before adding employees. Existing records remain available below.</p>
+      {!managerAccess && canWrite && offices.length === 0 && !effectiveTableLoading && (
+        <p role="status" className={styles.dataNotice}>
+          Register an office before adding employees. Existing records remain available below.
+        </p>
       )}
       {canAssignManager && managerLoadError && (
-        <p role="alert" className={styles.dataNotice}>Manager assignment is unavailable: {managerLoadError}</p>
+        <p role="alert" className={styles.dataNotice}>
+          Manager assignment is unavailable: {managerLoadError}
+        </p>
       )}
 
-      {!managerAccess && (
-        <section className={styles.metrics} aria-label="Employee summary">
-          <MetricCard label="Total employees" value={employeeStats.total} icon={<Users size={18} />} highlightColor="var(--brand-primary)" onClick={() => setEmploymentStatus('')} active={!employmentStatus} />
-          <MetricCard label="Active employees" value={employeeStats.active} icon={<Check size={18} />} highlightColor="var(--color-success)" onClick={() => selectStatusFilter('true')} active={employmentStatus === 'true'} />
-          <MetricCard label="Inactive employees" value={employeeStats.inactive} icon={<Users size={18} />} category="info" onClick={() => selectStatusFilter('false')} active={employmentStatus === 'false'} />
-        </section>
-      )}
-
-      <div style={{ backgroundColor: 'var(--color-info-bg)', border: '1px solid var(--color-info-border)', color: 'var(--color-info)', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <Mail size={16} aria-hidden="true" />
-        <span>Default Password: All employees have the default password employee123. Employees can change their password from their employer profile.</span>
-      </div>
-
-      <section className={styles.directory} aria-label="Employee records">
-        {!managerAccess && (
-          <div className={styles.toolbar}>
-            <label className={styles.searchBox}>
-              <Search size={16} />
-              <input aria-label="Search employees" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, ID, email or phone…" />
-            </label>
-            {filtersActive && <button type="button" className={styles.clearFilters} onClick={clearFilters}><FilterX size={14} /> Clear filters</button>}
-          </div>
-        )}
-
-        {selectedEmployeeIds.size > 0 && (
-          <div style={{ padding: '12px 16px', backgroundColor: 'var(--bg-surface-muted)', borderRadius: '8px', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '13px', fontWeight: 600 }}>{selectedEmployeeIds.size} employee{selectedEmployeeIds.size > 1 ? 's' : ''} selected</span>
-            <button type="button" className={styles.secondaryButton} onClick={() => setBulkAction('delete')} disabled={bulkProcessing}>
-              <Trash2 size={14} /> Delete
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={() => setBulkAction('activate')} disabled={bulkProcessing}>
-              <Check size={14} /> Activate
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={() => setBulkAction('deactivate')} disabled={bulkProcessing}>
-              <Users size={14} /> Deactivate
-            </button>
-            <button type="button" className={styles.secondaryButton} onClick={() => setSelectedEmployeeIds(new Set())} disabled={bulkProcessing}>
-              Clear selection
-            </button>
-          </div>
-        )}
-
-        {bulkAction && (
-          <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && setBulkAction(null)}>
-            <section className={styles.confirmDialog} role="alertdialog" aria-modal="true">
-              <h2>{bulkAction === 'delete' ? 'Delete selected employees?' : bulkAction === 'activate' ? 'Activate selected employees?' : 'Deactivate selected employees?'}</h2>
-              <p>Are you sure you want to {bulkAction} {selectedEmployeeIds.size} employee{selectedEmployeeIds.size > 1 ? 's' : ''}?</p>
-              <div className={styles.confirmActions}>
-                <button type="button" className={styles.secondaryButton} onClick={() => setBulkAction(null)} disabled={bulkProcessing}>Cancel</button>
-                <button type="button" className={styles.primaryButton} onClick={() => void handleBulkAction()} disabled={bulkProcessing}>
-                  {bulkProcessing ? 'Processing…' : 'Confirm'}
-                </button>
-              </div>
-            </section>
-          </div>
-        )}
-
-        {shiftLoadError && (
-          <p role="alert" style={{ color: 'var(--color-error)', marginBottom: 12 }}>
-            Unable to load shift names: {shiftLoadError}
-          </p>
-        )}
-
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <colgroup>
-              <col style={{ width: 44 }} />
-              <col />
-              <col style={{ width: 95 }} />
-              <col style={{ width: 125 }} />
-              <col style={{ width: 200 }} />
-              <col style={{ width: 100 }} />
-              <col style={{ width: 120 }} />
-              <col />
-              {!managerAccess && <col style={{ width: 130 }} />}
-              {!managerAccess && <col style={{ width: 64 }} />}
-            </colgroup>
-            <thead><tr><th style={{ width: '40px' }}><input type="checkbox" checked={selectedEmployeeIds.size === employees.length && employees.length > 0} onChange={toggleSelectAll} aria-label="Select all employees" /></th><th>Employee Name</th><th>Employee ID</th><th>Phone Number</th><th>Email ID</th><th>Gender</th><th>Shift Name</th><th>Address</th>{!managerAccess && <th>Manager</th>}{!managerAccess && <th><span className={styles.srOnly}>Actions</span></th>}</tr></thead>
-            <tbody>
-              {loading && <TableSkeletonRows columns={managerAccess ? 8 : 10} rows={8} />}
-              {!loading && loadError && (
-                <tr><td className={styles.emptyState} colSpan={managerAccess ? 8 : 10}>
-                  <strong>Unable to load employees</strong><span>{loadError}</span>
-                  <button type="button" onClick={() => setRefreshKey((key) => key + 1)}>Try again</button>
-                </td></tr>
-              )}
-              {!loading && !loadError && employees.length === 0 && (
-                <tr><td className={styles.emptyState} colSpan={managerAccess ? 8 : 10}>
-                  {!managerAccess && <Users size={22} />}<strong>No employees found</strong>
-                  {!managerAccess && <span>{filtersActive ? 'Try adjusting the filters.' : 'This tenant has no employee records yet.'}</span>}
-                  {!managerAccess && filtersActive && <button type="button" onClick={clearFilters}>Clear filters</button>}
-                </td></tr>
-              )}
-              {!loading && !loadError && employees.map((employee) => {
-                const hasDuplicatePhone = employees.some((e) => e.id !== employee.id && e.phone === employee.phone);
-                const manager = managers.find((m) => m.id === employee.managerUserId);
-                return (
-                <tr 
-                  key={employee.id} 
-                  style={hasDuplicatePhone ? { backgroundColor: 'var(--color-error-bg)' } : undefined}
-                  onClick={() => { setSelectedEmployee(employee); setDrawerMode('view'); }}
-                  className={styles.clickableRow}
-                >
-                  <td>
-                    <button
-                      type="button"
-                      className={`${styles.avatarSelect} ${selectedEmployeeIds.has(employee.id) ? styles.avatarSelectActive : ''}`}
-                      aria-pressed={selectedEmployeeIds.has(employee.id)}
-                      aria-label={`${selectedEmployeeIds.has(employee.id) ? 'Deselect' : 'Select'} ${employee.fullName}`}
-                      onClick={(e) => { e.stopPropagation(); toggleSelectEmployee(employee.id); }}
-                    >
-                      <EmployeeAvatar name={employee.fullName} />
-                      {selectedEmployeeIds.has(employee.id) && <span className={styles.avatarCheck}><Check size={10} /></span>}
-                    </button>
-                  </td>
-                  <td><div className={styles.employeeCell}><div className={styles.employeeIdentity}><strong>{employee.fullName}</strong></div></div></td>
-                  <td className={styles.employeeCode}>{employee.employeeId}</td>
-                  <td>
-                    <a className={styles.phoneLink} href={`tel:${employee.phone.replace(/[^\d+]/g, '')}`}>{employee.phone}</a>
-                    {hasDuplicatePhone && <span style={{ color: 'var(--color-error)', marginLeft: '8px' }}>⚠ Duplicate</span>}
-                  </td>
-                  <td>{employee.email || 'Not provided'}</td>
-                  <td>{formatGender(employee.gender)}</td>
-                  <td className={styles.cellCenter}>
-                    {shiftLoading
-                      ? 'Loading…'
-                      : shiftLoadError
-                      ? 'Unavailable'
-                      : shiftNamesByEmployee.get(employee.id)?.join(', ') || '-'}
-                  </td>
-                  <td className={styles.addressCell}>{employee.homeAddress || '-'}</td>
-                  {!managerAccess && <td className={styles.cellCenter}>{manager?.fullName || manager?.email || '-'}</td>}
-                  {!managerAccess && <td><div className={styles.rowActions}>
-                    <button type="button" className={styles.actionButton} aria-label={`Edit ${employee.fullName}`} title="Edit employee" onClick={(e) => { e.stopPropagation(); openEditor(employee); }}><Pencil size={15} /></button>
-                    <button type="button" className={styles.actionButton} aria-label={`Delete ${employee.fullName}`} title="Delete employee" onClick={(e) => { e.stopPropagation(); setDeleteTarget(employee); }}><Trash2 size={15} /></button>
-                  </div></td>}
-                </tr>
-              );
-              })}
-            </tbody>
-          </table>
+      {/* Workforce Overview + Customize */}
+      <div className={styles.overviewBar}>
+        <div>
+          <h2 className={styles.overviewTitle}>Workforce overview</h2>
+          <p className={styles.overviewSubtitle}>Live snapshot across your authorized scope</p>
         </div>
 
-        {!loading && !loadError && (
-          <LazyScrollSentinel
-            sentinelRef={sentinelRef}
-            hasMore={hasMore}
-            loadingMore={loadingMore}
-            error={loadMoreError}
-            onRetry={() => void loadMoreEmployees()}
-            label="Loading more employees…"
-          />
-        )}
+        <div className={styles.customizeWrap} ref={customizeRef}>
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            aria-haspopup="dialog"
+            aria-expanded={customizeOpen}
+            onClick={() => setCustomizeOpen((prev) => !prev)}
+          >
+            <Settings2 size={14} /> Customize
+          </button>
+
+          {customizeOpen && (
+            <div role="dialog" aria-label="Customize workforce cards" className={styles.customizePopover}>
+              <div className={styles.customizeHeading}>Visible overview cards</div>
+              {statCardConfigs.map(({ id, config }) => (
+                <label key={id} className={styles.customizeOption}>
+                  <input
+                    type="checkbox"
+                    checked={visibleCards[id]}
+                    onChange={() => toggleCardVisibility(id)}
+                  />
+                  <span>{config.label}</span>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {summaryError && (
+        <p role="alert" style={{ fontSize: 12, color: 'var(--color-danger-text)', margin: 0 }}>
+          {summaryError}
+        </p>
+      )}
+
+      {/* Top Config-Driven Stat Cards */}
+      <section className={styles.statGrid} aria-label="Workforce summary cards">
+        {statCardConfigs
+          .filter(({ id }) => visibleCards[id])
+          .map(({ id, config }) => (
+            <StatCard
+              key={id}
+              config={config}
+              loading={
+                summaryLoading || (id === 'repeat_no_shows' && attendanceLoading)
+              }
+            />
+          ))}
       </section>
 
-      {!managerAccess && <p className={styles.dataNotice}><span /> This page reads and writes employee records through the authenticated tenant API.</p>}
-      {toast && <div className={styles.toast} role="status">{toast}</div>}
+      {/* Mid Row: Shifts & Trips + Employees by Area */}
+      <div className={styles.midGrid}>
+        <ShiftTripsCard
+          shiftSegments={shiftCoverage.segments}
+          shiftLoading={shiftLoading}
+          shiftError={shiftLoadError}
+          dailyTrips={tripVolume7d.points}
+          totalTrips7d={tripVolume7d.total}
+          maxDailyTrips={tripVolume7d.maxCount}
+          tripsLoading={tripsLoading}
+          tripsError={tripsError}
+        />
+
+        <AreaCard
+          areas={areaGroups}
+          selectedArea={areaFilter}
+          loading={summaryLoading}
+          error={summaryError}
+          onSelectArea={(area) => {
+            setAreaFilter(area);
+            setPage(1);
+          }}
+          onOpenAllAreas={() => setShowAllAreasModal(true)}
+        />
+      </div>
+
+      {/* Default-password notice (no plaintext password rendered) */}
+      <div className={styles.passwordNotice}>
+        <Mail size={16} aria-hidden="true" style={{ marginTop: 2, flexShrink: 0 }} />
+        <div>
+          <strong>Default password:</strong> Employees must change their password on first login.
+          <span className={styles.passwordNoticeSub}>
+            Employees can update their password anytime from their employer profile.
+          </span>
+        </div>
+      </div>
+
+      {/* Directory Table */}
+      <EmployeeTable
+        employees={displayedEmployees}
+        totalCount={displayedTotal}
+        page={page}
+        pageSize={PAGE_SIZE}
+        loading={effectiveTableLoading}
+        loadError={effectiveTableError}
+        attendanceLoading={attendanceLoading}
+        attendanceByEmployeeId={attendanceMap}
+        shiftNamesByEmployee={shiftNamesByEmployee}
+        shiftLoading={shiftLoading}
+        shiftLoadError={shiftLoadError}
+        shiftTemplates={shiftTemplates}
+        managers={managers}
+        managerAccess={managerAccess}
+        canWrite={canWrite}
+        canAssignManager={canAssignManager}
+        searchInput={searchInput}
+        areaFilter={areaFilter}
+        genderFilter={genderFilter}
+        quickChip={quickChip}
+        areaOptions={areaOptions}
+        selectedIds={selectedEmployeeIds}
+        bulkManagerId={bulkManagerId}
+        bulkShiftId={bulkShiftId}
+        bulkProcessing={bulkProcessing}
+        onSearchChange={setSearchInput}
+        onAreaChange={(value) => {
+          setAreaFilter(value);
+          setPage(1);
+        }}
+        onGenderChange={(value) => {
+          setGenderFilter(value);
+          setPage(1);
+        }}
+        onChipChange={(chip) => {
+          setQuickChip(chip);
+          setPage(1);
+        }}
+        onClearFilters={clearFilters}
+        onToggleSelect={toggleSelectEmployee}
+        onToggleSelectAllOnPage={toggleSelectAllOnPage}
+        onClearSelection={() => setSelectedEmployeeIds(new Set())}
+        onBulkManagerIdChange={setBulkManagerId}
+        onBulkShiftIdChange={setBulkShiftId}
+        onBulkAssignManager={() => void handleBulkAssignManager()}
+        onBulkChangeShift={() => void handleBulkChangeShift()}
+        onExportSelected={exportSelectedCsv}
+        onBulkAction={(action) => setBulkAction(action)}
+        onPageChange={setPage}
+        onRowClick={(emp) => {
+          setSelectedEmployee(emp);
+          setDrawerMode('view');
+        }}
+        onEditClick={(emp) => openEditor(emp)}
+        onDeleteClick={(emp) => setDeleteTarget(emp)}
+        onRetry={() => setRefreshKey((key) => key + 1)}
+      />
+
+      <p className={styles.dataNotice}>
+        <span /> This page reads and writes employee records through the authenticated tenant API.
+      </p>
+      {toast && (
+        <div className={styles.toast} role="status">
+          {toast}
+        </div>
+      )}
+
+      {/* Modals & Drawers */}
+      <AreaModal
+        open={showAllAreasModal}
+        areas={areaGroups}
+        selectedArea={areaFilter}
+        onSelectArea={(area) => {
+          setAreaFilter(area);
+          setPage(1);
+        }}
+        onClose={() => setShowAllAreasModal(false)}
+      />
+
+      {bulkAction && (
+        <div
+          className={styles.overlay}
+          onMouseDown={(event) => event.target === event.currentTarget && setBulkAction(null)}
+        >
+          <section className={styles.confirmDialog} role="alertdialog" aria-modal="true">
+            <h2>
+              {bulkAction === 'delete'
+                ? 'Delete selected employees?'
+                : bulkAction === 'activate'
+                  ? 'Activate selected employees?'
+                  : 'Deactivate selected employees?'}
+            </h2>
+            <p>
+              Are you sure you want to {bulkAction} {selectedEmployeeIds.size} employee
+              {selectedEmployeeIds.size > 1 ? 's' : ''}?
+            </p>
+            <div className={styles.confirmActions}>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => setBulkAction(null)}
+                disabled={bulkProcessing}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={() => void handleBulkAction()}
+                disabled={bulkProcessing}
+              >
+                {bulkProcessing ? 'Processing…' : 'Confirm'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {(drawerMode === 'add' || drawerMode === 'edit') && (
         <EmployeeEditor
@@ -1434,62 +2078,155 @@ export default function EmployeeDirectory({
           managerAccess={managerAccess}
           employeePortalFields={employeePortalFields}
           onResetPassword={resetEmployeePassword}
-          onClose={() => { setDrawerMode(null); setSelectedEmployee(null); }}
+          onClose={() => {
+            setDrawerMode(null);
+            setSelectedEmployee(null);
+          }}
           onSave={saveEmployee}
           onRetryManagers={() => setManagerRefreshKey((key) => key + 1)}
         />
       )}
-      {!managerAccess && drawerMode === 'view' && selectedEmployee && (
-        <EmployeeDetails
+
+      {drawerMode === 'view' && selectedEmployee && (
+        <EmployeeDrawer
           employee={selectedEmployee}
+          shiftNames={shiftNamesByEmployee.get(selectedEmployee.id) ?? []}
           managerName={selectedManagerName}
-          onClose={() => { setDrawerMode(null); setSelectedEmployee(null); }}
+          attendance={attendanceMap.get(selectedEmployee.id) ?? null}
+          attendanceLoading={attendanceLoading}
+          canWrite={canWrite}
+          canAssignManager={canAssignManager}
+          managers={managers}
+          assigningManager={assigningManagerId === selectedEmployee.id}
+          onAssignManager={assignManager}
+          onDelete={(emp) => setDeleteTarget(emp)}
+          onClose={() => {
+            setDrawerMode(null);
+            setSelectedEmployee(null);
+          }}
+          editAction={
+            canWrite && (
+              <button type="button" className={styles.secondaryButton} onClick={onEdit}>
+                <Pencil size={14} /> Edit
+              </button>
+            )
+          }
         />
       )}
+
       {statusTarget && (
-        <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && setStatusTarget(null)}>
+        <div
+          className={styles.overlay}
+          onMouseDown={(event) => event.target === event.currentTarget && setStatusTarget(null)}
+        >
           <section className={styles.confirmDialog} role="alertdialog" aria-modal="true">
-            <h2>{statusTarget.status === 'Active' ? 'Deactivate employee?' : 'Activate employee?'}</h2>
-            <p>Update <strong>{statusTarget.fullName}</strong> in the tenant employee record?</p>
+            <h2>
+              {statusTarget.status === 'Active' ? 'Deactivate employee?' : 'Activate employee?'}
+            </h2>
+            <p>
+              Update <strong>{statusTarget.fullName}</strong> in the tenant employee record?
+            </p>
             <div className={styles.confirmActions}>
-              <button type="button" className={styles.secondaryButton} onClick={() => setStatusTarget(null)}>Cancel</button>
-              <button type="button" className={styles.primaryButton} onClick={() => void changeEmploymentStatus()}>Confirm</button>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => setStatusTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={() => void changeEmploymentStatus()}
+              >
+                Confirm
+              </button>
             </div>
           </section>
         </div>
       )}
+
       {deleteTarget && (
-        <div className={styles.overlay} onMouseDown={(event) => !deleting && event.target === event.currentTarget && setDeleteTarget(null)}>
-          <section className={styles.confirmDialog} role="alertdialog" aria-modal="true" aria-labelledby="delete-employee-title">
-            <span className={styles.deleteIcon} aria-hidden="true"><Trash2 size={18} /></span>
+        <div
+          className={styles.overlay}
+          onMouseDown={(event) =>
+            !deleting && event.target === event.currentTarget && setDeleteTarget(null)
+          }
+        >
+          <section
+            className={styles.confirmDialog}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-employee-title"
+          >
+            <span className={styles.deleteIcon} aria-hidden="true">
+              <Trash2 size={18} />
+            </span>
             <h2 id="delete-employee-title">Delete employee?</h2>
             <p>
-              Delete <strong>{deleteTarget.fullName}</strong> ({deleteTarget.employeeId})? If this employee has historical trips or support tickets, the account will be safely deactivated instead of permanently deleted.
+              Delete <strong>{deleteTarget.fullName}</strong> ({deleteTarget.employeeId})? If this
+              employee has historical trips or support tickets, the account will be safely
+              deactivated instead of permanently deleted.
             </p>
             <div className={styles.confirmActions}>
-              <button type="button" className={styles.secondaryButton} disabled={deleting} onClick={() => setDeleteTarget(null)}>Cancel</button>
-              <button type="button" className={styles.dangerButton} disabled={deleting} onClick={() => void deleteEmployee()}>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.dangerButton}
+                disabled={deleting}
+                onClick={() => void deleteEmployee()}
+              >
                 {deleting ? 'Deleting…' : 'Delete employee'}
               </button>
             </div>
           </section>
         </div>
       )}
+
       {showImportModal && importData && (
-        <div className={`${styles.overlay} ${styles.centered}`} onMouseDown={(event) => event.target === event.currentTarget && setShowImportModal(false)}>
-          <section className={styles.importModal} role="dialog" aria-modal="true" aria-labelledby="import-preview-title">
+        <div
+          className={`${styles.overlay} ${styles.centered}`}
+          onMouseDown={(event) => event.target === event.currentTarget && setShowImportModal(false)}
+        >
+          <section
+            className={styles.importModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="import-preview-title"
+          >
             <header className={styles.drawerHeader}>
               <div>
                 <h2 id="import-preview-title">Import Employees Preview</h2>
-                <p>Review and complete employee information before importing. Required fields: Employee ID, Name, Email, Phone, City, State, PIN Code, Gender.</p>
+                <p>
+                  Review and complete employee information before importing. Required fields:
+                  Employee ID, Name, Email, Phone, City, State, PIN Code, Gender.
+                </p>
               </div>
-              <button type="button" className={styles.iconButton} onClick={() => setShowImportModal(false)} aria-label="Close"><X size={18} /></button>
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={() => setShowImportModal(false)}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
             </header>
             <div className={styles.importModalBody}>
               <div className={styles.importSummary}>
                 <span>Total: {importData.length}</span>
-                <span style={{color: '#16a34a'}}>Ready: {importData.filter(e => validateEmployee(e).length === 0).length}</span>
-                <span style={{color: '#dc2626'}}>Incomplete: {importData.filter(e => validateEmployee(e).length > 0).length}</span>
+                <span style={{ color: '#16a34a' }}>
+                  Ready: {importData.filter((e) => validateEmployee(e).length === 0).length}
+                </span>
+                <span style={{ color: '#dc2626' }}>
+                  Incomplete: {importData.filter((e) => validateEmployee(e).length > 0).length}
+                </span>
               </div>
               <div className={styles.importTableContainer}>
                 <table className={styles.importTable}>
@@ -1501,7 +2238,7 @@ export default function EmployeeDirectory({
                       <th>Email *</th>
                       <th>Phone *</th>
                       <th>House/Flat</th>
-                      <th>Building & Street</th>
+                      <th>Building &amp; Street</th>
                       <th>Area/Locality</th>
                       <th>City *</th>
                       <th>State *</th>
@@ -1517,7 +2254,10 @@ export default function EmployeeDirectory({
                       const errors = validateEmployee(emp);
                       const hasErrors = errors.length > 0;
                       return (
-                        <tr key={index} style={{backgroundColor: hasErrors ? '#fef2f2' : 'transparent'}}>
+                        <tr
+                          key={index}
+                          style={{ backgroundColor: hasErrors ? '#fef2f2' : 'transparent' }}
+                        >
                           <td>{emp.rowIndex}</td>
                           <td>
                             <input
@@ -1528,7 +2268,14 @@ export default function EmployeeDirectory({
                                 newData[index].employeeId = e.target.value;
                                 setImportData(newData);
                               }}
-                              style={{border: hasErrors && !emp.employeeId ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{
+                                border:
+                                  hasErrors && !emp.employeeId
+                                    ? '1px solid #dc2626'
+                                    : '1px solid #d1d5db',
+                                padding: '4px',
+                                width: '100%',
+                              }}
                             />
                           </td>
                           <td>
@@ -1540,7 +2287,14 @@ export default function EmployeeDirectory({
                                 newData[index].fullName = e.target.value;
                                 setImportData(newData);
                               }}
-                              style={{border: hasErrors && !emp.fullName ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{
+                                border:
+                                  hasErrors && !emp.fullName
+                                    ? '1px solid #dc2626'
+                                    : '1px solid #d1d5db',
+                                padding: '4px',
+                                width: '100%',
+                              }}
                             />
                           </td>
                           <td>
@@ -1552,7 +2306,14 @@ export default function EmployeeDirectory({
                                 newData[index].email = e.target.value;
                                 setImportData(newData);
                               }}
-                              style={{border: hasErrors && !emp.email ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{
+                                border:
+                                  hasErrors && !emp.email
+                                    ? '1px solid #dc2626'
+                                    : '1px solid #d1d5db',
+                                padding: '4px',
+                                width: '100%',
+                              }}
                             />
                           </td>
                           <td>
@@ -1564,7 +2325,14 @@ export default function EmployeeDirectory({
                                 newData[index].phone = e.target.value;
                                 setImportData(newData);
                               }}
-                              style={{border: hasErrors && !emp.phone ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{
+                                border:
+                                  hasErrors && !emp.phone
+                                    ? '1px solid #dc2626'
+                                    : '1px solid #d1d5db',
+                                padding: '4px',
+                                width: '100%',
+                              }}
                             />
                           </td>
                           <td>
@@ -1574,11 +2342,18 @@ export default function EmployeeDirectory({
                               onChange={(e) => {
                                 const newData = [...importData];
                                 newData[index].houseFlatNumber = e.target.value;
-                                const addressParts = [e.target.value, emp.buildingAndStreet, emp.areaOrLocality, emp.city, emp.state, emp.pinCode].filter(Boolean);
+                                const addressParts = [
+                                  e.target.value,
+                                  emp.buildingAndStreet,
+                                  emp.areaOrLocality,
+                                  emp.city,
+                                  emp.state,
+                                  emp.pinCode,
+                                ].filter(Boolean);
                                 newData[index].homeAddress = addressParts.join(', ');
                                 setImportData(newData);
                               }}
-                              style={{border: '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{ border: '1px solid #d1d5db', padding: '4px', width: '100%' }}
                             />
                           </td>
                           <td>
@@ -1588,11 +2363,18 @@ export default function EmployeeDirectory({
                               onChange={(e) => {
                                 const newData = [...importData];
                                 newData[index].buildingAndStreet = e.target.value;
-                                const addressParts = [emp.houseFlatNumber, e.target.value, emp.areaOrLocality, emp.city, emp.state, emp.pinCode].filter(Boolean);
+                                const addressParts = [
+                                  emp.houseFlatNumber,
+                                  e.target.value,
+                                  emp.areaOrLocality,
+                                  emp.city,
+                                  emp.state,
+                                  emp.pinCode,
+                                ].filter(Boolean);
                                 newData[index].homeAddress = addressParts.join(', ');
                                 setImportData(newData);
                               }}
-                              style={{border: '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{ border: '1px solid #d1d5db', padding: '4px', width: '100%' }}
                             />
                           </td>
                           <td>
@@ -1602,11 +2384,18 @@ export default function EmployeeDirectory({
                               onChange={(e) => {
                                 const newData = [...importData];
                                 newData[index].areaOrLocality = e.target.value;
-                                const addressParts = [emp.houseFlatNumber, emp.buildingAndStreet, e.target.value, emp.city, emp.state, emp.pinCode].filter(Boolean);
+                                const addressParts = [
+                                  emp.houseFlatNumber,
+                                  emp.buildingAndStreet,
+                                  e.target.value,
+                                  emp.city,
+                                  emp.state,
+                                  emp.pinCode,
+                                ].filter(Boolean);
                                 newData[index].homeAddress = addressParts.join(', ');
                                 setImportData(newData);
                               }}
-                              style={{border: '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{ border: '1px solid #d1d5db', padding: '4px', width: '100%' }}
                             />
                           </td>
                           <td>
@@ -1616,11 +2405,25 @@ export default function EmployeeDirectory({
                               onChange={(e) => {
                                 const newData = [...importData];
                                 newData[index].city = e.target.value;
-                                const addressParts = [emp.houseFlatNumber, emp.buildingAndStreet, emp.areaOrLocality, e.target.value, emp.state, emp.pinCode].filter(Boolean);
+                                const addressParts = [
+                                  emp.houseFlatNumber,
+                                  emp.buildingAndStreet,
+                                  emp.areaOrLocality,
+                                  e.target.value,
+                                  emp.state,
+                                  emp.pinCode,
+                                ].filter(Boolean);
                                 newData[index].homeAddress = addressParts.join(', ');
                                 setImportData(newData);
                               }}
-                              style={{border: hasErrors && !emp.city ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{
+                                border:
+                                  hasErrors && !emp.city
+                                    ? '1px solid #dc2626'
+                                    : '1px solid #d1d5db',
+                                padding: '4px',
+                                width: '100%',
+                              }}
                             />
                           </td>
                           <td>
@@ -1630,11 +2433,25 @@ export default function EmployeeDirectory({
                               onChange={(e) => {
                                 const newData = [...importData];
                                 newData[index].state = e.target.value;
-                                const addressParts = [emp.houseFlatNumber, emp.buildingAndStreet, emp.areaOrLocality, emp.city, e.target.value, emp.pinCode].filter(Boolean);
+                                const addressParts = [
+                                  emp.houseFlatNumber,
+                                  emp.buildingAndStreet,
+                                  emp.areaOrLocality,
+                                  emp.city,
+                                  e.target.value,
+                                  emp.pinCode,
+                                ].filter(Boolean);
                                 newData[index].homeAddress = addressParts.join(', ');
                                 setImportData(newData);
                               }}
-                              style={{border: hasErrors && !emp.state ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{
+                                border:
+                                  hasErrors && !emp.state
+                                    ? '1px solid #dc2626'
+                                    : '1px solid #d1d5db',
+                                padding: '4px',
+                                width: '100%',
+                              }}
                             />
                           </td>
                           <td>
@@ -1644,11 +2461,25 @@ export default function EmployeeDirectory({
                               onChange={(e) => {
                                 const newData = [...importData];
                                 newData[index].pinCode = e.target.value;
-                                const addressParts = [emp.houseFlatNumber, emp.buildingAndStreet, emp.areaOrLocality, emp.city, emp.state, e.target.value].filter(Boolean);
+                                const addressParts = [
+                                  emp.houseFlatNumber,
+                                  emp.buildingAndStreet,
+                                  emp.areaOrLocality,
+                                  emp.city,
+                                  emp.state,
+                                  e.target.value,
+                                ].filter(Boolean);
                                 newData[index].homeAddress = addressParts.join(', ');
                                 setImportData(newData);
                               }}
-                              style={{border: hasErrors && !emp.pinCode ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{
+                                border:
+                                  hasErrors && !emp.pinCode
+                                    ? '1px solid #dc2626'
+                                    : '1px solid #d1d5db',
+                                padding: '4px',
+                                width: '100%',
+                              }}
                             />
                           </td>
                           <td>
@@ -1659,7 +2490,14 @@ export default function EmployeeDirectory({
                                 newData[index].gender = e.target.value;
                                 setImportData(newData);
                               }}
-                              style={{border: hasErrors && !emp.gender ? '1px solid #dc2626' : '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{
+                                border:
+                                  hasErrors && !emp.gender
+                                    ? '1px solid #dc2626'
+                                    : '1px solid #d1d5db',
+                                padding: '4px',
+                                width: '100%',
+                              }}
                             >
                               <option value="">Select</option>
                               <option value="MALE">Male</option>
@@ -1676,17 +2514,32 @@ export default function EmployeeDirectory({
                                 newData[index].managerName = e.target.value;
                                 setImportData(newData);
                               }}
-                              style={{border: '1px solid #d1d5db', padding: '4px', width: '100%'}}
+                              style={{ border: '1px solid #d1d5db', padding: '4px', width: '100%' }}
                             />
                           </td>
                           <td>
-                            {hasErrors ? <span style={{ color: '#dc2626', fontSize: '11px' }}>Missing: {errors.join(', ')}</span> : <span style={{ color: '#16a34a', fontSize: '11px' }}>Ready</span>}
+                            {hasErrors ? (
+                              <span style={{ color: '#dc2626', fontSize: '11px' }}>
+                                Missing: {errors.join(', ')}
+                              </span>
+                            ) : (
+                              <span style={{ color: '#16a34a', fontSize: '11px' }}>Ready</span>
+                            )}
                           </td>
                           <td>
-                            <button type="button" onClick={() => {
-                              const newData = importData.filter((_, i) => i !== index);
-                              setImportData(newData);
-                            }} style={{ color: '#dc2626', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '11px' }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setImportData(importData.filter((_, i) => i !== index));
+                              }}
+                              style={{
+                                color: '#dc2626',
+                                background: 'transparent',
+                                border: 'none',
+                                cursor: 'pointer',
+                                fontSize: '11px',
+                              }}
+                            >
                               Remove
                             </button>
                           </td>
@@ -1698,14 +2551,25 @@ export default function EmployeeDirectory({
               </div>
             </div>
             <footer className={styles.drawerFooter}>
-              <button type="button" className={styles.secondaryButton} onClick={() => setShowImportModal(false)}>Cancel</button>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => setShowImportModal(false)}
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 className={styles.primaryButton}
                 onClick={() => void confirmImport()}
-                disabled={importing || importData.filter(e => validateEmployee(e).length === 0).length === 0}
+                disabled={
+                  importing ||
+                  importData.filter((e) => validateEmployee(e).length === 0).length === 0
+                }
               >
-                {importing ? 'Importing…' : `Import ${importData.filter(e => validateEmployee(e).length === 0).length} Employees`}
+                {importing
+                  ? 'Importing…'
+                  : `Import ${importData.filter((e) => validateEmployee(e).length === 0).length} Employees`}
               </button>
             </footer>
             <AnimatePresence>
@@ -1739,13 +2603,35 @@ export default function EmployeeDirectory({
                     >
                       <Loader2 size={48} style={{ color: 'var(--brand-primary)' }} />
                     </motion.div>
-                    <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '8px' }}>
+                    <h3
+                      style={{
+                        fontSize: '18px',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        marginBottom: '8px',
+                      }}
+                    >
                       Importing Employees
                     </h3>
-                    <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '24px' }}>
+                    <p
+                      style={{
+                        fontSize: '14px',
+                        color: 'var(--text-muted)',
+                        marginBottom: '24px',
+                      }}
+                    >
                       {importStatus}
                     </p>
-                    <div style={{ width: '300px', height: '8px', backgroundColor: 'var(--bg-surface-muted)', borderRadius: '4px', overflow: 'hidden', marginBottom: '12px' }}>
+                    <div
+                      style={{
+                        width: '300px',
+                        height: '8px',
+                        backgroundColor: 'var(--bg-surface-muted)',
+                        borderRadius: '4px',
+                        overflow: 'hidden',
+                        marginBottom: '12px',
+                      }}
+                    >
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${importProgress}%` }}
@@ -1757,7 +2643,13 @@ export default function EmployeeDirectory({
                         }}
                       />
                     </div>
-                    <p style={{ fontSize: '16px', fontWeight: 700, color: 'var(--brand-primary)' }}>
+                    <p
+                      style={{
+                        fontSize: '16px',
+                        fontWeight: 700,
+                        color: 'var(--brand-primary)',
+                      }}
+                    >
                       {importProgress}%
                     </p>
                   </motion.div>

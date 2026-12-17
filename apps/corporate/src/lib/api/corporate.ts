@@ -83,10 +83,16 @@ export interface TripsAnalyticsReport {
   rowCount: number;
   truncated: boolean;
   rows: Array<{
+    routeId?: string;
     shiftDate: string;
+    shiftTime?: string;
     direction: string;
+    officeCode?: string | null;
     status: string;
+    vehicleCategory?: string | null;
     vehicleNumber: string | null;
+    boarded?: number;
+    noShows?: number;
   }>;
 }
 
