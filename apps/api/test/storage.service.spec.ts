@@ -84,9 +84,10 @@ describe('StorageService', () => {
     await service.deleteFile(result.filename);
   });
 
-  it('should use R2 and not fall back to local disk when an R2 upload fails', async () => {
+  it('should fall back to local disk by default and enforce ServiceUnavailableException when STORAGE_STRICT_R2=true', async () => {
     const envKeys = [
       'STORAGE_DRIVER',
+      'STORAGE_STRICT_R2',
       'R2_ACCESS_KEY_ID',
       'R2_SECRET_ACCESS_KEY',
       'R2_ENDPOINT',
@@ -96,6 +97,7 @@ describe('StorageService', () => {
     );
 
     process.env.STORAGE_DRIVER = 'r2';
+    delete process.env.STORAGE_STRICT_R2;
     process.env.R2_ACCESS_KEY_ID = 'test-access-key';
     process.env.R2_SECRET_ACCESS_KEY = 'test-secret-key';
     process.env.R2_ENDPOINT = 'https://account.r2.cloudflarestorage.com';
@@ -111,7 +113,7 @@ describe('StorageService', () => {
       const send = jest
         .fn()
         .mockResolvedValueOnce({})
-        .mockRejectedValueOnce(uploadError);
+        .mockRejectedValue(uploadError);
       Reflect.set(r2Service, 's3Client', { send });
 
       const file = {
@@ -125,10 +127,18 @@ describe('StorageService', () => {
       const result = await r2Service.saveFile(file);
       expect(result.storageProvider).toBe('r2');
 
+      // By default (STORAGE_STRICT_R2 unset), R2 auth/transient errors fall back to persistent local /uploads
+      const fallbackResult = await r2Service.saveFile(file);
+      expect(fallbackResult.storageProvider).toBe('local');
+      expect(fallbackResult.url).toContain('/uploads/');
+      await r2Service.deleteFile(fallbackResult.filename);
+
+      // When STORAGE_STRICT_R2=true, failing R2 throws ServiceUnavailableException without local fallback
+      process.env.STORAGE_STRICT_R2 = 'true';
       await expect(
         r2Service.saveFile(file),
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
-      expect(send).toHaveBeenCalledTimes(2);
+      expect(send).toHaveBeenCalledTimes(4);
       expect(loggerSpy).toHaveBeenCalledWith(expect.stringContaining('"category":"permission_denied"'));
       expect(loggerSpy).toHaveBeenCalledWith(expect.stringContaining('"requestId":"request-123"'));
       expect(loggerSpy).not.toHaveBeenCalledWith(expect.stringContaining('R2 unavailable'));
