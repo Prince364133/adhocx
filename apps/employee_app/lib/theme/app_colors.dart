@@ -129,6 +129,11 @@ class AppColors {
   static const Color softLavender = Color(0xFFF7F4FB);
   static const Color lightLavender = Color(0xFFE5DCF4);
   static const Color employeeWelcomeCta = Color(0xFF4E24A2);
+  static const Color employeeWelcomeLabel = Color(0xFFE7DDF2);
+  static const Color employeeStaySignedInSurface = Color(0xFFF3EBF6);
+  static const Color employeeAuthScrim = Color(0x33000000);
+  static const Color employeeAuthPurpleScrim = Color(0x991E0758);
+  static const Color errorDisabled = Color(0xFFAF443E);
 
   // Employee home/profile reference colours.
   static const Color employeeHeader = Color(0xFF34006E);

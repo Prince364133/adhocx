@@ -418,10 +418,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final driverNameFinder = find.text('Arjun Reddy').first;
-    await tester.ensureVisible(driverNameFinder);
+    final driverName = find.text('Arjun Reddy').first;
+    await tester.ensureVisible(driverName);
     await tester.pumpAndSettle();
-    await tester.tap(driverNameFinder);
+    await tester.tap(driverName);
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -429,6 +429,24 @@ void main() {
     expect(find.text('Profile photo not available'), findsOneWidget);
     expect(find.text('Toyota Innova'), findsOneWidget);
     expect(find.text('TS09UB7845'), findsOneWidget);
+  });
+
+  testWidgets('active trip title keeps contrast in dark mode', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app(
+        const HomeUpcomingPickupScreen(),
+        dark: true,
+        dataProvider: _seededDataProvider(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final title = tester.widget<Text>(find.text('Login trip'));
+    expect(title.style?.color, AppColors.darkBrandAccent);
   });
 
   testWidgets('View all opens the upcoming trips screen', (tester) async {
@@ -527,7 +545,7 @@ void main() {
     }
 
     await pumpHeader(0);
-    expect(find.byIcon(Icons.warning_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
     expect(find.text('0'), findsNothing);
 
     await pumpHeader(2);
@@ -565,7 +583,7 @@ void main() {
         expect((callButton.icon as Icon).icon, Icons.call_rounded);
         expect(
           callButton.style?.backgroundColor?.resolve({}),
-          dark ? AppColors.successDarkContainer : AppColors.successContainer,
+          dark ? AppColors.darkSuccessContainer : AppColors.successContainer,
         );
       },
     );
@@ -663,8 +681,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.warning_rounded), findsNothing);
-    expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    expect(find.byIcon(Icons.notifications_outlined), findsNothing);
     expect(find.text('SOS'), findsNothing);
     expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
     expect(find.text('Upcoming trips'), findsNothing);

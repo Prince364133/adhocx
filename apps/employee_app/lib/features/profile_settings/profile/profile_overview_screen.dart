@@ -391,19 +391,31 @@ class _ProfileDetailsCard extends StatelessWidget {
                           AppTypography.caption(color: palette.textSecondary),
                     ),
                   ),
-                  OutlinedButton(
-                    onPressed: onRequestAddressChange,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: palette.accent,
-                      backgroundColor: palette.brandContainer,
-                      side: BorderSide(color: palette.accent),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: AppRadius.borderMd,
+                  Semantics(
+                    link: true,
+                    button: false,
+                    label: 'Request change',
+                    onTap: onRequestAddressChange,
+                    child: GestureDetector(
+                      onTap: onRequestAddressChange,
+                      behavior: HitTestBehavior.opaque,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: AppSpacing.sm,
+                        ),
+                        child: ExcludeSemantics(
+                          child: Text(
+                            'Request change',
+                            style: AppTypography.button(
+                              color: palette.accent,
+                            ).copyWith(
+                              decoration: TextDecoration.underline,
+                              decorationColor: palette.accent,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      'Request change',
-                      style: AppTypography.button(color: palette.accent),
                     ),
                   ),
                 ],

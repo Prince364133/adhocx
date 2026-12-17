@@ -80,7 +80,7 @@ class EmployeeHomeHeader extends StatelessWidget {
             _HeaderAction(
               background: AppColors.warningContainer,
               foreground: AppColors.warningText,
-              icon: Icons.warning_rounded,
+              icon: Icons.warning_amber_rounded,
               label: noShowCount > 0 ? '$noShowCount' : null,
               onTap: onNoShows!,
             ),
@@ -90,7 +90,7 @@ class EmployeeHomeHeader extends StatelessWidget {
             _HeaderAction(
               background: AppColors.primary,
               foreground: Colors.white,
-              icon: Icons.notifications_none_rounded,
+              icon: Icons.notifications_outlined,
               label: unreadCount > 0 ? '$unreadCount' : null,
               onTap: onNotifications!,
             ),

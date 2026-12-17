@@ -831,17 +831,14 @@ class _DriverContactCard extends StatelessWidget {
               tooltip: 'Call driver',
               onPressed: onCall,
               padding: EdgeInsets.zero,
-              style: IconButton.styleFrom(
-                backgroundColor: p.isDark
-                    ? AppColors.successDarkContainer
-                    : AppColors.successContainer,
-                foregroundColor:
-                    p.isDark ? AppColors.accentGreenLight : AppColors.success,
-                shape: const CircleBorder(),
-              ),
               constraints: const BoxConstraints.tightFor(
                 width: 48,
                 height: 48,
+              ),
+              style: IconButton.styleFrom(
+                backgroundColor: p.statusSuccessContainer,
+                foregroundColor: p.statusSuccessText,
+                shape: const CircleBorder(),
               ),
               icon: const Icon(Icons.call_rounded, size: 22),
             ),

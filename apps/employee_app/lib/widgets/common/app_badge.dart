@@ -42,7 +42,9 @@ class AppBadge extends StatelessWidget {
   Color _getBackgroundColor(bool isDark) {
     switch (variant) {
       case AppBadgeVariant.neutral:
-        return AppColors.surfaceElevatedDark;
+        return isDark
+            ? AppColors.surfaceElevatedDark
+            : AppColors.surfaceElevatedLight;
       case AppBadgeVariant.success:
         return isDark
             ? AppColors.darkSuccessContainer
@@ -61,7 +63,9 @@ class AppBadge extends StatelessWidget {
   Color _getTextColor(bool isDark) {
     switch (variant) {
       case AppBadgeVariant.neutral:
-        return AppColors.textSecondaryDark;
+        return isDark
+            ? AppColors.textSecondaryDark
+            : AppColors.textSecondaryLight;
       case AppBadgeVariant.success:
         return isDark ? AppColors.darkSuccessText : AppColors.successText;
       case AppBadgeVariant.warning:

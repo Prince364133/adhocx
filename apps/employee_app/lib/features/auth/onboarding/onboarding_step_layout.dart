@@ -88,7 +88,7 @@ class OnboardingStepLayout extends StatelessWidget {
                 tooltip: 'Next',
                 onPressed: onNext,
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.employeeHeader,
+                  backgroundColor: p.accent,
                   foregroundColor: Colors.white,
                 ),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 24),

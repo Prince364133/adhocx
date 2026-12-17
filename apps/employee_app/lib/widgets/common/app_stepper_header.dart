@@ -51,7 +51,7 @@ class AppStepperHeader extends StatelessWidget {
                             shape: BoxShape.circle,
                             color: isActive || isCompleted
                                 ? (isDark
-                                    ? AppColors.primaryLight
+                                    ? AppColors.darkBrandAccent
                                     : AppColors.primary)
                                 : (isDark
                                     ? AppColors.surfaceElevatedDark
@@ -59,7 +59,7 @@ class AppStepperHeader extends StatelessWidget {
                             border: Border.all(
                               color: isActive || isCompleted
                                   ? (isDark
-                                      ? AppColors.primaryLight
+                                      ? AppColors.darkBrandAccent
                                       : AppColors.primary)
                                   : (isDark
                                       ? AppColors.borderDark
@@ -92,7 +92,7 @@ class AppStepperHeader extends StatelessWidget {
                               height: 3,
                               color: isCompleted
                                   ? (isDark
-                                      ? AppColors.primaryLight
+                                      ? AppColors.darkBrandAccent
                                       : AppColors.primary)
                                   : (isDark
                                       ? AppColors.borderDark

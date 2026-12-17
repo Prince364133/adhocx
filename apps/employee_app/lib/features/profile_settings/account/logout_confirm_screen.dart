@@ -103,7 +103,7 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.error,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: const Color(0xFFAF443E),
+                        disabledBackgroundColor: AppColors.errorDisabled,
                         shape: RoundedRectangleBorder(
                           borderRadius: AppRadius.borderMd,
                         ),
@@ -147,7 +147,7 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                           ? null
                           : () => Navigator.of(context).maybePop(),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF3EBF6),
+                        backgroundColor: AppColors.employeeStaySignedInSurface,
                         foregroundColor: p.accent,
                         side: const BorderSide(
                           color: AppColors.employeeBorder,

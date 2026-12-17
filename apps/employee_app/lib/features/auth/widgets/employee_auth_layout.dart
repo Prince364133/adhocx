@@ -35,9 +35,9 @@ class EmployeeAuthPhotoBackdrop extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0x33000000),
-                Color(0x00000000),
-                Color(0x991E0758),
+                AppColors.employeeAuthScrim,
+                Colors.transparent,
+                AppColors.employeeAuthPurpleScrim,
                 AppColors.deepPurple,
               ],
               stops: [0, 0.38, 0.68, 1],

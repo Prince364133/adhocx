@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
+import '../../../theme/employee_palette.dart';
 import '../../maps/map_env.dart';
 
 class LiveWaitCountdown extends StatefulWidget {
@@ -71,6 +71,7 @@ class _LiveWaitCountdownState extends State<LiveWaitCountdown> {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     final mins = (_remainingSeconds ~/ 60).toString().padLeft(2, '0');
     final secs = (_remainingSeconds % 60).toString().padLeft(2, '0');
     return Container(
@@ -81,16 +82,16 @@ class _LiveWaitCountdownState extends State<LiveWaitCountdown> {
         vertical: widget.compact ? AppSpacing.xs : AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: AppColors.warningContainer,
+        color: p.statusWarningContainer,
         borderRadius: AppRadius.borderMd,
       ),
       child: Row(
         mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          const Icon(
+          Icon(
             Icons.timer_rounded,
             size: 16,
-            color: AppColors.warningText,
+            color: p.statusWarningText,
           ),
           SizedBox(width: widget.compact ? AppSpacing.xs : AppSpacing.sm),
           if (widget.compact)
@@ -102,7 +103,7 @@ class _LiveWaitCountdownState extends State<LiveWaitCountdown> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.caption(
-                  color: AppColors.warningText,
+                  color: p.statusWarningText,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -114,7 +115,7 @@ class _LiveWaitCountdownState extends State<LiveWaitCountdown> {
                     ? 'Waiting time: $mins:$secs remaining'
                     : 'Waiting time expired · 00:00',
                 style: AppTypography.caption(
-                  color: AppColors.warningText,
+                  color: p.statusWarningText,
                   fontWeight: FontWeight.w700,
                 ),
               ),

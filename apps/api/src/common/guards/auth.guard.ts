@@ -1,5 +1,11 @@
 import { createSecretKey, KeyObject } from 'crypto';
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 
@@ -40,6 +46,8 @@ function hmacKey(secret: string): KeyObject {
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
+  private readonly logger = new Logger(JwtAuthGuard.name);
+
   constructor(
     private jwtService: JwtService,
     private configService: ConfigService,
@@ -63,57 +71,76 @@ export class JwtAuthGuard implements CanActivate {
     if (!token) {
       throw new UnauthorizedException('Missing or invalid Authorization header');
     }
-    try {
-      if (this.redisService) {
-        const isBlacklisted = await this.redisService.isTokenBlacklisted(token);
-        if (isBlacklisted) {
-          throw new UnauthorizedException('Token has been revoked');
-        }
+    if (this.redisService) {
+      const isBlacklisted = await this.redisService.isTokenBlacklisted(token);
+      if (isBlacklisted) {
+        throw new UnauthorizedException('Token has been revoked');
       }
-
-      const secret = this.configService.get<string>('auth.jwtAccessSecret') || resolveJwtSecret('access');
-      const payload = await this.jwtService.verifyAsync(token, { secret: hmacKey(secret) as any });
-      const userId = payload.id || payload.sub;
-
-      if (this.redisService && userId) {
-        const isRevoked = await this.redisService.isUserRevoked(userId);
-        if (isRevoked) {
-          throw new UnauthorizedException('User account has been suspended or session revoked');
-        }
-        if (typeof this.redisService.getMinTokenIssuedAt === 'function' && payload.iat != null) {
-          const minIat = await this.redisService.getMinTokenIssuedAt(userId);
-          if (minIat != null && Number(payload.iat) < minIat) {
-            throw new UnauthorizedException('Session expired after password update. Please sign in again.');
-          }
-        }
-      } else if (userId && this.db?.user?.findUnique) {
-        const userRow = await this.db.user
-          .findUnique({ where: { id: userId }, select: { status: true } })
-          .catch(() => null);
-        if (
-          userRow &&
-          (userRow.status === 'DISABLED' ||
-            userRow.status === 'SUSPENDED' ||
-            userRow.status === 'DEACTIVATED')
-        ) {
-          throw new UnauthorizedException('User account is disabled or suspended');
-        }
-      }
-
-      request.user = {
-        ...payload,
-        id: userId,
-      };
-      // Raw token for the stream-ticket endpoint; its hash lets live streams match a logout.
-      request.accessToken = token;
-      request.streamTokenHash = hashToken(token);
-      return true;
-    } catch (err) {
-      if (err instanceof UnauthorizedException) {
-        throw err;
-      }
-      throw new UnauthorizedException('Token is invalid or expired');
     }
+
+    const secret =
+      this.configService.get<string>('auth.jwtAccessSecret') ||
+      resolveJwtSecret('access');
+    let payload: any;
+    try {
+      payload = await this.jwtService.verifyAsync(token, {
+        secret: hmacKey(secret) as any,
+      });
+    } catch (error) {
+      const jwtErrorNames = [
+        'JsonWebTokenError',
+        'NotBeforeError',
+        'TokenExpiredError',
+      ];
+      if (error instanceof Error && jwtErrorNames.includes(error.name)) {
+        this.logger.warn(`JWT verification failed: ${error.message}`);
+        throw new UnauthorizedException('Token is invalid or expired');
+      }
+      throw error;
+    }
+
+    const userId = payload.id || payload.sub;
+
+    if (this.redisService && userId) {
+      const isRevoked = await this.redisService.isUserRevoked(userId);
+      if (isRevoked) {
+        throw new UnauthorizedException(
+          'User account has been suspended or session revoked',
+        );
+      }
+      if (
+        typeof this.redisService.getMinTokenIssuedAt === 'function' &&
+        payload.iat != null
+      ) {
+        const minIat = await this.redisService.getMinTokenIssuedAt(userId);
+        if (minIat != null && Number(payload.iat) < minIat) {
+          throw new UnauthorizedException(
+            'Session expired after password update. Please sign in again.',
+          );
+        }
+      }
+    } else if (userId && this.db?.user?.findUnique) {
+      const userRow = await this.db.user
+        .findUnique({ where: { id: userId }, select: { status: true } })
+        .catch(() => null);
+      if (
+        userRow &&
+        (userRow.status === 'DISABLED' ||
+          userRow.status === 'SUSPENDED' ||
+          userRow.status === 'DEACTIVATED')
+      ) {
+        throw new UnauthorizedException('User account is disabled or suspended');
+      }
+    }
+
+    request.user = {
+      ...payload,
+      id: userId,
+    };
+    // Raw token for the stream-ticket endpoint; its hash lets live streams match a logout.
+    request.accessToken = token;
+    request.streamTokenHash = hashToken(token);
+    return true;
   }
 
   private async authenticateTicket(request: any, ticket: string): Promise<boolean> {
