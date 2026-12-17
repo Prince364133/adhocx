@@ -752,7 +752,7 @@ export default function EmployeeDirectory({
   const [areaFilter, setAreaFilter] = useState('');
   const [genderFilter, setGenderFilter] = useState('');
   const [quickChip, setQuickChip] = useState<EmployeeQuickChip>('ALL');
-  const [page, setPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   // Server-paginated page slice (used when no client-only filter is active)
   const [serverEmployees, setServerEmployees] = useState<EmployeeRecord[]>([]);
@@ -802,8 +802,6 @@ export default function EmployeeDirectory({
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<'delete' | 'activate' | 'deactivate' | null>(null);
-  const [bulkManagerId, setBulkManagerId] = useState('');
-  const [bulkShiftId, setBulkShiftId] = useState('');
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [importData, setImportData] = useState<any[] | null>(null);
   const [importing, setImporting] = useState(false);
@@ -870,7 +868,7 @@ export default function EmployeeDirectory({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchInput);
-      setPage(1);
+      setVisibleCount(PAGE_SIZE);
     }, 280);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
@@ -1137,7 +1135,7 @@ export default function EmployeeDirectory({
   const serverIsActiveParam =
     quickChip === 'ACTIVE' ? 'true' : quickChip === 'INACTIVE' ? 'false' : undefined;
 
-  const loadServerPage = useCallback(async () => {
+  const loadServerPage = useCallback(async (targetPage: number, append: boolean) => {
     if (hasClientOnlyFilter) return;
     const reqId = ++tableRequestSeq.current;
     if (sessionStatus === 'loading') return;
@@ -1149,18 +1147,23 @@ export default function EmployeeDirectory({
       return;
     }
 
-    setTableLoading(true);
+    if (!append) setTableLoading(true);
     setTableError(null);
     try {
       const result = await employeeApi.list(tenantId, {
         search: debouncedSearch.trim() || undefined,
         isActive: serverIsActiveParam,
-        page,
+        page: targetPage,
         limit: PAGE_SIZE,
       });
       if (reqId !== tableRequestSeq.current) return;
-      setServerEmployees(result.items.map(mapEmployee));
       setServerTotal(result.pagination.total);
+      const incoming = result.items.map(mapEmployee);
+      setServerEmployees((previous) => {
+        if (!append) return incoming;
+        const seen = new Set(previous.map((employee) => employee.id));
+        return [...previous, ...incoming.filter((employee) => !seen.has(employee.id))];
+      });
     } catch (requestError) {
       if (reqId === tableRequestSeq.current) {
         setTableError(
@@ -1170,19 +1173,20 @@ export default function EmployeeDirectory({
         );
       }
     } finally {
-      if (reqId === tableRequestSeq.current) setTableLoading(false);
+      if (reqId === tableRequestSeq.current && !append) setTableLoading(false);
     }
   }, [
     debouncedSearch,
     hasClientOnlyFilter,
-    page,
     serverIsActiveParam,
     sessionStatus,
     tenantId,
   ]);
 
   useEffect(() => {
-    void loadServerPage();
+    setServerEmployees([]);
+    setServerTotal(0);
+    void loadServerPage(1, false);
   }, [loadServerPage, refreshKey]);
 
   // Client-filtered dataset when Area / Gender / Needs attention / No manager filters are active
@@ -1217,15 +1221,52 @@ export default function EmployeeDirectory({
 
   const displayedEmployees = useMemo(() => {
     if (!hasClientOnlyFilter) return serverEmployees;
-    const start = (page - 1) * PAGE_SIZE;
-    return filteredEmployees.slice(start, start + PAGE_SIZE);
-  }, [filteredEmployees, hasClientOnlyFilter, page, serverEmployees]);
+    return filteredEmployees.slice(0, visibleCount);
+  }, [filteredEmployees, hasClientOnlyFilter, serverEmployees, visibleCount]);
 
-  const displayedTotal = hasClientOnlyFilter ? filteredEmployees.length : serverTotal;
   const effectiveTableLoading = hasClientOnlyFilter
     ? summaryLoading || (quickChip === 'NEEDS_ATTENTION' && attendanceLoading)
     : tableLoading;
   const effectiveTableError = hasClientOnlyFilter ? summaryError : tableError;
+
+  // Infinite scroll: load the next batch when the sentinel nears the viewport
+  const hasMoreEmployees = hasClientOnlyFilter
+    ? visibleCount < filteredEmployees.length
+    : serverTotal > 0 && serverEmployees.length < serverTotal;
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const loadingMoreRef = useRef(false);
+
+  const loadMoreEmployees = useCallback(() => {
+    if (loadingMoreRef.current || effectiveTableLoading || !hasMoreEmployees) return;
+    if (hasClientOnlyFilter) {
+      setVisibleCount((count) => count + PAGE_SIZE);
+      return;
+    }
+    loadingMoreRef.current = true;
+    const nextPage = Math.floor(serverEmployees.length / PAGE_SIZE) + 1;
+    void loadServerPage(nextPage, true).finally(() => {
+      loadingMoreRef.current = false;
+    });
+  }, [
+    effectiveTableLoading,
+    hasClientOnlyFilter,
+    hasMoreEmployees,
+    loadServerPage,
+    serverEmployees.length,
+  ]);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMoreEmployees();
+      },
+      { rootMargin: '600px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loadMoreEmployees, displayedEmployees.length, hasMoreEmployees]);
 
   // Derived summaries
   const workforceSummary = useMemo(
@@ -1268,7 +1309,7 @@ export default function EmployeeDirectory({
         active: quickChip === 'ALL' && !areaFilter && !genderFilter,
         onClick: () => {
           setQuickChip('ALL');
-          setPage(1);
+          setVisibleCount(PAGE_SIZE);
         },
       },
     },
@@ -1284,7 +1325,7 @@ export default function EmployeeDirectory({
         active: quickChip === 'ACTIVE',
         onClick: () => {
           setQuickChip((cur) => (cur === 'ACTIVE' ? 'ALL' : 'ACTIVE'));
-          setPage(1);
+          setVisibleCount(PAGE_SIZE);
         },
       },
     },
@@ -1300,7 +1341,7 @@ export default function EmployeeDirectory({
         active: quickChip === 'INACTIVE',
         onClick: () => {
           setQuickChip((cur) => (cur === 'INACTIVE' ? 'ALL' : 'INACTIVE'));
-          setPage(1);
+          setVisibleCount(PAGE_SIZE);
         },
       },
     },
@@ -1315,7 +1356,7 @@ export default function EmployeeDirectory({
         active: quickChip === 'NEEDS_ATTENTION',
         onClick: () => {
           setQuickChip((cur) => (cur === 'NEEDS_ATTENTION' ? 'ALL' : 'NEEDS_ATTENTION'));
-          setPage(1);
+          setVisibleCount(PAGE_SIZE);
         },
       },
     },
@@ -1527,7 +1568,7 @@ export default function EmployeeDirectory({
     setAreaFilter('');
     setGenderFilter('');
     setQuickChip('ALL');
-    setPage(1);
+    setVisibleCount(PAGE_SIZE);
   };
 
   const openEditor = (employee: EmployeeRecord | null) => {
@@ -1581,47 +1622,6 @@ export default function EmployeeDirectory({
     } finally {
       setBulkProcessing(false);
       setBulkAction(null);
-    }
-  };
-
-  const handleBulkAssignManager = async () => {
-    if (!tenantId || !canAssignManager || !bulkManagerId || selectedEmployeeIds.size === 0) return;
-    setBulkProcessing(true);
-    try {
-      const ids = Array.from(selectedEmployeeIds);
-      await Promise.all(
-        ids.map((id) => employeeApi.update(tenantId, id, { managerUserId: bulkManagerId })),
-      );
-      notify(`Assigned manager to ${ids.length} employee${ids.length === 1 ? '' : 's'}.`);
-      setBulkManagerId('');
-      setSelectedEmployeeIds(new Set());
-      setRefreshKey((key) => key + 1);
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'Failed to assign manager.');
-    } finally {
-      setBulkProcessing(false);
-    }
-  };
-
-  const handleBulkChangeShift = async () => {
-    if (!tenantId || !canWrite || !bulkShiftId || selectedEmployeeIds.size === 0) return;
-    const targetShift = shiftTemplates.find((s) => s.id === bulkShiftId);
-    if (!targetShift) return;
-    setBulkProcessing(true);
-    try {
-      const ids = Array.from(selectedEmployeeIds);
-      const mergedIds = Array.from(new Set([...(targetShift.employeeIds ?? []), ...ids]));
-      await schedulingApi.updateShiftTemplate(tenantId, targetShift.id, {
-        employeeIds: mergedIds,
-      });
-      notify(`Updated shift to ${targetShift.name} for ${ids.length} employee${ids.length === 1 ? '' : 's'}.`);
-      setBulkShiftId('');
-      setSelectedEmployeeIds(new Set());
-      setRefreshKey((key) => key + 1);
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'Failed to update shift assignments.');
-    } finally {
-      setBulkProcessing(false);
     }
   };
 
@@ -1825,7 +1825,7 @@ export default function EmployeeDirectory({
             type="button"
             className={styles.secondaryButton}
             onClick={exportCsv}
-            disabled={effectiveTableLoading || displayedTotal === 0}
+            disabled={effectiveTableLoading || displayedEmployees.length === 0}
           >
             <Download size={15} /> Export CSV
           </button>
@@ -1930,7 +1930,7 @@ export default function EmployeeDirectory({
           error={summaryError}
           onSelectArea={(area) => {
             setAreaFilter(area);
-            setPage(1);
+            setVisibleCount(PAGE_SIZE);
           }}
           onOpenAllAreas={() => setShowAllAreasModal(true)}
         />
@@ -1950,8 +1950,6 @@ export default function EmployeeDirectory({
       {/* Directory Table */}
       <EmployeeTable
         employees={displayedEmployees}
-        totalCount={displayedTotal}
-        page={page}
         pageSize={PAGE_SIZE}
         loading={effectiveTableLoading}
         loadError={effectiveTableError}
@@ -1960,44 +1958,34 @@ export default function EmployeeDirectory({
         shiftNamesByEmployee={shiftNamesByEmployee}
         shiftLoading={shiftLoading}
         shiftLoadError={shiftLoadError}
-        shiftTemplates={shiftTemplates}
         managers={managers}
         managerAccess={managerAccess}
         canWrite={canWrite}
-        canAssignManager={canAssignManager}
         searchInput={searchInput}
         areaFilter={areaFilter}
         genderFilter={genderFilter}
         quickChip={quickChip}
         areaOptions={areaOptions}
         selectedIds={selectedEmployeeIds}
-        bulkManagerId={bulkManagerId}
-        bulkShiftId={bulkShiftId}
         bulkProcessing={bulkProcessing}
         onSearchChange={setSearchInput}
         onAreaChange={(value) => {
           setAreaFilter(value);
-          setPage(1);
+          setVisibleCount(PAGE_SIZE);
         }}
         onGenderChange={(value) => {
           setGenderFilter(value);
-          setPage(1);
+          setVisibleCount(PAGE_SIZE);
         }}
         onChipChange={(chip) => {
           setQuickChip(chip);
-          setPage(1);
+          setVisibleCount(PAGE_SIZE);
         }}
         onClearFilters={clearFilters}
         onToggleSelect={toggleSelectEmployee}
         onToggleSelectAllOnPage={toggleSelectAllOnPage}
-        onClearSelection={() => setSelectedEmployeeIds(new Set())}
-        onBulkManagerIdChange={setBulkManagerId}
-        onBulkShiftIdChange={setBulkShiftId}
-        onBulkAssignManager={() => void handleBulkAssignManager()}
-        onBulkChangeShift={() => void handleBulkChangeShift()}
         onExportSelected={exportSelectedCsv}
         onBulkAction={(action) => setBulkAction(action)}
-        onPageChange={setPage}
         onRowClick={(emp) => {
           setSelectedEmployee(emp);
           setDrawerMode('view');
@@ -2006,6 +1994,7 @@ export default function EmployeeDirectory({
         onDeleteClick={(emp) => setDeleteTarget(emp)}
         onRetry={() => setRefreshKey((key) => key + 1)}
       />
+      <div ref={loadMoreRef} aria-hidden="true" style={{ height: 1 }} />
 
       <p className={styles.dataNotice}>
         <span /> This page reads and writes employee records through the authenticated tenant API.
@@ -2023,7 +2012,7 @@ export default function EmployeeDirectory({
         selectedArea={areaFilter}
         onSelectArea={(area) => {
           setAreaFilter(area);
-          setPage(1);
+          setVisibleCount(PAGE_SIZE);
         }}
         onClose={() => setShowAllAreasModal(false)}
       />

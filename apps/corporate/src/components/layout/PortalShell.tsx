@@ -17,7 +17,6 @@ import {
   Building,
   Building2,
   CalendarX,
-  Headphones,
   ShieldAlert,
   X,
   ChevronDown,
@@ -32,6 +31,7 @@ import { notificationsApi } from '../../lib/api/corporate';
 import { resolveNotificationDestination } from '../../lib/notificationLinks';
 import type { InAppNotificationItem } from '../../lib/api/types';
 import { ThemeToggle } from '../common/Theme/ThemeToggle';
+import { BackToTopButton } from '../common/BackToTopButton';
 
 const CorporateFaqDropdown = dynamic(
   () => import('./CorporateFaqDropdown').then((mod) => mod.CorporateFaqDropdown),
@@ -60,7 +60,6 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Billing & Invoices',
     icon: <Receipt size={18} />,
   },
-  { href: '/employee-support', label: 'Employee Support', icon: <Headphones size={18} /> },
   { href: '/support', label: 'Support', icon: <LifeBuoy size={18} /> },
   { href: '/company-profile', label: 'Company Profile', icon: <Building size={18} /> },
 ];
@@ -94,11 +93,15 @@ function computeProfileInitials(companyName?: string | null, fallbackName?: stri
   return 'C';
 }
 
+const SIDEBAR_EXPANDED_WIDTH = 240;
+const SIDEBAR_COLLAPSED_WIDTH = 64;
+
 function Sidebar() {
   const pathname = usePathname() ?? '';
   const { corporateRole, can } = useSession();
-  const [billingOpen, setBillingOpen] = useState(() => pathname.startsWith('/billing'));
-  const headerBlockHeight = corporateRole === 'TRANSPORT' ? 60 : 96;
+  const [billingOpen, setBillingOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const headerBlockHeight = 60;
 
   const filteredNavItems = NAV_ITEMS.filter((item) => {
     if (item.permission && !can(item.permission)) {
@@ -114,29 +117,37 @@ function Sidebar() {
 
   return (
     <aside
+      onMouseEnter={() => setExpanded(true)}
+      onMouseLeave={() => {
+        setExpanded(false);
+        setBillingOpen(false);
+      }}
       style={{
-        width: 240,
+        width: expanded ? SIDEBAR_EXPANDED_WIDTH : SIDEBAR_COLLAPSED_WIDTH,
         backgroundColor: 'var(--sidebar-bg)',
         borderRight: '1px solid var(--sidebar-border)',
         flexShrink: 0,
         height: `calc(100vh - ${headerBlockHeight}px)`,
         position: 'sticky',
         top: headerBlockHeight,
+        overflowX: 'hidden',
         overflowY: 'auto',
-        padding: '16px 12px',
+        padding: expanded ? '16px 12px' : '16px 8px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        transition: 'background-color 0.2s ease, border-color 0.2s ease',
+        transition: 'width 0.22s ease, padding 0.22s ease, background-color 0.2s ease, border-color 0.2s ease',
       }}
       className="hide-narrow"
     >
       <div>
         {/* Brand Label inside Sidebar */}
-        <div style={{ padding: '0 8px 16px 8px', borderBottom: '1px solid var(--border-subtle)', marginBottom: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--sidebar-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Corporate Portal
-          </div>
+        <div style={{ padding: '0 8px 16px 8px', borderBottom: '1px solid var(--border-subtle)', marginBottom: 12, overflow: 'hidden' }}>
+          {expanded && (
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--sidebar-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+              Corporate Portal
+            </div>
+          )}
         </div>
 
         {/* Navigation List */}
@@ -145,18 +156,24 @@ function Sidebar() {
             const active = isActive(pathname, item.href);
             if (item.children) {
               return (
-                <div key={item.href}>
+                <div
+                  key={item.href}
+                  onMouseEnter={() => setBillingOpen(true)}
+                  onMouseLeave={() => setBillingOpen(false)}
+                >
                   <div style={{ display: 'flex', alignItems: 'center' }}>
                     <Link
                       href={item.href}
+                      title={item.label}
                       aria-current={active && pathname === item.href ? 'page' : undefined}
                       onClick={() => setBillingOpen(true)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
+                        justifyContent: expanded ? 'flex-start' : 'center',
                         flex: 1,
                         minWidth: 0,
-                        padding: '9px 12px',
+                        padding: expanded ? '9px 12px' : '9px 0',
                         borderRadius: 'var(--radius-md)',
                         textDecoration: 'none',
                         fontSize: 13,
@@ -166,28 +183,42 @@ function Sidebar() {
                         transition: 'background-color 0.15s ease, color 0.15s ease',
                       }}
                     >
-                      <span style={{ color: active ? 'var(--sidebar-active-text)' : 'var(--text-muted)', display: 'flex', marginRight: 10 }}>
+                      <span style={{ color: active ? 'var(--sidebar-active-text)' : 'var(--text-muted)', display: 'flex', marginRight: expanded ? 10 : 0, transition: 'margin 0.2s ease' }}>
                         {item.icon}
                       </span>
-                      <span>{item.label}</span>
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          whiteSpace: 'nowrap',
+                          maxWidth: expanded ? 160 : 0,
+                          opacity: expanded ? 1 : 0,
+                          transition: 'max-width 0.2s ease, opacity 0.15s ease',
+                        }}
+                      >
+                        {item.label}
+                      </span>
                     </Link>
                     <button
                       type="button"
                       aria-label={`${billingOpen ? 'Collapse' : 'Expand'} ${item.label}`}
                       aria-expanded={billingOpen}
+                      tabIndex={expanded ? 0 : -1}
                       onClick={() => setBillingOpen((open) => !open)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        width: 34,
+                        width: expanded ? 34 : 0,
                         height: 36,
-                        marginLeft: 2,
+                        marginLeft: expanded ? 2 : 0,
                         border: 0,
                         borderRadius: 'var(--radius-md)',
                         color: active ? 'var(--sidebar-active-text)' : 'var(--text-muted)',
                         backgroundColor: active ? 'var(--sidebar-active-bg)' : 'transparent',
                         cursor: 'pointer',
+                        overflow: 'hidden',
+                        opacity: expanded ? 1 : 0,
+                        transition: 'width 0.2s ease, margin 0.2s ease, opacity 0.15s ease',
                       }}
                     >
                       <ChevronDown
@@ -199,7 +230,7 @@ function Sidebar() {
                       />
                     </button>
                   </div>
-                  {billingOpen && (
+                  {billingOpen && expanded && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 3, padding: '4px 0 4px 16px' }}>
                       {item.children.map((child) => {
                         const childActive = isActive(pathname, child.href);
@@ -238,12 +269,13 @@ function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
+                title={item.label}
                 aria-current={active ? 'page' : undefined}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '9px 12px',
+                  justifyContent: expanded ? 'space-between' : 'center',
+                  padding: expanded ? '9px 12px' : '9px 0',
                   borderRadius: 'var(--radius-md)',
                   textDecoration: 'none',
                   fontSize: 13,
@@ -253,14 +285,24 @@ function Sidebar() {
                   transition: 'background-color 0.15s ease, color 0.15s ease',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ color: active ? 'var(--sidebar-active-text)' : 'var(--text-muted)', display: 'flex' }}>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <span style={{ color: active ? 'var(--sidebar-active-text)' : 'var(--text-muted)', display: 'flex', marginRight: expanded ? 10 : 0, transition: 'margin 0.2s ease' }}>
                     {item.icon}
                   </span>
-                  <span>{item.label}</span>
+                  <span
+                    style={{
+                      overflow: 'hidden',
+                      whiteSpace: 'nowrap',
+                      maxWidth: expanded ? 160 : 0,
+                      opacity: expanded ? 1 : 0,
+                      transition: 'max-width 0.2s ease, opacity 0.15s ease',
+                    }}
+                  >
+                    {item.label}
+                  </span>
                 </div>
 
-                {item.badge && (
+                {item.badge && expanded && (
                   <span
                     style={{
                       fontSize: 10,
@@ -1118,6 +1160,7 @@ function PortalShellFrame({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+      <BackToTopButton />
     </div>
   );
 }

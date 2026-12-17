@@ -18,6 +18,30 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_GOOGLE_MAPS_KEY: googleMapsBrowserKey,
   },
+  async redirects() {
+    return [
+      {
+        source: '/employee-support',
+        destination: '/support',
+        permanent: false,
+      },
+      {
+        source: '/employee-support/:path*',
+        destination: '/support',
+        permanent: false,
+      },
+      {
+        source: '/manager/employee-support',
+        destination: '/support',
+        permanent: false,
+      },
+      {
+        source: '/manager/employee-support/:path*',
+        destination: '/support',
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {

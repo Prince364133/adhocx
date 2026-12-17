@@ -32,19 +32,19 @@ describe('buildStructuredDestination', () => {
   });
 
   it('deep links a ticket notification to the ticket drawer', () => {
-    expect(buildStructuredDestination({ ticketId: 't-123' })).toBe('/employee-support?ticket=t-123');
+    expect(buildStructuredDestination({ ticketId: 't-123' })).toBe('/support?ticket=t-123');
   });
 
   it('includes message and activity params for reply notifications', () => {
     expect(
       buildStructuredDestination({ ticketId: 't-1', messageId: 'm-9' }),
-    ).toBe('/employee-support?ticket=t-1&message=m-9');
+    ).toBe('/support?ticket=t-1&message=m-9');
     expect(
       buildStructuredDestination({ ticketId: 't-1', activityId: 'a-7' }),
-    ).toBe('/employee-support?ticket=t-1&activity=a-7');
+    ).toBe('/support?ticket=t-1&activity=a-7');
     expect(
       buildStructuredDestination({ ticketId: 't-1', messageId: 'm-9', activityId: 'a-7' }),
-    ).toBe('/employee-support?ticket=t-1&message=m-9&activity=a-7');
+    ).toBe('/support?ticket=t-1&message=m-9&activity=a-7');
   });
 
   it('maps other module resource ids to their detail views', () => {
@@ -72,23 +72,23 @@ describe('resolveNotificationDestination', () => {
 
   it('deep links ticket_created notifications', () => {
     const dest = resolveNotificationDestination(
-      notification({ ticketId: 't-1', kind: 'ticket_created', actionUrl: '/employee-support' }),
+      notification({ ticketId: 't-1', kind: 'ticket_created', actionUrl: '/support' }),
     );
-    expect(dest).toBe('/employee-support?ticket=t-1');
+    expect(dest).toBe('/support?ticket=t-1');
   });
 
   it('deep links ticket_reply notifications to the exact message', () => {
     const dest = resolveNotificationDestination(
       notification({ ticketId: 't-1', kind: 'ticket_reply', messageId: 'm-42' }),
     );
-    expect(dest).toBe('/employee-support?ticket=t-1&message=m-42');
+    expect(dest).toBe('/support?ticket=t-1&message=m-42');
   });
 
   it('deep links ticket_status and ticket_reopened notifications', () => {
     for (const kind of ['ticket_status', 'ticket_reopened']) {
       expect(
-        resolveNotificationDestination(notification({ ticketId: 't-2', kind, actionUrl: '/employee-support' })),
-      ).toBe('/employee-support?ticket=t-2');
+        resolveNotificationDestination(notification({ ticketId: 't-2', kind, actionUrl: '/support' })),
+      ).toBe('/support?ticket=t-2');
     }
   });
 
@@ -96,7 +96,7 @@ describe('resolveNotificationDestination', () => {
     const dest = resolveNotificationDestination(
       notification({ ticketId: 't-3', ticketNumber: 'TCK-1', messageId: 'm-7', senderRole: 'EMPLOYEE' }),
     );
-    expect(dest).toBe('/employee-support?ticket=t-3&message=m-7');
+    expect(dest).toBe('/support?ticket=t-3&message=m-7');
   });
 
   it('honours explicit actionUrl for whitelisted module paths', () => {
@@ -145,7 +145,7 @@ describe('resolveNotificationDestination', () => {
     const dest = resolveNotificationDestination(
       notification({ ticketId: 't-1', actionUrl: 'https://evil.example.com' }),
     );
-    expect(dest).toBe('/employee-support?ticket=t-1');
+    expect(dest).toBe('/support?ticket=t-1');
     expect(dest?.startsWith('/')).toBe(true);
   });
 
@@ -160,13 +160,22 @@ describe('resolveNotificationDestination', () => {
     const dest = resolveNotificationDestination(
       notification({ ticketId: 't-1', actionUrl: '/settings/routing' }),
     );
-    expect(dest).toBe('/employee-support?ticket=t-1');
+    expect(dest).toBe('/support?ticket=t-1');
   });
 
   it('deepens a same-module actionUrl with structured ids', () => {
     const dest = resolveNotificationDestination(
-      notification({ ticketId: 't-1', messageId: 'm-1', actionUrl: '/employee-support?foo=bar' }),
+      notification({ ticketId: 't-1', messageId: 'm-1', actionUrl: '/support?foo=bar' }),
     );
-    expect(dest).toBe('/employee-support?ticket=t-1&message=m-1');
+    expect(dest).toBe('/support?ticket=t-1&message=m-1');
+  });
+
+  it('rewrites legacy /employee-support actionUrls to /support', () => {
+    expect(
+      resolveNotificationDestination(notification({ actionUrl: '/employee-support' })),
+    ).toBe('/support');
+    expect(
+      resolveNotificationDestination(notification({ actionUrl: '/manager/employee-support?x=1' })),
+    ).toBe('/support?x=1');
   });
 });

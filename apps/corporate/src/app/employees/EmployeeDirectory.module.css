@@ -118,6 +118,8 @@
   padding: 13px 16px;
 }
 
+.toolbar .searchBox { flex: 1 1 100%; }
+
 .searchBox {
   display: flex;
   height: 36px;
@@ -803,6 +805,9 @@
   padding: 0 16px 12px;
   border-bottom: 1px solid var(--border-subtle);
 }
+
+.chipRow .filterSelect { height: 28px; min-width: 118px; }
+.chipRow .clearFilters { margin-left: auto; }
 
 .filterChip {
   display: inline-flex;

@@ -136,7 +136,10 @@ export default function BillingOverviewPage() {
       {loadError && <div role="alert" className="surface-card" style={{ padding: 16, color: '#B91C1C' }}>{loadError}</div>}
 
       {/* Billing metrics */}
-      <div className="metric-grid">
+      <div
+        className="metric-grid"
+        style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }}
+      >
         <MetricCard
           label="Total Billed"
           value={formatPaiseToRupees(totalBilledPaise)}

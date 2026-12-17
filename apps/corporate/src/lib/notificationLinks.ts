@@ -3,7 +3,6 @@ import type { InAppNotificationItem } from './api/types';
 const ALLOWED_DESTINATIONS = new Set([
   '/dashboard',
   '/employees',
-  '/employee-support',
   '/billing',
   '/billing/invoices',
   '/billing/disputes',
@@ -57,11 +56,11 @@ export function buildStructuredDestination(
 ): string | null {
   if (!data || typeof data !== 'object') return null;
 
-  // Employee support tickets — the only persisted portal notification family.
-  // Supports exact ticket, exact conversation message, and exact activity entry.
+  // Support tickets — employee-raised tickets are handled on the unified
+  // Support page. Supports exact ticket, message, and activity entry.
   const ticketId = safeId(data.ticketId);
   if (ticketId) {
-    return `/employee-support${qs({
+    return `/support${qs({
       ticket: ticketId,
       message: safeId(data.messageId),
       activity: safeId(data.activityId),
@@ -130,7 +129,10 @@ function resolveActionUrlDestination(
   try {
     const url = new URL(candidate, window.location.origin);
     if (url.origin !== window.location.origin) return null;
-    const path = url.pathname.replace(/\/+$/, '') || '/';
+    // Legacy notifications may still carry the removed /employee-support path.
+    const path = (url.pathname.replace(/\/+$/, '') || '/')
+      .replace(/^\/employee-support$/, '/support')
+      .replace(/^\/manager\/employee-support$/, '/support');
     const isInvoiceDetail = /^\/billing\/invoices\/[^/]+$/.test(path);
     const isRouteDetail = /^\/routes\/[^/]+$/.test(path);
     const isTicketDetail = /^\/support\/tickets\/[^/]+$/.test(path);
