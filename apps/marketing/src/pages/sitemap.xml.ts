@@ -24,7 +24,9 @@ const escapeXml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export const GET: APIRoute = () => {
-  const staticPaths = Object.keys(pageModules).map((file) => {
+  const staticPaths = Object.keys(pageModules)
+    .filter((file) => !file.includes('['))
+    .map((file) => {
     const name = file.replace('./', '').replace('.astro', '');
     const routePath = name === 'index' ? '/' : `/${name}`;
     const sourceFile = path.join('src/pages', file.replace('./', ''));
