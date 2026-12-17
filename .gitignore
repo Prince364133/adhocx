@@ -26,6 +26,9 @@ apps/employee_app/android/local.properties
 apps/mobile/web/maps-config.js
 apps/mobile/android/local.properties
 apps/mobile/ios/Flutter/Maps.xcconfig
+apps/vendor_app/web/maps-config.js
+apps/vendor_app/android/local.properties
+apps/vendor_app/ios/Flutter/Maps.xcconfig
 .packages
 *.apk
 *.aab

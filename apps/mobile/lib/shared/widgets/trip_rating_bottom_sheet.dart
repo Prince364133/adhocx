@@ -4,7 +4,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../../services/user_service.dart';
 import '../../services/driver_service.dart';
 import '../../core/networking/api_client.dart';
 
@@ -169,19 +168,11 @@ class _TripRatingBottomSheetState extends State<TripRatingBottomSheet> {
     ].join('\n');
 
     try {
-      if (widget.isReviewingDriver) {
-        await UserService.instance.submitReview(
-          tripId: widget.tripId,
-          rating: _rating,
-          feedback: comments.isNotEmpty ? comments : null,
-        );
-      } else {
-        await DriverService.instance.submitReview(
-          tripId: widget.tripId,
-          rating: _rating,
-          feedback: comments.isNotEmpty ? comments : null,
-        );
-      }
+      await DriverService.instance.submitReview(
+        tripId: widget.tripId,
+        rating: _rating,
+        feedback: comments.isNotEmpty ? comments : null,
+      );
 
       await TripRatingBottomSheet.markTripAsRated(widget.tripId);
       if (mounted) {

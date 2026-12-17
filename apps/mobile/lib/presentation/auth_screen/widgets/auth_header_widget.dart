@@ -18,7 +18,6 @@ class AuthHeaderWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final languageProvider = context.watch<LanguageProvider>();
-    final isDriver = role == 'DRIVER';
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
@@ -61,7 +60,7 @@ class AuthHeaderWidget extends StatelessWidget {
 
         // Portal Heading
         Text(
-          isDriver ? 'AdhocX Driver' : 'AdhocX User Portal',
+          'AdhocX Driver',
           style: AppTypography.h2(
             color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
@@ -71,9 +70,7 @@ class AuthHeaderWidget extends StatelessWidget {
 
         // Portal Subtitle
         Text(
-          isDriver
-              ? 'On-Demand Fleet Dispatch & Trip Management'
-              : 'Corporate Mobility & Requirement Fulfillment',
+          'On-Demand Fleet Dispatch & Trip Management',
           style: AppTypography.small(
             color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
           ),

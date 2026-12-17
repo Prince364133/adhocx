@@ -45,27 +45,15 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   void _onVerificationSuccess(UserModel user) {
-    if (user.isDriver) {
-      final isPendingDraft = user.verificationStatus == 'PENDING';
-      if (user.isRejected || user.isUnderReview) {
-        context.go(AppRoutes.waitlistGateScreen);
-      } else if (user.isVerified) {
-        context.go(AppRoutes.homeScreen);
-      } else if (!isPendingDraft && user.isOnboarded) {
-        context.go(AppRoutes.waitlistGateScreen);
-      } else {
-        context.go(AppRoutes.onboardingPersonalScreen);
-      }
+    final isPendingDraft = user.verificationStatus == 'PENDING';
+    if (user.isRejected || user.isUnderReview) {
+      context.go(AppRoutes.waitlistGateScreen);
+    } else if (user.isVerified) {
+      context.go(AppRoutes.homeScreen);
+    } else if (!isPendingDraft && user.isOnboarded) {
+      context.go(AppRoutes.waitlistGateScreen);
     } else {
-      if (user.isRejected || user.isUnderReview) {
-        context.go(AppRoutes.waitlistGateScreen);
-      } else if (user.isVerified) {
-        context.go(AppRoutes.userHomeScreen);
-      } else if (user.isOnboarded) {
-        context.go(AppRoutes.waitlistGateScreen);
-      } else {
-        context.go(AppRoutes.onboardingPersonalScreen);
-      }
+      context.go(AppRoutes.onboardingPersonalScreen);
     }
   }
 

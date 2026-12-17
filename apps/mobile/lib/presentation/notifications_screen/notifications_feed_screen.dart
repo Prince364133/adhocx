@@ -373,9 +373,8 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
 
   bool _isHiddenVendorWalletTarget(String? route, String? type) {
     final user = AuthService.instance.currentUser;
-    final isDriver = user?.isDriver ?? true;
     final isFleetDriver = user?.isFleetDriver == true;
-    if ((isDriver && !isFleetDriver) || (!isDriver && FeatureFlags.isVendorWalletEnabled)) return false;
+    if (!isFleetDriver) return false;
     final normalized = (route ?? '').trim();
     final upperType = (type ?? '').toUpperCase();
     if (normalized == '/wallet' ||
@@ -383,8 +382,7 @@ class _NotificationsFeedScreenState extends State<NotificationsFeedScreen> {
         normalized == '/payments' ||
         normalized == '/coupons' ||
         normalized == AppRoutes.walletScreen ||
-        AppRoutes.isDriverFinancePath(normalized) ||
-        AppRoutes.isVendorWalletPath(normalized)) {
+        AppRoutes.isDriverFinancePath(normalized)) {
       return true;
     }
     return upperType.contains('PAY') || upperType.contains('WALLET') || upperType.contains('SETTLEMENT');

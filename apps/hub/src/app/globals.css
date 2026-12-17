@@ -1,0 +1,169 @@
+@import "../styles/admin-style.css";
+@import "../styles/ops-driver-dashboard.css";
+
+:root {
+  --input-bg: var(--bg-surface);
+  --divider-color: var(--border-subtle);
+  --text-placeholder: #94a3b8;
+  --focus-ring: rgba(87, 40, 178, 0.16);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --brand-blue-500: #5728b2;
+  --brand-blue-200: #b794f4;
+  --brand-blue-100: #f3e8ff;
+  --brand-blue-50: #faf5ff;
+  --brand-orange: #ff5f09;
+  --border-strong: #cbd5e1;
+}
+
+[data-theme="dark"],
+.dark {
+  --input-bg: var(--bg-surface);
+  --divider-color: var(--border-subtle);
+  --border-strong: #3f3f46;
+}
+
+/* ── Corporate Surface Card ── */
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+}
+
+/* ── Fleet Portal Cards, Buttons, Tables & Controls ── */
+.fleet-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.fleet-card-tight {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.fleet-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 34px;
+  padding: 0 0.8rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  white-space: nowrap;
+}
+
+.fleet-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fleet-btn-sm {
+  height: 29px;
+  padding: 0 0.6rem;
+  font-size: 0.76rem;
+  border-radius: 7px;
+}
+
+.fleet-btn-primary {
+  background: var(--btn-primary-bg, var(--brand-primary));
+  color: #ffffff;
+}
+
+.fleet-btn-primary:hover:not(:disabled) {
+  background: var(--btn-primary-hover, var(--brand-primary-hover));
+}
+
+.fleet-btn-secondary {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.fleet-btn-secondary:hover:not(:disabled) {
+  background: var(--bg-surface-muted, var(--bg-surface-elevated));
+}
+
+.fleet-btn-danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: rgba(185, 28, 28, 0.2);
+}
+
+.fleet-label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 0.3rem;
+}
+
+.fleet-input,
+.fleet-select,
+.fleet-textarea {
+  width: 100%;
+  height: 34px;
+  padding: 0 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.825rem;
+  outline: none;
+}
+
+.fleet-textarea {
+  height: auto;
+  min-height: 76px;
+  padding: 0.55rem 0.7rem;
+  resize: vertical;
+}
+
+.fleet-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.fleet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.825rem;
+}
+
+.fleet-table thead th {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  background: var(--bg-surface-elevated);
+  border-bottom: 1px solid var(--divider-color);
+  white-space: nowrap;
+}
+
+.fleet-table tbody td {
+  padding: 0.62rem 0.75rem;
+  border-bottom: 1px solid var(--divider-color);
+  vertical-align: middle;
+}
+
+.fleet-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.fleet-table tbody tr:hover {
+  background: var(--bg-surface-hover);
+}

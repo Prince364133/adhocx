@@ -164,12 +164,7 @@ class _WaitlistGateScreenState extends State<WaitlistGateScreen>
 
     Future.delayed(const Duration(milliseconds: 1600), () {
       if (mounted) {
-        final user = AuthService.instance.currentUser;
-        if (user != null && user.isUser) {
-          context.go(AppRoutes.userHomeScreen);
-        } else {
-          context.go(AppRoutes.homeScreen);
-        }
+        context.go(AppRoutes.homeScreen);
       }
     });
   }

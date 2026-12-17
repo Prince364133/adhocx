@@ -11,7 +11,6 @@ import '../presentation/06_set_password_screen/set_password_screen.dart';
 import '../presentation/07_forgot_password_screen/forgot_password_screen.dart';
 import '../presentation/08_forgot_password_otp_screen/forgot_password_otp_screen.dart';
 import '../presentation/09_reset_password_screen/reset_password_screen.dart';
-import '../presentation/10_choose_role_screen/choose_role_screen.dart';
 import '../presentation/11_onboarding_personal_screen/onboarding_personal_screen.dart';
 import '../presentation/12_onboarding_vehicle_screen/onboarding_vehicle_screen.dart';
 import '../presentation/13_onboarding_documents_screen/onboarding_documents_screen.dart';
@@ -46,51 +45,9 @@ import '../presentation/wallet_screen/earnings_withdraw_screen.dart';
 import '../presentation/wallet_screen/earnings_withdrawal_details_screen.dart';
 import '../presentation/fleet_incentives_screen/fleet_incentives_screen.dart';
 import '../presentation/location_picker/universal_location_picker_screen.dart';
-import '../core/config/feature_flags.dart';
 import '../services/auth_service.dart';
 import '../services/global_dispatch_overlay_service.dart';
 import '../widgets/app_scaffold.dart';
-import '../user/widgets/user_app_scaffold.dart';
-import '../user/home/user_home_screen.dart';
-import '../user/requirements/user_requirements_list_screen.dart';
-import '../user/requirements/user_create_requirement_screen.dart';
-import '../user/requirements/user_create_requirement_step2_screen.dart';
-import '../user/requirements/user_create_requirement_step3_screen.dart';
-import '../user/requirements/user_create_requirement_step4_screen.dart';
-import '../user/requirements/user_review_requirement_screen.dart';
-import '../user/requirements/user_requirement_posted_confirmation_screen.dart';
-import '../user/requirements/user_draft_requirements_screen.dart';
-import '../user/requirements/user_edit_requirement_screen.dart';
-import '../user/fulfillment/user_fulfillment_status_screen.dart';
-import '../user/fulfillment/user_fulfillment_overview_screen.dart';
-import '../user/fulfillment/user_driver_matching_screen.dart';
-import '../user/fulfillment/user_requirement_status_screen.dart';
-import '../user/fulfillment/user_driver_assignments_list_screen.dart';
-import '../user/fulfillment/user_driver_details_screen.dart';
-import '../user/fulfillment/user_vehicle_details_screen.dart';
-import '../user/fulfillment/user_assignment_timeline_screen.dart';
-import '../user/fulfillment/user_cancel_assignment_screen.dart';
-import '../user/trips/user_active_trip_screen.dart';
-import '../user/trips/user_trip_details_screen.dart';
-import '../user/trips/user_trip_timeline_activity_screen.dart';
-import '../user/trips/user_trip_history_screen.dart';
-import '../user/trips/user_historical_trip_details_screen.dart';
-import '../user/payments/user_payments_screen.dart';
-import '../user/payments/user_payment_history_screen.dart';
-import '../user/payments/user_payment_details_screen.dart';
-import '../user/payments/user_payment_status_screen.dart';
-import '../user/profile/user_profile_screen.dart';
-import '../user/profile/user_profile_extended_screen.dart';
-import '../user/profile/user_organization_information_screen.dart';
-import '../user/profile/user_identity_documents_screen.dart';
-import '../user/profile/user_company_information_screen.dart';
-import '../user/profile/user_contact_information_screen.dart';
-import '../user/profile/user_notification_settings_screen.dart';
-import '../user/profile/user_app_settings_screen.dart';
-import '../user/support/user_support_center_screen.dart';
-import '../user/support/user_help_faq_screen.dart';
-import '../user/support/user_raise_issue_screen.dart';
-import '../user/support/user_ticket_details_screen.dart';
 
 class AppRoutes {
   /// Pending notification payload received while app was terminated or unauthenticated
@@ -121,7 +78,6 @@ class AppRoutes {
   static const String forgotPasswordScreen = '/forgot-password';
   static const String forgotPasswordOtpScreen = '/forgot-password-otp';
   static const String resetPasswordScreen = '/reset-password';
-  static const String chooseRoleScreen = '/choose-role';
   static const String onboardingPersonalScreen = '/onboarding-personal';
   static const String onboardingVehicleScreen = '/onboarding-vehicle';
   static const String onboardingDocumentsScreen = '/onboarding-documents';
@@ -159,7 +115,7 @@ class AppRoutes {
   static const String driverReportIssueScreen = reportIssueScreen;
   static const String appSettingsScreen = profileScreen;
 
-  // 4 Earnings & Financial Screens
+  // Earnings & Financial Screens
   static const String corporateEarningsScreen = walletScreen;
   static const String corporateActiveRouteScreen = '/corporate/active-route';
   static const String corporateDutiesScreen = corporateActiveRouteScreen;
@@ -182,131 +138,6 @@ class AppRoutes {
   // 10 Global States Gallery
   static const String globalStateGalleryScreen = '/global-states-gallery';
 
-  // ── 60 User / Booker Screen Routes (Outstation & Bulk Travel) ─────────────
-  static const String userHomeScreen = '/user/home';
-  static const String userRequirementsScreen = '/user/requirements';
-  static const String userCreateRequirementScreen = '/user/requirements/create';
-  static const String userCreateRequirementStep2Screen = '/user/requirements/create-step2';
-  static const String userCreateRequirementStep3Screen = '/user/requirements/create-step3';
-  static const String userCreateRequirementStep4Screen = '/user/requirements/create-step4';
-  static const String userReviewRequirementScreen = '/user/requirements/review';
-  static const String userRequirementPostedConfirmationScreen = '/user/requirements/posted-confirmation';
-  static const String userDraftRequirementsScreen = '/user/requirements/drafts';
-  static const String userEditRequirementScreen = '/user/requirements/edit';
-  static const String userBulkPostingScreen = '/user/requirements/bulk-posting';
-  static const String userReviewBulkPostingScreen = '/user/requirements/review-bulk';
-  static const String userRequirementDetailsScreen = '/user/requirements/details';
-  static const String userFulfillmentStatusScreen = '/user/fulfillment/status';
-  static const String userFulfillmentOverviewScreen = '/user/fulfillment/overview';
-  static const String userDriverMatchingScreen = '/user/fulfillment/driver-matching';
-  static const String userRequirementStatusSearchingScreen = '/user/fulfillment/status-searching';
-  static const String userRequirementStatusFulfilledScreen = '/user/fulfillment/status-fulfilled';
-  static const String userRequirementStatusFailedScreen = '/user/fulfillment/status-failed';
-  static const String userDriverAssignmentsListScreen = '/user/fulfillment/driver-assignments';
-  static const String userDriverDetailsScreen = '/user/fulfillment/driver-details';
-  static const String userVehicleDetailsScreen = '/user/fulfillment/vehicle-details';
-  static const String userAssignmentTimelineScreen = '/user/fulfillment/assignment-timeline';
-  static const String userCancelAssignmentScreen = '/user/fulfillment/cancel-assignment';
-  static const String userTripsScreen = '/user/trips';
-  static const String userActiveTripScreen = '/user/trips/active';
-  static const String userTripDetailsUpcomingScreen = '/user/trips/details-upcoming';
-  static const String userTripDetailsAssignedScreen = '/user/trips/details-assigned';
-  static const String userTripDetailsEnRouteScreen = '/user/trips/details-enroute';
-  static const String userTripDetailsArrivedScreen = '/user/trips/details-arrived';
-  static const String userTripDetailsStartedScreen = '/user/trips/details-started';
-  static const String userTripDetailsInProgressScreen = '/user/trips/details-inprogress';
-  static const String userTripDetailsCompletedScreen = '/user/trips/details-completed';
-  static const String userTripDetailsCancelledScreen = '/user/trips/details-cancelled';
-  static const String userPassengerNoShowScreen = '/user/trips/details-noshow';
-  static const String userTripTimelineActivityScreen = '/user/trips/timeline-activity';
-  static const String userTripHistoryScreen = '/user/trips/history';
-  static const String userHistoricalTripDetailsScreen = '/user/trips/historical-details';
-  static const String userPaymentsScreen = '/user/payments';
-  static const String userPaymentHistoryScreen = '/user/payments/history';
-  static const String userPaymentDetailsScreen = '/user/payments/details';
-  static const String userPaymentPendingScreen = '/user/payments/pending';
-  static const String userPaymentProcessingScreen = '/user/payments/processing';
-  static const String userPaymentSuccessfulScreen = '/user/payments/successful';
-  static const String userPaymentFailedScreen = '/user/payments/failed';
-  static const String userProfileScreen = '/user/profile';
-  static const String userProfileExtendedScreen = '/user/profile/extended';
-  static const String userOrganizationInformationScreen = '/user/profile/organization-info';
-  static const String userIdentityDocumentsScreen = '/user/documents';
-  static const String userCompanyInformationScreen = '/user/profile/company-info';
-  static const String userContactInformationScreen = '/user/profile/contact-info';
-  static const String userAccountStatusScreen = '/user/profile/account-status';
-  static const String userNotificationSettingsScreen = '/user/profile/notifications-settings';
-  static const String userSupportCenterScreen = '/user/support/center';
-  static const String userHelpFaqScreen = '/user/support/faq';
-  static const String userRaiseIssueScreen = '/user/support/raise-issue';
-  static const String userTicketDetailsOpenScreen = '/user/support/ticket-open';
-  static const String userTicketDetailsInProgressScreen = '/user/support/ticket-inprogress';
-  static const String userTicketDetailsResolvedScreen = '/user/support/ticket-resolved';
-  static const String userAppSettingsScreen = '/user/profile/settings';
-
-  // Backward compatibility aliases
-  static const String vendorHomeScreen = userHomeScreen;
-  static const String vendorRequirementsScreen = userRequirementsScreen;
-  static const String vendorCreateRequirementScreen = userCreateRequirementScreen;
-  static const String vendorCreateRequirementStep2Screen = userCreateRequirementStep2Screen;
-  static const String vendorCreateRequirementStep3Screen = userCreateRequirementStep3Screen;
-  static const String vendorCreateRequirementStep4Screen = userCreateRequirementStep4Screen;
-  static const String vendorReviewRequirementScreen = userReviewRequirementScreen;
-  static const String vendorRequirementPostedConfirmationScreen = userRequirementPostedConfirmationScreen;
-  static const String vendorDraftRequirementsScreen = userDraftRequirementsScreen;
-  static const String vendorEditRequirementScreen = userEditRequirementScreen;
-  static const String vendorBulkPostingScreen = userBulkPostingScreen;
-  static const String vendorReviewBulkPostingScreen = userReviewBulkPostingScreen;
-  static const String vendorRequirementDetailsScreen = userRequirementDetailsScreen;
-  static const String vendorFulfillmentStatusScreen = userFulfillmentStatusScreen;
-  static const String vendorFulfillmentOverviewScreen = userFulfillmentOverviewScreen;
-  static const String vendorDriverMatchingScreen = userDriverMatchingScreen;
-  static const String vendorRequirementStatusSearchingScreen = userRequirementStatusSearchingScreen;
-  static const String vendorRequirementStatusFulfilledScreen = userRequirementStatusFulfilledScreen;
-  static const String vendorRequirementStatusFailedScreen = userRequirementStatusFailedScreen;
-  static const String vendorDriverAssignmentsListScreen = userDriverAssignmentsListScreen;
-  static const String vendorDriverDetailsScreen = userDriverDetailsScreen;
-  static const String vendorVehicleDetailsScreen = userVehicleDetailsScreen;
-  static const String vendorAssignmentTimelineScreen = userAssignmentTimelineScreen;
-  static const String vendorCancelAssignmentScreen = userCancelAssignmentScreen;
-  static const String vendorTripsScreen = userTripsScreen;
-  static const String vendorActiveTripScreen = userActiveTripScreen;
-  static const String vendorTripDetailsUpcomingScreen = userTripDetailsUpcomingScreen;
-  static const String vendorTripDetailsAssignedScreen = userTripDetailsAssignedScreen;
-  static const String vendorTripDetailsEnRouteScreen = userTripDetailsEnRouteScreen;
-  static const String vendorTripDetailsArrivedScreen = userTripDetailsArrivedScreen;
-  static const String vendorTripDetailsStartedScreen = userTripDetailsStartedScreen;
-  static const String vendorTripDetailsInProgressScreen = userTripDetailsInProgressScreen;
-  static const String vendorTripDetailsCompletedScreen = userTripDetailsCompletedScreen;
-  static const String vendorTripDetailsCancelledScreen = userTripDetailsCancelledScreen;
-  static const String vendorPassengerNoShowScreen = userPassengerNoShowScreen;
-  static const String vendorTripTimelineActivityScreen = userTripTimelineActivityScreen;
-  static const String vendorTripHistoryScreen = userTripHistoryScreen;
-  static const String vendorHistoricalTripDetailsScreen = userHistoricalTripDetailsScreen;
-  static const String vendorPaymentsScreen = userPaymentsScreen;
-  static const String vendorPaymentHistoryScreen = userPaymentHistoryScreen;
-  static const String vendorPaymentDetailsScreen = userPaymentDetailsScreen;
-  static const String vendorPaymentPendingScreen = userPaymentPendingScreen;
-  static const String vendorPaymentProcessingScreen = userPaymentProcessingScreen;
-  static const String vendorPaymentSuccessfulScreen = userPaymentSuccessfulScreen;
-  static const String vendorPaymentFailedScreen = userPaymentFailedScreen;
-  static const String vendorProfileScreen = userProfileScreen;
-  static const String vendorProfileExtendedScreen = userProfileExtendedScreen;
-  static const String vendorOrganizationInformationScreen = userOrganizationInformationScreen;
-  static const String vendorCompanyInformationScreen = userOrganizationInformationScreen;
-  static const String vendorContactInformationScreen = userOrganizationInformationScreen;
-  static const String vendorAccountStatusScreen = userAccountStatusScreen;
-  static const String vendorNotificationSettingsScreen = userNotificationSettingsScreen;
-  static const String vendorSupportCenterScreen = userSupportCenterScreen;
-  static const String vendorHelpFaqScreen = userHelpFaqScreen;
-  static const String vendorRaiseIssueScreen = userRaiseIssueScreen;
-  static const String vendorTicketDetailsOpenScreen = userTicketDetailsOpenScreen;
-  static const String vendorTicketDetailsInProgressScreen = userTicketDetailsInProgressScreen;
-  static const String vendorTicketDetailsResolvedScreen = userTicketDetailsResolvedScreen;
-  static const String vendorAppSettingsScreen = userAppSettingsScreen;
-
-  static bool isVendorWalletPath(String path) => path == userPaymentsScreen || path.startsWith('$userPaymentsScreen/');
-
   static bool isDriverFinancePath(String path) =>
       path == walletScreen ||
       path == '/wallet' ||
@@ -320,9 +151,7 @@ class AppRoutes {
       path == referralScreen ||
       path.startsWith('/earnings/');
 
-  /// Centralized Deep Link & Notification Route Resolver
-  /// Maps incoming REST-style notification routes (/offers/:id, /trips/:id, /requirements/:id, /wallet)
-  /// and push payloads into valid GoRouter destinations.
+  /// Centralized Deep Link & Notification Route Resolver for Driver App
   static void handleNotificationNavigation(BuildContext context, Map<String, dynamic> data) {
     try {
       debugPrint('🧭 [NOTIFICATION ROUTE RESOLVER] Raw data payload: $data');
@@ -334,12 +163,15 @@ class AppRoutes {
           data['path']?.toString().trim();
       final type = data['type']?.toString().toUpperCase();
       final offerId = data['offerId']?.toString() ?? data['id']?.toString();
-      final tripId = data['tripId']?.toString() ?? (type != null && type.startsWith('TRIP') && !type.contains('OFFER') ? data['id']?.toString() : null);
+      final tripId = data['tripId']?.toString() ??
+          (type != null && type.startsWith('TRIP') && !type.contains('OFFER')
+              ? data['id']?.toString()
+              : null);
       final requirementId = data['requirementId']?.toString();
-      final isDriver = AuthService.instance.currentUser?.isDriver ?? true;
 
-      // 1. External Web URLs (open in browser)
-      if (rawTargetRoute != null && (rawTargetRoute.startsWith('http://') || rawTargetRoute.startsWith('https://'))) {
+      // 1. External Web URLs
+      if (rawTargetRoute != null &&
+          (rawTargetRoute.startsWith('http://') || rawTargetRoute.startsWith('https://'))) {
         final uri = Uri.tryParse(rawTargetRoute);
         if (uri != null) {
           launchUrl(uri, mode: LaunchMode.externalApplication).catchError((e) {
@@ -357,20 +189,18 @@ class AppRoutes {
           CorporateEtsCoordinator.instance.handlePushData(data);
           return;
         }
-        if (isDriver) {
-          context.push(AppRoutes.corporateActiveRouteScreen);
-        } else {
-          context.go(AppRoutes.userHomeScreen);
-        }
+        context.push(AppRoutes.corporateActiveRouteScreen);
         return;
       }
 
       // 2. Trip Chat Message
-      if (type == 'TRIP_CHAT_MESSAGE' || (rawTargetRoute != null && rawTargetRoute.contains('/chat'))) {
+      if (type == 'TRIP_CHAT_MESSAGE' ||
+          (rawTargetRoute != null && rawTargetRoute.contains('/chat'))) {
         final routeSegments = rawTargetRoute?.split('/') ?? const <String>[];
-        final routeTripId = routeSegments.length >= 3 && routeSegments[2] != 'chat'
-            ? routeSegments[2]
-            : null;
+        final routeTripId =
+            routeSegments.length >= 3 && routeSegments[2] != 'chat'
+                ? routeSegments[2]
+                : null;
         final chatTripId = tripId ?? routeTripId;
         final Map<String, dynamic> chatExtra = Map<String, dynamic>.from(data);
         if (chatTripId != null) {
@@ -386,29 +216,38 @@ class AppRoutes {
       if (type == 'TRIP_OFFER' ||
           type == 'NEW_OFFER' ||
           type == 'NEW_BIDDING_OPPORTUNITY' ||
-          (rawTargetRoute != null && (rawTargetRoute.startsWith('/offers/') || rawTargetRoute == '/offers' || rawTargetRoute == AppRoutes.opportunityOfferScreen))) {
+          (rawTargetRoute != null &&
+              (rawTargetRoute.startsWith('/offers/') ||
+                  rawTargetRoute == '/offers' ||
+                  rawTargetRoute == AppRoutes.opportunityOfferScreen))) {
         String? resolvedOfferId = offerId;
-        if (resolvedOfferId == null && rawTargetRoute != null && rawTargetRoute.startsWith('/offers/')) {
-          resolvedOfferId = rawTargetRoute.replaceFirst('/offers/', '').split('?').first;
+        if (resolvedOfferId == null &&
+            rawTargetRoute != null &&
+            rawTargetRoute.startsWith('/offers/')) {
+          resolvedOfferId =
+              rawTargetRoute.replaceFirst('/offers/', '').split('?').first;
         }
         final Map<String, dynamic> offerExtra = Map<String, dynamic>.from(data);
         if (resolvedOfferId != null && resolvedOfferId.isNotEmpty) {
           offerExtra['id'] = resolvedOfferId;
           offerExtra['offerId'] = resolvedOfferId;
         }
-        if (isDriver) {
-          unawaited(GlobalDispatchOverlayService.instance.showIncomingOffer(offerExtra));
-        } else {
-          context.push(AppRoutes.userHomeScreen);
-        }
+        unawaited(
+            GlobalDispatchOverlayService.instance.showIncomingOffer(offerExtra));
         return;
       }
 
-      // 4. Specific Trip Details (/trips/:id or tripId present)
-      if (tripId != null || (rawTargetRoute != null && rawTargetRoute.startsWith('/trips/') && rawTargetRoute != '/trips')) {
+      // 4. Specific Trip Details
+      if (tripId != null ||
+          (rawTargetRoute != null &&
+              rawTargetRoute.startsWith('/trips/') &&
+              rawTargetRoute != '/trips')) {
         String? resolvedTripId = tripId;
-        if (resolvedTripId == null && rawTargetRoute != null && rawTargetRoute.startsWith('/trips/')) {
-          final segments = rawTargetRoute.replaceFirst('/trips/', '').split('?').first;
+        if (resolvedTripId == null &&
+            rawTargetRoute != null &&
+            rawTargetRoute.startsWith('/trips/')) {
+          final segments =
+              rawTargetRoute.replaceFirst('/trips/', '').split('?').first;
           if (segments != 'details' && segments != 'chat') {
             resolvedTripId = segments;
           }
@@ -417,149 +256,105 @@ class AppRoutes {
         if (resolvedTripId != null && resolvedTripId.isNotEmpty) {
           tripExtra['tripId'] = resolvedTripId;
           tripExtra['id'] = resolvedTripId;
-          if (isDriver) {
-            context.push(AppRoutes.tripDetailsScreen, extra: tripExtra);
-          } else {
-            context.push('/trips/$resolvedTripId', extra: tripExtra);
-          }
+          context.push(AppRoutes.tripDetailsScreen, extra: tripExtra);
         } else {
-          context.go(isDriver ? AppRoutes.homeScreen : AppRoutes.userRequirementsScreen);
+          context.go(AppRoutes.homeScreen);
         }
         return;
       }
 
-      // 5. General Trips screen (/trips, /user/trips, /trips-screen)
+      // 5. General Trips screen
       if (type != null && type.startsWith('TRIP_')) {
-        context.go(isDriver ? AppRoutes.homeScreen : AppRoutes.userRequirementsScreen);
+        context.go(AppRoutes.homeScreen);
         return;
       }
 
-      if (rawTargetRoute == '/trips' || rawTargetRoute == AppRoutes.tripsScreen || rawTargetRoute == AppRoutes.userTripsScreen) {
-        if (isDriver) {
-          context.push(AppRoutes.tripsScreen);
-        } else {
-          context.go(AppRoutes.userRequirementsScreen);
-        }
+      if (rawTargetRoute == '/trips' || rawTargetRoute == AppRoutes.tripsScreen) {
+        context.push(AppRoutes.tripsScreen);
         return;
       }
 
-      // 6. Specific Requirement Details (/requirements/:id or requirementId present)
-      if (requirementId != null || (rawTargetRoute != null && rawTargetRoute.startsWith('/requirements/') && rawTargetRoute != '/requirements')) {
+      // 6. Specific Requirement Offer
+      if (requirementId != null ||
+          (rawTargetRoute != null &&
+              rawTargetRoute.startsWith('/requirements/') &&
+              rawTargetRoute != '/requirements')) {
         String? resolvedReqId = requirementId;
-        if (resolvedReqId == null && rawTargetRoute != null && rawTargetRoute.startsWith('/requirements/')) {
-          resolvedReqId = rawTargetRoute.replaceFirst('/requirements/', '').split('?').first;
+        if (resolvedReqId == null &&
+            rawTargetRoute != null &&
+            rawTargetRoute.startsWith('/requirements/')) {
+          resolvedReqId =
+              rawTargetRoute.replaceFirst('/requirements/', '').split('?').first;
         }
         final Map<String, dynamic> reqExtra = Map<String, dynamic>.from(data);
         if (resolvedReqId != null && resolvedReqId.isNotEmpty) {
           reqExtra['requirementId'] = resolvedReqId;
           reqExtra['id'] = resolvedReqId;
-          if (isDriver) {
-            context.push(AppRoutes.opportunityOfferScreen, extra: reqExtra);
-          } else {
-            context.push('/requirements/$resolvedReqId', extra: reqExtra);
-          }
+          context.push(AppRoutes.opportunityOfferScreen, extra: reqExtra);
         } else {
-          context.push(isDriver ? AppRoutes.opportunitiesScreen : AppRoutes.userRequirementsScreen, extra: reqExtra);
+          context.push(AppRoutes.opportunitiesScreen, extra: reqExtra);
         }
         return;
       }
 
-      // 7. General Requirements Board (/requirements, /opportunities)
+      // 7. General Opportunities Board
       if (rawTargetRoute == '/requirements' ||
           rawTargetRoute == '/opportunities' ||
           rawTargetRoute == AppRoutes.opportunitiesScreen ||
-          rawTargetRoute == AppRoutes.userRequirementsScreen ||
           type == 'BID_UPDATE' ||
           type == 'NEW_BID') {
-        context.push(isDriver ? AppRoutes.opportunitiesScreen : AppRoutes.userRequirementsScreen);
+        context.push(AppRoutes.opportunitiesScreen);
         return;
       }
 
-      // 8. Driver Wallet & Booker Payments (/wallet, /payments)
+      // 8. Driver Wallet
       if (rawTargetRoute == '/wallet' ||
           rawTargetRoute == '/earnings' ||
-          rawTargetRoute == '/payments' ||
           rawTargetRoute == AppRoutes.walletScreen ||
-          rawTargetRoute == AppRoutes.userPaymentsScreen ||
           type == 'WALLET_CREDIT' ||
           type == 'WALLET_UPDATE' ||
           type == 'PAYMENT_RECEIVED') {
-        if (isDriver) {
-          if (AuthService.instance.currentUser?.isFleetDriver == true) {
-            context.go(AppRoutes.homeScreen);
-            return;
-          }
-          context.push(AppRoutes.walletScreen);
-        } else if (FeatureFlags.isVendorWalletEnabled) {
-          context.push(AppRoutes.userPaymentsScreen);
-        } else {
-          context.go(AppRoutes.userHomeScreen);
+        if (AuthService.instance.currentUser?.isFleetDriver == true) {
+          context.go(AppRoutes.homeScreen);
+          return;
         }
+        context.push(AppRoutes.walletScreen);
         return;
       }
 
-      // 9. Verification & KYC (/verifications, /kyc)
+      // 9. Verification & KYC
       if (rawTargetRoute == '/verifications' ||
           rawTargetRoute == '/kyc' ||
           rawTargetRoute == AppRoutes.kycVerificationScreen ||
-          rawTargetRoute == AppRoutes.userAccountStatusScreen ||
           type == 'KYC_UPDATE' ||
           type == 'KYC_APPROVED' ||
           type == 'KYC_REJECTED') {
-        context.push(isDriver ? AppRoutes.kycVerificationScreen : AppRoutes.userAccountStatusScreen);
+        context.push(AppRoutes.kycVerificationScreen);
         return;
       }
 
-      // 10. Help & Support (/support, /help, /support/tickets/:id)
-      final ticketMatch = rawTargetRoute != null
-          ? RegExp(r'^/support/tickets/([^/?#]+)$').firstMatch(rawTargetRoute)
-          : null;
-      if (ticketMatch != null) {
-        final ticketId = ticketMatch.group(1)!;
-        context.push('/support/tickets/$ticketId', extra: {
-          ...data,
-          'id': ticketId,
-          'ticketId': ticketId,
-        });
-        return;
-      }
+      // 10. Help & Support
       if (rawTargetRoute == '/support' ||
           rawTargetRoute == '/help' ||
           rawTargetRoute == AppRoutes.helpSupportScreen ||
-          rawTargetRoute == AppRoutes.userSupportCenterScreen ||
           type == 'SUPPORT_TICKET' ||
           type == 'TICKET_STATUS_UPDATED' ||
           type == 'DISPUTE_UPDATE') {
-        final ticketId = (data['ticketId'] ?? data['disputeId'])?.toString() ?? '';
-        if (ticketId.isNotEmpty) {
-          context.push('/support/tickets/$ticketId', extra: {
-            ...data,
-            'id': ticketId,
-            'ticketId': ticketId,
-          });
-          return;
-        }
-        context.push(isDriver ? AppRoutes.helpSupportScreen : AppRoutes.userSupportCenterScreen);
+        context.push(AppRoutes.helpSupportScreen);
         return;
       }
 
-      // 11. Promos & Coupons (/coupons)
+      // 11. Promos & Coupons
       if (rawTargetRoute == '/coupons' || type == 'MARKETING_PROMO') {
-        if (isDriver) {
-          if (AuthService.instance.currentUser?.isFleetDriver ?? false) {
-            context.go(AppRoutes.homeScreen);
-          } else {
-            context.push(AppRoutes.walletScreen);
-          }
-        } else if (FeatureFlags.isVendorWalletEnabled) {
-          context.push(AppRoutes.userPaymentsScreen);
+        if (AuthService.instance.currentUser?.isFleetDriver ?? false) {
+          context.go(AppRoutes.homeScreen);
         } else {
-          context.go(AppRoutes.userHomeScreen);
+          context.push(AppRoutes.walletScreen);
         }
         return;
       }
 
-      // 11b. Fleet Incentives (/fleet/incentives)
+      // 11b. Fleet Incentives
       if (rawTargetRoute == AppRoutes.fleetIncentivesScreen ||
           type == 'FLEET_INCENTIVE' ||
           type == 'INCENTIVE_PROGRESS') {
@@ -571,14 +366,17 @@ class AppRoutes {
         return;
       }
 
-      // 12. Notifications Feed (/notifications)
-      if (rawTargetRoute == '/notifications' || rawTargetRoute == AppRoutes.notificationsFeedScreen) {
+      // 12. Notifications Feed
+      if (rawTargetRoute == '/notifications' ||
+          rawTargetRoute == AppRoutes.notificationsFeedScreen) {
         context.push(AppRoutes.notificationsFeedScreen);
         return;
       }
 
       // 13. Explicit Custom Route fallback
-      if (rawTargetRoute != null && rawTargetRoute.isNotEmpty && rawTargetRoute.startsWith('/')) {
+      if (rawTargetRoute != null &&
+          rawTargetRoute.isNotEmpty &&
+          rawTargetRoute.startsWith('/')) {
         try {
           context.push(rawTargetRoute, extra: data);
           return;
@@ -587,7 +385,7 @@ class AppRoutes {
         }
       }
 
-      // 14. Default Fallback -> Notifications Feed Screen
+      // 14. Default Fallback
       context.push(AppRoutes.notificationsFeedScreen);
     } catch (e) {
       debugPrint('⚠️ [ROUTE RESOLVER ERROR] Failed to navigate notification: $e');
@@ -597,23 +395,9 @@ class AppRoutes {
     }
   }
 
-  /// Resolves global authentication, verification, and role-based route guards.
+  /// Resolves global authentication, verification, and Driver-only route guards.
   static String? resolveRedirect(UserModel? user, String currentPath) {
     final isLoggedIn = user != null;
-
-    // Automatic redirect from legacy /vendor/* paths to /user/*
-    if (currentPath.startsWith('/vendor/')) {
-      final rewritten = currentPath.replaceFirst('/vendor/', '/user/');
-      if (user != null &&
-          user.isVerified &&
-          user.isUser &&
-          !FeatureFlags.isVendorWalletEnabled &&
-          isVendorWalletPath(rewritten) &&
-          rewritten != userPaymentsScreen) {
-        return userHomeScreen;
-      }
-      return rewritten;
-    }
 
     const publicAuthRoutes = {
       initial,
@@ -627,9 +411,6 @@ class AppRoutes {
       resetPasswordScreen,
     };
 
-    // 1. Unauthenticated users:
-    // If not logged in and visiting root or splash, show splash screen.
-    // Allow other public auth routes (/sign-in, /sign-up, etc.), otherwise redirect to splash.
     if (!isLoggedIn) {
       if (currentPath == initial || currentPath == splashScreen) {
         return null;
@@ -640,8 +421,11 @@ class AppRoutes {
       return splashScreen;
     }
 
-    // 2. Mandatory Password Setup Guard:
-    // If authenticated user does not have a password configured, force setPasswordScreen
+    // Strict Driver-App Separation: Vendors / Bookers must use the dedicated Vendor App
+    if (!user.isDriver) {
+      return signInScreen;
+    }
+
     if (!user.hasPassword) {
       if (currentPath == setPasswordScreen) {
         return null;
@@ -649,11 +433,11 @@ class AppRoutes {
       return setPasswordScreen;
     }
 
-    // 3. Mandatory Onboarding Completion Guard:
-    // If authenticated user has not completed onboarding, force appropriate onboarding screen
-    if (!user.isOnboarded && !user.isUnderReview && !user.isVerified && !user.isRejected) {
+    if (!user.isOnboarded &&
+        !user.isUnderReview &&
+        !user.isVerified &&
+        !user.isRejected) {
       const allowedOnboardingRoutes = {
-        chooseRoleScreen,
         onboardingPersonalScreen,
         onboardingVehicleScreen,
         onboardingDocumentsScreen,
@@ -674,15 +458,9 @@ class AppRoutes {
       return onboardingPersonalScreen;
     }
 
-    // 4. Mandatory Verification Gate (Wall) for Drivers & Vendors:
-    // If user is not yet verified by Admin, lock to waitlistGateScreen
     if (!user.isVerified) {
-      // A driver in PENDING draft state must remain able to navigate freely across Steps 1..5
-      // (Basic Details, Identity Docs, Face Verification, Vehicle Details, Review) without
-      // ever being bounced into the verification review gate prematurely.
       final bool isDriverPendingDraft =
           user.isDriver && user.verificationStatus == 'PENDING';
-      // If user has already submitted profile/documents and is under review (not rejected), redirect away from onboarding
       if (!isDriverPendingDraft &&
           (user.isOnboarded || user.isUnderReview) &&
           !user.isRejected) {
@@ -690,8 +468,7 @@ class AppRoutes {
             currentPath == onboardingVehicleScreen ||
             currentPath == onboardingDocumentsScreen ||
             currentPath == onboardingFaceVerificationScreen ||
-            currentPath == onboardingReviewScreen ||
-            currentPath == chooseRoleScreen) {
+            currentPath == onboardingReviewScreen) {
           return waitlistGateScreen;
         }
       }
@@ -699,7 +476,6 @@ class AppRoutes {
       const allowedUnverifiedRoutes = {
         waitlistGateScreen,
         welcomeSuccessScreen,
-        chooseRoleScreen,
         onboardingPersonalScreen,
         onboardingDocumentsScreen,
         onboardingFaceVerificationScreen,
@@ -712,9 +488,7 @@ class AppRoutes {
         personalInfoScreen,
         editPersonalInfoScreen,
         helpSupportScreen,
-        userSupportCenterScreen,
         accountStatusScreen,
-        userAccountStatusScreen,
         universalLocationSearchScreen,
         universalLocationPickerScreen,
         documentDetailsScreen,
@@ -727,8 +501,6 @@ class AppRoutes {
       return waitlistGateScreen;
     }
 
-    // 5. Authenticated, Onboarded & Verified users:
-    // If on root, splash, or an auth/onboarding screen, immediately route to their home dashboard
     const authAndOnboardingScreens = {
       initial,
       splashScreen,
@@ -736,7 +508,6 @@ class AppRoutes {
       signUpScreen,
       loginOtpScreen,
       setPasswordScreen,
-      chooseRoleScreen,
       onboardingPersonalScreen,
       onboardingVehicleScreen,
       onboardingDocumentsScreen,
@@ -745,42 +516,15 @@ class AppRoutes {
       waitlistGateScreen,
     };
     if (authAndOnboardingScreens.contains(currentPath)) {
-      return user.isDriver ? homeScreen : userHomeScreen;
-    }
-
-    // 6. Strict Role Separation:
-    // Drivers cannot access /user/* routes
-    if (user.isDriver && currentPath.startsWith('/user/')) {
       return homeScreen;
     }
 
-    // Users / Corporate bookers cannot access driver dashboard & opportunities
-    const driverOnlyRoutes = {
-      homeScreen,
-      profileScreen,
-      tripsScreen,
-      opportunitiesScreen,
-      opportunityDetailsScreen,
-      opportunityOfferScreen,
-      walletScreen,
-      earningsTransactionsScreen,
-      earningsWithdrawScreen,
-      earningsWithdrawalDetailsScreen,
-    };
-    if (user.isUser && driverOnlyRoutes.contains(currentPath)) {
-      return userHomeScreen;
-    }
-
-    // Hide Wallet / Payments routes from Vendor (User) access while keeping Driver Earnings untouched
-    if (user.isUser &&
-        !FeatureFlags.isVendorWalletEnabled &&
-        isVendorWalletPath(currentPath) &&
-        currentPath != userPaymentsScreen) {
-      return userHomeScreen;
+    if (currentPath.startsWith('/user/') || currentPath.startsWith('/vendor/')) {
+      return homeScreen;
     }
 
     // Fleet drivers must never view wallet, payouts, earnings, or referral reward screens
-    if (user.isDriver && user.isFleetDriver && isDriverFinancePath(currentPath)) {
+    if (user.isFleetDriver && isDriverFinancePath(currentPath)) {
       return homeScreen;
     }
 
@@ -863,8 +607,8 @@ final GoRouter appRouter = GoRouter(
       },
     ),
     GoRoute(
-      path: AppRoutes.chooseRoleScreen,
-      builder: (context, state) => const ChooseRoleScreen(),
+      path: '/choose-role',
+      redirect: (context, state) => AppRoutes.onboardingPersonalScreen,
     ),
     GoRoute(
       path: AppRoutes.onboardingPersonalScreen,
@@ -973,7 +717,7 @@ final GoRouter appRouter = GoRouter(
       redirect: (context, state) => AppRoutes.profileScreen,
     ),
 
-    // ── 4 Earnings & Financial Routes ────────────────────────────────────────
+    // ── Earnings & Financial Routes ──────────────────────────────────────────
     GoRoute(
       path: AppRoutes.earningsTransactionsScreen,
       builder: (context, state) => const EarningsTransactionsScreen(),
@@ -1015,47 +759,6 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => OpportunityOfferScreen(offer: state.extra as Map<String, dynamic>?),
     ),
 
-    // ── User / Booker Operations Shell (Home, Requirements, Trips, Payments, Profile)
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) => UserAppScaffold(navigationShell: navigationShell),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: AppRoutes.userHomeScreen,
-              builder: (context, state) => const UserHomeScreen(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: AppRoutes.userRequirementsScreen,
-              builder: (context, state) => const UserRequirementsListScreen(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: AppRoutes.userPaymentsScreen,
-              builder: (context, state) => UserPaymentsScreen(
-                openTopUpOnLoad: state.uri.queryParameters['topup'] == 'true',
-              ),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: AppRoutes.userProfileScreen,
-              builder: (context, state) => const UserProfileScreen(),
-            ),
-          ],
-        ),
-      ],
-    ),
-
     // ── Universal Location Selection & Search Routes ─────────────────────────
     GoRoute(
       path: AppRoutes.universalLocationPickerScreen,
@@ -1084,150 +787,15 @@ final GoRouter appRouter = GoRouter(
       },
     ),
 
-    // ── User / Booker Sub Detail Routes ───────────────────────────────────────
-    GoRoute(
-      path: AppRoutes.userCreateRequirementScreen,
-      builder: (context, state) => const UserCreateRequirementScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userCreateRequirementStep2Screen,
-      builder: (context, state) => const UserCreateRequirementStep2Screen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userCreateRequirementStep3Screen,
-      builder: (context, state) => const UserCreateRequirementStep3Screen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userCreateRequirementStep4Screen,
-      builder: (context, state) => const UserCreateRequirementStep4Screen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userReviewRequirementScreen,
-      builder: (context, state) => const UserReviewRequirementScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userRequirementPostedConfirmationScreen,
-      builder: (context, state) => UserRequirementPostedConfirmationScreen(
-        requirement: state.extra as Map<String, dynamic>?,
-      ),
-    ),
-    GoRoute(
-      path: AppRoutes.userDraftRequirementsScreen,
-      builder: (context, state) => const UserDraftRequirementsScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userEditRequirementScreen,
-      builder: (context, state) => UserEditRequirementScreen(requirementData: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userBulkPostingScreen,
-      redirect: (context, state) => AppRoutes.userRequirementsScreen,
-    ),
-    GoRoute(
-      path: AppRoutes.userReviewBulkPostingScreen,
-      redirect: (context, state) => AppRoutes.userRequirementsScreen,
-    ),
-    GoRoute(
-      path: AppRoutes.userRequirementDetailsScreen,
-      builder: (context, state) {
-        String? reqId;
-        Map<String, dynamic>? initialData;
-
-        final rawExtra = state.extra;
-        if (rawExtra is Map<String, dynamic>) {
-          initialData = rawExtra;
-          reqId = initialData['requirementId'] as String? ?? initialData['id'] as String?;
-        } else if (rawExtra is Map) {
-          initialData = Map<String, dynamic>.from(rawExtra);
-          reqId = initialData['requirementId'] as String? ?? initialData['id'] as String?;
-        } else if (rawExtra is String) {
-          reqId = rawExtra;
-        }
-
-        reqId ??= state.uri.queryParameters['id'] ?? state.uri.queryParameters['requirementId'];
-        return UserActiveTripScreen(
-          requirementId: reqId,
-          initialData: initialData,
-          tripId: initialData?['tripId'] as String?,
-        );
-      },
-    ),
-    GoRoute(
-      path: AppRoutes.userFulfillmentStatusScreen,
-      builder: (context, state) => UserFulfillmentStatusScreen(requirement: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userFulfillmentOverviewScreen,
-      builder: (context, state) => UserFulfillmentOverviewScreen(requirement: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userDriverMatchingScreen,
-      builder: (context, state) => UserDriverMatchingScreen(requirement: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userRequirementStatusSearchingScreen,
-      builder: (context, state) => UserRequirementStatusScreen(initialState: RequirementFulfillmentState.searching, requirement: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userRequirementStatusFulfilledScreen,
-      builder: (context, state) => UserRequirementStatusScreen(initialState: RequirementFulfillmentState.fulfilled, requirement: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userRequirementStatusFailedScreen,
-      builder: (context, state) => UserRequirementStatusScreen(initialState: RequirementFulfillmentState.failed, requirement: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userDriverAssignmentsListScreen,
-      builder: (context, state) => UserDriverAssignmentsListScreen(initialTrips: state.extra as List<dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userDriverDetailsScreen,
-      builder: (context, state) => UserDriverDetailsScreen(trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userVehicleDetailsScreen,
-      builder: (context, state) => UserVehicleDetailsScreen(vehicleData: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userAssignmentTimelineScreen,
-      builder: (context, state) => UserAssignmentTimelineScreen(requirement: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userCancelAssignmentScreen,
-      builder: (context, state) => UserCancelAssignmentScreen(trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userActiveTripScreen,
-      builder: (context, state) {
-        String? id;
-        Map<String, dynamic>? extraMap;
-        final rawExtra = state.extra;
-        if (rawExtra is Map<String, dynamic>) {
-          extraMap = rawExtra;
-          id = extraMap['id'] as String? ?? extraMap['tripId'] as String? ?? extraMap['requirementId'] as String?;
-        } else if (rawExtra is Map) {
-          extraMap = Map<String, dynamic>.from(rawExtra);
-          id = extraMap['id'] as String? ?? extraMap['tripId'] as String? ?? extraMap['requirementId'] as String?;
-        } else if (rawExtra is String) {
-          id = rawExtra;
-        }
-        id ??= state.uri.queryParameters['id'] ?? state.uri.queryParameters['tripId'] ?? state.uri.queryParameters['requirementId'];
-
-        return UserActiveTripScreen(
-          trip: extraMap,
-          tripId: extraMap?['tripId'] as String? ?? id,
-          requirementId: extraMap?['requirementId'] as String? ?? id,
-          initialData: extraMap,
-        );
-      },
-    ),
     // Deep Link & Notification Aliases
     GoRoute(
       path: '/offers/:id',
       builder: (context, state) {
         final offerId = state.pathParameters['id'];
         final rawExtra = state.extra;
-        final extraMap = rawExtra is Map<String, dynamic> ? rawExtra : (rawExtra is Map ? Map<String, dynamic>.from(rawExtra) : null);
+        final extraMap = rawExtra is Map<String, dynamic>
+            ? rawExtra
+            : (rawExtra is Map ? Map<String, dynamic>.from(rawExtra) : null);
         return OpportunityOfferScreen(
           offer: extraMap ?? {'id': offerId, 'offerId': offerId},
         );
@@ -1238,7 +806,9 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) {
         final offerId = state.uri.queryParameters['id'] ?? state.uri.queryParameters['offerId'];
         final rawExtra = state.extra;
-        final extraMap = rawExtra is Map<String, dynamic> ? rawExtra : (rawExtra is Map ? Map<String, dynamic>.from(rawExtra) : null);
+        final extraMap = rawExtra is Map<String, dynamic>
+            ? rawExtra
+            : (rawExtra is Map ? Map<String, dynamic>.from(rawExtra) : null);
         return OpportunityOfferScreen(
           offer: extraMap ?? (offerId != null ? {'id': offerId, 'offerId': offerId} : null),
         );
@@ -1249,242 +819,59 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) {
         final tripId = state.pathParameters['id'];
         final rawExtra = state.extra;
-        final extraMap = rawExtra is Map<String, dynamic> ? rawExtra : (rawExtra is Map ? Map<String, dynamic>.from(rawExtra) : null);
-        final isDriver = AuthService.instance.currentUser?.isDriver ?? false;
-        if (isDriver) {
-          return TripDetailsScreen(
-            initialTrip: extraMap ?? (tripId != null ? {'id': tripId, 'tripId': tripId} : null),
-          );
-        }
-        return UserActiveTripScreen(
-          trip: extraMap,
-          tripId: tripId,
-          initialData: extraMap,
-        );
-      },
-    ),
-    GoRoute(
-      path: '/requirements/:id',
-      builder: (context, state) {
-        final reqId = state.pathParameters['id'];
-        final rawExtra = state.extra;
-        final extraMap = rawExtra is Map<String, dynamic> ? rawExtra : (rawExtra is Map ? Map<String, dynamic>.from(rawExtra) : null);
-        return UserActiveTripScreen(
-          requirementId: reqId,
-          initialData: extraMap,
+        final extraMap = rawExtra is Map<String, dynamic>
+            ? rawExtra
+            : (rawExtra is Map ? Map<String, dynamic>.from(rawExtra) : null);
+        return TripDetailsScreen(
+          initialTrip: extraMap ?? (tripId != null ? {'id': tripId, 'tripId': tripId} : null),
         );
       },
     ),
     GoRoute(
       path: '/trips',
-      redirect: (context, state) => AuthService.instance.currentUser?.isDriver == false ? AppRoutes.userRequirementsScreen : AppRoutes.tripsScreen,
-    ),
-    GoRoute(
-      path: AppRoutes.userTripsScreen,
-      redirect: (context, state) => AppRoutes.userRequirementsScreen,
+      redirect: (context, state) => AppRoutes.tripsScreen,
     ),
     GoRoute(
       path: '/requirements',
-      redirect: (context, state) => AuthService.instance.currentUser?.isDriver == false ? AppRoutes.userRequirementsScreen : AppRoutes.opportunitiesScreen,
+      redirect: (context, state) => AppRoutes.opportunitiesScreen,
     ),
     GoRoute(
       path: '/wallet',
       redirect: (context, state) {
         final u = AuthService.instance.currentUser;
-        if (u?.isDriver == false) {
-          return FeatureFlags.isVendorWalletEnabled ? AppRoutes.userPaymentsScreen : AppRoutes.userHomeScreen;
-        }
         if (u?.isFleetDriver == true) return AppRoutes.homeScreen;
         return AppRoutes.walletScreen;
       },
     ),
     GoRoute(
       path: '/verifications',
-      redirect: (context, state) => AuthService.instance.currentUser?.isDriver == false ? AppRoutes.userAccountStatusScreen : AppRoutes.kycVerificationScreen,
+      redirect: (context, state) => AppRoutes.kycVerificationScreen,
     ),
     GoRoute(
       path: '/coupons',
       redirect: (context, state) {
         final u = AuthService.instance.currentUser;
-        if (u?.isDriver == false) {
-          return FeatureFlags.isVendorWalletEnabled ? AppRoutes.userPaymentsScreen : AppRoutes.userHomeScreen;
-        }
         if (u?.isFleetDriver == true) return AppRoutes.homeScreen;
         return AppRoutes.walletScreen;
       },
     ),
     GoRoute(
       path: '/support',
-      redirect: (context, state) => AuthService.instance.currentUser?.isDriver == false ? AppRoutes.userSupportCenterScreen : AppRoutes.helpSupportScreen,
+      redirect: (context, state) => AppRoutes.helpSupportScreen,
     ),
     GoRoute(
       path: '/trips/:id/chat',
       builder: (context, state) {
         final tripId = state.pathParameters['id'];
         final rawExtra = state.extra;
-        final extraMap = rawExtra is Map<String, dynamic> ? Map<String, dynamic>.from(rawExtra) : (rawExtra is Map ? Map<String, dynamic>.from(rawExtra) : <String, dynamic>{});
+        final extraMap = rawExtra is Map<String, dynamic>
+            ? Map<String, dynamic>.from(rawExtra)
+            : (rawExtra is Map
+                ? Map<String, dynamic>.from(rawExtra)
+                : <String, dynamic>{});
         extraMap['tripId'] = tripId;
         return TripChatScreen(params: extraMap);
       },
-    ),
-    GoRoute(
-      path: AppRoutes.userTripDetailsUpcomingScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.upcoming, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripDetailsAssignedScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.assigned, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripDetailsEnRouteScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.enRoute, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripDetailsArrivedScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.arrived, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripDetailsStartedScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.started, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripDetailsInProgressScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.inProgress, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripDetailsCompletedScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.completed, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripDetailsCancelledScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.cancelled, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userPassengerNoShowScreen,
-      builder: (context, state) => UserTripDetailsScreen(initialStatus: TripStatusState.noShow, trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripTimelineActivityScreen,
-      builder: (context, state) => UserTripTimelineActivityScreen(trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userTripHistoryScreen,
-      builder: (context, state) => const UserTripHistoryScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userHistoricalTripDetailsScreen,
-      builder: (context, state) => UserHistoricalTripDetailsScreen(trip: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userPaymentHistoryScreen,
-      builder: (context, state) => const UserPaymentHistoryScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userPaymentDetailsScreen,
-      builder: (context, state) => UserPaymentDetailsScreen(transaction: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userPaymentPendingScreen,
-      builder: (context, state) => UserPaymentStatusScreen(initialState: PaymentResultState.pending, paymentData: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userPaymentProcessingScreen,
-      builder: (context, state) => UserPaymentStatusScreen(initialState: PaymentResultState.processing, paymentData: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userPaymentSuccessfulScreen,
-      builder: (context, state) => UserPaymentStatusScreen(initialState: PaymentResultState.successful, paymentData: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userPaymentFailedScreen,
-      builder: (context, state) => UserPaymentStatusScreen(initialState: PaymentResultState.failed, paymentData: state.extra as Map<String, dynamic>?),
-    ),
-    GoRoute(
-      path: AppRoutes.userProfileExtendedScreen,
-      builder: (context, state) => const UserProfileExtendedScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userOrganizationInformationScreen,
-      builder: (context, state) => const UserOrganizationInformationScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userIdentityDocumentsScreen,
-      builder: (context, state) => UserIdentityDocumentsScreen(
-        initialProfile: state.extra is Map<String, dynamic>
-            ? state.extra as Map<String, dynamic>
-            : state.extra is Map
-                ? Map<String, dynamic>.from(state.extra as Map)
-                : null,
-      ),
-    ),
-    GoRoute(
-      path: AppRoutes.userCompanyInformationScreen,
-      builder: (context, state) => const UserOrganizationInformationScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userContactInformationScreen,
-      builder: (context, state) => const UserOrganizationInformationScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userAccountStatusScreen,
-      redirect: (context, state) => AppRoutes.userProfileScreen,
-    ),
-    GoRoute(
-      path: AppRoutes.userNotificationSettingsScreen,
-      builder: (context, state) => const UserNotificationSettingsScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userSupportCenterScreen,
-      builder: (context, state) => const UserSupportCenterScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userHelpFaqScreen,
-      builder: (context, state) => const UserHelpFaqScreen(),
-    ),
-    GoRoute(
-      path: AppRoutes.userRaiseIssueScreen,
-      builder: (context, state) => const UserRaiseIssueScreen(),
-    ),
-    GoRoute(
-      path: '/support/tickets/:ticketId',
-      builder: (context, state) {
-        final ticketId = state.pathParameters['ticketId'] ?? '';
-        final rawExtra = state.extra;
-        final map = rawExtra is Map<String, dynamic>
-            ? <String, dynamic>{'id': ticketId, 'ticketId': ticketId, ...rawExtra}
-            : rawExtra is Map
-                ? <String, dynamic>{'id': ticketId, 'ticketId': ticketId, ...Map<String, dynamic>.from(rawExtra)}
-                : <String, dynamic>{'id': ticketId, 'ticketId': ticketId};
-        return UserTicketDetailsScreen(
-          initialState: TicketStatusState.open,
-          ticketData: map,
-        );
-      },
-    ),
-    GoRoute(
-      path: AppRoutes.userTicketDetailsOpenScreen,
-      builder: (context, state) => UserTicketDetailsScreen(
-        initialState: TicketStatusState.open,
-        ticketData: state.extra as Map<String, dynamic>?,
-      ),
-    ),
-    GoRoute(
-      path: AppRoutes.userTicketDetailsInProgressScreen,
-      builder: (context, state) => UserTicketDetailsScreen(
-        initialState: TicketStatusState.inProgress,
-        ticketData: state.extra as Map<String, dynamic>?,
-      ),
-    ),
-    GoRoute(
-      path: AppRoutes.userTicketDetailsResolvedScreen,
-      builder: (context, state) => UserTicketDetailsScreen(
-        initialState: TicketStatusState.resolved,
-        ticketData: state.extra as Map<String, dynamic>?,
-      ),
-    ),
-    GoRoute(
-      path: AppRoutes.userAppSettingsScreen,
-      builder: (context, state) => const UserAppSettingsScreen(),
     ),
 
     // ── 10 Global States Gallery Route ───────────────────────────────────────

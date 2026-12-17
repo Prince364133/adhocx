@@ -4,9 +4,6 @@ import 'package:adhocx/presentation/profile_screen/edit_personal_info_screen.dar
 import 'package:adhocx/presentation/profile_screen/kyc_verification_screen.dart';
 import 'package:adhocx/services/auth_service.dart';
 import 'package:adhocx/services/onboarding_provider.dart';
-import 'package:adhocx/shared/theme/theme_provider.dart';
-import 'package:adhocx/user/profile/user_identity_documents_screen.dart';
-import 'package:adhocx/user/profile/user_profile_screen.dart';
 import 'package:adhocx/widgets/common/contact_otp_verification_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,70 +91,9 @@ void main() {
         expect(find.textContaining('Verify with DigiLocker'), findsNothing);
       },
     );
-
-    testWidgets(
-      'UserIdentityDocumentsScreen hides DigiLocker & Profile Photo, renders vendor docs & Submit confirmation dialog',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: UserIdentityDocumentsScreen(
-              initialProfile: {
-                'verificationStatus': 'VERIFIED',
-                'verificationType': 'ONBOARDING_VERIFICATION',
-                'documents': [
-                  {
-                    'documentType': 'GST_CERTIFICATE',
-                    'title': 'GST Certificate',
-                    'fileUrl': 'https://cdn.adhocx.com/gst.pdf?sig=1',
-                  },
-                ],
-                'pendingDocumentChanges': {
-                  'stagedDocTypes': ['GST_CERTIFICATE'],
-                },
-              },
-            ),
-          ),
-        );
-        await tester.pump();
-
-        expect(find.textContaining('DigiLocker'), findsNothing);
-        expect(find.textContaining('Profile Photo'), findsNothing);
-        expect(find.text('GST Certificate'), findsOneWidget);
-        expect(find.text('Company PAN Card'), findsOneWidget);
-
-        await tester.drag(find.byType(ListView), const Offset(0, -400));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Submit for Verification'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Confirm Document Verification'), findsOneWidget);
-        expect(find.text('Confirm for Verification'), findsOneWidget);
-
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
-      },
-    );
   });
 
   group('Phase 12: Profile Photo UI, Locked Fields & Contact OTP Dialog', () {
-    testWidgets('UserProfileScreen hides redundant Change Photo text', (tester) async {
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider(create: (_) => ThemeProvider()),
-            ChangeNotifierProvider(create: (_) => OnboardingProvider()),
-          ],
-          child: const MaterialApp(
-            home: UserProfileScreen(),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('Change Photo'), findsNothing);
-      expect(find.text('Verified Partner'), findsOneWidget);
-    });
-
     testWidgets(
       'EditPersonalInfoScreen locks Full Name, DOB, Gender and gates Email/Phone behind OTP Update buttons',
       (tester) async {

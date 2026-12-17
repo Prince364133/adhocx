@@ -168,7 +168,7 @@ class _SignInScreenState extends State<SignInScreen> {
     AppToast.showSuccess(
       isReactivated
           ? 'Welcome back! Your account has been reactivated.'
-          : 'Welcome back, ${user.fullName ?? (user.isDriver ? "Driver" : "User")}!',
+          : 'Welcome back, ${user.fullName ?? "Driver"}!',
       context: context,
     );
 
@@ -179,7 +179,7 @@ class _SignInScreenState extends State<SignInScreen> {
     } else if (!user.isVerified) {
       context.go(AppRoutes.waitlistGateScreen);
     } else {
-      context.go(user.isDriver ? AppRoutes.homeScreen : AppRoutes.userHomeScreen);
+      context.go(AppRoutes.homeScreen);
     }
   }
 

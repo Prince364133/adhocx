@@ -7,7 +7,6 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_typography.dart';
-import '../../../widgets/common/app_card.dart';
 import '../../../widgets/common/app_phone_field.dart';
 import '../../../widgets/common/app_primary_button.dart';
 import '../../../widgets/common/app_segmented_control.dart';
@@ -94,14 +93,6 @@ class _AuthPhoneStepWidgetState extends State<AuthPhoneStepWidget> {
     });
   }
 
-  void _onRoleChanged(String newRole) {
-    setState(() {
-      _role = newRole;
-      _errorMessage = null;
-    });
-    widget.onRoleChanged(newRole);
-  }
-
   Future<void> _handleRequestOtp() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -164,48 +155,7 @@ class _AuthPhoneStepWidgetState extends State<AuthPhoneStepWidget> {
             ],
             selectedValue: _isRegister,
             onValueChanged: _onModeChanged,
-            activeColor: isDriver
-                ? (isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark)
-                : (isDark ? AppColors.primaryLight : AppColors.primary),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // ── Driver vs Vendor Role Selector ──────────────────────────────
-          AppCard(
-            padding: AppSpacing.paddingMd,
-            backgroundColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
-            borderColor: isDark ? AppColors.borderDark : AppColors.borderLight,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Account Role',
-                  style: AppTypography.label(
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                AppSegmentedControl<String>(
-                  items: const [
-                    SegmentItem(
-                      value: 'DRIVER',
-                      label: 'Driver',
-                      icon: Icons.local_taxi_rounded,
-                    ),
-                    SegmentItem(
-                      value: 'VENDOR',
-                      label: 'User / Booker',
-                      icon: Icons.person_rounded,
-                    ),
-                  ],
-                  selectedValue: _role,
-                  onValueChanged: _onRoleChanged,
-                  activeColor: isDriver
-                      ? (isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark)
-                      : (isDark ? AppColors.primaryLight : AppColors.primary),
-                ),
-              ],
-            ),
+            activeColor: isDark ? AppColors.accentGreenLight : AppColors.accentGreenDark,
           ),
           const SizedBox(height: AppSpacing.lg),
 

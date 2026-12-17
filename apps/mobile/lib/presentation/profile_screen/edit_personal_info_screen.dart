@@ -8,7 +8,6 @@ import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/onboarding_provider.dart';
-import '../../services/user_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -16,7 +15,6 @@ import '../../theme/app_typography.dart';
 import '../../widgets/common/app_primary_button.dart';
 import '../../widgets/common/contact_otp_verification_dialog.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
-import '../../core/networking/api_client.dart';
 import '../../core/utils/app_toast.dart';
 
 /// Screen 1: Edit Personal Information matching exact design guidelines and connected to live backend.
@@ -88,31 +86,29 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
         ? onboarding.email
         : (!_isFakeEmail(user?.email) ? user!.email! : '');
 
-    final vendorProf = user?.vendorProfile;
+    final driverProf = user?.driverProfile;
     final initialDob = onboarding.dateOfBirth != null
         ? '${onboarding.dateOfBirth!.day} ${_months[onboarding.dateOfBirth!.month - 1]} ${onboarding.dateOfBirth!.year}'
-        : (vendorProf?['dateOfBirth']?.toString() ?? vendorProf?['companyDetails']?['dateOfBirth']?.toString() ?? '');
-    final vendorGender = vendorProf?['gender']?.toString() ?? vendorProf?['companyDetails']?['gender']?.toString() ?? '';
+        : (driverProf?['dateOfBirth']?.toString() ?? '');
+    final driverGender = driverProf?['gender']?.toString() ?? '';
     final initialGender = onboarding.gender.isNotEmpty
         ? onboarding.gender
-        : (vendorGender.isNotEmpty ? vendorGender : 'Male');
+        : (driverGender.isNotEmpty ? driverGender : 'Male');
     final initialAddress = onboarding.address.isNotEmpty
         ? onboarding.address
-        : (vendorProf?['address']?.toString() ?? vendorProf?['companyDetails']?['address']?.toString() ?? '');
+        : (driverProf?['address']?.toString() ?? '');
     final initialEmergencyName = onboarding.emergencyContactName.isNotEmpty
         ? onboarding.emergencyContactName
-        : (vendorProf?['emergencyContactName']?.toString() ?? vendorProf?['companyDetails']?['emergencyContactName']?.toString() ?? '');
+        : (driverProf?['emergencyContactName']?.toString() ?? '');
     final initialEmergencyPhone = onboarding.emergencyContactPhone.isNotEmpty
         ? onboarding.emergencyContactPhone
-        : (vendorProf?['emergencyContactPhone']?.toString() ?? vendorProf?['companyDetails']?['emergencyContactPhone']?.toString() ?? '');
+        : (driverProf?['emergencyContactPhone']?.toString() ?? '');
 
     _phone = onboarding.phone.isNotEmpty
         ? onboarding.phone
         : (user?.phone?.isNotEmpty == true
             ? user!.phone
-            : (user?.driverProfile?['phone']?.toString() ??
-               vendorProf?['phone']?.toString() ??
-               vendorProf?['companyDetails']?['phone']?.toString()));
+            : driverProf?['phone']?.toString());
 
     _nameController = TextEditingController(text: initialName);
     _emailController = TextEditingController(text: initialEmail);
@@ -127,10 +123,7 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
 
     _isNameLocked = initialName.trim().isNotEmpty;
     _isDobLocked = initialDob.trim().isNotEmpty;
-    final hasExplicitGender =
-        (user?.driverProfile?['gender']?.toString().trim().isNotEmpty == true) ||
-        vendorGender.trim().isNotEmpty;
-    _isGenderLocked = hasExplicitGender;
+    _isGenderLocked = driverGender.trim().isNotEmpty;
 
     if (widget.initialProfile != null) {
       _applyProfileMap(widget.initialProfile!);
@@ -190,20 +183,11 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
   Future<void> _loadExistingProfile() async {
     try {
       final user = AuthService.instance.currentUser;
-      final isVendor = user?.role == 'VENDOR' || user?.role == 'USER';
       dynamic profile;
-      if (isVendor) {
-        try {
-          profile = await ApiClient.instance.get('/vendors/profile', force: true);
-        } catch (_) {
-          profile = user?.vendorProfile;
-        }
-      } else {
-        try {
-          profile = await DriverService.instance.getProfile(forceRefresh: true);
-        } catch (_) {
-          profile = user?.driverProfile;
-        }
+      try {
+        profile = await DriverService.instance.getProfile(forceRefresh: true);
+      } catch (_) {
+        profile = user?.driverProfile;
       }
 
       if (profile != null && mounted) {
@@ -342,26 +326,16 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
       setState(() => _isUploadingPhoto = true);
       final bytes = await image.readAsBytes();
 
-      final user = AuthService.instance.currentUser;
-      final isVendor = user?.role == 'VENDOR' || user?.role == 'USER';
       final lower = image.name.toLowerCase();
       final mimeType = lower.endsWith('.png')
           ? 'image/png'
           : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
 
-      if (isVendor) {
-        await UserService.instance.uploadProfilePhoto(
-          fileBytes: bytes,
-          fileName: image.name.isNotEmpty ? image.name : 'vendor_profile_photo.jpg',
-          mimeType: mimeType,
-        );
-      } else {
-        await DriverService.instance.uploadProfilePhoto(
-          fileBytes: bytes,
-          fileName: image.name.isNotEmpty ? image.name : 'profile_photo.jpg',
-          mimeType: mimeType,
-        );
-      }
+      await DriverService.instance.uploadProfilePhoto(
+        fileBytes: bytes,
+        fileName: image.name.isNotEmpty ? image.name : 'profile_photo.jpg',
+        mimeType: mimeType,
+      );
 
       if (!mounted) return;
       Fluttertoast.showToast(
@@ -448,14 +422,7 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
         'emergencyContactPhone': effectiveEmergencyPhone,
       };
 
-      final user = AuthService.instance.currentUser;
-      final isVendor = user?.role == 'VENDOR' || user?.role == 'USER';
-
-      if (isVendor) {
-        await ApiClient.instance.patch('/vendors/profile', body: payload);
-      } else {
-        await DriverService.instance.updateProfile(payload);
-      }
+      await DriverService.instance.updateProfile(payload);
 
       if (mounted) {
         final onboarding = Provider.of<OnboardingProvider>(context, listen: false);
@@ -503,9 +470,7 @@ class _EditPersonalInfoScreenState extends State<EditPersonalInfoScreen> {
             ? user.phone!
             : (user?.driverProfile?['phone']?.toString().isNotEmpty == true
                 ? user!.driverProfile!['phone'].toString()
-                : (user?.vendorProfile?['phone']?.toString().isNotEmpty == true
-                    ? user!.vendorProfile!['phone'].toString()
-                    : (onboarding.phone.isNotEmpty ? onboarding.phone : ''))));
+                : (onboarding.phone.isNotEmpty ? onboarding.phone : '')));
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,

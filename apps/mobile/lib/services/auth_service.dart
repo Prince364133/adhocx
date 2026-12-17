@@ -578,7 +578,19 @@ class AuthService {
       user = await fetchCurrentUser(forceRefresh: true);
     } catch (_) {}
     final effectiveUser = user ?? _currentUser ?? UserModel(id: 'usr_auth', role: role ?? 'DRIVER');
+    await _enforceDriverRoleOrThrow(effectiveUser);
     return AuthResult(user: effectiveUser, accessToken: token);
+  }
+
+  /// Ensures vendor/booker accounts cannot remain signed into the dedicated Driver app.
+  Future<void> _enforceDriverRoleOrThrow(UserModel user) async {
+    if (!user.isDriver) {
+      await logout();
+      throw ApiException(
+        statusCode: 403,
+        message: 'This account is registered as a Vendor / Booker. Please sign in using the AdhocX Vendor app.',
+      );
+    }
   }
 
   /// Request OTP via SMS (Phone) or Email
@@ -661,6 +673,7 @@ class AuthService {
       user = await fetchCurrentUser(forceRefresh: true);
     } catch (_) {}
     final effectiveUser = user ?? _currentUser ?? UserModel(id: 'usr_auth', role: role ?? 'DRIVER', phone: phone, email: email, fullName: fullName);
+    await _enforceDriverRoleOrThrow(effectiveUser);
     return AuthResult(user: effectiveUser, accessToken: token);
   }
 
@@ -762,6 +775,7 @@ class AuthService {
       email: email,
       fullName: isPlaceholderName(displayName) ? null : displayName,
     );
+    await _enforceDriverRoleOrThrow(effectiveUser);
     return AuthResult(user: effectiveUser, accessToken: token);
   }
 
@@ -998,6 +1012,10 @@ class AuthService {
       final user = await fetchCurrentUser(forceRefresh: true);
       if (epoch != _sessionEpoch) return _currentUser != null;
       if (user != null) {
+        if (!user.isDriver) {
+          await logout();
+          return false;
+        }
         await _persistCurrentUser(user);
         if (epoch != _sessionEpoch) return _currentUser != null;
         try {
@@ -1208,6 +1226,7 @@ class AuthService {
 
     final effectiveUser =
         user ?? _currentUser ?? UserModel(id: 'usr_auth', role: 'DRIVER');
+    await _enforceDriverRoleOrThrow(effectiveUser);
     return AuthResult(user: effectiveUser, accessToken: token);
   }
 

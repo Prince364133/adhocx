@@ -138,7 +138,7 @@ class SplashScreen extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              'Corporate Mobility & Bulk Booking Platform',
+                              'Driver Partner & Fleet Dispatch Platform',
                               style: TextStyle(
                                 color: isDark ? AppColors.primaryLight : AppColors.primary,
                                 fontSize: 11,
@@ -150,7 +150,7 @@ class SplashScreen extends StatelessWidget {
                         ],
                       ),
 
-                      // ── Middle Feature Highlights (Corporate, Location, Bulk)
+                      // ── Middle Feature Highlights (Driver Dispatch, Nav, Earnings)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.lg,
@@ -176,12 +176,12 @@ class SplashScreen extends StatelessWidget {
                           children: [
                             _buildFeatureRow(
                               isDark: isDark,
-                              icon: Icons.corporate_fare_rounded,
+                              icon: Icons.directions_car_filled_rounded,
                               iconBg: (isDark ? AppColors.primaryLight : AppColors.primary).withValues(alpha: 0.15),
                               iconColor: isDark ? AppColors.primaryLight : AppColors.primary,
-                              title: 'Corporate Bulk Booking',
+                              title: 'Instant Duty Dispatch',
                               subtitle:
-                                  'Multi-vehicle fleet reservation & group transit',
+                                  'Receive verified corporate & adhoc bookings live',
                             ),
                             Divider(
                               height: 18,
@@ -190,12 +190,12 @@ class SplashScreen extends StatelessWidget {
                             ),
                             _buildFeatureRow(
                               isDark: isDark,
-                              icon: Icons.hub_rounded,
+                              icon: Icons.navigation_rounded,
                               iconBg: AppColors.info.withValues(alpha: 0.15),
                               iconColor: AppColors.info,
-                              title: 'Location & Hub Dispatch',
+                              title: 'Turn-by-Turn Navigation',
                               subtitle:
-                                  'Smart multi-stop routing & live fleet tracking',
+                                  'Smart route guidance & live pickup geofencing',
                             ),
                             Divider(
                               height: 18,
@@ -204,12 +204,12 @@ class SplashScreen extends StatelessWidget {
                             ),
                             _buildFeatureRow(
                               isDark: isDark,
-                              icon: Icons.verified_user_rounded,
+                              icon: Icons.account_balance_wallet_rounded,
                               iconBg: AppColors.brandOrange.withValues(alpha: 0.15),
                               iconColor: AppColors.brandOrange,
-                              title: 'Enterprise SLAs',
+                              title: 'Transparent Earnings',
                               subtitle:
-                                  'Verified drivers, upfront rates & dedicated support',
+                                  'Track trip payouts, settlements & incentives',
                             ),
                           ],
                         ),

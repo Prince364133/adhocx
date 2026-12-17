@@ -221,51 +221,24 @@ class _DevFloatingToolsState extends State<DevFloatingTools> {
           ),
           const SizedBox(height: 6),
 
-          // 3. Quick Portal Switcher
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () async {
-                    final user = await AuthService.instance.ensureAuthenticatedSession(role: 'VENDOR');
-                    if (context.mounted) {
-                      context.read<AuthProvider>().setUser(user);
-                      onboarding.setRole('VENDOR');
-                      context.go(AppRoutes.userHomeScreen);
-                      setState(() => _isExpanded = false);
-                    }
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white24),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: const Text('User Portal', style: TextStyle(fontSize: 11)),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () async {
-                    final user = await AuthService.instance.ensureAuthenticatedSession(role: 'DRIVER');
-                    if (context.mounted) {
-                      context.read<AuthProvider>().setUser(user);
-                      onboarding.setRole('DRIVER');
-                      context.go(AppRoutes.homeScreen);
-                      setState(() => _isExpanded = false);
-                    }
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white24),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  child: const Text('Driver Portal', style: TextStyle(fontSize: 11)),
-                ),
-              ),
-            ],
+          // 3. Quick Driver Home Reset
+          OutlinedButton(
+            onPressed: () async {
+              final user = await AuthService.instance.ensureAuthenticatedSession(role: 'DRIVER');
+              if (context.mounted) {
+                context.read<AuthProvider>().setUser(user);
+                onboarding.setRole('DRIVER');
+                context.go(AppRoutes.homeScreen);
+                setState(() => _isExpanded = false);
+              }
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: Colors.white24),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Driver Home', style: TextStyle(fontSize: 11)),
           ),
           const SizedBox(height: 6),
 

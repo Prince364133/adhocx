@@ -86,6 +86,7 @@ async function bootstrap() {
           'http://localhost:7004',
           'http://localhost:7006',
           'http://localhost:7008',
+          'http://localhost:7010',
           'http://localhost:3000',
           'http://localhost:3001',
         ]

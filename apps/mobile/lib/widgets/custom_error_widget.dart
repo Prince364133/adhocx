@@ -90,7 +90,7 @@ class _CustomErrorWidgetState extends State<CustomErrorWidget> {
                     ElevatedButton.icon(
                       onPressed: () {
                         try {
-                          context.go(AppRoutes.userHomeScreen);
+                          context.go(AppRoutes.homeScreen);
                         } catch (_) {
                           if (Navigator.canPop(context)) {
                             Navigator.pop(context);

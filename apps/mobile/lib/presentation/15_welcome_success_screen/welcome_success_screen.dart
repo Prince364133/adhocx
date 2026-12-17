@@ -177,11 +177,7 @@ class WelcomeSuccessScreen extends StatelessWidget {
                         if (user == null || !user.isVerified) {
                           context.go(AppRoutes.waitlistGateScreen);
                         } else {
-                          if (user.isUser) {
-                            context.go(AppRoutes.userHomeScreen);
-                          } else {
-                            context.go(AppRoutes.homeScreen);
-                          }
+                          context.go(AppRoutes.homeScreen);
                         }
                       }
                     },

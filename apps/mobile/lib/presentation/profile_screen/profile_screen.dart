@@ -24,7 +24,6 @@ import '../../shared/widgets/app_version_label.dart';
 import './widgets/profile_driver_card_widget.dart';
 import '../language_selection_widget.dart';
 import './widgets/profile_menu_item_widget.dart';
-import '../../user/requirements/requirement_draft_provider.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -271,13 +270,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Navigator.of(sheetCtx).pop();
                     final authProvider = context.read<AuthProvider>();
                     final onboardingProvider = context.read<OnboardingProvider>();
-                    final requirementDraftProvider = context.read<RequirementDraftProvider>();
 
                     try {
                       AppLogger.info('Driver confirmed sign out', tag: 'AUTH');
                       await authProvider.logout();
                       onboardingProvider.reset();
-                      requirementDraftProvider.reset();
                       Fluttertoast.showToast(
                         msg: 'Signed out successfully',
                         backgroundColor: AppColors.primaryDark,
@@ -321,7 +318,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final authProvider = context.read<AuthProvider>();
     final onboardingProvider = context.read<OnboardingProvider>();
-    final requirementDraftProvider = context.read<RequirementDraftProvider>();
 
     showModalBottomSheet(
       context: context,
@@ -406,7 +402,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       AppLogger.warn('Driver confirmed permanent account deletion from DB', tag: 'AUTH');
                       await authProvider.deleteAccount();
                       onboardingProvider.reset();
-                      requirementDraftProvider.reset();
                       Fluttertoast.showToast(
                         msg: 'Your account has been disabled',
                         backgroundColor: AppColors.error,

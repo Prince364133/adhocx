@@ -5,7 +5,6 @@ import 'package:adhocx/presentation/dispatch_overlay/incoming_requirement_bottom
 import 'package:adhocx/presentation/trips_screen/trip_details_screen.dart';
 import 'package:adhocx/services/global_dispatch_overlay_service.dart';
 import 'package:adhocx/services/local_notification_service.dart';
-import 'package:adhocx/shared/widgets/trip_cancellation_sheet.dart';
 import 'package:adhocx/utils/dispatch_sound_player.dart';
 import 'package:adhocx/utils/geofence_utils.dart';
 
@@ -365,58 +364,5 @@ void main() {
 
       expect(find.text('DESTINATION REACHED • COMPLETE TRIP'), findsOneWidget);
     }, skip: true);
-
-    testWidgets(
-        'TripCancellationSheet warns of ₹100 fine inside <=100m post-OTP and blocks outside >100m',
-        (tester) async {
-      await tester.pumpWidget(
-        _wrapHost(
-          const TripCancellationSheet(
-            trip: {
-              'id': 'trp-cancel-1',
-              'status': 'IN_PROGRESS',
-              'vendorCharge': 1000,
-              'postOtpCancellationFineInr': 100,
-              'estimatedRefundInr': 900,
-              'canVendorCancelPostOtp': true,
-              'pickupLocation': {'latitude': 17.4435, 'longitude': 78.3772},
-              'currentLocation': {
-                'latitude': 17.4439,
-                'longitude': 78.3772
-              }, // ~44m away
-            },
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.textContaining('₹100 Post-OTP Cancellation Fine'),
-          findsOneWidget);
-      expect(find.textContaining('refunds ₹900'), findsOneWidget);
-      expect(find.text('Cancel (₹100 Fine)'), findsOneWidget);
-
-      await tester.pumpWidget(
-        _wrapHost(
-          const TripCancellationSheet(
-            trip: {
-              'id': 'trp-cancel-2',
-              'status': 'IN_PROGRESS',
-              'vendorCharge': 1000,
-              'canVendorCancelPostOtp': false,
-              'pickupLocation': {'latitude': 17.4435, 'longitude': 78.3772},
-              'currentLocation': {
-                'latitude': 17.4460,
-                'longitude': 78.3772
-              }, // ~278m away
-            },
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('Cancel (₹100 Fine)'), findsNothing);
-      expect(find.textContaining('outside the pickup area (>100m)'),
-          findsOneWidget);
-    });
   });
 }

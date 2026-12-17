@@ -150,15 +150,15 @@ export class AdminService {
     const defaultAt = d.updatedAt instanceof Date ? d.updatedAt.toISOString() : String(d.updatedAt || d.createdAt || new Date().toISOString());
     const fromArray: any[] = Array.isArray(kyc.documents)
       ? kyc.documents
-          .filter((doc: any) => Boolean(doc?.fileUrl || doc?.url))
-          .map((doc: any, idx: number) => ({
-            id: doc.id || `${d.id}_doc_${idx}`,
-            documentType: String(doc.documentType || doc.type || 'DOCUMENT').toUpperCase(),
-            title: doc.title || String(doc.documentType || 'Document').replace(/_/g, ' '),
-            fileUrl: doc.fileUrl || doc.url,
-            verified: doc.verified === true || verified,
-            uploadedAt: doc.uploadedAt || defaultAt,
-          }))
+        .filter((doc: any) => Boolean(doc?.fileUrl || doc?.url))
+        .map((doc: any, idx: number) => ({
+          id: doc.id || `${d.id}_doc_${idx}`,
+          documentType: String(doc.documentType || doc.type || 'DOCUMENT').toUpperCase(),
+          title: doc.title || String(doc.documentType || 'Document').replace(/_/g, ' '),
+          fileUrl: doc.fileUrl || doc.url,
+          verified: doc.verified === true || verified,
+          uploadedAt: doc.uploadedAt || defaultAt,
+        }))
       : [];
 
     const fallbackSlots: Array<[string | undefined, string, string, string[]]> = [

@@ -13,10 +13,8 @@ import './services/auth_provider.dart';
 import './services/auth_service.dart';
 import './services/driver_service.dart';
 import './services/onboarding_provider.dart';
-import './services/user_service.dart';
 import './theme/app_theme.dart';
 import './theme/theme_provider.dart';
-import './user/requirements/requirement_draft_provider.dart';
 import './widgets/custom_error_widget.dart';
 import './presentation/language_selection_widget.dart';
 import 'package:flutter/foundation.dart';
@@ -204,10 +202,8 @@ void main() async {
         ChangeNotifierProvider.value(value: authProvider),
         ChangeNotifierProvider.value(value: onboardingProvider),
         ChangeNotifierProvider.value(value: FeatureFlagsService.instance),
-        ChangeNotifierProvider(create: (_) => RequirementDraftProvider()),
         Provider<AuthService>(create: (_) => AuthService.instance),
         Provider<DriverService>(create: (_) => DriverService.instance),
-        Provider<UserService>(create: (_) => UserService.instance),
       ],
       child: const MyApp(),
     ),

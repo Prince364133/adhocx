@@ -145,10 +145,9 @@ class _LoginOtpScreenState extends State<LoginOtpScreen> {
     else if (!user.isVerified) {
       context.go(AppRoutes.waitlistGateScreen);
     }
-    // 4. Verified Users & Drivers: Respective home screen
+    // 4. Verified Drivers: Driver home screen
     else {
-      context.go(
-          user.isDriver ? AppRoutes.homeScreen : AppRoutes.userHomeScreen);
+      context.go(AppRoutes.homeScreen);
     }
   }
 

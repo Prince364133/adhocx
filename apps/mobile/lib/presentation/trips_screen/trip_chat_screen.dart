@@ -6,7 +6,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/global_dispatch_overlay_service.dart';
-import '../../services/user_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -37,7 +36,7 @@ class _TripChatScreenState extends State<TripChatScreen> {
   String _otherPartyPhone = '';
   String? _otherPartyPhoto;
   String _myUserId = '';
-  bool _isDriver = true;
+  final bool _isDriver = true;
 
   @override
   void initState() {
@@ -83,87 +82,55 @@ class _TripChatScreenState extends State<TripChatScreen> {
   void _initParams() {
     final user = AuthService.instance.currentUser;
     _myUserId = user?.id ?? '';
-    final String? roleUpper = user?.role.toUpperCase();
-    _isDriver = roleUpper == 'DRIVER';
 
     if (widget.params is Map) {
       final p = widget.params as Map<String, dynamic>;
-      if (roleUpper == null) {
-        final otherRole = p['otherPartyRole']?.toString().toUpperCase() ?? '';
-        _isDriver = otherRole != 'DRIVER';
-      }
       _tripId = p['tripId']?.toString() ?? p['id']?.toString() ?? '';
       _otherPartyName = p['otherPartyName']?.toString() ??
           p['vendorName']?.toString() ??
-          p['driverName']?.toString() ??
-          (_isDriver ? 'User' : 'Driver');
+          'User';
       _otherPartyPhone = p['otherPartyPhone']?.toString() ??
           p['vendorPhone']?.toString() ??
-          p['driverPhone']?.toString() ??
           '';
       _otherPartyPhoto = p['otherPartyPhoto']?.toString() ??
           p['vendorPhoto']?.toString() ??
-          p['driverPhoto']?.toString() ??
           p['photoUrl']?.toString() ??
           p['profilePhotoUrl']?.toString() ??
           p['avatarUrl']?.toString();
     } else if (widget.params is String) {
       _tripId = widget.params as String;
-      _otherPartyName = _isDriver ? 'User' : 'Driver';
+      _otherPartyName = 'User';
     }
   }
 
   Future<void> _hydrateCounterpartIfNeeded() async {
     if (_tripId.isEmpty) return;
     try {
-      final raw = _isDriver
-          ? await DriverService.instance.getTrip(_tripId, force: true)
-          : await UserService.instance.getTrip(_tripId, force: true);
+      final raw = await DriverService.instance.getTrip(_tripId, force: true);
       if (raw is! Map || !mounted) return;
       final trip = Map<String, dynamic>.from(raw);
       String? resolvedName;
       String? resolvedPhone;
       String? resolvedPhoto;
 
-      if (_isDriver) {
-        final vendor = trip['vendor'] is Map
-            ? Map<String, dynamic>.from(trip['vendor'] as Map)
-            : (trip['requirement'] is Map && (trip['requirement'] as Map)['vendor'] is Map
-                ? Map<String, dynamic>.from((trip['requirement'] as Map)['vendor'] as Map)
-                : null);
-        final vendorUser = vendor?['user'] is Map
-            ? Map<String, dynamic>.from(vendor!['user'] as Map)
-            : null;
-        resolvedName = (vendor?['businessName'] ??
-                vendor?['contactName'] ??
-                vendorUser?['fullName'] ??
-                trip['vendorName'])
-            ?.toString();
-        resolvedPhone = (vendor?['contactPhone'] ??
-                vendorUser?['phone'] ??
-                trip['vendorPhone'])
-            ?.toString();
-        resolvedPhoto = (vendorUser?['photoUrl'] ?? trip['vendorPhoto'])?.toString();
-      } else {
-        final driver = trip['driver'] is Map
-            ? Map<String, dynamic>.from(trip['driver'] as Map)
-            : null;
-        final driverUser = driver?['user'] is Map
-            ? Map<String, dynamic>.from(driver!['user'] as Map)
-            : null;
-        resolvedName = (driverUser?['fullName'] ??
-                driver?['fullName'] ??
-                trip['driverName'])
-            ?.toString();
-        resolvedPhone = (driverUser?['phone'] ??
-                driver?['phone'] ??
-                trip['driverPhone'])
-            ?.toString();
-        resolvedPhoto = (driver?['photoUrl'] ??
-                driverUser?['photoUrl'] ??
-                trip['driverPhoto'])
-            ?.toString();
-      }
+      final vendor = trip['vendor'] is Map
+          ? Map<String, dynamic>.from(trip['vendor'] as Map)
+          : (trip['requirement'] is Map && (trip['requirement'] as Map)['vendor'] is Map
+              ? Map<String, dynamic>.from((trip['requirement'] as Map)['vendor'] as Map)
+              : null);
+      final vendorUser = vendor?['user'] is Map
+          ? Map<String, dynamic>.from(vendor!['user'] as Map)
+          : null;
+      resolvedName = (vendor?['businessName'] ??
+              vendor?['contactName'] ??
+              vendorUser?['fullName'] ??
+              trip['vendorName'])
+          ?.toString();
+      resolvedPhone = (vendor?['contactPhone'] ??
+              vendorUser?['phone'] ??
+              trip['vendorPhone'])
+          ?.toString();
+      resolvedPhoto = (vendorUser?['photoUrl'] ?? trip['vendorPhoto'])?.toString();
 
       if (mounted) {
         setState(() {
@@ -186,12 +153,7 @@ class _TripChatScreenState extends State<TripChatScreen> {
 
     if (!silent) setState(() => _isLoading = true);
     try {
-      List<dynamic> raw = [];
-      if (_isDriver) {
-        raw = await DriverService.instance.getTripMessages(_tripId);
-      } else {
-        raw = await UserService.instance.getTripMessages(_tripId);
-      }
+      final List<dynamic> raw = await DriverService.instance.getTripMessages(_tripId);
 
       if (mounted) {
         final List<Map<String, dynamic>> fetched = [];
@@ -259,11 +221,7 @@ class _TripChatScreenState extends State<TripChatScreen> {
     _scrollToBottom();
 
     try {
-      if (_isDriver) {
-        await DriverService.instance.sendTripMessage(_tripId, text);
-      } else {
-        await UserService.instance.sendTripMessage(_tripId, text);
-      }
+      await DriverService.instance.sendTripMessage(_tripId, text);
       await _fetchMessages(silent: true);
     } catch (e) {
       Fluttertoast.showToast(msg: 'Failed to deliver message');

@@ -2,13 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../core/networking/api_client.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/driver_service.dart';
 import '../../services/language_service.dart';
 import '../../services/onboarding_provider.dart';
-import '../../services/user_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -43,21 +41,11 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
   Future<void> _loadProfile({bool force = false}) async {
     try {
       final user = AuthService.instance.currentUser;
-      final isVendor = user?.role == 'VENDOR' || user?.role == 'USER';
-
       dynamic res;
-      if (isVendor) {
-        try {
-          res = await ApiClient.instance.get('/vendors/profile', force: force);
-        } catch (_) {
-          res = user?.vendorProfile;
-        }
-      } else {
-        try {
-          res = await DriverService.instance.getProfile(forceRefresh: force);
-        } catch (_) {
-          res = user?.driverProfile;
-        }
+      try {
+        res = await DriverService.instance.getProfile(forceRefresh: force);
+      } catch (_) {
+        res = user?.driverProfile;
       }
 
       if (res != null && mounted) {
@@ -206,45 +194,27 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
               ? 'image/png'
               : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg'));
 
-      final role = AuthService.instance.currentUser?.role.toUpperCase() ?? 'DRIVER';
-      final isDriverRole = role == 'DRIVER';
       final fileName = image.name.isNotEmpty ? image.name : 'profile_photo.jpg';
 
-      String? uploadedUrl;
-      if (isDriverRole) {
-        final res = await DriverService.instance.uploadProfilePhoto(
-          fileBytes: bytes,
-          fileName: fileName,
-          mimeType: mimeType,
-        );
-        uploadedUrl = _firstNonEmptyPhoto([
-          res is Map ? res['accessUrl'] : null,
-          res is Map ? res['url'] : null,
-          res is Map && res['data'] is Map ? res['data']['accessUrl'] : null,
-          res is Map && res['data'] is Map ? res['data']['url'] : null,
-        ]);
-      } else {
-        uploadedUrl = await UserService.instance.uploadProfilePhoto(
-          fileBytes: bytes,
-          fileName: fileName,
-          mimeType: mimeType,
-        );
-      }
+      final res = await DriverService.instance.uploadProfilePhoto(
+        fileBytes: bytes,
+        fileName: fileName,
+        mimeType: mimeType,
+      );
+      final uploadedUrl = _firstNonEmptyPhoto([
+        res is Map ? res['accessUrl'] : null,
+        res is Map ? res['url'] : null,
+        res is Map && res['data'] is Map ? res['data']['accessUrl'] : null,
+        res is Map && res['data'] is Map ? res['data']['url'] : null,
+      ]);
 
       if (!mounted) return;
       if (uploadedUrl != null) {
         setState(() {
           if (_profile != null) {
-            if (isDriverRole) {
-              _profile!['profilePhotoUrl'] = uploadedUrl;
-            } else {
-              _profile!['photoUrl'] = uploadedUrl;
-              _profile!['companyLogoUrl'] = uploadedUrl;
-            }
+            _profile!['profilePhotoUrl'] = uploadedUrl;
           } else {
-            _profile = isDriverRole
-                ? {'profilePhotoUrl': uploadedUrl}
-                : {'photoUrl': uploadedUrl};
+            _profile = {'profilePhotoUrl': uploadedUrl};
           }
         });
         AuthService.instance.updateCurrentUserProfilePhoto(uploadedUrl);
@@ -299,8 +269,6 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
       return l.isEmpty || l == 'user.google@gmail.com' || l == 'test@example.com' || l == '—';
     }
 
-    final isVendorUser = user?.role == 'VENDOR' || user?.role == 'USER';
-    final vendorProf = user?.vendorProfile;
     final driverProf = user?.driverProfile;
 
     // Profile field fallbacks
@@ -310,16 +278,13 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         : (user?.fullName != null && !isFakeName(user!.fullName) ? user.fullName! : context.tr('Not provided'));
 
     final driverPhone = driverProf?['phone']?.toString().trim();
-    final vendorPhone = vendorProf?['phone']?.toString().trim();
     final rawPhone = (_profile?['phone'] != null && _profile!['phone'].toString().trim().isNotEmpty && _profile!['phone'] != '—')
         ? _profile!['phone'].toString().trim()
         : (user?.phone != null && user!.phone!.trim().isNotEmpty && user.phone != '—'
             ? user.phone!.trim()
             : (driverPhone != null && driverPhone.isNotEmpty
                 ? driverPhone
-                : (vendorPhone != null && vendorPhone.isNotEmpty
-                    ? vendorPhone
-                    : (onboarding.phone.isNotEmpty ? onboarding.phone : (onboarding.phoneNumber.isNotEmpty ? onboarding.phoneNumber : '—')))));
+                : (onboarding.phone.isNotEmpty ? onboarding.phone : (onboarding.phoneNumber.isNotEmpty ? onboarding.phoneNumber : '—'))));
     final phone = rawPhone;
 
     final rawEmail = _profile?['email'] ?? onboarding.email;
@@ -327,9 +292,8 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
         ? rawEmail.toString().trim()
         : (user?.email != null && !isFakeEmail(user!.email) ? user.email!.trim() : null);
 
-    final String idPrefix = isVendorUser ? 'VND' : 'DRV';
+    const String idPrefix = 'DRV';
     final driverId = _profile?['driverId']?.toString() ??
-        _profile?['vendorId']?.toString() ??
         (_profile?['id'] != null
             ? '$idPrefix${_profile!['id'].toString().replaceAll('-', '').substring(0, 6).toUpperCase()}'
             : (user?.id != null
@@ -337,8 +301,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                 : '$idPrefix-PENDING'));
 
     final kycDocs = (_profile?['kycDocuments'] is Map ? _profile!['kycDocuments'] as Map : null) ??
-        (driverProf?['kycDocuments'] is Map ? driverProf!['kycDocuments'] as Map : null) ??
-        (vendorProf?['kycDocuments'] is Map ? vendorProf!['kycDocuments'] as Map : null);
+        (driverProf?['kycDocuments'] is Map ? driverProf!['kycDocuments'] as Map : null);
 
     final rawPhoto = _firstNonEmptyPhoto([
       _profile?['profilePhotoUrl'],
@@ -348,43 +311,42 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
       user?.effectivePhotoUrl,
       user?.photoUrl,
       driverProf?['profilePhotoUrl'],
-      vendorProf?['logoUrl'],
       onboarding.profilePhotoUrl,
       onboarding.selfieUrl,
     ]);
 
-    final rawVerification = (_profile?['verificationStatus'] ?? driverProf?['verificationStatus'] ?? vendorProf?['verificationStatus'] ?? 'PENDING').toString().toUpperCase();
+    final rawVerification = (_profile?['verificationStatus'] ?? driverProf?['verificationStatus'] ?? 'PENDING').toString().toUpperCase();
     final isVerified = rawVerification == 'VERIFIED' || rawVerification == 'APPROVED';
     final verificationStatus = rawVerification == 'VERIFIED' ? context.tr('VERIFIED') : (rawVerification == 'UNDER_REVIEW' ? context.tr('UNDER_REVIEW') : context.tr('PENDING'));
-    final createdAt = _formatDate((_profile?['createdAt'] ?? driverProf?['createdAt'] ?? vendorProf?['createdAt'])?.toString());
+    final createdAt = _formatDate((_profile?['createdAt'] ?? driverProf?['createdAt'])?.toString());
     final totalTrips = (_profile?['totalTrips'] ?? _profile?['total_trips'] ?? 0).toString();
     final averageRating = (_profile?['averageRating'] ?? _profile?['rating'] ?? '5.0').toString();
 
     // Onboarding Payload: Personal Details
-    final rawDob = _profile?['dateOfBirth'] ?? kycDocs?['dateOfBirth'] ?? driverProf?['dateOfBirth'] ?? vendorProf?['dateOfBirth'];
+    final rawDob = _profile?['dateOfBirth'] ?? kycDocs?['dateOfBirth'] ?? driverProf?['dateOfBirth'];
     final dob = (rawDob != null && rawDob.toString().trim().isNotEmpty)
         ? rawDob.toString().trim()
         : (onboarding.dateOfBirth != null
             ? '${onboarding.dateOfBirth!.day.toString().padLeft(2, '0')}/${onboarding.dateOfBirth!.month.toString().padLeft(2, '0')}/${onboarding.dateOfBirth!.year}'
             : '—');
 
-    final rawGender = _profile?['gender'] ?? kycDocs?['gender'] ?? driverProf?['gender'] ?? vendorProf?['gender'];
+    final rawGender = _profile?['gender'] ?? kycDocs?['gender'] ?? driverProf?['gender'];
     final gender = (rawGender != null && rawGender.toString().trim().isNotEmpty)
         ? rawGender.toString().trim()
         : (onboarding.gender.isNotEmpty ? onboarding.gender : '—');
 
-    final rawAddress = _profile?['address'] ?? kycDocs?['address'] ?? driverProf?['address'] ?? vendorProf?['address'] ?? vendorProf?['billingAddress'];
+    final rawAddress = _profile?['address'] ?? kycDocs?['address'] ?? driverProf?['address'];
     final address = (rawAddress != null && rawAddress.toString().trim().isNotEmpty)
         ? rawAddress.toString().trim()
         : (onboarding.address.isNotEmpty ? onboarding.address : '—');
 
     // Onboarding Payload: Emergency Contact
-    final rawEmergName = _profile?['emergencyContactName'] ?? kycDocs?['emergencyContactName'] ?? driverProf?['emergencyContactName'] ?? vendorProf?['emergencyContactName'];
+    final rawEmergName = _profile?['emergencyContactName'] ?? kycDocs?['emergencyContactName'] ?? driverProf?['emergencyContactName'];
     final emergencyName = (rawEmergName != null && rawEmergName.toString().trim().isNotEmpty)
         ? rawEmergName.toString().trim()
         : (onboarding.emergencyContactName.isNotEmpty ? onboarding.emergencyContactName : '—');
 
-    final rawEmergPhone = _profile?['emergencyContactPhone'] ?? kycDocs?['emergencyContactPhone'] ?? driverProf?['emergencyContactPhone'] ?? vendorProf?['emergencyContactPhone'] ?? vendorProf?['alternatePhone'];
+    final rawEmergPhone = _profile?['emergencyContactPhone'] ?? kycDocs?['emergencyContactPhone'] ?? driverProf?['emergencyContactPhone'];
     final emergencyPhone = (rawEmergPhone != null && rawEmergPhone.toString().trim().isNotEmpty)
         ? rawEmergPhone.toString().trim()
         : (onboarding.emergencyContactPhone.isNotEmpty ? onboarding.emergencyContactPhone : '—');
@@ -584,7 +546,7 @@ class _PersonalInformationScreenState extends State<PersonalInformationScreen> {
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${isVendorUser ? context.tr('Client ID') : context.tr('Driver ID')}: $driverId',
+                                            '${context.tr('Driver ID')}: $driverId',
                                             style: AppTypography.caption(
                                               color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
                                             ),
