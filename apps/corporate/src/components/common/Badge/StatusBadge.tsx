@@ -37,6 +37,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
     PUBLISHED: { bgLight: 'var(--color-success-bg)', textLight: 'var(--color-success-text)', borderLight: 'var(--color-success-border)', bgDark: 'rgba(34, 197, 94, 0.16)', textDark: '#4ADE80', borderDark: 'rgba(34, 197, 94, 0.35)' },
     PROCESSED: { bgLight: 'var(--color-success-bg)', textLight: 'var(--color-success-text)', borderLight: 'var(--color-success-border)', bgDark: 'rgba(34, 197, 94, 0.16)', textDark: '#4ADE80', borderDark: 'rgba(34, 197, 94, 0.35)' },
     PAID: { bgLight: 'var(--color-success-bg)', textLight: 'var(--color-success-text)', borderLight: 'var(--color-success-border)', bgDark: 'rgba(34, 197, 94, 0.16)', textDark: '#4ADE80', borderDark: 'rgba(34, 197, 94, 0.35)' },
+    CONFIRMED: { bgLight: 'var(--color-success-bg)', textLight: 'var(--color-success-text)', borderLight: 'var(--color-success-border)', bgDark: 'rgba(34, 197, 94, 0.16)', textDark: '#4ADE80', borderDark: 'rgba(34, 197, 94, 0.35)' },
     CLOSED: { bgLight: 'var(--color-success-bg)', textLight: 'var(--color-success-text)', borderLight: 'var(--color-success-border)', bgDark: 'rgba(34, 197, 94, 0.16)', textDark: '#4ADE80', borderDark: 'rgba(34, 197, 94, 0.35)' },
     FALSE_ALARM: { bgLight: 'var(--color-success-bg)', textLight: 'var(--color-success-text)', borderLight: 'var(--color-success-border)', bgDark: 'rgba(34, 197, 94, 0.16)', textDark: '#4ADE80', borderDark: 'rgba(34, 197, 94, 0.35)' },
 

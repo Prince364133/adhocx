@@ -117,7 +117,7 @@ export default function TrackingExceptionsPage() {
           value={summary?.delayedPickups ?? 0}
           loading={loading}
           icon={<Clock size={18} />}
-          highlightColor="#D97706"
+          highlightColor="var(--color-warning)"
           onClick={() => setSelectedType(selectedType === 'DELAYED' ? 'ALL' : 'DELAYED')}
           active={selectedType === 'DELAYED'}
         />
@@ -126,7 +126,7 @@ export default function TrackingExceptionsPage() {
           value={summary?.unassignedTrips ?? 0}
           loading={loading}
           icon={<UserX size={18} />}
-          highlightColor="#EA580C"
+          highlightColor="var(--color-warning)"
           onClick={() => setSelectedType(selectedType === 'UNASSIGNED' ? 'ALL' : 'UNASSIGNED')}
           active={selectedType === 'UNASSIGNED'}
         />
@@ -136,7 +136,7 @@ export default function TrackingExceptionsPage() {
           loading={loading}
           subtext="> 5 mins"
           icon={<Radio size={18} />}
-          highlightColor="#CA8A04"
+          highlightColor="var(--color-warning)"
           onClick={() => setSelectedType(selectedType === 'GPS' ? 'ALL' : 'GPS')}
           active={selectedType === 'GPS'}
         />
@@ -145,7 +145,7 @@ export default function TrackingExceptionsPage() {
           value={summary?.routeDeviations ?? 0}
           loading={loading}
           icon={<Navigation size={18} />}
-          highlightColor="#7C3AED"
+          highlightColor="var(--color-info)"
           onClick={() => setSelectedType(selectedType === 'DEVIATION' ? 'ALL' : 'DEVIATION')}
           active={selectedType === 'DEVIATION'}
         />
@@ -154,7 +154,7 @@ export default function TrackingExceptionsPage() {
           value={summary?.safetyAlerts ?? 0}
           loading={loading}
           icon={<ShieldAlert size={18} />}
-          highlightColor="#DC2626"
+          highlightColor="var(--color-danger)"
           onClick={() => setSelectedType(selectedType === 'SAFETY' ? 'ALL' : 'SAFETY')}
           active={selectedType === 'SAFETY'}
         />

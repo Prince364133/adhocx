@@ -6,6 +6,7 @@ import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
 import { rosterApi } from '../../../lib/api/corporate';
 import type { Roster } from '../../../lib/api/types';
 import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
 
@@ -65,48 +66,47 @@ export default function RosterCalendarPage() {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-          Roster Calendar
-        </h1>
-        <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
-          Persisted roster schedules for this company
-        </p>
+    <div className="cu-page">
+      <div className="cu-page-header">
+        <div>
+          <h1 className="cu-page-title">Roster Calendar</h1>
+          <p className="cu-page-subtitle">Persisted roster schedules for this company</p>
+        </div>
       </div>
 
-      <div className="surface-card" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <div className="cu-card cu-card--flat" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <select
+          className="cu-select"
           value={selectedOffice}
           onChange={(event) => setSelectedOffice(event.target.value)}
           aria-label="Filter by office"
-          style={{ height: 36, padding: '0 10px', borderRadius: 6, border: '1px solid var(--border-strong)', fontSize: 12, fontWeight: 600 }}
         >
           <option value="All Offices">All Offices</option>
           {offices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
 
         <div style={{ position: 'relative', width: 280, maxWidth: '100%' }}>
-          <Search size={14} color="#94A3B8" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }} />
+          <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
           <input
             type="search"
+            className="field-input"
+            style={{ width: '100%', paddingLeft: 32 }}
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search roster, office, or shift..."
-            style={{ width: '100%', height: 36, padding: '0 10px 0 32px', border: '1px solid var(--border-strong)', borderRadius: 6, fontSize: 12 }}
           />
         </div>
       </div>
 
-      <div className="surface-card" style={{ padding: 20 }}>
+      <div className="cu-card cu-card--flat">
         {loading ? (
           <ContentLoadingSkeleton kind="table" count={6} label="Loading roster records…" />
         ) : error ? (
-          <div role="alert" style={{ padding: 32, textAlign: 'center', color: '#B91C1C' }}>{error}</div>
+          <InlineAlert tone="danger">{error}</InlineAlert>
         ) : filteredRosters.length === 0 ? (
-          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-secondary)' }}>
-            <Calendar size={24} style={{ margin: '0 auto 8px' }} />
-            No saved rosters match these filters.
+          <div className="cu-empty" style={{ border: 'none', background: 'transparent' }}>
+            <Calendar size={24} className="cu-empty-icon" />
+            <div className="cu-empty-text" style={{ maxWidth: 'none' }}>No saved rosters match these filters.</div>
           </div>
         ) : (
           <>

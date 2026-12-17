@@ -1896,7 +1896,7 @@ export default function EmployeeDirectory({
       )}
 
       {/* Top Config-Driven Stat Cards */}
-      <section className={styles.statGrid} aria-label="Workforce summary cards">
+      <section className="cu-summary-grid" aria-label="Workforce summary cards">
         {statCardConfigs
           .filter(({ id }) => visibleCards[id])
           .map(({ id, config }) => (

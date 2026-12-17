@@ -82,7 +82,7 @@ export function InlineAlert({ tone = 'danger', children }: { tone?: 'danger' | '
     danger: ['var(--color-danger-bg)', 'var(--color-danger-border)', '#F87171'],
     warning: ['var(--color-warning-bg)', 'var(--color-warning-border)', 'var(--color-warning-text-bright)'],
     success: ['var(--color-success-bg)', 'var(--color-success-border)', '#4ADE80'],
-    info: ['var(--color-info-bg)', 'var(--color-info-border)', '#93C5FD'],
+    info: ['var(--color-info-bg)', 'var(--color-info-border)', 'var(--color-info)'],
   }[tone];
   return (
     <div

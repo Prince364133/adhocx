@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { SkeletonBone } from '@adhocx/ui/page-loading';
-import styles from '../EmployeeDirectory.module.css';
 
 export type StatCardTone = 'purple' | 'green' | 'neutral' | 'danger' | 'warning';
 
@@ -33,47 +32,45 @@ export function StatCard({
       type={config.onClick ? 'button' : undefined}
       onClick={config.onClick}
       aria-pressed={config.onClick ? Boolean(config.active) : undefined}
-      className={`${styles.statCard} ${config.onClick ? styles.statCardInteractive : ''} ${
-        config.active ? styles.statCardActive : ''
-      }`}
+      className={`cu-summary-card${config.onClick ? ' cu-summary-card--interactive' : ''}${config.active ? ' cu-summary-card--active' : ''}`}
     >
-      <div className={styles.statHeader}>
-        <div className={styles.statTitleWrap}>
-          <span className={styles.statIcon} aria-hidden="true">
+      <div className="cu-summary-card__header">
+        <div className="cu-summary-card__title">
+          <span className="cu-summary-card__icon" aria-hidden="true">
             {config.icon}
           </span>
-          <span className={styles.statLabel}>{config.label}</span>
+          <span className="cu-summary-card__label">{config.label}</span>
         </div>
 
         {config.badgeText && !loading && (
-          <span className={styles.statBadge}>{config.badgeText}</span>
+          <span className="cu-summary-card__badge">{config.badgeText}</span>
         )}
       </div>
 
-      <div className={styles.statBody}>
+      <div>
         {loading ? (
           <SkeletonBone style={{ width: '48%', height: 30 }} />
         ) : (
-          <div className={styles.statValue}>
+          <div className="cu-summary-card__value">
             {typeof config.value === 'number' ? config.value.toLocaleString() : config.value}
           </div>
         )}
 
-        {config.subtext && !loading && <div className={styles.statSubtext}>{config.subtext}</div>}
+        {config.subtext && !loading && <div className="cu-summary-card__subtext">{config.subtext}</div>}
 
         {config.genderBreakdown && (
-          <div className={styles.genderRow}>
+          <div className="cu-summary-card__gender-row">
             {loading ? (
               <SkeletonBone style={{ width: '100%', height: 14 }} />
             ) : (
               <>
-                <span className={styles.genderItem}>
-                  <span className={styles.genderDot} style={{ backgroundColor: 'var(--brand-primary)' }} />
+                <span className="cu-summary-card__gender-item">
+                  <span className="cu-summary-card__gender-dot cu-summary-card__gender-dot--brand" />
                   <span>Male</span>
                   <strong>{config.genderBreakdown.male.toLocaleString()}</strong>
                 </span>
-                <span className={styles.genderItem}>
-                  <span className={styles.genderDot} style={{ backgroundColor: '#94A3B8' }} />
+                <span className="cu-summary-card__gender-item">
+                  <span className="cu-summary-card__gender-dot cu-summary-card__gender-dot--muted" />
                   <span>Female</span>
                   <strong>{config.genderBreakdown.female.toLocaleString()}</strong>
                 </span>

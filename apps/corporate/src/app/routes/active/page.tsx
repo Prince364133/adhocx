@@ -9,6 +9,8 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { LazyScrollSentinel } from '../../../components/common/Loading/LazyScrollSentinel';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import { routesApi } from '../../../lib/api/corporate';
 import type { CorporateRoute } from '../../../lib/api/types';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
@@ -47,71 +49,48 @@ export default function ActiveRoutesListPage() {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div className="cu-page">
       {/* Top Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+      <div className="cu-page-header">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+            <h1 className="cu-page-title" style={{ fontSize: 20 }}>
               Active Routes Live Progress
             </h1>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '2px 8px',
-                backgroundColor: 'var(--color-success-bg)',
-                color: 'var(--color-success-text)',
-                borderRadius: 4,
-                fontSize: 11,
-                fontWeight: 700,
-              }}
-            >
+            <span className="cu-pill cu-pill--success cu-pill--live">
               <Radio size={12} /> {loading ? <SkeletonBone style={{ width: 90, height: 14, borderRadius: 4 }} /> : `${routes.length} Routes Live Now`}
             </span>
           </div>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
+          <p className="cu-page-subtitle">
             Real-time multi-stop progression, current stop telemetry, and delay monitoring
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button
-            type="button"
+        <div className="cu-header-controls">
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<RefreshCw size={13} className={loading ? 'spin' : ''} />}
             onClick={loadRoutes}
             disabled={loading}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '6px 12px',
-              backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border-color)',
-              borderRadius: 6,
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'var(--text-secondary)',
-              cursor: 'pointer',
-            }}
           >
-            <RefreshCw size={13} className={loading ? 'spin' : ''} /> Refresh Telemetry
-          </button>
+            Refresh Telemetry
+          </Button>
         </div>
       </div>
 
       {/* Active Routes Cards */}
       {loadError ? (
-        <div role="alert" className="surface-card" style={{ padding: 40, textAlign: 'center', color: '#B91C1C' }}>
-          {loadError}
-        </div>
+        <InlineAlert tone="danger">{loadError}</InlineAlert>
       ) : loading ? (
-        <div className="surface-card" style={{ padding: 20 }}>
+        <div className="cu-card cu-card--flat">
           <ContentLoadingSkeleton kind="list" count={4} label="Loading live active routes…" />
         </div>
       ) : routes.length === 0 ? (
-        <div className="surface-card" style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-          No routes currently in transit. Dispatched routes will appear with live progress here.
+        <div className="cu-empty">
+          <div className="cu-empty-text" style={{ maxWidth: 'none' }}>
+            No routes currently in transit. Dispatched routes will appear with live progress here.
+          </div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -123,50 +102,23 @@ export default function ActiveRoutesListPage() {
             return (
               <div
                 key={route.id}
-                className="surface-card"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderRadius: 8,
-                  border: '1px solid var(--border-color)',
-                  padding: 20,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 16,
-                }}
+                className="cu-card"
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div
-                      style={{
-                        padding: '4px 10px',
-                        backgroundColor: 'var(--color-blue-bg)',
-                        color: 'var(--brand-primary)',
-                        borderRadius: 4,
-                        fontSize: 12,
-                        fontWeight: 800,
-                      }}
-                    >
+                    <span className="cu-pill cu-pill--info">
                       {route.routeCode ?? route.id}
-                    </div>
+                    </span>
                     <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
                       Vehicle: {cabNumber}
                     </span>
-                    <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    <span className="small-text" style={{ color: 'var(--text-secondary)' }}>
                       Driver: {driverName}
                     </span>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 700,
-                        backgroundColor: 'var(--color-success-bg)',
-                        color: 'var(--color-success)',
-                        padding: '2px 8px',
-                        borderRadius: 4,
-                      }}
-                    >
+                    <span className="cu-pill cu-pill--success">
                       {route.status}
                     </span>
                     <Link
@@ -192,15 +144,7 @@ export default function ActiveRoutesListPage() {
                   {stops.map((stop, idx) => (
                     <div
                       key={stop.id || idx}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 6,
-                        backgroundColor: stop.status === 'BOARDED' ? 'var(--color-success-bg)' : '#F1F5F9',
-                        color: stop.status === 'BOARDED' ? 'var(--color-success)' : '#475569',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                      }}
+                      className={`cu-pill ${stop.status === 'BOARDED' ? 'cu-pill--success' : 'cu-pill--neutral'}`}
                     >
                       {idx + 1}. {stop.addressText || stop.employeeName || stop.employee?.fullName || `Stop ${idx + 1}`}
                     </div>

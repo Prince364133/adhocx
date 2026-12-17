@@ -9,6 +9,8 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import { rosterApi } from '../../../lib/api/corporate';
 import type { RosterValidationResult } from '../../../lib/api/types';
 import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
@@ -100,60 +102,70 @@ export default function RosterImportPreviewPage() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="cu-page">
       {/* Title Header */}
-      <div>
-        <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-          Roster Import & Preview
-        </h1>
-        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-          Bulk import employee rosters from Excel (XLSX) or CSV and validate before publishing
-        </p>
+      <div className="cu-page-header">
+        <div>
+          <h1 className="cu-page-title">Roster Import & Preview</h1>
+          <p className="cu-page-subtitle">Bulk import employee rosters from Excel (XLSX) or CSV and validate before publishing</p>
+        </div>
       </div>
 
       {/* 4-Step Stepper Header */}
-      <div className="surface-card" style={{ padding: '16px 24px', backgroundColor: 'var(--bg-surface)' }}>
+      <div className="cu-card cu-card--flat" style={{ padding: '16px 24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', maxWidth: 720, margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: 28, height: 28, borderRadius: '50%', backgroundColor: '#5728B2', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
+            <div className="cu-kpi-icon" style={{ width: 28, height: 28, borderRadius: '50%', backgroundColor: 'var(--brand-primary)', color: '#fff', fontSize: 12, fontWeight: 700 }}>
               1
             </div>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#5728B2' }}>Upload File</span>
+            <span className="small-text" style={{ fontWeight: 700, color: 'var(--brand-primary)' }}>Upload File</span>
           </div>
 
-          <div style={{ height: 2, flex: 1, backgroundColor: '#CBD5E1', margin: '0 12px' }} />
+          <div style={{ height: 2, flex: 1, backgroundColor: 'var(--border-color)', margin: '0 12px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: 28, height: 28, borderRadius: '50%', backgroundColor: '#5728B2', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
+            <div className="cu-kpi-icon" style={{ width: 28, height: 28, borderRadius: '50%', backgroundColor: 'var(--brand-primary)', color: '#fff', fontSize: 12, fontWeight: 700 }}>
               2
             </div>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#5728B2' }}>Map Columns</span>
+            <span className="small-text" style={{ fontWeight: 700, color: 'var(--brand-primary)' }}>Map Columns</span>
           </div>
 
-          <div style={{ height: 2, flex: 1, backgroundColor: '#CBD5E1', margin: '0 12px' }} />
+          <div style={{ height: 2, flex: 1, backgroundColor: 'var(--border-color)', margin: '0 12px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: 28, height: 28, borderRadius: '50%', backgroundColor: selectedFile ? '#5728B2' : 'var(--bg-surface-hover)', color: selectedFile ? '#FFFFFF' : 'var(--text-secondary)', border: '1px solid var(--border-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
+            <div
+              className="cu-kpi-icon"
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: '50%',
+                backgroundColor: selectedFile ? 'var(--brand-primary)' : 'var(--bg-surface-hover)',
+                color: selectedFile ? '#fff' : 'var(--text-secondary)',
+                border: '1px solid var(--border-strong)',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
               3
             </div>
-            <span style={{ fontSize: '13px', fontWeight: selectedFile ? 700 : 500, color: selectedFile ? '#5728B2' : 'var(--text-secondary)' }}>Preview & Validate</span>
+            <span className="small-text" style={{ fontWeight: selectedFile ? 700 : 500, color: selectedFile ? 'var(--brand-primary)' : 'var(--text-secondary)' }}>Preview & Validate</span>
           </div>
 
-          <div style={{ height: 2, flex: 1, backgroundColor: '#CBD5E1', margin: '0 12px' }} />
+          <div style={{ height: 2, flex: 1, backgroundColor: 'var(--border-color)', margin: '0 12px' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: 28, height: 28, borderRadius: '50%', backgroundColor: 'var(--bg-surface-hover)', color: 'var(--text-secondary)', border: '1px solid var(--border-strong)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>
+            <div className="cu-kpi-icon" style={{ width: 28, height: 28, borderRadius: '50%', backgroundColor: 'var(--bg-surface-hover)', color: 'var(--text-secondary)', border: '1px solid var(--border-strong)', fontSize: 12, fontWeight: 700 }}>
               4
             </div>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>Publish</span>
+            <span className="small-text" style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Publish</span>
           </div>
         </div>
       </div>
 
       {/* Main Grid: Upload Area + First 5 Rows Preview */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px' }}>
+      <div className="cu-grid-2col" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))' }}>
         {/* Left: Upload Box */}
-        <div className="surface-card" style={{ padding: '24px', backgroundColor: 'var(--bg-surface)', flex: '1 1 45%' }}>
+        <div className="cu-card">
           <input
             type="file"
             ref={fileInputRef}
@@ -164,31 +176,21 @@ export default function RosterImportPreviewPage() {
 
           <div
             onClick={() => fileInputRef.current?.click()}
-            style={{
-              border: '2px dashed #93C5FD',
-              borderRadius: '12px',
-              backgroundColor: 'var(--bg-surface-muted)',
-              padding: '36px 20px',
-              textAlign: 'center',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
+            className="cu-empty"
+            style={{ cursor: 'pointer', border: '2px dashed var(--border-strong)', padding: '36px 20px' }}
           >
-            <div style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: '#DCFCE7', color: '#16A34A', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+            <div className="cu-kpi-icon" style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', marginBottom: 10 }}>
               <FileSpreadsheet size={24} />
             </div>
 
             <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
               Drag & drop your roster file here
             </div>
-            <div style={{ fontSize: '13px', color: '#5728B2', fontWeight: 600, marginTop: '2px' }}>
+            <div style={{ fontSize: '13px', color: 'var(--brand-primary)', fontWeight: 600, marginTop: '2px' }}>
               or click to browse
             </div>
 
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '10px' }}>
+            <div className="small-text" style={{ color: 'var(--text-muted)', marginTop: '10px' }}>
               Supported formats: .xlsx, .csv · Max size: 10 MB
             </div>
           </div>
@@ -199,20 +201,20 @@ export default function RosterImportPreviewPage() {
                 marginTop: '16px',
                 padding: '12px 14px',
                 borderRadius: '8px',
-                border: '1px solid #BFDBFE',
-                backgroundColor: '#EFF6FF',
+                border: '1px solid var(--color-info-border)',
+                backgroundColor: 'var(--color-blue-bg)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <FileSpreadsheet size={18} color="#16A34A" />
+                <FileSpreadsheet size={18} color="var(--color-success)" />
                 <div>
                   <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
                     {selectedFile.name}
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                  <div className="small-text" style={{ color: 'var(--text-secondary)' }}>
                     {selectedFile.size} · {isValidating ? 'Validating file...' : validation ? 'Validation complete' : 'Not validated'}
                   </div>
                 </div>
@@ -228,90 +230,59 @@ export default function RosterImportPreviewPage() {
                 }}
                 style={{ border: 0, background: 'transparent', cursor: 'pointer' }}
               >
-                <Trash2 size={14} color="#DC2626" />
+                <Trash2 size={14} color="var(--color-danger)" />
               </button>
             </div>
           )}
 
           <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Download size={13} />}
               onClick={() => void downloadTemplate()}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: 'var(--bg-surface-muted)',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-strong)',
-                borderRadius: '6px',
-                padding: '8px 12px',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
             >
-              <Download size={13} />
-              <span>Download Template</span>
-            </button>
+              Download Template
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              rightIcon={<ArrowRight size={14} />}
               onClick={() => void uploadDraft()}
               disabled={!selectedFile || !validation?.isValid || isValidating || isUploading}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                backgroundColor: selectedFile ? '#5728B2' : '#CBD5E1',
-                color: '#FFFFFF',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '8px 18px',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: selectedFile ? 'pointer' : 'not-allowed',
-                boxShadow: selectedFile ? '0 2px 4px rgba(87, 40, 178,0.25)' : 'none',
-              }}
             >
-              <span>{isUploading ? 'Saving draft...' : 'Save draft & review'}</span>
-              <ArrowRight size={14} />
-            </button>
+              {isUploading ? 'Saving draft...' : 'Save draft & review'}
+            </Button>
           </div>
         </div>
 
         {/* Right: Preview Table */}
-        <div className="surface-card" style={{ padding: '20px', backgroundColor: 'var(--bg-surface)', flex: '1 1 55%' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+        <div className="cu-card">
+          <div className="cu-card-header">
             <div>
-              <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                Import Preview
-              </h3>
-              <p style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
-                Validation results returned by the roster API
-              </p>
+              <h3 className="cu-card-title">Import Preview</h3>
+              <p className="cu-card-subtitle">Validation results returned by the roster API</p>
             </div>
-            {validation && <span>{validation.isValid ? 'Valid' : 'Invalid'}</span>}
+            {validation && <span className={`cu-pill ${validation.isValid ? 'cu-pill--success' : 'cu-pill--danger'}`}>{validation.isValid ? 'Valid' : 'Invalid'}</span>}
           </div>
 
-          {error && <div role="alert" style={{ marginBottom: 12, color: '#B91C1C' }}>{error}</div>}
+          {error && <div style={{ marginBottom: 12 }}><InlineAlert tone="danger">{error}</InlineAlert></div>}
           {isValidating ? (
             <ContentLoadingSkeleton kind="table" count={4} label="Validating roster file…" />
           ) : !validation ? (
-            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
-              Select a roster spreadsheet to validate its rows.
+            <div className="cu-empty" style={{ border: 'none', background: 'transparent' }}>
+              <div className="cu-empty-text" style={{ maxWidth: 'none' }}>Select a roster spreadsheet to validate its rows.</div>
             </div>
           ) : (
             <div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 16 }}>
-                <span>Total rows: {validation.totalRows}</span>
-                <span>Valid rows: {validation.validRows}</span>
-                <span>Invalid rows: {validation.invalidRows}</span>
-                <span>Login requests: {validation.loginRequestsCount}</span>
-                <span>Logout requests: {validation.logoutRequestsCount}</span>
+              <div className="cu-chip-row" style={{ marginBottom: 16 }}>
+                <span className="cu-pill cu-pill--neutral">Total rows: {validation.totalRows}</span>
+                <span className="cu-pill cu-pill--success">Valid rows: {validation.validRows}</span>
+                <span className="cu-pill cu-pill--warning">Invalid rows: {validation.invalidRows}</span>
+                <span className="cu-pill cu-pill--info">Login requests: {validation.loginRequestsCount}</span>
+                <span className="cu-pill cu-pill--neutral">Logout requests: {validation.logoutRequestsCount}</span>
               </div>
               {validation.errors.length === 0 ? (
-                <p style={{ color: 'var(--text-secondary)' }}>No validation errors returned.</p>
+                <p className="small-text" style={{ color: 'var(--text-secondary)' }}>No validation errors returned.</p>
               ) : (
                 <>
                   <div className="table-scroll">

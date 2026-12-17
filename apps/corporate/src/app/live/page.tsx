@@ -2,16 +2,18 @@
 
 import React, { useCallback, useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ContentLoadingSkeleton, LazyMount, SkeletonBone } from '@adhocx/ui/page-loading';
+import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
 import {
   Car,
-  Users,
-  Navigation,
   Clock,
-  CheckCircle2,
   ArrowRight,
+  CheckCircle2,
+  Navigation,
+  Users,
 } from 'lucide-react';
+import { MetricCard } from '../../components/common/Cards/MetricCard';
 import { FilterBar } from '../../components/common/Filters/FilterBar';
+import { InlineAlert } from '../../components/common/Status/StateViews';
 import { LazyScrollSentinel } from '../../components/common/Loading/LazyScrollSentinel';
 import { LazyGoogleRouteMap } from '../../components/maps/LazyGoogleRouteMap';
 import { routesApi, analyticsApi } from '../../lib/api/corporate';
@@ -146,14 +148,14 @@ export default function LiveOperationsMapPage() {
   })) ?? [];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="cu-page">
       {/* Title & Controls */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
+      <div className="cu-page-header">
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+          <h1 className="cu-page-title">
             Live Operations — Map View
           </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+          <p className="cu-page-subtitle">
             Track all active trips, vehicles and employee pickups in real time
           </p>
         </div>
@@ -167,121 +169,30 @@ export default function LiveOperationsMapPage() {
         />
       </div>
 
-      <div
-        style={{
-          padding: '10px 14px',
-          borderRadius: 10,
-          backgroundColor: 'rgba(87, 40, 178, 0.08)',
-          border: '1px solid rgba(87, 40, 178, 0.22)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          fontSize: 12.5,
-          color: 'var(--text-primary)',
-        }}
-      >
-        <Clock size={15} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
-        <div>
-          <strong>Standard 6-Hour Cutoff Rule:</strong> Route toggles, cancellations, and employee roster changes apply only to shifts 6+ hours away. Active and near-term rides continue as scheduled.
-        </div>
-      </div>
+      <InlineAlert tone="info">
+        <Clock size={15} style={{ color: 'var(--brand-primary)', flexShrink: 0, verticalAlign: 'middle', marginRight: 8 }} />
+        <strong>Standard 6-Hour Cutoff Rule:</strong> Route toggles, cancellations, and employee roster changes apply only to shifts 6+ hours away. Active and near-term rides continue as scheduled.
+      </InlineAlert>
 
-      {/* Fleet Stat Strip */}
-      <div
-        className="surface-card"
-        style={{
-          padding: '10px 16px',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: '12px',
-          backgroundColor: 'var(--bg-surface)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Car size={16} />
-          </div>
-          <div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : activeTripsCount}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Active Trips</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-blue-bg)', color: 'var(--brand-action)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Users size={16} />
-          </div>
-          <div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : employeesServed}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Employees</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--brand-blue-100)', color: 'var(--color-purple)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Car size={16} />
-          </div>
-          <div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : vehiclesCount}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Vehicles on active trips</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-warning-bg)', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Navigation size={16} />
-          </div>
-          <div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : routes.length}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Routes</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-danger-bg)', color: '#DC2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Clock size={16} />
-          </div>
-          <div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: '#DC2626' }}>
-              {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : delayedCount}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Delayed</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ width: 30, height: 30, borderRadius: 6, backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <CheckCircle2 size={16} />
-          </div>
-          <div>
-            <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-              {showInitialSkeleton ? <SkeletonBone style={{ width: 32, height: 18, borderRadius: 4 }} /> : completedToday}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Completed Today</div>
-          </div>
-        </div>
-      </div>
+      <section className="cu-summary-grid" aria-label="Live fleet summary">
+        <MetricCard label="Active Trips" value={activeTripsCount} loading={showInitialSkeleton} icon={<Car size={16} />} category="success" />
+        <MetricCard label="Employees" value={employeesServed} loading={showInitialSkeleton} icon={<Users size={16} />} category="primary" />
+        <MetricCard label="Vehicles on active trips" value={vehiclesCount} loading={showInitialSkeleton} icon={<Car size={16} />} category="info" />
+        <MetricCard label="Routes" value={routes.length} loading={showInitialSkeleton} icon={<Navigation size={16} />} category="warning" />
+        <MetricCard label="Delayed" value={delayedCount} loading={showInitialSkeleton} icon={<Clock size={16} />} category="danger" />
+        <MetricCard label="Completed Today" value={completedToday} loading={showInitialSkeleton} icon={<CheckCircle2 size={16} />} category="success" />
+      </section>
 
       {/* Main Map + Trips Feed Split */}
       {loadError && (
-        <div role="alert" className="surface-card" style={{ padding: 16, color: '#B91C1C' }}>
-          {loadError}
-        </div>
+        <InlineAlert tone="danger">{loadError}</InlineAlert>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '20px' }}>
+      <div className="cu-grid-2col" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))' }}>
         {/* Left: Large Interactive Map Canvas */}
-        <div className="surface-card" style={{ padding: '20px', flex: '1 1 65%' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+        <div className="cu-card">
+          <div className="cu-card-header">
             <div>
-              <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <h2 className="cu-card-title">
                 Corridor: {selectedRoute?.routeNumber ?? '—'}
               </h2>
               <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
@@ -341,54 +252,27 @@ export default function LiveOperationsMapPage() {
         </div>
 
         {/* Right: Active Trips Feed */}
-        <div className="surface-card" style={{ padding: '20px', flex: '1 1 35%' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <h2 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="cu-card">
+          <div className="cu-card-header">
+            <h2 className="cu-card-title">
               Active Trips ({filteredRoutes.length})
             </h2>
-            <div style={{ display: 'flex', gap: '4px' }}>
+            <div className="cu-chip-row">
               <button
                 onClick={() => setFilterType('ALL')}
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: filterType === 'ALL' ? 'var(--brand-action)' : 'var(--bg-surface-muted)',
-                  color: filterType === 'ALL' ? '#FFFFFF' : 'var(--text-secondary)',
-                }}
+                className={`cu-chip${filterType === 'ALL' ? ' cu-chip--active' : ''}`}
               >
                 All
               </button>
               <button
                 onClick={() => setFilterType('LOGIN')}
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: filterType === 'LOGIN' ? 'var(--brand-action)' : 'var(--bg-surface-muted)',
-                  color: filterType === 'LOGIN' ? '#FFFFFF' : 'var(--text-secondary)',
-                }}
+                className={`cu-chip${filterType === 'LOGIN' ? ' cu-chip--active' : ''}`}
               >
                 Login
               </button>
               <button
                 onClick={() => setFilterType('LOGOUT')}
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: filterType === 'LOGOUT' ? 'var(--brand-action)' : 'var(--bg-surface-muted)',
-                  color: filterType === 'LOGOUT' ? '#FFFFFF' : 'var(--text-secondary)',
-                }}
+                className={`cu-chip${filterType === 'LOGOUT' ? ' cu-chip--active' : ''}`}
               >
                 Logout
               </button>

@@ -2,7 +2,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Clock, Percent } from 'lucide-react';
-import { ContentLoadingSkeleton, SkeletonBone } from '@adhocx/ui/page-loading';
+import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
+import { MetricCard } from '../../../components/common/Cards/MetricCard';
 import type { TripsAnalyticsReport } from '../../../lib/api/corporate';
 import type { Dashboard } from '../../../lib/api/types';
 import {
@@ -34,38 +35,35 @@ export function TransportAnalyticsKpis({
       label: 'On-time pickup',
       value: onTimePct != null ? `${onTimePct}%` : '—',
       icon: <Clock size={15} />,
+      category: 'primary' as const,
     },
     {
       key: 'avg_pickup_delay',
       label: 'Average pickup delay',
       value: avgDelay != null ? `${avgDelay} min` : '—',
       icon: <CheckCircle2 size={15} />,
+      category: 'warning' as const,
     },
     {
       key: 'seat_utilization',
       label: 'Seat utilization',
       value: seatPct != null ? `${seatPct}%` : '—',
       icon: <Percent size={15} />,
+      category: 'info' as const,
     },
   ];
 
   return (
-    <div className={styles.kpiGridThree}>
+    <div className="cu-summary-grid">
       {metrics.map((metric) => (
-        <div key={metric.key} className={styles.kpiCardStatic}>
-          <div className={styles.kpiTopRow}>
-            <span className={styles.kpiIcon}>{metric.icon}</span>
-            <span className={styles.kpiLabel}>{metric.label}</span>
-          </div>
-
-          <div className={styles.kpiValueRow}>
-            {loading ? (
-              <SkeletonBone style={{ width: '52%', height: 30 }} />
-            ) : (
-              <span className={styles.kpiValue}>{metric.value}</span>
-            )}
-          </div>
-        </div>
+        <MetricCard
+          key={metric.key}
+          label={metric.label}
+          value={metric.value}
+          icon={metric.icon}
+          category={metric.category}
+          loading={loading}
+        />
       ))}
     </div>
   );

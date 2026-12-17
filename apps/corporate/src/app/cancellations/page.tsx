@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarX, Info } from "lucide-react";
+import { CalendarX } from "lucide-react";
 import { CancellationFilters } from "./components/CancellationFilters";
 import type {
   CancellationDatePreset,
@@ -14,7 +14,7 @@ import {
   getEntryLocations,
 } from "./components/CancellationTable";
 import type { CancellationTableEntry } from "./components/CancellationTable";
-import { ErrorState } from "../../components/common/Status/StateViews";
+import { ErrorState, InlineAlert } from "../../components/common/Status/StateViews";
 import { useSession } from "../../lib/auth/SessionContext";
 import { useCorporateRealtime } from "../../lib/realtime/CorporateRealtimeContext";
 import { routesApi } from "../../lib/api/corporate";
@@ -386,84 +386,34 @@ export default function CancellationRequestsPage() {
           : "No requests found for the selected filters.";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <header
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 16,
-        }}
-      >
+    <div className="cu-page">
+      <header className="cu-page-header">
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <div
             aria-hidden="true"
-            style={{
-              width: 46,
-              height: 46,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-              borderRadius: "var(--radius-xl)",
-              backgroundColor: "var(--brand-primary-subtle)",
-              color: "var(--brand-primary)",
-            }}
+            className="cu-kpi-icon cu-kpi-icon--tinted"
+            style={{ width: 46, height: 46, borderRadius: "var(--radius-xl)" }}
           >
             <CalendarX size={22} />
           </div>
           <div>
-            <h1
-              style={{
-                fontSize: 25,
-                fontWeight: 800,
-                color: "var(--text-primary)",
-                letterSpacing: "-0.02em",
-                lineHeight: 1.2,
-              }}
-            >
+            <h1 className="cu-page-title" style={{ fontSize: 25 }}>
               Cancellations & No Show
             </h1>
+            <p className="cu-page-subtitle" style={{ marginTop: 5 }}>
+              Review employees who cancelled trips and employees recorded as no-show.
+            </p>
           </div>
-          <p
-            style={{
-              marginTop: 5,
-              fontSize: 13,
-              color: "var(--text-secondary)",
-            }}
-          >
-            Review employees who cancelled trips and employees recorded as no-show.
-          </p>
         </div>
       </header>
 
       {routeError !== null && !error && (
-        <section
-          role="alert"
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            gap: 10,
-            padding: "12px 15px",
-            border: "1px solid var(--color-warning-border)",
-            borderRadius: "var(--radius-md)",
-            backgroundColor: "var(--color-warning-bg)",
-            color: "var(--text-secondary)",
-            fontSize: 12,
-          }}
-        >
-          <Info
-            size={16}
-            aria-hidden="true"
-            color="var(--color-warning)"
-            style={{ flexShrink: 0, marginTop: 1 }}
-          />
-          <p>
+        <InlineAlert tone="warning">
+          <span>
             No-show records could not be loaded: {routeError}.
             {" "}Cancelled requests are still available.
-          </p>
-        </section>
+          </span>
+        </InlineAlert>
       )}
 
       {error ? (

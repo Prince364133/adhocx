@@ -35,6 +35,8 @@ import {
 import type { TripsAnalyticsReport } from '../../lib/api/corporate';
 import { useSession } from '../../lib/auth/SessionContext';
 import { useCorporateRealtime } from '../../lib/realtime/CorporateRealtimeContext';
+import { ActionCard } from '../../components/common/Cards/ActionCard';
+import { InlineAlert } from '../../components/common/Status/StateViews';
 import { DateRangePicker } from './components/DateRangePicker';
 import { LiveCommuteStatusCard } from './components/LiveCommuteStatusCard';
 import { SafetyAlertsCard, type ActiveSosPreview } from './components/SafetyAlertsCard';
@@ -360,42 +362,41 @@ export default function CompanyOverviewPage() {
   const kpiCards = [
     {
       key: 'employees',
-      label: 'Total employees',
+      title: 'Total employees',
       value: (payload?.totalEmployees ?? 0).toLocaleString(),
       href: '/employees',
-      icon: <Users size={15} />,
-      badge: 'current' as const,
+      icon: <Users size={16} />,
+      tag: 'current' as const,
     },
     {
       key: 'total_trips',
-      label: 'Total trips',
+      title: 'Total trips',
       value: (payload?.dashboard.trips.total ?? 0).toLocaleString(),
       href: '/routes',
-      icon: <GitBranch size={15} />,
-      infoTooltip:
-        'Total vehicle trips (routes) scheduled for the selected date range, including completed, active, scheduled, and cancelled.',
+      icon: <GitBranch size={16} />,
+      description: 'Scheduled for selected range',
     },
     {
       key: 'active_trips',
-      label: 'Active trips',
+      title: 'Active trips',
       value: (payload?.liveActiveTrips ?? 0).toLocaleString(),
       href: '/live',
-      icon: <Send size={15} />,
-      badge: 'live' as const,
+      icon: <Send size={16} />,
+      tag: 'live' as const,
     },
     {
       key: 'completed_trips',
-      label: 'Completed trips',
+      title: 'Completed trips',
       value: (byStatus?.COMPLETED ?? 0).toLocaleString(),
       href: '/routes',
-      icon: <CheckCircle2 size={15} />,
+      icon: <CheckCircle2 size={16} />,
     },
     {
       key: 'cancelled_trips',
-      label: 'Cancelled trips',
+      title: 'Cancelled trips',
       value: (byStatus?.CANCELLED ?? 0).toLocaleString(),
       href: '/routes',
-      icon: <XCircle size={15} />,
+      icon: <XCircle size={16} />,
     },
   ];
 
@@ -417,111 +418,40 @@ export default function CompanyOverviewPage() {
         />
       </header>
 
-      <div
-        role="note"
-        style={{
-          padding: '10px 14px',
-          borderRadius: 10,
-          backgroundColor: 'rgba(87, 40, 178, 0.08)',
-          border: '1px solid rgba(87, 40, 178, 0.22)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          fontSize: 12.5,
-          color: 'var(--text-primary)',
-        }}
-      >
-        <Clock size={15} style={{ color: 'var(--brand-primary)', flexShrink: 0 }} />
-        <div>
-          <strong>Standard 6-Hour Cutoff Rule:</strong> Route cancellations and employee/shift updates apply only to rides 6+ hours away. Rides inside the 6-hour window continue running automatically.
-        </div>
-      </div>
+      <InlineAlert tone="info">
+        <Clock size={15} style={{ color: 'var(--brand-primary)', flexShrink: 0, verticalAlign: 'middle', marginRight: 8 }} />
+        <strong>Standard 6-Hour Cutoff Rule:</strong> Route cancellations and employee/shift updates apply only to rides 6+ hours away. Rides inside the 6-hour window continue running automatically.
+      </InlineAlert>
 
       {/* Error Banner */}
       {error && (
-        <div
-          role="alert"
-          className="surface-card"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            padding: '14px 18px',
-            color: 'var(--color-danger-text)',
-            borderColor: '#FECACA',
-          }}
-        >
-          <AlertCircle size={18} />
+        <InlineAlert tone="danger">
+          <AlertCircle size={18} style={{ marginRight: 8 }} />
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setRefreshKey((key) => key + 1)}
-            style={{
-              marginLeft: 'auto',
-              border: '1px solid #FECACA',
-              borderRadius: '6px',
-              padding: '6px 12px',
-              background: 'var(--bg-surface)',
-              color: 'var(--color-danger-text)',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            style={{ marginLeft: 'auto', border: '1px solid var(--color-danger-border)', borderRadius: '6px', padding: '6px 12px', background: 'var(--bg-surface)', color: 'var(--color-danger-text)', fontWeight: 600, cursor: 'pointer' }}
           >
             Retry
           </button>
-        </div>
+        </InlineAlert>
       )}
 
       {/* Row 1: Unified KPI Cards */}
       <div className={styles.kpiCluster}>
-        <div className={styles.kpiGrid}>
+        <div className="cu-summary-grid">
           {kpiCards.map((card) => (
-            <Link key={card.key} href={card.href} className={styles.kpiCard}>
-              <div className={styles.kpiTopRow}>
-                <span className={styles.kpiIcon}>{card.icon}</span>
-                <span className={styles.kpiLabel}>{card.label}</span>
-
-                {card.badge === 'current' && (
-                  <span className={styles.pillCurrent}>Current</span>
-                )}
-
-                {card.badge === 'live' && (
-                  <span className={styles.pillLive}>
-                    <span className={styles.liveDot} />
-                    Live
-                  </span>
-                )}
-
-                {card.infoTooltip && (
-                  <span
-                    className={styles.infoTrigger}
-                    onMouseEnter={() => setShowTripsInfo(true)}
-                    onMouseLeave={() => setShowTripsInfo(false)}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setShowTripsInfo((v) => !v);
-                    }}
-                    aria-label={card.infoTooltip}
-                  >
-                    <Info size={13} />
-                    {showTripsInfo && (
-                      <span role="tooltip" className={styles.infoTooltip}>
-                        {card.infoTooltip}
-                      </span>
-                    )}
-                  </span>
-                )}
-              </div>
-
-              <div className={styles.kpiValueRow}>
-                {loading ? (
-                  <SkeletonBone style={{ width: '52%', height: 30 }} />
-                ) : (
-                  <span className={styles.kpiValue}>{card.value}</span>
-                )}
-                <ChevronRight size={15} className={styles.kpiChevron} />
-              </div>
-            </Link>
+            <ActionCard
+              key={card.key}
+              title={card.title}
+              value={card.value}
+              href={card.href}
+              icon={card.icon}
+              tag={card.tag}
+              description={card.description}
+              loading={loading}
+            />
           ))}
         </div>
 

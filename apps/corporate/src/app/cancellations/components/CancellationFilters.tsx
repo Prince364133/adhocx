@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarDays, RotateCcw, Search } from "lucide-react";
+import { Button } from "../../../components/common/Buttons/Button";
 
 export type CancellationDatePreset =
   | "all"
@@ -33,17 +34,7 @@ interface CancellationFiltersProps {
 }
 
 const selectStyle: React.CSSProperties = {
-  height: 38,
   minWidth: 150,
-  padding: "0 11px",
-  backgroundColor: "var(--bg-input)",
-  border: "1px solid var(--border-strong)",
-  borderRadius: "var(--radius-md)",
-  color: "var(--text-secondary)",
-  fontFamily: "inherit",
-  fontSize: 12,
-  fontWeight: 600,
-  outlineColor: "var(--border-focus)",
 };
 
 export function CancellationFilters(props: CancellationFiltersProps) {
@@ -67,9 +58,9 @@ export function CancellationFilters(props: CancellationFiltersProps) {
 
   return (
     <section
-      className="surface-card"
+      className="cu-card cu-card--flat"
       aria-label="Filter employee trip status"
-      style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
+      style={{ gap: 12 }}
     >
       <div
         style={{
@@ -109,15 +100,11 @@ export function CancellationFilters(props: CancellationFiltersProps) {
           <input
             type="search"
             aria-label="Search by employee ID, employee name, or booking ID"
+            className="field-input"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search employee or booking..."
-            style={{
-              ...selectStyle,
-              width: "100%",
-              paddingLeft: 34,
-              fontWeight: 400,
-            }}
+            style={{ paddingLeft: 34 }}
           />
         </label>
 
@@ -130,6 +117,7 @@ export function CancellationFilters(props: CancellationFiltersProps) {
                 event.target.value as EmployeeStatusFilter,
               )
             }
+            className="cu-select"
             style={selectStyle}
           >
             <option value="all">All Statuses</option>
@@ -145,6 +133,7 @@ export function CancellationFilters(props: CancellationFiltersProps) {
             onChange={(event) =>
               onDatePresetChange(event.target.value as CancellationDatePreset)
             }
+            className="cu-select"
             style={selectStyle}
           >
             <option value="all">All Dates</option>
@@ -160,11 +149,12 @@ export function CancellationFilters(props: CancellationFiltersProps) {
 
         {datePreset === "custom" && (
           <label
+            className="cu-select"
             style={{
-              ...selectStyle,
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
+              ...selectStyle,
             }}
           >
             <span style={{ color: "var(--text-muted)", whiteSpace: "nowrap" }}>
@@ -191,6 +181,7 @@ export function CancellationFilters(props: CancellationFiltersProps) {
             aria-label="Filter by office"
             value={office}
             onChange={(event) => onOfficeChange(event.target.value)}
+            className="cu-select"
             style={selectStyle}
           >
             <option value="">All Offices</option>
@@ -207,6 +198,7 @@ export function CancellationFilters(props: CancellationFiltersProps) {
             aria-label="Filter by route"
             value={route}
             onChange={(event) => onRouteChange(event.target.value)}
+            className="cu-select"
             style={{ ...selectStyle, minWidth: 185 }}
           >
             <option value="">All Routes</option>
@@ -218,29 +210,9 @@ export function CancellationFilters(props: CancellationFiltersProps) {
           </select>
         </label>
 
-        <button
-          type="button"
-          onClick={onReset}
-          style={{
-            height: 38,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 7,
-            padding: "0 12px",
-            backgroundColor: "var(--bg-surface)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "var(--radius-md)",
-            color: "var(--text-secondary)",
-            fontFamily: "inherit",
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: "pointer",
-          }}
-        >
-          <RotateCcw size={14} />
+        <Button variant="outline" size="sm" leftIcon={<RotateCcw size={14} />} onClick={onReset}>
           Reset Filters
-        </button>
+        </Button>
       </div>
     </section>
   );

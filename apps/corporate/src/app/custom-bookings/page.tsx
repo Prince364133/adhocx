@@ -351,8 +351,8 @@ function CustomBookingsInner() {
 
   const statusCards = [
     { key: 'ALL', label: 'All', value: summary?.totalBookings ?? '—', sub: 'All bookings', icon: <RouteIcon size={18} />, color: 'var(--brand-primary)' },
-    { key: 'ASSIGNED', label: 'Assigned', value: summary?.assignedBookings ?? '—', sub: 'Bookings with assigned cabs', icon: <Car size={18} />, color: '#0284C7' },
-    { key: 'UNASSIGNED', label: 'Unassigned', value: summary?.unassignedBookings ?? '—', sub: 'Bookings without assigned cabs', icon: <Search size={18} />, color: '#D97706' },
+    { key: 'ASSIGNED', label: 'Assigned', value: summary?.assignedBookings ?? '—', sub: 'Bookings with assigned cabs', icon: <Car size={18} />, color: 'var(--color-info)' },
+    { key: 'UNASSIGNED', label: 'Unassigned', value: summary?.unassignedBookings ?? '—', sub: 'Bookings without assigned cabs', icon: <Search size={18} />, color: 'var(--color-warning)' },
     { key: 'COMPLETED', label: 'Completed', value: summary?.completed ?? '—', sub: 'Completed bookings', icon: <CheckCircle2 size={18} />, color: 'var(--color-success)' },
     { key: 'CANCELLED', label: 'Cancelled', value: summary?.cancelled ?? '—', sub: 'Cancelled bookings', icon: <X size={18} />, color: 'var(--color-danger)' },
   ];
@@ -384,7 +384,7 @@ function CustomBookingsInner() {
       </div>
 
       {/* Summary cards — clickable filters */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+      <div className="cu-summary-grid">
         {statusCards.map((card) => (
           <MetricCard
             key={card.key}
@@ -1528,7 +1528,7 @@ function BookingsList(props: any) {
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}><Calendar size={12} /> {formatDateTime(b.reportingTime)}</div>
-                  <div style={{ marginTop: 3, color: 'var(--text-muted)' }}>{b.distanceKm != null ? `${b.distanceKm} km · ` : ''}{b.drivers.length > 0 ? `${b.drivers.length} driver${b.drivers.length > 1 ? 's' : ''} assigned` : 'Awaiting driver'}</div>
+                  <div style={{ marginTop: 3, color: 'var(--text-muted)' }}>{b.distanceKm != null ? `${b.distanceKm} km · ` : ''}{b.drivers.length > 0 ? `${b.drivers.length} driver${b.drivers.length > 1 ? 's' : ''} assigned` : b.status === 'CANCELLED' ? 'Cancelled' : 'Awaiting driver'}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{formatINR(b.chargeRupees * (b.quantity || 1))}</div>
@@ -1636,6 +1636,17 @@ function vehicleTypeLabel(vt: string): string {
   return vt ? vt.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Cab';
 }
 
+function driverEmptyText(detail?: any): string {
+  const status = detail?.status;
+  if (status === 'NO_DRIVER_AVAILABLE') return 'No driver found — retry dispatch.';
+  if (status === 'CANCELLED') return 'Booking cancelled — dispatch stopped.';
+  if (status === 'FULFILLED' || status === 'COMPLETED') return 'No driver assigned.';
+  if (detail?.manualQueueAt || detail?.dispatchPolicy === 'MANUAL') {
+    return 'Operations team is manually assigning a driver — please do not cancel.';
+  }
+  return 'Searching for drivers…';
+}
+
 function BookingDetail({ detail }: { detail: any }) {
   const drivers: any[] = detail?.assignedDrivers ?? [];
   const offers: any[] = detail?.offers ?? [];
@@ -1653,13 +1664,7 @@ function BookingDetail({ detail }: { detail: any }) {
       <div>
         <div style={labelStyle}>Assigned drivers</div>
         {drivers.length === 0 ? (
-          <div style={{ color: 'var(--text-muted)' }}>
-            {detail?.status === 'NO_DRIVER_AVAILABLE'
-              ? 'No driver found — retry dispatch.'
-              : detail?.manualQueueAt || detail?.dispatchPolicy === 'MANUAL'
-                ? 'Operations team is manually assigning a driver — please do not cancel.'
-                : 'Searching for drivers…'}
-          </div>
+          <div style={{ color: 'var(--text-muted)' }}>{driverEmptyText(detail)}</div>
         ) : (
           drivers.map((d: any) => (
             <div key={d.assignmentId || d.driverId} style={{ marginBottom: 6 }}>

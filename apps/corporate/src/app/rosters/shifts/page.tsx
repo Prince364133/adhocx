@@ -8,6 +8,7 @@ import type { Employee, ShiftCreationProgressEvent, ShiftTemplate } from '../../
 import styles from './ShiftManagement.module.css';
 import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
 import { MetricCard } from '../../../components/common/Cards/MetricCard';
+import { Button } from '../../../components/common/Buttons/Button';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
 import { useSession } from '../../../lib/auth/SessionContext';
 import { useCorporateRealtime } from '../../../lib/realtime/CorporateRealtimeContext';
@@ -454,20 +455,21 @@ export default function ShiftManagementPage() {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+    <div className="cu-page">
+      <div className="cu-page-header">
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', margin: 0 }}>
+          <h1 className="cu-page-title">
             Schedule Management
           </h1>
-          <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+          <p className="cu-page-subtitle">
             Saved tenant shift templates and working days
           </p>
         </div>
         {canCreateShifts && (
-          <button
-            type="button"
-            onClick={() => {
+          <div className="cu-header-controls">
+            <Button
+              leftIcon={<Plus size={16} strokeWidth={2.5} />}
+              onClick={() => {
               setEditingId(null);
               setBaselineFormKey(null);
               setForm({ name: '', loginTime: '', logoutTime: '', isActive: true, weekdays: [], employeeIds: [] });
@@ -476,29 +478,11 @@ export default function ShiftManagementPage() {
               setEmployeeSearch('');
               setShowCreateForm((shown) => !shown);
             }}
-            disabled={!tenantId}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 18px',
-              border: '1px solid var(--brand-primary, #5728B2)',
-              borderRadius: 10,
-              background: 'linear-gradient(135deg, var(--brand-primary, #5728B2) 0%, #7C3AED 100%)',
-              color: '#fff',
-              fontSize: 13,
-              fontWeight: 650,
-              letterSpacing: '0.01em',
-              cursor: tenantId ? 'pointer' : 'not-allowed',
-              opacity: tenantId ? 1 : 0.6,
-              boxShadow: '0 4px 14px rgba(87, 40, 178, .28)',
-              transition: 'transform .15s ease, box-shadow .15s ease, filter .15s ease',
-            }}
-            onMouseEnter={(event) => { event.currentTarget.style.transform = 'translateY(-1px)'; event.currentTarget.style.boxShadow = '0 6px 18px rgba(87, 40, 178, .34)'; }}
-            onMouseLeave={(event) => { event.currentTarget.style.transform = 'none'; event.currentTarget.style.boxShadow = '0 4px 14px rgba(87, 40, 178, .28)'; }}
-          >
-            <Plus size={16} strokeWidth={2.5} /> Create shift
-          </button>
+              disabled={!tenantId}
+            >
+              Create shift
+            </Button>
+          </div>
         )}
       </div>
 

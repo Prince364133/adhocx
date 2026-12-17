@@ -6,6 +6,8 @@ import { ContentLoadingSkeleton, LazyMount } from '@adhocx/ui/page-loading';
 import { analyticsApi, employeeApi } from '../../../lib/api/corporate';
 import type { AttendancePage, Employee } from '../../../lib/api/types';
 import MetricCard from '../../../components/common/Cards/MetricCard';
+import { Button } from '../../../components/common/Buttons/Button';
+import { InlineAlert } from '../../../components/common/Status/StateViews';
 import LazyScrollSentinel from '../../../components/common/Loading/LazyScrollSentinel';
 import { LazyDonutChart } from '../../../components/charts/LazyCharts';
 import { useLazySlice } from '../../../lib/hooks/useInfiniteScroll';
@@ -87,27 +89,26 @@ export default function EmployeeUsageReportPage() {
   const { visibleItems: visibleDepartments, hasMore, sentinelRef } = useLazySlice(departmentUsage, departmentUsage.length, 20);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+    <div className="cu-page">
+      <div className="cu-page-header">
         <div>
-          <h1 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-            Employee Usage Report
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            Tenant employee and attendance records for the last 30 days
-          </p>
+          <h1 className="cu-page-title" style={{ fontSize: 20 }}>Employee Usage Report</h1>
+          <p className="cu-page-subtitle">Tenant employee and attendance records for the last 30 days</p>
         </div>
-        <button
-          type="button"
-          disabled={!tenantId}
-          onClick={() => tenantId && analyticsApi.downloadReport({ tenantId, type: 'attendance', format: 'csv' })}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', border: '1px solid var(--border-color)', borderRadius: 6 }}
-        >
-          <Download size={14} /> Export attendance CSV
-        </button>
+        <div className="cu-header-controls">
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<Download size={14} />}
+            disabled={!tenantId}
+            onClick={() => tenantId && analyticsApi.downloadReport({ tenantId, type: 'attendance', format: 'csv' })}
+          >
+            Export attendance CSV
+          </Button>
+        </div>
       </div>
 
-      {error && <div role="alert" className="surface-card" style={{ padding: 14, color: '#B91C1C' }}>{error}</div>}
+      {error && <InlineAlert tone="danger">{error}</InlineAlert>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
         <MetricCard label="Registered employees" value={employeeTotal.toLocaleString()} loading={loading} icon={<Users size={20} />} category="primary" />
@@ -122,9 +123,9 @@ export default function EmployeeUsageReportPage() {
         </p>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16 }}>
-        <section className="surface-card" style={{ padding: 20 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 700, marginTop: 0 }}>Employee distribution by department</h2>
+      <div className="cu-grid-2col">
+        <section className="cu-card cu-card--flat">
+          <h2 className="cu-card-title">Employee distribution by department</h2>
           {loading ? (
             <ContentLoadingSkeleton kind="chart" height={200} label="Loading department breakdown…" />
           ) : chartData.length === 0 ? (
@@ -139,8 +140,8 @@ export default function EmployeeUsageReportPage() {
           )}
         </section>
 
-        <section className="surface-card" style={{ padding: 20 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 700, marginTop: 0 }}>Department usage</h2>
+        <section className="cu-card cu-card--flat">
+          <h2 className="cu-card-title">Department usage</h2>
           {loading ? (
             <ContentLoadingSkeleton kind="table" count={5} label="Loading department usage…" />
           ) : departmentUsage.length === 0 ? (

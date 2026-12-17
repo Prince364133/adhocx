@@ -40,13 +40,7 @@ export function CancellationSummaryCards({
   onSelect,
 }: CancellationSummaryCardsProps) {
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
-        gap: 14,
-      }}
-    >
+    <div className="cu-kpi-grid">
       {metrics.map((metric) => {
         const active = activeMetric === metric.key;
 

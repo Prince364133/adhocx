@@ -510,141 +510,6 @@
   background: var(--bg-surface-muted);
 }
 
-/* ── Workforce Stat Cards (matches Overview Dashboard KPI styling) ── */
-.statGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px;
-}
-
-.statCard {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 15px 17px;
-  background: var(--bg-surface);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-}
-
-.statCardInteractive {
-  cursor: pointer;
-}
-
-.statCardInteractive:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
-  transform: translateY(-1px);
-}
-
-.statCardActive {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 1px var(--brand-primary);
-}
-
-.statHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.statTitleWrap {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.statIcon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.statLabel {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.statBadge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background-color: var(--bg-surface-muted);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.35;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.statBody {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.statValue {
-  font-size: 27px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.statSubtext {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  line-height: 1.35;
-}
-
-.genderRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.genderItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.genderItem strong {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.genderDot,
-.genderSquare {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  display: inline-block;
-  flex-shrink: 0;
-}
-
 /* ── Mid Row: Shifts & Trips + Employees by Area ── */
 .midGrid {
   display: grid;
@@ -1086,16 +951,10 @@
 }
 
 @media (max-width: 760px) {
-  .statGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .tripsBarRect {
     width: 16px;
   }
 }
 
 @media (max-width: 480px) {
-  .statGrid {
-    grid-template-columns: 1fr;
-  }
 }
