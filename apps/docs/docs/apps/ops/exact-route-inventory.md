@@ -2,12 +2,12 @@
 title: Ops Exact Route Inventory
 description: Source-derived inventory and behavior summary for every Ops App Router page.
 status: source-mapped
-last_reviewed: "2026-12-01"
+last_reviewed: "2026-12-17"
 ---
 
 # Ops Exact Route Inventory
 
-**Coverage status:** Source-mapped. The 30 entries reconcile to all 30
+**Coverage status:** Source-mapped. The entries below reconcile to all
 `apps/ops/src/app/**/page.tsx` files. The [route-by-route reference](./route-by-route-reference.md)
 provides the detailed functional, frontend, API, backend and data trace.
 
@@ -21,6 +21,7 @@ provides the detailed functional, frontend, API, backend and data trace.
 | `/dashboard/live` | Live dispatch board and route interventions | `apps/ops/src/app/dashboard/live/page.tsx` |
 | `/drivers` | Driver directory and filters | `apps/ops/src/app/drivers/page.tsx` |
 | `/drivers/:id` | Driver details and operations actions | `apps/ops/src/app/drivers/[id]/page.tsx` |
+| `/employee-support` | Employee transportation support ticket queue, messaging, analytics, and resolution | `apps/ops/src/app/employee-support/page.tsx` |
 | `/employees` | Tenant employee directory and CRUD | `apps/ops/src/app/employees/page.tsx` |
 | `/live` | Live operations summary and paged routes | `apps/ops/src/app/live/page.tsx` |
 | `/live/employees` | Redirect to `/employees`; no separate page workflow | `apps/ops/src/app/live/employees/page.tsx` |
@@ -42,7 +43,6 @@ provides the detailed functional, frontend, API, backend and data trace.
 | `/safety/incidents/details` | Re-exports Corporate incident-details page | `apps/ops/src/app/safety/incidents/details/page.tsx` |
 | `/safety/incidents/resolve` | Re-exports Corporate incident-resolution page | `apps/ops/src/app/safety/incidents/resolve/page.tsx` |
 | `/safety/reports` | Re-exports Corporate safety reports page | `apps/ops/src/app/safety/reports/page.tsx` |
-| `/support` | Assigned support ticket queue and progress updates | `apps/ops/src/app/support/page.tsx` |
 | `/test-optimization` | Route optimization testing lab (CSV upload, sweep/TSP clustering, and detour audit) | `apps/ops/src/app/test-optimization/page.tsx` |
 
 ## Route behavior

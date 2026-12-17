@@ -2,12 +2,12 @@
 title: Marketing Complete Page Reference
 description: Functional purpose and actual Astro, React, API, and data behavior for every Marketing route.
 status: source-mapped
-last_reviewed: "2026-11-23"
+last_reviewed: "2026-12-17"
 ---
 
 # Marketing Complete Page Reference
 
-This reference covers the 21 files under `apps/marketing/src/pages/`: 19
+This reference covers the 20 files under `apps/marketing/src/pages/`: 18
 Astro pages, including the dynamic blog template, and two TypeScript endpoints.
 Content is described as it appears in source. Product, SLA, compliance, and
 performance statements on public pages are marketing copy; this page does not
@@ -20,8 +20,7 @@ independently verify them against operations or production.
 | `/` | Introduces AdhocX to corporate mobility buyers, employees, drivers, and vendors. | Explore services, apps, proof points, FAQ and RFP content; change commuter/shift/fleet inputs; submit corporate inquiry. | `apps/marketing/src/pages/index.astro`; `CorporateEstimator` and `EnterpriseLeadForm` React islands; `BaseLayout`. | Form intends `POST /api/v1/leads/enterprise`; estimator is local-only. | Successful API request creates `LeadCapture`; estimator has no persistence. |
 | `/about` | Explains company identity, operating context and governance to prospects and partners. | Read company narrative, operating corridors and conversion links. | `apps/marketing/src/pages/about.astro`, static Astro content and page JSON-LD. | None found. | None. |
 | `/services` | Describes corporate ground-transport services to transport, HR and procurement teams. | Review service capabilities and submit an RFP/proposal inquiry. | `apps/marketing/src/pages/services.astro`; `EnterpriseLeadForm` loaded on the page; shared shell. | Intended enterprise-lead POST. | `LeadCapture` on successful backend persistence. |
-| `/industries` | Presents industry-specific commute/transport use cases. | Browse vertical use cases and submit an enterprise/RFP inquiry. | `apps/marketing/src/pages/industries.astro`; `EnterpriseLeadForm` with RFP purpose; shared shell. | Intended enterprise-lead POST. | `LeadCapture` on successful backend persistence. |
-| `/pricing` | Explains commercial pricing/proposal context; it is not a live rate quotation engine. | Read pricing content and request a tailored rate card. | `apps/marketing/src/pages/pricing.astro`; `EnterpriseLeadForm` with quotation purpose. | Intended enterprise-lead POST; no pricing API call found. | `LeadCapture` for an accepted inquiry. |
+| `/services/fleet` | Introduces multi-car fleet management services to fleet owners and operators. | Review fleet visibility, driver assignment, and earnings tracking capabilities. | `apps/marketing/src/pages/services/fleet.astro`; static Astro content and page JSON-LD. | None found. | None. |
 | `/ets` | Introduces the Enterprise Transportation System to corporate buyers. | Read product/platform descriptions and use page links/CTAs. | `apps/marketing/src/pages/ets.astro`, static sections and page JSON-LD. | None found on this route. | None. |
 | `/vendors` | Acquires fleet operators and vendor partners while explaining commercial fleet categories and program claims. | Read onboarding/contract information, submit the shared enterprise form, expand FAQ items. | `apps/marketing/src/pages/vendors.astro`; `EnterpriseLeadForm`; `FaqAccordion.astro`. | Intended enterprise-lead POST; FAQ is local content. | `LeadCapture` on successful backend persistence. |
 | `/drivers` | Acquires commercial drivers and points them toward the Driver app. | Compare vehicle categories, select a category in the feature selector, expand driver FAQs, follow app/onboarding links. | `apps/marketing/src/pages/drivers.astro`; `EarningsCalculator` React island (vehicle selector, not earnings math); `FaqAccordion.astro`. | No API call found. | None. |
@@ -43,7 +42,7 @@ independently verify them against operations or production.
 
 ### Corporate inquiry
 
-The home, contact, services, industries, pricing, vendor and employee-app
+The home, contact, services, vendor and employee-app
 pages render the shared enterprise form. Visitors enter company, phone,
 email and a free-text requirement, then submit. The React island posts to the
 public leads endpoint, displays an error on ordinary non-2xx responses, and

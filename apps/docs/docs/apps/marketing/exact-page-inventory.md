@@ -2,12 +2,12 @@
 title: Marketing Exact Page Inventory
 description: Reconciled inventory of every Astro and TypeScript Marketing route.
 status: source-mapped
-last_reviewed: "2026-11-23"
+last_reviewed: "2026-12-17"
 ---
 
 # Marketing Exact Page Inventory
 
-**Coverage status:** Source-mapped. The 21 entries below reconcile to 19 Astro
+**Coverage status:** Source-mapped. The 20 entries below reconcile to 18 Astro
 page files and two TypeScript endpoint files under
 `apps/marketing/src/pages/`. Functional purpose, page interaction, backend
 calls and static-generation behavior are detailed in the
@@ -18,8 +18,7 @@ calls and static-generation behavior are detailed in the
 | `/` | Main public product introduction and corporate inquiry conversion | `apps/marketing/src/pages/index.astro` |
 | `/about` | Company identity, mission and operating context | `apps/marketing/src/pages/about.astro` |
 | `/services` | Corporate ground-transport service information and inquiry | `apps/marketing/src/pages/services.astro` |
-| `/industries` | Industry use cases and enterprise inquiry | `apps/marketing/src/pages/industries.astro` |
-| `/pricing` | Pricing/proposal information and rate-card inquiry | `apps/marketing/src/pages/pricing.astro` |
+| `/services/fleet` | Fleet management service overview for multi-car owners | `apps/marketing/src/pages/services/fleet.astro` |
 | `/ets` | Enterprise Transportation System product overview | `apps/marketing/src/pages/ets.astro` |
 | `/vendors` | Vendor/fleet partner information, inquiry and FAQs | `apps/marketing/src/pages/vendors.astro` |
 | `/drivers` | Driver acquisition, vehicle-category selector and FAQs | `apps/marketing/src/pages/drivers.astro` |
