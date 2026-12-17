@@ -27,6 +27,12 @@ class HttpEmployeeAuthRepository
       });
     } on ApiException catch (e) {
       debugPrint('[HttpEmployeeAuthRepository] sendOtp error: ${e.message}');
+      final msg = e.message.toLowerCase();
+      if (e.statusCode == 404 ||
+          msg.contains('not found') ||
+          msg.contains('no account found')) {
+        throw UserNotFoundException(e.message);
+      }
       throw Exception(e.message);
     } catch (e) {
       debugPrint('[HttpEmployeeAuthRepository] sendOtp error: $e');
@@ -73,6 +79,10 @@ class HttpEmployeeAuthRepository
       final msg = e.message.toLowerCase();
       if (msg.contains('expired')) {
         throw ExpiredOtpException(e.message);
+      } else if (e.statusCode == 404 ||
+          msg.contains('not found') ||
+          msg.contains('no account found')) {
+        throw UserNotFoundException(e.message);
       } else if (msg.contains('ineligible') || e.statusCode == 403) {
         throw TransportIneligibleException(e.message);
       }

@@ -99,7 +99,7 @@ const mobileDir = path.resolve(__dirname, '..');
 const libDir = path.join(mobileDir, 'lib');
 const webDir = path.join(mobileDir, 'web');
 const buildWebDir = path.join(mobileDir, 'build', 'web');
-const PORT = parseInt(process.env.PORT || '7005', 10);
+const PORT = parseInt(process.env.VENDOR_PORT || '7007', 10);
 
 const userProfile = process.env.USERPROFILE || process.env.HOME || '';
 const localAppData = process.env.LOCALAPPDATA || path.join(userProfile, 'AppData', 'Local');
@@ -175,7 +175,7 @@ if (flutterCmd && (runOnAndroid || runInChrome)) {
     console.warn(`========================================================================\n`);
   }
 
-  // Standalone server on port 7003 (serves build/web or web/)
+  // Standalone server on the configured vendor port.
   startStandaloneServer();
   startWatcher((filePath) => {
     const relPath = path.relative(mobileDir, filePath);

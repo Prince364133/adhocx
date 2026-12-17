@@ -95,6 +95,16 @@ class ExpiredOtpException implements Exception {
   String toString() => message;
 }
 
+class UserNotFoundException implements Exception {
+  final String message;
+  const UserNotFoundException([
+    this.message =
+        'Sorry, user not found. This mobile number is not registered as an employee.',
+  ]);
+  @override
+  String toString() => message;
+}
+
 class TransportIneligibleException implements Exception {
   final String message;
   const TransportIneligibleException([

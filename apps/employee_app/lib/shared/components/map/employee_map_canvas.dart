@@ -313,6 +313,7 @@ class _EmployeeMapCanvasState extends State<EmployeeMapCanvas> {
         rotateGesturesEnabled: interactive,
         tiltGesturesEnabled: false,
         zoomControlsEnabled: false,
+        myLocationEnabled: true,
         myLocationButtonEnabled: false,
         mapToolbarEnabled: false,
         compassEnabled: false,

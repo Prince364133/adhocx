@@ -27,6 +27,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   final TextEditingController _phoneController = TextEditingController();
   String _otp = '';
   String? _phoneError;
+  String? _otpError;
+  int _otpShakeTrigger = 0;
   bool _otpRequested = false;
   bool _isSendingOtp = false;
   bool _isVerifyingOtp = false;
@@ -47,6 +49,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
       _phoneError = value.length == 10 && !_hasValidPhone
           ? 'Enter a valid 10-digit Indian mobile number.'
           : null;
+      _otpError = null;
       if (_otpRequested) {
         _otpRequested = false;
         _otp = '';
@@ -62,7 +65,10 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
       return;
     }
 
-    setState(() => _isSendingOtp = true);
+    setState(() {
+      _otpError = null;
+      _isSendingOtp = true;
+    });
     final sent = await auth.sendOtp('+91${_phoneController.text}');
     if (!mounted) return;
     setState(() {
@@ -73,13 +79,40 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   }
 
   Future<void> _signIn() async {
-    if (!_hasValidPhone || !_otpRequested || _otp.length != 6) return;
+    if (_isVerifyingOtp) return;
 
-    setState(() => _isVerifyingOtp = true);
     final auth = context.read<EmployeeAuthProvider>();
+    if (!_hasValidPhone) {
+      setState(() {
+        _phoneError = _phoneController.text.isEmpty
+            ? 'Enter your 10-digit mobile number.'
+            : 'Enter a valid 10-digit Indian mobile number.';
+      });
+      return;
+    }
+
+    if (_otp.length != 6) {
+      auth.clearError();
+      setState(() {
+        _otpError = 'Enter the OTP';
+        _otpShakeTrigger++;
+      });
+      return;
+    }
+
+    auth.setPhoneNumber('+91${_phoneController.text}');
+    setState(() {
+      _otpError = null;
+      _isVerifyingOtp = true;
+    });
     final result = await auth.verifyOtp(_otp);
     if (!mounted) return;
-    setState(() => _isVerifyingOtp = false);
+    setState(() {
+      _isVerifyingOtp = false;
+      if (result == AuthStatus.invalidOtp) {
+        _otpShakeTrigger++;
+      }
+    });
 
     if (result == AuthStatus.authenticated) {
       context.go(AppRoutes.homeUpcomingPickup);
@@ -98,8 +131,14 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
     final auth = context.watch<EmployeeAuthProvider>();
-    final canSignIn = _hasValidPhone && _otpRequested && _otp.length == 6;
     final errorMessage = auth.errorMessage;
+    final isUserNotFoundError = errorMessage != null &&
+        (errorMessage.toLowerCase().contains('not found') ||
+            errorMessage.toLowerCase().contains('no account found'));
+    final displayOtpError = isUserNotFoundError
+        ? 'User not found'
+        : (_otpError ?? errorMessage);
+    final hasPhoneFieldError = _phoneError != null || isUserNotFoundError;
     final screenHeight = MediaQuery.sizeOf(context).height;
     final compactLayout = screenHeight <= 700;
     final heroHeight = (screenHeight * (compactLayout ? 0.26 : 0.27))
@@ -248,13 +287,18 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: AppRadius.borderLg,
                                 borderSide: BorderSide(
-                                  color: p.border,
+                                  color: hasPhoneFieldError
+                                      ? AppColors.error
+                                      : p.border,
+                                  width: hasPhoneFieldError ? 1.5 : 1.0,
                                 ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: AppRadius.borderLg,
                                 borderSide: BorderSide(
-                                  color: p.accent,
+                                  color: hasPhoneFieldError
+                                      ? AppColors.error
+                                      : p.accent,
                                   width: 1.5,
                                 ),
                               ),
@@ -334,16 +378,27 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                             autofocus: false,
                             boxSize: 50,
                             boxHeight: 48,
-                            hasError:
-                                auth.state.status == AuthStatus.invalidOtp,
-                            onChanged: (value) => setState(() {
-                              _otp = value;
-                            }),
+                            shakeTrigger: _otpShakeTrigger,
+                            hasError: _otpError != null ||
+                                auth.state.status == AuthStatus.invalidOtp ||
+                                isUserNotFoundError,
+                            onChanged: (value) {
+                              if (_otpError != null) {
+                                setState(() {
+                                  _otp = value;
+                                  _otpError = null;
+                                });
+                              } else {
+                                setState(() => _otp = value);
+                              }
+                              context.read<EmployeeAuthProvider>().clearError();
+                            },
                             onCompleted: (value) => setState(() {
                               _otp = value;
+                              _otpError = null;
                             }),
                           ),
-                          if (errorMessage != null) ...[
+                          if (displayOtpError != null) ...[
                             const SizedBox(height: AppSpacing.sm),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -356,7 +411,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                                 const SizedBox(width: AppSpacing.xs),
                                 Expanded(
                                   child: Text(
-                                    errorMessage,
+                                    displayOtpError,
                                     style: AppTypography.small(
                                       color: AppColors.errorText,
                                     ),
@@ -380,8 +435,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                             disabledBackgroundColor: AppColors.employeeHeader,
                             disabledForegroundColor: Colors.white,
                             isLoading: _isVerifyingOtp,
-                            onPressed:
-                                canSignIn && !_isVerifyingOtp ? _signIn : null,
+                            onPressed: _isVerifyingOtp ? null : _signIn,
                           ),
                           const SizedBox(height: AppSpacing.xxl),
                         ],

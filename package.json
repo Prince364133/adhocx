@@ -36,9 +36,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
-    "predev": "node scripts/dev.js prepare",
-    "predev:all": "pnpm run predev",
-    "predev:api": "node scripts/dev.js prepare"
+    "predev:all": "node scripts/dev.js prepare"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

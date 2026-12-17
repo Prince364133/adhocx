@@ -302,4 +302,84 @@ describe('Ops CSV commit -> Employee OTP login provisioning', () => {
     expect(empRecord.userId).toBe('u-emp-99');
     expect(notifications.sendOtp).toHaveBeenCalledTimes(1);
   });
+
+  it('rejects non-employee requestOtp and verifyOtp with user-not-found message', async () => {
+    const kv = new Map<string, string>();
+    const redis: any = {
+      get: jest.fn(async (k: string) => kv.get(k) ?? null),
+      set: jest.fn(async (k: string, v: string) => {
+        kv.set(k, v);
+      }),
+      del: jest.fn(async (k: string) => {
+        kv.delete(k);
+      }),
+      checkRateLimit: jest.fn(async () => ({ allowed: true, remaining: 4 })),
+    };
+
+    const db: any = {
+      user: {
+        findFirst: jest.fn(async ({ where }: any) => {
+          if (where?.phone?.in?.includes('+919999900001')) {
+            return {
+              id: 'drv-1',
+              phone: '+919999900001',
+              role: UserRole.DRIVER,
+              status: 'ACTIVE',
+            };
+          }
+          return null;
+        }),
+      },
+      corporateEmployee: {
+        findFirst: jest.fn(async () => null),
+      },
+    };
+
+    const notifications: any = { sendOtp: jest.fn(async () => undefined) };
+    const jwt: any = { sign: jest.fn(() => 'jwt-token') };
+    const config: any = { get: jest.fn(() => 300) };
+    const auth = new AuthService(db, jwt, config, redis, notifications);
+
+    await expect(
+      auth.requestOtp({
+        phone: '8096646736',
+        countryCode: '+91',
+        channel: 'SMS',
+        role: UserRole.EMPLOYEE,
+        isRegister: false,
+      } as any),
+    ).rejects.toThrow(/user not found/i);
+
+    await expect(
+      auth.requestOtp({
+        phone: '9999900001',
+        countryCode: '+91',
+        channel: 'SMS',
+        role: UserRole.EMPLOYEE,
+        isRegister: false,
+      } as any),
+    ).rejects.toThrow(/user not found/i);
+
+    await expect(
+      auth.verifyOtp({
+        phone: '8096646736',
+        countryCode: '+91',
+        otp: '234123',
+        role: UserRole.EMPLOYEE,
+        isRegister: false,
+      } as any),
+    ).rejects.toThrow(/user not found/i);
+
+    await expect(
+      auth.verifyOtp({
+        phone: '9999900001',
+        countryCode: '+91',
+        otp: '234123',
+        role: UserRole.EMPLOYEE,
+        isRegister: false,
+      } as any),
+    ).rejects.toThrow(/user not found/i);
+
+    expect(notifications.sendOtp).not.toHaveBeenCalled();
+  });
 });

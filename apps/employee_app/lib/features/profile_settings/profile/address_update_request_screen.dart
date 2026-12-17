@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -10,7 +9,6 @@ import 'package:provider/provider.dart';
 import '../../../repositories/http_employee_rider_repository.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/components/components.dart';
-import '../../../shared/components/map/employee_map_canvas.dart';
 import '../../../state/employee_feature_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
@@ -52,7 +50,6 @@ class _AddressUpdateRequestScreenState
   Object? _loadError;
   bool _loadingSummary = true;
   bool _requesting = false;
-  bool _locating = false;
   bool _geocodingAddress = false;
   bool _mapMoving = false;
   Timer? _addressLookupTimer;
@@ -173,58 +170,6 @@ class _AddressUpdateRequestScreenState
     }
   }
 
-  Future<void> _useCurrentLocation() async {
-    if (_locating) return;
-    setState(() {
-      _locating = true;
-      _mapError = null;
-    });
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        throw Exception(
-            'Turn on location services to use your current location.');
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied) {
-        throw Exception('Location permission was denied.');
-      }
-      if (permission == LocationPermission.deniedForever) {
-        throw Exception(
-          'Location permission is disabled. Enable it in your device settings.',
-        );
-      }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
-      if (!mounted) return;
-      await _selectPoint(
-        LatLng(position.latitude, position.longitude),
-        moveCamera: true,
-      );
-    } catch (error) {
-      if (mounted) setState(() => _mapError = error.toString());
-    } finally {
-      if (mounted) setState(() => _locating = false);
-    }
-  }
-
-  void _onMapMoveStarted() {
-    _addressLookupTimer?.cancel();
-    _geocodeRequestId++;
-    if (!mounted) return;
-    setState(() {
-      _mapMoving = true;
-      _selectedPoint = null;
-      _geocodingAddress = false;
-    });
-  }
-
   Future<void> _openFullMap() async {
     final selectedPoint = await Navigator.of(context).push<LatLng>(
       MaterialPageRoute(
@@ -232,11 +177,12 @@ class _AddressUpdateRequestScreenState
         builder: (_) => AddressLocationPickerScreen(
           initialPosition: _mapCenter,
           selectedPosition: _selectedPoint,
+          repository: context.read<HttpEmployeeRiderRepository>(),
         ),
       ),
     );
     if (selectedPoint != null && mounted) {
-      await _selectPoint(selectedPoint, moveCamera: true);
+      await _selectPoint(selectedPoint);
     }
   }
 
@@ -390,16 +336,6 @@ class _AddressUpdateRequestScreenState
         setState(() => _geocodingAddress = false);
       }
     }
-  }
-
-  Future<void> _searchLocation() async {
-    final query = _locationSearch.text.trim();
-    if (query.length < 3) {
-      setState(
-          () => _mapError = 'Enter a location with at least 3 characters.');
-      return;
-    }
-    await _geocodeEnteredAddress(query, ++_geocodeRequestId);
   }
 
   TextEditingController _controllerFor(String field) {
@@ -681,105 +617,15 @@ class _AddressUpdateRequestScreenState
                         'New address details',
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Choose your location',
-                              style: AppTypography.caption(
-                                color: p.textSecondary,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: _locating ? null : _useCurrentLocation,
-                            icon: _locating
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.my_location_rounded),
-                            label: Text(
-                              _locating ? 'Locating…' : 'Use my location',
-                              style: AppTypography.caption(
-                                color: p.accent,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      TextField(
-                        controller: _locationSearch,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => _searchLocation(),
-                        decoration: _inputDecoration(
-                          hintText: 'Search for a street, area, or city',
-                        ).copyWith(
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
-                            color: p.accent,
-                          ),
-                          suffixIcon: IconButton(
-                            tooltip: 'Search location',
-                            onPressed:
-                                _geocodingAddress ? null : _searchLocation,
-                            icon: const Icon(Icons.arrow_forward_rounded),
-                          ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: _openFullMap,
+                          icon: const Icon(Icons.pin_drop_rounded),
+                          label: const Text('Pin on map'),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      ClipRRect(
-                        borderRadius: AppRadius.borderMd,
-                        child: SizedBox(
-                          height: 184,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: EmployeeMapCanvas(
-                                  height: 184,
-                                  markers: const [],
-                                  initialPosition: _mapCenter,
-                                  fixedCenterPointer: true,
-                                  etaLabel: _selectedPoint == null
-                                      ? null
-                                      : 'Selected location',
-                                  onMapCreated: (controller) =>
-                                      _mapController = controller,
-                                  onCameraMoveStarted: _onMapMoveStarted,
-                                  onCenterPositionChanged: (point) =>
-                                      unawaited(_selectPoint(point)),
-                                  borderRadius: 0,
-                                ),
-                              ),
-                              Positioned(
-                                top: AppSpacing.sm,
-                                right: AppSpacing.sm,
-                                child: Material(
-                                  color: p.surface,
-                                  shape: const CircleBorder(),
-                                  elevation: 3,
-                                  child: IconButton(
-                                    tooltip: 'Open full map',
-                                    onPressed: _openFullMap,
-                                    icon:
-                                        const Icon(Icons.open_in_full_rounded),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Move the map beneath the pin to select your new location.',
-                        style: AppTypography.caption(color: p.textSecondary),
-                      ),
                       if (_mapError != null) ...[
                         const SizedBox(height: AppSpacing.sm),
                         Align(
