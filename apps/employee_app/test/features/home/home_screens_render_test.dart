@@ -280,12 +280,7 @@ void main() {
       );
     }
     expect(find.text('Message'), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Image && widget.semanticLabel == 'Call driver',
-      ),
-      findsOneWidget,
-    );
+    expect(find.byIcon(Icons.call_rounded), findsOneWidget);
     expect(find.byTooltip('More trip actions'), findsNothing);
   });
 
@@ -405,7 +400,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Arjun Reddy').first);
+    final driverName = find.text('Arjun Reddy').first;
+    await tester.ensureVisible(driverName);
+    await tester.pumpAndSettle();
+    await tester.tap(driverName);
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -413,6 +411,24 @@ void main() {
     expect(find.text('Profile photo not available'), findsOneWidget);
     expect(find.text('Toyota Innova'), findsOneWidget);
     expect(find.text('TS09UB7845'), findsOneWidget);
+  });
+
+  testWidgets('active trip title keeps contrast in dark mode', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app(
+        const HomeUpcomingPickupScreen(),
+        dark: true,
+        dataProvider: _seededDataProvider(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final title = tester.widget<Text>(find.text('Login trip'));
+    expect(title.style?.color, AppColors.darkBrandAccent);
   });
 
   testWidgets('View all opens the upcoming trips screen', (tester) async {
@@ -511,7 +527,7 @@ void main() {
     }
 
     await pumpHeader(0);
-    expect(find.byIcon(Icons.warning_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
     expect(find.text('0'), findsNothing);
 
     await pumpHeader(2);
@@ -519,32 +535,41 @@ void main() {
     expect(find.textContaining('/'), findsNothing);
   });
 
-  testWidgets('driver contact card uses the supplied call icon only',
+  for (final dark in [false, true]) {
+    testWidgets(
+      'driver contact card uses a theme-aware call icon in '
+      '${dark ? 'dark' : 'light'} mode',
       (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      _app(
-        const HomeUpcomingPickupScreen(),
-        dataProvider: _seededDataProvider(),
-      ),
-    );
-    await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          _app(
+            const HomeUpcomingPickupScreen(),
+            dataProvider: _seededDataProvider(),
+            dark: dark,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-    expect(find.text('Message'), findsNothing);
-    expect(find.text('Call'), findsNothing);
-    final callImage = find.byWidgetPredicate(
-      (widget) => widget is Image && widget.semanticLabel == 'Call driver',
+        expect(find.text('Message'), findsNothing);
+        expect(find.text('Call'), findsNothing);
+        expect(find.byTooltip('Call driver'), findsOneWidget);
+        final callButton = tester.widget<IconButton>(
+          find.ancestor(
+            of: find.byIcon(Icons.call_rounded),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect((callButton.icon as Icon).icon, Icons.call_rounded);
+        expect(
+          callButton.style?.backgroundColor?.resolve({}),
+          dark ? AppColors.darkSuccessContainer : AppColors.successContainer,
+        );
+      },
     );
-    expect(callImage, findsOneWidget);
-    expect(
-      (tester.widget<Image>(callImage).image as AssetImage).assetName,
-      'assets/images/driver_call_icon.png',
-    );
-    expect(tester.getSize(callImage), const Size(40, 40));
-  });
+  }
 
   testWidgets('home shows the 3D empty state when no trips are scheduled today',
       (tester) async {
@@ -638,8 +663,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.warning_rounded), findsNothing);
-    expect(find.byIcon(Icons.notifications_none_rounded), findsNothing);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+    expect(find.byIcon(Icons.notifications_outlined), findsNothing);
     expect(find.text('SOS'), findsNothing);
     expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
     expect(find.text('Upcoming trips'), findsNothing);

@@ -64,7 +64,7 @@ class WalkingDirectionsScreen extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: p.isDark
-                                ? AppColors.surfaceElevatedDark
+                                ? p.surfaceElevated
                                 : AppColors.slate900,
                             borderRadius: AppRadius.borderXxl,
                           ),

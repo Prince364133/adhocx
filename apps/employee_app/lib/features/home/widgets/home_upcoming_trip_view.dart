@@ -514,7 +514,7 @@ class _ActiveTripContent extends StatelessWidget {
                     Text(
                       heading,
                       style: AppTypography.h2(
-                        color: AppColors.employeeHeader,
+                        color: p.accent,
                         fontSize: 22,
                       ),
                     ),
@@ -543,7 +543,7 @@ class _ActiveTripContent extends StatelessWidget {
                     if (pickupAddress.isNotEmpty)
                       _RoutePointRow(
                         icon: Icons.trip_origin_rounded,
-                        color: AppColors.employeeHeader,
+                        color: p.accent,
                         label: isDrop ? 'Office' : 'Pickup',
                         address: pickupAddress,
                       ),
@@ -565,7 +565,7 @@ class _ActiveTripContent extends StatelessWidget {
                           vertical: AppSpacing.sm + 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.employeeTint,
+                          color: p.brandContainer,
                           borderRadius: AppRadius.borderMd,
                         ),
                         child: Row(
@@ -581,7 +581,7 @@ class _ActiveTripContent extends StatelessWidget {
                             Text(
                               'PIN $otp',
                               style: AppTypography.h4(
-                                color: AppColors.employeeHeader,
+                                color: p.accent,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -833,12 +833,12 @@ class _DriverContactCard extends StatelessWidget {
                 width: 48,
                 height: 48,
               ),
-              icon: Image.asset(
-                'assets/images/driver_call_icon.png',
-                width: 40,
-                height: 40,
-                semanticLabel: 'Call driver',
+              style: IconButton.styleFrom(
+                backgroundColor: p.statusSuccessContainer,
+                foregroundColor: p.statusSuccessText,
+                shape: const CircleBorder(),
               ),
+              icon: const Icon(Icons.call_rounded, size: 22),
             ),
           ],
           if (onTap != null)

@@ -204,7 +204,7 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
                       maxLength: 500,
                       textCapitalization: TextCapitalization.sentences,
                       style: AppTypography.small(color: p.textPrimary),
-                      cursorColor: AppColors.employeeHeader,
+                      cursorColor: p.accent,
                       decoration: InputDecoration(
                         hintText: widget.descriptionHint,
                         hintStyle: AppTypography.small(color: p.textMuted),
@@ -216,13 +216,12 @@ class _IncidentFormScreenState extends State<IncidentFormScreen> {
                         contentPadding: const EdgeInsets.all(AppSpacing.md),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: AppRadius.borderLg,
-                          borderSide:
-                              const BorderSide(color: AppColors.employeeBorder),
+                          borderSide: BorderSide(color: p.border),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: AppRadius.borderLg,
-                          borderSide: const BorderSide(
-                            color: AppColors.employeeHeader,
+                          borderSide: BorderSide(
+                            color: p.accent,
                             width: 1.3,
                           ),
                         ),
@@ -365,12 +364,12 @@ class FormSelectField extends StatelessWidget {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: AppRadius.borderLg,
-          borderSide: const BorderSide(color: AppColors.employeeBorder),
+          borderSide: BorderSide(color: p.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadius.borderLg,
-          borderSide: const BorderSide(
-            color: AppColors.employeeHeader,
+          borderSide: BorderSide(
+            color: p.accent,
             width: 1.3,
           ),
         ),
@@ -407,12 +406,12 @@ class FormValueBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: AppRadius.borderLg,
-        border: Border.all(color: AppColors.employeeBorder),
+        border: Border.all(color: p.border),
       ),
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 17, color: AppColors.employeeHeader),
+            Icon(icon, size: 17, color: p.accent),
             const SizedBox(width: AppSpacing.md),
           ],
           Expanded(

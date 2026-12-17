@@ -54,10 +54,9 @@ class CabAssignedOverviewScreen extends StatelessWidget {
             vehicle?['plateNumber']?.toString() ??
             '';
         final etaMins = tracking['estimatedArrivalMinutes'];
-        final stopStatus =
-            (tracking['stopStatus'] ?? next['stopStatus'] ?? '')
-                .toString()
-                .toUpperCase();
+        final stopStatus = (tracking['stopStatus'] ?? next['stopStatus'] ?? '')
+            .toString()
+            .toUpperCase();
         final otp = (tracking['boardingOtp'] ?? next['boardingOtp'])
                 ?.toString()
                 .trim() ??
@@ -140,11 +139,10 @@ class CabAssignedOverviewScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.lg),
                   if (otp.isNotEmpty && stopStatus != 'BOARDED') ...[
                     AppCard(
-                      backgroundColor: AppColors.employeeTint,
+                      backgroundColor: p.brandContainer,
                       child: Row(
                         children: [
-                          const Icon(Icons.pin_outlined,
-                              size: 20, color: AppColors.employeeHeader),
+                          Icon(Icons.pin_outlined, size: 20, color: p.accent),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Text(
@@ -158,7 +156,7 @@ class CabAssignedOverviewScreen extends StatelessWidget {
                           Text(
                             otp,
                             style: AppTypography.h4(
-                              color: AppColors.employeeHeader,
+                              color: p.accent,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -179,11 +177,10 @@ class CabAssignedOverviewScreen extends StatelessWidget {
                   const SizedBox(height: AppSpacing.lg),
                   if (otp.isNotEmpty && stopStatus != 'BOARDED') ...[
                     AppCard(
-                      backgroundColor: AppColors.employeeTint,
+                      backgroundColor: p.brandContainer,
                       child: Row(
                         children: [
-                          const Icon(Icons.pin_outlined,
-                              size: 20, color: AppColors.employeeHeader),
+                          Icon(Icons.pin_outlined, size: 20, color: p.accent),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Text(
@@ -197,7 +194,7 @@ class CabAssignedOverviewScreen extends StatelessWidget {
                           Text(
                             otp,
                             style: AppTypography.h4(
-                              color: AppColors.employeeHeader,
+                              color: p.accent,
                               fontWeight: FontWeight.w800,
                             ),
                           ),

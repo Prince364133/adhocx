@@ -21,52 +21,67 @@ class AppBadge extends StatelessWidget {
 
   factory AppBadge.fromStatus(String status) {
     final s = status.toUpperCase();
-    if (s.contains('VERIFIED') || s.contains('COMPLETED') || s.contains('ACTIVE')) {
+    if (s.contains('VERIFIED') ||
+        s.contains('COMPLETED') ||
+        s.contains('ACTIVE')) {
       return AppBadge(label: status, variant: AppBadgeVariant.success);
     }
-    if (s.contains('PENDING') || s.contains('REVIEW') || s.contains('OFFERED')) {
+    if (s.contains('PENDING') ||
+        s.contains('REVIEW') ||
+        s.contains('OFFERED')) {
       return AppBadge(label: status, variant: AppBadgeVariant.warning);
     }
-    if (s.contains('REJECTED') || s.contains('CANCELLED') || s.contains('FAILED')) {
+    if (s.contains('REJECTED') ||
+        s.contains('CANCELLED') ||
+        s.contains('FAILED')) {
       return AppBadge(label: status, variant: AppBadgeVariant.error);
     }
     return AppBadge(label: status, variant: AppBadgeVariant.info);
   }
 
-  Color _getBackgroundColor() {
+  Color _getBackgroundColor(bool isDark) {
     switch (variant) {
       case AppBadgeVariant.neutral:
-        return AppColors.surfaceElevatedDark;
+        return isDark
+            ? AppColors.surfaceElevatedDark
+            : AppColors.surfaceElevatedLight;
       case AppBadgeVariant.success:
-        return AppColors.successContainer;
+        return isDark
+            ? AppColors.darkSuccessContainer
+            : AppColors.successContainer;
       case AppBadgeVariant.warning:
-        return AppColors.warningContainer;
+        return isDark
+            ? AppColors.darkWarningContainer
+            : AppColors.warningContainer;
       case AppBadgeVariant.error:
-        return AppColors.errorContainer;
+        return isDark ? AppColors.darkErrorContainer : AppColors.errorContainer;
       case AppBadgeVariant.info:
-        return AppColors.infoContainer;
+        return isDark ? AppColors.darkInfoContainer : AppColors.infoContainer;
     }
   }
 
-  Color _getTextColor() {
+  Color _getTextColor(bool isDark) {
     switch (variant) {
       case AppBadgeVariant.neutral:
-        return AppColors.textSecondaryDark;
+        return isDark
+            ? AppColors.textSecondaryDark
+            : AppColors.textSecondaryLight;
       case AppBadgeVariant.success:
-        return AppColors.successText;
+        return isDark ? AppColors.darkSuccessText : AppColors.successText;
       case AppBadgeVariant.warning:
-        return AppColors.warningText;
+        return isDark ? AppColors.darkWarningText : AppColors.warningText;
       case AppBadgeVariant.error:
-        return AppColors.errorText;
+        return isDark ? AppColors.darkErrorText : AppColors.errorText;
       case AppBadgeVariant.info:
-        return AppColors.infoText;
+        return isDark ? AppColors.darkInfoText : AppColors.infoText;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = _getBackgroundColor();
-    final textColor = _getTextColor();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = _getBackgroundColor(isDark);
+    final textColor = _getTextColor(isDark);
 
     return Container(
       padding: const EdgeInsets.symmetric(

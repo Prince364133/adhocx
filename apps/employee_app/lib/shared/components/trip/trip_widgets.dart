@@ -207,6 +207,14 @@ class _TripDataBuilderState extends State<TripDataBuilder> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
+          final nextTrip = _dataProvider?.nextTrip;
+          if (nextTrip != null) {
+            return widget.builder(context, {
+              'nextTrip': nextTrip,
+              if (_dataProvider?.activeTracking != null)
+                'tracking': _dataProvider!.activeTracking!,
+            });
+          }
           return const EmployeeLoadingScaffold(
             skeletonLayout: SkeletonLayout.trip,
           );

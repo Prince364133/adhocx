@@ -50,7 +50,7 @@ class WelcomeScreen extends StatelessWidget {
                       Text(
                         'CORPORATE COMMUTE',
                         style: AppTypography.caption(
-                          color: const Color(0xFFE7DDF2),
+                          color: AppColors.employeeWelcomeLabel,
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ).copyWith(letterSpacing: 0.35),

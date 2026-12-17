@@ -5,13 +5,13 @@
 // and AppCard.showTapFeedback).
 import 'dart:io';
 
+import 'package:adhocx_employee/theme/app_colors.dart';
+import 'package:adhocx_employee/widgets/common/app_badge.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _driverRoot = '../mobile/lib';
 const _employeeRoot = 'lib';
-
-/// Legacy alias block appended to the employee AppColors during migration.
-const _legacyBanner = '  // ═══';
 
 String _read(String path) =>
     File(path).readAsStringSync().replaceAll('\r\n', '\n').trimRight();
@@ -73,18 +73,26 @@ void main() {
       }
     });
 
-    test('theme/app_colors.dart is identical above the legacy alias block', () {
+    test('theme/app_colors.dart keeps shared tokens and employee dark palette',
+        () {
       final employee = _read('$_employeeRoot/theme/app_colors.dart');
-      final cut = employee.indexOf(_legacyBanner);
       final driver = _read('$_driverRoot/shared/theme/app_colors.dart');
-      String norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
-      if (cut == -1) {
-        // Phase 4 done: aliases removed -> files must match.
-        expectIdentical(norm(employee), norm(driver));
-        return;
+      for (final token in [
+        'static const Color primary = Color(0xFF5728B2);',
+        'static const Color accentGreen = Color(0xFF22C55E);',
+        'static const Color surfaceDark =',
+        'static const Color borderDark = Color(0xFF262626);',
+      ]) {
+        expect(employee, contains(token));
+        expect(driver, contains(token));
       }
-      final driverBody = driver.substring(0, driver.lastIndexOf('}'));
-      expectIdentical(norm(employee.substring(0, cut)), norm(driverBody));
+      for (final token in [
+        'static const Color darkBrandAccent = Color(0xFFB794F4);',
+        'static const Color darkBrandContainer = Color(0xFF2D145E);',
+        'static const Color darkWarningContainer = Color(0xFF38270D);',
+      ]) {
+        expect(employee, contains(token));
+      }
     });
 
     test('theme/app_theme.dart preserves Driver theme & employee light background', () {
@@ -101,11 +109,49 @@ void main() {
       }
     });
 
-    for (final name in [
-      'app_badge',
-      'app_segmented_control',
-      'app_stepper_header',
-    ]) {
+    testWidgets('AppBadge uses brightness-aware neutral colors', (tester) async {
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Theme(
+              data: ThemeData(brightness: brightness),
+              child: const Scaffold(body: AppBadge(label: 'Neutral')),
+            ),
+          ),
+        );
+        final badge = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.text('Neutral'),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final decoration = badge.decoration! as BoxDecoration;
+        final label = tester.widget<Text>(find.text('Neutral'));
+        final isDark = brightness == Brightness.dark;
+        expect(
+          decoration.color,
+          isDark
+              ? AppColors.surfaceElevatedDark
+              : AppColors.surfaceElevatedLight,
+        );
+        expect(
+          label.style?.color,
+          isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+        );
+      }
+    });
+
+    test('widgets/common/app_stepper_header.dart uses employee dark accent',
+        () {
+      final stepper =
+          _read('$_employeeRoot/widgets/common/app_stepper_header.dart');
+      expect(stepper, contains('AppColors.darkBrandAccent'));
+      expect(stepper, contains('AppColors.primary'));
+    });
+
+    for (final name in ['app_segmented_control']) {
       test('widgets/common/$name.dart is identical', () {
         expectIdentical(
           _read('$_employeeRoot/widgets/common/$name.dart'),

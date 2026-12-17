@@ -875,8 +875,13 @@ export class CorporateNoShowService {
           : `Your no-show reactivation request was rejected${remarks ? `: ${remarks}` : '.'}`,
         type: NotificationType.SYSTEM,
         saveInApp: true,
-        actionUrl: '/no-shows',
-        data: { requestId: request.id, monthKey: request.monthKey, status: decision },
+        actionUrl: `/no-shows/reactivation-requests?requestId=${encodeURIComponent(request.id)}`,
+        data: {
+          kind: 'no-show-reactivation',
+          requestId: request.id,
+          monthKey: request.monthKey,
+          status: decision,
+        },
       })
       .catch((err) => this.logger.warn(`Failed to notify employee of reactivation decision: ${err?.message ?? err}`));
   }

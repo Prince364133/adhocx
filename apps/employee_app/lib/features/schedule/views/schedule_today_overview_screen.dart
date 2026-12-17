@@ -246,8 +246,11 @@ class _ScheduleTodayOverviewScreenState
                           onPressed: () =>
                               context.push(AppRoutes.scheduleDaily),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.primaryHover,
+                            backgroundColor:
+                                p.isDark ? AppColors.primary : Colors.white,
+                            foregroundColor: p.isDark
+                                ? Colors.white
+                                : AppColors.primaryHover,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: AppRadius.borderMd,

@@ -98,6 +98,7 @@ late ThemeProvider _theme;
 Future<void> _pump(WidgetTester tester, Widget screen,
     {bool dark = false,
     String tripsResponse = '{"data":[]}',
+    EmployeeFeatureProvider? featureProvider,
     EmployeeAuthRepository? authRepository}) async {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1;
@@ -139,8 +140,8 @@ Future<void> _pump(WidgetTester tester, Widget screen,
           repository: authRepository ?? _FakeAuthRepository(),
         ),
       ),
-      ChangeNotifierProvider(
-        create: (_) => EmployeeFeatureProvider(),
+      ChangeNotifierProvider.value(
+        value: featureProvider ?? EmployeeFeatureProvider(),
       ),
       Provider<HttpEmployeeRiderRepository>.value(value: riderRepository),
       ChangeNotifierProvider.value(value: _theme),
@@ -225,6 +226,36 @@ void main() {
     expect(find.text('Privacy & Terms'), findsNothing);
     expect(find.text('Employee ID'), findsNothing);
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('profile address change is displayed as an accessible link',
+      (tester) async {
+    final featureProvider = EmployeeFeatureProvider()
+      ..registeredAddress = const EmployeeAddress(
+        addressText: '12 Main Street, Bengaluru, Karnataka, 560001',
+      );
+    await _pump(
+      tester,
+      const ProfileOverviewScreen(),
+      featureProvider: featureProvider,
+    );
+
+    await tester.ensureVisible(find.text('Request change'));
+    expect(find.byType(OutlinedButton), findsNothing);
+    expect(
+      tester.widget<Text>(find.text('Request change')).style?.decoration,
+      TextDecoration.underline,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.link == true &&
+            widget.properties.label == 'Request change' &&
+            widget.properties.onTap != null,
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Profile opens a sign-out confirmation bottom sheet',

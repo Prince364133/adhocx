@@ -32,7 +32,7 @@ class AssignmentNotificationScreen extends StatelessWidget {
         final notif = data['notification'] as Map?;
         if (notif == null) {
           return Scaffold(
-            backgroundColor: AppColors.slate900,
+            backgroundColor: AppColors.gray950,
             appBar: const EmployeeAppBar(title: 'Assignment Notification'),
             body: Center(
               child: Padding(
@@ -71,7 +71,7 @@ class AssignmentNotificationScreen extends StatelessWidget {
         void open() => context.push(AppRoutes.cabAssignedOverview);
 
         return Scaffold(
-          backgroundColor: AppColors.slate900,
+          backgroundColor: AppColors.gray950,
           body: Container(
             width: double.infinity,
             height: double.infinity,
@@ -80,7 +80,7 @@ class AssignmentNotificationScreen extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  AppColors.slate900,
+                  AppColors.gray950,
                   AppColors.primaryDark,
                   AppColors.primaryHover,
                 ],

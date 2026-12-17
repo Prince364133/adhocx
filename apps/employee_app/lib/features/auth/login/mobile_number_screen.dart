@@ -13,6 +13,7 @@ import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 import 'package:adhocx_employee/widgets/employee_brand_logo.dart';
 
 class MobileNumberScreen extends StatefulWidget {
@@ -95,6 +96,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     final auth = context.watch<EmployeeAuthProvider>();
     final canSignIn = _hasValidPhone && _otpRequested && _otp.length == 6;
     final errorMessage = auth.errorMessage;
@@ -152,14 +154,14 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           Row(
                             children: [
                               EmployeeBackButton(
-                                color: AppColors.textPrimaryLight,
+                                color: p.textPrimary,
                                 onPressed: () => context.go(AppRoutes.welcome),
                               ),
                               const SizedBox(width: AppSpacing.sm + 2),
                               Text(
                                 'Sign in',
                                 style: AppTypography.h1(
-                                  color: AppColors.textPrimaryLight,
+                                  color: p.textPrimary,
                                   fontSize: 28,
                                 ),
                               ),
@@ -172,7 +174,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           Text(
                             'Use your registered mobile number and the 6-digit OTP sent to your phone.',
                             style: AppTypography.body(
-                              color: AppColors.textSecondaryLight,
+                              color: p.textSecondary,
                               fontSize: 14,
                             ),
                           ),
@@ -183,7 +185,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           Text(
                             'Mobile number',
                             style: AppTypography.label(
-                              color: AppColors.textPrimaryLight,
+                              color: p.textPrimary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -212,7 +214,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                                     Text(
                                       '+91',
                                       style: AppTypography.bodyMedium(
-                                        color: AppColors.textPrimaryLight,
+                                        color: p.textPrimary,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -223,7 +225,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                                       ),
                                       width: 1,
                                       height: 22,
-                                      color: AppColors.employeeBorder,
+                                      color: p.border,
                                     ),
                                     const SizedBox(width: 12),
                                   ],
@@ -235,24 +237,24 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               ),
                               hintText: 'Enter mobile number',
                               hintStyle: AppTypography.body(
-                                color: AppColors.textMutedLight,
+                                color: p.textMuted,
                               ),
                               filled: true,
-                              fillColor: AppColors.surfaceLight,
+                              fillColor: p.surface,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 0,
                                 vertical: 13,
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: AppRadius.borderLg,
-                                borderSide: const BorderSide(
-                                  color: AppColors.employeeBorder,
+                                borderSide: BorderSide(
+                                  color: p.border,
                                 ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: AppRadius.borderLg,
-                                borderSide: const BorderSide(
-                                  color: AppColors.employeeHeader,
+                                borderSide: BorderSide(
+                                  color: p.accent,
                                   width: 1.5,
                                 ),
                               ),
@@ -304,7 +306,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               child: Text(
                                 _otpActionLabel(auth),
                                 style: AppTypography.small(
-                                  color: AppColors.employeeHeader,
+                                  color: p.accent,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -317,7 +319,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                           Text(
                             'Enter OTP',
                             style: AppTypography.label(
-                              color: AppColors.textPrimaryLight,
+                              color: p.textPrimary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

@@ -34,10 +34,22 @@ class AppColors {
       Color(0xFF121212); // Clean dark gray card surface
   static const Color surfaceElevatedDark =
       Color(0xFF1E1E1E); // Elevated panel / input container
+  static const Color surfaceHoverDark = Color(0xFF292929);
   static const Color surfaceDarkElevated = surfaceElevatedDark;
   static const Color borderDark = Color(0xFF262626); // Neutral dark gray border
   static const Color borderSubtleDark =
       Color(0xFF333333); // Subtle dark divider
+  static const Color borderStrongDark = Color(0xFF4A4A4A);
+  static const Color darkBrandAccent = Color(0xFFB794F4);
+  static const Color darkBrandContainer = Color(0xFF2D145E);
+  static const Color darkInfoContainer = Color(0xFF211637);
+  static const Color darkInfoText = darkBrandAccent;
+  static const Color darkSuccessText = Color(0xFF4ADE80);
+  static const Color darkWarningText = Color(0xFFFBBF24);
+  static const Color darkErrorText = Color(0xFFF87171);
+  static const Color darkErrorContainer = Color(0xFF3B1717);
+  static const Color darkWarningContainer = Color(0xFF38270D);
+  static const Color darkSuccessContainer = Color(0xFF102719);
 
   // ── Typography Colors ─────────────────────────────────────────────────────
   static const Color textPrimaryLight = Color(0xFF0F172A); // Slate 900
@@ -117,6 +129,11 @@ class AppColors {
   static const Color softLavender = Color(0xFFF7F4FB);
   static const Color lightLavender = Color(0xFFE5DCF4);
   static const Color employeeWelcomeCta = Color(0xFF4E24A2);
+  static const Color employeeWelcomeLabel = Color(0xFFE7DDF2);
+  static const Color employeeStaySignedInSurface = Color(0xFFF3EBF6);
+  static const Color employeeAuthScrim = Color(0x33000000);
+  static const Color employeeAuthPurpleScrim = Color(0x991E0758);
+  static const Color errorDisabled = Color(0xFFAF443E);
 
   // Employee home/profile reference colours.
   static const Color employeeHeader = Color(0xFF34006E);

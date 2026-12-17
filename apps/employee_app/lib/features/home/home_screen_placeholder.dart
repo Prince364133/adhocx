@@ -268,7 +268,7 @@ class _WelcomeBanner extends StatelessWidget {
             Text(
               subtitle,
               style: AppTypography.caption(
-                color: AppColors.primarySubtle,
+                color: AppColors.darkBrandAccent,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -605,7 +605,7 @@ class _ServicesGrid extends StatelessWidget {
           children: [
             tile(
               icon: Icons.history_rounded,
-              color: AppColors.info,
+              color: p.accent,
               title: 'Trip History',
               subtitle: 'Past rides & receipts',
               route: AppRoutes.historyOverview,

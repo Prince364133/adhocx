@@ -6,6 +6,7 @@ import 'package:adhocx_employee/theme/app_colors.dart';
 import 'package:adhocx_employee/theme/app_radius.dart';
 import 'package:adhocx_employee/theme/app_spacing.dart';
 import 'package:adhocx_employee/theme/app_typography.dart';
+import 'package:adhocx_employee/theme/employee_palette.dart';
 
 Future<void> showEmployeeLogoutConfirmation(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -49,15 +50,16 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final p = EmployeePalette.of(context);
     return Align(
       alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Container(
           width: double.infinity,
-          decoration: const BoxDecoration(
-            color: AppColors.surfaceLight,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SafeArea(
             top: false,
@@ -71,7 +73,7 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                   Text(
                     'Sign out?',
                     style: AppTypography.h2(
-                      color: AppColors.textPrimaryLight,
+                      color: p.textPrimary,
                       fontSize: 18,
                     ),
                   ),
@@ -101,7 +103,7 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.error,
                         foregroundColor: Colors.white,
-                        disabledBackgroundColor: const Color(0xFFAF443E),
+                        disabledBackgroundColor: AppColors.errorDisabled,
                         shape: RoundedRectangleBorder(
                           borderRadius: AppRadius.borderMd,
                         ),
@@ -145,8 +147,8 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                           ? null
                           : () => Navigator.of(context).maybePop(),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: const Color(0xFFF3EBF6),
-                        foregroundColor: AppColors.employeeHeader,
+                        backgroundColor: AppColors.employeeStaySignedInSurface,
+                        foregroundColor: p.accent,
                         side: const BorderSide(
                           color: AppColors.employeeBorder,
                         ),
@@ -157,7 +159,7 @@ class _LogoutConfirmSheetState extends State<LogoutConfirmSheet> {
                       child: Text(
                         'Stay signed in',
                         style: AppTypography.button(
-                          color: AppColors.employeeHeader,
+                          color: p.accent,
                         ),
                       ),
                     ),

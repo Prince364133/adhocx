@@ -1630,13 +1630,22 @@ Flutter and Next.js may have platform-specific implementations, but the conceptu
 
 # 59. Light/Dark Mode
 
-V1 officially targets:
+Web dashboards continue to follow their configured platform theme. The Employee
+Flutter app supports both light and dark mode through centralized theme tokens.
 
-**Light Mode**
+In Employee App dark mode:
 
-However, tokens must be structured so that dark mode can be added later without rewriting every component.
+* Use near-black and neutral gray for backgrounds, surfaces, borders, and text.
+* Use AdhocX purple for brand emphasis and interactive accents.
+* Do not introduce blue or blue-gray UI colors; information treatments use the
+  purple brand or neutral gray.
+* Preserve semantic green, amber, and red for success, warning, and error states.
+* Keep map surfaces dark and use purple rather than azure for driver/location
+  markers.
 
-Do not hard-code colors directly throughout screens.
+Implement color choices through the Employee App palette and semantic theme
+tokens rather than hard-coding colors in screens. Light-mode colors remain
+unchanged.
 
 ---
 

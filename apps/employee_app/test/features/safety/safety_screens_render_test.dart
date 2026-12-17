@@ -233,6 +233,26 @@ void main() {
     expect(find.text('Cancel'), findsOneWidget);
   });
 
+  testWidgets('SOS hold announces 1, 2, 3 before dispatch', (tester) async {
+    _sosPushes = 0;
+    final provider = _seededSosProvider();
+    await _pump(tester, const SosActivateScreen(), dataProvider: provider);
+    final siren = find.byType(SosSirenBadge);
+    final gesture = await tester.startGesture(tester.getCenter(siren));
+
+    await tester.pump();
+    expect(find.text('1'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('2'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('3'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.text('SOS SENT'), findsOneWidget);
+  });
+
   testWidgets(
       'a 3-second SOS hold sends exactly one alert when active route exists',
       (tester) async {

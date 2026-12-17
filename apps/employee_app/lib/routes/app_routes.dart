@@ -5,6 +5,7 @@ import '../state/employee_auth_provider.dart';
 
 // Unified Feature-Sliced Screen Architecture
 import '../features/features.dart';
+import '../features/profile_settings/profile/address_request_detail_screen.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -150,6 +151,7 @@ class AppRoutes {
   static const String noShowReactivationRequests =
       '/no-shows/reactivation-requests';
   static const String addressRequestStatus = '/profile/address-request';
+  static const String addressRequestDetail = '/profile/address-request/detail';
   static const String addressRequestSuccess =
       '/profile/address-request/success';
   static const String addressUpdateForm = '/profile/address-update-form';
@@ -631,11 +633,23 @@ class AppRoutes {
         ),
         GoRoute(
           path: noShowReactivationRequests,
-          builder: (context, state) => const NoShowReactivationRequestsScreen(),
+          builder: (context, state) => NoShowReactivationRequestsScreen(
+            initialRequestId: state.extra?.toString(),
+          ),
         ),
         GoRoute(
           path: addressRequestStatus,
-          builder: (context, state) => const AddressRequestStatusScreen(),
+          builder: (context, state) => AddressRequestStatusScreen(
+            initialRequestId: state.extra?.toString(),
+          ),
+        ),
+        GoRoute(
+          path: addressRequestDetail,
+          builder: (context, state) => AddressRequestDetailScreen(
+            request: state.extra is Map
+                ? Map<String, dynamic>.from(state.extra as Map)
+                : const {},
+          ),
         ),
         GoRoute(
           path: addressRequestSuccess,
