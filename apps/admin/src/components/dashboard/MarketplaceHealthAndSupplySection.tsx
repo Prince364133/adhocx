@@ -1,313 +1,460 @@
 "use client";
 
 import React, { useState } from "react";
-import { Activity, AlertCircle, MapPin, ShieldCheck, Truck, Clock } from "lucide-react";
-import { SegmentedTabs, StatusBadge } from "../common";
+import {
+  Building2,
+  Car,
+  Clock,
+  HelpCircle,
+  Layers,
+  MapPin,
+  Store,
+  Truck,
+  Users,
+} from "lucide-react";
 import type { BusinessDashboardData } from "../../lib/api/types";
 
 interface MarketplaceHealthAndSupplySectionProps {
   data: BusinessDashboardData | null;
+  alertsSlot?: React.ReactNode;
 }
 
 export const MarketplaceHealthAndSupplySection: React.FC<
   MarketplaceHealthAndSupplySectionProps
-> = ({ data }) => {
+> = ({ data, alertsSlot }) => {
   const [supplyDimension, setSupplyDimension] = useState<
     "CATEGORY" | "LOCATION" | "SHIFT"
   >("CATEGORY");
 
   if (!data) return null;
 
-  const { marketplaceHealth, demandSupply, thresholds } = data;
+  const { overview, marketplaceHealth, demandSupply } = data;
   const d = marketplaceHealth.drivers;
+  const totalAvailPool = Math.max(
+    1,
+    d.availableNow + d.busyNow + d.inactiveOrOffline,
+  );
+  const availPct = ((d.availableNow / totalAvailPool) * 100).toFixed(1);
+  const busyPct = ((d.busyNow / totalAvailPool) * 100).toFixed(1);
+  const offlinePct = ((d.inactiveOrOffline / totalAvailPool) * 100).toFixed(1);
 
   return (
-    <div
-      className="grid gap-4"
-      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(460px, 1fr))" }}
-    >
+    <>
       {/* Section 2: Marketplace Health */}
-      <section
-        className="card flex flex-col gap-4"
-        style={{ padding: "1.1rem 1.25rem" }}
-        aria-label="Section 2: Marketplace Health"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 className="dashboard-section-title flex items-center gap-2">
-              <ShieldCheck size={17} color="var(--text-brand)" />
-              <span>2. Marketplace Health</span>
-            </h2>
-            <p className="dashboard-section-subtitle">
-              Participant verification, online supply availability, dormant pools & zero-trip leakage.
-            </p>
-          </div>
-          <span className="badge badge-info">Live Supply Snapshot</span>
+      <section className="dash-section" aria-label="Marketplace Health">
+        <div className="dash-section-header">
+          <h2 className="dash-section-heading">Marketplace Health</h2>
         </div>
 
-        {/* Drivers Funnel Row */}
-        <div className="p-3.5 rounded-md bg-card-elevated border border-subtle flex flex-col gap-2.5">
-          <div className="flex items-center justify-between text-xs font-bold uppercase text-muted">
-            <span>Driver Supply Funnel</span>
-            <span className="text-primary">
-              {d.registered.toLocaleString("en-IN")} Registered
-            </span>
+        {/* 5-Cell Joined Strip */}
+        <div className="dash-joined-strip cols-5">
+          <div className="dash-joined-cell">
+            <div className="dash-kpi-label">
+              <Car size={14} />
+              <span>Drivers</span>
+            </div>
+            <div className="dash-joined-val">
+              {overview.activeDrivers.toLocaleString("en-IN")}{" "}
+              <span className="dash-joined-val-muted">
+                / {overview.totalDrivers.toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="dash-kpi-sub">
+              Active / Total Drivers
+              <br />
+              Active in the last 14 days.
+            </div>
           </div>
-          <div
-            className="grid gap-2"
-            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(115px, 1fr))" }}
-          >
-            {[
-              { label: "Verified", value: d.verified, tone: "text-success" },
-              { label: "Available Now", value: d.availableNow, tone: "text-brand" },
-              { label: "Busy On Trip", value: d.busyNow, tone: "text-info" },
-              { label: "Offline / Idle", value: d.inactiveOrOffline, tone: "text-secondary" },
-              { label: "Pending KYC", value: d.pendingKyc, tone: "text-warning" },
-              { label: "Zero-Trip Drivers", value: d.zeroCompletedTrips, tone: "text-danger" },
-            ].map((item) => (
-              <div
-                key={item.label}
-                className="p-2.5 rounded-sm bg-card border border-subtle flex flex-col gap-0.5"
-              >
-                <span className="text-xs text-muted">{item.label}</span>
-                <strong className={`text-base font-bold ${item.tone}`}>
-                  {item.value.toLocaleString("en-IN")}
-                </strong>
+
+          <div className="dash-joined-cell">
+            <div className="dash-kpi-label">
+              <Layers size={14} />
+              <span>Fleets</span>
+            </div>
+            <div className="dash-joined-val">
+              {marketplaceHealth.fleets.active.toLocaleString("en-IN")}{" "}
+              <span className="dash-joined-val-muted">
+                / {marketplaceHealth.fleets.total.toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="dash-kpi-sub">
+              Active / Total Fleets
+              <br />
+              <span className="is-warning">
+                {marketplaceHealth.fleets.noActiveDrivers} fleet without active drivers.
+              </span>
+            </div>
+          </div>
+
+          <div className="dash-joined-cell">
+            <div className="dash-kpi-label">
+              <Store size={14} />
+              <span>Vendors</span>
+            </div>
+            <div className="dash-joined-val">
+              {marketplaceHealth.vendors.active.toLocaleString("en-IN")}{" "}
+              <span className="dash-joined-val-muted">
+                / {marketplaceHealth.vendors.total.toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="dash-kpi-sub">
+              Active / Total Vendors
+              <br />
+              {marketplaceHealth.vendors.inactive} inactive vendors.
+            </div>
+          </div>
+
+          <div className="dash-joined-cell">
+            <div className="dash-kpi-label">
+              <Building2 size={14} />
+              <span>Corporate Clients</span>
+            </div>
+            <div className="dash-joined-val">
+              {marketplaceHealth.corporates.active.toLocaleString("en-IN")}{" "}
+              <span className="dash-joined-val-muted">
+                / {marketplaceHealth.corporates.total.toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="dash-kpi-sub">
+              Active / Total Corporate Clients
+              <br />
+              <span className="is-warning">
+                {marketplaceHealth.corporates.noRecentBookings} dormant client.
+              </span>
+            </div>
+          </div>
+
+          <div className="dash-joined-cell">
+            <div className="dash-kpi-label">
+              <Users size={14} />
+              <span>Corporate Employees</span>
+            </div>
+            <div className="dash-joined-val">
+              {overview.totalEmployees.toLocaleString("en-IN")}
+            </div>
+            <div className="dash-kpi-sub">Registered corporate commuters.</div>
+          </div>
+        </div>
+
+        {/* Driver Readiness + Live Driver Availability Split Panel */}
+        <div className="dash-split-panel">
+          <div className="dash-split-left">
+            <div className="dash-split-eyebrow">DRIVER READINESS</div>
+            <div className="dash-mini-metrics-4">
+              <div className="dash-mini-metric">
+                <span className="dash-mini-metric-label">Registered Drivers</span>
+                <span className="dash-mini-metric-val">
+                  {d.registered.toLocaleString("en-IN")}
+                </span>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Partners Active vs Inactive Breakdown */}
-        <div
-          className="grid gap-3"
-          style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
-        >
-          <div className="p-3 rounded-md bg-card-elevated border border-subtle flex flex-col gap-1.5">
-            <div className="text-xs font-semibold text-muted">Fleets</div>
-            <div className="text-base font-bold text-primary">
-              {marketplaceHealth.fleets.active} Active{" "}
-              <span className="text-xs font-normal text-muted">
-                / {marketplaceHealth.fleets.total}
-              </span>
-            </div>
-            <div className="text-xs text-warning">
-              {marketplaceHealth.fleets.noActiveDrivers} with no active drivers
-            </div>
-          </div>
-
-          <div className="p-3 rounded-md bg-card-elevated border border-subtle flex flex-col gap-1.5">
-            <div className="text-xs font-semibold text-muted">Vendors</div>
-            <div className="text-base font-bold text-primary">
-              {marketplaceHealth.vendors.active} Active{" "}
-              <span className="text-xs font-normal text-muted">
-                / {marketplaceHealth.vendors.total}
-              </span>
-            </div>
-            <div className="text-xs text-secondary">
-              {marketplaceHealth.vendors.inactive} inactive in period
+              <div className="dash-mini-metric">
+                <span className="dash-mini-metric-label">Verified Drivers</span>
+                <span className="dash-mini-metric-val">
+                  {d.verified.toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="dash-mini-metric">
+                <span className="dash-mini-metric-label">Pending KYC</span>
+                <span className="dash-mini-metric-val is-warning">
+                  {d.pendingKyc.toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="dash-mini-metric">
+                <span className="dash-mini-metric-label">Zero-Trip Drivers</span>
+                <span className="dash-mini-metric-val is-warning">
+                  {d.zeroCompletedTrips.toLocaleString("en-IN")}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="p-3 rounded-md bg-card-elevated border border-subtle flex flex-col gap-1.5">
-            <div className="text-xs font-semibold text-muted">Corporate Clients</div>
-            <div className="text-base font-bold text-primary">
-              {marketplaceHealth.corporates.active} Active{" "}
-              <span className="text-xs font-normal text-muted">
-                / {marketplaceHealth.corporates.total}
+          <div className="dash-split-right">
+            <div className="dash-card-header">
+              <span className="font-bold text-sm text-primary">
+                Live driver availability
               </span>
+              <div className="flex items-center gap-2">
+                <span className="dash-section-meta">
+                  {d.verified.toLocaleString("en-IN")} verified drivers
+                </span>
+                <span className="dash-live-pill">
+                  <span className="dash-live-dot" />
+                  Live
+                </span>
+              </div>
             </div>
-            <div className="text-xs text-danger">
-              {marketplaceHealth.corporates.noRecentBookings} dormant (&gt;
-              {thresholds.idleCorporateDays}d)
+
+            <div className="dash-segmented-bar" aria-label="Driver availability distribution">
+              <div
+                style={{
+                  width: `${availPct}%`,
+                  background: "var(--color-success)",
+                }}
+              />
+              <div
+                style={{
+                  width: `${busyPct}%`,
+                  background: "var(--brand-primary)",
+                }}
+              />
+              <div
+                style={{
+                  width: `${offlinePct}%`,
+                  background: "var(--border-strong, #94a3b8)",
+                }}
+              />
+            </div>
+
+            <div className="dash-segmented-legend">
+              <div className="dash-legend-stat">
+                <span className="dash-legend-stat-top">
+                  <span className="dash-live-dot" />
+                  Available now
+                </span>
+                <div className="dash-legend-stat-val">
+                  {d.availableNow}
+                  <span className="dash-legend-stat-pct">{availPct}%</span>
+                </div>
+              </div>
+
+              <div className="dash-legend-stat">
+                <span className="dash-legend-stat-top">
+                  <span
+                    className="dash-live-dot"
+                    style={{ background: "var(--brand-primary)" }}
+                  />
+                  Busy on trip
+                </span>
+                <div className="dash-legend-stat-val">
+                  {d.busyNow}
+                  <span className="dash-legend-stat-pct">{busyPct}%</span>
+                </div>
+              </div>
+
+              <div className="dash-legend-stat">
+                <span className="dash-legend-stat-top">
+                  <span
+                    className="dash-live-dot"
+                    style={{ background: "var(--text-muted)" }}
+                  />
+                  Offline or idle
+                </span>
+                <div className="dash-legend-stat-val">
+                  {d.inactiveOrOffline}
+                  <span className="dash-legend-stat-pct">{offlinePct}%</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Section 3: Demand & Supply Analysis */}
-      <section
-        className="card flex flex-col gap-4"
-        style={{ padding: "1.1rem 1.25rem" }}
-        aria-label="Section 3: Demand and Supply Balance"
-      >
-        <div className="flex items-start justify-between flex-wrap gap-2">
-          <div>
-            <h2 className="dashboard-section-title flex items-center gap-2">
-              <Activity size={17} color="var(--text-brand)" />
-              <span>3. Demand &amp; Supply</span>
-            </h2>
-            <p className="dashboard-section-subtitle">
-              Real-time supply coverage ratio across vehicle categories, corridors, and IST shifts.
-            </p>
-          </div>
-          <SegmentedTabs
-            tabs={[
-              { id: "CATEGORY", label: "Vehicle Type" },
-              { id: "LOCATION", label: "Corridors" },
-              { id: "SHIFT", label: "IST Shifts" },
-            ]}
-            activeTab={supplyDimension}
-            onChange={(tab) =>
-              setSupplyDimension(tab as "CATEGORY" | "LOCATION" | "SHIFT")
-            }
-          />
+      {/* Section 3: Business Alerts */}
+      {alertsSlot}
+
+      {/* Section 4: Demand & Supply */}
+      <section className="dash-card" aria-label="Demand and Supply">
+        <div className="dash-card-header">
+          <h2 className="dash-section-heading">Demand &amp; Supply</h2>
+          <span className="dash-live-pill">
+            <span className="dash-live-dot" />
+            Live
+          </span>
         </div>
 
-        {/* Coverage Headline Strip */}
-        <div
-          className="grid gap-2.5"
-          style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}
-        >
-          <div className="p-2.5 rounded-sm bg-card-elevated border border-subtle">
-            <div className="text-xs text-muted">Open Demand</div>
-            <div className="text-base font-bold text-warning">
+        {/* 4-Cell Joined Coverage Strip */}
+        <div className="dash-joined-strip cols-4">
+          <div className="dash-joined-cell">
+            <span className="dash-kpi-label">Open Demand</span>
+            <div className="dash-joined-val">
               {demandSupply.openDemandQty} cabs
             </div>
           </div>
-          <div className="p-2.5 rounded-sm bg-card-elevated border border-subtle">
-            <div className="text-xs text-muted">Available Drivers</div>
-            <div className="text-base font-bold text-success">
+          <div className="dash-joined-cell">
+            <span className="dash-kpi-label">Available Drivers</span>
+            <div className="dash-joined-val is-success">
               {demandSupply.availableDriversNow}
             </div>
           </div>
-          <div className="p-2.5 rounded-sm bg-card-elevated border border-subtle">
-            <div className="text-xs text-muted">Coverage Ratio</div>
-            <div
-              className={`text-base font-bold ${
-                demandSupply.openDemandQty > 0 &&
-                demandSupply.supplyCoverageRatio < thresholds.minSupplyRatio
-                  ? "text-danger"
-                  : "text-brand"
-              }`}
-            >
-              {demandSupply.supplyCoverageRatio.toFixed(2)}x
+          <div className="dash-joined-cell">
+            <span className="dash-kpi-label">Coverage Ratio</span>
+            <div className="dash-joined-val">
+              {demandSupply.supplyCoverageRatio.toFixed(2)}×
             </div>
           </div>
-          <div className="p-2.5 rounded-sm bg-card-elevated border border-subtle">
-            <div className="text-xs text-muted">Unfulfilled</div>
-            <div className="text-base font-bold text-danger">
-              {demandSupply.unfulfilledRequirementsCount} reqs
+          <div className="dash-joined-cell">
+            <span className="dash-kpi-label">Unfulfilled</span>
+            <div className="dash-joined-val text-warning">
+              {demandSupply.unfulfilledRequirementsCount} requirements
             </div>
           </div>
         </div>
 
-        {/* Dimension View */}
+        {/* Underline Tabs */}
+        <div className="dash-underline-tabs" role="tablist">
+          {(
+            [
+              { id: "CATEGORY", label: "Vehicle Type" },
+              { id: "LOCATION", label: "Corridors" },
+              { id: "SHIFT", label: "IST Shifts" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={supplyDimension === t.id}
+              onClick={() => setSupplyDimension(t.id)}
+              className={`dash-underline-tab ${
+                supplyDimension === t.id ? "is-active" : ""
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Dimension Table */}
         {supplyDimension === "CATEGORY" && (
-          <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
+          <div className="dash-table-wrap">
             {demandSupply.byVehicleCategory.length === 0 ? (
-              <div className="text-xs text-muted p-3 bg-card-elevated rounded-sm">
+              <div className="dash-kpi-sub">
                 No vehicle category demand or supply recorded in this period.
               </div>
             ) : (
-              demandSupply.byVehicleCategory.map((row) => (
-                <div
-                  key={row.category}
-                  className="p-2.5 rounded-sm bg-card-elevated border border-subtle flex items-center justify-between gap-2 text-xs"
-                >
-                  <div className="flex items-center gap-2 font-semibold text-primary">
-                    <Truck size={14} className="text-brand" />
-                    <span>{row.category}</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-secondary">
-                    <span>Demand: <strong className="text-primary">{row.demandQty}</strong></span>
-                    <span>Online: <strong className="text-success">{row.availableDrivers}</strong>/{row.totalDrivers}</span>
-                    <StatusBadge
-                      status={
-                        row.demandQty > 0 && row.coverageRatio < thresholds.minSupplyRatio
-                          ? "WARNING"
-                          : "HEALTHY"
-                      }
-                      label={`${row.coverageRatio.toFixed(2)}x`}
-                      size="sm"
-                    />
-                  </div>
-                </div>
-              ))
+              <table className="dash-table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th className="is-right">Demand</th>
+                    <th className="is-right">Online Drivers / Total Drivers</th>
+                    <th className="is-right">Coverage Ratio</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {demandSupply.byVehicleCategory.map((row) => {
+                    const isUnassigned =
+                      row.category.toLowerCase() === "unassigned";
+                    const isSuv = row.category.toLowerCase().includes("suv");
+                    return (
+                      <tr key={row.category}>
+                        <td>
+                          <div className="flex items-center gap-2.5 font-semibold">
+                            <span
+                              className={`dash-cat-badge ${
+                                isUnassigned
+                                  ? "is-neutral"
+                                  : isSuv
+                                    ? "is-orange"
+                                    : ""
+                              }`}
+                            >
+                              {isUnassigned ? (
+                                <HelpCircle size={14} />
+                              ) : isSuv ? (
+                                <Truck size={14} />
+                              ) : (
+                                <Car size={14} />
+                              )}
+                            </span>
+                            <span>{row.category}</span>
+                          </div>
+                        </td>
+                        <td className="is-right font-semibold tabular-nums">
+                          {row.demandQty}
+                        </td>
+                        <td className="is-right text-secondary tabular-nums">
+                          {row.availableDrivers} / {row.totalDrivers}
+                        </td>
+                        <td className="is-right font-semibold tabular-nums">
+                          {row.demandQty === 0
+                            ? `${row.coverageRatio.toFixed(2)}× (No open demand)`
+                            : `${row.coverageRatio.toFixed(2)}×`}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
+            <div className="dash-kpi-sub mt-2">
+              Online / total drivers shows currently online drivers out of verified profiles.
+            </div>
           </div>
         )}
 
         {supplyDimension === "LOCATION" && (
-          <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
+          <div className="dash-table-wrap">
             {demandSupply.byLocation.length === 0 ? (
-              <div className="text-xs text-muted p-3 bg-card-elevated rounded-sm">
+              <div className="dash-kpi-sub">
                 No pickup corridor data logged in this period.
               </div>
             ) : (
-              demandSupply.byLocation.map((loc) => (
-                <div
-                  key={loc.corridor}
-                  className="p-2.5 rounded-sm bg-card-elevated border border-subtle flex items-center justify-between gap-2 text-xs"
-                >
-                  <div className="flex items-center gap-2 font-medium text-primary truncate">
-                    <MapPin size={14} className="text-brand flex-shrink-0" />
-                    <span className="truncate">{loc.corridor}</span>
-                  </div>
-                  <div className="flex items-center gap-3 flex-shrink-0">
-                    <span className="text-muted">
-                      {loc.fulfilledCount}/{loc.demandCount} fulfilled
-                    </span>
-                    <span
-                      className={`font-bold ${
-                        loc.fulfilmentRatePct >= 80
-                          ? "text-success"
-                          : loc.fulfilmentRatePct >= 50
-                            ? "text-warning"
-                            : "text-danger"
-                      }`}
-                    >
-                      {loc.fulfilmentRatePct}%
-                    </span>
-                  </div>
-                </div>
-              ))
+              <table className="dash-table">
+                <thead>
+                  <tr>
+                    <th>Corridor</th>
+                    <th className="is-right">Fulfilled / Demand</th>
+                    <th className="is-right">Fulfilment Rate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {demandSupply.byLocation.map((loc) => (
+                    <tr key={loc.corridor}>
+                      <td>
+                        <div className="flex items-center gap-2 font-medium">
+                          <MapPin size={14} className="text-brand" />
+                          <span>{loc.corridor}</span>
+                        </div>
+                      </td>
+                      <td className="is-right tabular-nums text-secondary">
+                        {loc.fulfilledCount} / {loc.demandCount}
+                      </td>
+                      <td className="is-right font-bold tabular-nums">
+                        {loc.fulfilmentRatePct}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </div>
         )}
 
         {supplyDimension === "SHIFT" && (
-          <div className="flex flex-col gap-2">
-            {demandSupply.byShift.map((sh) => (
-              <div
-                key={sh.shift}
-                className="p-2.5 rounded-sm bg-card-elevated border border-subtle flex items-center justify-between gap-2 text-xs"
-              >
-                <div className="flex items-center gap-2">
-                  <Clock size={14} className="text-brand" />
-                  <strong className="text-primary">{sh.shift}</strong>
-                  <span className="text-muted">({sh.windowLabel})</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-secondary">
-                    Demand: <strong className="text-primary">{sh.demandCount}</strong>
-                  </span>
-                  <span className="text-brand font-semibold">
-                    Bookings: {sh.bookingCount}
-                  </span>
-                </div>
-              </div>
-            ))}
+          <div className="dash-table-wrap">
+            <table className="dash-table">
+              <thead>
+                <tr>
+                  <th>Shift</th>
+                  <th>Window</th>
+                  <th className="is-right">Demand</th>
+                  <th className="is-right">Bookings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {demandSupply.byShift.map((sh) => (
+                  <tr key={sh.shift}>
+                    <td>
+                      <div className="flex items-center gap-2 font-semibold">
+                        <Clock size={14} className="text-brand" />
+                        <span>{sh.shift}</span>
+                      </div>
+                    </td>
+                    <td className="text-secondary">{sh.windowLabel}</td>
+                    <td className="is-right font-semibold tabular-nums">
+                      {sh.demandCount}
+                    </td>
+                    <td className="is-right font-semibold text-brand tabular-nums">
+                      {sh.bookingCount}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
-
-        {demandSupply.openDemandQty > 0 &&
-          demandSupply.supplyCoverageRatio < thresholds.minSupplyRatio && (
-            <div
-              className="p-2.5 rounded-sm text-xs text-warning flex items-center gap-2"
-              style={{
-                background: "var(--color-warning-bg)",
-                border: "1px solid var(--color-warning-border)",
-              }}
-            >
-              <AlertCircle size={14} />
-              <span>
-                Supply coverage ({demandSupply.supplyCoverageRatio.toFixed(2)}x) is below{" "}
-                {thresholds.minSupplyRatio}x minimum operational buffer.
-              </span>
-            </div>
-          )}
       </section>
-    </div>
+    </>
   );
 };
