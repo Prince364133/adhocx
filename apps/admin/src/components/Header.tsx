@@ -61,9 +61,9 @@ const HeaderTitleText: React.FC<{ title?: string }> = ({ title }) => {
     if (pathname.startsWith("/pricing")) return "Pricing Engine & Tariffs";
     if (pathname.startsWith("/audit")) return "Audit Logs & Compliance";
     if (pathname.startsWith("/disputes"))
-      return `${contextPrefix}Dispute Resolution Desk`;
+      return `${contextPrefix}Support & Disputes`;
     if (pathname.startsWith("/support"))
-      return `${contextPrefix}Support & Helpdesk`;
+      return `${contextPrefix}Support & Disputes`;
     return "Control Portal";
   };
 
