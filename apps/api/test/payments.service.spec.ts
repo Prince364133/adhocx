@@ -474,4 +474,73 @@ describe('PaymentsService Unit Tests', () => {
       diagnosis: 'OK',
     });
   });
+
+  it('prevents ADMIN callers from silently provisioning a dummy Vendor record on wallet routes', async () => {
+    db.vendor.findUnique.mockResolvedValue(null);
+    db.user = {
+      findUnique: jest.fn().mockResolvedValue({ id: 'usr-admin-1', role: 'ADMIN' }),
+    };
+    db.vendor.create = jest.fn();
+
+    await expect(service.getVendorWalletSummary('usr-admin-1')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(db.vendor.create).not.toHaveBeenCalled();
+  });
+
+  it('falls back to Razorpay GET /v1/orders/:id verification on cache miss and enforces inside-transaction idempotency', async () => {
+    process.env.RAZORPAY_KEY_ID = 'rzp_test_fallback';
+    process.env.RAZORPAY_KEY_SECRET = 'secret_fallback';
+
+    db.vendor.findUnique.mockResolvedValue({ id: 'vnd-1', userId: 'usr-vnd-1', escrowBalance: 1000 });
+    db.$transaction = jest.fn(async (cb) => cb(db));
+    db.vendor.update = jest.fn().mockResolvedValue({ id: 'vnd-1', escrowBalance: 6000 });
+
+    // Tampered amount rejected against Razorpay order record
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: 'order_miss_1', amount: 500000, status: 'paid' }), // ₹5000 in paise
+    }) as any;
+    const sig1 = crypto.createHmac('sha256', 'secret_fallback').update('order_miss_1|pay_1').digest('hex');
+
+    await expect(
+      service.verifyWalletTopUp('usr-vnd-1', {
+        razorpayOrderId: 'order_miss_1',
+        razorpayPaymentId: 'pay_1',
+        razorpaySignature: sig1,
+        amount: 99999,
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    // Matching paid order passes & respects inside-transaction idempotency on duplicate replay
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 'order_miss_1', amount: 500000, status: 'paid' }),
+    }) as any;
+    db.ledgerEntry = {
+      findFirst: jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'led-existing', balanceAfter: 6000 }),
+      create: jest.fn().mockResolvedValue({ id: 'led-new' }),
+    };
+
+    const first = await service.verifyWalletTopUp('usr-vnd-1', {
+      razorpayOrderId: 'order_miss_1',
+      razorpayPaymentId: 'pay_1',
+      razorpaySignature: sig1,
+      amount: 5000,
+    });
+    expect(first).toEqual({ success: true, newBalance: 6000 });
+
+    db.vendor.findUnique.mockResolvedValue({ id: 'vnd-1', userId: 'usr-vnd-1', escrowBalance: 6000 });
+    const replay = await service.verifyWalletTopUp('usr-vnd-1', {
+      razorpayOrderId: 'order_miss_1',
+      razorpayPaymentId: 'pay_1',
+      razorpaySignature: sig1,
+      amount: 5000,
+    });
+    expect(replay).toEqual({ success: true, newBalance: 6000 });
+    expect(db.vendor.update).toHaveBeenCalledTimes(1);
+  });
 });

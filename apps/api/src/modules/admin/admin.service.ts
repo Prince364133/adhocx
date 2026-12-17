@@ -88,7 +88,7 @@ export class AdminService {
     @Optional() private readonly redis?: RedisService,
     @Optional() private readonly digio?: DigioService,
     @Optional() private readonly routesAdapter?: GoogleRoutesV2Adapter,
-  ) {}
+  ) { }
 
   /** Identity documents go out as expiring signed links (60m TTL for Admin review sessions). */
   private async documentUrl(raw?: string | null): Promise<string> {
@@ -123,15 +123,15 @@ export class AdminService {
     return {
       dlFrontUrl: await opt(d.dlFrontUrl || kyc.dlFrontUrl),
       dlBackUrl: await opt(d.dlBackUrl || kyc.dlBackUrl),
-      rcDocUrl: await opt(d.rcDocUrl || kyc.rcDocUrl || kyc.rcFrontUrl),
-      rcFrontUrl: await opt(kyc.rcFrontUrl || d.rcDocUrl),
-      rcBackUrl: await opt(kyc.rcBackUrl),
-      commercialPermitUrl: await opt(kyc.commercialPermitUrl),
-      fitnessCertUrl: await opt(kyc.fitnessCertUrl),
-      pucUrl: await opt(kyc.pucUrl),
-      cancelledChequeUrl: await opt(kyc.cancelledChequeUrl),
-      policeVerificationUrl: await opt(kyc.policeVerificationUrl),
-      otherDocUrl: await opt(kyc.otherDocUrl),
+      rcDocUrl: kyc.rcFrontUrl || (await opt(d.rcDocUrl || kyc.rcDocUrl)),
+      rcFrontUrl: kyc.rcFrontUrl || (await opt(d.rcDocUrl)),
+      rcBackUrl: kyc.rcBackUrl || undefined,
+      commercialPermitUrl: kyc.commercialPermitUrl || undefined,
+      fitnessCertUrl: kyc.fitnessCertUrl || undefined,
+      pucUrl: kyc.pucUrl || undefined,
+      cancelledChequeUrl: kyc.cancelledChequeUrl || undefined,
+      policeVerificationUrl: kyc.policeVerificationUrl || undefined,
+      otherDocUrl: kyc.otherDocUrl || undefined,
       insuranceDocUrl: await opt(d.insuranceDocUrl || kyc.insuranceDocUrl),
       vehiclePhotoUrl: await opt(d.vehiclePhotoUrl || kyc.vehiclePhotoUrl),
       aadharFrontUrl: await opt(d.aadharFrontUrl || kyc.aadharFrontUrl),
@@ -379,37 +379,37 @@ export class AdminService {
       const [kycRows, auditRows] = await Promise.all([
         client.kycReviewHistory?.findMany
           ? client.kycReviewHistory
-              .findMany({
-                where: { driverId: { in: driverIds } },
-                orderBy: { createdAt: 'desc' },
-                take: driverIds.length * 3,
-              })
-              .catch(() => [])
+            .findMany({
+              where: { driverId: { in: driverIds } },
+              orderBy: { createdAt: 'desc' },
+              take: driverIds.length * 3,
+            })
+            .catch(() => [])
           : Promise.resolve([]),
         this.db.auditLog?.findMany
           ? this.db.auditLog
-              .findMany({
-                where: {
-                  entityName: 'DRIVER',
-                  entityId: { in: driverIds },
-                  action: {
-                    in: [
-                      'ADMIN_DRIVER_VERIFIED',
-                      'ADMIN_DRIVER_REJECTED',
-                      'ADMIN_DRIVER_SUSPENDED',
-                      'ADMIN_DRIVER_REACTIVATED',
-                      'OPS_DRIVER_SUSPENDED',
-                      'OPS_DRIVER_REACTIVATED',
-                    ],
-                  },
+            .findMany({
+              where: {
+                entityName: 'DRIVER',
+                entityId: { in: driverIds },
+                action: {
+                  in: [
+                    'ADMIN_DRIVER_VERIFIED',
+                    'ADMIN_DRIVER_REJECTED',
+                    'ADMIN_DRIVER_SUSPENDED',
+                    'ADMIN_DRIVER_REACTIVATED',
+                    'OPS_DRIVER_SUSPENDED',
+                    'OPS_DRIVER_REACTIVATED',
+                  ],
                 },
-                include: {
-                  actor: { select: { id: true, fullName: true, phone: true, role: true } },
-                },
-                orderBy: { createdAt: 'desc' },
-                take: driverIds.length * 3,
-              })
-              .catch(() => [])
+              },
+              include: {
+                actor: { select: { id: true, fullName: true, phone: true, role: true } },
+              },
+              orderBy: { createdAt: 'desc' },
+              take: driverIds.length * 3,
+            })
+            .catch(() => [])
           : Promise.resolve([]),
       ]);
 
@@ -460,7 +460,7 @@ export class AdminService {
         latestApproval: approvalByDriverId.get(d.id) || null,
         rejectedItems:
           d.verificationStatus === VerificationStatus.REJECTED &&
-          Array.isArray(kyc?.verificationRejection?.items)
+            Array.isArray(kyc?.verificationRejection?.items)
             ? kyc.verificationRejection.items
             : undefined,
       };
@@ -592,27 +592,27 @@ export class AdminService {
     ] = await Promise.all([
       this.db.auditLog?.findMany
         ? this.db.auditLog
-            .findMany({
-              where: {
-                entityName: 'DRIVER',
-                entityId: id,
-              },
-              include: {
-                actor: { select: { id: true, fullName: true, phone: true, role: true } },
-              },
-              orderBy: { createdAt: 'desc' },
-              take: 30,
-            })
-            .catch(() => [])
+          .findMany({
+            where: {
+              entityName: 'DRIVER',
+              entityId: id,
+            },
+            include: {
+              actor: { select: { id: true, fullName: true, phone: true, role: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 30,
+          })
+          .catch(() => [])
         : Promise.resolve([]),
       client.kycReviewHistory?.findMany
         ? client.kycReviewHistory
-            .findMany({
-              where: { driverId: id },
-              orderBy: { createdAt: 'desc' },
-              take: 30,
-            })
-            .catch(() => [])
+          .findMany({
+            where: { driverId: id },
+            orderBy: { createdAt: 'desc' },
+            take: 30,
+          })
+          .catch(() => [])
         : Promise.resolve([]),
       buildDriverKpiAndClients(this.db, id, range),
       buildDriverReviews(this.db, id),
@@ -707,7 +707,7 @@ export class AdminService {
       fullName: sanitizeRealName(driver.fullName) || sanitizeRealName(driver.user?.fullName) || driver.phone || 'Driver Applicant',
       rejectedItems:
         driver.verificationStatus === VerificationStatus.REJECTED &&
-        Array.isArray((driver.kycDocuments as any)?.verificationRejection?.items)
+          Array.isArray((driver.kycDocuments as any)?.verificationRejection?.items)
           ? (driver.kycDocuments as any).verificationRejection.items
           : undefined,
       reviewHistory,
@@ -796,18 +796,18 @@ export class AdminService {
     const client = this.db as any;
     const positions = client.tripPosition?.findMany
       ? await client.tripPosition
-          .findMany({
-            where: { tripId },
-            orderBy: { recordedAt: 'asc' },
-            select: {
-              latitude: true,
-              longitude: true,
-              speedKph: true,
-              recordedAt: true,
-            },
-            take: 1000,
-          })
-          .catch(() => [])
+        .findMany({
+          where: { tripId },
+          orderBy: { recordedAt: 'asc' },
+          select: {
+            latitude: true,
+            longitude: true,
+            speedKph: true,
+            recordedAt: true,
+          },
+          take: 1000,
+        })
+        .catch(() => [])
       : [];
 
     const pickupLat = trip.pickupLat !== null && trip.pickupLat !== undefined ? Number(trip.pickupLat) : null;
@@ -1000,7 +1000,7 @@ export class AdminService {
         }
         digioChecksSummary = map;
       }
-    } catch (_) {}
+    } catch (_) { }
 
     await this.audit.log({
       userId: adminId,
@@ -1082,8 +1082,8 @@ export class AdminService {
       if (!client.kycReviewHistory) return;
       const reviewer = params.reviewerUserId
         ? await this.db.user
-            .findUnique({ where: { id: params.reviewerUserId }, select: { fullName: true } })
-            .catch(() => null)
+          .findUnique({ where: { id: params.reviewerUserId }, select: { fullName: true } })
+          .catch(() => null)
         : null;
       await client.kycReviewHistory.create({
         data: {
@@ -1143,11 +1143,11 @@ export class AdminService {
         : {};
     const rejectedItems = Array.isArray(dto.rejectedItems)
       ? dto.rejectedItems.map((it) => ({
-          key: it.key,
-          label: it.label,
-          category: it.category,
-          ...(it.note ? { note: it.note } : {}),
-        }))
+        key: it.key,
+        label: it.label,
+        category: it.category,
+        ...(it.note ? { note: it.note } : {}),
+      }))
       : [];
     const updatedKyc: Record<string, any> = {
       ...existingKyc,
@@ -1959,7 +1959,7 @@ export class AdminService {
           rejectionReason: v.rejectionReason || undefined,
           rejectedItems:
             v.verificationStatus === VerificationStatus.REJECTED &&
-            Array.isArray((v.kycDocuments as any)?.verificationRejection?.items)
+              Array.isArray((v.kycDocuments as any)?.verificationRejection?.items)
               ? (v.kycDocuments as any).verificationRejection.items
               : undefined,
           requirementsCount: v.requirements?.length || 0,
@@ -2577,10 +2577,10 @@ export class AdminService {
     const vendorIds = items.map((u: any) => u.vendor?.id).filter(Boolean);
     const reqCounts = vendorIds.length > 0
       ? await this.db.requirement.groupBy({
-          by: ['vendorId'],
-          where: { vendorId: { in: vendorIds } },
-          _count: { id: true },
-        })
+        by: ['vendorId'],
+        where: { vendorId: { in: vendorIds } },
+        _count: { id: true },
+      })
       : [];
     const countMap = new Map<string, number>();
     reqCounts.forEach((rc: any) => countMap.set(rc.vendorId, rc._count.id));
@@ -3178,11 +3178,11 @@ export class AdminService {
         : {};
     const rejectedItems = Array.isArray(dto.rejectedItems)
       ? dto.rejectedItems.map((it) => ({
-          key: it.key,
-          label: it.label,
-          category: it.category,
-          ...(it.note ? { note: it.note } : {}),
-        }))
+        key: it.key,
+        label: it.label,
+        category: it.category,
+        ...(it.note ? { note: it.note } : {}),
+      }))
       : [];
     const updatedKyc: Record<string, any> = {
       ...existingKyc,
@@ -3346,13 +3346,13 @@ export class AdminService {
     limitOrFilter:
       | number
       | {
-          limit?: number;
-          entityName?: string;
-          actorRole?: string;
-          from?: string;
-          to?: string;
-          search?: string;
-        } = 50,
+        limit?: number;
+        entityName?: string;
+        actorRole?: string;
+        from?: string;
+        to?: string;
+        search?: string;
+      } = 50,
   ) {
     const opts =
       typeof limitOrFilter === 'number'
@@ -3976,19 +3976,19 @@ export class AdminService {
       selectedDayWhere ? this.db.trip.count({ where: selectedDayWhere }) : Promise.resolve(null),
       selectedDayWhere
         ? this.db.trip.findMany({
-            where: selectedDayWhere,
-            select: {
-              id: true,
-              status: true,
-              createdAt: true,
-              vehicleType: true,
-              pickupAddress: true,
-              dropAddress: true,
-              driver: { select: { fullName: true } },
-            },
-            orderBy: { createdAt: 'desc' },
-            take: 100,
-          })
+          where: selectedDayWhere,
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            vehicleType: true,
+            pickupAddress: true,
+            dropAddress: true,
+            driver: { select: { fullName: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+        })
         : Promise.resolve(null),
     ]);
 
@@ -4081,19 +4081,19 @@ export class AdminService {
       selectedDayWhere ? this.db.trip.count({ where: selectedDayWhere }) : Promise.resolve(null),
       selectedDayWhere
         ? this.db.trip.findMany({
-            where: selectedDayWhere,
-            select: {
-              id: true,
-              status: true,
-              createdAt: true,
-              vehicleType: true,
-              pickupAddress: true,
-              dropAddress: true,
-              driver: { select: { fullName: true } },
-            },
-            orderBy: { createdAt: 'desc' },
-            take: 100,
-          })
+          where: selectedDayWhere,
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            vehicleType: true,
+            pickupAddress: true,
+            dropAddress: true,
+            driver: { select: { fullName: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+        })
         : Promise.resolve(null),
     ]);
 
@@ -4161,8 +4161,8 @@ export class AdminService {
       }),
       this.db.corporateTenant?.findMany
         ? this.db.corporateTenant.findMany({
-            select: { id: true, name: true, legalEntityName: true, code: true },
-          })
+          select: { id: true, name: true, legalEntityName: true, code: true },
+        })
         : Promise.resolve([]),
     ]);
 
@@ -4276,22 +4276,22 @@ export class AdminService {
       const [paidInvoices, tenantEarnings] = await Promise.all([
         this.db.corporateInvoice?.findMany
           ? this.db.corporateInvoice.findMany({
-              where: {
-                tenantId,
-                status: 'PAID',
-                updatedAt: { gte: dayStart, lt: dayEnd },
-              },
-              select: { totalAmountPaise: true },
-            })
+            where: {
+              tenantId,
+              status: 'PAID',
+              updatedAt: { gte: dayStart, lt: dayEnd },
+            },
+            select: { totalAmountPaise: true },
+          })
           : Promise.resolve([]),
         this.db.corporateDriverEarning?.findMany
           ? this.db.corporateDriverEarning.findMany({
-              where: {
-                route: { tenantId },
-                payoutStatus: 'PAID',
-              },
-              select: { id: true, totalEarnedPaise: true },
-            })
+            where: {
+              route: { tenantId },
+              payoutStatus: 'PAID',
+            },
+            select: { id: true, totalEarnedPaise: true },
+          })
           : Promise.resolve([]),
       ]);
 
@@ -4303,14 +4303,14 @@ export class AdminService {
       const paidCorporatePayouts =
         tenantEarningIds.length > 0 && this.db.corporatePayout?.findMany
           ? await this.db.corporatePayout.findMany({
-              where: {
-                status: 'PAID',
-                kind: 'PAYOUT',
-                paidAt: { gte: dayStart, lt: dayEnd },
-                earningIds: { hasSome: tenantEarningIds },
-              },
-              select: { netPaise: true, grossPaise: true, earningIds: true },
-            })
+            where: {
+              status: 'PAID',
+              kind: 'PAYOUT',
+              paidAt: { gte: dayStart, lt: dayEnd },
+              earningIds: { hasSome: tenantEarningIds },
+            },
+            select: { netPaise: true, grossPaise: true, earningIds: true },
+          })
           : [];
 
       const grossBookingValue = paidInvoices.reduce(
@@ -4373,13 +4373,13 @@ export class AdminService {
       const settledPayouts =
         vendorDriverIds.length > 0
           ? await this.db.settlement.findMany({
-              where: {
-                status: 'SETTLED',
-                driverId: { in: vendorDriverIds },
-                processedAt: { gte: dayStart, lt: dayEnd },
-              },
-              select: { amount: true },
-            })
+            where: {
+              status: 'SETTLED',
+              driverId: { in: vendorDriverIds },
+              processedAt: { gte: dayStart, lt: dayEnd },
+            },
+            select: { amount: true },
+          })
           : [];
 
       return this.formatDailyFinancialReport({
@@ -4417,22 +4417,22 @@ export class AdminService {
       }),
       this.db.corporateInvoice?.findMany
         ? this.db.corporateInvoice.findMany({
-            where: {
-              status: 'PAID',
-              updatedAt: { gte: dayStart, lt: dayEnd },
-            },
-            select: { totalAmountPaise: true },
-          })
+          where: {
+            status: 'PAID',
+            updatedAt: { gte: dayStart, lt: dayEnd },
+          },
+          select: { totalAmountPaise: true },
+        })
         : Promise.resolve([]),
       this.db.corporatePayout?.findMany
         ? this.db.corporatePayout.findMany({
-            where: {
-              status: 'PAID',
-              kind: 'PAYOUT',
-              paidAt: { gte: dayStart, lt: dayEnd },
-            },
-            select: { netPaise: true },
-          })
+          where: {
+            status: 'PAID',
+            kind: 'PAYOUT',
+            paidAt: { gte: dayStart, lt: dayEnd },
+          },
+          select: { netPaise: true },
+        })
         : Promise.resolve([]),
     ]);
 
@@ -4699,8 +4699,8 @@ export class AdminService {
           bankAccountNumber: s.bankAccountNumber
             ? `••••${s.bankAccountNumber.slice(-4)}`
             : kyc.bankAccountNumber
-            ? `••••${kyc.bankAccountNumber.slice(-4)}`
-            : '—',
+              ? `••••${kyc.bankAccountNumber.slice(-4)}`
+              : '—',
           bankIfsc: s.bankIfsc || kyc.bankIfsc || '—',
           bankName: this.inferBankName(s.bankIfsc || kyc.bankIfsc),
           transactionRef: s.transactionRef || '—',
@@ -4856,18 +4856,18 @@ export class AdminService {
     const [events, compensationEntries] = await Promise.all([
       tripIds.length
         ? this.db.tripEvent.findMany({
-            where: { eventType: 'TRIP_CANCELLED', tripId: { in: tripIds } },
-            orderBy: { createdAt: 'desc' },
-          })
+          where: { eventType: 'TRIP_CANCELLED', tripId: { in: tripIds } },
+          orderBy: { createdAt: 'desc' },
+        })
         : Promise.resolve([]),
       tripIds.length
         ? this.db.ledgerEntry.findMany({
-            where: {
-              accountType: { in: ['DRIVER', 'FLEET'] },
-              referenceType: 'DRIVER_CANCEL_COMPENSATION',
-              referenceId: { in: tripIds },
-            },
-          })
+          where: {
+            accountType: { in: ['DRIVER', 'FLEET'] },
+            referenceType: 'DRIVER_CANCEL_COMPENSATION',
+            referenceId: { in: tripIds },
+          },
+        })
         : Promise.resolve([]),
     ]);
 
@@ -5528,30 +5528,30 @@ export class AdminService {
           .catch(() => []),
         client.corporateDriverEarning?.findMany
           ? client.corporateDriverEarning
-              .findMany({
-                where: { driverId },
-                include: {
-                  route: {
-                    select: {
-                      id: true,
-                      shiftDate: true,
-                      tenant: { select: { name: true } },
-                    },
+            .findMany({
+              where: { driverId },
+              include: {
+                route: {
+                  select: {
+                    id: true,
+                    shiftDate: true,
+                    tenant: { select: { name: true } },
                   },
                 },
-                orderBy: { createdAt: 'desc' },
-                take: 100,
-              })
-              .catch(() => [])
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 100,
+            })
+            .catch(() => [])
           : Promise.resolve([]),
         client.corporatePayout?.findMany
           ? client.corporatePayout
-              .findMany({
-                where: { driverId },
-                orderBy: { createdAt: 'desc' },
-                take: 50,
-              })
-              .catch(() => [])
+            .findMany({
+              where: { driverId },
+              orderBy: { createdAt: 'desc' },
+              take: 50,
+            })
+            .catch(() => [])
           : Promise.resolve([]),
       ]);
 
@@ -5684,32 +5684,32 @@ export class AdminService {
           .catch(() => []),
         (this.db as any).corporatePayout?.findMany
           ? (this.db as any).corporatePayout
-              .findMany({
-                where: { status: 'FAILED' },
-                include: { driver: { select: { id: true, fullName: true, phone: true } } },
-                orderBy: { updatedAt: 'desc' },
-                take: 25,
-              })
-              .catch(() => [])
+            .findMany({
+              where: { status: 'FAILED' },
+              include: { driver: { select: { id: true, fullName: true, phone: true } } },
+              orderBy: { updatedAt: 'desc' },
+              take: 25,
+            })
+            .catch(() => [])
           : Promise.resolve([]),
         (this.db as any).corporatePayoutProviderEvent?.findMany
           ? (this.db as any).corporatePayoutProviderEvent
-              .findMany({
-                where: { outcome: { in: ['ILLEGAL_TRANSITION', 'AMOUNT_MISMATCH', 'UNMATCHED'] } },
-                orderBy: { receivedAt: 'desc' },
-                take: 25,
-              })
-              .catch(() => [])
+            .findMany({
+              where: { outcome: { in: ['ILLEGAL_TRANSITION', 'AMOUNT_MISMATCH', 'UNMATCHED'] } },
+              orderBy: { receivedAt: 'desc' },
+              take: 25,
+            })
+            .catch(() => [])
           : Promise.resolve([]),
         this.db.auditLog?.findMany
           ? this.db.auditLog
-              .findMany({
-                where: { action: 'ADMIN_TRANSACTION_RETRY' },
-                include: { actor: { select: { id: true, fullName: true, phone: true } } },
-                orderBy: { createdAt: 'desc' },
-                take: 30,
-              })
-              .catch(() => [])
+            .findMany({
+              where: { action: 'ADMIN_TRANSACTION_RETRY' },
+              include: { actor: { select: { id: true, fullName: true, phone: true } } },
+              orderBy: { createdAt: 'desc' },
+              take: 30,
+            })
+            .catch(() => [])
           : Promise.resolve([]),
       ]);
 
@@ -6113,11 +6113,11 @@ export class AdminService {
     const assignedUsers =
       assigneeUserIds.length > 0
         ? await this.db.user
-            .findMany({
-              where: { id: { in: assigneeUserIds } },
-              select: { id: true, fullName: true, phone: true },
-            })
-            .catch(() => [])
+          .findMany({
+            where: { id: { in: assigneeUserIds } },
+            select: { id: true, fullName: true, phone: true },
+          })
+          .catch(() => [])
         : [];
     const assigneeMap = new Map(assignedUsers.map((u) => [u.id, u.fullName || u.phone || 'Support Agent']));
 
@@ -6151,21 +6151,21 @@ export class AdminService {
     const supportAudits =
       ticketIds.length > 0 && this.db.auditLog?.findMany
         ? await this.db.auditLog
-            .findMany({
-              where: {
-                entityId: { in: ticketIds },
-                action: {
-                  in: [
-                    'ADMIN_SUPPORT_ASSIGNED',
-                    'SUPPORT_TICKET_RESOLVED',
-                    'CORPORATE_SUPPORT_TICKET_RESOLVED',
-                  ],
-                },
+          .findMany({
+            where: {
+              entityId: { in: ticketIds },
+              action: {
+                in: [
+                  'ADMIN_SUPPORT_ASSIGNED',
+                  'SUPPORT_TICKET_RESOLVED',
+                  'CORPORATE_SUPPORT_TICKET_RESOLVED',
+                ],
               },
-              include: { actor: { select: { id: true, fullName: true, phone: true } } },
-              orderBy: { createdAt: 'desc' },
-            })
-            .catch(() => [])
+            },
+            include: { actor: { select: { id: true, fullName: true, phone: true } } },
+            orderBy: { createdAt: 'desc' },
+          })
+          .catch(() => [])
         : [];
 
     const assignMap = new Map<string, { id?: string; name: string }>();
@@ -6340,10 +6340,10 @@ export class AdminService {
         (corpTicket as any).createdByUserId ||
         (corpTicket.employeeId
           ? (
-              await this.db.corporateEmployee
-                .findUnique({ where: { id: corpTicket.employeeId }, select: { userId: true } })
-                .catch(() => null)
-            )?.userId
+            await this.db.corporateEmployee
+              .findUnique({ where: { id: corpTicket.employeeId }, select: { userId: true } })
+              .catch(() => null)
+          )?.userId
           : null);
       await this.notifySupportTicketUpdate(corpOwnerId, updated.id, mappedStatus, dto.notes);
 

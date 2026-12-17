@@ -993,6 +993,26 @@ export default function UsersAndVendorsView({
               setEditFormData({ ...editFormData, address: e.target.value })
             }
           />
+
+          {editingVendor?.id && (
+            <div className="border-t pt-4 mt-2">
+              <EntityDocumentsSection
+                entityType="VENDOR"
+                entityId={editingVendor.id}
+                entityName={
+                  editingVendor.companyName ||
+                  (editingVendor as any).organizationName
+                }
+                onUpdated={async () => {
+                  if (selectedVendor?.id === editingVendor.id) {
+                    const fresh = await adminApi.getVendorDetails(editingVendor.id);
+                    setSelectedVendor(fresh);
+                  }
+                }}
+                title="Vendor KYC & Compliance Documents"
+              />
+            </div>
+          )}
         </div>
       </Drawer>
 

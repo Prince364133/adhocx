@@ -981,6 +981,12 @@ describe("CorporateSupportTicketService & Controller (SCRUM-24 Phase 1)", () => 
       expect(reopenRoles).toContain(UserRole.OPS);
       expect(reopenRoles).toContain(UserRole.CORPORATE_ADMIN);
       expect(reopenRoles).toContain(UserRole.EMPLOYEE);
+
+      const replyRoles = Reflect.getMetadata(ROLES_KEY, controller.reply);
+      expect(replyRoles).toContain(UserRole.ADMIN);
+      expect(replyRoles).toContain(UserRole.OPS);
+      expect(replyRoles).toContain(UserRole.CORPORATE_ADMIN);
+      expect(replyRoles).toContain(UserRole.EMPLOYEE);
     });
   });
 });

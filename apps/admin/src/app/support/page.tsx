@@ -1523,13 +1523,25 @@ function SupportPageContent() {
                               ref={corpReplyFileRef}
                               type="file"
                               multiple
-                              accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                              accept="image/jpeg,image/png,image/webp"
                               className="hidden"
                               onChange={(e) => {
-                                const files = Array.from(e.target.files || []);
+                                const selected = Array.from(e.target.files || []);
                                 e.target.value = "";
-                                if (files.length > 0) {
-                                  setReplyFiles((prev) => [...prev, ...files].slice(0, 5));
+                                const validTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+                                const valid = selected.filter((f) => {
+                                  const t = (f.type || "").toLowerCase();
+                                  const okType = validTypes.has(t) || /\.(jpe?g|png|webp)$/i.test(f.name);
+                                  return okType && f.size <= 5 * 1024 * 1024;
+                                });
+                                if (valid.length < selected.length) {
+                                  setAlert({
+                                    type: "error",
+                                    message: "Corporate ticket replies accept JPG, PNG, or WEBP images up to 5 MB each.",
+                                  });
+                                }
+                                if (valid.length > 0) {
+                                  setReplyFiles((prev) => [...prev, ...valid].slice(0, 5));
                                 }
                               }}
                             />
@@ -1541,7 +1553,7 @@ function SupportPageContent() {
                               disabled={sendingReply}
                             >
                               <Paperclip size={12} style={{ marginRight: 4 }} />
-                              Attach Files
+                              Attach Images
                             </Button>
                           </>
                         )}

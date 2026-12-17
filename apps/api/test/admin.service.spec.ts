@@ -1,8 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException } from '@nestjs/common';
 import { AdminService } from '../src/modules/admin/admin.service';
 import { DatabaseService } from '../src/database/database.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { RedisService } from '../src/redis/redis.service';
+import { StorageService } from '../src/common/storage/storage.service';
 import {
   VerificationStatus,
   InvalidStateTransitionError,
@@ -1553,6 +1555,269 @@ describe('AdminService Unit Tests', () => {
       expect(audit.log).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'TRIP_SOS_RESOLVED', entityType: 'TRIP_SOS_ALERT' }),
       );
+    });
+  });
+
+  describe('Manual Multi-Entity Document Upload, Vehicle/Vendor/Fleet/Corporate Signing & Wallet Adjustments', () => {
+    let storageMock: any;
+    let serviceWithStorage: AdminService;
+
+    beforeEach(async () => {
+      storageMock = {
+        saveFile: jest.fn(async (file: any) => ({
+          url: `/uploads/${file.originalname || 'doc.jpg'}`,
+          originalName: file.originalname || 'doc.jpg',
+          mimeType: file.mimetype || 'image/jpeg',
+          size: file.size || 100,
+        })),
+        getDocumentAccessUrl: jest.fn(async (raw: string, ttl?: number) => `${raw}?signed=1&ttl=${ttl ?? 900}`),
+      };
+
+      db.kycReviewHistory = {
+        create: jest.fn().mockResolvedValue({}),
+        findMany: jest.fn().mockResolvedValue([]),
+      };
+      db.auditLog = {
+        ...db.auditLog,
+        findMany: jest.fn().mockResolvedValue([]),
+      };
+      db.review = { findMany: jest.fn().mockResolvedValue([]) };
+      db.corporateRoute = { findMany: jest.fn().mockResolvedValue([]) };
+      db.tripPricingSnapshot = { findMany: jest.fn().mockResolvedValue([]) };
+      db.vehicle = { findUnique: jest.fn(), update: jest.fn() };
+      db.fleet = { findUnique: jest.fn(), update: jest.fn() };
+      db.corporateTenant.update = jest.fn();
+      db.ledgerEntry = {
+        ...db.ledgerEntry,
+        create: jest.fn().mockResolvedValue({ id: 'led-manual-1' }),
+      };
+
+      const mod: TestingModule = await Test.createTestingModule({
+        providers: [
+          AdminService,
+          { provide: DatabaseService, useValue: db },
+          { provide: AuditService, useValue: audit },
+          { provide: RedisService, useValue: redis },
+          { provide: StorageService, useValue: storageMock },
+        ],
+      }).compile();
+      serviceWithStorage = mod.get<AdminService>(AdminService);
+    });
+
+    it('should initialize kycDocuments.documents on RC_BACK upload and sign with 60m TTL', async () => {
+      db.driver.findUnique.mockResolvedValue({
+        id: 'drv-1',
+        kycDocuments: {}, // No documents array beforehand (regression check!)
+        verificationStatus: VerificationStatus.UNDER_REVIEW,
+        updatedAt: new Date('2026-12-17T00:00:00Z'),
+      });
+      db.driver.update.mockResolvedValue({});
+
+      const res = await serviceWithStorage.uploadDriverDocument(
+        'drv-1',
+        'admin-1',
+        'RC_BACK',
+        {
+          buffer: Buffer.from('jpegdata'),
+          originalname: 'WhatsApp Image.jpeg',
+          mimetype: '', // Windows empty MIME fallback test
+          size: 8,
+        },
+        'Received on WhatsApp',
+      );
+
+      expect(res.success).toBe(true);
+      expect(res.documentType).toBe('RC_BACK');
+      expect(res.url).toContain('ttl=3600');
+      expect(storageMock.saveFile).toHaveBeenCalledWith(
+        expect.objectContaining({ mimetype: 'image/jpeg' }),
+        expect.objectContaining({ maxSizeBytes: 10 * 1024 * 1024 }),
+      );
+      expect(db.driver.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'drv-1' },
+          data: expect.objectContaining({
+            kycDocuments: expect.objectContaining({
+              rcBackUrl: '/uploads/WhatsApp Image.jpeg',
+              documents: expect.arrayContaining([
+                expect.objectContaining({ documentType: 'RC_BACK', fileUrl: '/uploads/WhatsApp Image.jpeg' }),
+              ]),
+            }),
+          }),
+        }),
+      );
+    });
+
+    it('should support extra driver compliance slots (COMMERCIAL_PERMIT, FITNESS_CERTIFICATE, PUC, BANK_PASSBOOK)', async () => {
+      for (const [slot, expectedType] of [
+        ['COMMERCIAL_PERMIT', 'COMMERCIAL_PERMIT'],
+        ['FITNESS_CERTIFICATE', 'FITNESS_CERTIFICATE'],
+        ['PUC', 'PUC'],
+        ['BANK_PASSBOOK', 'BANK_PASSBOOK'],
+      ]) {
+        db.driver.findUnique.mockResolvedValueOnce({ id: 'drv-2', kycDocuments: {} });
+        db.driver.update.mockResolvedValueOnce({});
+        const res = await serviceWithStorage.uploadDriverDocument('drv-2', 'admin-1', slot, {
+          buffer: Buffer.from('pdfdata'),
+          originalname: `${slot.toLowerCase()}.pdf`,
+          mimetype: 'application/pdf',
+          size: 7,
+        });
+        expect(res.documentType).toBe(expectedType);
+      }
+    });
+
+    it('should return signed top-level documents and signed vehicle documents in getDriverDetails', async () => {
+      db.driver.findUnique.mockResolvedValueOnce({
+        id: 'drv-3',
+        userId: 'usr-3',
+        fullName: 'Ravi',
+        phone: '+919999999999',
+        verificationStatus: VerificationStatus.VERIFIED,
+        dlFrontUrl: '/uploads/dl.jpg',
+        rcDocUrl: '/uploads/rc_front.jpg',
+        kycDocuments: {
+          rcFrontUrl: '/uploads/rc_front.jpg',
+          rcBackUrl: '/uploads/rc_back.jpg',
+          commercialPermitUrl: '/uploads/permit.pdf',
+        },
+        vehicles: [
+          {
+            id: 'veh-1',
+            registrationNumber: 'TS09AB1234',
+            kycDocuments: { insuranceUrl: '/uploads/veh_ins.pdf' },
+            updatedAt: new Date('2026-12-17T00:00:00Z'),
+          },
+        ],
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+        updatedAt: new Date('2026-12-17T00:00:00Z'),
+        user: { email: 'ravi@example.com', status: 'ACTIVE' },
+        assignments: [],
+        trips: [],
+      });
+
+      const details = await serviceWithStorage.getDriverDetails('drv-3');
+      expect((details as any).rcFrontUrl).toContain('ttl=3600');
+      expect((details as any).rcBackUrl).toContain('ttl=3600');
+      expect((details as any).documents.length).toBeGreaterThanOrEqual(4);
+      expect((details as any).vehicles[0].documents).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            documentType: 'INSURANCE',
+            fileUrl: expect.stringContaining('ttl=3600'),
+          }),
+        ]),
+      );
+    });
+
+    it('should upload, list signed, and remove documents for VENDOR, FLEET, CORPORATE, and VEHICLE entities', async () => {
+      const entityCases: Array<{
+        type: 'VENDOR' | 'FLEET' | 'CORPORATE' | 'VEHICLE';
+        repo: any;
+        slot: string;
+        canonical: string;
+      }> = [
+        { type: 'VENDOR', repo: db.vendor, slot: 'GST', canonical: 'GST_CERTIFICATE' },
+        { type: 'FLEET', repo: db.fleet, slot: 'MSA', canonical: 'FLEET_AGREEMENT' },
+        { type: 'CORPORATE', repo: db.corporateTenant, slot: 'SIGNED_MSA', canonical: 'SIGNED_MSA' },
+        { type: 'VEHICLE', repo: db.vehicle, slot: 'FC', canonical: 'FITNESS_CERTIFICATE' },
+      ];
+
+      for (const tc of entityCases) {
+        tc.repo.findUnique.mockResolvedValue({
+          id: `id-${tc.type}`,
+          kycDocuments: {},
+          verificationStatus: VerificationStatus.VERIFIED,
+          status: 'ACTIVE',
+          updatedAt: new Date('2026-12-17T00:00:00Z'),
+        });
+        tc.repo.update.mockImplementation(async ({ data }: any) => {
+          tc.repo.findUnique.mockResolvedValueOnce({
+            id: `id-${tc.type}`,
+            kycDocuments: data.kycDocuments,
+            status: 'ACTIVE',
+            updatedAt: new Date('2026-12-17T00:00:00Z'),
+          });
+          return {};
+        });
+
+        const up = await serviceWithStorage.uploadEntityDocument(
+          tc.type,
+          `id-${tc.type}`,
+          'admin-1',
+          tc.slot,
+          {
+            buffer: Buffer.from('img'),
+            originalname: `${tc.type.toLowerCase()}.png`,
+            mimetype: '',
+            size: 3,
+          },
+        );
+        expect(up.documentType).toBe(tc.canonical);
+        expect(up.url).toContain('ttl=3600');
+
+        const listed = await serviceWithStorage.getEntityDocuments(tc.type, `id-${tc.type}`);
+        expect(listed.documents).toEqual(
+          expect.arrayContaining([expect.objectContaining({ documentType: tc.canonical })]),
+        );
+
+        const removed = await serviceWithStorage.removeEntityDocument(
+          tc.type,
+          `id-${tc.type}`,
+          'admin-1',
+          tc.canonical,
+        );
+        expect(removed.success).toBe(true);
+      }
+
+      await expect(
+        serviceWithStorage.uploadEntityDocument('VENDOR', 'id-VENDOR', 'admin-1', 'BAD_SLOT', {
+          buffer: Buffer.from('a'),
+          originalname: 'a.jpg',
+          mimetype: 'image/jpeg',
+          size: 1,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should handle uploadGeneralMedia and atomic adjustVendorWallet CREDIT/DEBIT guards', async () => {
+      const media = await serviceWithStorage.uploadGeneralMedia(
+        'admin-1',
+        { buffer: Buffer.from('cover'), originalname: 'cover.webp', mimetype: 'image/webp', size: 5 },
+        'blog_cover',
+      );
+      expect(media.success).toBe(true);
+      expect(media.signedUrl).toContain('ttl=3600');
+
+      db.vendor.findUnique.mockResolvedValue({ id: 'vnd-1', escrowBalance: 1000, organizationName: 'Estemperaneo' });
+      db.vendor.update.mockResolvedValue({ id: 'vnd-1', escrowBalance: 6000 });
+
+      const creditRes = await serviceWithStorage.adjustVendorWallet('vnd-1', 'admin-1', {
+        amount: 5000,
+        entryType: 'CREDIT',
+        referenceRef: 'UTR12345',
+        notes: 'NEFT top-up',
+      });
+      expect(creditRes.newBalance).toBe(6000);
+      expect(db.ledgerEntry.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            accountType: 'VENDOR',
+            entryType: 'CREDIT',
+            referenceType: 'ADMIN_MANUAL_TOPUP',
+            referenceId: 'UTR12345',
+            balanceAfter: 6000,
+          }),
+        }),
+      );
+
+      await expect(
+        serviceWithStorage.adjustVendorWallet('vnd-1', 'admin-1', {
+          amount: 2000,
+          entryType: 'DEBIT',
+          notes: 'Over-debit test',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });
