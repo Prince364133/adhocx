@@ -9,6 +9,24 @@ import { clearFleetSession, getFleetToken, getStoredFleetUser, setFleetSession }
 import { Sidebar } from './Sidebar';
 import { ConfirmDialog, ErrorState } from '../common/StatePrimitives';
 import { DashboardSkeleton } from '../common/Skeletons';
+import { DateRangeFilterCard } from '../common/DateRangeFilterCard';
+import {
+  FleetDashboardFilterProvider,
+  FleetPeriodPreset,
+  useFleetDashboardFilter,
+} from '../common/FleetDashboardFilterContext';
+
+const FLEET_DASHBOARD_PERIOD_OPTIONS: {
+  value: FleetPeriodPreset;
+  label: string;
+}[] = [
+  { value: 'DEFAULT', label: 'Last 30 Days' },
+  { value: 'TODAY', label: 'Today' },
+  { value: 'YESTERDAY', label: 'Yesterday' },
+  { value: 'THIS_WEEK', label: 'This Week' },
+  { value: 'THIS_MONTH', label: 'This Month' },
+  { value: 'CUSTOM', label: 'Custom Range' },
+];
 
 const ROUTE_TITLES: Record<string, string> = {
   '/dashboard': 'Dashboard',
@@ -22,7 +40,15 @@ const ROUTE_TITLES: Record<string, string> = {
   '/notifications': 'Notifications',
 };
 
-export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <FleetDashboardFilterProvider>
+    <FleetShellInner>{children}</FleetShellInner>
+  </FleetDashboardFilterProvider>
+);
+
+const FleetShellInner: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { periodState, setPeriodPreset, setCustomPeriodRange } =
+    useFleetDashboardFilter();
   const pathname = usePathname();
   const router = useRouter();
   const isLoginPage = pathname === '/login';
@@ -261,7 +287,19 @@ export const FleetShell: React.FC<{ children: React.ReactNode }> = ({ children }
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0, flexWrap: 'wrap' }}>
             {isDashboardPage && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                <DateRangeFilterCard
+                  compact
+                  showCalendarIcon
+                  options={FLEET_DASHBOARD_PERIOD_OPTIONS}
+                  value={periodState.period}
+                  customValue="CUSTOM"
+                  startDate={periodState.fromDate || undefined}
+                  endDate={periodState.toDate || undefined}
+                  onSelectPreset={setPeriodPreset}
+                  onApplyCustomRange={setCustomPeriodRange}
+                  ariaLabel="Filter Fleet Dashboard by date range"
+                />
                 <button
                   type="button"
                   onClick={() => {

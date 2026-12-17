@@ -18,6 +18,7 @@ export * from './Input';
 export * from './Select';
 export * from './Textarea';
 export * from './Pagination';
+export * from './DateRangeFilterCard';
 export * from '../Modal';
 export * from '../Badge';
 export * from '../EmptyState';
